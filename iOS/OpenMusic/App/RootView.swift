@@ -56,6 +56,7 @@ struct RootView: View {
         }
         .fullScreenCover(isPresented: $model.isNowPlayingPresented) {
             NowPlayingView()
+                .mixSheets(inNowPlaying: true)
                 .navigationTransition(.zoom(sourceID: "nowplaying", in: transition))
         }
         .sheet(isPresented: $model.isSettingsPresented) {
@@ -73,6 +74,7 @@ struct RootView: View {
         }
         // Another device asks for this iPhone's sign-in key.
         .modifier(KeyRequestAlert())
+        .mixSheets()
         .overlay(alignment: .top) { ToastView() }
         .onGeometryChange(for: Bool.self) { geo in
             geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom < 740

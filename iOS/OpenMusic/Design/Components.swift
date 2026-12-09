@@ -288,6 +288,8 @@ struct TrackRow: View {
     /// Track number for album lists; nil shows artwork.
     var number: Int?
     var showsArtist = true
+    /// Shows which service the song plays from (in the listener's own playlists, which mix both).
+    var service: ProviderID?
     let play: () -> Void
     @Environment(AppModel.self) private var model
 
@@ -322,8 +324,13 @@ struct TrackRow: View {
                             .lineLimit(1)
                         if track.isExplicit { ExplicitBadge() }
                     }
-                    if showsArtist, !track.artistLine.isEmpty {
-                        Text(track.artistLine).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
+                    if service != nil || (showsArtist && !track.artistLine.isEmpty) {
+                        HStack(spacing: 5) {
+                            if let service { ServiceTag(provider: service) }
+                            if showsArtist, !track.artistLine.isEmpty {
+                                Text(track.artistLine).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
+                            }
+                        }
                     }
                 }
                 Spacer(minLength: 4)
@@ -381,6 +388,7 @@ struct TrackMenu: View {
     var body: some View {
         Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.playNext(.track(track)) }
         Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { model.addToQueue(.track(track)) }
+        AddToMixMenu(item: .track(track))
         if model.canLike(track) {
             let liked = model.isLiked(track)
             Button(liked ? "Unlike" : "Like", systemImage: liked ? "heart.slash" : "heart") { model.toggleLike(track) }
@@ -409,6 +417,7 @@ struct ItemMenu: View {
             Divider()
             Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.playNext(item) }
             Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { model.addToQueue(item) }
+            if case .artist = item {} else { AddToMixMenu(item: item) }
             if let provider = model.provider(item.provider), provider.isSignedIn, provider.capabilities.contains(.library) {
                 Divider()
                 Button(saveTitle, systemImage: "plus") { model.setSaved(item, saved: true) }
@@ -476,6 +485,7 @@ extension View {
             case .playlist(let p): PlaylistPage(playlist: p)
             case .shelf(let s, let provider): ShelfPage(shelf: s, provider: provider)
             case .library(let kind): LibraryListPage(kind: kind)
+            case .mix(let id): MixPage(id: id)
             }
         }
     }

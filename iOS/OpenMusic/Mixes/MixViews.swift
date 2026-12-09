@@ -1,0 +1,328 @@
+import OpenMusicCore
+import SwiftUI
+
+// MARK: Artwork
+
+/// A mix's cover: four covers of its songs in a grid, one cover, or a placeholder.
+struct MixArtwork: View {
+    let mix: Mix
+    let side: CGFloat
+
+    var body: some View {
+        let covers = Self.covers(mix)
+        Group {
+            if covers.count >= 4 {
+                let half = side / 2
+                VStack(spacing: 0) {
+                    HStack(spacing: 0) {
+                        cell(covers[0], half)
+                        cell(covers[1], half)
+                    }
+                    HStack(spacing: 0) {
+                        cell(covers[2], half)
+                        cell(covers[3], half)
+                    }
+                }
+            } else {
+                ArtworkView(artwork: covers.first, points: side, placeholder: "music.note.list")
+            }
+        }
+        .frame(width: side, height: side)
+        .clipped()
+        .accessibilityHidden(true)
+    }
+
+    private func cell(_ artwork: Artwork, _ side: CGFloat) -> some View {
+        ArtworkView(artwork: artwork, points: side).frame(width: side, height: side).clipped()
+    }
+
+    /// The first four different covers (an album's songs share one).
+    static func covers(_ mix: Mix) -> [Artwork] {
+        var seen = Set<String>()
+        var out: [Artwork] = []
+        for track in mix.tracks {
+            guard let art = track.artwork, let key = art.images.first?.url.absoluteString else { continue }
+            if seen.insert(key).inserted { out.append(art) }
+            if out.count == 4 { break }
+        }
+        return out
+    }
+}
+
+/// A small "YouTube" / "Spotify" tag, so a mixed list shows where each song plays from.
+struct ServiceTag: View {
+    let provider: ProviderID
+
+    var body: some View {
+        Text(provider == .spotify ? "Spotify" : "YouTube")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(provider == .spotify ? Color(red: 0.11, green: 0.73, blue: 0.33) : Color(red: 0.93, green: 0.2, blue: 0.2))
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(.quaternary, in: .capsule)
+            .accessibilityLabel("From \(provider.displayName)")
+    }
+}
+
+// MARK: Library
+
+/// "My Playlists" in Library: a New Playlist row, then the listener's own playlists, newest first.
+struct MixSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Section {
+            Button { model.newMix() } label: {
+                Label {
+                    Text("New Playlist").font(.title3)
+                } icon: {
+                    Image(systemName: "plus").foregroundStyle(.tint)
+                }
+                .padding(.vertical, 4)
+            }
+            .foregroundStyle(.primary)
+            ForEach(model.mixes.sorted) { mix in
+                NavigationLink(value: Route.mix(mix.id)) { MixRow(mix: mix) }
+                    .contextMenu { MixMenu(mix: mix) }
+            }
+        } header: {
+            Text("My Playlists")
+        }
+    }
+}
+
+struct MixRow: View {
+    let mix: Mix
+
+    var body: some View {
+        HStack(spacing: 12) {
+            MixArtwork(mix: mix, side: 52).clipShape(.rect(cornerRadius: 6))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(mix.title).lineLimit(1)
+                Text(mix.summary).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Play, Shuffle, Rename and Delete for one of the listener's own playlists.
+struct MixMenu: View {
+    let mix: Mix
+    var onDelete: (() -> Void)?
+    @Environment(AppModel.self) private var model
+    @State private var renaming = false
+
+    var body: some View {
+        Button("Play", systemImage: "play") { model.play(mix) }
+        Button("Shuffle", systemImage: "shuffle") { model.play(mix, shuffled: true) }
+        Divider()
+        Button("Rename…", systemImage: "pencil") { model.mixRename = mix.id }
+        Button("Delete Playlist", systemImage: "trash", role: .destructive) {
+            onDelete?()
+            model.mixes.delete(mix.id)
+        }
+    }
+}
+
+// MARK: Add to Playlist
+
+/// "Add to Playlist ▸" in song, album and playlist menus: New Playlist…, then the listener's own playlists.
+struct AddToMixMenu: View {
+    let item: MediaItem
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Menu("Add to Playlist", systemImage: "text.badge.plus") {
+            Button("New Playlist…", systemImage: "plus") { model.newMix(with: item) }
+            if !model.mixes.mixes.isEmpty {
+                Divider()
+                ForEach(model.mixes.sorted) { mix in
+                    Button(mix.title) { model.add(item, toMix: mix.id) }
+                }
+            }
+        }
+    }
+}
+
+// MARK: Name sheet
+
+/// The "New Playlist" and "Rename" sheets. Attached to the root and to Now Playing, so both can show them; each
+/// shows only when it is the one in front.
+struct MixSheets: ViewModifier {
+    /// True on Now Playing: the sheet shows there while it is up, and on the root otherwise.
+    var inNowPlaying = false
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        let active = model.isNowPlayingPresented == inNowPlaying
+        content
+            .sheet(item: Binding(get: { active ? model.mixPrompt : nil }, set: { model.mixPrompt = $0 })) { prompt in
+                MixNameSheet(title: "New Playlist", action: "Create", initial: "") { name in
+                    model.createMix(title: name, with: prompt.item)
+                }
+            }
+            .sheet(item: Binding(get: { active ? model.mixRename.flatMap { model.mixes.mix($0) } : nil },
+                                 set: { if $0 == nil { model.mixRename = nil } })) { mix in
+                MixNameSheet(title: "Rename Playlist", action: "Save", initial: mix.title) { name in
+                    model.mixes.rename(mix.id, to: name)
+                }
+            }
+    }
+}
+
+extension View {
+    func mixSheets(inNowPlaying: Bool = false) -> some View { modifier(MixSheets(inNowPlaying: inNowPlaying)) }
+}
+
+private struct MixNameSheet: View {
+    let title: String
+    let action: String
+    let initial: String
+    let done: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Playlist Name", text: $name)
+                    .focused($focused)
+                    .submitLabel(.done)
+                    .onSubmit(commit)
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(action, action: commit).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.height(220)])
+        .onAppear {
+            name = initial
+            focused = true
+        }
+    }
+
+    private func commit() {
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        done(name)
+        dismiss()
+    }
+}
+
+// MARK: Page
+
+/// One of the listener's own playlists: cover, Play / Shuffle, and its songs, which can be reordered and removed.
+struct MixPage: View {
+    let id: UUID
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isShortScreen) private var isShortScreen
+    @State private var editing = false
+
+    var body: some View {
+        if let mix = model.mixes.mix(id) {
+            content(mix)
+                .navigationTitle(mix.title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        if !mix.tracks.isEmpty {
+                            Button(editing ? "Done" : "Edit") { withAnimation { editing.toggle() } }
+                                .fontWeight(editing ? .semibold : .regular)
+                        }
+                        Menu { MixMenu(mix: mix) { dismiss() } } label: { Label("More", systemImage: "ellipsis") }
+                    }
+                }
+                .environment(\.editMode, .constant(editing ? .active : .inactive))
+        } else {
+            ContentUnavailableView("Playlist Deleted", systemImage: "music.note.list")
+        }
+    }
+
+    private func content(_ mix: Mix) -> some View {
+        let isCurrent = model.player.currentContext == mix.context
+        let side: CGFloat = isShortScreen ? 160 : 240
+        return List {
+            Section {
+                VStack(spacing: 6) {
+                    MixArtwork(mix: mix, side: side)
+                        .clipShape(.rect(cornerRadius: 12))
+                        .shadow(color: .black.opacity(0.18), radius: 18, y: 10)
+                        .padding(.bottom, 10)
+                    Text(mix.title).font(.title2.bold()).multilineTextAlignment(.center)
+                    Text(mix.summary).font(.footnote.weight(.semibold)).foregroundStyle(.secondaryText)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 4)
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                if mix.tracks.isEmpty {
+                    ContentUnavailableView {
+                        Label("No Songs Yet", systemImage: "text.badge.plus")
+                    } description: {
+                        Text("Add songs from YouTube Music or Spotify with “Add to Playlist” in any song's menu.")
+                    }
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                } else {
+                    PlayShuffleButtons(
+                        play: { if isCurrent { model.player.togglePlayPause() } else { model.play(mix) } },
+                        shuffle: { model.play(mix, shuffled: true) },
+                        isCurrentPlaying: isCurrent && model.player.isPlaying
+                    )
+                    .padding(.horizontal, -Metrics.gutter)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                }
+            }
+            Section {
+                ForEach(Array(mix.tracks.enumerated()), id: \.element.id) { i, track in
+                    TrackRow(track: track, service: track.provider) { model.play(mix, startAt: i) }
+                    .swipeActions(edge: .trailing) {
+                        Button("Remove", systemImage: "trash", role: .destructive) { model.mixes.remove(track, from: mix.id) }
+                    }
+                }
+                .onMove { model.mixes.move(from: $0, to: $1, in: mix.id) }
+                .onDelete { model.mixes.remove(at: $0, from: mix.id) }
+            }
+        }
+        .listStyle(.plain)
+    }
+}
+
+/// Library signed out: own playlists need no account, so they show here too.
+struct SignedOutMixes: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "My Playlists")
+            VStack(spacing: 0) {
+                ForEach(model.mixes.sorted) { mix in
+                    NavigationLink(value: Route.mix(mix.id)) {
+                        HStack {
+                            MixRow(mix: mix)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .contextMenu { MixMenu(mix: mix) }
+                    .padding(.vertical, 6)
+                    Divider().padding(.leading, 64)
+                }
+                Button { model.newMix() } label: {
+                    Label("New Playlist", systemImage: "plus").frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10)
+                }
+            }
+            .padding(.horizontal, Metrics.gutter)
+        }
+    }
+}

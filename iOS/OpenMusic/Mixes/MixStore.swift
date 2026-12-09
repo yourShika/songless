@@ -1,0 +1,147 @@
+import Foundation
+import OpenMusicCore
+
+/// A playlist kept by OpenMusic itself on this iPhone. Unlike a YouTube Music or Spotify playlist it can hold songs
+/// from both services side by side; each song still plays through its own service.
+struct Mix: Identifiable, Hashable, Codable, Sendable {
+    var id: UUID
+    var title: String
+    var tracks: [Track]
+    var created: Date
+    var updated: Date
+
+    init(id: UUID = UUID(), title: String, tracks: [Track] = [], created: Date = Date()) {
+        self.id = id
+        self.title = title
+        self.tracks = tracks
+        self.created = created
+        self.updated = created
+    }
+
+    /// What "Playing from …" shows and what marks the mix as the one playing.
+    var context: PlaybackContext { PlaybackContext(kind: .playlist, id: "mix:\(id.uuidString)", title: title) }
+
+    /// "12 songs · YouTube Music & Spotify".
+    var summary: String {
+        let count = tracks.count == 1 ? "1 song" : "\(tracks.count) songs"
+        let services = ProviderID.allCases.filter { id in tracks.contains { $0.provider == id } }
+        guard !services.isEmpty else { return count }
+        return count + " · " + services.map(\.displayName).joined(separator: " & ")
+    }
+}
+
+/// The listener's own playlists, saved as JSON in Application Support. Sample-data runs keep theirs in memory.
+@MainActor
+@Observable
+final class MixStore {
+    private(set) var mixes: [Mix] = []
+    @ObservationIgnored private let url: URL?
+
+    static var defaultURL: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return base.appendingPathComponent("OpenMusic", isDirectory: true).appendingPathComponent("mixes.json")
+    }
+
+    /// `url` nil keeps everything in memory (sample data, tests).
+    init(url: URL?) {
+        self.url = url
+        guard let url, let data = try? Data(contentsOf: url) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        mixes = (try? decoder.decode([Mix].self, from: data)) ?? []
+    }
+
+    func mix(_ id: UUID) -> Mix? { mixes.first { $0.id == id } }
+
+    /// Newest first in Library.
+    var sorted: [Mix] { mixes.sorted { $0.updated > $1.updated } }
+
+    @discardableResult
+    func create(title: String, tracks: [Track] = []) -> Mix {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let mix = Mix(title: name.isEmpty ? "New Playlist" : name, tracks: Self.unique(tracks))
+        mixes.append(mix)
+        save()
+        return mix
+    }
+
+    /// Adds songs the mix doesn't have yet, at the end. Returns how many were added.
+    @discardableResult
+    func add(_ tracks: [Track], to id: UUID) -> Int {
+        guard let i = index(id) else { return 0 }
+        var seen = Set(mixes[i].tracks.map(\.id))
+        let fresh = tracks.filter { seen.insert($0.id).inserted }
+        guard !fresh.isEmpty else { return 0 }
+        mixes[i].tracks += fresh
+        touch(i)
+        return fresh.count
+    }
+
+    func remove(at offsets: IndexSet, from id: UUID) {
+        guard let i = index(id) else { return }
+        for offset in offsets.sorted(by: >) where mixes[i].tracks.indices.contains(offset) {
+            mixes[i].tracks.remove(at: offset)
+        }
+        touch(i)
+    }
+
+    func remove(_ track: Track, from id: UUID) {
+        guard let i = index(id) else { return }
+        mixes[i].tracks.removeAll { $0.id == track.id }
+        touch(i)
+    }
+
+    func move(from source: IndexSet, to destination: Int, in id: UUID) {
+        guard let i = index(id) else { return }
+        var tracks = mixes[i].tracks
+        let moving = source.sorted().map { tracks[$0] }
+        let before = source.filter { $0 < destination }.count
+        for offset in source.sorted(by: >) { tracks.remove(at: offset) }
+        tracks.insert(contentsOf: moving, at: max(0, min(tracks.count, destination - before)))
+        mixes[i].tracks = tracks
+        touch(i)
+    }
+
+    func rename(_ id: UUID, to title: String) {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let i = index(id), !name.isEmpty else { return }
+        mixes[i].title = name
+        touch(i)
+    }
+
+    func delete(_ id: UUID) {
+        mixes.removeAll { $0.id == id }
+        save()
+    }
+
+    #if DEBUG
+    /// Sample-data runs: replace everything without touching disk.
+    func seed(_ list: [Mix]) { mixes = list }
+    #endif
+
+    // MARK: Private
+
+    private func index(_ id: UUID) -> Int? { mixes.firstIndex { $0.id == id } }
+
+    private func touch(_ i: Int) {
+        mixes[i].updated = Date()
+        save()
+    }
+
+    private static func unique(_ tracks: [Track]) -> [Track] {
+        var seen = Set<String>()
+        return tracks.filter { seen.insert($0.id).inserted }
+    }
+
+    private func save() {
+        guard let url else { return }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try encoder.encode(mixes).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        } catch {
+            NSLog("OpenMusic: couldn't save playlists: \(error.localizedDescription)")
+        }
+    }
+}

@@ -375,6 +375,8 @@ private struct Transport: View {
     var body: some View {
         let player = model.player
         HStack {
+            // Shuffle and repeat flank the transport, so repeating one song is a tap or two away.
+            ModeToggle(symbol: "shuffle", isOn: player.shuffle, label: "Shuffle") { player.shuffle.toggle() }
             Spacer()
             Button { player.previous() } label: {
                 Image(systemName: "backward.fill").font(.system(size: 32))
@@ -399,10 +401,44 @@ private struct Transport: View {
             }
             .accessibilityLabel("Next")
             Spacer()
+            ModeToggle(symbol: player.repeatMode == .one ? "repeat.1" : "repeat", isOn: player.repeatMode != .off,
+                       label: repeatLabel(player.repeatMode)) {
+                player.repeatMode = player.repeatMode.next
+            }
         }
         .buttonStyle(PressScale())
         .sensoryFeedback(.impact(weight: .medium), trigger: player.isPlaying)
         .padding(.vertical, 4)
+    }
+
+    private func repeatLabel(_ mode: RepeatMode) -> String {
+        switch mode {
+        case .off: "Repeat Off"
+        case .all: "Repeat All"
+        case .one: "Repeat One"
+        }
+    }
+}
+
+/// A small on/off control beside the transport (shuffle, repeat): dim when off, a light disc behind it when on.
+private struct ModeToggle: View {
+    let symbol: String
+    let isOn: Bool
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 19, weight: .semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 40, height: 40)
+                .background(isOn ? AnyShapeStyle(.white.opacity(0.2)) : AnyShapeStyle(.clear), in: .circle)
+                .foregroundStyle(.white.opacity(isOn ? 1 : 0.55))
+        }
+        .sensoryFeedback(.selection, trigger: symbol + "\(isOn)")
+        .accessibilityLabel(label)
+        .accessibilityValue(isOn ? "On" : "Off")
     }
 }
 

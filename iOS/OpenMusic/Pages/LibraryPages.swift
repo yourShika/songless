@@ -62,6 +62,7 @@ private struct SignedOutLibrary: View {
                         .controlSize(.large)
                 }
                 .padding(.top, 40)
+                SignedOutMixes()
                 RecentlyPlayedShelf()
             }
         }
@@ -86,6 +87,7 @@ private struct LibraryHome: View {
                     }
                 }
             }
+            MixSection()
             Section {
                 RecentlyPlayedShelf(fromServices: recentFromServices)
                     .listRowInsets(EdgeInsets())

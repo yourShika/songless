@@ -21,7 +21,7 @@ struct SnapshotDriver {
     static let screens = ["home", "new", "library", "library-liked", "library-songs", "library-albums", "library-artists",
                           "library-playlists", "library-playlist", "library-signedout", "search", "search-recent", "search-empty",
                           "album", "artist", "playlist", "shelf", "error", "nowplaying", "nowplaying-long", "lyrics", "queue", "settings", "signin",
-                          "welcome", "welcome-signin", "account-signedout", "account-comparing", "account-allowed", "account-outdated", "account", "allow-device"]
+                          "welcome", "welcome-signin", "account-signedout", "account-comparing", "account-allowed", "account-outdated", "account", "allow-device", "mix", "mix-new"]
 
     func run(_ screen: String) async {
         let catalog = (model.providers.first as? MockProvider)?.catalog
@@ -39,6 +39,18 @@ struct SnapshotDriver {
             model.player.pause()
             model.player.seek(to: 74)
         }
+        // Two own playlists, one mixing both services, so Library and the playlist page have something to show.
+        let catalogs = model.providers.compactMap { ($0 as? MockProvider)?.catalog.allTracks }
+        let youtube = catalogs.first ?? [], spotify = catalogs.dropFirst().first ?? []
+        var mixed: [Track] = []
+        for i in 0..<6 {
+            if !youtube.isEmpty { mixed.append(youtube[(i * 3) % youtube.count]) }
+            if !spotify.isEmpty { mixed.append(spotify[(i * 2 + 1) % spotify.count]) }
+        }
+        var seen = Set<String>()
+        mixed = mixed.filter { seen.insert($0.id).inserted }
+        let gym = Mix(title: "Gym Mix", tracks: mixed)
+        model.mixes.seed([gym, Mix(title: "Late Night", tracks: Array(youtube.prefix(5)), created: Date().addingTimeInterval(-3600))])
         let path: (Route) -> Void = { model.paths[model.tab, default: []].append($0) }
         switch screen {
         case "new": model.tab = .new
@@ -91,6 +103,12 @@ struct SnapshotDriver {
             await account(screen)
             model.isSettingsPresented = true
         case "signin": model.signInProvider = .youtubeMusic
+        case "mix":
+            model.tab = .library
+            path(.mix(gym.id))
+        case "mix-new":
+            model.tab = .library
+            model.newMix()
         default: model.tab = .home
         }
     }

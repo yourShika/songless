@@ -18,6 +18,8 @@ enum Route: Hashable {
     /// "See All" for a shelf, or a mood/genre category (an empty shelf with a `moreToken`).
     case shelf(Shelf, ProviderID)
     case library(LibraryKind)
+    /// One of the listener's own playlists (`MixStore`), which can mix YouTube Music and Spotify songs.
+    case mix(UUID)
 }
 
 enum NowPlayingMode: Hashable {
@@ -41,6 +43,8 @@ final class AppModel {
     let playback: PlaybackSystem
     let options: LaunchOptions
     let extensions = AppExtensions()
+    /// The listener's own playlists, across services.
+    let mixes: MixStore
     /// OpenMusic Sync (the account, handoff, sign-ins, settings). Nil in sample-data runs.
     private(set) var sync: SyncHub?
     /// The first-run flow (`FirstRunView`, full screen): Welcome, Your music, Sync, Approve this device. Set at the
@@ -59,6 +63,10 @@ final class AppModel {
     /// The provider whose sign-in sheet is up.
     var signInProvider: ProviderID?
     var toast: Toast?
+    /// The "New Playlist" sheet, with the songs to put in it.
+    var mixPrompt: MixPrompt?
+    /// The "Rename Playlist" sheet's playlist.
+    var mixRename: UUID?
     /// Bumped when sign-in state changes, so library pages reload.
     var refreshTick = 0
 
@@ -108,6 +116,7 @@ final class AppModel {
             : QueueStore(url: QueueStore.defaultURL)
         let settings = options.mock ? PlaybackSettings(defaults: UserDefaults(suiteName: "medley.mock") ?? .standard) : PlaybackSettings()
         playback = PlaybackSystem(player: player, settings: settings, store: store)
+        mixes = MixStore(url: options.mock ? nil : MixStore.defaultURL)
         recentSearches = options.demo ? ["Olivia Rodrigo", "Tate McRae", "the cure"] : options.mock
             ? ["Mara Vale", "Glass Harbor", "Night drive"]
             : UserDefaults.standard.stringArray(forKey: Keys.recentSearches) ?? []
@@ -367,6 +376,44 @@ final class AppModel {
             do {
                 play(try await provider.radio(seedID: seedID), from: .radio(title: title, seedID: seedID, provider: id))
             } catch { report(error) }
+        }
+    }
+
+    // MARK: Own playlists
+
+    /// Plays one of the listener's own playlists. Each song plays through its own service.
+    func play(_ mix: Mix, startAt index: Int = 0, shuffled: Bool = false) {
+        let playable = mix.tracks.filter(\.isPlayable)
+        guard !playable.isEmpty else { return show(Toast(text: "This playlist is empty", symbol: "music.note.list")) }
+        let start = index < mix.tracks.count ? playable.firstIndex { $0.id == mix.tracks[index].id } ?? 0 : 0
+        play(playable, startAt: start, shuffled: shuffled, from: mix.context)
+    }
+
+    /// Adds a song, or everything behind an album, playlist or artist, to one of the listener's own playlists.
+    func add(_ item: MediaItem, toMix id: UUID) {
+        Task {
+            guard let (tracks, _) = await tracks(for: item), let mix = mixes.mix(id) else { return }
+            let added = mixes.add(tracks, to: id)
+            if added == 0 {
+                show(Toast(text: tracks.count == 1 ? "Already in \(mix.title)" : "Already all in \(mix.title)", symbol: "checkmark.circle"))
+            } else {
+                show(Toast(text: added == 1 ? "Added to \(mix.title)" : "Added \(added) songs to \(mix.title)", symbol: "text.badge.plus"))
+            }
+        }
+    }
+
+    /// Opens the "New Playlist" sheet; the item's songs go into the new playlist.
+    func newMix(with item: MediaItem? = nil) {
+        mixPrompt = MixPrompt(item: item)
+    }
+
+    /// The sheet's Create: makes the playlist, fills it, and offers it.
+    func createMix(title: String, with item: MediaItem?) {
+        Task {
+            var tracks: [Track] = []
+            if let item, let (resolved, _) = await self.tracks(for: item) { tracks = resolved }
+            let mix = mixes.create(title: title, tracks: tracks)
+            show(Toast(text: tracks.isEmpty ? "Created \(mix.title)" : "Added to \(mix.title)", symbol: "text.badge.plus"))
         }
     }
 
@@ -757,4 +804,10 @@ struct LaunchOptions {
     }
 
     var isSnapshot: Bool { screen != nil }
+}
+
+/// The "New Playlist" sheet: what to put in the playlist once it is named.
+struct MixPrompt: Identifiable {
+    let id = UUID()
+    var item: MediaItem?
 }

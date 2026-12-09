@@ -1,0 +1,89 @@
+# Fork build: an unsigned iPhone .ipa (sign and install it with Sideloadly or AltStore/SideStore and your own Apple ID)
+# and screenshots of chosen screens in the Simulator with sample data.
+name: iOS build
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  workflow_dispatch:
+    inputs:
+      screens:
+        description: Screens to capture (SnapshotDriver names)
+        default: "library mix mix-new nowplaying queue"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 50
+    env:
+      SCREENS: ${{ github.event.inputs.screens || 'library mix mix-new nowplaying queue' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode and XcodeGen
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.app || true
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate --spec iOS/project.yml --quiet
+
+      - name: Build for iPhone (Release, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project iOS/OpenMusic.xcodeproj -scheme OpenMusic -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build-device.log 2>&1 \
+            || { grep -E "error:|\*\* BUILD" build-device.log | sort -u | head -80; exit 1; }
+          grep -E "warning: .*iOS/OpenMusic|\*\* BUILD" build-device.log | sort -u | head -40
+          mkdir -p out/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/OpenMusic.app out/Payload/
+          (cd out && zip -qry OpenMusic.ipa Payload && rm -rf Payload && ls -la)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenMusic-ipa
+          path: out/OpenMusic.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Build for the Simulator (Debug)
+        run: |
+          set -o pipefail
+          udid=$(xcrun simctl create shots "iPhone 17 Pro")
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcodebuild -project iOS/OpenMusic.xcodeproj -scheme OpenMusic -configuration Debug \
+            -destination "id=$udid" -derivedDataPath build/sim build > build-sim.log 2>&1 \
+            || { grep -E "error:|\*\* BUILD" build-sim.log | sort -u | head -80; exit 1; }
+
+      - name: Screenshots
+        run: |
+          app=build/sim/Build/Products/Debug-iphonesimulator/OpenMusic.app
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$UDID" "$app"
+          mkdir -p shots
+          for appearance in dark light; do
+            xcrun simctl ui "$UDID" appearance $appearance
+            for s in $SCREENS; do
+              xcrun simctl terminate "$UDID" dev.openmusic.OpenMusicMobile > /dev/null 2>&1 || true
+              xcrun simctl launch "$UDID" dev.openmusic.OpenMusicMobile -OpenMusicMock YES -OpenMusicScreen "$s" > /dev/null
+              sleep 6
+              xcrun simctl io "$UDID" screenshot --type=png "shots/$s-$appearance.png" > /dev/null 2>&1
+            done
+          done
+          ls shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots/
+          retention-days: 14
