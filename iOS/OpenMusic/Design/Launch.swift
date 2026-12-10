@@ -33,10 +33,13 @@ struct LaunchCurtain: View {
                         .scaleEffect(lifted ? 2.6 : (breathe ? 1.04 : 0.96))
                         .rotationEffect(.degrees(breathe ? 4 : -4))
                         .shadow(color: Color.songless.opacity(0.5), radius: breathe ? 30 : 14)
-                    Text("Songless")
-                        .font(.system(.title2, design: .rounded).weight(.semibold))
-                        .tracking(3)
-                        .foregroundStyle(.white.opacity(0.85))
+                    // Thin, wide and quiet like the icon's glass ribbon, catching the same sea-green light.
+                    Text(verbatim: "SONGLESS")
+                        .font(.system(size: 22, weight: .ultraLight))
+                        .tracking(11)
+                        .foregroundStyle(LinearGradient(colors: [.white.opacity(0.95), Color.songless.opacity(0.9)],
+                                                        startPoint: .leading, endPoint: .trailing))
+                        .shadow(color: Color.songless.opacity(0.45), radius: 10)
                         .opacity(lifted ? 0 : 1)
                 }
             }

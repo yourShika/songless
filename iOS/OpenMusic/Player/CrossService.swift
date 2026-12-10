@@ -103,6 +103,10 @@ final class CanvasPlayerView: UIView {
     private var reloads = 0
     private(set) var clip: CanvasClip?
     var onReady: () -> Void = {}
+    /// Black bars found in the clip's picture, and the picture's size: zoomed away in `layoutSubviews`.
+    private var letterbox: CanvasLetterbox.Box?
+    private var videoSize: CGSize = .zero
+    private var letterboxTask: Task<Void, Never>?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -138,6 +142,44 @@ final class CanvasPlayerView: UIView {
 
     required init?(coder: NSCoder) { fatalError() }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        applyLetterbox()
+    }
+
+    private func applyLetterbox() {
+        let t = letterbox.map { CanvasLetterbox.transform(box: $0, video: videoSize, view: bounds.size) } ?? .identity
+        if playerLayer.affineTransform() != t { playerLayer.setAffineTransform(t) }
+    }
+
+    /// Finds black bars once per clip (remembered), then zooms them away.
+    private func findLetterbox(_ asset: AVAsset, key: String, times: [Double]) {
+        letterboxTask?.cancel()
+        letterbox = nil
+        applyLetterbox()
+        letterboxTask = Task { [weak self] in
+            let size: CGSize
+            if let track = try? await asset.loadTracks(withMediaType: .video).first,
+               let (natural, turn) = try? await track.load(.naturalSize, .preferredTransform) {
+                let r = CGRect(origin: .zero, size: natural).applying(turn)
+                size = CGSize(width: abs(r.width), height: abs(r.height))
+            } else { return }
+            let box: CanvasLetterbox.Box?
+            if let known = CanvasLetterbox.cached(key) {
+                box = known
+            } else {
+                box = await CanvasLetterbox.detect(asset, at: times)
+                guard !Task.isCancelled else { return }
+                CanvasLetterbox.remember(box, for: key)
+                if let box { diag("canvas", "black bars found, zooming (top \(Int(box.top * 100)) %, bottom \(Int((1 - box.bottom) * 100)) %)") }
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.videoSize = size
+            self.letterbox = box
+            UIView.animate(withDuration: 0.3) { self.applyLetterbox() }
+        }
+    }
+
     func load(_ clip: CanvasClip) {
         self.clip = clip
         looper?.disableLooping()
@@ -149,9 +191,12 @@ final class CanvasPlayerView: UIView {
             item = AVPlayerItem(url: url)
             // A saved clip holds at least the Canvas length; its header may claim the whole video's length.
             range = CMTimeRange(start: .zero, duration: CMTime(seconds: YouTubeMusicProvider.canvasLength - 0.1, preferredTimescale: 600))
+            findLetterbox(item.asset, key: url.lastPathComponent, times: [0.5, 3.5, 6.5])
         case .stream(let url, let start, let length, let agent):
-            item = AVPlayerItem(asset: AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: agent]))
+            let asset = AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: agent])
+            item = AVPlayerItem(asset: asset)
             range = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600), duration: CMTime(seconds: length, preferredTimescale: 600))
+            findLetterbox(asset, key: url.path, times: [start + 0.5, start + length / 2])
         }
         looper = range.map { AVPlayerLooper(player: player, templateItem: item, timeRange: $0) } ?? AVPlayerLooper(player: player, templateItem: item)
         // KVO may call from any thread.
@@ -176,6 +221,7 @@ final class CanvasPlayerView: UIView {
     }
 
     func unload() {
+        letterboxTask?.cancel()
         readyObservation = nil
         statusObservation = nil
         looper?.disableLooping()
