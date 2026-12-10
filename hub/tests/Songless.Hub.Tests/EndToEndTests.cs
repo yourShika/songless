@@ -10,11 +10,31 @@ using Songless.Hub.Tests.Support;
 namespace Songless.Hub.Tests;
 
 /// <summary>The real Kestrel host and the client library, over loopback.</summary>
-public class EndToEndTests
+public sealed class EndToEndTests : IDisposable
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
+    private readonly List<string> _directories = [];
 
-    private static string TempDirectory() => Path.Combine(Path.GetTempPath(), "songless-hub-tests", Guid.NewGuid().ToString("N"));
+    private string TempDirectory()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "songless-hub-tests", Guid.NewGuid().ToString("N"));
+        _directories.Add(directory);
+        return directory;
+    }
+
+    public void Dispose()
+    {
+        foreach (var directory in _directories)
+        {
+            try
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+    }
 
     private static HubOptions Options(string directory, HubTlsMode tls = HubTlsMode.None, int port = 0) => new()
     {
