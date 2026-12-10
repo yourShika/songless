@@ -914,3 +914,5 @@
 "While music plays with Songless open, the screen stays on and never dims." = "Während Musik läuft und Songless offen ist, bleibt der Bildschirm an und wird nicht abgedunkelt.";
 "Only downloaded songs play." = "Nur geladene Songs spielen.";
 "Shows your downloads" = "Zeigt deine Downloads";
+"You're offline. Downloads still play." = "Du bist offline. Downloads spielen weiter.";
+"Back online" = "Wieder online";

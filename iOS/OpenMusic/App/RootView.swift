@@ -32,6 +32,17 @@ struct OpenMusicMobileApp: App {
                     model.hub?.setForeground(phase == .active)
                     if phase == .active { model.backfillSpotifyHistory() }
                 }
+                // A short note when the connection goes or comes back; a flicker under 1.5 s says nothing.
+                .onChange(of: model.downloads.isOffline) { _, offline in
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(1500))
+                        guard model.downloads.isOffline == offline else { return }
+                        model.show(offline
+                                   ? AppModel.Toast(text: String(localized: "You're offline. Downloads still play.", bundle: .app), symbol: "wifi.slash")
+                                   : AppModel.Toast(text: String(localized: "Back online", bundle: .app), symbol: "wifi"),
+                                   seconds: 2.5)
+                    }
+                }
                 // Keep Screen On While Playing.
                 .onChange(of: "\(model.keepScreenOnMinutes)|\(model.player.isPlaying)|\(scenePhase == .active)", initial: true) {
                     ScreenKeeper.shared.update(minutes: model.keepScreenOnMinutes, playing: model.player.isPlaying,
@@ -125,7 +136,7 @@ private struct ToastView: View {
             }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: model.toast)
-        .sensoryFeedback(.success, trigger: model.toast) { _, new in new != nil && new?.symbol != "exclamationmark.triangle.fill" }
+        .sensoryFeedback(.success, trigger: model.toast) { _, new in new != nil && new?.symbol != "exclamationmark.triangle.fill" && new?.symbol != "wifi.slash" }
         .sensoryFeedback(.error, trigger: model.toast) { _, new in new?.symbol == "exclamationmark.triangle.fill" }
     }
 }
