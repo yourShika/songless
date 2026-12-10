@@ -50,6 +50,9 @@ public sealed class Snapshotter(MainWindow window, string directory)
                 }
             }
             Log.Info($"snapshot: wrote {written} images to {directory}");
+            // The pairing QR code lives in a dialog the snapshot can't draw: make one, so a trimmed build shows QRCoder works.
+            var qr = await Pages.SettingsPage.QrImageAsync("songless://pair?hub=https%3A%2F%2F192.168.1.20%3A7843&code=12345678");
+            Log.Info($"snapshot: pairing QR code {qr.PixelWidth}x{qr.PixelHeight}");
         }
         catch (Exception e)
         {
