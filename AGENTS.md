@@ -22,6 +22,7 @@ The code uses the OpenMusic names: Swift modules (`OpenMusicCore`, `OpenMusicSyn
 | `Sources/OpenMusicCore/Mock/` | `MockProvider` with sample data for UI work, tests and screenshots. |
 | `Sources/YouTubeMusicKit/` | `YouTubeMusicProvider`: InnerTube API, Google sign-in, stream resolution. |
 | `Sources/SpotifyKit/` | `SpotifyProvider`: Web API, OAuth PKCE, playback via Spotify.app / Connect ([docs/spotify.md](docs/spotify.md)). |
+| `Sources/SoundCloudKit/` | `SoundCloudProvider`: api-v2 (the web app's API) with a `client_id` read from soundcloud.com's scripts at runtime, sign-in through soundcloud.com in a web view (its `oauth_token` cookie), HLS/MP3 streams for `AVPlaybackEngine`. iPhone only. |
 | `Sources/OpenMusic/` | The macOS SwiftUI app. Main-actor isolated by default. |
 | `Sources/OpenMusicSync/` | Cross-device sync client: Convex WebSocket client (with Clerk auth), `AccountService` / `ClerkClient`, `SyncService`, `SyncCoordinator`. See [docs/sync-design.md](docs/sync-design.md) and [docs/accounts-design.md](docs/accounts-design.md). |
 | `sync/convex/` | Convex backend. `sync/self-host/` runs it on your own machine. |
