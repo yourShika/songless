@@ -49,8 +49,8 @@ public struct SpotifyService: Sendable {
         let me = await userID()
         let n = Self.homeShelfSize
         async let recent = attempt { try await recentlyPlayed(limit: 50) }
-        async let topTracks = attempt { try await topTracks(limit: n) }
-        async let topArtists = attempt { try await topArtists(limit: n) }
+        async let topTracks = attempt { try await self.topTracks(limit: n) }
+        async let topArtists = attempt { try await self.topArtists(limit: n) }
         async let albums = attempt { try await savedAlbums(limit: n, next: nil).items }
         async let playlists = attempt { try await myPlaylists(limit: n, next: nil, userID: me).items }
         async let followed = attempt { try await followedArtists(limit: n, next: nil).items }
