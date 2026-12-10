@@ -50,16 +50,16 @@ struct RootView: View {
         @Bindable var model = model
         TabView(selection: $model.tab) {
             Tab("Home", systemImage: "house.fill", value: AppTab.home) {
-                HomeTab().miniPlayerBanner()
+                HomeTab().offlineBanner().miniPlayerBanner()
             }
             Tab("Library", systemImage: "square.stack.fill", value: AppTab.library) {
-                LibraryTab().miniPlayerBanner()
+                LibraryTab().offlineBanner().miniPlayerBanner()
             }
             Tab("History", systemImage: "clock.arrow.circlepath", value: AppTab.history) {
-                HistoryTab().miniPlayerBanner()
+                HistoryTab().offlineBanner().miniPlayerBanner()
             }
             Tab(value: AppTab.search, role: .search) {
-                SearchTab().miniPlayerBanner()
+                SearchTab().offlineBanner().miniPlayerBanner()
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)

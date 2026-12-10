@@ -200,11 +200,13 @@ struct NowPlayingSettingsPage: View {
             Section {
                 Picker("Keep Screen On", selection: $model.keepScreenOnMinutes) {
                     ForEach(ScreenKeeper.choices, id: \.self) { minutes in
-                        Text(minutes == 0 ? "Off" : minutes == 60 ? "1 Hour" : "\(minutes) Minutes").tag(minutes)
+                        Text(minutes == 0 ? "Off" : minutes == ScreenKeeper.always ? "Always" : minutes == 60 ? "1 Hour" : "\(minutes) Minutes").tag(minutes)
                     }
                 }
             } footer: {
-                Text("While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off.")
+                Text(model.keepScreenOnMinutes == ScreenKeeper.always
+                     ? "While music plays with Songless open, the screen stays on and never dims."
+                     : "While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off.")
             }
         }
         .navigationTitle("Now Playing")

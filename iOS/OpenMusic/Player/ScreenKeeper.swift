@@ -2,14 +2,18 @@ import OpenMusicCore
 import SwiftUI
 import UIKit
 
-/// "Keep Screen On While Playing": while music plays with OpenMusic in front, the screen stays on for the chosen
+/// "Keep Screen On While Playing": while music plays with Songless in front, the screen stays on for the chosen
 /// minutes after the last touch, then dims, and a minute later the phone's own Auto-Lock takes over and turns it
-/// off. Any touch brings the brightness back and starts the minutes again.
+/// off. Any touch brings the brightness back and starts the minutes again. `always` never dims or lets it lock
+/// while music plays.
 @MainActor
 final class ScreenKeeper {
     static let shared = ScreenKeeper()
-    /// Choices in Settings, in minutes; 0 leaves the screen to Auto-Lock.
-    static let choices = [0, 5, 10, 15, 30, 60]
+    /// Choices in Settings, in minutes; 0 leaves the screen to Auto-Lock, `always` keeps it on while playing.
+    static let always = -1
+    static let choices = [0, 5, 10, 15, 30, 60, always]
+    /// A song change or a short buffer isn't the music stopping: the screen stays kept this long after it.
+    static let pauseGrace: Duration = .seconds(30)
     static let dimmedBrightness: CGFloat = 0.06
 
     private var minutes = 0
@@ -18,13 +22,36 @@ final class ScreenKeeper {
     private var savedBrightness: CGFloat?
     private var loop: Task<Void, Never>?
     private var installed = false
+    private var release: Task<Void, Never>?
 
     /// Called whenever the setting, playback or the app's foreground state changes.
     func update(minutes: Int, playing: Bool, foreground: Bool) {
         self.minutes = minutes
-        let wanted = minutes > 0 && playing && foreground
+        let wanted = minutes != 0 && playing && foreground
+        if wanted {
+            release?.cancel()
+            release = nil
+        } else if active && minutes != 0 && foreground {
+            // Stopped playing while in front: wait a little, the next song is usually just loading.
+            guard release == nil else { return }
+            release = Task { [weak self] in
+                try? await Task.sleep(for: Self.pauseGrace)
+                guard !Task.isCancelled, let self else { return }
+                self.release = nil
+                self.set(active: false)
+            }
+            return
+        } else {
+            release?.cancel()
+            release = nil
+        }
+        set(active: wanted)
+    }
+
+    private func set(active wanted: Bool) {
         guard wanted != active else { return }
         active = wanted
+        diag("screen", wanted ? "keeping the screen on (\(minutes < 0 ? "always" : "\(minutes) min"))" : "back to Auto-Lock")
         if wanted {
             installTouchWatch()
             lastTouch = Date()
@@ -45,14 +72,22 @@ final class ScreenKeeper {
 
     private func tick() {
         guard active else { return }
+        guard minutes > 0 else {
+            // Always on: something else (a video player, the system) may have handed the screen back to Auto-Lock.
+            if !UIApplication.shared.isIdleTimerDisabled { UIApplication.shared.isIdleTimerDisabled = true }
+            return
+        }
         let idle = Date().timeIntervalSince(lastTouch)
         let limit = TimeInterval(minutes * 60)
         if idle >= limit + 60 {
             // Dimmed for a minute: let Auto-Lock turn the screen off.
             UIApplication.shared.isIdleTimerDisabled = false
-        } else if idle >= limit, savedBrightness == nil, let screen = currentScreen {
-            savedBrightness = screen.brightness
-            withScreen { $0.brightness = Self.dimmedBrightness }
+        } else {
+            if !UIApplication.shared.isIdleTimerDisabled { UIApplication.shared.isIdleTimerDisabled = true }
+            if idle >= limit, savedBrightness == nil, let screen = currentScreen {
+                savedBrightness = screen.brightness
+                withScreen { $0.brightness = Self.dimmedBrightness }
+            }
         }
     }
 

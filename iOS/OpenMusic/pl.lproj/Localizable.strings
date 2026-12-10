@@ -908,3 +908,9 @@
 "SoundCloud can't play this song, no copy found elsewhere." = "SoundCloud nie może odtworzyć tego utworu, nigdzie indziej nie znaleziono kopii.";
 "Protected on SoundCloud" = "Chroniony na SoundCloud";
 "Not available on SoundCloud here" = "Tutaj niedostępny na SoundCloud";
+
+/* ScreenKeeper, OfflineBanner */
+"Always" = "Zawsze";
+"While music plays with Songless open, the screen stays on and never dims." = "Gdy gra muzyka, a Songless jest otwarty, ekran pozostaje włączony i nie przygasa.";
+"Only downloaded songs play." = "Grają tylko pobrane utwory.";
+"Shows your downloads" = "Pokazuje twoje pobrane";

@@ -908,3 +908,9 @@
 "SoundCloud can't play this song, no copy found elsewhere." = "SoundCloud can't play this song, no copy found elsewhere.";
 "Protected on SoundCloud" = "Protected on SoundCloud";
 "Not available on SoundCloud here" = "Not available on SoundCloud here";
+
+/* ScreenKeeper, OfflineBanner */
+"Always" = "Always";
+"While music plays with Songless open, the screen stays on and never dims." = "While music plays with Songless open, the screen stays on and never dims.";
+"Only downloaded songs play." = "Only downloaded songs play.";
+"Shows your downloads" = "Shows your downloads";
