@@ -94,14 +94,14 @@ private struct ConvertTargetList: View {
                 .padding(.vertical, 2)
             }
             Section {
-                ForEach(ProviderID.allCases, id: .self) { (id: ProviderID) in
+                ForEach(ProviderID.allCases, id: \.self) { (id: ProviderID) in
                     let reason = session.unavailableReason(id)
                     Button { session.start(id) } label: {
                         HStack(spacing: 12) {
                             ColorTile(symbol: id.markSymbol, color: id.brandColor, size: 34)
                                 .saturation(reason == nil ? 1 : 0)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(id.displayName).foregroundStyle(reason == nil ? .primary : .secondaryText)
+                                Text(id.displayName).foregroundStyle(reason == nil ? Color.primary : Color.secondaryText)
                                 if let reason { Text(reason).font(.footnote).foregroundStyle(.secondaryText) }
                             }
                         }

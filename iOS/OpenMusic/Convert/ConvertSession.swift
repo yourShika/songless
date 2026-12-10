@@ -164,13 +164,17 @@ final class ConvertSession {
         let lanes = target == .spotify ? 3 : 4
         await withDiscardingTaskGroup { group in
             for _ in 0..<lanes {
-                group.addTask { @MainActor in
-                    while !Task.isCancelled, let i = self.takeRow() {
-                        await self.matchRow(i, on: target)
-                        self.matched += 1
-                    }
-                }
+                group.addTask { await self.lane(on: target) }
             }
+        }
+    }
+
+    /// One of the parallel searches: takes the next song until none are left.
+    private func lane(on target: ProviderID) async {
+        while !Task.isCancelled {
+            guard let i = takeRow() else { return }
+            await matchRow(i, on: target)
+            matched += 1
         }
     }
 
