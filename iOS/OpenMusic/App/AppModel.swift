@@ -76,6 +76,10 @@ final class AppModel {
         didSet { UserDefaults.standard.set(youtubeStandIn, forKey: "playback.youtubeStandIn") }
     }
     /// A short muted loop of the song's music video behind Now Playing, like Spotify's Canvas.
+    /// Minutes the screen stays on while playing (then dims, then Auto-Lock); 0 is off. See `ScreenKeeper`.
+    var keepScreenOnMinutes = UserDefaults.standard.integer(forKey: "playback.keepScreenOn") {
+        didSet { UserDefaults.standard.set(keepScreenOnMinutes, forKey: "playback.keepScreenOn") }
+    }
     var canvasEnabled = UserDefaults.standard.object(forKey: "playback.canvas") as? Bool ?? true {
         didSet { UserDefaults.standard.set(canvasEnabled, forKey: "playback.canvas") }
     }

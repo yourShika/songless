@@ -170,6 +170,11 @@ private struct PlaybackSection: View {
             Toggle("Autoplay", isOn: $settings.autoplay)
             Toggle("Canvas", isOn: $model.canvasEnabled)
             Toggle("Spotify Fallback", isOn: $model.youtubeStandIn)
+            Picker("Keep Screen On", selection: $model.keepScreenOnMinutes) {
+                ForEach(ScreenKeeper.choices, id: \.self) { minutes in
+                    Text(minutes == 0 ? "Off" : minutes == 60 ? "1 Hour" : "\(minutes) Minutes").tag(minutes)
+                }
+            }
             Toggle("Sound Check", isOn: $settings.normalizeVolume)
             VStack(alignment: .leading, spacing: 6) {
                 LabeledContent("Crossfade") {
@@ -201,7 +206,7 @@ private struct PlaybackSection: View {
         } header: {
             Text("Playback").foregroundStyle(.secondaryText)
         } footer: {
-            Text("Autoplay keeps similar music going when the queue ends. Sound Check plays songs at a similar volume. Canvas loops the song's music video behind Now Playing. Spotify Fallback plays a Spotify song from YouTube Music when Spotify can't play it (the Spotify app isn't open).")
+            Text("Autoplay keeps similar music going when the queue ends. Sound Check plays songs at a similar volume. Canvas loops the song's music video behind Now Playing. Spotify Fallback plays a Spotify song from YouTube Music when Spotify can't play it (the Spotify app isn't open). Keep Screen On keeps the screen lit while music plays, dims it after the chosen time without a touch, and a minute later lets Auto-Lock turn it off.")
                 .foregroundStyle(.secondaryText)
         }
     }
