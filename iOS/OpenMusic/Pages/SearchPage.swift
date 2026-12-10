@@ -1,5 +1,6 @@
 import OpenMusicCore
 import SwiftUI
+import UIKit
 
 struct SearchTab: View {
     @Environment(AppModel.self) private var model
@@ -11,6 +12,7 @@ struct SearchTab: View {
             SearchContent()
                 // The same Songless color as Library and History, behind browsing and results alike.
                 .background { SonglessBackdrop(artwork: model.player.current?.artwork) }
+                .background { OneClearButton().frame(width: 0, height: 0) }
                 .navigationTitle("Search")
                 // Results start right under the field and scopes, as in Music; the large title is for browsing.
                 .toolbarTitleDisplayMode(model.submittedQuery.isEmpty ? .inlineLarge : .inline)
@@ -56,6 +58,44 @@ struct SearchTab: View {
             let found = await model.suggestions(query)
             guard !Task.isCancelled else { return }
             suggestions = found
+        }
+    }
+}
+
+/// An active search field showed two x's: its own clear button and, beside it, the round close button iOS 26 adds
+/// to a navigation bar search (the old Cancel). The clear button stays; the close button goes. The keyboard closes
+/// with Search or by scrolling the results. SwiftUI has no switch for it, so this sets it on the `UISearchController`
+/// `.searchable` installs in the navigation item.
+private struct OneClearButton: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) { controller.apply() }
+
+    final class Controller: UIViewController {
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            apply()
+        }
+
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            apply()
+        }
+
+        func apply() {
+            hideCancel()
+            // `.searchable` may attach its controller after this view appears.
+            DispatchQueue.main.async { [weak self] in self?.hideCancel() }
+        }
+
+        private func hideCancel() {
+            var controllers = navigationController?.viewControllers ?? []
+            var parent = self.parent
+            while let p = parent { controllers.append(p); parent = p.parent }
+            for controller in controllers {
+                guard let search = controller.navigationItem.searchController else { continue }
+                search.automaticallyShowsCancelButton = false
+                search.searchBar.setShowsCancelButton(false, animated: false)
+            }
         }
     }
 }
