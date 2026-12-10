@@ -382,7 +382,7 @@ public sealed partial class ShellPage : Page
     public void HandleLink(Uri link)
     {
         Log.Info($"link: {link.Scheme}://{link.Host}");
-        if (!BrowserSignIn.HandleCallback(link)) Log.Info("link: not one OpenMusic handles; ignored");
+        if (!BrowserSignIn.HandleCallback(link)) Log.Info("link: not one Songless handles; ignored");
     }
 
     // MARK: First run

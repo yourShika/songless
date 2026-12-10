@@ -5,7 +5,7 @@ namespace OpenMusic.App.Interop;
 
 /// <summary>
 /// Gives the unpackaged process an explicit AppUserModelID and a Start menu shortcut carrying it, as an installer
-/// would, so the Windows media flyout, the taskbar and notifications say "OpenMusic" instead of "Unknown app". Per user,
+/// would, so the Windows media flyout, the taskbar and notifications say "Songless" instead of "Unknown app". Per user,
 /// no admin rights; the shortcut is rewritten only when it points at another exe.
 /// </summary>
 internal static partial class AppIdentity
@@ -23,10 +23,12 @@ internal static partial class AppIdentity
             using (var key = Registry.CurrentUser.CreateSubKey($@"Software\Classes\AppUserModelId\{AppUserModelId}"))
             {
                 key.SetValue("DisplayName", OpenMusic.Core.ProductInfo.Name);
-                var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "OpenMusic.png");
+                var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "Songless.png");
                 if (File.Exists(icon)) key.SetValue("IconUri", icon);
             }
-            EnsureShortcut();
+            // Demo and snapshot runs (screenshots, a build folder) leave the Start menu alone.
+            var args = Environment.GetCommandLineArgs();
+            if (!args.Any(a => a is "--demo" or "--snapshot")) EnsureShortcut();
         }
         catch (Exception e)
         {
@@ -40,7 +42,7 @@ internal static partial class AppIdentity
         if (exe is null) return;
         var programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
         var path = Path.Combine(programs, OpenMusic.Core.ProductInfo.Name + ".lnk");
-        var ico = Path.Combine(AppContext.BaseDirectory, "Assets", "OpenMusic.ico");
+        var ico = Path.Combine(AppContext.BaseDirectory, "Assets", "Songless.ico");
         if (File.Exists(path))
         {
             var existing = (IShellLinkW)new CShellLink();

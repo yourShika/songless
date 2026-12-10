@@ -20,14 +20,14 @@
 
         <TitleBar
             x:Name="AppTitleBar"
-            Title="OpenMusic"
+            Title="Songless"
             IsBackButtonVisible="True"
             IsBackButtonEnabled="False"
             IsPaneToggleButtonVisible="True"
             BackRequested="TitleBar_BackRequested"
             PaneToggleRequested="TitleBar_PaneToggleRequested">
             <TitleBar.IconSource>
-                <ImageIconSource ImageSource="ms-appx:///Assets/OpenMusic.png" />
+                <ImageIconSource ImageSource="ms-appx:///Assets/Songless.png" />
             </TitleBar.IconSource>
             <TitleBar.Content>
             <AutoSuggestBox

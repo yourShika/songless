@@ -9,8 +9,8 @@
     <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
     <Deterministic>true</Deterministic>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <Company>OpenMusic</Company>
-    <Product>OpenMusic</Product>
-    <Version>0.1.0</Version>
+    <Company>Songless</Company>
+    <Product>Songless</Product>
+    <Version>1.0.0</Version>
   </PropertyGroup>
 </Project>

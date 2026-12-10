@@ -115,7 +115,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Image Source="ms-appx:///Assets/OpenMusic.png" Width="32" Height="32" VerticalAlignment="Top" />
+                <Image Source="ms-appx:///Assets/Songless.png" Width="32" Height="32" VerticalAlignment="Top" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="OpenMusic" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <TextBlock x:Name="VersionText" Style="{StaticResource CardCaptionStyle}" />

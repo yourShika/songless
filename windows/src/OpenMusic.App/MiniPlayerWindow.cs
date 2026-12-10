@@ -21,7 +21,7 @@ public sealed class MiniPlayerWindow : Window
         SystemBackdrop = new MicaBackdrop { Kind = MicaKind.Base };
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(View.DragElement);
-        var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "OpenMusic.ico");
+        var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "Songless.ico");
         if (File.Exists(icon)) AppWindow.SetIcon(icon);
         var presenter = CompactOverlayPresenter.Create();
         presenter.InitialSize = CompactOverlaySize.Medium;

@@ -6,7 +6,7 @@ public static partial class Log
 {
     private static readonly Lock Gate = new();
     public static string Path { get; } = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), OpenMusic.Core.ProductInfo.FolderName, "logs", "openmusic.log");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), OpenMusic.Core.ProductInfo.FolderName, "logs", "songless.log");
 
     public static void Info(string message) => Write("INFO", message);
 

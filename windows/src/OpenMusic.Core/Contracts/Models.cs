@@ -12,26 +12,47 @@ public enum ProviderId
 {
     [JsonStringEnumMemberName("youtubeMusic")] YouTubeMusic,
     [JsonStringEnumMemberName("spotify")] Spotify,
+    [JsonStringEnumMemberName("soundcloud")] SoundCloud,
 }
 
 public static class ProviderIdExtensions
 {
-    /// <summary>The wire and storage name: "youtubeMusic", "spotify" (Swift's raw value).</summary>
-    public static string RawValue(this ProviderId id) => id == ProviderId.YouTubeMusic ? "youtubeMusic" : "spotify";
+    /// <summary>The wire and storage name: "youtubeMusic", "spotify", "soundcloud" (Swift's raw value).</summary>
+    public static string RawValue(this ProviderId id) => id switch
+    {
+        ProviderId.YouTubeMusic => "youtubeMusic",
+        ProviderId.Spotify => "spotify",
+        _ => "soundcloud",
+    };
 
-    public static string DisplayName(this ProviderId id) => id == ProviderId.YouTubeMusic ? "YouTube Music" : "Spotify";
+    public static string DisplayName(this ProviderId id) => id switch
+    {
+        ProviderId.YouTubeMusic => "YouTube Music",
+        ProviderId.Spotify => "Spotify",
+        _ => "SoundCloud",
+    };
 
-    /// <summary>Two-letter prefix the mock catalogs put on ids ("yt", "sp").</summary>
-    public static string Short(this ProviderId id) => id == ProviderId.YouTubeMusic ? "yt" : "sp";
+    /// <summary>Two-letter prefix the mock catalogs put on ids ("yt", "sp", "sc").</summary>
+    public static string Short(this ProviderId id) => id switch
+    {
+        ProviderId.YouTubeMusic => "yt",
+        ProviderId.Spotify => "sp",
+        _ => "sc",
+    };
 
     public static ProviderId? Parse(string raw) => raw switch
     {
         "youtubeMusic" => ProviderId.YouTubeMusic,
         "spotify" => ProviderId.Spotify,
+        "soundcloud" => ProviderId.SoundCloud,
         _ => null,
     };
 
+    /// <summary>The services the sync wire knows (YouTube Music and Spotify).</summary>
     public static IReadOnlyList<ProviderId> All { get; } = [ProviderId.YouTubeMusic, ProviderId.Spotify];
+
+    /// <summary>Every service Songless plays, in the order Swift's <c>ProviderID.allCases</c> lists them.</summary>
+    public static IReadOnlyList<ProviderId> Every { get; } = [ProviderId.YouTubeMusic, ProviderId.Spotify, ProviderId.SoundCloud];
 }
 
 // MARK: - Artwork

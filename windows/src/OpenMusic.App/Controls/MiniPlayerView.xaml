@@ -31,8 +31,8 @@
             Foreground="White"
             Content="&#xE73F;"
             Click="BackToMain_Click"
-            AutomationProperties.Name="Back to OpenMusic"
-            ToolTipService.ToolTip="Back to OpenMusic" />
+            AutomationProperties.Name="Back to Songless"
+            ToolTipService.ToolTip="Back to Songless" />
 
         <StackPanel VerticalAlignment="Bottom" Padding="16,0,16,12" Spacing="2">
             <TextBlock Text="{x:Bind Player.Title, Mode=OneWay}" Foreground="White" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
