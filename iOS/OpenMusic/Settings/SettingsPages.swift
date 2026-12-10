@@ -181,6 +181,11 @@ struct NowPlayingSettingsPage: View {
                 Text("Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time.")
             }
             Section {
+                Toggle("Song-Colored Progress Bar", isOn: $model.songColoredProgress)
+            } footer: {
+                Text("The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white.")
+            }
+            Section {
                 Picker("Keep Screen On", selection: $model.keepScreenOnMinutes) {
                     ForEach(ScreenKeeper.choices, id: \.self) { minutes in
                         Text(minutes == 0 ? "Off" : minutes == 60 ? "1 Hour" : "\(minutes) Minutes").tag(minutes)

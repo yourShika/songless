@@ -84,6 +84,10 @@ final class AppModel {
     var canvasEnabled = UserDefaults.standard.object(forKey: "playback.canvas") as? Bool ?? true {
         didSet { UserDefaults.standard.set(canvasEnabled, forKey: "playback.canvas") }
     }
+    /// Now Playing's progress bar takes the song's color (`ArtworkPalette.accent`) instead of white.
+    var songColoredProgress = UserDefaults.standard.object(forKey: "nowPlaying.songColoredProgress") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(songColoredProgress, forKey: "nowPlaying.songColoredProgress") }
+    }
     /// Settings › Language: "" follows the iPhone, else "en", "de" or "pl" (`AppLanguage`).
     var language = AppLanguage.choice {
         didSet { AppLanguage.set(language) }

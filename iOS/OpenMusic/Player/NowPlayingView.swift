@@ -65,7 +65,7 @@ struct NowPlayingView: View {
                         CompactHeader(track: track, namespace: art)
                         QueuePane()
                     }
-                    Controls()
+                    Controls(accent: progressAccent)
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 8)
@@ -121,6 +121,13 @@ struct NowPlayingView: View {
             _ = await (liked, lyrics, header, loop)
         }
         .accessibilityAction(.escape) { dismiss() }
+    }
+
+    /// The played part of the progress bar: the song's color (Settings › Now Playing), else white. Changes with the
+    /// palette, which animates on song change.
+    private var progressAccent: Color {
+        guard model.songColoredProgress else { return .white }
+        return (palette ?? ArtworkPalette.cached(model.player.current?.artwork))?.accent ?? .white
     }
 
     /// The lyrics card's color: the middle of the cover, deepened.
@@ -487,11 +494,12 @@ private struct MarqueeCore: View {
 // MARK: Controls
 
 private struct Controls: View {
+    var accent: Color = .white
     @Environment(AppModel.self) private var model
 
     var body: some View {
         VStack(spacing: 14) {
-            Scrubber()
+            Scrubber(accent: accent)
             Transport()
             BottomBar()
         }
@@ -500,6 +508,8 @@ private struct Controls: View {
 }
 
 struct Scrubber: View {
+    /// The played part and the knob.
+    var accent: Color = .white
     @Environment(AppModel.self) private var model
     @State private var dragFraction: Double?
 
@@ -513,10 +523,10 @@ struct Scrubber: View {
                 let dragging = dragFraction != nil
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.25))
-                    Capsule().fill(.white)
+                    Capsule().fill(accent)
                         .frame(width: max(0, geo.size.width * fraction))
                     // The knob, a little larger while dragging.
-                    Circle().fill(.white)
+                    Circle().fill(accent)
                         .frame(width: dragging ? 16 : 12, height: dragging ? 16 : 12)
                         .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
                         .offset(x: max(0, geo.size.width * fraction - (dragging ? 8 : 6)))
@@ -549,6 +559,8 @@ struct Scrubber: View {
             .scaleEffect(dragFraction == nil ? 1 : 1.04)
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: dragFraction == nil)
+        // The next song's color flows in with the backdrop's.
+        .animation(.easeInOut(duration: 0.9), value: accent)
         .sensoryFeedback(.selection, trigger: dragFraction == nil)
         .accessibilityElement()
         .accessibilityLabel("Position")

@@ -158,6 +158,9 @@ struct ArtworkView: View {
 nonisolated struct ArtworkPalette: Equatable, Sendable {
     /// Row by row, top left first.
     var colors: [Color]
+    /// The cover's most colorful color, made light enough to stand out on the backdrop at the controls (the
+    /// song-colored progress bar). White for gray covers.
+    var accent: Color = .white
 
     var top: Color { colors[1] }
     var bottom: Color { colors[7] }
@@ -174,11 +177,58 @@ nonisolated struct ArtworkPalette: Equatable, Sendable {
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: 3, height: 3))
         let px = data.bindMemory(to: UInt8.self, capacity: 36)
         // Memory order is top row first for this bitmap.
-        let colors = (0..<9).map { i -> Color in
-            let (r, g, b) = adjusted(Double(px[i * 4]) / 255, Double(px[i * 4 + 1]) / 255, Double(px[i * 4 + 2]) / 255)
-            return Color(.sRGB, red: r, green: g, blue: b)
+        let raw = (0..<9).map { i in (Double(px[i * 4]) / 255, Double(px[i * 4 + 1]) / 255, Double(px[i * 4 + 2]) / 255) }
+        let shown = raw.map { adjusted($0.0, $0.1, $0.2) }
+        let colors = shown.map { Color(.sRGB, red: $0.0, green: $0.1, blue: $0.2) }
+        let (r, g, b) = accent(raw: raw, bottomRow: Array(shown[6...8]))
+        return ArtworkPalette(colors: colors, accent: Color(.sRGB, red: r, green: g, blue: b))
+    }
+
+    /// The most colorful cell's hue at full brightness (saturation 0.45 to 0.7), lifted toward white until it has
+    /// 3:1 contrast or better against the unplayed part of the bar: 25 % white over the backdrop's bottom row, which
+    /// the backdrop's gradient darkens to about half there. Gray covers get white.
+    static func accent(raw: [(Double, Double, Double)], bottomRow: [(Double, Double, Double)]) -> (Double, Double, Double) {
+        func hsv(_ c: (Double, Double, Double)) -> (h: Double, s: Double, v: Double) {
+            let (r, g, b) = c
+            let mx = max(r, g, b), mn = min(r, g, b), d = mx - mn
+            guard d > 0.0001 else { return (0, 0, mx) }
+            var h: Double
+            if mx == r { h = (g - b) / d } else if mx == g { h = (b - r) / d + 2 } else { h = (r - g) / d + 4 }
+            h /= 6
+            if h < 0 { h += 1 }
+            return (h, mx > 0 ? d / mx : 0, mx)
         }
-        return ArtworkPalette(colors: colors)
+        func rgb(h: Double, s: Double, v: Double) -> (Double, Double, Double) {
+            let sector = Int(h * 6) % 6, f = h * 6 - Double(Int(h * 6))
+            let p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s)
+            switch sector {
+            case 0: return (v, t, p)
+            case 1: return (q, v, p)
+            case 2: return (p, v, t)
+            case 3: return (p, q, v)
+            case 4: return (t, p, v)
+            default: return (v, p, q)
+            }
+        }
+        func luminance(_ c: (Double, Double, Double)) -> Double {
+            func lin(_ x: Double) -> Double { x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4) }
+            return 0.2126 * lin(c.0) + 0.7152 * lin(c.1) + 0.0722 * lin(c.2)
+        }
+        // Chroma (saturation times value) picks the color the eye sees on the cover, not a near-black tint.
+        let pick = raw.map(hsv).max { $0.s * $0.v < $1.s * $1.v } ?? (0, 0, 1)
+        let colorful = pick.s * pick.v > 0.12
+        let base = rgb(h: pick.h, s: colorful ? min(0.7, max(0.45, pick.s)) : 0, v: 1)
+        let n = Double(max(1, bottomRow.count))
+        let back = bottomRow.reduce((0.0, 0.0, 0.0)) { ($0.0 + $1.0 / n, $0.1 + $1.1 / n, $0.2 + $1.2 / n) }
+        let track = (back.0 * 0.45 * 0.75 + 0.25, back.1 * 0.45 * 0.75 + 0.25, back.2 * 0.45 * 0.75 + 0.25)
+        let trackL = luminance(track)
+        var out = base
+        for step in 0...20 {
+            let t = Double(step) / 20
+            out = (base.0 + (1 - base.0) * t, base.1 + (1 - base.1) * t, base.2 + (1 - base.2) * t)
+            if (luminance(out) + 0.05) / (trackL + 0.05) >= 3 { break }
+        }
+        return out
     }
 
     /// Saturation x1.3, then luma (of the gamma values) between 0.1 and 0.42: white text keeps 4.5:1 or better.
