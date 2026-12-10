@@ -821,3 +821,6 @@
 "Show Less" = "Show Less";
 "More on SoundCloud" = "More on SoundCloud";
 "Following" = "Following";
+
+/* DetailPages.swift (album and playlist) */
+"Shows this album from %@" = "Shows this album from %@";

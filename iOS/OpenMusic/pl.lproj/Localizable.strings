@@ -821,3 +821,6 @@
 "Show Less" = "PokaÅ¼ mniej";
 "More on SoundCloud" = "WiÄ™cej na SoundCloud";
 "Following" = "Obserwujesz";
+
+/* DetailPages.swift (album and playlist) */
+"Shows this album from %@" = "Pokazuje ten album z %@";
