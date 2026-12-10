@@ -1,0 +1,110 @@
+using System.Collections.ObjectModel;
+using OpenMusic.App.Controls;
+using OpenMusic.App.Services;
+using OpenMusic.App.ViewModels;
+using OpenMusic.Core.Library;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
+using static OpenMusic.App.Pages.PageParts;
+
+namespace OpenMusic.App.Pages;
+
+/// <summary>
+/// A Songless playlist: a cover mosaic, its name, which services its songs come from, Play and Shuffle, and its songs
+/// (each plays through its own service). Songs are added from any song's menu (Add to Playlist).
+/// </summary>
+public sealed partial class MixPage : Page
+{
+    private readonly TrackList _list = new();
+    private readonly Grid _header = new() { ColumnSpacing = 28, Padding = new Thickness(8, 28, 8, 20) };
+    private Mix? _mix;
+
+    public Guid MixId => _mix?.Id ?? Guid.Empty;
+
+    public MixPage()
+    {
+        InitializeComponent();
+        _header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _header.ColumnDefinitions.Add(new ColumnDefinition());
+        _list.Header = _header;
+        _list.Padding = new Thickness(28, 0, 28, 24);
+        Content = _list;
+        Loaded += (_, _) => App.Services.Mixes.Changed += Reload;
+        Unloaded += (_, _) => App.Services.Mixes.Changed -= Reload;
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        if (e.Parameter is string id && Guid.TryParse(id, out var guid)) _mix = App.Services.Mixes.Get(guid);
+        Draw();
+    }
+
+    private void Reload()
+    {
+        if (_mix is null) return;
+        _mix = App.Services.Mixes.Get(_mix.Id);
+        if (_mix is null)
+        {
+            ShellPage.Current.Navigate("library");
+            return;
+        }
+        Draw();
+    }
+
+    private void Draw()
+    {
+        _header.Children.Clear();
+        if (_mix is not { } mix)
+        {
+            _header.Children.Add(Secondary(Strings.Get("Mix_Missing", "This playlist isn't here anymore.")));
+            _list.Rows = [];
+            return;
+        }
+        var cover = MixCover(mix, 232);
+        _header.Children.Add(cover);
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Spacing = 4 };
+        Grid.SetColumn(text, 1);
+        text.Children.Add(new TextBlock
+        {
+            Text = Strings.Get("Mix_Kind", "Songless Playlist"),
+            Style = Style("CaptionTextBlockStyle"),
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        });
+        text.Children.Add(new TextBlock { Text = mix.Title, Style = Style("TitleLargeTextBlockStyle"), TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
+        var meta = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        meta.Children.Add(ServiceMarks(mix.Services, 14));
+        var total = mix.Tracks.Sum(t => t.Duration ?? 0);
+        meta.Children.Add(new TextBlock { Text = Format.Songs(mix.Tracks.Count, total), Style = Style("CaptionTextBlockStyle"), VerticalAlignment = VerticalAlignment.Center });
+        text.Children.Add(meta);
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0) };
+        Button Action(string glyph, string label, Action run, bool accent = false)
+        {
+            var b = new Button
+            {
+                MinWidth = 112,
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new FontIcon { Glyph = glyph, FontSize = 14 }, new TextBlock { Text = label } } },
+            };
+            if (accent) b.Style = Style("AccentButtonStyle");
+            b.IsEnabled = mix.Tracks.Count > 0;
+            b.Click += (_, _) => run();
+            return b;
+        }
+        var player = App.Services.Player;
+        buttons.Children.Add(Action("", Strings.Get("Play", "Play"), () => player.Play(mix.Tracks.ToList(), shuffled: false, context: mix.Context), accent: true));
+        buttons.Children.Add(Action("", Strings.Get("Shuffle", "Shuffle"), () => player.Play(mix.Tracks.ToList(), shuffled: true, context: mix.Context)));
+        var more = new Button { Content = new FontIcon { Glyph = "", FontSize = 14 } };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(more, Strings.Get("More", "More"));
+        more.Click += (_, _) => MediaMenus.ForMix(mix).ShowAt(more);
+        buttons.Children.Add(more);
+        text.Children.Add(buttons);
+        _header.Children.Add(text);
+
+        _list.Context = mix.Context;
+        _list.Mix = mix.Id;
+        _list.Rows = new ObservableCollection<TrackRow>(mix.Tracks.Select((t, i) => new TrackRow(t, i) { ShowArtist = true }));
+        if (mix.Tracks.Count == 0)
+            text.Children.Add(Secondary(Strings.Get("Mix_Empty", "Add songs from any service: right-click a song and choose Add to Playlist.")));
+    }
+}

@@ -14,8 +14,7 @@
         Padding="12,0,16,0"
         ColumnSpacing="12"
         Background="{ThemeResource PlayerBarBackgroundBrush}"
-        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-        BorderThickness="0,1,0,0">
+        BorderThickness="0">
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="LeftColumn" Width="*" MinWidth="180" />
             <ColumnDefinition x:Name="CenterColumn" Width="Auto" />
@@ -42,12 +41,22 @@
                     <ColumnDefinition Width="56" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <controls:ArtworkView Width="56" Height="56" CornerRadius="6" Source="{x:Bind ViewModel.Artwork, Mode=OneWay}" Pixels="128" />
+                <controls:ArtworkView x:Name="BarArt" Width="56" Height="56" CornerRadius="6" Source="{x:Bind ViewModel.Artwork, Mode=OneWay}" Pixels="128" />
                 <FontIcon Glyph="&#xEC4F;" FontSize="20" Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                           Visibility="{x:Bind controls:ShelfView.Not(ViewModel.HasTrack), Mode=OneWay}" />
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock AutomationProperties.AutomationId="BarTitle" Text="{x:Bind ViewModel.Title, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                    <TextBlock Text="{x:Bind ViewModel.Artist, Mode=OneWay}" Style="{StaticResource CardSubtitleTextStyle}" />
+                    <!-- The artist, and which service plays the song: a small mark, its name in the tooltip. -->
+                    <Grid ColumnSpacing="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ContentPresenter x:Name="ServiceMark" Width="12" Height="12" VerticalAlignment="Center"
+                                          ToolTipService.ToolTip="{x:Bind ViewModel.ServiceName, Mode=OneWay}"
+                                          AutomationProperties.Name="{x:Bind ViewModel.ServiceName, Mode=OneWay}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Artist, Mode=OneWay}" Style="{StaticResource CardSubtitleTextStyle}" VerticalAlignment="Center" />
+                    </Grid>
                 </StackPanel>
             </Grid>
         </Button>

@@ -1487,6 +1487,15 @@ public sealed class PlayerController : INotifyPropertyChanged
         RaiseCursorDerived();
     }
 
+    /// <summary>History from a backup: merged with what's here, newest first, one entry per song, capped as usual.</summary>
+    public void MergeHistory(IEnumerable<PlayedTrack> played)
+    {
+        var merged = _recentlyPlayed.Concat(played).OrderByDescending(p => p.PlayedAt)
+            .DistinctBy(p => p.Track.Id).Take(MaxRecentlyPlayed).ToList();
+        SetRecentlyPlayed(merged);
+        Notify(PlayerChange.Queue);
+    }
+
     private void SetRecentlyPlayed(List<PlayedTrack> list)
     {
         _recentlyPlayed = list;

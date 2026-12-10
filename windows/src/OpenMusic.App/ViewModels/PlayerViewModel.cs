@@ -67,6 +67,37 @@ public sealed partial class PlayerViewModel : ObservableObject
     [ObservableProperty] public partial int CurrentLyricIndex { get; set; } = -1;
     [ObservableProperty] public partial string UpNextHeader { get; set; } = "Playing Next";
     [ObservableProperty] public partial bool IsLoading { get; set; }
+    /// <summary>The service playing the song: "YouTube Music", "Spotify", "SoundCloud" (empty with nothing loaded).</summary>
+    [ObservableProperty] public partial string ServiceName { get; set; } = "";
+    [ObservableProperty] public partial ProviderId? Service { get; set; }
+
+    /// <summary>The current cover's colors (the Songless palette when nothing plays or before the cover is sampled).</summary>
+    public ArtworkPalette Palette { get; private set; } = ArtworkPalette.Songless;
+
+    /// <summary>The palette changed: views crossfade to it (animate false when it's the first one shown).</summary>
+    public event Action<ArtworkPalette>? PaletteChanged;
+
+    /// <summary>The song changed: true when the queue moved forward (the next cover slides in from the right), false
+    /// for Previous.</summary>
+    public event Action<bool>? TrackChanged;
+
+    private int _lastIndex = -1;
+    private string? _paletteTrackId;
+    private int _paletteRequest;
+
+    private async Task LoadPaletteAsync(Track? track)
+    {
+        var request = ++_paletteRequest;
+        _paletteTrackId = track?.Id;
+        var url = track?.Artwork?.Url(64) ?? (track is null ? null : Artwork);
+        var palette = url is null ? null : ArtworkPalette.Cached(url) ?? await ArtworkPalette.LoadAsync(url);
+        if (request != _paletteRequest) return;
+        var next = palette ?? (track is null ? ArtworkPalette.Songless : ArtworkPalette.Neutral);
+        if (ReferenceEquals(next, Palette)) return;
+        Palette = next;
+        OnPropertyChanged(nameof(Palette));
+        PaletteChanged?.Invoke(next);
+    }
 
     /// <summary>0…100 for the volume slider.</summary>
     public double Volume
@@ -219,6 +250,16 @@ public sealed partial class PlayerViewModel : ObservableObject
         Artwork = track?.Artwork?.Url(600);
         if (track is { Artwork: null }) _ = FillArtworkAsync(track);
         SourceLabel = _player.SourceLabel ?? "";
+        Service = track?.Provider;
+        ServiceName = track?.Provider.DisplayName() ?? "";
+        if (track?.Id != _paletteTrackId)
+        {
+            var index = _player.CurrentIndex ?? -1;
+            var forward = index >= _lastIndex || _lastIndex < 0;
+            _lastIndex = index;
+            if (_paletteTrackId is not null || track is not null) TrackChanged?.Invoke(forward);
+            _ = LoadPaletteAsync(track);
+        }
         if (track?.Id != _lyricsTrackId) _ = LoadLyrics(track);
         if (track?.Id != _likedTrackId)
         {
@@ -287,7 +328,12 @@ public sealed partial class PlayerViewModel : ObservableObject
     private async Task FillArtworkAsync(Track track)
     {
         var art = await TrackArtwork.FindAsync(track);
-        if (art is not null && _player.Current?.Id == track.Id && Artwork is null) Artwork = art.Url(600);
+        if (art is not null && _player.Current?.Id == track.Id && Artwork is null)
+        {
+            Artwork = art.Url(600);
+            _paletteTrackId = null;
+            _ = LoadPaletteAsync(track with { Artwork = art });
+        }
     }
 
     private async Task LoadLyrics(Track? track)

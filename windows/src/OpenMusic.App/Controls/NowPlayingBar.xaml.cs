@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -29,12 +30,63 @@ public sealed partial class NowPlayingBar : UserControl
         Scrubber.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => EndScrub()), true);
         Scrubber.ValueChanged += Scrubber_ValueChanged;
         SetScrubber(ViewModel.Position);
+        // The scrubber's played part takes the song's color (Settings › Now Playing): one brush behind every state of
+        // the track and thumb, recolored in place, so the color flows from song to song.
+        foreach (var key in TintKeys) Scrubber.Resources[key] = _tint;
+        ViewModel.PaletteChanged += _ => UpdateTint(animate: true);
+        App.Services.Settings.Changed += () => UpdateTint(animate: true);
+        ActualThemeChanged += (_, _) => UpdateTint(animate: false);
+        UpdateTint(animate: false);
+        UpdateServiceMark();
+    }
+
+    private static readonly string[] TintKeys =
+    [
+        "SliderTrackValueFill", "SliderTrackValueFillPointerOver", "SliderTrackValueFillPressed",
+        "SliderThumbBackground", "SliderThumbBackgroundPointerOver", "SliderThumbBackgroundPressed",
+    ];
+
+    private readonly Microsoft.UI.Xaml.Media.SolidColorBrush _tint = new(Windows.UI.Color.FromArgb(255, 0x7E, 0xCE, 0xC8));
+    private Microsoft.UI.Xaml.Media.Animation.Storyboard? _tintStory;
+
+    /// <summary>The song's accent on dark, deepened on light (the accent is lifted toward white for dark backdrops);
+    /// the Songless sea green when the setting is off or nothing plays.</summary>
+    public static Windows.UI.Color TintFor(ArtworkPalette palette, bool dark, bool songColored)
+    {
+        var sea = dark ? Windows.UI.Color.FromArgb(255, 0x7E, 0xCE, 0xC8) : Windows.UI.Color.FromArgb(255, 0x20, 0x78, 0x76);
+        if (!songColored || ReferenceEquals(palette, ArtworkPalette.Songless)) return sea;
+        return dark ? palette.Accent : ArtworkPalette.Mix(palette.Accent, Windows.UI.Color.FromArgb(255, 0, 0, 0), 0.5);
+    }
+
+    private void UpdateTint(bool animate)
+    {
+        var target = TintFor(ViewModel.Palette, ActualTheme == ElementTheme.Dark, App.Services.Settings.Values.SongColoredProgress);
+        _tintStory?.Stop();
+        if (!animate)
+        {
+            _tint.Color = target;
+            return;
+        }
+        var anim = new Microsoft.UI.Xaml.Media.Animation.ColorAnimation { To = target, Duration = TimeSpan.FromMilliseconds(900) };
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(anim, _tint);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(anim, "Color");
+        var story = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        story.Children.Add(anim);
+        _tintStory = story;
+        story.Begin();
+    }
+
+    private void UpdateServiceMark()
+    {
+        ServiceMark.Content = ViewModel.Service is { } service ? BrandMarks.For(service, 12) : null;
+        ServiceMark.Visibility = ViewModel.Service is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(PlayerViewModel.Position) or nameof(PlayerViewModel.DurationSeconds) && !_scrubbing)
             SetScrubber(ViewModel.Position);
+        if (e.PropertyName == nameof(PlayerViewModel.Service)) UpdateServiceMark();
     }
 
     private void SetScrubber(double value)

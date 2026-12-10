@@ -31,6 +31,9 @@ public sealed class AppOptions
     public MockDataset Dataset { get; private set; } = MockDataset.Demo;
     public string? DemoArtDirectory { get; private set; }
     public string? Screen { get; private set; }
+
+    /// <summary><c>--lang en|de|pl</c>: the language for this run (snapshots of each language).</summary>
+    public string? Language { get; private set; }
     public string? Pane { get; private set; }
     public bool Mini { get; private set; }
     public bool Play { get; private set; }
@@ -68,6 +71,7 @@ public sealed class AppOptions
                 case "--dataset": o.Dataset = Next() == "sample" ? MockDataset.Sample : MockDataset.Demo; break;
                 case "--demo-art": o.DemoArtDirectory = Path.GetFullPath(Next()); break;
                 case "--screen": o.Screen = Next(); break;
+                case "--lang": o.Language = Next(); break;
                 case "--pane": o.Pane = Next(); break;
                 case "--mini": o.Mini = true; break;
                 case "--play": o.Play = true; break;

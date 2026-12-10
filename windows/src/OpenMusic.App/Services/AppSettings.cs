@@ -25,6 +25,29 @@ public sealed class AppSettings
         [JsonPropertyName("deviceName")] public string? DeviceName { get; set; }
         [JsonPropertyName("recentSearches")] public List<string> RecentSearches { get; set; } = [];
         [JsonPropertyName("stations")] public List<RecentStation> Stations { get; set; } = [];
+
+        // Songless (the iPhone app's settings, same meaning; Backup maps them to its keys).
+        /// <summary>Seconds of overlap between songs, 0 (off) to 12.</summary>
+        [JsonPropertyName("crossfadeSeconds")] public double CrossfadeSeconds { get; set; }
+        /// <summary>smooth, linear, gentle or dip (CrossfadeCurve's raw values).</summary>
+        [JsonPropertyName("crossfadeCurve")] public string CrossfadeCurve { get; set; } = "smooth";
+        [JsonPropertyName("gaplessAlbums")] public bool GaplessAlbums { get; set; } = true;
+        [JsonPropertyName("fadeOnPause")] public bool FadeOnPause { get; set; }
+        [JsonPropertyName("sleepTimerMinutes")] public int SleepTimerMinutes { get; set; } = 30;
+        /// <summary>A song a service can't play (Spotify without a device, a SoundCloud Go+ preview) plays its YouTube
+        /// Music match instead (iOS "playback.youtubeStandIn").</summary>
+        [JsonPropertyName("spotifyFallback")] public bool SpotifyFallback { get; set; } = true;
+        /// <summary>The looping music-video clip behind Now Playing.</summary>
+        [JsonPropertyName("canvas")] public bool Canvas { get; set; } = true;
+        [JsonPropertyName("songColoredProgress")] public bool SongColoredProgress { get; set; } = true;
+        /// <summary>"" follows Windows; else en, de or pl.</summary>
+        [JsonPropertyName("language")] public string Language { get; set; } = "";
+        /// <summary>Discord status through Overtone: null until the user chooses (on whenever the agent answers).</summary>
+        [JsonPropertyName("overtone")] public bool? Overtone { get; set; }
+        [JsonPropertyName("overtonePort")] public int OvertonePort { get; set; } = 8787;
+        /// <summary>The user's own Spotify app (developer dashboard), for PKCE sign-in.</summary>
+        [JsonPropertyName("spotifyClientId")] public string? SpotifyClientId { get; set; }
+        [JsonPropertyName("outputDevice")] public string? OutputDevice { get; set; }
     }
 
     public sealed class RecentStation
@@ -43,6 +66,9 @@ public sealed class AppSettings
     public Data Values { get; }
 
     public event Action? RecentSearchesChanged;
+
+    /// <summary>Any value changed (raised by <see cref="Save"/>, on the UI thread).</summary>
+    public event Action? Changed;
 
     public AppSettings(string path)
     {
@@ -66,6 +92,7 @@ public sealed class AppSettings
     /// <summary>Saves on the next idle turn, once per burst of changes.</summary>
     public void Save()
     {
+        Changed?.Invoke();
         if (_savePending) return;
         _savePending = true;
         App.Services.Dispatcher.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, SaveNow);

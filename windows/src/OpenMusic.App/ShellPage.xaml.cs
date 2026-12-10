@@ -60,7 +60,23 @@ public sealed partial class ShellPage : Page
         foreach (var bar in new[] { ContinueBar, ApproveBar, PageErrorBar, NoticeBar })
             bar.RegisterPropertyChangedCallback(InfoBar.IsOpenProperty, (_, _) => UpdateInfoBars());
         UpdateInfoBars();
+        var player = App.Services.PlayerViewModel;
+        PageGlow.Show(player.Palette, animate: false);
+        player.PaletteChanged += p => PageGlow.Show(p, animate: true);
+        ActualThemeChanged += (_, _) => UpdateGlowStrength();
+        ShelvesPage.Drawn += () => Splash.Ready();
+        App.Services.Mixes.Changed += () => _ = LoadPlaylistsAsync();
     }
+
+    /// <summary>Home glows fully with the song's colors; other pages faintly; light theme gently.</summary>
+    private void UpdateGlowStrength()
+    {
+        var home = ContentFrame.Content is ShelvesPage { IsHome: true };
+        var light = ActualTheme == ElementTheme.Light;
+        PageGlow.Strength = (home ? 1.0 : 0.55) * (light ? 0.45 : 1.0);
+    }
+
+    public LaunchSplash LaunchSplash => Splash;
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -122,6 +138,12 @@ public sealed partial class ShellPage : Page
             case "nowplaying":
                 Navigate("home");
                 ShowNowPlaying(true);
+                break;
+            case "browse":
+                Navigate("search");
+                break;
+            case "mix" when App.Services.Mixes.Sorted.FirstOrDefault() is { } firstMix:
+                Navigate("mix", firstMix.Id.ToString());
                 break;
             default:
                 Navigate(screen);
@@ -561,23 +583,38 @@ public sealed partial class ShellPage : Page
         _shownPlaylists = -1;
         _shownCompact = null;
         var services = App.Services;
-        PlaylistsHeader.Visibility = services.Provider.IsSignedIn ? Visibility.Visible : Visibility.Collapsed;
-        if (!services.Provider.IsSignedIn) return;
-        IReadOnlyList<MediaItem> items;
-        try
+        PlaylistsHeader.Visibility = Visibility.Visible;
+        IReadOnlyList<MediaItem> items = [];
+        if (services.Provider.IsSignedIn)
         {
-            var page = await services.Cache.GetAsync("library:playlists", () => services.Provider.LibraryAsync(LibraryKind.Playlists, null));
-            items = page.Items;
-        }
-        catch (Exception e)
-        {
-            Log.Error($"playlists: {e.Message}");
-            return;
+            try
+            {
+                var page = await services.Cache.GetAsync("library:playlists", () => services.Provider.LibraryAsync(LibraryKind.Playlists, null));
+                items = page.Items;
+            }
+            catch (Exception e)
+            {
+                Log.Error($"playlists: {e.Message}");
+            }
         }
         if (generation != _playlistsGeneration) return;
-        // The playlists go right after the header, the group item after them.
+        // Songless's own playlists first (newest first), then the service's; the group item after them.
         Nav.MenuItems.Remove(PlaylistsGroup);
-        var index = Nav.MenuItems.IndexOf(PlaylistsHeader) + 1;
+        var index = Nav.MenuItems.IndexOf(NewMixItem) + 1;
+        foreach (var mix in services.Mixes.Sorted)
+        {
+            var key = "mix:" + mix.Id;
+            var nav = new NavigationViewItem { Content = mix.Title, Tag = key, Icon = new FontIcon { Glyph = "" } };
+            ToolTipService.SetToolTip(nav, mix.Title);
+            nav.ContextFlyout = MediaMenus.ForMix(mix);
+            if (mix.Covers(120).FirstOrDefault() is { } art) _ = SetPlaylistIconAsync(nav, art);
+            _playlistItems[key] = nav;
+            _playlistOrder.Add(nav);
+            Nav.MenuItems.Insert(index++, nav);
+            var child = new NavigationViewItem { Content = mix.Title, Tag = key, Icon = new FontIcon { Glyph = "" } };
+            ToolTipService.SetToolTip(child, mix.Title);
+            _groupChildren.Add(child);
+        }
         foreach (var item in items.OfType<MediaItem.PlaylistItem>().Where(p => !p.Playlist.IsLikedSongs))
         {
             if (_playlistItems.ContainsKey(item.Playlist.ProviderID)) continue;
@@ -585,7 +622,7 @@ public sealed partial class ShellPage : Page
             {
                 Content = item.Playlist.Title,
                 Tag = "playlist:" + item.Playlist.ProviderID,
-                Icon = new FontIcon { Glyph = "\uE8FD" },
+                Icon = new FontIcon { Glyph = "" },
             };
             ToolTipService.SetToolTip(nav, item.Playlist.Title);
             nav.ContextFlyout = MediaMenus.For(item);
@@ -593,7 +630,7 @@ public sealed partial class ShellPage : Page
             _playlistItems[item.Playlist.ProviderID] = nav;
             _playlistOrder.Add(nav);
             Nav.MenuItems.Insert(index++, nav);
-            var child = new NavigationViewItem { Content = item.Playlist.Title, Tag = nav.Tag, Icon = new FontIcon { Glyph = "\uE8FD" } };
+            var child = new NavigationViewItem { Content = item.Playlist.Title, Tag = nav.Tag, Icon = new FontIcon { Glyph = "" } };
             ToolTipService.SetToolTip(child, item.Playlist.Title);
             if (item.Playlist.Artwork?.Url(120) is { } childArt) _ = SetPlaylistIconAsync(child, childArt);
             _groupChildren.Add(child);
@@ -656,6 +693,29 @@ public sealed partial class ShellPage : Page
             nav.Icon = new ImageIcon { Source = source, Width = 20, Height = 20 };
     }
 
+    private async void NewMixItem_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e) => await NewMixAsync();
+
+    /// <summary>Asks for a name and makes a new Songless playlist (which can hold songs from every service), then opens it.
+    /// <paramref name="tracks"/> go in right away ("Add to Playlist › New Playlist…").</summary>
+    public async Task<OpenMusic.Core.Library.Mix?> NewMixAsync(IReadOnlyList<Track>? tracks = null)
+    {
+        var box = new TextBox { PlaceholderText = Strings.Get("NewPlaylist_Placeholder", "My playlist"), MinWidth = 320 };
+        var dialog = new ContentDialog
+        {
+            Title = Strings.Get("NewPlaylist_Title", "New Playlist"),
+            Content = box,
+            PrimaryButtonText = Strings.Get("Create", "Create"),
+            CloseButtonText = Strings.Get("Cancel", "Cancel"),
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        box.Loaded += (_, _) => box.Focus(FocusState.Programmatic);
+        if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return null;
+        var mix = App.Services.Mixes.Create(box.Text, tracks);
+        if (tracks is null) Navigate("mix", mix.Id.ToString());
+        else ShowNotice(Strings.Format("AddedToPlaylist", "Added to {0}", mix.Title), InfoBarSeverity.Success);
+        return mix;
+    }
+
     /// <summary>The playlists changed (New Playlist): list them again.</summary>
     public void RefreshPlaylists()
     {
@@ -677,6 +737,11 @@ public sealed partial class ShellPage : Page
         {
             "home" => (typeof(ShelvesPage), (object?)ShelvesPage.Home),
             "new" => (typeof(ShelvesPage), ShelvesPage.New),
+            "search" when parameter is null => (typeof(ShelvesPage), ShelvesPage.Browse),
+            "library" => (typeof(LibraryPage), null),
+            "history" => (typeof(HistoryPage), null),
+            "mix" => (typeof(MixPage), parameter),
+            _ when tag.StartsWith("mix:", StringComparison.Ordinal) => (typeof(MixPage), tag["mix:".Length..]),
             "radio" => (typeof(RadioPage), null),
             "recent" => (typeof(LibraryGridPage), LibraryGridPage.Recent),
             "albums" => (typeof(LibraryGridPage), LibraryGridPage.Albums),
@@ -728,10 +793,12 @@ public sealed partial class ShellPage : Page
         PageErrorBar.IsOpen = false;
         var tag = e.SourcePageType.Name switch
         {
-            nameof(ShelvesPage) => e.Parameter as string == ShelvesPage.New ? "new" : "home",
+            nameof(ShelvesPage) => e.Parameter as string switch { ShelvesPage.New => "new", ShelvesPage.Browse => "search", _ => "home" },
+            nameof(LibraryPage) or nameof(LibraryGridPage) or nameof(SongsPage) or nameof(AlbumPage) or nameof(ArtistPage) => "library",
+            nameof(HistoryPage) => "history",
+            nameof(MixPage) => "mix:" + e.Parameter,
+            nameof(SearchPage) => "search",
             nameof(RadioPage) => "radio",
-            nameof(LibraryGridPage) => e.Parameter as string,
-            nameof(SongsPage) => e.Parameter as string,
             nameof(PlaylistPage) => "playlist:" + e.Parameter,
             nameof(DevicesPage) => "devices",
             nameof(SettingsPage) => "settings",
@@ -740,6 +807,7 @@ public sealed partial class ShellPage : Page
         _syncingSelection = true;
         Nav.SelectedItem = tag is null ? null : FindItem(tag);
         _syncingSelection = false;
+        UpdateGlowStrength();
     }
 
     private NavigationViewItem? FindItem(string tag) =>
@@ -769,6 +837,7 @@ public sealed partial class ShellPage : Page
         NowPlaying.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (hadFocus) ContentFrame.Focus(FocusState.Programmatic);
         if (show) NowPlaying.OnShown();
+        else NowPlaying.OnHidden();
         Bar.SetNowPlayingOpen(show);
         AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack || show;
     }

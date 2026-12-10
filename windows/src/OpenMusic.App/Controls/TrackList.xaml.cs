@@ -16,13 +16,16 @@ public sealed partial class TrackList : UserControl
         // A UserControl doesn't apply its own Padding: it belongs to the list (and its header), so pages can inset rows.
         RegisterPropertyChangedCallback(PaddingProperty, (_, _) => List.Padding = Padding);
         ListHelpers.AttachContextMenu(List, item => item is TrackRow row
-            ? Services.MediaMenus.ForTrack(row.Track, () => (_rows.Select(r => r.Track).ToList(), row.Index, Context), Playlist, Removed)
+            ? Services.MediaMenus.ForTrack(row.Track, () => (_rows.Select(r => r.Track).ToList(), row.Index, Context), Playlist, Removed, Mix)
             : null);
         ListHelpers.OnNearEnd(List, () => NearEnd?.Invoke());
     }
 
     /// <summary>The playlist these rows belong to: its songs' menus offer Remove from Playlist when it's editable.</summary>
     internal Playlist? Playlist { get; set; }
+
+    /// <summary>The Songless playlist these rows belong to: their menus offer Remove from This Playlist.</summary>
+    internal Guid? Mix { get; set; }
 
     /// <summary>A song was removed from <see cref="Playlist"/> through its menu.</summary>
     public event Action? Removed;

@@ -76,6 +76,8 @@ public sealed partial class ShelvesViewModel : PageViewModel
 
     public Task LoadAsync(string kind) => Run(async () =>
     {
+        // Search's browse view shows what New shows (the provider's explore shelves).
+        if (kind == "browse") kind = "new";
         var request = ++_request;
         var key = $"shelves:{kind}";
         if (Services.Cache.TryGet<List<ShelfModel>>(key, out var memory))
@@ -120,7 +122,7 @@ public sealed partial class ShelvesViewModel : PageViewModel
         {
             if (request == _request) IsRefreshing = false;
         }
-    }, kind == "new" ? "New" : "Home");
+    }, kind == "home" ? "Home" : "New");
 
     private static bool SameShelves(IReadOnlyList<Shelf> a, IReadOnlyList<Shelf> b) =>
         a.Count == b.Count && a.Zip(b).All(p => p.First.Title == p.Second.Title && p.First.Items.Count == p.Second.Items.Count

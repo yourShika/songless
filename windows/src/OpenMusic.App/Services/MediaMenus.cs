@@ -32,7 +32,7 @@ public static class MediaMenus
     /// <summary>A song's menu. <paramref name="list"/> plays the whole list from the song; <paramref name="inPlaylist"/>
     /// adds Remove from Playlist for an editable playlist.</summary>
     public static MenuFlyout ForTrack(Track track, Func<(IReadOnlyList<Track> Tracks, int Index, PlaybackContext? Context)>? list = null,
-        Playlist? inPlaylist = null, Action? removed = null)
+        Playlist? inPlaylist = null, Action? removed = null, Guid? inMix = null)
     {
         var menu = new MenuFlyout();
         menu.Opening += (_, _) =>
@@ -53,11 +53,19 @@ public static class MediaMenus
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(Item("Go to Album", "\uE93C", "MenuGoToAlbum", () => _ = GoToAlbumAsync(track)));
             menu.Items.Add(Item("Go to Artist", "\uE77B", "MenuGoToArtist", () => _ = GoToArtistAsync(track)));
+            menu.Items.Add(new MenuFlyoutSeparator());
+            // Songless playlists take songs from any service; the service's own only its songs, when signed in.
+            var serviceEditable = signedIn && caps.HasFlag(ProviderCapabilities.PlaylistEditing) && track.Provider == Provider.Id;
+            menu.Items.Add(AddToPlaylistMenu([track], serviceEditable ? account : null));
+            if (inMix is { } mixId)
+                menu.Items.Add(Item(Strings.Get("RemoveFromPlaylist", "Remove from This Playlist"), "\uE74D", "MenuRemoveFromMix", () =>
+                {
+                    S.Mixes.Remove(track, mixId);
+                    removed?.Invoke();
+                }));
             if (signedIn && (caps.HasFlag(ProviderCapabilities.PlaylistEditing) || caps.HasFlag(ProviderCapabilities.Like)))
             {
-                menu.Items.Add(new MenuFlyoutSeparator());
-                if (caps.HasFlag(ProviderCapabilities.PlaylistEditing)) menu.Items.Add(AddToPlaylistMenu([track], account));
-                if (caps.HasFlag(ProviderCapabilities.Like)) menu.Items.Add(LikeItem(track, account));
+                if (caps.HasFlag(ProviderCapabilities.Like) && track.Provider == Provider.Id) menu.Items.Add(LikeItem(track, account));
                 if (inPlaylist is { IsEditable: true } playlist && caps.HasFlag(ProviderCapabilities.PlaylistEditing))
                     menu.Items.Add(Item("Remove from Playlist", "\uE74D", "MenuRemoveFromPlaylist", () => _ = RemoveAsync(track, playlist, account, removed)));
             }
@@ -81,11 +89,10 @@ public static class MediaMenus
             menu.Items.Add(Item("Go to Album", "\uE93C", "MenuGoToAlbum", () => Shell.Navigate("album", album.ProviderID)));
             if (album.Artists.FirstOrDefault(a => a.Id is not null) is { } artist)
                 menu.Items.Add(Item("Go to Artist", "\uE77B", "MenuGoToArtist", () => Shell.Navigate("artist", artist.Id)));
-            if (Provider.IsSignedIn && Provider.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing))
             {
                 menu.Items.Add(new MenuFlyoutSeparator());
-                var account = WriteAccount();
-                var sub = AddToPlaylistMenu([], account);
+                var editable = Provider.IsSignedIn && Provider.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing);
+                var sub = AddToPlaylistMenu([], editable ? WriteAccount() : null);
                 sub.Tag = album;
                 menu.Items.Add(sub);
             }
@@ -201,22 +208,88 @@ public static class MediaMenus
         return item;
     }
 
-    /// <summary>Add to Playlist ›: New Playlist…, then the account's own playlists.</summary>
-    private static MenuFlyoutSubItem AddToPlaylistMenu(IReadOnlyList<Track> tracks, PlaylistWriteAccount account)
+    /// <summary>Add to Playlist ›: New Playlist… (a Songless playlist), the Songless playlists, then the service account's
+    /// own playlists when it can edit them (<paramref name="account"/> not null).</summary>
+    private static MenuFlyoutSubItem AddToPlaylistMenu(IReadOnlyList<Track> tracks, PlaylistWriteAccount? account)
     {
-        var sub = new MenuFlyoutSubItem { Text = "Add to Playlist", Icon = new FontIcon { Glyph = "\uE90B" } };
+        var sub = new MenuFlyoutSubItem { Text = Strings.Get("AddToPlaylist", "Add to Playlist"), Icon = new FontIcon { Glyph = "\uE90B" } };
         AutomationProperties.SetAutomationId(sub, "MenuAddToPlaylist");
         async Task<IReadOnlyList<Track>> Resolve() => tracks.Count > 0 ? tracks
             : sub.Tag is Album album ? (await Provider.AlbumAsync(album.ProviderID)).Tracks : [];
-        sub.Items.Add(Item("New Playlist…", "\uE710", "MenuNewPlaylist", () => _ = NewPlaylistAsync(Resolve, account)));
+        sub.Items.Add(Item(Strings.Get("NewPlaylistEllipsis", "New Playlist…"), "\uE710", "MenuNewPlaylist", async () =>
+        {
+            var list = await Resolve();
+            await Shell.NewMixAsync(list);
+        }));
+        var mixes = S.Mixes.Sorted;
+        if (mixes.Count > 0) sub.Items.Add(new MenuFlyoutSeparator());
+        foreach (var mix in mixes.Take(30))
+        {
+            var m = mix;
+            sub.Items.Add(Item(m.Title, "\uE8D6", "MenuMix-" + m.Id, async () =>
+            {
+                var list = await Resolve();
+                var added = S.Mixes.Add(list, m.Id);
+                Shell.ShowNotice(added == 0 ? Strings.Format("AlreadyInPlaylist", "Already in {0}", m.Title)
+                    : Strings.Format("AddedToPlaylist", "Added to {0}", m.Title), InfoBarSeverity.Success);
+            }));
+        }
+        if (account is null) return sub;
         var playlists = Shell.KnownPlaylists.Where(p => p.IsEditable).ToList();
-        if (playlists.Count > 0) sub.Items.Add(new MenuFlyoutSeparator());
+        if (playlists.Count > 0)
+        {
+            sub.Items.Add(new MenuFlyoutSeparator());
+            sub.Items.Add(new MenuFlyoutItem { Text = Strings.Format("ServicePlaylists", "On {0}", Provider.Id.DisplayName()), IsEnabled = false });
+        }
         foreach (var playlist in playlists.Take(30))
         {
             var p = playlist;
             sub.Items.Add(Item(p.Title, "\uEC4F", "MenuPlaylist-" + p.ProviderID, () => _ = AddAsync(Resolve, p, account)));
         }
         return sub;
+    }
+
+    /// <summary>A Songless playlist's menu (its row in the pane, its card in Library).</summary>
+    public static MenuFlyout ForMix(OpenMusic.Core.Library.Mix mix)
+    {
+        var menu = new MenuFlyout();
+        menu.Opening += (_, _) =>
+        {
+            menu.Items.Clear();
+            var current = S.Mixes.Get(mix.Id) ?? mix;
+            menu.Items.Add(Item(Strings.Get("Play", "Play"), "\uE768", "MenuPlay", () => S.Player.Play(current.Tracks.ToList(), shuffled: false, context: current.Context)));
+            menu.Items.Add(Item(Strings.Get("Shuffle", "Shuffle"), "\uE8B1", "MenuShuffle", () => S.Player.Play(current.Tracks.ToList(), shuffled: true, context: current.Context)));
+            menu.Items.Add(Item(Strings.Get("AddToQueue", "Add to Queue"), "\uE710", "MenuAddToQueue", () => S.Player.AddToQueue(current.Tracks.ToList(), current.Context)));
+            menu.Items.Add(new MenuFlyoutSeparator());
+            menu.Items.Add(Item(Strings.Get("RenameEllipsis", "Rename…"), "\uE8AC", "MenuRenameMix", () => _ = RenameMixAsync(current)));
+            menu.Items.Add(Item(Strings.Get("DeletePlaylistEllipsis", "Delete Playlist…"), "\uE74D", "MenuDeleteMix", () => _ = DeleteMixAsync(current)));
+        };
+        return menu;
+    }
+
+    public static async Task RenameMixAsync(OpenMusic.Core.Library.Mix mix)
+    {
+        var box = new TextBox { Text = mix.Title, MinWidth = 320 };
+        var dialog = new ContentDialog
+        {
+            Title = Strings.Get("RenamePlaylist", "Rename Playlist"), Content = box,
+            PrimaryButtonText = Strings.Get("Rename", "Rename"), CloseButtonText = Strings.Get("Cancel", "Cancel"), DefaultButton = ContentDialogButton.Primary,
+        };
+        box.Loaded += (_, _) => { box.Focus(FocusState.Programmatic); box.SelectAll(); };
+        if (await Dialogs.ShowAsync(dialog) == ContentDialogResult.Primary) S.Mixes.Rename(mix.Id, box.Text);
+    }
+
+    public static async Task DeleteMixAsync(OpenMusic.Core.Library.Mix mix)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = Strings.Format("DeletePlaylistQuestion", "Delete “{0}”?", mix.Title),
+            Content = Strings.Get("DeletePlaylistDetail", "The playlist goes from Songless. The songs stay on their services."),
+            PrimaryButtonText = Strings.Get("Delete", "Delete"), CloseButtonText = Strings.Get("Cancel", "Cancel"), DefaultButton = ContentDialogButton.Close,
+        };
+        if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
+        S.Mixes.Delete(mix.Id);
+        if (Shell.ContentFrameElement.Content is Pages.MixPage page && page.MixId == mix.Id) Shell.Navigate("library");
     }
 
     private static async Task AddAsync(Func<Task<IReadOnlyList<Track>>> tracks, Playlist playlist, PlaylistWriteAccount account)

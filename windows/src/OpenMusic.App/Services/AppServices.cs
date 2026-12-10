@@ -38,8 +38,15 @@ public sealed class AppServices
     public PlayerViewModel PlayerViewModel { get; }
     public UndoStack Undo { get; } = new();
     public DpapiSecretStore Secrets { get; } = new(Dpapi.SecretsDirectory);
-    /// <summary>OpenMusic Sync, when this isn't a demo run. Created in <see cref="StartAsync"/>.</summary>
+    /// <summary>OpenMusic Sync against the hosted OpenMusic backend. Songless is local first: off unless
+    /// <c>SONGLESS_HOSTED_SYNC=1</c> (the code stays for later; nothing talks to the hosted server by default).</summary>
     public SyncHub? Sync { get; private set; }
+
+    /// <summary>Songless's own playlists, which mix services (mixes.json, the iPhone's format).</summary>
+    public OpenMusic.Core.Library.MixStore Mixes { get; }
+
+    /// <summary>Hosted sync was asked for explicitly.</summary>
+    public static bool HostedSyncEnabled => LaunchEnvironment.Get("SONGLESS_HOSTED_SYNC") == "1";
 
     /// <summary>The account requests are sent as changed (sign-in, sign-out, a switch, a synced sign-in arriving). Raised
     /// on the UI thread after the caches were emptied.</summary>
@@ -81,6 +88,8 @@ public sealed class AppServices
         Player.NormalizationEnabled = Settings.Values.Normalize;
         Player.Volume = (float)Math.Clamp(Settings.Values.Volume, 0, 1);
         Lyrics = new LyricsService(Player);
+        Mixes = new OpenMusic.Core.Library.MixStore(options.IsDemo ? null : Path.Combine(DataDirectory, "mixes.json"));
+        if (Mock is { } demoProvider) Mixes.Seed(DemoMixes(demoProvider));
         if (!options.NoRestore)
             Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(DataDirectory, options.IsDemo ? "queue-demo.json" : "queue.json")));
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
@@ -121,6 +130,25 @@ public sealed class AppServices
         SessionVersion++;
         if (settled) _ = Task.Run(() => DiskCache.Retain(Provider.Id, session));
         SessionChanged?.Invoke();
+    }
+
+    /// <summary>Demo runs: two playlists of the sample songs, one of them tagged across services to show a mixed list.</summary>
+    private static IEnumerable<OpenMusic.Core.Library.Mix> DemoMixes(MockProvider mock)
+    {
+        var tracks = mock.SampleTracks(24);
+        var now = DateTimeOffset.UtcNow;
+        var services = new[] { ProviderId.YouTubeMusic, ProviderId.Spotify, ProviderId.SoundCloud };
+        yield return new OpenMusic.Core.Library.Mix
+        {
+            Id = Guid.Parse("6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162"), Title = "Late Night Drive",
+            Tracks = tracks.Take(12).Select((t, i) => i % 4 == 1 ? t with { Provider = services[1 + i / 4 % 2] } : t).ToList(),
+            Created = now.AddDays(-12), Updated = now.AddHours(-3),
+        };
+        yield return new OpenMusic.Core.Library.Mix
+        {
+            Id = Guid.Parse("0C9B8A7F-6E5D-4C3B-2A19-08F7E6D5C4B3"), Title = "Sunday Morning",
+            Tracks = tracks.Skip(12).Take(9).ToList(), Created = now.AddDays(-30), Updated = now.AddDays(-2),
+        };
     }
 
     /// <summary>State changes, errors and (while playing) the position every 5 s go to the log, so playback can be
@@ -191,13 +219,20 @@ public sealed class AppServices
             {
                 Player.Resume();
             }
+            // History to look at: sample songs heard over the last days.
+            if (Player.RecentlyPlayed.Count == 0)
+            {
+                var now = DateTimeOffset.Now;
+                Player.MergeHistory(mock.SampleTracks(30).Skip(6).Take(14)
+                    .Select((t, i) => new PlayedTrack(t, now.AddMinutes(-(i * i * 37 + 12)))));
+            }
         }
         else if (restored && Options.Play)
         {
             Player.Resume();
         }
         Persistence?.Start();
-        if (!IsDemo)
+        if (!IsDemo && HostedSyncEnabled)
         {
             Sync = new SyncHub(this);
             Sync.Start();

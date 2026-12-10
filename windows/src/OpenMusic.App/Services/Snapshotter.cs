@@ -16,7 +16,7 @@ namespace OpenMusic.App.Services;
 /// </summary>
 public sealed class Snapshotter(MainWindow window, string directory)
 {
-    private static readonly string[] Screens = ["home", "new", "album", "artist", "playlist", "search", "songs", "albums", "lyrics", "queue", "nowplaying", "settings"];
+    private static readonly string[] Screens = ["home", "browse", "search", "library", "history", "mix", "album", "artist", "playlist", "songs", "lyrics", "queue", "nowplaying", "settings"];
 
     public async Task RunAsync()
     {
@@ -26,6 +26,10 @@ public sealed class Snapshotter(MainWindow window, string directory)
             Directory.CreateDirectory(directory);
             window.ResizeClient(1440, 900);
             await Settle(1500);
+            // The launch splash first (it waits for the snapshot to lift it), then the screens.
+            await Save(window.Shell, Path.Combine(directory, "splash.png"), 1440, 900, ElementTheme.Dark);
+            written++;
+            window.Shell.LaunchSplash.Lift(immediately: true);
             foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark })
             {
                 window.SetTheme(theme);
