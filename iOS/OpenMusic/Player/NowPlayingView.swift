@@ -385,16 +385,28 @@ private struct TitleRow: View {
 struct MarqueeText: View {
     let text: String
     let font: Font
+
+    var body: some View {
+        // A new title starts from scratch: no width measured for the last one, no glide still running. (A short
+        // title right after a long one used to inherit the long one's width and drift across the row.)
+        MarqueeCore(text: text, font: font).id(text)
+    }
+}
+
+private struct MarqueeCore: View {
+    let text: String
+    let font: Font
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var textWidth: CGFloat = 0
     @State private var boxWidth: CGFloat = 0
     @State private var offset: CGFloat = 0
 
     private let gap: CGFloat = 40
-    private let speed: CGFloat = 30 // points per second
+    private let speed: CGFloat = 40 // points per second
 
     var body: some View {
-        let overflows = textWidth > boxWidth + 1 && boxWidth > 0
+        // Only a title that really doesn't fit moves; one a few points too long just ends in the fade.
+        let overflows = textWidth > boxWidth + 6 && boxWidth > 0
         if reduceMotion {
             Text(text).font(font).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
         } else {
@@ -431,7 +443,8 @@ struct MarqueeText: View {
     }
 
     private func scroll(_ overflows: Bool) async {
-        offset = 0
+        // Back to the start at once, even if a glide was under way.
+        withTransaction(Transaction(animation: nil)) { offset = 0 }
         guard overflows else { return }
         let distance = textWidth + gap
         while !Task.isCancelled {
