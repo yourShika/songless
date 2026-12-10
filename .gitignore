@@ -34,3 +34,7 @@ CLAUDE.local.md
 .vscode/
 *.swp
 *~
+iOS/project-server.yml
+iOS/xtool.yml
+iOS/.bsp/
+build/
