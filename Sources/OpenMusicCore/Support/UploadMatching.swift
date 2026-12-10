@@ -30,8 +30,9 @@ extension SongMatching {
         public let query: String
 
         public init(_ track: Track) {
-            // "MAMA MA ||slowed||", "Song | Artist": bars separate like " - " does.
-            let title = track.title.replacingOccurrences(of: "|", with: " - ").replacingOccurrences(of: "_", with: " ")
+            // "MAMA MA ||slowed||", "Song | Artist": bars separate like " - " does. Compatibility forms make "𝙈𝘼𝙈𝘼"
+            // plain "MAMA".
+            let title = track.title.precomposedStringWithCompatibilityMapping.replacingOccurrences(of: "|", with: " - ").replacingOccurrences(of: "_", with: " ")
             versions = Upload.versions(title)
             let raw = SongMatching.words(title.lowercased())
             let folded = raw.map(Upload.fold)
@@ -126,7 +127,7 @@ extension SongMatching {
         }
 
         static func fold(_ text: String) -> String {
-            text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
+            text.precomposedStringWithCompatibilityMapping.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
         }
 
         /// "A, B & C feat. D" → ["A", "B", "C", "D"].
