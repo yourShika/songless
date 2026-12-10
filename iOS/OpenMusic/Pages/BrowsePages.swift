@@ -241,31 +241,7 @@ struct ShelfPage: View {
 
     var body: some View {
         Loader(key: "shelf:\(shelf.id)") { try await expanded() } content: { full in
-            ScrollView {
-                if full.isCategoryShelf {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
-                        ForEach(full.categories) { CategoryTile(category: $0) }
-                    }
-                    .padding(.horizontal, Metrics.gutter)
-                } else if full.items.allSatisfy({ if case .track = $0 { true } else { false } }) {
-                    let tracks = full.items.compactMap { if case .track(let t) = $0 { t } else { nil } }
-                    LazyVStack(spacing: 0) {
-                        ForEach(Array(tracks.enumerated()), id: \.element.id) { i, track in
-                            TrackRow(track: track) { model.play(tracks, startAt: i, from: PlaybackContext(kind: .other, title: full.title)) }
-                                .padding(.vertical, 5)
-                                .padding(.horizontal, Metrics.gutter)
-                            Divider().padding(.leading, Metrics.gutter + 60)
-                        }
-                    }
-                } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)], spacing: 22) {
-                        ForEach(full.items) { item in
-                            if case .artist(let a) = item { ArtistCircle(artist: a, size: 150) } else { MediaCard(item: item, width: 160) }
-                        }
-                    }
-                    .padding(.horizontal, Metrics.gutter)
-                }
-            }
+            ShelfContent(shelf: full, provider: provider, categoryHex: CategoryColor.remembered[shelf.id])
         }
         .navigationTitle(shelf.title)
         .navigationBarTitleDisplayMode(.inline)
@@ -275,6 +251,118 @@ struct ShelfPage: View {
         guard let token = shelf.moreToken, let provider = model.provider(provider) else { return shelf }
         let more = try await provider.shelf(moreToken: token)
         return more.items.isEmpty ? shelf : more
+    }
+}
+
+/// "See All" and a mood or genre: the title large on a wash of the category's color (or the first cover's colors),
+/// then songs as rows with Play / Shuffle, or a grid of covers, portraits or category tiles.
+private struct ShelfContent: View {
+    let shelf: Shelf
+    let provider: ProviderID
+    /// The category's own color, when the page is a mood or genre.
+    let categoryHex: String?
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var palette: ArtworkPalette?
+    @State private var appeared = false
+
+    private var tracks: [Track] { shelf.items.compactMap { if case .track(let t) = $0 { t } else { nil } } }
+    private var isTrackList: Bool { !shelf.items.isEmpty && tracks.count == shelf.items.count }
+    private var categoryColor: Color? {
+        categoryHex.map { CategoryColor.fill(hex: $0, title: shelf.title).top.mix(with: .white, by: 0.15) }
+    }
+
+    var body: some View {
+        let tint = PageTint(palette: palette, scheme: scheme)
+        let context = PlaybackContext(kind: .other, title: shelf.title)
+        let isCurrent = model.player.currentContext == context
+        let cover = shelf.items.lazy.compactMap(\.artwork).first
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                header(tint: tint)
+                if shelf.isCategoryShelf {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 12)], spacing: 12) {
+                        ForEach(shelf.categories) { CategoryTile(category: $0) }
+                    }
+                    .padding(.horizontal, Metrics.gutter)
+                } else if isTrackList {
+                    let tracks = tracks
+                    TintedPlayButtons(
+                        tint: tint,
+                        isCurrentPlaying: isCurrent && model.player.isPlaying,
+                        play: { if isCurrent { model.player.togglePlayPause() } else { model.play(tracks, from: context) } },
+                        shuffle: { model.play(tracks, shuffled: true, from: context) }
+                    )
+                    .padding(.horizontal, Metrics.gutter)
+                    .padding(.bottom, 18)
+                    ForEach(Array(tracks.enumerated()), id: \.element.id) { i, track in
+                        SongRow(track: track, subtitle: track.artistLine, showsDuration: true) { model.play(tracks, startAt: i, from: context) }
+                            .padding(.vertical, 5)
+                            .padding(.horizontal, Metrics.gutter)
+                    }
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)], spacing: 24) {
+                        ForEach(shelf.items) { cell($0) }
+                    }
+                    .padding(.horizontal, Metrics.gutter)
+                }
+            }
+            .padding(.bottom, 32)
+            .opacity(appeared ? 1 : 0)
+            .offset(y: appeared || reduceMotion ? 0 : 18)
+        }
+        .background {
+            if let categoryColor { ColorWash(color: categoryColor) } else { PaletteBackground(palette: palette) }
+        }
+        .tint(accent(tint))
+        .collapsingTitle(shelf.title, after: 70)
+        .task(id: cover?.url(minPixels: 64)) {
+            guard categoryHex == nil else { return }
+            if palette == nil { palette = ArtworkPalette.cached(cover) }
+            guard let sampled = await ArtworkPalette.resolved(cover) else { return }
+            withAnimation(.easeInOut(duration: 0.7)) { palette = sampled }
+        }
+        .onAppear { withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.55, bounce: 0.15)) { appeared = true } }
+    }
+
+    private func accent(_ tint: PageTint) -> Color {
+        guard let categoryColor else { return tint.accent }
+        return scheme == .dark ? categoryColor.mix(with: .white, by: 0.35) : categoryColor
+    }
+
+    @ViewBuilder
+    private func cell(_ item: MediaItem) -> some View {
+        switch item {
+        case .artist(let a): ArtistCircle(artist: a, size: 150)
+        case .album(let a): ReleaseCard(album: a, subtitle: a.artistLine, width: 160)
+        default: MediaCard(item: item, width: 160)
+        }
+    }
+
+    private func header(tint: PageTint) -> some View {
+        HStack(spacing: 16) {
+            if let categoryColor {
+                ColorTile(symbol: "music.note", color: categoryColor, size: 64)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(shelf.title)
+                    .font(.largeTitle.bold())
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 6) {
+                    ServiceMark(id: provider, size: 16)
+                    Text(shelf.subtitle.flatMap { $0.isEmpty || $0 == provider.displayName ? nil : $0 } ?? provider.displayName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondaryText)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(.horizontal, Metrics.gutter)
+        .padding(.top, 8)
+        .padding(.bottom, 22)
     }
 }
 
@@ -349,6 +437,7 @@ struct CategoryTile: View {
 
     private func open() {
         if let token = category.extra["moreToken"] {
+            CategoryColor.remembered[category.providerID] = category.extra["color"] ?? ""
             model.open(.shelf(Shelf(id: category.providerID, title: category.title, style: .carousel, items: [], moreToken: token), category.provider))
         } else {
             model.open(.playlist(category))
@@ -360,6 +449,9 @@ struct CategoryTile: View {
 /// Categories without a usable color get a stable hue from their name.
 nonisolated enum CategoryColor {
     struct Fill { let top: Color; let bottom: Color }
+
+    /// The provider's color of each category opened this run, by shelf id ("" for none), for its page's wash.
+    @MainActor static var remembered: [String: String] = [:]
 
     static func fill(hex: String?, title: String) -> Fill {
         let rgb = hex.flatMap(parse).flatMap { saturation($0) >= 0.22 ? $0 : nil } ?? fallback(title)
