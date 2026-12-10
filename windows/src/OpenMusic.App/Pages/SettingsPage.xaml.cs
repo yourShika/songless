@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using OpenMusic.App.Services;
 using OpenMusic.Core;
+using OpenMusic.Core.Library;
 using OpenMusic.Sync;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -8,40 +9,46 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Navigation;
+using Microsoft.UI.Xaml.Shapes;
+using static OpenMusic.App.Services.Strings;
 
 namespace OpenMusic.App.Pages;
 
+/// <summary>
+/// Settings, organized like the iPhone app's (Services, Playback, Crossfade, Now Playing, Language, Backup, Diagnostics
+/// Log, About) and shown like Windows 11 Settings: a list of categories, each its own page with a breadcrumb back.
+/// The parameter names the page ("crossfade"); none is the list.
+/// </summary>
 public sealed partial class SettingsPage : Page
 {
-    private bool _ready;
+    private readonly StackPanel AccountSection = new() { Spacing = 4 };
+    private readonly StackPanel YouTubeSection = new() { Spacing = 4 };
     private bool _rebuildPending;
+    private string _page = "";
+
+    private static AppServices S => App.Services;
 
     public SettingsPage()
     {
         InitializeComponent();
-        var services = App.Services;
-        ThemeBox.SelectedIndex = services.Settings.Values.Theme switch { "light" => 1, "dark" => 2, _ => 0 };
-        StreamBox.SelectedIndex = services.Settings.Values.StreamPreference == "hls" ? 1 : 0;
-        AutoplaySwitch.IsOn = services.Player.Autoplay;
-        SoundCheckSwitch.IsOn = services.Player.NormalizationEnabled;
-        VersionText.Text = $"Version {typeof(SettingsPage).Assembly.GetName().Version?.ToString(3)} · Windows App SDK 1.8 · .NET {Environment.Version}";
+        AutomationProperties.SetAutomationId(AccountSection, "AccountSection");
+        AutomationProperties.SetAutomationId(YouTubeSection, "YouTubeSection");
         Loaded += (_, _) =>
         {
-            services.Provider.PropertyChanged += Changed;
-            if (services.Sync is { } sync) sync.PropertyChanged += Changed;
-            Rebuild();
+            S.Provider.PropertyChanged += Changed;
+            if (S.Sync is { } sync) sync.PropertyChanged += Changed;
         };
         Unloaded += (_, _) =>
         {
-            services.Provider.PropertyChanged -= Changed;
-            if (services.Sync is { } sync) sync.PropertyChanged -= Changed;
+            S.Provider.PropertyChanged -= Changed;
+            if (S.Sync is { } sync) sync.PropertyChanged -= Changed;
         };
-        _ready = true;
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
-        if (e.Parameter as string == "about") DispatcherQueue.TryEnqueue(() => AboutHeader.StartBringIntoView());
+        _page = e.Parameter as string ?? "";
+        Show(_page);
     }
 
     private void Changed(object? sender, PropertyChangedEventArgs e)
@@ -52,18 +59,586 @@ public sealed partial class SettingsPage : Page
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             _rebuildPending = false;
-            Rebuild();
+            if (_page is "services" or "account")
+            {
+                BuildAccount();
+                BuildYouTube();
+            }
         });
     }
 
     private string _accountShape = "";
     private string _youtubeShape = "";
 
-    private void Rebuild()
+    private sealed record Category(string Key, string Glyph, string Title, string Caption);
+
+    private static IEnumerable<Category> Categories()
     {
+        if (S.Sync is not null) yield return new("account", "", T("Sync Server"), T("Continue what's playing on your other devices, and keep sign-ins and settings the same."));
+        yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs."));
+        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("Spotify Fallback")}, {T("Sleep Timer")}");
+        yield return new("crossfade", "", T("Crossfade"), CrossfadeSummary());
+        yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}");
+        yield return new("discord", "", T("Discord Status"), S.Overtone.StatusText);
+        yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows"));
+        yield return new("language", "", T("Language"), LanguageName(S.Settings.Values.Language));
+        yield return new("backup", "", T("Backup"), T("Save a backup of your playlists, history and settings as a file."));
+        yield return new("log", "", T("Diagnostics Log"), T("The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play."));
+        yield return new("about", "", F("About {0}", ProductInfo.Name), F("Version {0}", ProductInfo.Version));
+    }
+
+    private static string CrossfadeSummary()
+    {
+        var seconds = S.Settings.Values.CrossfadeSeconds;
+        return seconds <= 0 ? T("Off") : F("{0} s", (int)Math.Round(seconds)) + " · " + CurveTitle(CrossfadeCurves.Parse(S.Settings.Values.CrossfadeCurve));
+    }
+
+    private void Show(string page)
+    {
+        Body.Children.Clear();
+        var home = new Crumb("", T("Settings"));
+        Crumbs.ItemsSource = page.Length == 0
+            ? new[] { home }
+            : new[] { home, new Crumb(page, Categories().FirstOrDefault(c => c.Key == page)?.Title ?? page) };
+        Scroller.ChangeView(null, 0, null, disableAnimation: true);
+        switch (page)
+        {
+            case "account": BuildAccountPage(); break;
+            case "services": BuildServicesPage(); break;
+            case "playback": BuildPlaybackPage(); break;
+            case "crossfade": BuildCrossfadePage(); break;
+            case "nowplaying": BuildNowPlayingPage(); break;
+            case "discord": BuildDiscordPage(); break;
+            case "appearance": BuildAppearancePage(); break;
+            case "language": BuildLanguagePage(); break;
+            case "backup": BuildBackupPage(); break;
+            case "log": BuildLogPage(); break;
+            case "about": BuildAboutPage(); break;
+            default: BuildHome(); break;
+        }
+    }
+
+    private sealed record Crumb(string Key, string Title)
+    {
+        public override string ToString() => Title;
+    }
+
+    private void Crumbs_ItemClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args)
+    {
+        if (args.Item is Crumb { Key: var key } && key != _page) ShellPage.Current.Navigate("settings", key.Length == 0 ? null : key);
+    }
+
+    private void BuildHome()
+    {
+        foreach (var c in Categories())
+        {
+            var category = c;
+            var row = NavCard(category.Glyph, category.Title, category.Caption, () => ShellPage.Current.Navigate("settings", category.Key));
+            AutomationProperties.SetAutomationId(row, "SettingsCategory-" + category.Key);
+            Body.Children.Add(row);
+        }
+    }
+
+    // MARK: Pages
+
+    private void BuildAccountPage()
+    {
+        Body.Children.Add(AccountSection);
+        _accountShape = "";
         BuildAccount();
+    }
+
+    private void BuildServicesPage()
+    {
+        Body.Children.Add(Header("YouTube Music"));
+        Body.Children.Add(YouTubeSection);
+        _youtubeShape = "";
         BuildYouTube();
-        AutoplaySwitch.IsOn = App.Services.Player.Autoplay;
+        var stream = Combo(
+            [("direct", T("Direct (AAC, recommended)")), ("hls", "HLS")],
+            S.Settings.Values.StreamPreference == "hls" ? "hls" : "direct",
+            tag => { S.Settings.Values.StreamPreference = tag; S.Settings.Save(); }, "StreamBox");
+        Body.Children.Add(Card("", T("Stream format"), T("Which kind of YouTube stream to try first. Applies the next time Songless starts."), stream));
+        BuildOtherServices();
+    }
+
+    /// <summary>Spotify and SoundCloud (filled in by their providers).</summary>
+    partial void BuildOtherServices();
+
+    private void BuildPlaybackPage()
+    {
+        var values = S.Settings.Values;
+        Body.Children.Add(Card("", T("Autoplay"), T("When the queue ends, keep playing similar music."),
+            Toggle(S.Player.Autoplay, on => S.Player.Autoplay = on, "AutoplaySwitch")));
+        Body.Children.Add(Card("", T("Sound Check"), T("Play songs at a similar loudness."),
+            Toggle(S.Player.NormalizationEnabled, on => S.Player.NormalizationEnabled = on, "SoundCheckSwitch")));
+        Body.Children.Add(Card("", T("Spotify Fallback"), T("Spotify songs that can't play here play from YouTube Music instead, matched by title, artist and length. SoundCloud previews too."),
+            Toggle(values.SpotifyFallback, on => { values.SpotifyFallback = on; S.Settings.Save(); }, "SpotifyFallbackSwitch")));
+        Body.Children.Add(SleepTimerCard());
+    }
+
+    private FrameworkElement SleepTimerCard()
+    {
+        var player = S.Player;
+        var options = new List<(string, string)> { ("off", T("Off")) };
+        foreach (var m in new[] { 5, 10, 15, 30, 45, 60, 90 }) options.Add((m.ToString(System.Globalization.CultureInfo.InvariantCulture), F("{0} min", m)));
+        options.Add(("end", T("End of Song")));
+        var current = player.SleepTimer.Kind switch
+        {
+            SleepTimerKind.EndOfTrack => "end",
+            SleepTimerKind.Off => "off",
+            _ => S.Settings.Values.SleepTimerMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        };
+        var caption = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap };
+        void Update()
+        {
+            caption.Text = player.SleepTimerRemaining is { } left
+                ? F("Music stops in {0}.", TimeSpan.FromSeconds(Math.Ceiling(left)).ToString(left >= 3600 ? @"h\:mm\:ss" : @"m\:ss", System.Globalization.CultureInfo.InvariantCulture))
+                : player.SleepTimer.Kind == SleepTimerKind.EndOfTrack ? T("Music stops when this song ends.") : T("Stop the music after a while.");
+        }
+        var combo = Combo(options, current, tag =>
+        {
+            switch (tag)
+            {
+                case "off": player.CancelSleepTimer(); break;
+                case "end": player.SetSleepTimerEndOfTrack(); break;
+                default:
+                    var minutes = int.Parse(tag, System.Globalization.CultureInfo.InvariantCulture);
+                    S.Settings.Values.SleepTimerMinutes = minutes;
+                    S.Settings.Save();
+                    player.SetSleepTimer(minutes);
+                    break;
+            }
+            Update();
+        }, "SleepTimerBox");
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(1);
+        timer.Tick += (_, _) => Update();
+        timer.Start();
+        Unloaded += (_, _) => timer.Stop();
+        Update();
+        return Card("", T("Sleep Timer"), caption, combo);
+    }
+
+    private void BuildCrossfadePage()
+    {
+        var values = S.Settings.Values;
+        var label = new TextBlock { VerticalAlignment = VerticalAlignment.Center, MinWidth = 44, TextAlignment = TextAlignment.Right };
+        void Label(double v) => label.Text = v <= 0 ? T("Off") : F("{0} s", (int)Math.Round(v));
+        var slider = new Slider { Minimum = 0, Maximum = PlayerController.MaxCrossfade, StepFrequency = 1, TickFrequency = 1, Value = values.CrossfadeSeconds, Width = 240, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAutomationId(slider, "CrossfadeSlider");
+        AutomationProperties.SetName(slider, T("Crossfade"));
+        slider.ValueChanged += (_, e) =>
+        {
+            values.CrossfadeSeconds = e.NewValue;
+            S.Settings.Save();
+            Label(e.NewValue);
+        };
+        Label(values.CrossfadeSeconds);
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { slider, label } };
+        Body.Children.Add(Card("", T("Crossfade"), T("Songs blend into each other at the end."), right));
+
+        Body.Children.Add(Header(T("Curve")));
+        var curves = new Grid { ColumnSpacing = 8 };
+        var current = CrossfadeCurves.Parse(values.CrossfadeCurve);
+        for (var i = 0; i < CrossfadeCurves.All.Length; i++)
+        {
+            var curve = CrossfadeCurves.All[i];
+            curves.ColumnDefinitions.Add(new ColumnDefinition());
+            var radio = new RadioButton
+            {
+                GroupName = "Curve",
+                IsChecked = curve == current,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Content = new StackPanel
+                {
+                    Spacing = 6,
+                    Children =
+                    {
+                        CurvePreview(curve),
+                        new TextBlock { Text = CurveTitle(curve), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
+                        new TextBlock { Text = CurveDetail(curve), Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap },
+                    },
+                },
+            };
+            AutomationProperties.SetAutomationId(radio, "Curve-" + curve.RawValue());
+            radio.Checked += (_, _) =>
+            {
+                values.CrossfadeCurve = curve.RawValue();
+                S.Settings.Save();
+            };
+            var cell = new Border
+            {
+                Padding = new Thickness(14, 12, 10, 12),
+                CornerRadius = new CornerRadius(6),
+                Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
+                BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
+                BorderThickness = new Thickness(1),
+                Child = radio,
+            };
+            Grid.SetColumn(cell, i);
+            curves.Children.Add(cell);
+        }
+        Body.Children.Add(curves);
+        Body.Children.Add(Header(T("Options")));
+        Body.Children.Add(Card("", T("Gapless Albums"), T("Songs from the same album follow each other without a crossfade."),
+            Toggle(values.GaplessAlbums, on => { values.GaplessAlbums = on; S.Settings.Save(); }, "GaplessSwitch")));
+        Body.Children.Add(Card("", T("Fade on Play & Pause"), T("Play and pause fade in and out over a moment instead of cutting."),
+            Toggle(values.FadeOnPause, on => { values.FadeOnPause = on; S.Settings.Save(); }, "FadeOnPauseSwitch")));
+    }
+
+    /// <summary>The curve as two lines over the overlap: the next song rising (accent) and this one falling.</summary>
+    private static FrameworkElement CurvePreview(CrossfadeCurve curve)
+    {
+        const double w = 120, h = 44;
+        var canvas = new Canvas { Width = w, Height = h, HorizontalAlignment = HorizontalAlignment.Left };
+        var incoming = new Polyline { Stroke = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"], StrokeThickness = 2.5, StrokeLineJoin = PenLineJoin.Round };
+        var outgoing = new Polyline { Stroke = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"], StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round };
+        for (var i = 0; i <= 32; i++)
+        {
+            var p = i / 32.0;
+            var (gIn, gOut) = curve.Gains(p);
+            incoming.Points.Add(new Windows.Foundation.Point(p * w, 2 + (1 - gIn) * (h - 4)));
+            outgoing.Points.Add(new Windows.Foundation.Point(p * w, 2 + (1 - gOut) * (h - 4)));
+        }
+        canvas.Children.Add(outgoing);
+        canvas.Children.Add(incoming);
+        return canvas;
+    }
+
+    private static string CurveTitle(CrossfadeCurve curve) => curve switch
+    {
+        CrossfadeCurve.Linear => T("Linear"),
+        CrossfadeCurve.Gentle => T("Gentle"),
+        CrossfadeCurve.Dip => T("Fade Out, Then In"),
+        _ => T("Smooth"),
+    };
+
+    private static string CurveDetail(CrossfadeCurve curve) => curve switch
+    {
+        CrossfadeCurve.Linear => T("A straight fade, a little quieter in the middle."),
+        CrossfadeCurve.Gentle => T("The next song eases in slowly, then takes over."),
+        CrossfadeCurve.Dip => T("One song fades out before the next fades in."),
+        _ => T("Both songs blend at an even loudness."),
+    };
+
+    private void BuildNowPlayingPage()
+    {
+        var values = S.Settings.Values;
+        Body.Children.Add(Card("", T("Canvas"), T("A short, silent loop of the song's music video plays behind Now Playing, when there is one."),
+            Toggle(values.Canvas, on => { values.Canvas = on; S.Settings.Save(); }, "CanvasSwitch")));
+        Body.Children.Add(Card("", T("Song-Colored Progress Bar"), T("The progress bar takes the color of the song's artwork."),
+            Toggle(values.SongColoredProgress, on => { values.SongColoredProgress = on; S.Settings.Save(); }, "SongColoredSwitch")));
+    }
+
+    private void BuildDiscordPage()
+    {
+        var overtone = S.Overtone;
+        var status = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Text = overtone.StatusText };
+        void Refresh() => DispatcherQueue.TryEnqueue(() => status.Text = overtone.StatusText);
+        overtone.StatusChanged += Refresh;
+        Unloaded += (_, _) => overtone.StatusChanged -= Refresh;
+        Body.Children.Add(Card("", T("Discord Status via Overtone"),
+            T("Shows what you're listening to on your Discord profile, through the Overtone app on this PC. Songless only talks to Overtone on this computer."),
+            Toggle(overtone.Enabled, on => overtone.Enabled = on, "OvertoneSwitch")));
+        Body.Children.Add(Card("", T("Status"), status, null));
+    }
+
+    private void BuildAppearancePage()
+    {
+        var theme = Combo([("system", T("Use system setting")), ("light", T("Light")), ("dark", T("Dark"))],
+            S.Settings.Values.Theme is "light" or "dark" ? S.Settings.Values.Theme : "system", tag =>
+            {
+                S.Settings.Values.Theme = tag;
+                S.Settings.Save();
+                App.MainWindow?.SetTheme(tag switch { "light" => ElementTheme.Light, "dark" => ElementTheme.Dark, _ => ElementTheme.Default });
+            }, "ThemeBox");
+        Body.Children.Add(Card("", T("App theme"), T("Light, dark, or follow Windows"), theme));
+        Body.Children.Add(Card("", T("Keyboard shortcuts"), T("Ctrl+/ shows them any time"),
+            Plain(T("Show"), "ShowShortcuts", () => Shortcuts.ShowDialogAsync())));
+    }
+
+    private static string LanguageName(string tag) => tag switch
+    {
+        "en" => "English",
+        "de" => "Deutsch",
+        "pl" => "Polski",
+        _ => T("System"),
+    };
+
+    private void BuildLanguagePage()
+    {
+        var values = S.Settings.Values;
+        var restart = new InfoBar
+        {
+            Severity = InfoBarSeverity.Informational,
+            Title = T("Restart Songless to switch the language."),
+            IsClosable = false,
+            IsOpen = Strings.Resolve(values.Language) != Strings.Current,
+            ActionButton = new Button { Content = T("Restart Now") },
+        };
+        ((Button)restart.ActionButton).Click += (_, _) => Restart();
+        var group = new StackPanel { Spacing = 4 };
+        foreach (var (tag, name) in new[] { ("", T("System")), ("en", "English"), ("de", "Deutsch"), ("pl", "Polski") })
+        {
+            var radio = new RadioButton { GroupName = "Language", Content = name, IsChecked = values.Language == tag };
+            AutomationProperties.SetAutomationId(radio, "Language-" + (tag.Length == 0 ? "system" : tag));
+            radio.Checked += (_, _) =>
+            {
+                values.Language = tag;
+                S.Settings.Save();
+                restart.IsOpen = Strings.Resolve(tag) != Strings.Current;
+            };
+            group.Children.Add(radio);
+        }
+        Body.Children.Add(Card("", T("Language"), T("System follows the language of Windows."), group));
+        Body.Children.Add(restart);
+    }
+
+    private static void Restart()
+    {
+        S.Settings.SaveNow();
+        try
+        {
+            Microsoft.Windows.AppLifecycle.AppInstance.Restart("");
+        }
+        catch (Exception e)
+        {
+            Log.Error("restart", e);
+            ShellPage.Current.ShowNotice(T("Close and open Songless again to switch the language."), InfoBarSeverity.Informational);
+        }
+    }
+
+    // MARK: Backup
+
+    private void BuildBackupPage()
+    {
+        var mixes = S.Mixes.All.Count;
+        var history = S.Player.RecentlyPlayed.Count;
+        Body.Children.Add(Card("", T("Save Backup…"),
+            F("Your {0} playlists, {1} songs of history and your settings, in one file. The iPhone app opens it too. Sign-ins are not in it.", mixes, history),
+            Accent(T("Save…"), "BackupSave", SaveBackupAsync)));
+        Body.Children.Add(Card("", T("Restore Backup…"),
+            T("Playlists from the file join yours (one with the same id replaces it); history joins yours and settings are taken over."),
+            Plain(T("Open…"), "BackupRestore", RestoreBackupAsync)));
+    }
+
+    /// <summary>The settings a backup carries, under the iPhone's keys.</summary>
+    internal static Dictionary<string, object> BackupSettings()
+    {
+        var v = S.Settings.Values;
+        return new Dictionary<string, object>
+        {
+            ["playback.autoplay"] = S.Player.Autoplay,
+            ["playback.normalizeVolume"] = S.Player.NormalizationEnabled,
+            ["playback.crossfadeSeconds"] = v.CrossfadeSeconds,
+            ["playback.crossfadeCurve"] = v.CrossfadeCurve,
+            ["playback.gaplessAlbums"] = v.GaplessAlbums,
+            ["playback.fadeOnPause"] = v.FadeOnPause,
+            ["playback.sleepTimerMinutes"] = (double)v.SleepTimerMinutes,
+            ["playback.volume"] = (double)S.Player.Volume,
+            ["playback.youtubeStandIn"] = v.SpotifyFallback,
+            ["playback.canvas"] = v.Canvas,
+        };
+    }
+
+    internal static void ApplyBackupSettings(IReadOnlyDictionary<string, object> settings)
+    {
+        var v = S.Settings.Values;
+        foreach (var (key, value) in settings)
+        {
+            switch (key, value)
+            {
+                case ("playback.autoplay", bool b): S.Player.Autoplay = b; break;
+                case ("playback.normalizeVolume", bool b): S.Player.NormalizationEnabled = b; break;
+                case ("playback.crossfadeSeconds", double d): v.CrossfadeSeconds = Math.Clamp(d, 0, PlayerController.MaxCrossfade); break;
+                case ("playback.crossfadeCurve", string s): v.CrossfadeCurve = CrossfadeCurves.Parse(s).RawValue(); break;
+                case ("playback.gaplessAlbums", bool b): v.GaplessAlbums = b; break;
+                case ("playback.fadeOnPause", bool b): v.FadeOnPause = b; break;
+                case ("playback.sleepTimerMinutes", double d): v.SleepTimerMinutes = (int)Math.Clamp(d, 1, 600); break;
+                case ("playback.volume", double d): S.Player.Volume = (float)Math.Clamp(d, 0, 1); break;
+                case ("playback.youtubeStandIn", bool b): v.SpotifyFallback = b; break;
+                case ("playback.canvas", bool b): v.Canvas = b; break;
+            }
+        }
+        S.Settings.Save();
+    }
+
+    private static nint Hwnd => App.MainWindow?.Hwnd ?? 0;
+
+    private static async Task SaveBackupAsync()
+    {
+        var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedFileName = $"Songless Backup {DateTime.Now:yyyy-MM-dd}" };
+        picker.FileTypeChoices.Add(T("Songless Backup"), [".json"]);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, Hwnd);
+        if (await picker.PickSaveFileAsync() is not { } file) return;
+        var backup = new SonglessBackup
+        {
+            Playlists = S.Mixes.All,
+            History = S.Player.RecentlyPlayed,
+            Settings = BackupSettings(),
+        };
+        try
+        {
+            await File.WriteAllTextAsync(file.Path, backup.Encode());
+            ShellPage.Current.ShowNotice(F("Saved {0}", file.Name), InfoBarSeverity.Success);
+        }
+        catch (Exception e)
+        {
+            ShellPage.Current.ShowNotice(F("Couldn't save the backup. {0}", e.Message), InfoBarSeverity.Error);
+        }
+    }
+
+    private static async Task RestoreBackupAsync()
+    {
+        var picker = new Windows.Storage.Pickers.FileOpenPicker();
+        picker.FileTypeFilter.Add(".json");
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, Hwnd);
+        if (await picker.PickSingleFileAsync() is not { } file) return;
+        SonglessBackup backup;
+        try
+        {
+            backup = SonglessBackup.Decode(await File.ReadAllTextAsync(file.Path));
+        }
+        catch (Exception e)
+        {
+            ShellPage.Current.ShowNotice(F("This file isn't a Songless backup. {0}", e.Message), InfoBarSeverity.Error);
+            return;
+        }
+        var dialog = new ContentDialog
+        {
+            Title = T("Restore this backup?"),
+            Content = F("{0} playlists and {1} songs of history from {2}. Your playlists stay; ones with the same id are replaced.",
+                backup.Playlists.Count, backup.History.Count, backup.Created.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture)),
+            PrimaryButtonText = T("Restore"),
+            CloseButtonText = T("Cancel"),
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
+        S.Mixes.Restore(backup.Playlists);
+        S.Player.MergeHistory(backup.History);
+        ApplyBackupSettings(backup.Settings);
+        ShellPage.Current.ShowNotice(F("Restored {0} playlists", backup.Playlists.Count), InfoBarSeverity.Success);
+    }
+
+    // MARK: Diagnostics Log
+
+    private void BuildLogPage()
+    {
+        var box = new TextBox
+        {
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.NoWrap,
+            FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+            FontSize = 12,
+            Height = 520,
+        };
+        ScrollViewer.SetHorizontalScrollBarVisibility(box, ScrollBarVisibility.Auto);
+        ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
+        AutomationProperties.SetAutomationId(box, "LogText");
+        async Task Load()
+        {
+            try
+            {
+                using var stream = new FileStream(Log.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream);
+                var lines = (await reader.ReadToEndAsync()).Split('\n');
+                box.Text = string.Join('\n', lines.TakeLast(400));
+                box.SelectionStart = box.Text.Length;
+            }
+            catch (Exception e)
+            {
+                box.Text = e.Message;
+            }
+        }
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        buttons.Children.Add(Plain(T("Refresh"), "LogRefresh", Load));
+        buttons.Children.Add(Plain(T("Copy"), "LogCopy", () =>
+        {
+            var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            data.SetText(box.Text);
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
+            return Task.CompletedTask;
+        }));
+        buttons.Children.Add(Plain(T("Open Folder"), "LogFolder", async () =>
+            await Windows.System.Launcher.LaunchFolderPathAsync(System.IO.Path.GetDirectoryName(Log.Path)!)));
+        Body.Children.Add(Card("", T("Diagnostics Log"), T("What Songless did recently. Sign-in tokens are left out."), buttons));
+        Body.Children.Add(box);
+        _ = Load();
+    }
+
+    // MARK: About
+
+    private void BuildAboutPage()
+    {
+        var text = new StackPanel { Spacing = 2 };
+        text.Children.Add(new TextBlock { Text = $"{F("Version {0}", ProductInfo.Version)} · Windows App SDK 1.8 · .NET {Environment.Version}", Style = Ui.Style("OpenMusicSecondaryCaptionStyle") });
+        var icon = new Image { Source = new BitmapImage(new Uri("ms-appx:///Assets/Songless.png")), Width = 48, Height = 48 };
+        Body.Children.Add(Card(icon, ProductInfo.Name, text, null, "AboutCard"));
+        Body.Children.Add(Card("", T("Open Source"),
+            F("{0} is open source: a fork of {1}, under the MIT License. Not affiliated with YouTube, Google, Spotify or SoundCloud.", ProductInfo.Name, ProductInfo.UpstreamName), null));
+    }
+
+    // MARK: Building blocks
+
+    private static TextBlock Header(string text) => new()
+    {
+        Text = text,
+        Style = Ui.Style("BodyStrongTextBlockStyle"),
+        Margin = new Thickness(0, 20, 0, 6),
+    };
+
+    /// <summary>A category row: icon, title and summary, a chevron; the whole row opens the page.</summary>
+    private static Button NavCard(string glyph, string title, string caption, Action open)
+    {
+        var grid = Card(glyph, title, caption, new FontIcon { Glyph = "", FontSize = 12 });
+        grid.Background = null;
+        grid.BorderThickness = new Thickness(0);
+        var button = new Button
+        {
+            Content = grid,
+            Padding = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            CornerRadius = new CornerRadius(6),
+            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
+            BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"],
+            BorderThickness = new Thickness(1),
+        };
+        AutomationProperties.SetName(button, title);
+        button.Click += (_, _) => open();
+        return button;
+    }
+
+    private static ToggleSwitch Toggle(bool on, Action<bool> changed, string id)
+    {
+        var toggle = new ToggleSwitch { IsOn = on, OnContent = T("On"), OffContent = T("Off"), MinWidth = 0 };
+        AutomationProperties.SetAutomationId(toggle, id);
+        toggle.Toggled += (_, _) => changed(toggle.IsOn);
+        return toggle;
+    }
+
+    private static ComboBox Combo(IReadOnlyList<(string Tag, string Text)> options, string selected, Action<string> changed, string id)
+    {
+        var combo = new ComboBox { MinWidth = 200 };
+        AutomationProperties.SetAutomationId(combo, id);
+        foreach (var (tag, text) in options) combo.Items.Add(new ComboBoxItem { Content = text, Tag = tag });
+        combo.SelectedIndex = Math.Max(0, options.ToList().FindIndex(o => o.Tag == selected));
+        combo.SelectionChanged += (_, _) =>
+        {
+            if ((combo.SelectedItem as ComboBoxItem)?.Tag is string tag) changed(tag);
+        };
+        return combo;
+    }
+
+    /// <summary>A card whose caption changes (a TextBlock kept by the caller) or is more than text.</summary>
+    private static Grid Card(object icon, string title, FrameworkElement caption, FrameworkElement? right, string? id = null)
+    {
+        var grid = Card(icon, title, "", right, id);
+        var text = (StackPanel)grid.Children[1];
+        text.Children.Add(caption);
+        return grid;
     }
 
     // MARK: OpenMusic account
@@ -344,39 +919,4 @@ public sealed partial class SettingsPage : Page
         button.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
         return button;
     }
-
-    // MARK: Simple settings
-
-    private void ThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!_ready || App.MainWindow is not { } window) return;
-        var tag = (ThemeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "system";
-        App.Services.Settings.Values.Theme = tag;
-        App.Services.Settings.Save();
-        window.SetTheme(tag switch
-        {
-            "light" => ElementTheme.Light,
-            "dark" => ElementTheme.Dark,
-            _ => ElementTheme.Default,
-        });
-    }
-
-    private void StreamBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!_ready) return;
-        App.Services.Settings.Values.StreamPreference = (StreamBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "direct";
-        App.Services.Settings.Save();
-    }
-
-    private void AutoplaySwitch_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (_ready) App.Services.Player.Autoplay = AutoplaySwitch.IsOn;
-    }
-
-    private void SoundCheckSwitch_Toggled(object sender, RoutedEventArgs e)
-    {
-        if (_ready) App.Services.Player.NormalizationEnabled = SoundCheckSwitch.IsOn;
-    }
-
-    private async void Shortcuts_Click(object sender, RoutedEventArgs e) => await Shortcuts.ShowDialogAsync();
 }

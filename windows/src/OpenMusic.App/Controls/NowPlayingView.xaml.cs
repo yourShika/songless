@@ -23,6 +23,7 @@ public sealed partial class NowPlayingView : UserControl
     {
         InitializeComponent();
         Lyrics.Large = true;
+        LyricsHeading.Text = Strings.T("Lyrics");
         SizeChanged += (_, e) => LayoutFor(e.NewSize);
         Player.PaletteChanged += p =>
         {

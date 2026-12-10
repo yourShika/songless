@@ -16,7 +16,7 @@ namespace OpenMusic.App.Services;
 /// </summary>
 public sealed class Snapshotter(MainWindow window, string directory)
 {
-    private static readonly string[] Screens = ["home", "browse", "search", "library", "history", "mix", "album", "artist", "playlist", "songs", "lyrics", "queue", "nowplaying", "settings"];
+    private static readonly string[] Screens = ["home", "browse", "search", "library", "history", "mix", "album", "artist", "playlist", "songs", "lyrics", "queue", "nowplaying", "settings", "settings:crossfade", "settings:playback", "settings:backup"];
 
     public async Task RunAsync()
     {
@@ -37,7 +37,7 @@ public sealed class Snapshotter(MainWindow window, string directory)
                 foreach (var screen in Screens)
                 {
                     await Show(screen);
-                    await Save(window.Shell, Path.Combine(directory, $"{name}-{screen}.png"), 1440, 900, theme);
+                    await Save(window.Shell, Path.Combine(directory, $"{name}-{screen.Replace(':', '-')}.png"), 1440, 900, theme);
                     written++;
                 }
                 window.ShowMiniPlayer();

@@ -45,6 +45,7 @@ public sealed partial class ShelvesPage : Page
             Browse => Services.Strings.Get("Tab_Search", "Search"),
             _ => Greeting(),
         };
+        BrowseHint.Text = Services.Strings.T("Type in the search box above to find songs, albums, artists and playlists. Or browse:");
         BrowseHint.Visibility = kind == Browse ? Visibility.Visible : Visibility.Collapsed;
         if (kind == Browse) DispatcherQueue.TryEnqueue(() => ShellPage.Current?.FocusSearch());
         ShelfHost.ItemsSource = null;

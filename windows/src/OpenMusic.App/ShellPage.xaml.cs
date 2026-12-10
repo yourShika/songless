@@ -60,6 +60,13 @@ public sealed partial class ShellPage : Page
         foreach (var bar in new[] { ContinueBar, ApproveBar, PageErrorBar, NoticeBar })
             bar.RegisterPropertyChangedCallback(InfoBar.IsOpenProperty, (_, _) => UpdateInfoBars());
         UpdateInfoBars();
+        NavHome.Content = Strings.T("Home");
+        NavSearch.Content = Strings.T("Search");
+        NavLibrary.Content = Strings.T("Library");
+        NavHistory.Content = Strings.T("History");
+        PlaylistsHeader.Content = Strings.T("Playlists");
+        NewMixItem.Content = Strings.T("New Playlist");
+        NavSettings.Content = Strings.T("Settings");
         var player = App.Services.PlayerViewModel;
         PageGlow.Show(player.Palette, animate: false);
         player.PaletteChanged += p => PageGlow.Show(p, animate: true);
@@ -662,7 +669,7 @@ public sealed partial class ShellPage : Page
         for (var i = 0; i < count; i++) _playlistOrder[i].Visibility = i < shown ? Visibility.Visible : Visibility.Collapsed;
         PlaylistsGroup.MenuItems.Clear();
         foreach (var child in _groupChildren.Skip(shown)) PlaylistsGroup.MenuItems.Add(child);
-        PlaylistsGroup.Content = compact ? "Playlists" : "More Playlists";
+        PlaylistsGroup.Content = compact ? Strings.T("Playlists") : Strings.T("More Playlists");
         ToolTipService.SetToolTip(PlaylistsGroup, PlaylistsGroup.Content);
         PlaylistsGroup.Visibility = count > shown ? Visibility.Visible : Visibility.Collapsed;
         if (count > 0) PlaylistsHeader.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;

@@ -32,6 +32,10 @@ public sealed class AppOptions
     public string? DemoArtDirectory { get; private set; }
     public string? Screen { get; private set; }
 
+    /// <summary><c>--overtone</c>: talk to Overtone in a demo run too (tests); <c>--overtone-port N</c> for this run.</summary>
+    public bool Overtone { get; private set; }
+    public int? OvertonePort { get; private set; }
+
     /// <summary><c>--lang en|de|pl</c>: the language for this run (snapshots of each language).</summary>
     public string? Language { get; private set; }
     public string? Pane { get; private set; }
@@ -72,6 +76,8 @@ public sealed class AppOptions
                 case "--demo-art": o.DemoArtDirectory = Path.GetFullPath(Next()); break;
                 case "--screen": o.Screen = Next(); break;
                 case "--lang": o.Language = Next(); break;
+                case "--overtone": o.Overtone = true; break;
+                case "--overtone-port": o.OvertonePort = int.TryParse(Next(), out var op) ? op : null; break;
                 case "--pane": o.Pane = Next(); break;
                 case "--mini": o.Mini = true; break;
                 case "--play": o.Play = true; break;

@@ -56,8 +56,30 @@ public static class Strings
         return "en";
     }
 
-    /// <summary>The text for <paramref name="key"/>, or <paramref name="english"/>.</summary>
-    public static string Get(string key, string english)
+    /// <summary>The text for this English text, translated when the iPhone app (or scripts/windows-strings-extra.json)
+    /// has it. Placeholders are .NET's ({0}); the resource name is "T_" + FNV-1a of the English text, as
+    /// scripts/windows-strings.py names them.</summary>
+    public static string T(string english) => Lookup(Name(english), english);
+
+    /// <summary><see cref="T"/> with {0}-style arguments.</summary>
+    public static string F(string english, params object?[] args) =>
+        string.Format(CultureInfo.CurrentCulture, T(english), args);
+
+    public static string Name(string english)
+    {
+        var h = 0x811C9DC5u;
+        foreach (var b in System.Text.Encoding.UTF8.GetBytes(english))
+        {
+            h ^= b;
+            h *= 0x01000193u;
+        }
+        return "T_" + h.ToString("X8", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Older call sites: the key is ignored, the English text is what's looked up.</summary>
+    public static string Get(string key, string english) => T(english);
+
+    private static string Lookup(string key, string english)
     {
         if (_map is null || _context is null) return english;
         try
@@ -71,7 +93,5 @@ public static class Strings
         }
     }
 
-    /// <summary><see cref="Get"/> with {0}-style arguments.</summary>
-    public static string Format(string key, string english, params object?[] args) =>
-        string.Format(CultureInfo.CurrentCulture, Get(key, english), args);
+    public static string Format(string key, string english, params object?[] args) => F(english, args);
 }

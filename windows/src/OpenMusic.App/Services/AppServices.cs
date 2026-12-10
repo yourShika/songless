@@ -42,6 +42,12 @@ public sealed class AppServices
     /// <c>SONGLESS_HOSTED_SYNC=1</c> (the code stays for later; nothing talks to the hosted server by default).</summary>
     public SyncHub? Sync { get; private set; }
 
+    /// <summary>What plays, for things that show it elsewhere (the local player; a remote device later).</summary>
+    public INowPlayingSource NowPlaying { get; }
+
+    /// <summary>Discord Status via Overtone.</summary>
+    public OvertoneClient Overtone { get; }
+
     /// <summary>Songless's own playlists, which mix services (mixes.json, the iPhone's format).</summary>
     public OpenMusic.Core.Library.MixStore Mixes { get; }
 
@@ -87,12 +93,17 @@ public sealed class AppServices
         Player.Autoplay = Settings.Values.Autoplay;
         Player.NormalizationEnabled = Settings.Values.Normalize;
         Player.Volume = (float)Math.Clamp(Settings.Values.Volume, 0, 1);
+        ApplyPlaybackSettings();
+        Settings.Changed += ApplyPlaybackSettings;
         Lyrics = new LyricsService(Player);
         Mixes = new OpenMusic.Core.Library.MixStore(options.IsDemo ? null : Path.Combine(DataDirectory, "mixes.json"));
         if (Mock is { } demoProvider) Mixes.Seed(DemoMixes(demoProvider));
         if (!options.NoRestore)
             Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(DataDirectory, options.IsDemo ? "queue-demo.json" : "queue.json")));
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
+        NowPlaying = new LocalNowPlayingSource(Player);
+        if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
+        Overtone = new OvertoneClient(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo || options.Overtone);
         _identity = Provider.Session.Identity;
         Provider.PropertyChanged += (_, e) =>
         {
@@ -117,6 +128,16 @@ public sealed class AppServices
             }
         };
         LogPlayback();
+    }
+
+    /// <summary>Crossfade length, curve, Gapless Albums and Fade on Play &amp; Pause from Settings, to the player and the
+    /// engine (applied at once, also mid-song).</summary>
+    private void ApplyPlaybackSettings()
+    {
+        var values = Settings.Values;
+        Player.CrossfadeDuration = Math.Clamp(values.CrossfadeSeconds, 0, PlayerController.MaxCrossfade);
+        var style = new CrossfadeStyle(CrossfadeCurves.Parse(values.CrossfadeCurve), values.GaplessAlbums, values.FadeOnPause);
+        if (Engine.Style != style) Engine.Style = style;
     }
 
     private void OnSessionMaybeChanged()
@@ -168,7 +189,7 @@ public sealed class AppServices
                     break;
                 case nameof(PlayerController.CurrentTime) when Player.IsPlaying && DateTime.UtcNow - lastLogged > TimeSpan.FromSeconds(5):
                     lastLogged = DateTime.UtcNow;
-                    Log.Info($"player: position {Player.CurrentTime:0.00}s engine {Engine.Player.PlaybackSession.Position.TotalSeconds:0.00}s of {Player.Duration:0}s ({Player.Current?.Title})");
+                    Log.Info($"player: position {Player.CurrentTime:0.00}s engine {Engine.ActivePlayer.PlaybackSession.Position.TotalSeconds:0.00}s of {Player.Duration:0}s ({Player.Current?.Title})");
                     break;
             }
         };
@@ -180,6 +201,7 @@ public sealed class AppServices
     /// </summary>
     public async Task StartAsync()
     {
+        Overtone.Start();
         if (YouTube is { } youtube)
         {
             var restore = youtube.RestoreSessionAsync();
