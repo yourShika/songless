@@ -124,7 +124,6 @@ final class AppModel {
             providers = [YouTubeMusicProvider(), SpotifyProvider()]
         }
         for provider in providers { player.register(provider) }
-        installStandIns()
         // Sample-data runs keep their queue and settings apart, so a real launch never restores a mock song.
         let store = options.mock
             ? QueueStore(url: FileManager.default.temporaryDirectory.appendingPathComponent("openmusic-mock-queue.json"))
@@ -138,6 +137,7 @@ final class AppModel {
         memoryWarning = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.dropCaches() }
         }
+        installStandIns()
     }
 
     /// Low memory: pages and lyrics reload on demand.
