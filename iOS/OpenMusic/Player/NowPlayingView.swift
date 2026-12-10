@@ -18,6 +18,8 @@ struct NowPlayingView: View {
     @State private var canvasReady = false
     /// For the small Canvas mark beside the grabber.
     @State private var canvasLookup: CanvasMark.State = .looking
+    /// Which way the last skip went, so the next cover slides in from that side.
+    @State private var skipForward = true
 
     var body: some View {
         let player = model.player
@@ -43,12 +45,19 @@ struct NowPlayingView: View {
                     topBar(track)
                     switch model.nowPlayingMode {
                     case .artwork:
-                        BigArtwork(track: track, isPlaying: player.isPlaying, namespace: art)
+                        BigArtwork(track: track, isPlaying: player.isPlaying, namespace: art, forward: skipForward)
                             .frame(maxHeight: .infinity)
                             // The loop takes the artwork's place; kept in the layout for the move to lyrics.
                             .opacity(canvasShowing ? 0 : 1)
-                        TitleRow(track: track, large: true)
-                            .padding(.bottom, 18)
+                        ZStack {
+                            TitleRow(track: track, large: true)
+                                .id(track.id)
+                                .transition(.asymmetric(
+                                    insertion: .opacity.combined(with: .offset(x: skipForward ? 28 : -28)),
+                                    removal: .opacity.combined(with: .offset(x: skipForward ? -28 : 28))))
+                        }
+                        .animation(.spring(response: 0.5, dampingFraction: 0.88), value: track.id)
+                        .padding(.bottom, 18)
                     case .lyrics:
                         CompactHeader(track: track, namespace: art)
                         LyricsPane(track: track).id(track.id)
@@ -88,6 +97,9 @@ struct NowPlayingView: View {
         .foregroundStyle(.white)
         .tint(.white)
         .animation(.easeInOut(duration: 0.4), value: model.nowPlayingMode)
+        .onChange(of: model.player.currentIndex) { old, new in
+            skipForward = (new ?? 0) >= (old ?? 0)
+        }
         .task(id: player.current?.id) {
             canvasReady = false
             canvas = nil
@@ -209,6 +221,8 @@ private struct Backdrop: View {
             Color.black.opacity(dimmed ? 0.22 : 0)
         }
         .animation(.easeInOut(duration: 0.4), value: dimmed)
+        // The next song's colors flow in rather than jump.
+        .animation(.easeInOut(duration: 0.9), value: palette)
         .ignoresSafeArea()
     }
 }
@@ -288,11 +302,21 @@ private struct BigArtwork: View {
     let track: Track
     let isPlaying: Bool
     let namespace: Namespace.ID
+    var forward = true
 
     var body: some View {
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height)
-            ArtworkView(artwork: track.artwork, points: side)
+            // A skip slides the next cover in over the last one, from the side the skip went, instead of a cut.
+            ZStack {
+                ArtworkView(artwork: track.artwork, points: side)
+                    .frame(width: side, height: side)
+                    .id(track.id)
+                    .transition(.asymmetric(
+                        insertion: .move(edge: forward ? .trailing : .leading).combined(with: .scale(scale: 0.92)),
+                        removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
+            }
+            .animation(.spring(response: 0.55, dampingFraction: 0.86), value: track.id)
                 .frame(width: side, height: side)
                 .clipShape(.rect(cornerRadius: 8))
                 .matchedGeometryEffect(id: "art", in: namespace)

@@ -87,6 +87,10 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
     /// The last time Spotify's reported position moved forward. A device that says "playing" but never moves (Spotify
     /// asleep in the background on an iPhone) is caught by this.
     @ObservationIgnored private var lastProgressAt: TimeInterval = 0
+    /// When the app last came back to the foreground. While it was away iOS froze it: requests in flight failed and no
+    /// samples were taken, which must not count as Spotify stalling (that skipped songs after switching apps).
+    @ObservationIgnored private var resumedAt: TimeInterval = 0
+    @ObservationIgnored private var foregroundWatch: NSObjectProtocol?
     @ObservationIgnored private var lastProgressPosition: TimeInterval = -1
     @ObservationIgnored private var failures = 0
 
@@ -341,6 +345,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
 
     private func startLoop() {
         stopLoop()
+        watchForeground()
         guard let route else { return }
         let generation = self.generation
         loop = Task { [weak self] in
@@ -377,8 +382,10 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             failures = 0
         } catch {
             failures += 1
-            if failures >= 3 {
+            if failures >= 3, now() - resumedAt > 8 {
                 fail(error)
+            } else if failures >= 3 {
+                diag("spotify", "request failed right after coming back, trying again: \(error.localizedDescription)")
             }
             return route.pollInterval
         }
@@ -388,7 +395,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
 
         switch verdict {
         case .waiting:
-            if now() - startedAt > 12 {
+            if now() - max(startedAt, resumedAt) > 12 {
                 fail(ProviderError.unplayable(String(localized: "Spotify didn't start the track.", bundle: .app)))
             }
             return 0.5
@@ -396,7 +403,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             if sample.position > lastProgressPosition + 0.5 {
                 lastProgressPosition = sample.position
                 lastProgressAt = now()
-            } else if now() - lastProgressAt > Self.stallLimit {
+            } else if now() - max(lastProgressAt, resumedAt) > Self.stallLimit {
                 fail(ProviderError.unplayable(Self.stallMessage))
                 return route.pollInterval
             }
@@ -481,4 +488,19 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
     }
 
     private func now() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    /// Notes each return to the foreground (UIApplication.didBecomeActiveNotification, by name to stay UIKit-free).
+    private func watchForeground() {
+        guard foregroundWatch == nil else { return }
+        foregroundWatch = NotificationCenter.default.addObserver(
+            forName: Notification.Name("UIApplicationDidBecomeActiveNotification"), object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.resumedAt = self.now()
+                self.failures = 0
+                if self.isPlaying { diag("spotify", "back in the foreground, checking Spotify again") }
+            }
+        }
+    }
 }
