@@ -65,12 +65,9 @@ private struct FirstRunPage<Content: View, Actions: View>: View {
         ScrollView {
             VStack(alignment: alignment, spacing: 0) {
                 if showsSymbol {
-                    Image(systemName: symbol)
-                        .font(.system(size: 34, weight: .medium))
-                        .foregroundStyle(.tint)
-                        .frame(width: 76, height: 76)
-                        .glassEffect(.regular.tint(Color.songless.opacity(0.14)), in: .circle)
-                        .padding(.bottom, 20)
+                    ColorTile(symbol: symbol, color: .songless.mix(with: .songlessDeep, by: 0.25), size: 76)
+                        .shadow(color: Color.songless.opacity(0.35), radius: 18)
+                        .padding(.bottom, 22)
                         .accessibilityHidden(true)
                 }
                 Text(title)
@@ -104,6 +101,7 @@ private struct FirstRunPage<Content: View, Actions: View>: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
+        .background { BrandBackdrop() }
         .safeAreaBar(edge: .bottom) {
             if !large {
                 ActionBar {
@@ -168,6 +166,7 @@ private struct PrimaryButton: View {
             .frame(maxWidth: .infinity, minHeight: 30)
         }
         .buttonStyle(.glassProminent)
+        .tint(Color.songless)
         .controlSize(.large)
         .modifier(LargeTextShape())
         .accessibilityLabel(title)
@@ -199,7 +198,8 @@ private struct Card<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(spacing: 0) { content }
-            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 24, style: .continuous))
+            .background(.regularMaterial, in: .rect(cornerRadius: 24, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 0.5) }
     }
 }
 
@@ -220,29 +220,38 @@ private struct DoneLabel: View {
 private struct WelcomeStep: View {
     let flow: FirstRunFlow
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
                 Spacer(minLength: typeSize.isAccessibilitySize ? 24 : 80)
-                Image(systemName: "music.note")
-                    .font(.system(size: 54, weight: .semibold))
-                    .foregroundStyle(LinearGradient(colors: [.white, Color(white: 0.82)], startPoint: .top, endPoint: .bottom))
-                    .frame(width: 120, height: 120)
-                    .background(LinearGradient(colors: [Color(white: 0.27), Color(white: 0.09)], startPoint: .top, endPoint: .bottom),
-                                in: .rect(cornerRadius: 27, style: .continuous))
-                    .shadow(color: .black.opacity(0.18), radius: 10, y: 5)
+                // The ribbon from the icon on the icon's deep tile, glowing sea green.
+                SonglessSymbol()
+                    .padding(18)
+                    .frame(width: 132, height: 132)
+                    .background(LinearGradient(colors: [Color.songlessGlow.mix(with: .songlessDeep, by: 0.45), .songlessDeep],
+                                               startPoint: .top, endPoint: .bottom),
+                                in: .rect(cornerRadius: 30, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Color.songless.opacity(0.35), lineWidth: 1) }
+                    .shadow(color: Color.songless.opacity(0.45), radius: 30, y: 8)
+                    .scaleEffect(shown || reduceMotion ? 1 : 0.85)
+                    .opacity(shown ? 1 : 0)
                     .accessibilityHidden(true)
                 Text(ProductInfo.name)
                     .font(.system(.largeTitle, weight: .bold))
-                    .padding(.top, 26)
+                    .padding(.top, 28)
                     .accessibilityAddTraits(.isHeader)
+                    .opacity(shown ? 1 : 0)
                 Text("YouTube Music and Spotify in one fast player, on all your devices.")
                     .font(.title3)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 10)
+                    .opacity(shown ? 1 : 0)
+                    .offset(y: shown || reduceMotion ? 0 : 10)
                 if typeSize.isAccessibilitySize {
                     PrimaryButton(title: "Get Started") { flow.getStarted() }.padding(.top, 32)
                 }
@@ -252,6 +261,8 @@ private struct WelcomeStep: View {
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .background { BrandBackdrop() }
+        .onAppear { withAnimation(reduceMotion ? .easeOut(duration: 0.3) : .spring(duration: 0.8, bounce: 0.25)) { shown = true } }
         .safeAreaBar(edge: .bottom) {
             if !typeSize.isAccessibilitySize {
                 PrimaryButton(title: "Get Started") { flow.getStarted() }

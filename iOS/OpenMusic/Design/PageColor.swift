@@ -400,3 +400,25 @@ extension TileUnavailableView where Actions == EmptyView {
         self.init(title: title, symbol: symbol, color: color, message: message) { EmptyView() }
     }
 }
+
+/// The brand's own backdrop for pages about Songless itself (the first run): the icon's deep blue with the
+/// ribbon's sea-green light, pastel on light.
+struct BrandBackdrop: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        ZStack {
+            if scheme == .dark {
+                Color.songlessDeep
+                RadialGradient(colors: [Color.songlessGlow.opacity(0.75), .clear], center: .top, startRadius: 0, endRadius: 520)
+                RadialGradient(colors: [Color.songless.opacity(0.22), .clear], center: .bottomLeading, startRadius: 0, endRadius: 420)
+            } else {
+                ColorWash(color: .songless)
+                RadialGradient(colors: [Color.songless.opacity(0.16), .clear], center: .bottomLeading, startRadius: 0, endRadius: 420)
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
