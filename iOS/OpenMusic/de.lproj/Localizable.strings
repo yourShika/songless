@@ -31,7 +31,7 @@
 "Sound Check" = "Lautstärke anpassen";
 "Plays songs at a similar volume." = "Spielt Titel mit ähnlicher Lautstärke ab.";
 "Spotify Fallback" = "Spotify-Ersatz";
-"When Spotify can't play a song, or SoundCloud only has a preview of it, plays the same song from YouTube Music instead." = "Wenn Spotify einen Titel nicht abspielen kann oder SoundCloud nur eine Vorschau davon hat, wird derselbe Titel stattdessen von YouTube Music abgespielt.";
+"When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead." = "Wenn Spotify einen Titel nicht abspielen kann oder SoundCloud ihn nicht ganz abspielen kann (Go+-Vorschau, geschützt oder hier gesperrt), wird derselbe Titel stattdessen von YouTube Music abgespielt.";
 "%lld Minutes" = "%lld Minuten";
 "End of Current Song" = "Ende des aktuellen Titels";
 "Turn Off" = "Ausschalten";
@@ -809,9 +809,9 @@
 "This song's stream can't be filtered." = "Der Stream dieses Songs lässt sich nicht filtern.";
 
 /* ArtistPage.swift, ArtistHub.swift, PageColor.swift */
-"Open on %@" = "Auf %@ Ã¶ffnen";
+"Open on %@" = "Auf %@ öffnen";
 "%@ followers" = "%@ Follower";
-"%@ monthly listeners" = "%@ HÃ¶rer im Monat";
+"%@ monthly listeners" = "%@ Hörer im Monat";
 "%@ subscribers" = "%@ Abonnenten";
 "Following %@" = "Du folgst %@";
 "Unfollowed %@" = "Du folgst %@ nicht mehr";
@@ -827,5 +827,13 @@
 
 /* LibraryPages.swift */
 "%lld albums" = "%lld Alben";
-"%lld artists" = "%lld KÃ¼nstler";
+"%lld artists" = "%lld Künstler";
 "%lld playlists" = "%lld Playlists";
+"Protected on SoundCloud." = "Auf SoundCloud geschützt.";
+"Not available on SoundCloud in your country." = "Auf SoundCloud in deinem Land nicht verfügbar.";
+"SoundCloud can't play this song." = "SoundCloud kann diesen Song nicht abspielen.";
+"Protected on SoundCloud, no copy found elsewhere." = "Auf SoundCloud geschützt, keine Kopie anderswo gefunden.";
+"Not available on SoundCloud in your country, no copy found elsewhere." = "Auf SoundCloud in deinem Land nicht verfügbar, keine Kopie anderswo gefunden.";
+"SoundCloud can't play this song, no copy found elsewhere." = "SoundCloud kann diesen Song nicht abspielen, keine Kopie anderswo gefunden.";
+"Protected on SoundCloud" = "Auf SoundCloud geschützt";
+"Not available on SoundCloud here" = "Auf SoundCloud hier nicht verfügbar";

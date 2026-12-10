@@ -223,13 +223,15 @@ public enum SongMatching {
     /// Below this nothing is offered as a match.
     public static let candidateScore = 40
 
-    /// Sorts candidates best first and says how sure the best one is.
+    /// Sorts candidates best first and says how sure the best one is. Protected copies (`Track.isProtected`) rank a
+    /// little lower: they play only through a stand-in.
     public static func rank(_ candidates: [Track], for song: Track) -> (ranked: [(track: Track, score: Score)], confidence: Confidence) {
         var seen = Set<String>()
+        func order(_ c: (track: Track, score: Score)) -> Int { c.score.value - (c.track.isProtected ? protectedPenalty : 0) }
         let ranked = candidates
             .filter { seen.insert($0.id).inserted && $0.isPlayable }
             .map { (track: $0, score: score($0, for: song)) }
-            .sorted { $0.score.value > $1.score.value }
+            .sorted { order($0) > order($1) }
         guard let best = ranked.first, best.score.value >= candidateScore else { return (ranked, .notFound) }
         guard best.score.value >= confidentScore, best.score.titleMatches, best.score.artistMatches,
               best.score.versionDifference.isEmpty else { return (ranked, .unsure) }

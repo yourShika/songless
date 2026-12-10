@@ -24,6 +24,8 @@ enum SCMap {
         var extra: [String: String] = [:]
         if let policy = t.policy { extra[policyKey] = policy }
         if let page = t.permalinkUrl { extra[WebLink.key] = page }
+        // Only DRM-encrypted streams: plays (and previews) from YouTube Music.
+        if let transcodings = t.media?.transcodings, SoundCloudStreamResolver.isProtected(transcodings) { extra[Track.protectedKey] = "1" }
         // A preview plays 30 s; the listing shows the song's own length (a stand-in plays all of it).
         let ms = t.fullDuration ?? t.duration
         return Track(
