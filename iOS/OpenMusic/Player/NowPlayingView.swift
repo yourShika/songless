@@ -22,6 +22,11 @@ struct NowPlayingView: View {
     @State private var skipForward = true
     /// Canvas was just turned on from its mark: say so if this song has none.
     @State private var announceMissing = false
+    /// The cover following a finger (`CoverSwipe`).
+    @State private var coverDrag = CoverDrag()
+    /// The next song change came from a swipe, whose direction `skipForward` already holds.
+    @State private var swipedSkip = false
+    @State private var swipeCommits = 0
 
     var body: some View {
         let player = model.player
@@ -47,10 +52,18 @@ struct NowPlayingView: View {
                     topBar(track)
                     switch model.nowPlayingMode {
                     case .artwork:
-                        BigArtwork(track: track, isPlaying: player.isPlaying, namespace: art, forward: skipForward)
+                        BigArtwork(track: track, isPlaying: player.isPlaying, namespace: art, forward: skipForward, drag: coverDrag)
                             .frame(maxHeight: .infinity)
                             // The loop takes the artwork's place; kept in the layout for the move to lyrics.
                             .opacity(canvasShowing ? 0 : 1)
+                            // Swipes on the cover (or the Canvas in its place): right for the next song, left for the
+                            // previous one, up to close. Downward drags stay the page's and the cover's.
+                            .contentShape(.rect)
+                            .gesture(CoverSwipe(changed: coverDragChanged, ended: coverDragEnded))
+                            .sensoryFeedback(.impact(weight: .medium), trigger: swipeCommits)
+                            .accessibilityAction(named: Text("Next")) { player.next() }
+                            .accessibilityAction(named: Text("Previous")) { player.previous() }
+                            .accessibilityAction(named: Text("Close")) { model.isNowPlayingPresented = false }
                         ZStack {
                             TitleRow(track: track, large: true)
                                 .id(track.id)
@@ -58,6 +71,7 @@ struct NowPlayingView: View {
                                     insertion: .opacity.combined(with: .offset(x: skipForward ? 28 : -28)),
                                     removal: .opacity.combined(with: .offset(x: skipForward ? -28 : 28))))
                         }
+                        .opacity(1 - min(0.8, coverDrag.progress * 1.6))
                         .animation(.spring(response: 0.5, dampingFraction: 0.88), value: track.id)
                         .padding(.bottom, 18)
                     case .lyrics:
@@ -100,6 +114,8 @@ struct NowPlayingView: View {
         .tint(.white)
         .animation(.easeInOut(duration: 0.4), value: model.nowPlayingMode)
         .onChange(of: model.player.currentIndex) { old, new in
+            // A swipe already chose the direction the covers move.
+            if swipedSkip { swipedSkip = false; return }
             skipForward = (new ?? 0) >= (old ?? 0)
         }
         // Its own task, so turning Canvas on in the mark looks for this song's loop at once, and off takes it away.
@@ -140,6 +156,47 @@ struct NowPlayingView: View {
     private var cardTint: Color {
         let p = palette ?? ArtworkPalette.cached(model.player.current?.artwork) ?? .neutral
         return p.colors[4].mix(with: .black, by: 0.35)
+    }
+
+    private func coverDragChanged(_ drag: CoverDrag) {
+        coverDrag = drag
+    }
+
+    /// Past 30 % of the width (or a flick) a sideways swipe skips: right to the next song, left to the previous one (as
+    /// the Previous button: back to the start after 3 s). Past a quarter of the height (or a flick) an upward one
+    /// closes. Otherwise the cover springs back.
+    private func coverDragEnded(_ drag: CoverDrag, velocity: CGSize) {
+        let player = model.player
+        switch drag.axis {
+        case .horizontal:
+            let dx = drag.offset.width
+            let commit = abs(dx) > drag.space.width * 0.3 || (abs(velocity.width) > 800 && velocity.width * dx > 0)
+            guard commit, player.current != nil else { return springBack() }
+            swipeCommits += 1
+            let next = dx > 0
+            let restarts = !next && (player.currentTime > 3 || player.currentIndex == 0)
+            if restarts {
+                player.previous()
+                return springBack()
+            }
+            // Right: the cover leaves to the right and the next one comes in from the left; left the other way round.
+            skipForward = !next
+            swipedSkip = true
+            // The leaving cover keeps where the finger left it and flies on from there; the new one starts centered.
+            coverDrag = CoverDrag()
+            if next { player.next() } else { player.previous() }
+        case .up:
+            let commit = -drag.offset.height > drag.space.height * 0.25 || velocity.height < -900
+            guard commit else { return springBack() }
+            swipeCommits += 1
+            model.isNowPlayingPresented = false
+        case nil:
+            springBack()
+        }
+    }
+
+    private func springBack() {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.78)) { coverDrag = CoverDrag() }
     }
 
     private var canvasShowing: Bool { canvas != nil && canvasReady && model.nowPlayingMode == .artwork }
@@ -341,6 +398,8 @@ private struct BigArtwork: View {
     let isPlaying: Bool
     let namespace: Namespace.ID
     var forward = true
+    /// A swipe in progress: the cover follows the finger, tilts a little and shrinks.
+    var drag = CoverDrag()
 
     var body: some View {
         GeometryReader { geo in
@@ -349,6 +408,10 @@ private struct BigArtwork: View {
             ZStack {
                 ArtworkView(artwork: track.artwork, points: side)
                     .frame(width: side, height: side)
+                    .clipShape(.rect(cornerRadius: 8))
+                    .scaleEffect(1 - drag.progress * (drag.axis == .up ? 0.25 : 0.08))
+                    .rotationEffect(.degrees(drag.axis == .horizontal ? Double(drag.offset.width / max(1, drag.space.width)) * 10 : 0))
+                    .offset(x: drag.axis == .horizontal ? drag.offset.width : 0, y: drag.axis == .up ? min(0, drag.offset.height) : 0)
                     .id(track.id)
                     .transition(.asymmetric(
                         insertion: .move(edge: forward ? .trailing : .leading).combined(with: .scale(scale: 0.92)),
@@ -356,7 +419,6 @@ private struct BigArtwork: View {
             }
             .animation(.spring(response: 0.55, dampingFraction: 0.86), value: track.id)
                 .frame(width: side, height: side)
-                .clipShape(.rect(cornerRadius: 8))
                 .matchedGeometryEffect(id: "art", in: namespace)
                 .shadow(color: .black.opacity(0.45), radius: isPlaying ? 28 : 12, y: isPlaying ? 18 : 8)
                 .scaleEffect(isPlaying ? 1 : 0.9)
@@ -365,6 +427,81 @@ private struct BigArtwork: View {
                 .accessibilityLabel("Artwork for \(track.title)")
         }
         .padding(.vertical, 24)
+    }
+}
+
+/// Where the cover is while a finger moves it, and which way the swipe was read.
+struct CoverDrag: Equatable {
+    enum Axis { case horizontal, up }
+    var axis: Axis?
+    var offset: CGSize = .zero
+    /// The screen's size, for the thresholds.
+    var space: CGSize = CGSize(width: 390, height: 844)
+
+    /// 0 at rest, 1 at the commit threshold's distance and beyond.
+    var progress: CGFloat {
+        switch axis {
+        case .horizontal: min(1, abs(offset.width) / max(1, space.width * 0.3))
+        case .up: min(1, max(0, -offset.height) / max(1, space.height * 0.25))
+        case nil: 0
+        }
+    }
+}
+
+/// A pan on the cover that only takes clearly sideways drags (|dx| > 1.5 |dy|) and clearly upward ones, read once
+/// the finger moved about 12 pt. Everything else fails at once and stays the page's (scrolling to the lyrics card) and
+/// the full-screen cover's (dragging down closes).
+private struct CoverSwipe: UIGestureRecognizerRepresentable {
+    let changed: (CoverDrag) -> Void
+    let ended: (CoverDrag, CGSize) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        pan.maximumNumberOfTouches = 1
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let t = pan.translation(in: nil)
+        let v = pan.velocity(in: nil)
+        let space = pan.view?.window?.bounds.size ?? CGSize(width: 390, height: 844)
+        let drag = CoverDrag(axis: context.coordinator.axis, offset: CGSize(width: t.x, height: t.y), space: space)
+        switch pan.state {
+        case .began, .changed:
+            changed(drag)
+        case .ended:
+            ended(drag, CGSize(width: v.x, height: v.y))
+        case .cancelled, .failed:
+            ended(CoverDrag(axis: nil, space: space), .zero)
+        default:
+            break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var axis: CoverDrag.Axis?
+
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
+            var t = pan.translation(in: nil)
+            if abs(t.x) + abs(t.y) < 1 { t = pan.velocity(in: nil) }
+            if abs(t.x) > abs(t.y) * 1.5 {
+                axis = .horizontal
+            } else if t.y < 0, abs(t.y) > abs(t.x) * 1.5 {
+                axis = .up
+            } else {
+                axis = nil
+            }
+            return axis != nil
+        }
+
+        /// The page's scrolling and the cover's drag-down wait the moment it takes to read the direction.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            other is UIPanGestureRecognizer && other !== recognizer
+        }
     }
 }
 
