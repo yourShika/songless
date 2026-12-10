@@ -38,9 +38,11 @@ extension AppModel {
     func canvas(for track: Track) async -> CanvasClip? {
         guard canvasEnabled, !ProcessInfo.processInfo.isLowPowerModeEnabled, let youtube else { return nil }
         let key = track.extra["substituteFor"] ?? track.id
-        if let known = canvasCache[key] { return known }
+        if let known = canvasCache[key], case .file(let url)? = known, FileManager.default.fileExists(atPath: url.path) { return known }
         let clip = await youtube.canvasClip(for: track)
-        canvasCache[key] = .some(clip)
+        // Only a clip saved on the phone is remembered: a streamed one (its link expires) or none at all (no network,
+        // a cut that timed out) is looked up again the next time Now Playing opens.
+        if case .file? = clip { canvasCache[key] = .some(clip) }
         return clip
     }
 }
@@ -77,6 +79,11 @@ final class CanvasPlayerView: UIView {
     private let player = AVQueuePlayer()
     private var looper: AVPlayerLooper?
     private var readyObservation: NSKeyValueObservation?
+    private var statusObservation: NSKeyValueObservation?
+    private var foreground: NSObjectProtocol?
+    /// What the screen wants, kept so the loop picks up again after the app was in the background (iOS pauses it).
+    private var wantsPlaying = true
+    private var reloads = 0
     private(set) var clip: CanvasClip?
     var onReady: () -> Void = {}
 
@@ -90,6 +97,26 @@ final class CanvasPlayerView: UIView {
         playerLayer.videoGravity = .resizeAspectFill
         isUserInteractionEnabled = false
         backgroundColor = .clear
+        foreground = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.resume() }
+        }
+    }
+
+    deinit {
+        if let foreground { NotificationCenter.default.removeObserver(foreground) }
+    }
+
+    /// Back from the background or from another screen: play again, and rebuild the loop if it stopped for good.
+    private func resume() {
+        guard let clip, wantsPlaying else { return }
+        if looper?.status == .failed || player.items().isEmpty || player.currentItem?.status == .failed {
+            guard reloads < 3 else { return }
+            reloads += 1
+            diag("canvas", "loop stopped, rebuilding it")
+            load(clip)
+        } else if player.rate == 0 {
+            player.play()
+        }
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -113,15 +140,25 @@ final class CanvasPlayerView: UIView {
             guard layer.isReadyForDisplay else { return }
             Task { @MainActor in self?.onReady() }
         }
-        player.play()
+        statusObservation = looper?.observe(\.status, options: [.new]) { @Sendable [weak self] looper, _ in
+            guard looper.status == .failed else { return }
+            let reason = looper.error?.localizedDescription ?? "unknown"
+            Task { @MainActor in
+                diag("canvas", "loop failed: \(reason)")
+                self?.resume()
+            }
+        }
+        if wantsPlaying { player.play() }
     }
 
     func setPlaying(_ playing: Bool) {
-        if playing, player.rate == 0 { player.play() } else if !playing, player.rate != 0 { player.pause() }
+        wantsPlaying = playing
+        if playing { resume() } else if player.rate != 0 { player.pause() }
     }
 
     func unload() {
         readyObservation = nil
+        statusObservation = nil
         looper?.disableLooping()
         looper = nil
         player.removeAllItems()

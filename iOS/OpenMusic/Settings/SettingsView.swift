@@ -35,6 +35,14 @@ struct SettingsView: View {
                 }
                 PlaybackSection()
                 Section {
+                    NavigationLink(value: SettingsRoute.diagnostics) {
+                        Label("Diagnostics Log", systemImage: "list.bullet.rectangle")
+                    }
+                } footer: {
+                    Text("What OpenMusic asked Spotify and YouTube and what came back, to find out why a song didn't play.")
+                        .foregroundStyle(.secondaryText)
+                }
+                Section {
                     LabeledContent("Version") {
                         Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
                             .foregroundStyle(.secondaryText)
@@ -51,6 +59,7 @@ struct SettingsView: View {
                 case .sync: AccountSettingsPage()
                 case .server: ServerSettingsPage()
                 case .provider(let id): ProviderSettingsPage(id: id, signIn: { signingIn = id })
+                case .diagnostics: DiagnosticsPage()
                 }
             }
             .toolbar {

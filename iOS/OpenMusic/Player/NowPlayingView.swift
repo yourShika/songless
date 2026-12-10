@@ -23,8 +23,11 @@ struct NowPlayingView: View {
             // Reopening for a song already sampled starts on its colors, not a fade from gray over the zoom.
             Backdrop(palette: palette ?? ArtworkPalette.cached(player.current?.artwork) ?? .neutral,
                      dimmed: model.nowPlayingMode == .lyrics)
-            if let canvas, model.nowPlayingMode == .artwork {
-                CanvasLayer(clip: canvas, isPlaying: player.isPlaying, isReady: canvasReady) {
+            if let canvas {
+                // Stays in place under Lyrics and Playing Next, hidden and paused, so it is back at once (and not a
+                // black screen waiting for a new player) when the artwork returns.
+                let shown = model.nowPlayingMode == .artwork
+                CanvasLayer(clip: canvas, isPlaying: player.isPlaying && shown, isReady: canvasReady && shown) {
                     withAnimation(.easeInOut(duration: 0.8)) { canvasReady = true }
                 }
                 .transition(.opacity)
@@ -82,7 +85,7 @@ struct NowPlayingView: View {
         .accessibilityAction(.escape) { dismiss() }
     }
 
-    private var canvasShowing: Bool { canvas != nil && canvasReady }
+    private var canvasShowing: Bool { canvas != nil && canvasReady && model.nowPlayingMode == .artwork }
 
     private func loadCanvas(_ track: Track) async {
         guard let clip = await model.canvas(for: track), !Task.isCancelled, model.player.current?.id == track.id else { return }

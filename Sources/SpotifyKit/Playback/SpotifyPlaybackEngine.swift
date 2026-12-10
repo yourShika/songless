@@ -449,6 +449,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
     #endif
 
     private func fail(_ error: any Error) {
+        diag("spotify", "playback failed: \(error.localizedDescription)")
         stopLoop()
         isPlaying = false
         let message = error.localizedDescription

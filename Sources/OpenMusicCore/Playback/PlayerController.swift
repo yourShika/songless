@@ -697,6 +697,7 @@ public final class PlayerController {
     private func startEntry(at index: Int, startAt: TimeInterval = 0, autoplay: Bool = true) {
         guard queue.indices.contains(index) else { return }
         let track = queue[index].track
+        diag("player", "load \(track.provider.displayName): \(track.title) – \(track.artistLine)")
         currentIndex = index
         currentTime = startAt
         lastTickTime = startAt
@@ -750,6 +751,7 @@ public final class PlayerController {
     private func handleLoadFailure(_ message: String, token: Int) {
         guard token == loadToken else { return }
         lastError = message
+        diag("player", "skipped \(currentEntry?.track.title ?? "?"): \(message)")
         if let track = currentEntry?.track { onLoadFailure?(track, message) }
         consecutiveFailures += 1
         let limit = min(Self.maxConsecutiveFailures, queue.count)
@@ -809,6 +811,7 @@ public final class PlayerController {
             return handleLoadFailure(message, token: token)
         }
         let entry = queue[i]
+        diag("player", "\(entry.track.provider.displayName) failed for \(entry.track.title): \(message); asking for a stand-in")
         let position = currentTime
         let autoplay = loadAutoplays
         state = .loading

@@ -115,7 +115,17 @@ struct ConnectRoute: SpotifyPlaybackRoute {
     /// The chosen device, else the active one, else the first usable one.
     private func resolveDevice() async throws -> String? {
         let devices = try await service.devices()
-        return try Self.pickDevice(devices, preferred: deviceID)
+        diag("spotify", "devices: " + (devices.isEmpty ? "none" : devices.map {
+            "\($0.name) (\($0.type)\($0.isActive ? ", active" : "")\($0.isRestricted ? ", restricted" : ""))"
+        }.joined(separator: "; ")))
+        do {
+            let chosen = try Self.pickDevice(devices, preferred: deviceID)
+            diag("spotify", "playing on: \(devices.first { $0.id == chosen }?.name ?? chosen)")
+            return chosen
+        } catch {
+            diag("spotify", "no device: \(error.localizedDescription)")
+            throw error
+        }
     }
 
     static func pickDevice(_ devices: [SpotifyDevice], preferred: String?) throws -> String {

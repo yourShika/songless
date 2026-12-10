@@ -41,6 +41,7 @@ enum SettingsRoute: Hashable {
     case sync
     case server
     case provider(ProviderID)
+    case diagnostics
 }
 
 // MARK: - Settings › Account

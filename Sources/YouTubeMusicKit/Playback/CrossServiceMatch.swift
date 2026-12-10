@@ -103,7 +103,11 @@ extension YouTubeMusicProvider {
     public func matchSong(_ track: Track) async -> Track? {
         let query = ([track.artists.first?.name, track.title].compactMap { $0 }).joined(separator: " ")
         guard let results = try? await client.search(query, scope: .songs),
-              let hit = SongMatcher.best(results.tracks.filter(\.isPlayable), for: track, lengthSlack: 10) else { return nil }
+              let hit = SongMatcher.best(results.tracks.filter(\.isPlayable), for: track, lengthSlack: 10) else {
+            diag("youtube", "no YouTube Music match for \(query)")
+            return nil
+        }
+        diag("youtube", "stand-in for \(query): \(hit.title) – \(hit.artistLine) (\(hit.providerID))")
         var extra = hit.extra
         extra["substituteFor"] = track.id
         // YouTube's artist and album links, so Go to Artist / Album open YouTube Music pages.
@@ -125,12 +129,18 @@ extension YouTubeMusicProvider {
 
     /// A short loop from the song's music video, or nil when it has none. Cut clips are kept by video id.
     public func canvasClip(for track: Track) async -> CanvasClip? {
-        guard let videoID = await musicVideoID(for: track) else { return nil }
+        guard let videoID = await musicVideoID(for: track) else {
+            diag("canvas", "no music video for \(track.title)")
+            return nil
+        }
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         try? FileManager.default.removeItem(at: caches.appendingPathComponent("Canvas", isDirectory: true)) // the old 480p clips
         let folder = caches.appendingPathComponent("CanvasHD", isDirectory: true)
         let file = folder.appendingPathComponent("\(videoID).mp4")
-        if FileManager.default.fileExists(atPath: file.path) { return .file(file) }
+        if FileManager.default.fileExists(atPath: file.path) {
+            diag("canvas", "\(track.title): cached clip of \(videoID)")
+            return .file(file)
+        }
         guard let info = try? await client.player(videoId: videoID, profile: .visionOS), info.status == "OK" else { return nil }
         // H.264 at 1080p, else 720p, else the sharpest H.264 there is. The loop fills a portrait screen from a 16:9
         // video, so only a 9:16 slice of each frame shows: from 1080p that is about 600×1080, from 480p a blurry 270×480.
@@ -148,8 +158,10 @@ extension YouTubeMusicProvider {
             try? FileManager.default.removeItem(at: file)
             try FileManager.default.moveItem(at: partial, to: file)
             CanvasCutter.trim(folder)
+            diag("canvas", "\(track.title): cut \(videoID) itag \(format.itag) from \(Int(start)) s")
             return .file(file)
         } catch {
+            diag("canvas", "\(track.title): cutting \(videoID) failed (\(error.localizedDescription)), streaming instead")
             try? FileManager.default.removeItem(at: partial)
             return .stream(url, start: start, length: Self.canvasLength, userAgent: agent)
         }

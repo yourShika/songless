@@ -344,6 +344,11 @@ public actor SpotifyAPI {
             // Signed out or switched accounts while this was in flight: the answer belongs to the old session.
             try requireSession(generation)
             let status = response.statusCode
+            // Playback calls always, everything else only when it fails. The path only: the query can carry ids, never secrets.
+            if url.path.contains("/me/player") || !(200..<300).contains(status) {
+                let reason = (200..<300).contains(status) ? "" : " " + String(decoding: data.prefix(300), as: UTF8.self)
+                diag("spotify", "\(method.rawValue) \(url.path)\(url.query.map { "?" + $0 } ?? "") → \(status)\(reason)")
+            }
             switch status {
             case 200..<300:
                 if method == .get, ttl > 0 { store(data, for: key, ttl: ttl) }
