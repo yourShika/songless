@@ -61,6 +61,7 @@ final class DownloadCenter {
     private(set) var songs: [DownloadedSong] = []
     private(set) var downloadedIDs: Set<String> = []
     private(set) var phases: [String: Phase] = [:]
+    @ObservationIgnored private var failureMemory = DownloadFailureMemory()
     private(set) var isOnline = true
     /// Cellular (or a hotspot): liked songs wait for Wi-Fi unless Download over Cellular is on.
     private(set) var isExpensive = false
@@ -147,9 +148,13 @@ final class DownloadCenter {
     /// Queues songs (stand-ins as the song they stand in for). By hand they go before liked songs.
     func download(_ tracks: [Track], liked: Bool = false) {
         var added = 0
+        var resting = 0
         for track in tracks where track.isPlayable {
             let (song, source) = Self.original(of: track)
             guard !downloadedIDs.contains(song.id), !jobs.contains(where: { $0.id == song.id }) else { continue }
+            // Liked songs that failed lately wait before the next try; asked for by hand they always go.
+            if liked, failureMemory.isResting(song.id) { resting += 1; continue }
+            if !liked { failureMemory.forget(song.id) }
             let job = Job(track: song, source: source, liked: liked, token: UUID().uuidString)
             if liked {
                 jobs.append(job)
@@ -160,8 +165,11 @@ final class DownloadCenter {
             phases[song.id] = .queued
             added += 1
         }
-        guard added > 0 else { return }
-        diag("downloads", "queued \(added) song(s)\(liked ? " (liked)" : ""), \(jobs.count) waiting")
+        guard added > 0 else {
+            if resting > 0 { diag("downloads", "\(resting) liked song(s) failed lately, not trying again yet") }
+            return
+        }
+        diag("downloads", "queued \(added) song(s)\(liked ? " (liked)" : ""), \(jobs.count) waiting\(resting > 0 ? ", \(resting) resting after a failure" : "")")
         saveJobs()
         pump()
     }
@@ -221,8 +229,17 @@ final class DownloadCenter {
         }
     }
 
+    /// YouTube asked to confirm we're not a bot: too many requests from this network. Everything waits a while,
+    /// since every further request makes it worse and the player needs YouTube too.
+    @ObservationIgnored private var pausedUntil: Date?
+    static let botPause: TimeInterval = 30 * 60
+
     private func pump() {
         guard restored, isOnline, hooks != nil else { return }
+        if let until = pausedUntil {
+            guard Date() >= until else { return }
+            pausedUntil = nil
+        }
         pinCoversOnce()
         while running.count < Self.maxRunning,
               let job = jobs.first(where: { !running.contains($0.id) && !isFailed($0.id) }) {
@@ -401,6 +418,21 @@ final class DownloadCenter {
 
     private func fail(_ id: String, _ message: String) {
         guard let job = jobs.first(where: { $0.id == id }) else { running.remove(id); return }
+        if message.localizedCaseInsensitiveContains("not a bot") {
+            // Not this song's fault: it stays queued, and all downloads pause.
+            running.remove(id)
+            phases[id] = .queued
+            cancelTasks(token: job.token)
+            guard pausedUntil == nil else { return }
+            pausedUntil = Date().addingTimeInterval(Self.botPause)
+            diag("downloads", "YouTube asks to confirm this isn't a bot: downloads pause for \(Int(Self.botPause / 60)) min")
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(Self.botPause + 1))
+                self?.pump()
+            }
+            return
+        }
+        failureMemory.note(id, message)
         diag("downloads", "failed \(job.track.title): \(message)")
         cancelTasks(token: job.token)
         removeParts(token: job.token)
@@ -611,5 +643,39 @@ final class SonglessAppDelegate: NSObject, UIApplicationDelegate {
                      completionHandler: @escaping () -> Void) {
         guard identifier == DownloadCenter.sessionIdentifier else { return completionHandler() }
         DownloadCenter.backgroundCompletion = completionHandler
+    }
+}
+
+/// Liked songs that couldn't be downloaded, so the next liked-songs sync doesn't try them again at once (each try
+/// is a search and a player request at YouTube). No copy, age-restricted or removed: 3 days; anything else: 6 hours.
+struct DownloadFailureMemory {
+    private static let key = "downloads.failures"
+    private struct Entry: Codable { var at: Date; var long: Bool }
+    private var entries: [String: Entry]
+
+    init() {
+        entries = (UserDefaults.standard.data(forKey: Self.key)).flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:]
+        let now = Date()
+        entries = entries.filter { now.timeIntervalSince($0.value.at) < 3 * 86_400 }
+    }
+
+    func isResting(_ id: String) -> Bool {
+        guard let entry = entries[id] else { return false }
+        return Date().timeIntervalSince(entry.at) < (entry.long ? 3 * 86_400 : 6 * 3_600)
+    }
+
+    mutating func note(_ id: String, _ message: String) {
+        let lasting = ["confirm your age", "not available", "Keine Kopie", "No copy", "no copy", "Nie znaleziono", "unavailable"]
+        entries[id] = Entry(at: Date(), long: lasting.contains { message.localizedCaseInsensitiveContains($0) })
+        save()
+    }
+
+    mutating func forget(_ id: String) {
+        guard entries.removeValue(forKey: id) != nil else { return }
+        save()
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder().encode(entries) { UserDefaults.standard.set(data, forKey: Self.key) }
     }
 }

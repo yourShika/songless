@@ -49,6 +49,10 @@ extension AppModel {
                 self.show(Toast(text: String(localized: "You're offline. Only downloaded songs play.", bundle: .app), symbol: "wifi.slash"), seconds: 3)
                 return
             }
+            if message.localizedCaseInsensitiveContains("not a bot") {
+                self.show(Toast(text: String(localized: "YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data.", bundle: .app), symbol: "exclamationmark.triangle.fill"), seconds: 6)
+                return
+            }
             var text = message
             // SoundCloud can't play it and the stand-in found nothing (or is off): say both.
             if let known = SoundCloudUnavailable.known(for: track) {

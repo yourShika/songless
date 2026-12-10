@@ -792,7 +792,10 @@ public final class PlayerController {
         diag("player", "skipped \(currentEntry?.track.title ?? "?"): \(message)")
         if let track = currentEntry?.track { onLoadFailure?(track, message) }
         consecutiveFailures += 1
-        let limit = quick ? queue.count : min(Self.maxConsecutiveFailures, queue.count)
+        // "Confirm you're not a bot": YouTube refuses this network for a while, every song would fail the same way
+        // and each try makes it worse. Stop after the second one instead of walking through the queue.
+        let botCheck = message.localizedCaseInsensitiveContains("not a bot")
+        let limit = botCheck ? 2 : quick ? queue.count : min(Self.maxConsecutiveFailures, queue.count)
         if consecutiveFailures < limit, let next = nextIndex(wrapping: repeatMode == .all) {
             startEntry(at: next, autoplay: loadAutoplays)
             return
