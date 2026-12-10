@@ -824,3 +824,8 @@
 
 /* DetailPages.swift (album and playlist) */
 "Shows this album from %@" = "Zeigt dieses Album von %@";
+
+/* LibraryPages.swift */
+"%lld albums" = "%lld Alben";
+"%lld artists" = "%lld KÃ¼nstler";
+"%lld playlists" = "%lld Playlists";

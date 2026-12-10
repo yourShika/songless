@@ -142,5 +142,65 @@
 			<string>Synchronizacja z %lld innymi urządzeniami</string>
 		</dict>
 	</dict>
+	<key>%lld albums</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld album</string>
+			<key>few</key>
+			<string>%lld albumy</string>
+			<key>many</key>
+			<string>%lld albumów</string>
+			<key>other</key>
+			<string>%lld albumu</string>
+		</dict>
+	</dict>
+	<key>%lld artists</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld wykonawca</string>
+			<key>few</key>
+			<string>%lld wykonawców</string>
+			<key>many</key>
+			<string>%lld wykonawców</string>
+			<key>other</key>
+			<string>%lld wykonawcy</string>
+		</dict>
+	</dict>
+	<key>%lld playlists</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld playlista</string>
+			<key>few</key>
+			<string>%lld playlisty</string>
+			<key>many</key>
+			<string>%lld playlist</string>
+			<key>other</key>
+			<string>%lld playlisty</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

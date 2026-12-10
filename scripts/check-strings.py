@@ -39,7 +39,7 @@ UI_CALL = re.compile(
     r'\.navigationTitle|\.accessibilityLabel|\.accessibilityHint|\.accessibilityValue|\.help|\.alert|'
     r'\.confirmationDialog)\s*\(\s*(?=")'
     # The app's own views that take a LocalizedStringKey.
-    r'|(?<![\w.])(?:(?:SettingsTile|PrimaryButton|SecondaryButton|MixNameSheet)\s*\(\s*title:|DoneLabel\s*\(\s*text:|'
+    r'|(?<![\w.])(?:(?:SettingsTile|PrimaryButton|SecondaryButton|MixNameSheet|TileUnavailableView)\s*\(\s*title:|DoneLabel\s*\(\s*text:|'
     r'(?:WarningText|Notice|ProviderSettingsHeader)\s*\(\s*(?:text:)?|prompt:)\s*(?=")')
 CODE_KEY = re.compile(r'(?:String\s*\(\s*localized:\s*|LocalizedStringResource\s*\(\s*|LocalizedStringKey\s*\(\s*)(?=")')
 SPEC = re.compile(r'%(?:(\d+)\$)?(@|lld|llu|ld|lu|lf|d|u|f|i|ll?x|%)')

@@ -48,11 +48,16 @@ struct DownloadsRow: View {
 /// Library › Downloads: the saved songs (they play offline), what is still downloading, swipe to remove.
 struct DownloadsPage: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let downloads = model.downloads
         let songs = downloads.songs
         List {
+            header(songs)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 8, leading: Metrics.gutter, bottom: 14, trailing: Metrics.gutter))
             if downloads.isOffline {
                 Label("You're offline. Only downloaded songs play.", systemImage: "wifi.slash")
                     .font(.subheadline)
@@ -73,23 +78,21 @@ struct DownloadsPage: View {
                 }
             }
             if songs.isEmpty && downloads.waiting.isEmpty {
-                ContentUnavailableView {
-                    Label("No Downloads", systemImage: "arrow.down.circle")
-                } description: {
-                    Text("Choose Download in a song's menu to save it on this iPhone. Downloaded songs play without a connection.")
-                }
+                TileUnavailableView(title: "No Downloads", symbol: "arrow.down.circle.fill", color: .green,
+                                    message: Text("Choose Download in a song's menu to save it on this iPhone. Downloaded songs play without a connection."))
+                .frame(minHeight: 320)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             } else if !songs.isEmpty {
                 Section {
                     ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
                         VStack(alignment: .leading, spacing: 2) {
-                            TrackRow(track: song.track, service: song.track.provider) { play(songs, from: index) }
+                            SongRow(track: song.track, subtitle: song.track.artistLine, service: song.track.provider) { play(songs, from: index) }
                             if song.source != nil {
                                 Label("Downloaded from YouTube Music", systemImage: "arrow.triangle.swap")
                                     .font(.caption)
                                     .foregroundStyle(.secondaryText)
-                                    .padding(.leading, 60)
+                                    .padding(.leading, 58)
                             }
                         }
                         .listRowBackground(Color.clear)
@@ -97,26 +100,55 @@ struct DownloadsPage: View {
                             Button("Remove", systemImage: "trash", role: .destructive) { downloads.remove(song.track) }
                         }
                     }
-                } header: {
-                    Text(DownloadsFormat.summary(songs.count, downloads.totalBytes))
                 }
             }
         }
         .listStyle(.plain)
-        .songlessBackdrop(model.player.current?.artwork)
+        .scrollContentBackground(.hidden)
+        .background { ColorWash(color: .green) }
         .navigationTitle("Downloads")
-        .toolbar {
-            if !songs.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Shuffle", systemImage: "shuffle") { play(songs, from: 0, shuffled: true) }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// The green tile, "Downloads" large, how many and how big, and Play / Shuffle.
+    private func header(_ songs: [DownloadedSong]) -> some View {
+        let downloads = model.downloads
+        let context = Self.context
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 16) {
+                ColorTile(symbol: "arrow.down.circle.fill", color: .green, size: 72)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Downloads")
+                        .font(.largeTitle.bold())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .accessibilityAddTraits(.isHeader)
+                    if !songs.isEmpty {
+                        Text(DownloadsFormat.summary(songs.count, downloads.totalBytes))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
+            }
+            if !songs.isEmpty {
+                TintedPlayButtons(
+                    tint: PageTint(palette: nil, scheme: scheme),
+                    isCurrentPlaying: model.player.currentContext == context && model.player.isPlaying,
+                    play: {
+                        if model.player.currentContext == context { model.player.togglePlayPause() } else { play(songs, from: 0) }
+                    },
+                    shuffle: { play(songs, from: 0, shuffled: true) }
+                )
             }
         }
     }
 
+    private static var context: PlaybackContext {
+        PlaybackContext(kind: .library, id: "downloads", title: String(localized: "Downloads", bundle: .app))
+    }
+
     private func play(_ songs: [DownloadedSong], from index: Int, shuffled: Bool = false) {
-        let context = PlaybackContext(kind: .library, id: "downloads", title: String(localized: "Downloads", bundle: .app))
-        model.play(songs.map(\.track), startAt: index, shuffled: shuffled, from: context)
+        model.play(songs.map(\.track), startAt: index, shuffled: shuffled, from: Self.context)
     }
 }
 
@@ -195,24 +227,18 @@ struct LoadFailedView: View {
 
     var body: some View {
         if model.downloads.isOffline {
-            ContentUnavailableView {
-                Label("You're Offline", systemImage: "wifi.slash")
-            } description: {
-                Text("Downloaded songs play without a connection.")
-            } actions: {
+            TileUnavailableView(title: "You're Offline", symbol: "wifi.slash", color: .orange,
+                                message: Text("Downloaded songs play without a connection.")) {
                 if !model.downloads.songs.isEmpty {
                     Button("Show Downloads") { model.open(.downloads) }
                         .buttonStyle(.glassProminent)
+                        .tint(Color.songless)
                 }
                 Button("Try Again", action: retry)
                     .buttonStyle(.glass)
             }
         } else {
-            ContentUnavailableView {
-                Label("Couldn't Load", systemImage: "wifi.exclamationmark")
-            } description: {
-                Text(message)
-            } actions: {
+            TileUnavailableView(title: "Couldn't Load", symbol: "wifi.exclamationmark", color: .red, message: Text(message)) {
                 Button("Try Again", action: retry)
                     .buttonStyle(.glass)
             }

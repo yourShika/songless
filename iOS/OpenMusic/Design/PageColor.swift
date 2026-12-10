@@ -331,3 +331,72 @@ extension View {
         transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 28)))
     }
 }
+
+// MARK: Plain-colored pages
+
+/// A page's background in one color (a Library kind's, the brand's): the color washing down from the top into the
+/// deep (light) base, like `PaletteBackground` for pages without a cover.
+struct ColorWash: View {
+    let color: Color
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let dark = scheme == .dark
+        ZStack {
+            (dark ? Color.black : Color(uiColor: .systemBackground))
+            LinearGradient(stops: [
+                .init(color: dark ? color.mix(with: .black, by: 0.45) : color.mix(with: .white, by: 0.72), location: 0),
+                .init(color: dark ? color.mix(with: .black, by: 0.7).mix(with: .songlessDeep, by: 0.3) : color.mix(with: .white, by: 0.86), location: 0.4),
+                .init(color: dark ? Color.songlessDeep.mix(with: .black, by: 0.5) : color.mix(with: .white, by: 0.95), location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [color.opacity(dark ? 0.35 : 0.18), .clear], center: .topTrailing, startRadius: 0, endRadius: 420)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// An empty, offline or error state: the symbol on a color tile, a title, a line of text and the actions, rising in
+/// gently (fading only with Reduce Motion).
+struct TileUnavailableView<Actions: View>: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    var color: Color = .songless
+    var message: Text?
+    @ViewBuilder var actions: Actions
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    var body: some View {
+        VStack(spacing: 14) {
+            ColorTile(symbol: symbol, color: color, size: 76)
+                .padding(.bottom, 6)
+                .scaleEffect(shown || reduceMotion ? 1 : 0.8)
+            Text(title)
+                .font(.title2.bold())
+                .multilineTextAlignment(.center)
+            if let message {
+                message
+                    .font(.body)
+                    .foregroundStyle(.secondaryText)
+                    .multilineTextAlignment(.center)
+            }
+            VStack(spacing: 10) { actions }
+                .controlSize(.large)
+                .padding(.top, 8)
+        }
+        .padding(.horizontal, 36)
+        .padding(.vertical, 28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(shown ? 1 : 0)
+        .offset(y: shown || reduceMotion ? 0 : 14)
+        .onAppear { withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.55, bounce: 0.25)) { shown = true } }
+    }
+}
+
+extension TileUnavailableView where Actions == EmptyView {
+    init(title: LocalizedStringKey, symbol: String, color: Color = .songless, message: Text? = nil) {
+        self.init(title: title, symbol: symbol, color: color, message: message) { EmptyView() }
+    }
+}
