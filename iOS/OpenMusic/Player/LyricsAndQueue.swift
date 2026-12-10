@@ -266,7 +266,7 @@ struct QueuePane: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Playing Next").font(.headline).foregroundStyle(.white)
                     if let context = player.currentContext {
-                        (context.kind == .autoplay ? context.sourceName : Text("From \(context.sourceName)"))
+                        (context.kind == .autoplay ? Text("Autoplay: similar music") : Text("From \(context.sourceName)"))
                             .font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                     }
                 }
@@ -410,11 +410,12 @@ private struct QueueToggles: View {
         let player = model.player
         @Bindable var settings = model.playback.settings
         HStack(spacing: 10) {
-            toggle("Shuffle", symbol: "shuffle", isOn: player.shuffle) { player.shuffle.toggle() }
-            toggle(repeatLabel, symbol: player.repeatMode == .one ? "repeat.1" : "repeat", isOn: player.repeatMode != .off) {
+            toggle("Shuffle", label: "Shuffle", symbol: "shuffle", isOn: player.shuffle) { player.shuffle.toggle() }
+            toggle(repeatLabel, label: "Repeat", symbol: player.repeatMode == .one ? "repeat.1" : "repeat", isOn: player.repeatMode != .off) {
                 player.repeatMode = player.repeatMode.next
             }
-            toggle("Autoplay", symbol: "infinity", isOn: settings.autoplay) { settings.autoplay.toggle() }
+            // Like a song radio: similar music keeps playing when the queue ends.
+            toggle("Autoplay", label: "Autoplay", symbol: "dot.radiowaves.left.and.right", isOn: settings.autoplay) { settings.autoplay.toggle() }
         }
     }
 
@@ -426,10 +427,18 @@ private struct QueueToggles: View {
         }
     }
 
-    private func toggle(_ title: LocalizedStringKey, symbol: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+    /// A capsule with the symbol and a short name beside it; `title` is the longer name VoiceOver reads.
+    private func toggle(_ title: LocalizedStringKey, label: LocalizedStringKey, symbol: String, isOn: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.body.weight(.semibold))
+            HStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.footnote.weight(.semibold))
+                Text(label)
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+                .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, minHeight: 34)
                 .foregroundStyle(isOn ? Color.black : Color.white)
                 .background(isOn ? AnyShapeStyle(.white.opacity(0.9)) : AnyShapeStyle(.white.opacity(0.14)), in: .capsule)
@@ -459,7 +468,7 @@ private struct QueueRow<Handle: Gesture>: View {
             }
             Spacer(minLength: 0)
             if entry.isAutoplay {
-                Image(systemName: "infinity").font(.caption).foregroundStyle(.white.opacity(0.5)).accessibilityLabel("Autoplay")
+                Image(systemName: "dot.radiowaves.left.and.right").font(.caption).foregroundStyle(.white.opacity(0.5)).accessibilityLabel("Autoplay")
             }
             Image(systemName: "line.3.horizontal")
                 .font(.body.weight(.medium))
