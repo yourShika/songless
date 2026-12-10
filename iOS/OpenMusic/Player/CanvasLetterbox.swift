@@ -33,7 +33,7 @@ enum CanvasLetterbox {
     }
 
     /// Looks at a few frames; a band counts as bar only where it is dark in all of them (a dark scene isn't a bar).
-    static func detect(_ asset: AVAsset, at times: [Double]) async -> Box? {
+    nonisolated static func detect(_ asset: AVAsset, at times: [Double]) async -> Box? {
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 160, height: 160)
@@ -56,7 +56,7 @@ enum CanvasLetterbox {
         return vertical || horizontal ? r : nil
     }
 
-    private static func box(in image: CGImage) -> Box? {
+    private nonisolated static func box(in image: CGImage) -> Box? {
         let w = image.width, h = image.height
         guard w > 8, h > 8 else { return nil }
         var pixels = [UInt8](repeating: 0, count: w * h)
