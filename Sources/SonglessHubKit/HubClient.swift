@@ -1,0 +1,455 @@
+import Foundation
+import Observation
+
+/// A device's connection to its hub (sections 5 to 11): one WebSocket kept open with reconnects and backoff, hello and
+/// welcome, heartbeats and the hub clock, the hub's picture (devices, their playback, the active device), this device's
+/// state published again after every welcome, commands from other devices run through `commandHandler`, and requests
+/// (commands, transfers, rename, remove, pairing codes) that wait for their reply.
+///
+/// Everything runs on the main actor; the socket itself is the transport's.
+@MainActor
+@Observable
+public final class HubClient {
+    public enum ConnectionState: Sendable, Equatable {
+        /// Not connected; a reconnect is scheduled, or the client is suspended (`suspend()`), or not started.
+        case disconnected
+        case connecting
+        /// Welcomed: the snapshot is loaded and messages flow.
+        case connected
+        /// Stopped for good: `stop()`, or the hub refused this device (`stopCode`).
+        case stopped
+    }
+
+    public struct Options: Sendable {
+        public var minReconnectDelay: TimeInterval = 0.5
+        public var maxReconnectDelay: TimeInterval = 30
+        /// From opening the socket to the welcome.
+        public var connectTimeout: TimeInterval = 10
+        public var requestTimeout: TimeInterval = 30
+        /// Commands and transfers wait for the target device; the hub gives up after 20 s per step.
+        public var transferTimeout: TimeInterval = 60
+        /// A connection that stayed up this long resets the backoff.
+        public var stableAfter: TimeInterval = 30
+        public init() {}
+    }
+
+    public let credentials: HubCredentials
+    public var deviceId: String { credentials.deviceId }
+
+    public private(set) var connectionState: ConnectionState = .disconnected
+    /// Why the client stopped for good: 4401 (unknown token), 4403 (removed), 4409 (replaced), 4426 (protocol).
+    public private(set) var stopCode: Int?
+    public private(set) var stopReason: String?
+    /// The hub, from the last welcome.
+    public private(set) var hub: HubInfo?
+    /// Every paired device, this one included, in pairing order.
+    public private(set) var devices: [HubDeviceView] = []
+    /// Published playback per device, this one excluded (the app knows its own).
+    public private(set) var states: [String: HubPlaybackState] = [:]
+    /// Where playback "is" (section 9). May be this device.
+    public private(set) var activeDeviceId: String?
+    /// Moves when the hub clock estimate changes, so views showing live positions refresh.
+    public private(set) var clockRevision = 0
+
+    /// Sent in every hello: kind, model, app version.
+    @ObservationIgnored public var device: HubDeviceInfo
+    /// Runs commands from other devices. Without one they fail with `unsupported`.
+    @ObservationIgnored public var commandHandler: (@MainActor (HubIncomingCommand) async -> HubCommandResult)?
+    /// This device was removed or its token is unknown: forget the credentials, pair again.
+    @ObservationIgnored public var onRevoked: (@MainActor (String) -> Void)?
+    /// After every welcome (the snapshot is in place and the own state went out again).
+    @ObservationIgnored public var onWelcome: (@MainActor (HubWelcome) -> Void)?
+    /// Another device's playback changed (nil: it has nothing loaded any more).
+    @ObservationIgnored public var onStateChanged: (@MainActor (String, HubPlaybackState?) -> Void)?
+    /// Transport failures and hub errors without a request, for logs.
+    @ObservationIgnored public var onDiagnostic: (@MainActor (String) -> Void)?
+
+    @ObservationIgnored private let transport: any HubTransport
+    @ObservationIgnored private let options: Options
+    @ObservationIgnored private var clockOffsetMs: Int64 = 0
+    @ObservationIgnored private var bestRttMs: Int64 = .max
+    @ObservationIgnored private var ownState: HubPlaybackState?
+    @ObservationIgnored private var ownStateCleared = false
+    @ObservationIgnored private var pending: [String: CheckedContinuation<HubEnvelope, any Error>] = [:]
+    @ObservationIgnored private var nextRequestID = 0
+    @ObservationIgnored private var socket: (any HubSocket)?
+    /// Counts connections, so work from an old one (a command's result, a heartbeat) doesn't touch a newer one.
+    @ObservationIgnored private var connection = 0
+    @ObservationIgnored private var loop: Task<Void, Never>?
+    @ObservationIgnored private var heartbeat: Task<Void, Never>?
+    @ObservationIgnored private var nap: Task<Void, Never>?
+    @ObservationIgnored private var suspended = false
+
+    public init(credentials: HubCredentials, device: HubDeviceInfo, transport: any HubTransport = URLSessionHubTransport(),
+                options: Options = Options()) {
+        self.credentials = credentials
+        self.device = device
+        self.transport = transport
+        self.options = options
+    }
+
+    // MARK: Clock
+
+    /// The hub's clock (Unix ms), estimated from the welcome and heartbeat round trips.
+    public func hubNow() -> Int64 { Self.localNow() + clockOffsetMs }
+
+    static func localNow() -> Int64 { Int64((Date().timeIntervalSince1970 * 1000).rounded()) }
+
+    /// Live position of a published state on the hub's clock.
+    public func livePositionMs(_ state: HubPlaybackState) -> Int64 { state.livePositionMs(at: hubNow()) }
+
+    /// Where a `playTrack` should start once this device is ready: its position moved on by the time since the hub sent
+    /// it (only when it says to play), clamped to the duration.
+    public func startPositionMs(_ command: HubCommand) -> Int64 {
+        var position = command.positionMs ?? 0
+        if command.play != false, let at = command.positionAt { position += max(0, hubNow() - at) }
+        if let duration = command.track?.durationMs, duration > 0 { position = min(position, duration) }
+        return max(0, position)
+    }
+
+    // MARK: Devices
+
+    public var me: HubDeviceView? { devices.first { $0.id == deviceId } }
+    public var otherDevices: [HubDeviceView] { devices.filter { $0.id != deviceId } }
+    public func device(_ id: String) -> HubDeviceView? { devices.first { $0.id == id } }
+
+    // MARK: Running
+
+    /// Connects and keeps the connection (reconnecting with backoff) until `stop()`, `suspend()` or a terminal close.
+    public func start() {
+        guard connectionState != .stopped else { return }
+        suspended = false
+        guard loop == nil else { return wake() }
+        loop = Task { [weak self] in await self?.run() }
+    }
+
+    /// Lets the connection go (iOS: the app is going to be suspended without playing). `start()` comes back.
+    public func suspend() {
+        guard connectionState != .stopped else { return }
+        suspended = true
+        loop?.cancel()
+        loop = nil
+        nap?.cancel()
+        socket?.close(code: HubCloseCode.normal)
+        socket = nil
+        connection += 1
+        heartbeat?.cancel()
+        failPending(.disconnected)
+        connectionState = .disconnected
+    }
+
+    /// Reconnects at once if a reconnect is waiting (foreground, a new network path).
+    public func reconnectNow() {
+        guard connectionState != .stopped, !suspended else { return }
+        if loop == nil { start() } else { wake() }
+    }
+
+    /// Stops for good.
+    public func stop() {
+        suspend()
+        connectionState = .stopped
+    }
+
+    private func wake() { nap?.cancel() }
+
+    private func run() async {
+        var attempt = 0
+        while !Task.isCancelled, !suspended {
+            connectionState = .connecting
+            let started = Date()
+            let (code, reason) = await runConnection()
+            // A suspend or stop already failed what waited, and a newer connection may be running.
+            guard !Task.isCancelled, !suspended else { return }
+            failPending(.disconnected)
+            if let code, HubCloseCode.isTerminal(code) {
+                stopCode = code
+                stopReason = reason
+                connectionState = .stopped
+                loop = nil
+                diagnostic("the hub closed the connection for good: \(code) \(reason ?? "")")
+                if code == HubCloseCode.unauthorized || code == HubCloseCode.revoked { onRevoked?(reason ?? "removed") }
+                return
+            }
+            connectionState = .disconnected
+            if Date().timeIntervalSince(started) > options.stableAfter { attempt = 0 }
+            let delay = code == HubCloseCode.presenceTimeout && attempt == 0 ? 0 : backoff(attempt)
+            attempt += 1
+            diagnostic("disconnected (\(code.map(String.init) ?? "-") \(reason ?? "")); reconnecting in \(String(format: "%.1f", delay)) s")
+            let sleeper = Task { _ = try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+            nap = sleeper
+            await sleeper.value
+            nap = nil
+        }
+    }
+
+    /// 0.5 s doubling to 30 s, times a random 0.5–1.0.
+    func backoff(_ attempt: Int) -> TimeInterval {
+        let base = min(options.maxReconnectDelay, options.minReconnectDelay * pow(2, Double(min(attempt, 16))))
+        return base * Double.random(in: 0.5...1.0)
+    }
+
+    /// One connection, from opening to close. Returns the close code and reason.
+    private func runConnection() async -> (Int?, String?) {
+        guard let url = HubAddress.webSocketURL(for: credentials.hubURL), HubAddress.isAllowed(credentials.hubURL) else {
+            return (HubCloseCode.unsupportedProtocol, "the hub's address isn't allowed")
+        }
+        connection += 1
+        let current = connection
+        let (socket, events) = transport.connect(to: url, pin: credentials.fingerprint)
+        self.socket = socket
+        var welcomed = false
+        let watchdog = Task { [weak self, options] in
+            try? await Task.sleep(nanoseconds: UInt64(options.connectTimeout * 1_000_000_000))
+            guard !Task.isCancelled, let self, self.connection == current, self.connectionState != .connected else { return }
+            self.diagnostic("no welcome in time")
+            socket.close(code: HubCloseCode.goingAway)
+        }
+        defer {
+            watchdog.cancel()
+            if connection == current {
+                heartbeat?.cancel()
+                heartbeat = nil
+                self.socket = nil
+            }
+        }
+        var result: (Int?, String?) = (nil, "connection ended")
+        for await event in events {
+            switch event {
+            case .opened:
+                send(helloText(), on: socket)
+            case .message(let text):
+                guard let envelope = try? HubEnvelope.parse(text) else {
+                    diagnostic("unreadable message from the hub")
+                    continue
+                }
+                if !welcomed, envelope.type == HubMessageType.welcome, let welcome = envelope.data(as: HubWelcome.self) {
+                    welcomed = true
+                    watchdog.cancel()
+                    takeWelcome(welcome, socket: socket)
+                } else if !welcomed, envelope.type == HubMessageType.error, envelope.re == "hello" {
+                    let error = envelope.data(as: ErrorData.self)
+                    diagnostic("the hub refused the hello: \(error?.code ?? "?") \(error?.message ?? "")")
+                } else {
+                    dispatch(envelope, connection: current)
+                }
+            case .closed(let code, let reason):
+                result = (code, reason)
+            }
+        }
+        if connection == current, connectionState == .connected { connectionState = .disconnected }
+        return result
+    }
+
+    private func helloText() -> String {
+        (try? HubEnvelope.encode(HubMessageType.hello, id: "hello",
+                                 data: HelloData(token: credentials.token, protocol: HubProtocol.version, device: device))) ?? ""
+    }
+
+    private func send(_ text: String, on socket: (any HubSocket)? = nil) {
+        guard !text.isEmpty, let socket = socket ?? self.socket else { return }
+        socket.send(text)
+    }
+
+    private func takeWelcome(_ welcome: HubWelcome, socket: any HubSocket) {
+        clockOffsetMs = welcome.serverTime - Self.localNow()
+        bestRttMs = .max
+        clockRevision += 1
+        hub = welcome.hub
+        devices = welcome.snapshot.devices.sorted { ($0.pairedAt, $0.id) < ($1.pairedAt, $1.id) }
+        var states: [String: HubPlaybackState] = [:]
+        for entry in welcome.snapshot.states where entry.deviceId != deviceId {
+            if let state = entry.state { states[entry.deviceId] = state }
+        }
+        self.states = states
+        activeDeviceId = welcome.snapshot.activeDeviceId
+        connectionState = .connected
+        // After every welcome the client publishes its full state again (or clears it).
+        if var state = ownState {
+            let now = hubNow()
+            if state.positionAt != nil { state.positionMs = state.livePositionMs(at: now) }
+            state.positionAt = now
+            ownState = state
+            send((try? HubEnvelope.encode(HubMessageType.statePublish, data: StatePublishData(state: state))) ?? "", on: socket)
+        } else if ownStateCleared {
+            send(HubEnvelope.encode(HubMessageType.stateClear), on: socket)
+        }
+        let interval = TimeInterval(max(1, welcome.heartbeatSeconds))
+        let current = connection
+        heartbeat?.cancel()
+        heartbeat = Task { [weak self] in await self?.heartbeatLoop(interval: interval, connection: current, socket: socket) }
+        onWelcome?(welcome)
+    }
+
+    private func heartbeatLoop(interval: TimeInterval, connection current: Int, socket: any HubSocket) async {
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+            guard !Task.isCancelled, connection == current else { return }
+            do {
+                _ = try await ping(timeout: interval * 2)
+            } catch {
+                guard !Task.isCancelled, connection == current else { return }
+                diagnostic("heartbeat unanswered; reconnecting")
+                socket.close(code: HubCloseCode.goingAway)
+                return
+            }
+        }
+    }
+
+    private func dispatch(_ envelope: HubEnvelope, connection current: Int) {
+        switch envelope.type {
+        case HubMessageType.ok, HubMessageType.error:
+            if let re = envelope.re {
+                guard let continuation = pending.removeValue(forKey: re) else { return }
+                if envelope.type == HubMessageType.ok {
+                    continuation.resume(returning: envelope)
+                } else {
+                    let data = envelope.data(as: ErrorData.self) ?? ErrorData(code: HubErrorCode.internal)
+                    continuation.resume(throwing: HubError(data))
+                }
+            } else if envelope.type == HubMessageType.error {
+                let data = envelope.data(as: ErrorData.self)
+                diagnostic("hub error: \(data?.code ?? "?") \(data?.message ?? "")")
+            }
+        case HubMessageType.deviceUpdated:
+            guard let device = envelope.data(as: DeviceUpdatedData.self)?.device else { return }
+            if let i = devices.firstIndex(where: { $0.id == device.id }) { devices[i] = device } else {
+                devices.append(device)
+                devices.sort { ($0.pairedAt, $0.id) < ($1.pairedAt, $1.id) }
+            }
+        case HubMessageType.deviceRemoved:
+            guard let id = envelope.data(as: DeviceIDData.self)?.deviceId else { return }
+            devices.removeAll { $0.id == id }
+            states[id] = nil
+            if activeDeviceId == id { activeDeviceId = nil }
+        case HubMessageType.stateChanged:
+            guard let changed = envelope.data(as: StateChangedData.self), changed.deviceId != deviceId else { return }
+            states[changed.deviceId] = changed.state
+            onStateChanged?(changed.deviceId, changed.state)
+        case HubMessageType.activeChanged:
+            activeDeviceId = envelope.data(as: DeviceIDData.self)?.deviceId
+        case HubMessageType.command:
+            guard let command = envelope.data(as: HubIncomingCommand.self) else { return }
+            Task { [weak self] in await self?.run(command, connection: current) }
+        case HubMessageType.revoked:
+            diagnostic("this device was removed from the hub: \(envelope.data(as: RevokedData.self)?.reason ?? "")")
+        default:
+            // Newer hubs may send types this client doesn't know.
+            break
+        }
+    }
+
+    private func run(_ command: HubIncomingCommand, connection current: Int) async {
+        var result: HubCommandResult
+        if let commandHandler {
+            result = await commandHandler(command)
+        } else {
+            result = .failure(HubCommandFailure.unsupported, "this device doesn't take commands")
+        }
+        result.commandId = command.commandId
+        // A result for a connection that closed meanwhile is moot: the hub failed the command already.
+        guard connection == current, connectionState == .connected else { return }
+        send((try? HubEnvelope.encode(HubMessageType.commandResult, data: result)) ?? "")
+    }
+
+    private func diagnostic(_ message: String) { onDiagnostic?(message) }
+
+    // MARK: Requests
+
+    /// Publishes this device's playback; remembered and sent again after every reconnect. Returns at once.
+    public func publish(_ state: HubPlaybackState) {
+        var state = state
+        if state.positionAt == nil { state.positionAt = hubNow() }
+        state.updatedAt = nil
+        ownState = state
+        ownStateCleared = false
+        guard connectionState == .connected else { return }
+        send((try? HubEnvelope.encode(HubMessageType.statePublish, data: StatePublishData(state: state))) ?? "")
+    }
+
+    /// This device has nothing loaded any more.
+    public func clearState() {
+        guard ownState != nil || !ownStateCleared else { return }
+        ownState = nil
+        ownStateCleared = true
+        guard connectionState == .connected else { return }
+        send(HubEnvelope.encode(HubMessageType.stateClear))
+    }
+
+    /// What this device last published (nil after `clearState`).
+    public var publishedState: HubPlaybackState? { ownState }
+
+    /// Sends a command and waits until the target ran it. Throws `HubError`: `targetOffline`, `notFound`,
+    /// `commandFailed` (with the target's `reason`), `timeout`, `disconnected`. Returns the hub's command id.
+    @discardableResult
+    public func send(_ command: HubCommand, to target: String, commandId: String = UUID().uuidString) async throws -> String {
+        let reply = try await request(HubMessageType.commandSend,
+                                      data: CommandSendData(target: target, command: command, commandId: commandId),
+                                      timeout: options.transferTimeout)
+        return reply.data(as: CommandAckData.self)?.commandId ?? commandId
+    }
+
+    /// Moves playback from one device to another (section 9): the target starts the source's track and queue at its
+    /// live position; only then does the hub pause the source.
+    public func transfer(from: String, to: String, positionMs: Int64? = nil, play: Bool? = nil) async throws -> HubTransferResult {
+        let reply = try await request(HubMessageType.transfer, data: TransferData(from: from, to: to, positionMs: positionMs, play: play),
+                                      timeout: options.transferTimeout)
+        guard let result = reply.data(as: HubTransferResult.self) else { throw HubError(HubErrorCode.internal, "empty transfer result") }
+        return result
+    }
+
+    public func rename(_ deviceId: String, to name: String) async throws {
+        _ = try await request(HubMessageType.deviceRename, data: DeviceRenameData(deviceId: deviceId, name: name),
+                              timeout: options.requestTimeout)
+    }
+
+    /// Removes a device and revokes its token (this one too: then the hub closes with 4403 and the client stops).
+    public func remove(_ deviceId: String) async throws {
+        _ = try await request(HubMessageType.deviceRemove, data: DeviceRemoveData(deviceId: deviceId), timeout: options.requestTimeout)
+    }
+
+    /// A one-time code (and link) for pairing another device, to show on this one.
+    public func createPairingCode() async throws -> HubPairingCodeData {
+        let reply = try await request(HubMessageType.pairingCreate, data: nil as String?, timeout: options.requestTimeout)
+        guard let code = reply.data(as: HubPairingCodeData.self) else { throw HubError(HubErrorCode.internal, "empty pairing code") }
+        return code
+    }
+
+    /// One heartbeat; keeps the clock estimate from the fastest round trips. Returns the round trip in ms.
+    @discardableResult
+    public func ping(timeout: TimeInterval? = nil) async throws -> Int64 {
+        let sent = Self.localNow()
+        let reply = try await request(HubMessageType.ping, data: nil as String?, timeout: timeout ?? options.requestTimeout)
+        let received = Self.localNow()
+        let rtt = max(0, received - sent)
+        if let pong = reply.data(as: PongData.self), bestRttMs == .max || rtt <= bestRttMs + 50 {
+            bestRttMs = min(rtt, bestRttMs)
+            let offset = pong.serverTime + rtt / 2 - received
+            if abs(offset - clockOffsetMs) > 25 { clockRevision += 1 }
+            clockOffsetMs = offset
+        }
+        return rtt
+    }
+
+    private func request<T: Encodable>(_ type: String, data: T?, timeout: TimeInterval) async throws -> HubEnvelope {
+        guard connectionState == .connected, let socket else { throw HubError.disconnected }
+        nextRequestID += 1
+        let id = "r\(nextRequestID)"
+        let text = try data.map { try HubEnvelope.encode(type, id: id, data: $0) } ?? HubEnvelope.encode(type, id: id)
+        let timer = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.pending.removeValue(forKey: id)?.resume(throwing: HubError(HubErrorCode.timeout, "no reply to \(type) in time"))
+        }
+        defer { timer.cancel() }
+        return try await withCheckedThrowingContinuation { continuation in
+            pending[id] = continuation
+            socket.send(text)
+        }
+    }
+
+    private func failPending(_ error: HubError) {
+        let waiting = pending
+        pending = [:]
+        for continuation in waiting.values { continuation.resume(throwing: error) }
+    }
+}

@@ -1,0 +1,153 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// What a paired device keeps: where the hub is, its own id and token, and the certificate pin when the hub uses its
+/// own certificate. The token is a secret (iOS: the Keychain).
+public struct HubCredentials: Codable, Sendable, Hashable, CustomStringConvertible {
+    public var hubURL: URL
+    public var deviceId: String
+    public var token: String
+    /// Base64 SHA-256 of the hub certificate's public key. nil: normal certificate validation (or plain http).
+    public var fingerprint: String?
+    public var hubId: String
+    public var hubName: String
+
+    public init(hubURL: URL, deviceId: String, token: String, fingerprint: String?, hubId: String, hubName: String) {
+        self.hubURL = hubURL
+        self.deviceId = deviceId
+        self.token = token
+        self.fingerprint = fingerprint
+        self.hubId = hubId
+        self.hubName = hubName
+    }
+
+    public var description: String { "HubCredentials(\(hubURL.absoluteString), device \(deviceId), token <redacted>)" }
+}
+
+/// Pairing (section 4) and the hub's info, over HTTP(S) with the pin applied.
+public enum HubPairing {
+    /// A hub found at an address, ready to pair with.
+    public struct Probe: Sendable, Hashable {
+        /// The base URL that answered.
+        public var url: URL
+        public var info: HubInfoResponse
+        /// The pin to keep (nil: system trust or plain http).
+        public var pin: String?
+        /// The pin was read from the connection itself (not from a pairing link): the user should compare
+        /// `HubFingerprint.short(pin)` with the hub's console before sending a code.
+        public var pinNeedsComparing: Bool
+    }
+
+    /// Finds the hub behind what someone typed ("192.168.1.5", "hub.local:7843", "https://hub.example.org"),
+    /// trying https before http on the local network.
+    public static func probe(_ input: String) async throws -> Probe {
+        let candidates = HubAddress.candidates(input)
+        guard !candidates.isEmpty else {
+            let lower = input.trimmingCharacters(in: .whitespaces).lowercased()
+            throw HubError(lower.hasPrefix("http://") ? HubErrorCode.insecureAddress : HubErrorCode.badRequest, "not a hub address")
+        }
+        var last: any Error = HubError(HubErrorCode.notFound)
+        for url in candidates {
+            do { return try await probe(url: url, knownPin: nil) } catch { last = error }
+        }
+        throw last
+    }
+
+    /// Reads the hub at `url`. With `knownPin` (a pairing link's) only that key is accepted; without, an https hub that
+    /// the system doesn't trust has its pin read for the user to compare.
+    public static func probe(url: URL, knownPin: String?) async throws -> Probe {
+        guard HubAddress.isAllowed(url) else { throw HubError(HubErrorCode.insecureAddress, "plain http only on the local network") }
+        if url.scheme?.lowercased() == "https" {
+            if let knownPin {
+                return Probe(url: url, info: try await info(url, pin: knownPin), pin: knownPin, pinNeedsComparing: false)
+            }
+            #if canImport(Security)
+            let seen = try await fetchPin(url)
+            if seen.systemTrusted {
+                return Probe(url: url, info: try await info(url, pin: nil), pin: nil, pinNeedsComparing: false)
+            }
+            guard let pin = seen.pin else { throw HubError(HubErrorCode.pinMismatch, "the hub's certificate has no P-256 key") }
+            return Probe(url: url, info: try await info(url, pin: pin), pin: pin, pinNeedsComparing: true)
+            #else
+            return Probe(url: url, info: try await info(url, pin: nil), pin: nil, pinNeedsComparing: false)
+            #endif
+        }
+        return Probe(url: url, info: try await info(url, pin: nil), pin: nil, pinNeedsComparing: false)
+    }
+
+    /// `GET /v1/info`.
+    public static func info(_ hub: URL, pin: String?) async throws -> HubInfoResponse {
+        var request = URLRequest(url: HubAddress.endpoint(hub, HubProtocol.infoPath))
+        request.timeoutInterval = 10
+        let (data, status) = try await send(request, pin: pin)
+        guard status == 200 else { throw error(from: data, status: status) }
+        do { return try JSONDecoder().decode(HubInfoResponse.self, from: data) } catch {
+            throw HubError(HubErrorCode.internal, "this isn't a Songless Hub", status: status)
+        }
+    }
+
+    /// Exchanges a one-time code for this device's token (`POST /v1/pair`).
+    public static func pair(_ hub: URL, code: String, device: HubDeviceInfo, pin: String?) async throws -> HubCredentials {
+        guard HubAddress.isAllowed(hub) else { throw HubError(HubErrorCode.insecureAddress, "plain http only on the local network") }
+        var request = URLRequest(url: HubAddress.endpoint(hub, HubProtocol.pairPath))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 15
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(PairRequest(code: HubPairingCode.normalize(code), device: device))
+        let (data, status) = try await send(request, pin: pin)
+        guard status == 200 else { throw error(from: data, status: status) }
+        let body: PairResponse
+        do { body = try JSONDecoder().decode(PairResponse.self, from: data) } catch {
+            throw HubError(HubErrorCode.internal, "the hub's answer wasn't readable", status: status)
+        }
+        return HubCredentials(hubURL: hub, deviceId: body.deviceId, token: body.token, fingerprint: pin,
+                              hubId: body.hub.id, hubName: body.hub.name)
+    }
+
+    /// Pairs from a `songless://pair?…` link: the pin comes with it.
+    public static func pair(_ link: HubPairingLink, device: HubDeviceInfo) async throws -> HubCredentials {
+        try await pair(link.hubURL, code: link.code, device: device, pin: link.fingerprint)
+    }
+
+    #if canImport(Security)
+    /// Connects to an https hub, reads the pin of the certificate it presents and whether the system trusts it, and
+    /// sends nothing.
+    public static func fetchPin(_ hub: URL) async throws -> (pin: String?, systemTrusted: Bool) {
+        let delegate = HubSessionDelegate(.capture)
+        let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: HubAddress.endpoint(hub, HubProtocol.infoPath))
+        request.timeoutInterval = 10
+        do { _ = try await session.data(for: request) } catch {
+            if let seen = delegate.capture { return seen }
+            throw error
+        }
+        // The challenge never came (no TLS), or the system answered it from a cache.
+        if let seen = delegate.capture { return seen }
+        return (nil, true)
+    }
+    #endif
+
+    // MARK: Helpers
+
+    static func send(_ request: URLRequest, pin: String?) async throws -> (Data, Int) {
+        let delegate = HubSessionDelegate(.enforce(pin))
+        let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        do {
+            let (data, response) = try await session.data(for: request)
+            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        } catch let error as URLError where error.code == .cancelled && pin != nil {
+            throw HubError(HubErrorCode.pinMismatch, "the hub's certificate isn't the one this device paired with")
+        }
+    }
+
+    static func error(from data: Data, status: Int) -> HubError {
+        if let body = try? JSONDecoder().decode(HTTPErrorBody.self, from: data), !body.error.code.isEmpty {
+            return HubError(body.error, status: status)
+        }
+        return HubError(status == 429 ? HubErrorCode.rateLimited : HubErrorCode.internal, "HTTP \(status)", status: status)
+    }
+}

@@ -1,0 +1,429 @@
+import Foundation
+
+// The wire shapes of protocol version 1 (hub/PROTOCOL.md sections 6 and 7). Optional fields are left out when nil;
+// unknown fields are ignored when reading.
+
+public struct HubArtist: Codable, Sendable, Hashable {
+    public var name: String
+    public var id: String?
+
+    public init(name: String, id: String? = nil) {
+        self.name = name
+        self.id = id
+    }
+}
+
+public struct HubAlbum: Codable, Sendable, Hashable {
+    public var title: String
+    public var id: String?
+
+    public init(title: String, id: String? = nil) {
+        self.title = title
+        self.id = id
+    }
+}
+
+/// A song as the hub carries it: the provider's own id and what a device needs to show and play it.
+public struct HubTrack: Codable, Sendable, Hashable {
+    /// The provider's id (YouTube videoId, Spotify track id, SoundCloud id).
+    public var id: String
+    /// `youtubeMusic`, `spotify`, `soundcloud` (more may come).
+    public var provider: String
+    public var title: String
+    public var artists: [HubArtist]
+    public var album: HubAlbum?
+    public var artworkUrl: String?
+    public var durationMs: Int64?
+    /// What the provider needs to play it (Spotify `uri`, YouTube `setVideoId`, …). At most 16 entries.
+    public var extra: [String: String]?
+
+    public init(id: String, provider: String, title: String, artists: [HubArtist] = [], album: HubAlbum? = nil,
+                artworkUrl: String? = nil, durationMs: Int64? = nil, extra: [String: String]? = nil) {
+        self.id = id
+        self.provider = provider
+        self.title = title
+        self.artists = artists
+        self.album = album
+        self.artworkUrl = artworkUrl
+        self.durationMs = durationMs
+        self.extra = extra
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        provider = try c.decode(String.self, forKey: .provider)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        artists = try c.decodeIfPresent([HubArtist].self, forKey: .artists) ?? []
+        album = try c.decodeIfPresent(HubAlbum.self, forKey: .album)
+        artworkUrl = try c.decodeIfPresent(String.self, forKey: .artworkUrl)
+        durationMs = try c.decodeIfPresent(Int64.self, forKey: .durationMs)
+        extra = try c.decodeIfPresent([String: String].self, forKey: .extra)
+    }
+
+    public var artistLine: String { artists.map(\.name).joined(separator: ", ") }
+}
+
+/// A window of a device's queue: `tracks[index]` is the current track.
+public struct HubQueueSnapshot: Codable, Sendable, Hashable {
+    public var tracks: [HubTrack]
+    public var index: Int
+    /// Length of the whole queue on the device when the window is cut.
+    public var total: Int?
+
+    public init(tracks: [HubTrack], index: Int, total: Int? = nil) {
+        self.tracks = tracks
+        self.index = index
+        self.total = total
+    }
+}
+
+/// What a device plays. Positions are anchored on the hub's clock.
+public struct HubPlaybackState: Codable, Sendable, Hashable {
+    public var track: HubTrack?
+    /// Position at `positionAt`.
+    public var positionMs: Int64
+    /// Hub time at which `positionMs` was true.
+    public var positionAt: Int64?
+    public var isPlaying: Bool
+    /// 0…1
+    public var volume: Double?
+    public var shuffle: Bool?
+    /// `off`, `all` or `one`.
+    public var `repeat`: String?
+    public var queue: HubQueueSnapshot?
+    /// Set by the hub.
+    public var updatedAt: Int64?
+
+    public init(track: HubTrack?, positionMs: Int64, positionAt: Int64? = nil, isPlaying: Bool, volume: Double? = nil,
+                shuffle: Bool? = nil, repeat: String? = nil, queue: HubQueueSnapshot? = nil, updatedAt: Int64? = nil) {
+        self.track = track
+        self.positionMs = positionMs
+        self.positionAt = positionAt
+        self.isPlaying = isPlaying
+        self.volume = volume
+        self.shuffle = shuffle
+        self.repeat = `repeat`
+        self.queue = queue
+        self.updatedAt = updatedAt
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        track = try c.decodeIfPresent(HubTrack.self, forKey: .track)
+        positionMs = try c.decodeIfPresent(Int64.self, forKey: .positionMs) ?? 0
+        positionAt = try c.decodeIfPresent(Int64.self, forKey: .positionAt)
+        isPlaying = try c.decodeIfPresent(Bool.self, forKey: .isPlaying) ?? false
+        volume = try c.decodeIfPresent(Double.self, forKey: .volume)
+        shuffle = try c.decodeIfPresent(Bool.self, forKey: .shuffle)
+        `repeat` = try c.decodeIfPresent(String.self, forKey: .repeat)
+        queue = try c.decodeIfPresent(HubQueueSnapshot.self, forKey: .queue)
+        updatedAt = try c.decodeIfPresent(Int64.self, forKey: .updatedAt)
+    }
+
+    /// Live position at hub time `hubNow`: moved on while playing, clamped to the duration.
+    public func livePositionMs(at hubNow: Int64) -> Int64 {
+        var position = positionMs
+        if isPlaying, let at = positionAt { position += max(0, hubNow - at) }
+        if let duration = track?.durationMs, duration > 0 { position = min(position, duration) }
+        return max(0, position)
+    }
+}
+
+/// A paired device as the hub sees it.
+public struct HubDeviceView: Codable, Sendable, Hashable, Identifiable {
+    public var id: String
+    public var name: String
+    public var kind: String
+    public var model: String?
+    public var appVersion: String?
+    public var online: Bool
+    public var lastSeenAt: Int64
+    public var pairedAt: Int64
+
+    public init(id: String, name: String, kind: String, model: String? = nil, appVersion: String? = nil, online: Bool,
+                lastSeenAt: Int64, pairedAt: Int64) {
+        self.id = id
+        self.name = name
+        self.kind = kind
+        self.model = model
+        self.appVersion = appVersion
+        self.online = online
+        self.lastSeenAt = lastSeenAt
+        self.pairedAt = pairedAt
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? HubDeviceKind.other
+        model = try c.decodeIfPresent(String.self, forKey: .model)
+        appVersion = try c.decodeIfPresent(String.self, forKey: .appVersion)
+        online = try c.decodeIfPresent(Bool.self, forKey: .online) ?? false
+        lastSeenAt = try c.decodeIfPresent(Int64.self, forKey: .lastSeenAt) ?? 0
+        pairedAt = try c.decodeIfPresent(Int64.self, forKey: .pairedAt) ?? 0
+    }
+}
+
+/// This device as it introduces itself: `name` only when pairing (the hub ignores it in `hello`).
+public struct HubDeviceInfo: Codable, Sendable, Hashable {
+    public var name: String?
+    public var kind: String?
+    public var model: String?
+    public var appVersion: String?
+
+    public init(name: String? = nil, kind: String? = nil, model: String? = nil, appVersion: String? = nil) {
+        self.name = name
+        self.kind = kind
+        self.model = model
+        self.appVersion = appVersion
+    }
+}
+
+public struct HubInfo: Codable, Sendable, Hashable {
+    public var id: String
+    public var name: String
+    public var version: String
+
+    public init(id: String, name: String, version: String) {
+        self.id = id
+        self.name = name
+        self.version = version
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        version = try c.decodeIfPresent(String.self, forKey: .version) ?? ""
+    }
+}
+
+/// Something one device asks another to do (section 8).
+public struct HubCommand: Codable, Sendable, Hashable {
+    public var kind: String
+    public var positionMs: Int64?
+    public var positionAt: Int64?
+    public var volume: Double?
+    public var track: HubTrack?
+    public var queue: [HubTrack]?
+    public var index: Int?
+    public var play: Bool?
+    public var transferId: String?
+
+    public init(kind: String, positionMs: Int64? = nil, positionAt: Int64? = nil, volume: Double? = nil, track: HubTrack? = nil,
+                queue: [HubTrack]? = nil, index: Int? = nil, play: Bool? = nil, transferId: String? = nil) {
+        self.kind = kind
+        self.positionMs = positionMs
+        self.positionAt = positionAt
+        self.volume = volume
+        self.track = track
+        self.queue = queue
+        self.index = index
+        self.play = play
+        self.transferId = transferId
+    }
+
+    public static let play = HubCommand(kind: HubCommandKind.play)
+    public static let pause = HubCommand(kind: HubCommandKind.pause)
+    public static let next = HubCommand(kind: HubCommandKind.next)
+    public static let previous = HubCommand(kind: HubCommandKind.previous)
+    public static func seek(_ positionMs: Int64) -> HubCommand { HubCommand(kind: HubCommandKind.seek, positionMs: max(0, positionMs)) }
+    public static func setVolume(_ volume: Double) -> HubCommand { HubCommand(kind: HubCommandKind.setVolume, volume: min(1, max(0, volume))) }
+}
+
+// MARK: - Message data, client to hub
+
+struct HelloData: Encodable {
+    var token: String
+    var `protocol`: Int
+    var device: HubDeviceInfo?
+}
+
+struct StatePublishData: Encodable {
+    var state: HubPlaybackState
+}
+
+struct CommandSendData: Encodable {
+    var target: String
+    var command: HubCommand
+    var commandId: String?
+}
+
+/// A target's answer to a command.
+public struct HubCommandResult: Codable, Sendable, Hashable {
+    public var commandId: String
+    public var ok: Bool
+    public var reason: String?
+    public var message: String?
+
+    public init(commandId: String = "", ok: Bool, reason: String? = nil, message: String? = nil) {
+        self.commandId = commandId
+        self.ok = ok
+        self.reason = reason
+        self.message = message
+    }
+
+    public static let success = HubCommandResult(ok: true)
+    public static func failure(_ reason: String, _ message: String? = nil) -> HubCommandResult {
+        HubCommandResult(ok: false, reason: reason, message: message.map { String($0.prefix(500)) })
+    }
+}
+
+struct TransferData: Encodable {
+    var from: String
+    var to: String
+    var positionMs: Int64?
+    var play: Bool?
+}
+
+struct DeviceRenameData: Encodable {
+    var deviceId: String
+    var name: String
+}
+
+struct DeviceRemoveData: Encodable {
+    var deviceId: String
+}
+
+// MARK: - Message data, hub to client
+
+public struct HubDeviceStateEntry: Codable, Sendable, Hashable {
+    public var deviceId: String
+    public var state: HubPlaybackState?
+}
+
+public struct HubSnapshot: Codable, Sendable, Hashable {
+    public var devices: [HubDeviceView]
+    public var states: [HubDeviceStateEntry]
+    public var activeDeviceId: String?
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        devices = try c.decodeIfPresent([HubDeviceView].self, forKey: .devices) ?? []
+        states = try c.decodeIfPresent([HubDeviceStateEntry].self, forKey: .states) ?? []
+        activeDeviceId = try c.decodeIfPresent(String.self, forKey: .activeDeviceId)
+    }
+}
+
+public struct HubWelcome: Decodable, Sendable, Hashable {
+    public var `protocol`: Int
+    public var deviceId: String
+    public var hub: HubInfo
+    public var serverTime: Int64
+    public var heartbeatSeconds: Int
+    public var presenceTimeoutSeconds: Int
+    public var snapshot: HubSnapshot
+}
+
+struct ErrorData: Codable {
+    var code: String
+    var message: String?
+    var reason: String?
+    var retryAfterMs: Int64?
+}
+
+struct PongData: Decodable {
+    var serverTime: Int64
+}
+
+struct DeviceUpdatedData: Decodable {
+    var device: HubDeviceView
+}
+
+struct DeviceIDData: Decodable {
+    var deviceId: String?
+}
+
+struct StateChangedData: Decodable {
+    var deviceId: String
+    var state: HubPlaybackState?
+}
+
+/// A command another device sent to this one.
+public struct HubIncomingCommand: Codable, Sendable, Hashable {
+    public var commandId: String
+    /// The device that sent it.
+    public var from: String
+    public var command: HubCommand
+    /// Hub time after which the hub ignores the result.
+    public var expiresAt: Int64
+
+    public init(commandId: String, from: String, command: HubCommand, expiresAt: Int64) {
+        self.commandId = commandId
+        self.from = from
+        self.command = command
+        self.expiresAt = expiresAt
+    }
+}
+
+struct CommandAckData: Decodable {
+    var commandId: String?
+}
+
+/// The answer to a transfer.
+public struct HubTransferResult: Decodable, Sendable, Hashable {
+    public var transferId: String
+    public var from: String
+    public var to: String
+    public var positionMs: Int64
+    /// False only when the source was playing and its pause failed.
+    public var sourcePaused: Bool
+}
+
+/// A one-time code for another device, from `pairing.create`.
+public struct HubPairingCodeData: Decodable, Sendable, Hashable {
+    public var code: String
+    /// Hub time.
+    public var expiresAt: Int64
+    /// The `songless://pair?…` link (for a QR code).
+    public var uri: String?
+    public var fingerprint: String?
+    public var hubUrl: String?
+}
+
+struct RevokedData: Decodable {
+    var reason: String?
+}
+
+// MARK: - HTTP bodies
+
+/// `GET /v1/info`.
+public struct HubInfoResponse: Decodable, Sendable, Hashable {
+    public var id: String
+    public var name: String
+    public var version: String
+    public var protocols: [Int]
+    /// The hub terminates TLS itself (false behind a proxy).
+    public var tls: Bool
+    /// The pin of the hub's own certificate.
+    public var fingerprint: String?
+
+    enum CodingKeys: String, CodingKey { case id, name, version, protocols, tls, fingerprint }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        version = try c.decodeIfPresent(String.self, forKey: .version) ?? ""
+        protocols = try c.decodeIfPresent([Int].self, forKey: .protocols) ?? [HubProtocol.version]
+        tls = try c.decodeIfPresent(Bool.self, forKey: .tls) ?? false
+        fingerprint = try c.decodeIfPresent(String.self, forKey: .fingerprint)
+    }
+}
+
+struct PairRequest: Encodable {
+    var code: String
+    var device: HubDeviceInfo
+}
+
+struct PairResponse: Decodable {
+    var deviceId: String
+    var token: String
+    var hub: HubInfo
+}
+
+struct HTTPErrorBody: Decodable {
+    var error: ErrorData
+}

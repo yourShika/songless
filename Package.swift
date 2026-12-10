@@ -20,6 +20,7 @@ let package = Package(
         .library(name: "SpotifyKit", targets: ["SpotifyKit"]),
         .library(name: "SoundCloudKit", targets: ["SoundCloudKit"]),
         .library(name: "OpenMusicSync", targets: ["OpenMusicSync"]),
+        .library(name: "SonglessHubKit", targets: ["SonglessHubKit"]),
     ],
     targets: [
         // Shared models, the provider contract, playback queue and engines.
@@ -36,6 +37,10 @@ let package = Package(
 
         // Cross-device sync over Convex (sync/convex): pairing, presence, playback state, handoff, remote commands.
         .target(name: "OpenMusicSync", dependencies: ["OpenMusicCore"]),
+
+        // The Songless Hub client (hub/PROTOCOL.md): pairing, pinning, the WebSocket session, discovery. Foundation only,
+        // so it also builds and tests on Linux.
+        .target(name: "SonglessHubKit"),
 
         // The SwiftUI app.
         .executableTarget(
@@ -56,5 +61,6 @@ let package = Package(
         .testTarget(name: "YouTubeMusicKitTests", dependencies: ["YouTubeMusicKit"], resources: [.copy("Fixtures")]),
         .testTarget(name: "OpenMusicSyncTests", dependencies: ["OpenMusicSync", "OpenMusicCore"]),
         .testTarget(name: "SpotifyKitTests", dependencies: ["SpotifyKit"], resources: [.copy("Fixtures")]),
+        .testTarget(name: "SonglessHubKitTests", dependencies: ["SonglessHubKit"]),
     ]
 )

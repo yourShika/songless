@@ -1,0 +1,135 @@
+import Foundation
+
+/// Constants of the Songless Hub protocol, version 1. hub/PROTOCOL.md is the normative description; the hub's own
+/// constants are in hub/src/Songless.Hub.Protocol/HubProtocol.cs.
+public enum HubProtocol {
+    /// The protocol version this library speaks (`hello.protocol`).
+    public static let version = 1
+    public static let defaultPort = 7843
+    /// DNS-SD service type the hub advertises on the LAN.
+    public static let serviceType = "_songless._tcp"
+    public static let webSocketPath = "/v1/ws"
+    public static let infoPath = "/v1/info"
+    public static let pairPath = "/v1/pair"
+    /// Largest text message either side accepts (1 MiB).
+    public static let maxMessageBytes = 1024 * 1024
+    /// Prefix of every device token.
+    public static let tokenPrefix = "slh1_"
+    /// The hub waits this long for a target to answer a command.
+    public static let commandTimeout: TimeInterval = 20
+    /// Queue window around the current track that goes with a published state (section 6, `QueueSnapshot`).
+    public static let queueWindowBefore = 20
+    public static let queueWindowAfter = 100
+}
+
+/// The envelope's `type`.
+public enum HubMessageType {
+    // Client to hub
+    public static let hello = "hello"
+    public static let ping = "ping"
+    public static let statePublish = "state.publish"
+    public static let stateClear = "state.clear"
+    public static let commandSend = "command.send"
+    public static let commandResult = "command.result"
+    public static let transfer = "transfer"
+    public static let deviceRename = "device.rename"
+    public static let deviceRemove = "device.remove"
+    public static let pairingCreate = "pairing.create"
+    // Hub to client
+    public static let welcome = "welcome"
+    public static let ok = "ok"
+    public static let error = "error"
+    public static let deviceUpdated = "device.updated"
+    public static let deviceRemoved = "device.removed"
+    public static let stateChanged = "state.changed"
+    public static let activeChanged = "active.changed"
+    public static let command = "command"
+    public static let revoked = "revoked"
+}
+
+/// Error codes in `error` messages and HTTP error bodies. Unknown codes may appear.
+public enum HubErrorCode {
+    public static let badRequest = "badRequest"
+    public static let unsupportedProtocol = "unsupportedProtocol"
+    public static let notAuthenticated = "notAuthenticated"
+    public static let unauthorized = "unauthorized"
+    public static let unknownType = "unknownType"
+    public static let notFound = "notFound"
+    public static let targetOffline = "targetOffline"
+    public static let targetIsSelf = "targetIsSelf"
+    public static let nothingPlaying = "nothingPlaying"
+    public static let commandFailed = "commandFailed"
+    public static let timeout = "timeout"
+    public static let rateLimited = "rateLimited"
+    public static let invalidCode = "invalidCode"
+    public static let tooManyDevices = "tooManyDevices"
+    public static let `internal` = "internal"
+    /// Not from the hub: the connection isn't up, or closed while a request waited.
+    public static let disconnected = "disconnected"
+    /// Not from the hub: the hub's certificate doesn't carry the pinned key.
+    public static let pinMismatch = "pinMismatch"
+    /// Not from the hub: the address isn't one this app may talk to (plain http outside the local network).
+    public static let insecureAddress = "insecureAddress"
+}
+
+/// WebSocket close codes the hub uses.
+public enum HubCloseCode {
+    public static let normal = 1000
+    public static let goingAway = 1001
+    public static let tooLarge = 1009
+    public static let protocolError = 4000
+    public static let helloTimeout = 4001
+    /// Unknown token: forget the credentials, pair again.
+    public static let unauthorized = 4401
+    /// This device was removed: forget the credentials, pair again.
+    public static let revoked = 4403
+    /// No message for the presence timeout: reconnect at once.
+    public static let presenceTimeout = 4408
+    /// A newer connection of this device replaced this one.
+    public static let replaced = 4409
+    /// The hub doesn't speak this protocol version.
+    public static let unsupportedProtocol = 4426
+    public static let rateLimited = 4429
+
+    /// A client must not reconnect after these without someone doing something.
+    public static func isTerminal(_ code: Int) -> Bool {
+        code == unauthorized || code == revoked || code == replaced || code == unsupportedProtocol
+    }
+}
+
+/// `HubCommand.kind`.
+public enum HubCommandKind {
+    public static let play = "play"
+    public static let pause = "pause"
+    public static let next = "next"
+    public static let previous = "previous"
+    public static let seek = "seek"
+    public static let setVolume = "setVolume"
+    public static let playTrack = "playTrack"
+}
+
+/// `command.result.reason` when a target can't run a command.
+public enum HubCommandFailure {
+    public static let unsupported = "unsupported"
+    public static let nothingToPlay = "nothingToPlay"
+    public static let providerUnavailable = "providerUnavailable"
+    public static let playbackFailed = "playbackFailed"
+    public static let failed = "failed"
+}
+
+/// `DeviceView.kind`. Unknown kinds may appear.
+public enum HubDeviceKind {
+    public static let iPhone = "iphone"
+    public static let iPad = "ipad"
+    public static let mac = "mac"
+    public static let pc = "pc"
+    public static let android = "android"
+    public static let other = "other"
+}
+
+/// `Track.provider`. Unknown providers may appear.
+public enum HubProvider {
+    public static let youtubeMusic = "youtubeMusic"
+    public static let spotify = "spotify"
+    public static let soundcloud = "soundcloud"
+}
