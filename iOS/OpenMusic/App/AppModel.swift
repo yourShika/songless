@@ -1,6 +1,7 @@
 import OpenMusicCore
 import OpenMusicSync
 import Observation
+import SoundCloudKit
 import SpotifyKit
 import SwiftUI
 import UIKit
@@ -129,7 +130,7 @@ final class AppModel {
         } else if options.mock {
             providers = [MockProvider(id: .youtubeMusic, signedIn: !options.signedOut), MockProvider(id: .spotify, signedIn: false)]
         } else {
-            providers = [YouTubeMusicProvider(), SpotifyProvider()]
+            providers = [YouTubeMusicProvider(), SpotifyProvider(), SoundCloudProvider()]
         }
         for provider in providers { player.register(provider) }
         // Sample-data runs keep their queue and settings apart, so a real launch never restores a mock song.
@@ -229,10 +230,13 @@ final class AppModel {
         provider(id)?.capabilities.contains(capability) ?? false
     }
 
-    /// Services that can fill Home, New or Search now. YouTube Music works signed out; Spotify needs an account.
+    /// Services that can fill Home, New or Search now. YouTube Music and SoundCloud work signed out; Spotify needs an
+    /// account.
     func browseProviders(_ capability: ProviderCapabilities) -> [any MusicProvider] {
-        providers.filter { $0.capabilities.contains(capability) && ($0.isSignedIn || $0.id == .youtubeMusic) }
+        providers.filter { $0.capabilities.contains(capability) && ($0.isSignedIn || Self.worksSignedOut($0.id)) }
     }
+
+    static func worksSignedOut(_ id: ProviderID) -> Bool { id == .youtubeMusic || id == .soundcloud }
 
     var libraryProviders: [any MusicProvider] {
         providers.filter { $0.isSignedIn && $0.capabilities.contains(.library) }

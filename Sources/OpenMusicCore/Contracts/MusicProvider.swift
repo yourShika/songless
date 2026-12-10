@@ -21,7 +21,7 @@ public struct ProviderCapabilities: OptionSet, Hashable, Sendable {
     public static let playlistInsert = ProviderCapabilities(rawValue: 1 << 11)
 }
 
-/// One streaming service. Implemented by `YouTubeMusicProvider` and `SpotifyProvider`.
+/// One streaming service. Implemented by `YouTubeMusicProvider`, `SpotifyProvider` and `SoundCloudProvider`.
 ///
 /// Every call is safe to make from the main actor; implementations do their network
 /// and parsing work off the main actor and hop back only to publish results.

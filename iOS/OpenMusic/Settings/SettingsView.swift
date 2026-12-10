@@ -28,8 +28,8 @@ struct SettingsView: View {
                     Text("Services").foregroundStyle(.secondaryText)
                 } footer: {
                     // Only while it would help: signed in, the services' rows already say who is connected.
-                    if !(model.provider(.youtubeMusic)?.isSignedIn ?? false) {
-                        Text("YouTube Music works without an account. Sign in to see your library and like songs.")
+                    if !(model.provider(.youtubeMusic)?.isSignedIn ?? false) || !(model.provider(.soundcloud)?.isSignedIn ?? true) {
+                        Text("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.")
                             .foregroundStyle(.secondaryText)
                     }
                 }
@@ -66,7 +66,7 @@ struct SettingsView: View {
                         SettingsTile(title: "About \(ProductInfo.name)", symbol: "info", color: .blue)
                     }
                 } footer: {
-                    Text("The Diagnostics Log shows what Songless asked Spotify and YouTube and what came back, to find out why a song didn't play.")
+                    Text("The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play.")
                         .foregroundStyle(.secondaryText)
                 }
             }
@@ -108,12 +108,11 @@ struct ServiceMark: View {
     var size: CGFloat = 30
 
     var body: some View {
-        Image(systemName: id == .youtubeMusic ? "play.fill" : "waveform")
+        Image(systemName: id.markSymbol)
             .font(.system(size: size * 0.45, weight: .bold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(id == .youtubeMusic ? Color(red: 1, green: 0, blue: 0.2) : Color(red: 0.114, green: 0.725, blue: 0.329),
-                        in: .rect(cornerRadius: size * 0.24))
+            .background(id.brandColor, in: .rect(cornerRadius: size * 0.24))
             .accessibilityHidden(true)
     }
 }
@@ -167,7 +166,7 @@ private struct ProviderSettingsPage: View {
                     if provider.isSignedIn {
                         SyncAwareSignOutButton(id: id)
                     } else {
-                        Button(id == .youtubeMusic ? "Sign In with Google" : "Sign In to Spotify", action: signIn)
+                        Button(signInTitle, action: signIn)
                     }
                     if case .failed(let message) = provider.authStatus {
                         Text(message).font(.footnote).foregroundStyle(.secondaryText)
@@ -178,6 +177,14 @@ private struct ProviderSettingsPage: View {
             }
             .navigationTitle(id.displayName)
             .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private var signInTitle: String {
+        switch id {
+        case .youtubeMusic: "Sign In with Google"
+        case .spotify: "Sign In to Spotify"
+        case .soundcloud: "Sign In to SoundCloud"
         }
     }
 }

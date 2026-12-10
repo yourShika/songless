@@ -47,7 +47,7 @@ struct PlaybackSettingsPage: View {
             Section {
                 Toggle("Spotify Fallback", isOn: $model.youtubeStandIn)
             } footer: {
-                Text("When Spotify can't play a song, plays the same song from YouTube Music instead.")
+                Text("When Spotify can't play a song, or SoundCloud only has a preview of it, plays the same song from YouTube Music instead.")
             }
             Section {
                 Menu {

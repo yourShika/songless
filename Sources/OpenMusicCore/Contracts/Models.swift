@@ -6,6 +6,7 @@ import Foundation
 public enum ProviderID: String, Codable, Sendable, CaseIterable, Hashable, Identifiable {
     case youtubeMusic
     case spotify
+    case soundcloud
 
     public var id: String { rawValue }
 
@@ -13,6 +14,7 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable, Hashable, Ident
         switch self {
         case .youtubeMusic: "YouTube Music"
         case .spotify: "Spotify"
+        case .soundcloud: "SoundCloud"
         }
     }
 }
@@ -243,6 +245,8 @@ public struct Playlist: Identifiable, Hashable, Sendable, Codable {
         switch provider {
         case .youtubeMusic: return providerID == "LM" || providerID == "VLLM"
         case .spotify: return providerID == "collection" || providerID.hasSuffix(":collection")
+        // SoundCloud's likes aren't a playlist; the provider lists them as Library › Liked Songs.
+        case .soundcloud: return false
         }
     }
 }

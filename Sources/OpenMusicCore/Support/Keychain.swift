@@ -18,6 +18,7 @@ public enum Keychain {
     public static let accounts: Set<String> = [
         "spotify.token", "spotify.account",
         "ytm.credentials", "ytm.account", "ytm.transfer",
+        "soundcloud.token", "soundcloud.account",
         "sync.credentials", "sync.credentials.installKey",
     ]
     /// Families of accounts: `KeychainCredentialStore`'s state blobs (`sync.credentials.state.<name>`).

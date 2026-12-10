@@ -18,6 +18,7 @@ let package = Package(
         .library(name: "OpenMusicCore", targets: ["OpenMusicCore"]),
         .library(name: "YouTubeMusicKit", targets: ["YouTubeMusicKit"]),
         .library(name: "SpotifyKit", targets: ["SpotifyKit"]),
+        .library(name: "SoundCloudKit", targets: ["SoundCloudKit"]),
         .library(name: "OpenMusicSync", targets: ["OpenMusicSync"]),
     ],
     targets: [
@@ -29,6 +30,9 @@ let package = Package(
 
         // Spotify via the Web API (OAuth PKCE) with Spotify Connect / Spotify.app playback.
         .target(name: "SpotifyKit", dependencies: ["OpenMusicCore"]),
+
+        // SoundCloud via the web app's own API (api-v2), with a client_id read from soundcloud.com's scripts.
+        .target(name: "SoundCloudKit", dependencies: ["OpenMusicCore"]),
 
         // Cross-device sync over Convex (sync/convex): pairing, presence, playback state, handoff, remote commands.
         .target(name: "OpenMusicSync", dependencies: ["OpenMusicCore"]),

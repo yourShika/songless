@@ -76,10 +76,10 @@ final class SyncHub {
         account = AccountService(hostedURL: SyncService.deploymentURL(), store: CredentialClerkStateStore(store: store))
         service = SyncService(deploymentURL: account.server.url, deviceInfo: info, credentials: store)
         coordinator = SyncCoordinator(service: service, player: model.player)
-        // YouTube Music plays without an account; Spotify needs one.
+        // YouTube Music and SoundCloud play without an account; Spotify needs one.
         coordinator.canPlay = { [weak model] id in
             guard let provider = model?.provider(id) else { return false }
-            return id == .youtubeMusic || provider.isSignedIn
+            return AppModel.worksSignedOut(id) || provider.isSignedIn
         }
     }
 

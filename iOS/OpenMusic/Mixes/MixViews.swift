@@ -49,14 +49,14 @@ struct MixArtwork: View {
     }
 }
 
-/// A small "YouTube" / "Spotify" tag, so a mixed list shows where each song plays from.
+/// A small "YouTube" / "Spotify" / "SoundCloud" tag, so a mixed list shows where each song plays from.
 struct ServiceTag: View {
     let provider: ProviderID
 
     var body: some View {
-        Text(provider == .spotify ? "Spotify" : "YouTube")
+        Text(provider.tagName)
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(provider == .spotify ? Color(red: 0.11, green: 0.73, blue: 0.33) : Color(red: 0.93, green: 0.2, blue: 0.2))
+            .foregroundStyle(provider.tagColor)
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
             .background(.quaternary, in: .capsule)

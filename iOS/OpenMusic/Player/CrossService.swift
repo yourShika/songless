@@ -18,7 +18,8 @@ extension AppModel {
     }
 
     /// Spotify on iPhone only plays through Spotify Connect, which needs the Spotify app awake. When it can't play,
-    /// the same song plays from YouTube Music instead of being skipped. Any other failure says why it skipped.
+    /// the same song plays from YouTube Music instead of being skipped. So does a SoundCloud song SoundCloud only
+    /// previews (Go+). Any other failure says why it skipped.
     func installStandIns() {
         if let spotify = providers.first(where: { $0.id == .spotify }) as? SpotifyProvider {
             let waker = SpotifyWaker { [weak spotify] in spotify?.clientID }
@@ -27,10 +28,10 @@ extension AppModel {
             spotify.engine.wakeSpotify = { uri in await waker.wake(playing: uri) }
         }
         player.substitute = { [weak self] track, error in
-            guard let self, self.youtubeStandIn, track.provider == .spotify, let youtube = self.youtube,
-                  let stand = await youtube.matchSong(track) else { return nil }
-            // Why Spotify couldn't, in its first sentence: the listener can tell "Spotify is closed" from a sign-in problem.
-            let why = error.localizedDescription.split(separator: ".").first.map(String.init) ?? "Spotify can't play right now"
+            guard let self, self.youtubeStandIn, track.provider == .spotify || Self.isSoundCloudPreview(track, error),
+                  let youtube = self.youtube, let stand = await youtube.matchSong(track) else { return nil }
+            // Why the service couldn't, in its first sentence: the listener can tell "Spotify is closed" from a sign-in problem.
+            let why = error.localizedDescription.split(separator: ".").first.map(String.init) ?? "\(track.provider.displayName) can't play right now"
             self.show(Toast(text: "From YouTube Music. \(why).", symbol: "arrow.triangle.swap"), seconds: 4)
             return stand
         }
@@ -39,6 +40,12 @@ extension AppModel {
             let reason = message.count > 90 ? String(message.prefix(87)) + "…" : message
             self.show(Toast(text: "Skipped \(track.title): \(reason)", symbol: "exclamationmark.triangle.fill"))
         }
+    }
+
+    /// A SoundCloud song that failed because SoundCloud only has a 30-second Go+ preview of it. Other SoundCloud
+    /// failures (removed, blocked) skip as before.
+    private static func isSoundCloudPreview(_ track: Track, _ error: any Error) -> Bool {
+        track.provider == .soundcloud && (track.extra["policy"] == "SNIP" || error.localizedDescription.contains("Go+"))
     }
 
     /// A short muted loop of the song's music video, or nil (no video, turned off, Low Power Mode, sample data).

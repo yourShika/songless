@@ -21,12 +21,13 @@ struct Mix: Identifiable, Hashable, Codable, Sendable {
     /// What "Playing from …" shows and what marks the mix as the one playing.
     var context: PlaybackContext { PlaybackContext(kind: .playlist, id: "mix:\(id.uuidString)", title: title) }
 
-    /// "12 songs · YouTube Music & Spotify".
+    /// "12 songs · YouTube Music & Spotify", "… · YouTube Music, Spotify & SoundCloud".
     var summary: String {
         let count = tracks.count == 1 ? "1 song" : "\(tracks.count) songs"
-        let services = ProviderID.allCases.filter { id in tracks.contains { $0.provider == id } }
-        guard !services.isEmpty else { return count }
-        return count + " · " + services.map(\.displayName).joined(separator: " & ")
+        let services = ProviderID.allCases.filter { id in tracks.contains { $0.provider == id } }.map(\.displayName)
+        guard let last = services.last else { return count }
+        let list = services.count == 1 ? last : services.dropLast().joined(separator: ", ") + " & " + last
+        return count + " · " + list
     }
 }
 

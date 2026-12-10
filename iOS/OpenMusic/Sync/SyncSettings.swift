@@ -195,7 +195,8 @@ private struct SignedInForm: View {
                     }
                 }
                 Section {
-                    ForEach(model.providers, id: \.id) { provider in
+                    // Only the services whose sign-ins sync (not SoundCloud).
+                    ForEach(model.providers.filter { hub.transfer(for: $0.id) != nil }, id: \.id) { provider in
                         LabeledContent {
                             Text(SignInSyncText.status(service.signIns.status[provider.id], keyStatus: service.keyStatus))
                                 .foregroundStyle(.secondary)
@@ -455,8 +456,9 @@ struct SyncAwareSignOutButton: View {
     var body: some View {
         let asking = Binding(get: { model.sync?.signOutPrompt == id }, set: { if !$0 { model.sync?.signOutPrompt = nil } })
         Button("Sign Out", role: .destructive) {
-            // Signed in, the sign-out goes through the sign-in sync even without the key, so it sticks.
-            if let hub = model.sync { hub.requestSignOut(id) } else { model.signOut(id) }
+            // Signed in, the sign-out goes through the sign-in sync even without the key, so it sticks. SoundCloud's
+            // sign-in doesn't sync, so it signs out here directly.
+            if let hub = model.sync, hub.transfer(for: id) != nil { hub.requestSignOut(id) } else { model.signOut(id) }
         }
         .confirmationDialog("Sign out of \(id.displayName)?", isPresented: asking, titleVisibility: .visible) {
             Button("Sign Out on This iPhone") { model.sync?.signOut(id, everywhere: false) }
