@@ -2,6 +2,7 @@ import AVKit
 import MediaPlayer
 import OpenMusicCore
 import SwiftUI
+import YouTubeMusicKit
 
 /// Full-screen Now Playing: artwork over a backdrop sampled from it, scrubber, transport, system volume, AirPlay,
 /// and two modes that swap the artwork for synced lyrics or the Up Next queue. Always dark, like Apple Music.
