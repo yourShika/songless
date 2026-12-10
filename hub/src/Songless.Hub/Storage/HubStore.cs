@@ -1,0 +1,146 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Songless.Hub.Protocol;
+
+namespace Songless.Hub.Storage;
+
+/// <summary>A paired device as stored on disk. The token itself is never stored, only its keyed hash.</summary>
+internal sealed class DeviceRecord
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Kind { get; set; } = DeviceKinds.Other;
+    public string? Model { get; set; }
+    public string? AppVersion { get; set; }
+    public string TokenHash { get; set; } = "";
+    public long PairedAt { get; set; }
+    public long LastSeenAt { get; set; }
+}
+
+internal sealed class HubFile
+{
+    public int Version { get; set; } = 1;
+    public string HubId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public List<DeviceRecord> Devices { get; set; } = [];
+}
+
+/// <summary>
+/// The data directory: <c>hub.secret</c> (32 random bytes, base64; made on first run), <c>hub.json</c> (hub id, name,
+/// devices with hashed tokens) and, with self-signed TLS, <c>tls.pfx</c>. Files are written atomically and, on Unix,
+/// readable by the owner only.
+/// </summary>
+internal sealed class HubStore
+{
+    public const string SecretFile = "hub.secret";
+    public const string StateFile = "hub.json";
+    public const string RuntimeFile = "runtime.json";
+
+    private readonly byte[] _secret;
+
+    public string Directory { get; }
+    public HubFile Data { get; }
+
+    private HubStore(string directory, byte[] secret, HubFile data)
+    {
+        Directory = directory;
+        _secret = secret;
+        Data = data;
+    }
+
+    public static HubStore Open(string directory, string? name)
+    {
+        directory = Path.GetFullPath(directory);
+        CreatePrivateDirectory(directory);
+        var secret = LoadOrCreateSecret(directory);
+        var path = Path.Combine(directory, StateFile);
+        HubFile data;
+        if (File.Exists(path))
+        {
+            data = JsonSerializer.Deserialize(File.ReadAllText(path), StoreJsonContext.Default.HubFile)
+                   ?? throw new InvalidDataException($"{path} is empty");
+        }
+        else
+        {
+            data = new HubFile { HubId = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)) };
+        }
+        // A configured name always wins; otherwise keep the stored one, or make one up on first run.
+        if (!string.IsNullOrWhiteSpace(name)) data.Name = name.Trim();
+        else if (string.IsNullOrWhiteSpace(data.Name)) data.Name = DefaultName();
+        var store = new HubStore(directory, secret, data);
+        store.Save();
+        return store;
+    }
+
+    private static string DefaultName()
+    {
+        var machine = Environment.MachineName;
+        return string.IsNullOrWhiteSpace(machine) ? "Songless Hub" : $"Songless Hub ({machine})";
+    }
+
+    /// <summary>Hex HMAC-SHA256 of a token under the hub secret. What is stored instead of the token.</summary>
+    public string HashToken(string token) =>
+        Convert.ToHexStringLower(HMACSHA256.HashData(_secret, Encoding.UTF8.GetBytes("songless.token.v1:" + token)));
+
+    /// <summary>The key the local admin endpoints take (the CLI derives it from the same secret file).</summary>
+    public string AdminKey => DeriveAdminKey(_secret);
+
+    /// <summary>A password for the self-signed certificate's PKCS#12 file.</summary>
+    public string CertificatePassword =>
+        Convert.ToBase64String(HMACSHA256.HashData(_secret, "songless.tls.v1"u8));
+
+    public static string DeriveAdminKey(byte[] secret) =>
+        Base64Url(HMACSHA256.HashData(secret, "songless.admin.v1"u8));
+
+    public static byte[] ReadSecret(string directory) =>
+        Convert.FromBase64String(File.ReadAllText(Path.Combine(Path.GetFullPath(directory), SecretFile)).Trim());
+
+    public void Save() => WritePrivateFile(Path.Combine(Directory, StateFile), JsonSerializer.Serialize(Data, StoreJsonContext.Default.HubFile));
+
+    public static string Base64Url(ReadOnlySpan<byte> bytes) =>
+        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    private static byte[] LoadOrCreateSecret(string directory)
+    {
+        var path = Path.Combine(directory, SecretFile);
+        if (File.Exists(path))
+        {
+            var secret = Convert.FromBase64String(File.ReadAllText(path).Trim());
+            if (secret.Length < 32) throw new InvalidDataException($"{path} holds fewer than 32 bytes");
+            return secret;
+        }
+        var created = RandomNumberGenerator.GetBytes(32);
+        WritePrivateFile(path, Convert.ToBase64String(created) + "\n");
+        return created;
+    }
+
+    internal static void CreatePrivateDirectory(string directory)
+    {
+        if (System.IO.Directory.Exists(directory)) return;
+        if (OperatingSystem.IsWindows()) System.IO.Directory.CreateDirectory(directory);
+        else System.IO.Directory.CreateDirectory(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
+    /// <summary>Writes to a temporary file (owner-only on Unix) and renames it over the target.</summary>
+    internal static void WritePrivateFile(string path, string contents) => WritePrivateFile(path, Encoding.UTF8.GetBytes(contents));
+
+    internal static void WritePrivateFile(string path, byte[] contents)
+    {
+        var temp = path + ".tmp";
+        var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        using (var stream = new FileStream(temp, options))
+        {
+            stream.Write(contents);
+            stream.Flush(flushToDisk: true);
+        }
+        File.Move(temp, path, overwrite: true);
+    }
+}
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(HubFile))]
+[JsonSerializable(typeof(SonglessHub.RuntimeInfo))]
+internal sealed partial class StoreJsonContext : JsonSerializerContext;

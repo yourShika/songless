@@ -1,0 +1,614 @@
+using System.Diagnostics;
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Channels;
+using Songless.Hub.Protocol;
+
+namespace Songless.Hub.Client;
+
+public enum HubConnectionState
+{
+    /// <summary>Not connected; a reconnect is scheduled (or <see cref="HubClient.Start"/> wasn't called yet).</summary>
+    Disconnected,
+    Connecting,
+    /// <summary>Welcomed: the snapshot is loaded and messages flow.</summary>
+    Connected,
+    /// <summary>Stopped for good: <see cref="HubClient.StopAsync"/>, or the hub refused this device (see <see cref="HubClient.StopReason"/>).</summary>
+    Stopped,
+}
+
+public sealed class HubClientOptions
+{
+    /// <summary>Sent in every hello: the device's kind, model and app version (the name changes only with rename).</summary>
+    public DeviceInfo? Device { get; set; }
+
+    /// <summary>Runs commands from other devices (play, pause, playTrack, …). Without one, commands fail with <c>unsupported</c>.
+    /// Runs on a thread-pool thread; marshal to the UI thread yourself.</summary>
+    public Func<CommandData, CancellationToken, Task<CommandResultData>>? CommandHandler { get; set; }
+
+    public TimeSpan MinReconnectDelay { get; set; } = TimeSpan.FromMilliseconds(500);
+    public TimeSpan MaxReconnectDelay { get; set; } = TimeSpan.FromSeconds(30);
+    public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(10);
+    public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(30);
+    /// <summary>Commands and transfers wait for the target device; the hub gives up after 20 s per step.</summary>
+    public TimeSpan TransferTimeout { get; set; } = TimeSpan.FromSeconds(60);
+}
+
+/// <summary>
+/// A device's connection to its hub. Keeps one WebSocket open (reconnecting with backoff), sends heartbeats, holds the
+/// hub's view (devices, their playback, the active device), republishes this device's state after every reconnect, and
+/// runs incoming commands through <see cref="HubClientOptions.CommandHandler"/>.
+/// Events fire on background threads.
+/// </summary>
+public sealed class HubClient : IAsyncDisposable
+{
+    private readonly object _gate = new();
+    private readonly HubCredentials _credentials;
+    private readonly HubClientOptions _options;
+    private readonly Dictionary<string, TaskCompletionSource<Envelope>> _requests = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DeviceView> _devices = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PlaybackState> _states = new(StringComparer.Ordinal);
+    private readonly CancellationTokenSource _stop = new();
+    private TaskCompletionSource _connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private Channel<string>? _outbox;
+    private string? _activeDeviceId;
+    private PlaybackState? _ownState;
+    private bool _ownStateCleared;
+    private long _clockOffsetMs;
+    private long _bestRttMs = long.MaxValue;
+    private long _nextRequestId;
+    private Task? _loop;
+    private HubConnectionState _state;
+
+    public HubClient(HubCredentials credentials, HubClientOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(credentials);
+        _credentials = credentials;
+        _options = options ?? new HubClientOptions();
+    }
+
+    public string DeviceId => _credentials.DeviceId;
+    public HubInfo? Hub { get; private set; }
+
+    public HubConnectionState State
+    {
+        get
+        {
+            lock (_gate) return _state;
+        }
+    }
+
+    /// <summary>Why the client stopped: a close code such as 4401 (unknown token) or 4403 (removed). Null while running.</summary>
+    public int? StopCode { get; private set; }
+    public string? StopReason { get; private set; }
+
+    /// <summary>Every paired device, this one included.</summary>
+    public IReadOnlyList<DeviceView> Devices
+    {
+        get
+        {
+            lock (_gate) return _devices.Values.OrderBy(d => d.PairedAt).ToList();
+        }
+    }
+
+    /// <summary>Published playback per device (this one excluded: the app knows its own).</summary>
+    public IReadOnlyDictionary<string, PlaybackState> States
+    {
+        get
+        {
+            lock (_gate) return new Dictionary<string, PlaybackState>(_states);
+        }
+    }
+
+    public string? ActiveDeviceId
+    {
+        get
+        {
+            lock (_gate) return _activeDeviceId;
+        }
+    }
+
+    /// <summary>The hub's clock (Unix ms), estimated from welcome and heartbeat round trips.</summary>
+    public long ServerNow => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + Interlocked.Read(ref _clockOffsetMs);
+
+    /// <summary>Live position of a published state, on the hub's clock.</summary>
+    public long LivePositionMs(PlaybackState state) => state.LivePositionMs(ServerNow);
+
+    /// <summary>Where a playTrack should start once this device is ready: the command's position moved on by the time since
+    /// the hub sent it (only when it says to play).</summary>
+    public long StartPositionMs(HubCommand command)
+    {
+        var position = command.PositionMs ?? 0;
+        if (command.Play != false && command.PositionAt is { } at) position += Math.Max(0, ServerNow - at);
+        if (command.Track?.DurationMs is { } duration && duration > 0) position = Math.Min(position, duration);
+        return position;
+    }
+
+    public event Action<HubConnectionState>? ConnectionStateChanged;
+    public event Action<WelcomeData>? Welcomed;
+    public event Action<DeviceView>? DeviceUpdated;
+    public event Action<string>? DeviceRemoved;
+    /// <summary>Another device's playback changed (null: it has nothing loaded any more).</summary>
+    public event Action<string, PlaybackState?>? PlaybackChanged;
+    public event Action<string?>? ActiveDeviceChanged;
+    /// <summary>This device was removed from the hub or its token is unknown: forget the credentials and pair again.</summary>
+    public event Action<string>? Revoked;
+    /// <summary>Transport failures and hub errors without a request (for logs).</summary>
+    public event Action<string>? Diagnostic;
+
+    public void Start()
+    {
+        lock (_gate)
+        {
+            if (_loop is not null) return;
+            _loop = Task.Run(() => RunAsync(_stop.Token));
+        }
+    }
+
+    /// <summary>Completes once the client is connected (immediately if it is). Throws when the client stops for good.</summary>
+    public Task WaitUntilConnectedAsync(CancellationToken cancellationToken = default)
+    {
+        Task task;
+        lock (_gate) task = _connected.Task;
+        return task.WaitAsync(cancellationToken);
+    }
+
+    public async Task StopAsync()
+    {
+        await _stop.CancelAsync().ConfigureAwait(false);
+        Task? loop;
+        lock (_gate) loop = _loop;
+        if (loop is not null)
+        {
+            try
+            {
+                await loop.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+        SetState(HubConnectionState.Stopped);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopAsync().ConfigureAwait(false);
+        _stop.Dispose();
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
+    // Requests
+
+    /// <summary>Publishes this device's playback. Remembered and sent again after every reconnect. When disconnected it
+    /// returns at once (the state goes out with the next connection).</summary>
+    public async Task PublishStateAsync(PlaybackState state, CancellationToken cancellationToken = default)
+    {
+        state = state with { PositionAt = state.PositionAt ?? ServerNow, UpdatedAt = null };
+        lock (_gate)
+        {
+            _ownState = state;
+            _ownStateCleared = false;
+            if (_state != HubConnectionState.Connected) return;
+        }
+        await RequestAsync(MessageTypes.StatePublish, new StatePublishData { State = state }, _options.RequestTimeout, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>This device has nothing loaded any more.</summary>
+    public async Task ClearStateAsync(CancellationToken cancellationToken = default)
+    {
+        lock (_gate)
+        {
+            _ownState = null;
+            _ownStateCleared = true;
+            if (_state != HubConnectionState.Connected) return;
+        }
+        await RequestAsync<object?>(MessageTypes.StateClear, null, _options.RequestTimeout, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends a command and waits until the target ran it. Throws <see cref="HubException"/>: <c>targetOffline</c>,
+    /// <c>notFound</c>, <c>commandFailed</c> (with the target's reason), <c>timeout</c>, <c>disconnected</c>.</summary>
+    public async Task<string> SendCommandAsync(string targetDeviceId, HubCommand command, CancellationToken cancellationToken = default)
+    {
+        var reply = await RequestAsync(MessageTypes.CommandSend, new CommandSendData
+        {
+            Target = targetDeviceId,
+            Command = command,
+            CommandId = Guid.NewGuid().ToString("N"),
+        }, _options.TransferTimeout, cancellationToken).ConfigureAwait(false);
+        return reply.DataAs<CommandAckData>()?.CommandId ?? "";
+    }
+
+    public Task<string> PlayAsync(string target, CancellationToken ct = default) => SendCommandAsync(target, new HubCommand { Kind = CommandKinds.Play }, ct);
+    public Task<string> PauseAsync(string target, CancellationToken ct = default) => SendCommandAsync(target, new HubCommand { Kind = CommandKinds.Pause }, ct);
+    public Task<string> NextAsync(string target, CancellationToken ct = default) => SendCommandAsync(target, new HubCommand { Kind = CommandKinds.Next }, ct);
+    public Task<string> PreviousAsync(string target, CancellationToken ct = default) => SendCommandAsync(target, new HubCommand { Kind = CommandKinds.Previous }, ct);
+    public Task<string> SeekAsync(string target, long positionMs, CancellationToken ct = default) =>
+        SendCommandAsync(target, new HubCommand { Kind = CommandKinds.Seek, PositionMs = positionMs }, ct);
+    public Task<string> SetVolumeAsync(string target, double volume, CancellationToken ct = default) =>
+        SendCommandAsync(target, new HubCommand { Kind = CommandKinds.SetVolume, Volume = volume }, ct);
+    public Task<string> PlayTrackAsync(string target, Track track, List<Track>? queue = null, int? index = null, long? positionMs = null, CancellationToken ct = default) =>
+        SendCommandAsync(target, new HubCommand { Kind = CommandKinds.PlayTrack, Track = track, Queue = queue, Index = index, PositionMs = positionMs }, ct);
+
+    /// <summary>Moves playback from one device to another: the target starts the source's track and queue at its live
+    /// position, then the source pauses. Either device (or a third) may ask.</summary>
+    public async Task<TransferResultData> TransferAsync(string fromDeviceId, string toDeviceId, long? positionMs = null, bool? play = null,
+        CancellationToken cancellationToken = default)
+    {
+        var reply = await RequestAsync(MessageTypes.Transfer, new TransferData { From = fromDeviceId, To = toDeviceId, PositionMs = positionMs, Play = play },
+            _options.TransferTimeout, cancellationToken).ConfigureAwait(false);
+        return reply.DataAs<TransferResultData>() ?? throw new HubException(ErrorCodes.Internal, "empty transfer result");
+    }
+
+    public Task RenameDeviceAsync(string deviceId, string name, CancellationToken ct = default) =>
+        RequestAsync(MessageTypes.DeviceRename, new DeviceRenameData { DeviceId = deviceId, Name = name }, _options.RequestTimeout, ct);
+
+    /// <summary>Removes a device and revokes its token (this device too: then the client stops).</summary>
+    public Task RemoveDeviceAsync(string deviceId, CancellationToken ct = default) =>
+        RequestAsync(MessageTypes.DeviceRemove, new DeviceRemoveData { DeviceId = deviceId }, _options.RequestTimeout, ct);
+
+    /// <summary>A one-time code (and link) for pairing another device, to show on this one.</summary>
+    public async Task<PairingCodeData> CreatePairingCodeAsync(CancellationToken ct = default)
+    {
+        var reply = await RequestAsync<object?>(MessageTypes.PairingCreate, null, _options.RequestTimeout, ct).ConfigureAwait(false);
+        return reply.DataAs<PairingCodeData>() ?? throw new HubException(ErrorCodes.Internal, "empty pairing code");
+    }
+
+    public async Task<long> PingAsync(CancellationToken ct = default)
+    {
+        var sent = Stopwatch.GetTimestamp();
+        var reply = await RequestAsync<object?>(MessageTypes.Ping, null, _options.RequestTimeout, ct).ConfigureAwait(false);
+        var rtt = (long)Stopwatch.GetElapsedTime(sent).TotalMilliseconds;
+        var best = Interlocked.Read(ref _bestRttMs);
+        // Keep the estimate from the fastest round trips (their halves are the most symmetric).
+        if (reply.DataAs<PongData>() is { } pong && (best == long.MaxValue || rtt <= best + 50))
+        {
+            Interlocked.Exchange(ref _bestRttMs, Math.Min(rtt, best));
+            Interlocked.Exchange(ref _clockOffsetMs, pong.ServerTime + rtt / 2 - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        }
+        return rtt;
+    }
+
+    private async Task<Envelope> RequestAsync<T>(string type, T data, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        var id = "r" + Interlocked.Increment(ref _nextRequestId).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var completion = new TaskCompletionSource<Envelope>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var envelope = data is null ? Envelope.Create(type, id: id) : Envelope.Create(type, data, id: id);
+        lock (_gate)
+        {
+            if (_outbox is null || _state != HubConnectionState.Connected)
+                throw new HubException(HubException.Disconnected, "not connected to the hub");
+            _requests[id] = completion;
+            _outbox.Writer.TryWrite(envelope.ToJson());
+        }
+        try
+        {
+            return await completion.Task.WaitAsync(timeout, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            throw new HubException(ErrorCodes.Timeout, $"no reply to {type} in time");
+        }
+        finally
+        {
+            lock (_gate) _requests.Remove(id);
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
+    // Connection loop
+
+    private async Task RunAsync(CancellationToken stop)
+    {
+        var attempt = 0;
+        while (!stop.IsCancellationRequested)
+        {
+            SetState(HubConnectionState.Connecting);
+            var startedAt = Stopwatch.GetTimestamp();
+            int? closeCode = null;
+            string? closeReason = null;
+            try
+            {
+                (closeCode, closeReason) = await RunConnectionAsync(stop).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception e) when (e is WebSocketException or IOException or HttpRequestException or OperationCanceledException or TimeoutException
+                                          or System.Security.Authentication.AuthenticationException or JsonException or HubException)
+            {
+                Diagnostic?.Invoke($"connection failed: {e.Message}");
+            }
+            FailRequests(new HubException(HubException.Disconnected, "the connection to the hub closed"));
+
+            if (closeCode is { } code && CloseCodes.IsTerminal(code))
+            {
+                StopCode = code;
+                StopReason = closeReason;
+                Diagnostic?.Invoke($"hub closed the connection for good: {code} {closeReason}");
+                if (code is CloseCodes.Revoked or CloseCodes.Unauthorized) Revoked?.Invoke(closeReason ?? "removed");
+                lock (_gate) _connected.TrySetException(new HubException(code == CloseCodes.UnsupportedProtocol ? ErrorCodes.UnsupportedProtocol : ErrorCodes.Unauthorized, closeReason));
+                SetState(HubConnectionState.Stopped);
+                return;
+            }
+            SetState(HubConnectionState.Disconnected);
+            if (Stopwatch.GetElapsedTime(startedAt) > TimeSpan.FromSeconds(30)) attempt = 0;
+            var delay = closeCode == CloseCodes.PresenceTimeout && attempt == 0 ? TimeSpan.Zero : Backoff(attempt++);
+            try
+            {
+                await Task.Delay(delay, stop).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+
+    private TimeSpan Backoff(int attempt)
+    {
+        var ms = _options.MinReconnectDelay.TotalMilliseconds * Math.Pow(2, Math.Min(attempt, 16));
+        ms = Math.Min(ms, _options.MaxReconnectDelay.TotalMilliseconds);
+        return TimeSpan.FromMilliseconds(ms * (0.5 + Random.Shared.NextDouble() * 0.5));
+    }
+
+    private async Task<(int? Code, string? Reason)> RunConnectionAsync(CancellationToken stop)
+    {
+        using var socket = new ClientWebSocket();
+        socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+        if (_credentials.HubUrl.Scheme == Uri.UriSchemeHttps)
+            socket.Options.RemoteCertificateValidationCallback = HubPairing.Validator(_credentials.Fingerprint);
+        var builder = new UriBuilder(new Uri(_credentials.HubUrl, HubProtocol.WebSocketPath))
+        {
+            Scheme = _credentials.HubUrl.Scheme == Uri.UriSchemeHttps ? "wss" : "ws",
+        };
+        using (var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(stop))
+        {
+            connectTimeout.CancelAfter(_options.ConnectTimeout);
+            await socket.ConnectAsync(builder.Uri, connectTimeout.Token).ConfigureAwait(false);
+        }
+
+        var outbox = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true });
+        using var connection = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var writer = WriteLoopAsync(socket, outbox, connection.Token);
+        lock (_gate) _outbox = outbox;
+        outbox.Writer.TryWrite(Envelope.Create(MessageTypes.Hello, new HelloData
+        {
+            Token = _credentials.Token,
+            Protocol = HubProtocol.Version,
+            Device = _options.Device,
+        }, id: "hello").ToJson());
+
+        Task? heartbeat = null;
+        var welcomed = false;
+        using var welcomeTimeout = new CancellationTokenSource(_options.ConnectTimeout);
+        await using var _ = welcomeTimeout.Token.Register(() => { if (!welcomed) socket.Abort(); });
+        try
+        {
+            var buffer = new byte[16 * 1024];
+            using var message = new MemoryStream();
+            while (socket.State == WebSocketState.Open || socket.State == WebSocketState.CloseSent)
+            {
+                var result = await socket.ReceiveAsync(buffer.AsMemory(), connection.Token).ConfigureAwait(false);
+                if (result.MessageType == WebSocketMessageType.Close) break;
+                if (message.Length + result.Count > HubProtocol.MaxMessageBytes) throw new WebSocketException("message too large");
+                message.Write(buffer, 0, result.Count);
+                if (!result.EndOfMessage) continue;
+                var text = Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length);
+                message.SetLength(0);
+                var envelope = Envelope.Parse(text);
+                if (envelope.Type == MessageTypes.Welcome && envelope.DataAs<WelcomeData>() is { } welcome)
+                {
+                    welcomed = true;
+                    OnWelcome(welcome);
+                    heartbeat = HeartbeatLoopAsync(socket, TimeSpan.FromSeconds(Math.Max(1, welcome.HeartbeatSeconds)), connection.Token);
+                    continue;
+                }
+                Dispatch(envelope, connection.Token);
+            }
+            if (socket.State == WebSocketState.CloseReceived)
+                await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None).ConfigureAwait(false);
+            return ((int?)socket.CloseStatus, socket.CloseStatusDescription);
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                if (_outbox == outbox) _outbox = null;
+                if (_state == HubConnectionState.Connected) _connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+            outbox.Writer.TryComplete();
+            await connection.CancelAsync().ConfigureAwait(false);
+            await IgnoreAsync(writer).ConfigureAwait(false);
+            if (heartbeat is not null) await IgnoreAsync(heartbeat).ConfigureAwait(false);
+            if (stop.IsCancellationRequested && socket.State == WebSocketState.Open)
+            {
+                using var closeTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                try
+                {
+                    await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "client stopping", closeTimeout.Token).ConfigureAwait(false);
+                }
+                catch (Exception e) when (e is WebSocketException or OperationCanceledException or IOException)
+                {
+                }
+            }
+        }
+    }
+
+    private static async Task IgnoreAsync(Task task)
+    {
+        try
+        {
+            await task.ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // The connection is over; its loops end however they end.
+        }
+    }
+
+    private static async Task WriteLoopAsync(ClientWebSocket socket, Channel<string> outbox, CancellationToken cancellation)
+    {
+        await foreach (var json in outbox.Reader.ReadAllAsync(cancellation).ConfigureAwait(false))
+            await socket.SendAsync(Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, true, cancellation).ConfigureAwait(false);
+    }
+
+    private async Task HeartbeatLoopAsync(ClientWebSocket socket, TimeSpan interval, CancellationToken cancellation)
+    {
+        while (!cancellation.IsCancellationRequested)
+        {
+            await Task.Delay(interval, cancellation).ConfigureAwait(false);
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+                timeout.CancelAfter(interval * 2);
+                await PingAsync(timeout.Token).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is HubException or OperationCanceledException)
+            {
+                if (cancellation.IsCancellationRequested) return;
+                Diagnostic?.Invoke("heartbeat unanswered; reconnecting");
+                socket.Abort();
+                return;
+            }
+        }
+    }
+
+    private void OnWelcome(WelcomeData welcome)
+    {
+        Interlocked.Exchange(ref _clockOffsetMs, welcome.ServerTime - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        Interlocked.Exchange(ref _bestRttMs, long.MaxValue);
+        PlaybackState? republish;
+        bool clear;
+        lock (_gate)
+        {
+            Hub = welcome.Hub;
+            _devices.Clear();
+            foreach (var device in welcome.Snapshot.Devices) _devices[device.Id] = device;
+            _states.Clear();
+            foreach (var entry in welcome.Snapshot.States)
+                if (entry.State is not null && entry.DeviceId != DeviceId) _states[entry.DeviceId] = entry.State;
+            _activeDeviceId = welcome.Snapshot.ActiveDeviceId;
+            _state = HubConnectionState.Connected;
+            // Rule: after every welcome the client publishes its full state again (or clears it).
+            republish = _ownState;
+            clear = _ownStateCleared;
+            if (republish is { PositionAt: { } at })
+            {
+                var now = ServerNow;
+                republish = republish with { PositionMs = republish.LivePositionMs(now), PositionAt = now };
+                _ownState = republish;
+            }
+            if (republish is not null) _outbox?.Writer.TryWrite(Envelope.Create(MessageTypes.StatePublish, new StatePublishData { State = republish }).ToJson());
+            else if (clear) _outbox?.Writer.TryWrite(Envelope.Create(MessageTypes.StateClear).ToJson());
+            _connected.TrySetResult();
+        }
+        ConnectionStateChanged?.Invoke(HubConnectionState.Connected);
+        Welcomed?.Invoke(welcome);
+    }
+
+    private void Dispatch(Envelope envelope, CancellationToken connection)
+    {
+        switch (envelope.Type)
+        {
+            case MessageTypes.Ok:
+            case MessageTypes.Error:
+                if (envelope.Re is { } re)
+                {
+                    TaskCompletionSource<Envelope>? request;
+                    lock (_gate) _requests.Remove(re, out request);
+                    if (request is null) return;
+                    if (envelope.Type == MessageTypes.Ok) request.TrySetResult(envelope);
+                    else
+                    {
+                        var error = envelope.DataAs<ErrorData>() ?? new ErrorData { Code = ErrorCodes.Internal };
+                        request.TrySetException(new HubException(error.Code, error.Message, error.Reason, error.RetryAfterMs));
+                    }
+                }
+                else if (envelope.Type == MessageTypes.Error)
+                {
+                    var error = envelope.DataAs<ErrorData>();
+                    Diagnostic?.Invoke($"hub error: {error?.Code} {error?.Message}");
+                }
+                return;
+            case MessageTypes.DeviceUpdated when envelope.DataAs<DeviceUpdatedData>() is { } updated:
+                lock (_gate) _devices[updated.Device.Id] = updated.Device;
+                DeviceUpdated?.Invoke(updated.Device);
+                return;
+            case MessageTypes.DeviceRemoved when envelope.DataAs<DeviceRemovedData>() is { } removed:
+                lock (_gate)
+                {
+                    _devices.Remove(removed.DeviceId);
+                    _states.Remove(removed.DeviceId);
+                }
+                DeviceRemoved?.Invoke(removed.DeviceId);
+                return;
+            case MessageTypes.StateChanged when envelope.DataAs<StateChangedData>() is { } changed:
+                lock (_gate)
+                {
+                    if (changed.State is null) _states.Remove(changed.DeviceId);
+                    else _states[changed.DeviceId] = changed.State;
+                }
+                PlaybackChanged?.Invoke(changed.DeviceId, changed.State);
+                return;
+            case MessageTypes.ActiveChanged:
+                var active = envelope.DataAs<ActiveChangedData>()?.DeviceId;
+                lock (_gate) _activeDeviceId = active;
+                ActiveDeviceChanged?.Invoke(active);
+                return;
+            case MessageTypes.Command when envelope.DataAs<CommandData>() is { } command:
+                _ = RunCommandAsync(command, connection);
+                return;
+            case MessageTypes.Revoked:
+                Diagnostic?.Invoke("this device was removed from the hub: " + envelope.DataAs<RevokedData>()?.Reason);
+                return;
+            default:
+                return; // newer hubs may send types this client doesn't know
+        }
+    }
+
+    private async Task RunCommandAsync(CommandData command, CancellationToken connection)
+    {
+        CommandResultData result;
+        try
+        {
+            result = _options.CommandHandler is { } handler
+                ? await handler(command, connection).ConfigureAwait(false)
+                : new CommandResultData { Ok = false, Reason = CommandFailureReasons.Unsupported, Message = "this device doesn't take commands" };
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !connection.IsCancellationRequested)
+        {
+            result = new CommandResultData { Ok = false, Reason = CommandFailureReasons.Failed, Message = e.Message };
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        result = result with { CommandId = command.CommandId };
+        lock (_gate) _outbox?.Writer.TryWrite(Envelope.Create(MessageTypes.CommandResult, result).ToJson());
+    }
+
+    private void FailRequests(HubException error)
+    {
+        List<TaskCompletionSource<Envelope>> pending;
+        lock (_gate)
+        {
+            pending = _requests.Values.ToList();
+            _requests.Clear();
+        }
+        foreach (var request in pending) request.TrySetException(error);
+    }
+
+    private void SetState(HubConnectionState state)
+    {
+        lock (_gate)
+        {
+            if (_state == state || (_state == HubConnectionState.Stopped && state != HubConnectionState.Stopped)) return;
+            _state = state;
+            if (state == HubConnectionState.Stopped) _connected.TrySetException(new HubException(HubException.Disconnected, "the client stopped"));
+        }
+        ConnectionStateChanged?.Invoke(state);
+    }
+}

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The hub itself: pairing, device registry, state fan-out, command routing, persistence, the Kestrel host and the
+       mDNS responder. No Windows dependency (runs on Linux); embeddable in any .NET 10 process. -->
+  <PropertyGroup>
+    <RootNamespace>Songless.Hub</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Songless.Hub.Protocol\Songless.Hub.Protocol.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Songless.Hub.Tests" />
+  </ItemGroup>
+</Project>

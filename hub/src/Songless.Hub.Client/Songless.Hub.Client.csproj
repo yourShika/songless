@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Client for the Songless Hub: pairing, the WebSocket session with reconnects and heartbeats, commands and
+       transfer, certificate pinning and mDNS discovery. Base class library only, so the Windows app can use it. -->
+  <PropertyGroup>
+    <RootNamespace>Songless.Hub.Client</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Songless.Hub.Protocol\Songless.Hub.Protocol.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Songless.Hub.Tests" />
+  </ItemGroup>
+</Project>

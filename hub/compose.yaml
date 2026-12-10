@@ -1,0 +1,27 @@
+# Songless Hub with Docker Compose:  docker compose up -d   (from the hub/ directory)
+# Pairing code:                      docker compose exec hub dotnet Songless.Hub.Server.dll pair
+#                                    (or read it in: docker compose logs hub)
+services:
+  hub:
+    build: .
+    image: songless-hub:local
+    restart: unless-stopped
+    ports:
+      - "7843:7843"
+    volumes:
+      - songless-hub-data:/data
+    environment:
+      # self-signed: HTTPS with a certificate the hub makes; devices pin it when pairing.
+      # none: plain HTTP, for running behind a reverse proxy / Tailscale Serve (then bind the port to 127.0.0.1 above).
+      SONGLESS_HUB_TLS: self-signed
+      SONGLESS_HUB_NAME: Songless Hub
+      # In a bridge network the container can't see the host's LAN address: tell the hub what devices should use.
+      SONGLESS_HUB_PUBLIC_URL: https://192.168.1.10:7843
+      # mDNS from inside a bridge network would advertise the container's address; off unless you use the host network.
+      SONGLESS_HUB_MDNS: "0"
+    # For LAN discovery (mDNS) use the host's network instead of "ports" (Linux only):
+    # network_mode: host
+    # and set SONGLESS_HUB_MDNS: "1" (and drop SONGLESS_HUB_PUBLIC_URL; the hub finds the LAN address itself).
+
+volumes:
+  songless-hub-data:
