@@ -58,6 +58,10 @@ private final class Slot {
 ///   so a paused or idle engine schedules no work at all.
 @MainActor
 public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, DurationReportingEngine {
+    /// Curve, gapless albums and play/pause fades. One for the app; `PlaybackSystem` keeps it in step with settings.
+    public static var style = CrossfadeStyle()
+    /// The short fade on play and pause while `style.fadeOnPause` is on.
+    private var pauseRamp: Task<Void, Never>?
     public var onEvent: (@MainActor (PlaybackEvent) -> Void)?
     public var onDurationResolved: (@MainActor (_ trackID: String, _ seconds: TimeInterval) -> Void)?
 
@@ -260,6 +264,11 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         } else if Self.isExpired(active.stream) {
             // Resuming after a long pause: the URL is stale, fetch a fresh one before AVPlayer hits a 403.
             recover(reason: "Stream expired", countsAsFailure: false)
+        } else if Self.style.fadeOnPause {
+            pauseRamp?.cancel()
+            if active.player.rate == 0 { active.fade = 0; applyVolumes() }
+            active.player.play()
+            ramp(active, to: 1, over: 0.4)
         } else {
             active.player.play()
         }
@@ -270,8 +279,36 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         wantsToPlay = false
         finishFade()
         cancelStallWatch()
-        active.player.pause()
+        if Self.style.fadeOnPause, active.player.rate > 0, !isLoading, !isRecovering {
+            let slot = active
+            ramp(slot, to: 0, over: 0.3) { [weak self] in
+                guard let self, !self.wantsToPlay else { return }
+                slot.player.pause()
+                slot.fade = 1
+                self.applyVolumes()
+            }
+        } else {
+            pauseRamp?.cancel()
+            active.player.pause()
+            if active.fade < 1, fading == nil { active.fade = 1; applyVolumes() }
+        }
         if isLoading || isRecovering { emit(.state(.paused)) }
+    }
+
+    /// Moves one player's fade to `target` in small steps, then runs `then`.
+    private func ramp(_ slot: Slot, to target: Float, over seconds: Double, then: (@MainActor () -> Void)? = nil) {
+        pauseRamp?.cancel()
+        let start = slot.fade
+        pauseRamp = Task { @MainActor [weak self] in
+            let steps = 15
+            for i in 1...steps {
+                try? await Task.sleep(for: .seconds(seconds / Double(steps)))
+                guard !Task.isCancelled, let self else { return }
+                slot.fade = start + (target - start) * Float(i) / Float(steps)
+                self.applyVolumes()
+            }
+            then?()
+        }
     }
 
     public func stop() {
@@ -524,6 +561,8 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
               let standby, let next = nextTrack, standby.track?.id == next.id,
               standby.item?.status == .readyToPlay,
               let d = duration, d > crossfadeSeconds * 2 else { return }
+        // Same album: let it run on gapless, as the record was made.
+        if Self.style.gaplessAlbums, let album = active.track?.album?.id, album == next.album?.id { return }
         let remaining = d - currentTime
         guard remaining <= crossfadeSeconds, remaining > 0.25 else { return }
 
@@ -550,9 +589,9 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     private func fadeStep() {
         guard let fading else { return finishFade() }
         let p = min(1, Date().timeIntervalSince(fadeStart) / max(0.01, fadeLength))
-        // Equal-power curve keeps perceived loudness steady through the overlap.
-        active.fade = Float(sin(p * .pi / 2))
-        fading.fade = Float(cos(p * .pi / 2))
+        let gains = Self.style.curve.gains(at: p)
+        active.fade = gains.incoming
+        fading.fade = gains.outgoing
         applyVolumes()
         if p >= 1 { finishFade() }
     }

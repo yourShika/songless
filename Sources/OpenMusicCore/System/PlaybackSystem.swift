@@ -65,6 +65,7 @@ public final class PlaybackSystem {
     private func applySettings() {
         player.normalizationEnabled = settings.normalizeVolume
         player.crossfadeDuration = settings.crossfadeSeconds
+        AVPlaybackEngine.style = settings.crossfadeStyle
         player.autoplay = settings.autoplay
         if player.volume != settings.volume { player.volume = settings.volume }
         applyOutputDevice()

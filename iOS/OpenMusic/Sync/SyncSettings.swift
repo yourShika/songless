@@ -42,6 +42,7 @@ enum SettingsRoute: Hashable {
     case server
     case provider(ProviderID)
     case diagnostics
+    case playback, crossfade, nowPlaying, about
 }
 
 // MARK: - Settings › Account

@@ -37,6 +37,25 @@ public final class PlaybackSettings {
         didSet { defaults.set(sleepTimerMinutes, forKey: Key.sleepMinutes) }
     }
 
+    /// How the crossfade blends (see `CrossfadeCurve`).
+    public var crossfadeCurve: CrossfadeCurve {
+        didSet { defaults.set(crossfadeCurve.rawValue, forKey: Key.curve); changed() }
+    }
+
+    /// Songs of one album play gapless, without a crossfade.
+    public var gaplessAlbums: Bool {
+        didSet { defaults.set(gaplessAlbums, forKey: Key.gaplessAlbums); changed() }
+    }
+
+    /// Fade in and out on play and pause.
+    public var fadeOnPause: Bool {
+        didSet { defaults.set(fadeOnPause, forKey: Key.fadeOnPause); changed() }
+    }
+
+    public var crossfadeStyle: CrossfadeStyle {
+        CrossfadeStyle(curve: crossfadeCurve, gaplessAlbums: gaplessAlbums, fadeOnPause: fadeOnPause)
+    }
+
     /// Player volume, 0...1.
     public var volume: Float {
         get { volumeStorage }
@@ -62,6 +81,9 @@ public final class PlaybackSettings {
         static let autoplay = "playback.autoplay"
         static let sleepMinutes = "playback.sleepTimerMinutes"
         static let volume = "playback.volume"
+        static let curve = "playback.crossfadeCurve"
+        static let gaplessAlbums = "playback.gaplessAlbums"
+        static let fadeOnPause = "playback.fadeOnPause"
     }
 
     public init(defaults: UserDefaults = .standard) {
@@ -72,6 +94,9 @@ public final class PlaybackSettings {
         autoplay = defaults.object(forKey: Key.autoplay) as? Bool ?? true
         sleepTimerMinutes = defaults.object(forKey: Key.sleepMinutes) == nil ? 30 : defaults.integer(forKey: Key.sleepMinutes)
         volumeStorage = max(0, min(1, defaults.object(forKey: Key.volume) == nil ? 0.8 : defaults.float(forKey: Key.volume)))
+        crossfadeCurve = defaults.string(forKey: Key.curve).flatMap(CrossfadeCurve.init(rawValue:)) ?? .smooth
+        gaplessAlbums = defaults.object(forKey: Key.gaplessAlbums) as? Bool ?? true
+        fadeOnPause = defaults.object(forKey: Key.fadeOnPause) as? Bool ?? false
     }
 
     private func changed() { onChange?() }

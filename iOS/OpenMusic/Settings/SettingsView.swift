@@ -33,22 +33,28 @@ struct SettingsView: View {
                             .foregroundStyle(.secondaryText)
                     }
                 }
-                PlaybackSection()
                 Section {
-                    NavigationLink(value: SettingsRoute.diagnostics) {
-                        Label("Diagnostics Log", systemImage: "list.bullet.rectangle")
+                    NavigationLink(value: SettingsRoute.playback) {
+                        SettingsTile(title: "Playback", symbol: "play.fill", color: .songless)
                     }
-                } footer: {
-                    Text("What Songless asked Spotify and YouTube and what came back, to find out why a song didn't play.")
-                        .foregroundStyle(.secondaryText)
+                    NavigationLink(value: SettingsRoute.crossfade) {
+                        SettingsTile(title: "Crossfade", symbol: "arrow.triangle.merge", color: .indigo,
+                                     value: model.playback.settings.crossfadeSeconds >= 1
+                                         ? "\(Int(model.playback.settings.crossfadeSeconds)) s" : "Off")
+                    }
+                    NavigationLink(value: SettingsRoute.nowPlaying) {
+                        SettingsTile(title: "Now Playing", symbol: "play.rectangle.fill", color: .pink)
+                    }
                 }
                 Section {
-                    LabeledContent("Version") {
-                        Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
-                            .foregroundStyle(.secondaryText)
+                    NavigationLink(value: SettingsRoute.diagnostics) {
+                        SettingsTile(title: "Diagnostics Log", symbol: "list.bullet.rectangle.fill", color: .gray)
+                    }
+                    NavigationLink(value: SettingsRoute.about) {
+                        SettingsTile(title: "About \(ProductInfo.name)", symbol: "info", color: .blue)
                     }
                 } footer: {
-                    Text("\(ProductInfo.name) plays YouTube Music and Spotify in one app. Lyrics come from the service or LRCLIB.")
+                    Text("The Diagnostics Log shows what Songless asked Spotify and YouTube and what came back, to find out why a song didn't play.")
                         .foregroundStyle(.secondaryText)
                 }
             }
@@ -60,6 +66,10 @@ struct SettingsView: View {
                 case .server: ServerSettingsPage()
                 case .provider(let id): ProviderSettingsPage(id: id, signIn: { signingIn = id })
                 case .diagnostics: DiagnosticsPage()
+                case .playback: PlaybackSettingsPage()
+                case .crossfade: CrossfadeSettingsPage()
+                case .nowPlaying: NowPlayingSettingsPage()
+                case .about: AboutSettingsPage()
                 }
             }
             .toolbar {
@@ -159,63 +169,4 @@ private struct ProviderSettingsPage: View {
     }
 }
 
-private struct PlaybackSection: View {
-    @Environment(AppModel.self) private var model
 
-    var body: some View {
-        @Bindable var settings = model.playback.settings
-        @Bindable var model = model
-        let player = model.player
-        Section {
-            Toggle("Autoplay", isOn: $settings.autoplay)
-            Toggle("Canvas", isOn: $model.canvasEnabled)
-            Toggle("Spotify Fallback", isOn: $model.youtubeStandIn)
-            Picker("Keep Screen On", selection: $model.keepScreenOnMinutes) {
-                ForEach(ScreenKeeper.choices, id: \.self) { minutes in
-                    Text(minutes == 0 ? "Off" : minutes == 60 ? "1 Hour" : "\(minutes) Minutes").tag(minutes)
-                }
-            }
-            Toggle("Sound Check", isOn: $settings.normalizeVolume)
-            VStack(alignment: .leading, spacing: 6) {
-                LabeledContent("Crossfade") {
-                    Text(settings.crossfadeSeconds < 1 ? "Off" : "\(Int(settings.crossfadeSeconds)) s").foregroundStyle(.secondaryText)
-                }
-                // The row above shows the value; the slider needs no end labels of its own.
-                Slider(value: $settings.crossfadeSeconds, in: PlaybackSettings.crossfadeRange, step: 1) {
-                    Text("Crossfade")
-                }
-                .accessibilityValue(settings.crossfadeSeconds < 1 ? "Off" : "\(Int(settings.crossfadeSeconds)) seconds")
-            }
-            Menu {
-                ForEach(PlaybackSettings.sleepTimerPresets, id: \.self) { minutes in
-                    Button("\(minutes) Minutes") {
-                        settings.sleepTimerMinutes = minutes
-                        player.setSleepTimer(minutes: Double(minutes))
-                    }
-                }
-                Button("End of Current Song") { player.setSleepTimerEndOfTrack() }
-                    .disabled(player.current == nil)
-                if player.sleepTimer != .off {
-                    Divider()
-                    Button("Turn Off", role: .destructive) { player.cancelSleepTimer() }
-                }
-            } label: {
-                LabeledContent("Sleep Timer", value: sleepLabel)
-                    .foregroundStyle(.primary)
-            }
-        } header: {
-            Text("Playback").foregroundStyle(.secondaryText)
-        } footer: {
-            Text("Autoplay keeps similar music going when the queue ends. Sound Check plays songs at a similar volume. Canvas loops the song's music video behind Now Playing. Spotify Fallback plays a Spotify song from YouTube Music when Spotify can't play it (the Spotify app isn't open). Keep Screen On keeps the screen lit while music plays, dims it after the chosen time without a touch, and a minute later lets Auto-Lock turn it off.")
-                .foregroundStyle(.secondaryText)
-        }
-    }
-
-    private var sleepLabel: String {
-        switch model.player.sleepTimer {
-        case .off: "Off"
-        case .endOfTrack: "End of Song"
-        case .at(let date): "Until \(date.formatted(date: .omitted, time: .shortened))"
-        }
-    }
-}

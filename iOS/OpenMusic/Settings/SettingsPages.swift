@@ -1,0 +1,225 @@
+import OpenMusicCore
+import SwiftUI
+
+/// A settings row as in the Settings app: a small colored tile with a white symbol, then the title.
+struct SettingsTile: View {
+    let title: String
+    let symbol: String
+    let color: Color
+    var value: String?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 29, height: 29)
+                .background(color.gradient, in: .rect(cornerRadius: 7))
+            Text(title)
+            if let value {
+                Spacer()
+                Text(value).foregroundStyle(.secondaryText)
+            }
+        }
+    }
+}
+
+// MARK: Playback
+
+struct PlaybackSettingsPage: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var settings = model.playback.settings
+        @Bindable var model = model
+        let player = model.player
+        Form {
+            Section {
+                Toggle("Autoplay", isOn: $settings.autoplay)
+            } footer: {
+                Text("When the queue ends, keep playing similar music.")
+            }
+            Section {
+                Toggle("Sound Check", isOn: $settings.normalizeVolume)
+            } footer: {
+                Text("Plays songs at a similar volume.")
+            }
+            Section {
+                Toggle("Spotify Fallback", isOn: $model.youtubeStandIn)
+            } footer: {
+                Text("When Spotify can't play a song, plays the same song from YouTube Music instead.")
+            }
+            Section {
+                Menu {
+                    ForEach(PlaybackSettings.sleepTimerPresets, id: \.self) { minutes in
+                        Button("\(minutes) Minutes") {
+                            settings.sleepTimerMinutes = minutes
+                            player.setSleepTimer(minutes: Double(minutes))
+                        }
+                    }
+                    Button("End of Current Song") { player.setSleepTimerEndOfTrack() }
+                        .disabled(player.current == nil)
+                    if player.sleepTimer != .off {
+                        Divider()
+                        Button("Turn Off", role: .destructive) { player.cancelSleepTimer() }
+                    }
+                } label: {
+                    LabeledContent("Sleep Timer", value: sleepLabel).foregroundStyle(.primary)
+                }
+            } footer: {
+                Text("Stops the music after a while, or at the end of the song.")
+            }
+        }
+        .navigationTitle("Playback")
+    }
+
+    private var sleepLabel: String {
+        switch model.player.sleepTimer {
+        case .off: "Off"
+        case .endOfTrack: "End of Song"
+        case .at(let date): "Until \(date.formatted(date: .omitted, time: .shortened))"
+        }
+    }
+}
+
+// MARK: Crossfade
+
+struct CrossfadeSettingsPage: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var settings = model.playback.settings
+        let on = settings.crossfadeSeconds >= 1
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    LabeledContent("Length") {
+                        Text(on ? "\(Int(settings.crossfadeSeconds)) s" : "Off").monospacedDigit().foregroundStyle(.secondaryText)
+                    }
+                    Slider(value: $settings.crossfadeSeconds, in: PlaybackSettings.crossfadeRange, step: 1) {
+                        Text("Crossfade")
+                    } minimumValueLabel: {
+                        Text("Off").font(.caption).foregroundStyle(.secondaryText)
+                    } maximumValueLabel: {
+                        Text("12 s").font(.caption).foregroundStyle(.secondaryText)
+                    }
+                    .accessibilityValue(on ? "\(Int(settings.crossfadeSeconds)) seconds" : "Off")
+                }
+                .padding(.vertical, 4)
+            } footer: {
+                Text("How long the end of one song overlaps the start of the next.")
+            }
+            Section {
+                ForEach(CrossfadeCurve.allCases, id: \.self) { curve in
+                    Button {
+                        settings.crossfadeCurve = curve
+                    } label: {
+                        HStack(spacing: 14) {
+                            CurvePreview(curve: curve)
+                                .frame(width: 44, height: 28)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(curve.title).foregroundStyle(.primary)
+                                Text(curve.detail).font(.footnote).foregroundStyle(.secondaryText)
+                            }
+                            Spacer()
+                            if settings.crossfadeCurve == curve {
+                                Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint)
+                            }
+                        }
+                    }
+                    .accessibilityAddTraits(settings.crossfadeCurve == curve ? .isSelected : [])
+                }
+            } header: {
+                Text("Style")
+            }
+            .disabled(!on)
+            Section {
+                Toggle("Gapless Albums", isOn: $settings.gaplessAlbums)
+                    .disabled(!on)
+                Toggle("Fade on Play & Pause", isOn: $settings.fadeOnPause)
+            } footer: {
+                Text("Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play & Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.")
+            }
+        }
+        .navigationTitle("Crossfade")
+    }
+}
+
+/// The curve drawn small: the outgoing song in gray, the incoming one in the accent color.
+private struct CurvePreview: View {
+    let curve: CrossfadeCurve
+
+    var body: some View {
+        Canvas { context, size in
+            func path(_ value: (Double) -> Float) -> Path {
+                var p = Path()
+                for i in 0...24 {
+                    let x = Double(i) / 24
+                    let point = CGPoint(x: x * size.width, y: (1 - Double(value(x))) * (size.height - 3) + 1.5)
+                    if i == 0 { p.move(to: point) } else { p.addLine(to: point) }
+                }
+                return p
+            }
+            context.stroke(path { curve.gains(at: $0).outgoing }, with: .color(.gray.opacity(0.7)), lineWidth: 2)
+            context.stroke(path { curve.gains(at: $0).incoming }, with: .color(.songless), lineWidth: 2)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: Now Playing
+
+struct NowPlayingSettingsPage: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        Form {
+            Section {
+                Toggle("Canvas", isOn: $model.canvasEnabled)
+            } footer: {
+                Text("Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time.")
+            }
+            Section {
+                Picker("Keep Screen On", selection: $model.keepScreenOnMinutes) {
+                    ForEach(ScreenKeeper.choices, id: \.self) { minutes in
+                        Text(minutes == 0 ? "Off" : minutes == 60 ? "1 Hour" : "\(minutes) Minutes").tag(minutes)
+                    }
+                }
+            } footer: {
+                Text("While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off.")
+            }
+        }
+        .navigationTitle("Now Playing")
+    }
+}
+
+// MARK: About
+
+struct AboutSettingsPage: View {
+    var body: some View {
+        Form {
+            Section {
+                VStack(spacing: 10) {
+                    SonglessSymbol().frame(width: 84, height: 84)
+                    Text(ProductInfo.name).font(.title2.weight(.semibold))
+                    Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")")
+                        .font(.subheadline).foregroundStyle(.secondaryText)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+            }
+            Section {
+                Text("YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself.")
+            }
+            Section {
+                Link(destination: URL(string: "https://github.com/yourShika/songless")!) {
+                    SettingsTile(title: "Source Code", symbol: "chevron.left.forwardslash.chevron.right", color: .gray)
+                }
+            } footer: {
+                Text("Open source under the MIT License. Songless began as a fork of OpenMusic (© 2026 The OpenMusic Authors, MIT). Lyrics come from the services or LRCLIB.")
+            }
+        }
+        .navigationTitle("About")
+    }
+}
