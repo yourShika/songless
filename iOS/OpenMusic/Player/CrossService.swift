@@ -28,6 +28,11 @@ extension AppModel {
             spotify.engine.wakeSpotify = { uri in await waker.wake(playing: uri) }
         }
         player.substitute = { [weak self] track, error in
+            // A downloaded YouTube Music copy plays at once, without a search (and offline).
+            if let song = self?.downloads.song(track), song.source != nil, track.extra["substituteFor"] == nil {
+                self?.show(Toast(text: String(localized: "Downloaded from YouTube Music", bundle: .app), symbol: "arrow.down.circle.fill"), seconds: 3)
+                return song.playableTrack
+            }
             guard let self, self.youtubeStandIn, track.provider == .spotify || Self.isSoundCloudPreview(track, error),
                   let youtube = self.youtube, let stand = await youtube.matchSong(track) else { return nil }
             // Why the service couldn't, in its first sentence: the listener can tell "Spotify is closed" from a sign-in problem.
@@ -37,6 +42,11 @@ extension AppModel {
         }
         player.onLoadFailure = { [weak self] track, message in
             guard let self else { return }
+            // Offline every song that isn't downloaded fails: one message says why, instead of one per song.
+            if self.downloads.isOffline {
+                self.show(Toast(text: String(localized: "You're offline. Only downloaded songs play.", bundle: .app), symbol: "wifi.slash"), seconds: 3)
+                return
+            }
             let reason = message.count > 90 ? String(message.prefix(87)) + "…" : message
             self.show(Toast(text: String(localized: "Skipped \(track.title): \(reason)", bundle: .app), symbol: "exclamationmark.triangle.fill"))
         }
@@ -44,13 +54,19 @@ extension AppModel {
 
     /// A SoundCloud song that failed because SoundCloud only has a 30-second Go+ preview of it. Other SoundCloud
     /// failures (removed, blocked) skip as before.
-    private static func isSoundCloudPreview(_ track: Track, _ error: any Error) -> Bool {
+    static func isSoundCloudPreview(_ track: Track, _ error: any Error) -> Bool {
         track.provider == .soundcloud && (track.extra["policy"] == "SNIP" || error.localizedDescription.contains("Go+"))
     }
 
     /// A short muted loop of the song's music video, or nil (no video, turned off, Low Power Mode, sample data).
     func canvas(for track: Track) async -> CanvasClip? {
-        guard canvasEnabled, !ProcessInfo.processInfo.isLowPowerModeEnabled, let youtube else { return nil }
+        guard canvasEnabled, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return nil }
+        // Saved with a download: kept with it, offline too.
+        if let file = downloads.song(track)?.canvasFile {
+            let url = DownloadStore.shared.fileURL(file)
+            if FileManager.default.fileExists(atPath: url.path) { return .file(url) }
+        }
+        guard let youtube else { return nil }
         let key = track.extra["substituteFor"] ?? track.id
         if let known = canvasCache[key], case .file(let url)? = known, FileManager.default.fileExists(atPath: url.path) { return known }
         // No music video found a little while ago: don't search again for every open of Now Playing.

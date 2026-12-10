@@ -4,6 +4,8 @@ import SwiftUI
 @main
 struct OpenMusicMobileApp: App {
     @State private var model = AppModel()
+    /// Takes iOS's wake-up for downloads that finished in the background.
+    @UIApplicationDelegateAdaptor(SonglessAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {

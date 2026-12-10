@@ -45,6 +45,10 @@ struct SettingsView: View {
                     NavigationLink(value: SettingsRoute.nowPlaying) {
                         SettingsTile(title: "Now Playing", symbol: "play.rectangle.fill", color: .pink)
                     }
+                    NavigationLink(value: SettingsRoute.downloads) {
+                        SettingsTile(title: "Downloads", symbol: "arrow.down.circle.fill", color: .green,
+                                     value: model.downloads.songs.isEmpty ? nil : Text(DownloadsFormat.size(model.downloads.totalBytes)))
+                    }
                 }
                 Section {
                     NavigationLink(value: SettingsRoute.language) {
@@ -90,6 +94,7 @@ struct SettingsView: View {
                 case .about: AboutSettingsPage()
                 case .backup: BackupSettingsPage()
                 case .language: LanguageSettingsPage()
+                case .downloads: DownloadsSettingsPage()
                 }
             }
             .toolbar {

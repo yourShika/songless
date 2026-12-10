@@ -8,9 +8,12 @@ struct PlayingService: Equatable {
     let provider: ProviderID
     /// For a stand-in: the service it was chosen from (`extra["substituteFrom"]`), if known.
     let standInFor: ProviderID?
+    /// Plays a downloaded copy from the phone.
+    let downloaded: Bool
 
     init(_ track: Track) {
         provider = track.provider
+        downloaded = track.extra["downloaded"] == "1"
         if track.extra["substituteFor"] != nil, let from = track.extra["substituteFrom"].flatMap(ProviderID.init(rawValue:)),
            from != track.provider {
             standInFor = from
@@ -20,7 +23,9 @@ struct PlayingService: Equatable {
     }
 
     var accessibilityLabel: Text {
-        if let standInFor {
+        if downloaded, standInFor != nil {
+            Text("Downloaded from YouTube Music")
+        } else if let standInFor {
             Text("Playing from \(provider.displayName) instead of \(standInFor.displayName)")
         } else {
             Text("From \(provider.displayName)")
@@ -42,6 +47,9 @@ struct PlayingServiceMark: View {
             if showsName {
                 Text(verbatim: service.provider.tagName)
                     .lineLimit(1)
+            }
+            if service.downloaded {
+                Image(systemName: "arrow.down.circle.fill").imageScale(.small)
             }
         }
         .fixedSize()

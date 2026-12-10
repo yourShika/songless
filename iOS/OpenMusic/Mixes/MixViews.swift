@@ -118,6 +118,19 @@ struct MixMenu: View {
         Button("Shuffle", systemImage: "shuffle") { model.play(mix, shuffled: true) }
         Divider()
         Button("Rename…", systemImage: "pencil") { model.mixRename = mix.id }
+        if !mix.tracks.isEmpty {
+            let missing = mix.tracks.filter { !model.downloads.isDownloaded($0) }
+            if missing.isEmpty {
+                Label("Downloaded", systemImage: "arrow.down.circle.fill")
+            } else {
+                Button("Download", systemImage: "arrow.down.circle") {
+                    model.downloads.download(missing)
+                    model.show(AppModel.Toast(text: missing.count == 1 ? String(localized: "Downloading 1 song", bundle: .app)
+                                                                       : String(localized: "Downloading \(missing.count) songs", bundle: .app),
+                                              symbol: "arrow.down.circle"))
+                }
+            }
+        }
         // Songless's own playlists have no page on the web: they share as a list of their songs with links.
         if !mix.tracks.isEmpty {
             ShareLink(item: mix.shareText, subject: Text(mix.title), preview: SharePreview(mix.title)) {

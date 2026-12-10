@@ -1,0 +1,602 @@
+import AVFoundation
+import Foundation
+import Network
+import Observation
+import OpenMusicCore
+import UIKit
+
+/// Saves songs for offline listening and keeps the list of saved ones.
+///
+/// A download is a job: plan it (the service's audio as one file in ranges, or an HLS header and its segments; a
+/// Spotify song's YouTube Music copy), fetch every part with a background `URLSession` (it goes on while the app is
+/// suspended, and parts that finished are kept, so a job picks up where it stopped), join the parts into one file,
+/// then save the lyrics and the Canvas clip with it and measure its silence (Skip Silence). Two jobs run at a time;
+/// songs asked for by hand go before liked songs. The jobs are saved, so a relaunch continues them.
+@MainActor
+@Observable
+final class DownloadCenter {
+    enum Phase: Equatable {
+        case queued
+        case downloading(Double)
+        case failed(String)
+    }
+
+    /// What the center needs from the app: plans, lyrics, Canvas clips, liked songs, messages.
+    struct Hooks {
+        /// The download plan for a track, and the YouTube Music copy it comes from when that isn't the track itself.
+        var plan: @MainActor (Track) async throws -> (DownloadPlan, Track?)
+        /// The song's lyrics; the outer nil means the lookup failed (look again later), the inner one "has none".
+        var lyrics: @MainActor (Track) async -> Lyrics??
+        /// A Canvas clip saved on the phone for the song, if there is one.
+        var canvas: @MainActor (Track) async -> URL?
+        /// Every liked song of every signed-in service.
+        var likedSongs: @MainActor () async -> [Track]
+        var report: @MainActor (String) -> Void
+    }
+
+    struct Job: Codable {
+        /// The song as chosen: never a stand-in.
+        var track: Track
+        /// The YouTube Music copy whose audio is saved (Spotify, SoundCloud previews).
+        var source: Track?
+        var liked: Bool
+        var plan: DownloadPlan?
+        var planned: Date?
+        /// Names this plan's parts: a new plan (expired links) gets a new token, so late parts of the old one are
+        /// recognised and dropped.
+        var token: String
+        var done: Set<Int> = []
+        var attempts = 0
+
+        var id: String { track.id }
+    }
+
+    static let sessionIdentifier = "\(Bundle.main.bundleIdentifier ?? "songless").downloads"
+    /// Set by the app delegate when iOS wakes the app for finished background downloads.
+    static var backgroundCompletion: (() -> Void)?
+    static let maxRunning = 2
+    /// Links in a plan last about six hours; older plans are made again before their parts are fetched.
+    static let planLifetime: TimeInterval = 4 * 3600
+
+    private(set) var songs: [DownloadedSong] = []
+    private(set) var downloadedIDs: Set<String> = []
+    private(set) var phases: [String: Phase] = [:]
+    private(set) var isOnline = true
+    /// Cellular (or a hotspot): liked songs wait for Wi-Fi unless Download over Cellular is on.
+    private(set) var isExpensive = false
+
+    var downloadLiked = UserDefaults.standard.bool(forKey: "downloads.liked") {
+        didSet {
+            UserDefaults.standard.set(downloadLiked, forKey: "downloads.liked")
+            if downloadLiked { syncLiked() }
+        }
+    }
+
+    var overCellular = UserDefaults.standard.bool(forKey: "downloads.cellular") {
+        didSet {
+            UserDefaults.standard.set(overCellular, forKey: "downloads.cellular")
+            pump()
+        }
+    }
+
+    var totalBytes: Int64 { songs.reduce(0) { $0 + $1.bytes } }
+
+    /// Songs waiting or downloading, in the order they will be saved.
+    var waiting: [Track] { jobs.map(\.track) }
+
+    @ObservationIgnored let store = DownloadStore.shared
+    @ObservationIgnored var hooks: Hooks?
+    /// Waiting and running downloads, in order (observed: Library › Downloads lists them).
+    private var jobs: [Job] = []
+    @ObservationIgnored private var running: Set<String> = []
+    @ObservationIgnored private var partProgress: [String: [Int: Double]] = [:]
+    @ObservationIgnored private var session: URLSession?
+    @ObservationIgnored private let monitor = NWPathMonitor()
+    @ObservationIgnored private var likedSync: Task<Void, Never>?
+    @ObservationIgnored private var restored = false
+    @ObservationIgnored private var finishing: Set<String> = []
+
+    private var partsFolder: URL { store.folder.appendingPathComponent("parts", isDirectory: true) }
+    private var jobsFile: URL { store.folder.appendingPathComponent("jobs.json") }
+
+    init() {
+        refresh()
+        if let data = try? Data(contentsOf: jobsFile), let saved = try? JSONDecoder().decode([Job].self, from: data) {
+            jobs = saved.filter { !downloadedIDs.contains($0.id) }
+            for job in jobs { phases[job.id] = .queued }
+        }
+        try? FileManager.default.createDirectory(at: partsFolder, withIntermediateDirectories: true)
+        // Created once per launch with the same identifier: iOS hands it the downloads that went on meanwhile.
+        let delegate = DownloadSessionDelegate(parts: partsFolder) { [weak self] event in
+            Task { @MainActor in self?.handle(event) }
+        }
+        let config = URLSessionConfiguration.background(withIdentifier: Self.sessionIdentifier)
+        config.isDiscretionary = false
+        config.sessionSendsLaunchEvents = true
+        config.httpMaximumConnectionsPerHost = 4
+        session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
+        Self.watch(monitor) { [weak self] online, expensive in
+            Task { @MainActor in self?.pathChanged(online: online, expensive: expensive) }
+        }
+    }
+
+    /// Starts the saved jobs once the app is ready to plan them (sessions restored).
+    func start(hooks: Hooks) {
+        self.hooks = hooks
+        restored = true
+        pump()
+        syncLiked()
+    }
+
+    // MARK: Questions
+
+    /// The id a download is kept under: the song as chosen, also for its stand-in.
+    static func songID(_ track: Track) -> String { track.extra["substituteFor"] ?? track.id }
+
+    func isDownloaded(_ track: Track) -> Bool { downloadedIDs.contains(Self.songID(track)) }
+
+    func phase(_ track: Track) -> Phase? { phases[Self.songID(track)] }
+
+    func song(_ track: Track) -> DownloadedSong? { isDownloaded(track) ? store.song(Self.songID(track)) : nil }
+
+    /// Only downloaded songs play: no network at all.
+    var isOffline: Bool { !isOnline }
+
+    // MARK: Commands
+
+    /// Queues songs (stand-ins as the song they stand in for). By hand they go before liked songs.
+    func download(_ tracks: [Track], liked: Bool = false) {
+        var added = 0
+        for track in tracks where track.isPlayable {
+            let (song, source) = Self.original(of: track)
+            guard !downloadedIDs.contains(song.id), !jobs.contains(where: { $0.id == song.id }) else { continue }
+            let job = Job(track: song, source: source, liked: liked, token: UUID().uuidString)
+            if liked {
+                jobs.append(job)
+            } else {
+                let at = jobs.firstIndex(where: { $0.liked && !running.contains($0.id) }) ?? jobs.endIndex
+                jobs.insert(job, at: at)
+            }
+            phases[song.id] = .queued
+            added += 1
+        }
+        guard added > 0 else { return }
+        diag("downloads", "queued \(added) song(s)\(liked ? " (liked)" : ""), \(jobs.count) waiting")
+        saveJobs()
+        pump()
+    }
+
+    func remove(_ track: Track) {
+        let id = Self.songID(track)
+        cancelJob(id)
+        store.remove(id)
+        phases[id] = nil
+        refresh()
+        diag("downloads", "removed \(track.title)")
+    }
+
+    /// Stops a queued or running download.
+    func cancel(_ track: Track) {
+        let id = Self.songID(track)
+        cancelJob(id)
+        phases[id] = nil
+    }
+
+    func removeAll() {
+        session?.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
+        jobs = []
+        running = []
+        partProgress = [:]
+        phases = [:]
+        saveJobs()
+        store.removeAll()
+        try? FileManager.default.removeItem(at: partsFolder)
+        try? FileManager.default.createDirectory(at: partsFolder, withIntermediateDirectories: true)
+        refresh()
+        diag("downloads", "removed all downloads")
+    }
+
+    /// Download Liked Songs: queues every liked song that isn't saved yet.
+    func syncLiked() {
+        guard downloadLiked, restored, let hooks else { return }
+        likedSync?.cancel()
+        likedSync = Task { [weak self] in
+            let liked = await hooks.likedSongs()
+            guard let self, !Task.isCancelled, self.downloadLiked else { return }
+            diag("downloads", "liked songs: \(liked.count), \(liked.filter { !self.isDownloaded($0) }.count) not saved")
+            self.download(liked, liked: true)
+        }
+    }
+
+    // MARK: Running jobs
+
+    private func pump() {
+        guard restored, isOnline, hooks != nil else { return }
+        while running.count < Self.maxRunning,
+              let job = jobs.first(where: { !running.contains($0.id) && !isFailed($0.id) }) {
+            // On cellular only what was asked for by hand, unless Download over Cellular is on.
+            if isExpensive, !overCellular, job.liked { break }
+            running.insert(job.id)
+            Task { await run(job.id) }
+        }
+    }
+
+    private func isFailed(_ id: String) -> Bool {
+        if case .failed? = phases[id] { return true }
+        return false
+    }
+
+    private func run(_ id: String) async {
+        guard var job = jobs.first(where: { $0.id == id }), let hooks else { running.remove(id); return }
+        phases[id] = .downloading(progress(of: job))
+        if job.plan == nil || Date().timeIntervalSince(job.planned ?? .distantPast) > Self.planLifetime {
+            do {
+                let target = job.source ?? job.track
+                let (plan, matched) = try await hooks.plan(target)
+                removeParts(token: job.token)
+                job.plan = plan
+                job.source = job.source ?? matched
+                job.planned = Date()
+                job.token = UUID().uuidString
+                job.done = []
+                diag("downloads", "plan for \(job.track.title): \(plan.label), \(plan.parts.count) part(s)"
+                     + (job.source.map { " from YouTube Music \($0.providerID)" } ?? ""))
+            } catch {
+                fail(id, error.localizedDescription)
+                return
+            }
+            guard jobs.contains(where: { $0.id == id }) else { running.remove(id); return }
+            update(job)
+        }
+        await enqueueMissingParts(of: job)
+    }
+
+    private func enqueueMissingParts(of job: Job) async {
+        guard let plan = job.plan, let session else { return }
+        let tasks = await session.allTasks
+        let busy = Set(tasks.compactMap(\.taskDescription))
+        var job = job
+        for (index, part) in plan.parts.enumerated() where !job.done.contains(index) {
+            if FileManager.default.fileExists(atPath: partURL(job.token, index).path) {
+                job.done.insert(index)
+                continue
+            }
+            let key = "\(job.token)|\(index)"
+            guard !busy.contains(key) else { continue }
+            var request = URLRequest(url: part.url)
+            for (name, value) in part.headers { request.setValue(value, forHTTPHeaderField: name) }
+            request.allowsCellularAccess = overCellular || !job.liked
+            let task = session.downloadTask(with: request)
+            task.taskDescription = key
+            task.resume()
+        }
+        guard jobs.contains(where: { $0.id == job.id }) else { return }
+        update(job)
+        if job.done.count == plan.parts.count { await finish(job) }
+    }
+
+    private func handle(_ event: DownloadSessionDelegate.Event) {
+        switch event {
+        case .progress(let token, let index, let fraction):
+            guard let job = jobs.first(where: { $0.token == token }) else { return }
+            partProgress[token, default: [:]][index] = fraction
+            phases[job.id] = .downloading(progress(of: job))
+        case .finished(let token, let index, let error, let status):
+            guard var job = jobs.first(where: { $0.token == token }) else {
+                try? FileManager.default.removeItem(at: partURL(token, index))
+                return
+            }
+            partProgress[token]?[index] = nil
+            if let error {
+                partFailed(job, index: index, error: error, status: status)
+                return
+            }
+            job.done.insert(index)
+            update(job)
+            phases[job.id] = .downloading(progress(of: job))
+            if let plan = job.plan, job.done.count == plan.parts.count {
+                Task { await finish(job) }
+            }
+        case .allDelivered:
+            Self.backgroundCompletion?()
+            Self.backgroundCompletion = nil
+        }
+    }
+
+    private func partFailed(_ job: Job, index: Int, error: String, status: Int?) {
+        var job = job
+        job.attempts += 1
+        diag("downloads", "part \(index) of \(job.track.title) failed (\(status.map(String.init) ?? "-")): \(error)")
+        guard job.attempts <= 6 else {
+            fail(job.id, error)
+            return
+        }
+        if let status, [401, 403, 404, 410].contains(status) {
+            // The links expired or were refused: plan again with fresh ones.
+            cancelTasks(token: job.token)
+            job.plan = nil
+            update(job)
+            Task { await run(job.id) }
+            return
+        }
+        update(job)
+        let id = job.id
+        Task {
+            try? await Task.sleep(for: .seconds(Double(job.attempts) * 3))
+            guard let current = jobs.first(where: { $0.id == id }) else { return }
+            await enqueueMissingParts(of: current)
+        }
+    }
+
+    private func finish(_ job: Job) async {
+        guard let plan = job.plan, jobs.contains(where: { $0.id == job.id && $0.token == job.token }),
+              !finishing.contains(job.id) else { return }
+        finishing.insert(job.id)
+        defer { finishing.remove(job.id) }
+        let parts = plan.parts.indices.map { partURL(job.token, $0) }
+        let file = Self.fileName(for: job.track.id, ext: plan.fileExtension)
+        let destination = store.fileURL(file)
+        let segmented = plan.segmented
+        let joined = await Task.detached(priority: .utility) { () -> Int64? in
+            try? DownloadJoiner.join(parts, to: destination, segmented: segmented)
+        }.value
+        guard let bytes = joined, let length = await Self.playableLength(destination) else {
+            try? FileManager.default.removeItem(at: destination)
+            removeParts(token: job.token)
+            finishing.remove(job.id)
+            if job.attempts < 3 {
+                var retry = job
+                retry.plan = nil
+                retry.attempts += 2
+                update(retry)
+                diag("downloads", "joined file of \(job.track.title) doesn't play; planning again")
+                Task { await run(job.id) }
+            } else {
+                fail(job.id, String(localized: "The saved file doesn't play.", bundle: .app))
+            }
+            return
+        }
+        removeParts(token: job.token)
+        // Lyrics and the Canvas clip go with it, so both work offline.
+        var lyrics: Lyrics?
+        var lyricsSaved = false
+        if let found = await hooks?.lyrics(job.track) {
+            lyrics = found
+            lyricsSaved = true
+        }
+        var canvasFile: String?
+        if let clip = await hooks?.canvas(job.track) {
+            let name = (file as NSString).deletingPathExtension + "-canvas.mp4"
+            let target = store.fileURL(name)
+            try? FileManager.default.removeItem(at: target)
+            if (try? FileManager.default.copyItem(at: clip, to: target)) != nil { canvasFile = name }
+        }
+        await SilenceAnalyzer.shared.measureDownloaded(destination)
+        let song = DownloadedSong(track: job.track, source: job.source, file: file, bytes: bytes,
+                                  loudnessDB: plan.loudnessDB, duration: plan.duration ?? length,
+                                  lyrics: lyrics, lyricsSaved: lyricsSaved, canvasFile: canvasFile)
+        store.save(song)
+        jobs.removeAll { $0.id == job.id }
+        running.remove(job.id)
+        partProgress[job.token] = nil
+        phases[job.id] = nil
+        saveJobs()
+        refresh()
+        diag("downloads", "saved \(job.track.title): \(bytes / 1024) KB, \(Int(length)) s, lyrics \(lyricsSaved ? (lyrics == nil ? "none" : "yes") : "?"), canvas \(canvasFile == nil ? "no" : "yes")")
+        pump()
+    }
+
+    private func fail(_ id: String, _ message: String) {
+        guard let job = jobs.first(where: { $0.id == id }) else { running.remove(id); return }
+        diag("downloads", "failed \(job.track.title): \(message)")
+        cancelTasks(token: job.token)
+        removeParts(token: job.token)
+        jobs.removeAll { $0.id == id }
+        running.remove(id)
+        phases[id] = .failed(message)
+        saveJobs()
+        if !job.liked {
+            hooks?.report(String(localized: "Couldn't download \(job.track.title): \(message)", bundle: .app))
+        }
+        pump()
+    }
+
+    private func cancelJob(_ id: String) {
+        guard let job = jobs.first(where: { $0.id == id }) else { return }
+        cancelTasks(token: job.token)
+        removeParts(token: job.token)
+        jobs.removeAll { $0.id == id }
+        running.remove(id)
+        partProgress[job.token] = nil
+        saveJobs()
+        pump()
+    }
+
+    private func pathChanged(online: Bool, expensive: Bool) {
+        if online != isOnline || expensive != isExpensive {
+            diag("downloads", "network: \(online ? (expensive ? "cellular" : "wi-fi") : "offline")")
+        }
+        isOnline = online
+        isExpensive = expensive
+        pump()
+    }
+
+    // MARK: Helpers
+
+    private func update(_ job: Job) {
+        guard let i = jobs.firstIndex(where: { $0.id == job.id }) else { return }
+        jobs[i] = job
+        saveJobs()
+    }
+
+    private func progress(of job: Job) -> Double {
+        guard let count = job.plan?.parts.count, count > 0 else { return 0 }
+        let partial = partProgress[job.token]?.filter { !job.done.contains($0.key) }.values.reduce(0, +) ?? 0
+        return min(1, (Double(job.done.count) + partial) / Double(count))
+    }
+
+    private func refresh() {
+        songs = store.all
+        downloadedIDs = Set(songs.map(\.id))
+    }
+
+    private func saveJobs() {
+        guard let data = try? JSONEncoder().encode(jobs) else { return }
+        try? data.write(to: jobsFile, options: .atomic)
+    }
+
+    private func partURL(_ token: String, _ index: Int) -> URL {
+        partsFolder.appendingPathComponent("\(token)-\(index)")
+    }
+
+    private func removeParts(token: String) {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: partsFolder.path) else { return }
+        for name in names where name.hasPrefix(token + "-") {
+            try? FileManager.default.removeItem(at: partsFolder.appendingPathComponent(name))
+        }
+    }
+
+    private func cancelTasks(token: String) {
+        session?.getAllTasks { tasks in
+            for task in tasks where task.taskDescription?.hasPrefix(token + "|") == true { task.cancel() }
+        }
+    }
+
+    /// "youtubeMusic_abc123.m4a": the song's id, safe as a file name.
+    static func fileName(for id: String, ext: String) -> String {
+        let safe = id.map { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" ? $0 : "_" }
+        return String(safe) + "." + ext
+    }
+
+    /// The song as chosen and the YouTube Music copy behind it. A stand-in becomes the song it stands in for.
+    static func original(of track: Track) -> (Track, Track?) {
+        guard let id = track.extra["substituteFor"], let colon = id.firstIndex(of: ":"),
+              let provider = ProviderID(rawValue: String(id[..<colon])) else { return (track, nil) }
+        var source = track
+        for key in ["substituteFor", "substituteFrom", "downloaded", WebLink.key] { source.extra[key] = nil }
+        var song = Track(providerID: String(id[id.index(after: colon)...]), provider: provider, title: track.title,
+                         artists: track.artists, album: track.album, duration: track.duration, artwork: track.artwork,
+                         isExplicit: track.isExplicit)
+        if let page = track.extra[WebLink.key] { song.extra[WebLink.key] = page }
+        return (song, source)
+    }
+
+    /// The file's length if AVFoundation can play it.
+    nonisolated static func playableLength(_ url: URL) async -> TimeInterval? {
+        let asset = AVURLAsset(url: url)
+        guard let loaded = try? await asset.load(.isPlayable, .duration), loaded.0 else { return nil }
+        let seconds = loaded.1.seconds
+        return seconds.isFinite && seconds > 1 ? seconds : nil
+    }
+
+    /// The network monitor's handler, made outside the main actor (it runs on the monitor's queue).
+    nonisolated private static func watch(_ monitor: NWPathMonitor, _ changed: @escaping @Sendable (Bool, Bool) -> Void) {
+        monitor.pathUpdateHandler = { path in changed(path.status == .satisfied, path.isExpensive) }
+        monitor.start(queue: DispatchQueue(label: "songless.downloads.network"))
+    }
+}
+
+/// Joins downloaded parts into one file.
+nonisolated enum DownloadJoiner {
+    /// Writes the parts in order to `destination` (HLS segments without their `styp`/`sidx`), returns its size.
+    static func join(_ parts: [URL], to destination: URL, segmented: Bool) throws -> Int64 {
+        let fm = FileManager.default
+        try? fm.removeItem(at: destination)
+        guard fm.createFile(atPath: destination.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
+        let out = try FileHandle(forWritingTo: destination)
+        defer { try? out.close() }
+        var total: Int64 = 0
+        for part in parts {
+            var data = try Data(contentsOf: part)
+            if segmented { data = FragmentedMP4.strippingSegmentBoxes(data) }
+            try out.write(contentsOf: data)
+            total += Int64(data.count)
+        }
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var url = destination
+        try? url.setResourceValues(values)
+        return total
+    }
+}
+
+/// The background session's delegate: moves each finished part into the parts folder (it must happen before the
+/// callback returns) and tells the center.
+nonisolated final class DownloadSessionDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    enum Event: Sendable {
+        case progress(token: String, index: Int, fraction: Double)
+        case finished(token: String, index: Int, error: String?, status: Int?)
+        case allDelivered
+    }
+
+    private let parts: URL
+    private let send: @Sendable (Event) -> Void
+    private let lock = NSLock()
+    private var saved: Set<Int> = []
+    private var lastReported: [Int: Double] = [:]
+
+    init(parts: URL, send: @escaping @Sendable (Event) -> Void) {
+        self.parts = parts
+        self.send = send
+    }
+
+    private static func key(_ task: URLSessionTask) -> (String, Int)? {
+        guard let text = task.taskDescription, let bar = text.lastIndex(of: "|"), let index = Int(text[text.index(after: bar)...]) else { return nil }
+        return (String(text[..<bar]), index)
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        guard let (token, index) = Self.key(downloadTask) else { return }
+        let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else { return }
+        let target = parts.appendingPathComponent("\(token)-\(index)")
+        try? FileManager.default.createDirectory(at: parts, withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: target)
+        if (try? FileManager.default.moveItem(at: location, to: target)) != nil {
+            lock.withLock { _ = saved.insert(downloadTask.taskIdentifier) }
+        }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
+                    totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        guard totalBytesExpectedToWrite > 0, let (token, index) = Self.key(downloadTask) else { return }
+        let fraction = Double(totalBytesWritten) / Double(totalBytesExpectedToWrite)
+        let report = lock.withLock { () -> Bool in
+            let last = lastReported[downloadTask.taskIdentifier] ?? 0
+            guard fraction - last >= 0.05 else { return false }
+            lastReported[downloadTask.taskIdentifier] = fraction
+            return true
+        }
+        if report { send(.progress(token: token, index: index, fraction: fraction)) }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+        guard let (token, index) = Self.key(task) else { return }
+        let wasSaved = lock.withLock { () -> Bool in
+            lastReported[task.taskIdentifier] = nil
+            return saved.remove(task.taskIdentifier) != nil
+        }
+        if let error = error as? URLError, error.code == .cancelled { return }
+        let status = (task.response as? HTTPURLResponse)?.statusCode
+        if let error {
+            send(.finished(token: token, index: index, error: error.localizedDescription, status: status))
+        } else if !wasSaved {
+            send(.finished(token: token, index: index, error: "HTTP \(status ?? 0)", status: status))
+        } else {
+            send(.finished(token: token, index: index, error: nil, status: status))
+        }
+    }
+
+    func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
+        send(.allDelivered)
+    }
+}
+
+/// Hands iOS's "background downloads finished" wake-up to the download center.
+final class SonglessAppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        guard identifier == DownloadCenter.sessionIdentifier else { return completionHandler() }
+        DownloadCenter.backgroundCompletion = completionHandler
+    }
+}

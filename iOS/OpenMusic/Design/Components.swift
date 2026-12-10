@@ -76,14 +76,7 @@ struct Loader<Value: Sendable, Content: View>: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             case .failed(let message):
-                ContentUnavailableView {
-                    Label("Couldn't Load", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text(message)
-                } actions: {
-                    Button("Try Again") { Task { await run(force: true) } }
-                        .buttonStyle(.glass)
-                }
+                LoadFailedView(message: message) { Task { await run(force: true) } }
             case .loaded(let value):
                 content(value)
             }
@@ -342,6 +335,9 @@ struct TrackRow: View {
                     }
                 }
                 Spacer(minLength: 4)
+                if model.downloads.isDownloaded(track) {
+                    Image(systemName: "arrow.down.circle.fill").font(.caption).foregroundStyle(.secondaryText).accessibilityLabel("Downloaded")
+                }
                 if model.isLiked(track) {
                     Image(systemName: "heart.fill").font(.caption).foregroundStyle(.tint).accessibilityLabel("Liked")
                 }
@@ -401,6 +397,7 @@ struct TrackMenu: View {
             let liked = model.isLiked(track)
             Button(liked ? "Unlike" : "Like", systemImage: liked ? "heart.slash" : "heart") { model.toggleLike(track) }
         }
+        DownloadMenuItem(track: track)
         Divider()
         if model.can(.radio, track.provider) {
             Button("Start Radio", systemImage: "dot.radiowaves.left.and.right") { model.startRadio(track) }
@@ -443,7 +440,10 @@ struct ItemMenu: View {
             Divider()
             Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.playNext(item) }
             Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { model.addToQueue(item) }
-            if case .artist = item {} else { AddToMixMenu(item: item) }
+            if case .artist = item {} else {
+                AddToMixMenu(item: item)
+                Button("Download", systemImage: "arrow.down.circle") { model.download(item) }
+            }
             if let provider = model.provider(item.provider), provider.isSignedIn, provider.capabilities.contains(.library) {
                 Divider()
                 Button(saveTitle, systemImage: "plus") { model.setSaved(item, saved: true) }
@@ -513,6 +513,7 @@ extension View {
             case .shelf(let s, let provider): ShelfPage(shelf: s, provider: provider)
             case .library(let kind): LibraryListPage(kind: kind)
             case .mix(let id): MixPage(id: id)
+            case .downloads: DownloadsPage()
             }
         }
     }

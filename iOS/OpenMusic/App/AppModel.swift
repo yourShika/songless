@@ -21,6 +21,8 @@ enum Route: Hashable {
     case library(LibraryKind)
     /// One of the listener's own playlists (`MixStore`), which can mix YouTube Music and Spotify songs.
     case mix(UUID)
+    /// Library › Downloads.
+    case downloads
 }
 
 enum NowPlayingMode: Hashable {
@@ -46,6 +48,8 @@ final class AppModel {
     let extensions = AppExtensions()
     /// The listener's own playlists, across services.
     let mixes: MixStore
+    /// Songs saved for offline listening.
+    let downloads = DownloadCenter()
     /// OpenMusic Sync (the account, handoff, sign-ins, settings). Nil in sample-data runs.
     private(set) var sync: SyncHub?
     /// The first-run flow (`FirstRunView`, full screen): Welcome, Your music, Sync, Approve this device. Set at the
@@ -162,6 +166,7 @@ final class AppModel {
             MainActor.assumeIsolated { self?.dropCaches() }
         }
         installStandIns()
+        installDownloads()
     }
 
     /// Low memory: pages and lyrics reload on demand.
@@ -200,6 +205,7 @@ final class AppModel {
         for url in queued { handle(url: url) }
         await refreshLibraryState()
         backfillSpotifyHistory()
+        startDownloads()
     }
 
     /// Sync starts after the providers restored their sessions, so their sign-ins can be compared with the library's.
@@ -523,6 +529,8 @@ final class AppModel {
             do {
                 try await provider.setLiked(track, liked: liked)
                 cache.invalidate(prefix: "library")
+                // Download Liked Songs: a new like is saved too.
+                if liked, downloads.downloadLiked { downloads.download([track], liked: true) }
             } catch {
                 if liked { likedTrackIDs.remove(track.id) } else { likedTrackIDs.insert(track.id) }
                 syncLikeCommand()
@@ -676,6 +684,12 @@ final class AppModel {
 
     func lyrics(for track: Track) async throws -> Lyrics? {
         if let hit = lyricsCache.value(for: track.id) { return hit }
+        // Saved with a download: works offline and needs no lookup.
+        if let saved = downloads.song(track), saved.lyricsSaved {
+            lyricsCache.set(saved.lyrics, for: track.id)
+            if saved.lyrics?.lines.isEmpty ?? true { tracksWithoutLyrics.insert(track.id) } else { tracksWithoutLyrics.remove(track.id) }
+            return saved.lyrics
+        }
         guard let provider = provider(track.provider), provider.capabilities.contains(.lyrics) else { return nil }
         // One request per song: the pane opening while Now Playing's prefetch runs waits for that one. The request
         // is cancelled once every caller waiting on it is cancelled (skipping songs quickly), so abandoned songs

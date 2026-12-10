@@ -86,6 +86,11 @@ private struct SignedOutLibrary: View {
                         .controlSize(.large)
                 }
                 .padding(.top, 40)
+                if !model.downloads.songs.isEmpty {
+                    NavigationLink(value: Route.downloads) { DownloadsRow.label(model) }
+                        .buttonStyle(.plain)
+                        .padding(.horizontal, Metrics.gutter)
+                }
                 SignedOutMixes()
                 RecentlyPlayedShelf()
             }
@@ -110,6 +115,7 @@ private struct LibraryHome: View {
                     }
                     .listRowBackground(Color.clear)
                 }
+                DownloadsRow()
             }
             MixSection()
             Section {
@@ -209,11 +215,7 @@ struct LibraryListPage: View {
             case .loading:
                 ProgressView().controlSize(.large).frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let message):
-                ContentUnavailableView {
-                    Label("Couldn't Load", systemImage: "wifi.exclamationmark")
-                } description: { Text(message) } actions: {
-                    Button("Try Again") { Task { await reload() } }.buttonStyle(.glass)
-                }
+                LoadFailedView(message: message) { Task { await reload() } }
             case .loaded:
                 if items.isEmpty {
                     ContentUnavailableView(kind.emptyTitle, systemImage: kind.symbol, description: Text(emptyMessage))

@@ -1,0 +1,221 @@
+import OpenMusicCore
+import SwiftUI
+
+enum DownloadsFormat {
+    static func size(_ bytes: Int64) -> String {
+        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    }
+
+    /// "12 songs · 84 MB".
+    static func summary(_ count: Int, _ bytes: Int64) -> String {
+        let songs = count == 1 ? String(localized: "1 song", bundle: .app) : String(localized: "\(count) songs", bundle: .app)
+        return songs + " · " + size(bytes)
+    }
+}
+
+/// Library's Downloads row: a green tile, the count and size.
+struct DownloadsRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        NavigationLink(value: Route.downloads) { Self.label(model) }
+            .listRowBackground(Color.clear)
+    }
+
+    static func label(_ model: AppModel) -> some View {
+        let downloads = model.downloads
+        return HStack(spacing: 14) {
+            ColorTile(symbol: "arrow.down.circle.fill", color: .green)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Downloads").font(.title3.weight(.medium))
+                if !downloads.songs.isEmpty || !downloads.waiting.isEmpty {
+                    Text(downloads.waiting.isEmpty ? DownloadsFormat.summary(downloads.songs.count, downloads.totalBytes)
+                                                   : String(localized: "\(downloads.waiting.count) downloading", bundle: .app))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondaryText)
+                }
+            }
+            Spacer(minLength: 0)
+            if downloads.isOffline {
+                Image(systemName: "wifi.slash").foregroundStyle(.secondaryText).accessibilityLabel("Offline")
+            }
+        }
+        .padding(.vertical, 3)
+        .contentShape(.rect)
+    }
+}
+
+/// Library › Downloads: the saved songs (they play offline), what is still downloading, swipe to remove.
+struct DownloadsPage: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let downloads = model.downloads
+        let songs = downloads.songs
+        List {
+            if downloads.isOffline {
+                Label("You're offline. Only downloaded songs play.", systemImage: "wifi.slash")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryText)
+                    .listRowBackground(Color.clear)
+            }
+            if !downloads.waiting.isEmpty {
+                Section {
+                    ForEach(downloads.waiting) { track in
+                        WaitingRow(track: track)
+                            .listRowBackground(Color.clear)
+                            .swipeActions {
+                                Button("Cancel", role: .destructive) { downloads.cancel(track) }
+                            }
+                    }
+                } header: {
+                    Text("Downloading")
+                }
+            }
+            if songs.isEmpty && downloads.waiting.isEmpty {
+                ContentUnavailableView {
+                    Label("No Downloads", systemImage: "arrow.down.circle")
+                } description: {
+                    Text("Choose Download in a song's menu to save it on this iPhone. Downloaded songs play without a connection.")
+                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            } else if !songs.isEmpty {
+                Section {
+                    ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
+                        VStack(alignment: .leading, spacing: 2) {
+                            TrackRow(track: song.track, service: song.track.provider) { play(songs, from: index) }
+                            if song.source != nil {
+                                Label("Downloaded from YouTube Music", systemImage: "arrow.triangle.swap")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondaryText)
+                                    .padding(.leading, 60)
+                            }
+                        }
+                        .listRowBackground(Color.clear)
+                        .swipeActions {
+                            Button("Remove", systemImage: "trash", role: .destructive) { downloads.remove(song.track) }
+                        }
+                    }
+                } header: {
+                    Text(DownloadsFormat.summary(songs.count, downloads.totalBytes))
+                }
+            }
+        }
+        .listStyle(.plain)
+        .songlessBackdrop(model.player.current?.artwork)
+        .navigationTitle("Downloads")
+        .toolbar {
+            if !songs.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Shuffle", systemImage: "shuffle") { play(songs, from: 0, shuffled: true) }
+                }
+            }
+        }
+    }
+
+    private func play(_ songs: [DownloadedSong], from index: Int, shuffled: Bool = false) {
+        let context = PlaybackContext(kind: .library, id: "downloads", title: String(localized: "Downloads", bundle: .app))
+        model.play(songs.map(\.track), startAt: index, shuffled: shuffled, from: context)
+    }
+}
+
+private struct WaitingRow: View {
+    let track: Track
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ArtworkView(artwork: track.artwork, points: 48, placeholder: "music.note")
+                .frame(width: 48, height: 48)
+                .clipShape(.rect(cornerRadius: 6))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(track.title).lineLimit(1)
+                switch model.downloads.phase(track) {
+                case .downloading(let fraction)?:
+                    ProgressView(value: fraction).tint(.green)
+                case .failed(let message)?:
+                    Text(message).font(.caption).foregroundStyle(.red).lineLimit(2)
+                default:
+                    Group {
+                        if model.downloads.isExpensive && !model.downloads.overCellular {
+                            Text("Waiting for Wi-Fi")
+                        } else {
+                            Text("Waiting")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondaryText)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Settings › Downloads.
+struct DownloadsSettingsPage: View {
+    @Environment(AppModel.self) private var model
+    @State private var confirmRemoveAll = false
+
+    var body: some View {
+        @Bindable var downloads = model.downloads
+        Form {
+            Section {
+                Toggle("Download Liked Songs", isOn: $downloads.downloadLiked)
+                Toggle("Download over Cellular", isOn: $downloads.overCellular)
+            } footer: {
+                Text("Download Liked Songs saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Without Download over Cellular they wait for Wi-Fi; songs you download yourself always start. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved.")
+            }
+            Section {
+                LabeledContent("Storage Used", value: DownloadsFormat.size(downloads.totalBytes))
+                LabeledContent("Songs", value: "\(downloads.songs.count)")
+                NavigationLink("Show Downloads") { DownloadsPage() }
+            }
+            Section {
+                Button("Remove All Downloads", role: .destructive) { confirmRemoveAll = true }
+                    .disabled(downloads.songs.isEmpty && downloads.waiting.isEmpty)
+            }
+        }
+        .navigationTitle("Downloads")
+        .confirmationDialog("Remove All Downloads?", isPresented: $confirmRemoveAll, titleVisibility: .visible) {
+            Button("Remove All Downloads", role: .destructive) { model.downloads.removeAll() }
+        } message: {
+            Text("The saved songs, their lyrics and Canvas clips are deleted from this iPhone. Your liked songs and playlists stay.")
+        }
+    }
+}
+
+/// A page that couldn't load. Offline it says so and points to the downloads, which still play.
+struct LoadFailedView: View {
+    let message: String
+    let retry: () -> Void
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.downloads.isOffline {
+            ContentUnavailableView {
+                Label("You're Offline", systemImage: "wifi.slash")
+            } description: {
+                Text("Downloaded songs play without a connection.")
+            } actions: {
+                if !model.downloads.songs.isEmpty {
+                    Button("Show Downloads") { model.open(.downloads) }
+                        .buttonStyle(.glassProminent)
+                }
+                Button("Try Again", action: retry)
+                    .buttonStyle(.glass)
+            }
+        } else {
+            ContentUnavailableView {
+                Label("Couldn't Load", systemImage: "wifi.exclamationmark")
+            } description: {
+                Text(message)
+            } actions: {
+                Button("Try Again", action: retry)
+                    .buttonStyle(.glass)
+            }
+        }
+    }
+}
