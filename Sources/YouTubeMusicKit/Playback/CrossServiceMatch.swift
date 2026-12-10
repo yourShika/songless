@@ -13,20 +13,7 @@ public enum CanvasClip: Sendable, Hashable {
 /// Finds a song's YouTube Music copy and its official video from title, artists and length alone.
 enum SongMatcher {
     /// Lowercased, without bracketed extras ("(Official Video)", "[Remastered]", "(feat. …)") and punctuation.
-    static func normalize(_ text: String) -> String {
-        // Accents folded: "Krzyż" and "Krzyz" are the same song.
-        var s = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
-        for (open, close) in [("(", ")"), ("[", "]")] {
-            while let a = s.firstIndex(of: Character(open)), let b = s[a...].firstIndex(of: Character(close)) {
-                s.removeSubrange(a...b)
-            }
-        }
-        for marker in [" - official", " feat. ", " feat ", " ft. ", " ft ", " - remaster", " - live"] {
-            if let r = s.range(of: marker) { s = String(s[..<r.lowerBound]) }
-        }
-        let kept = s.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? Character($0) : " " }
-        return String(kept).split(separator: " ").joined(separator: " ")
-    }
+    static func normalize(_ text: String) -> String { SongMatching.normalize(text) }
 
     /// How well `candidate` stands for `target`. Title and an artist must agree; length breaks ties.
     static func score(_ candidate: Track, for target: Track, lengthSlack: TimeInterval) -> Int {

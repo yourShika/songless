@@ -48,13 +48,17 @@ actor SoundCloudClient {
 
     /// Sends a request and returns the body. `path` is an api-v2 path ("/tracks/1") or a full URL (a `next_href`, a
     /// transcoding's URL), whose own query is kept as it is: SoundCloud refuses a `next_href` offset re-encoded.
-    func data(_ method: String = "GET", _ path: String, query: [String: String] = [:], auth: Auth = .optional) async throws -> Data {
+    func data(_ method: String = "GET", _ path: String, query: [String: String] = [:], auth: Auth = .optional, body: Data? = nil) async throws -> Data {
         if auth == .required, token == nil { throw ProviderError.notSignedIn }
         var withToken = auth != .none && token != nil
         var refreshedClientID = false
         while true {
             let cid = try await currentClientID()
-            let request = try Self.request(method, path, query: query, clientID: cid, token: withToken ? token : nil)
+            var request = try Self.request(method, path, query: query, clientID: cid, token: withToken ? token : nil)
+            if let body {
+                request.httpBody = body
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            }
             let (data, status) = try await send(request, uncached: withToken || method != "GET")
             switch status {
             case 200..<300:
@@ -308,6 +312,32 @@ extension SoundCloudClient {
     /// PUT / DELETE / POST that needs the sign-in (likes, follows).
     func write(_ method: String, _ path: String) async throws {
         _ = try await data(method, path, auth: .required)
+    }
+
+    /// A new playlist of the signed-in account (private), holding `trackIDs` in order. Returns its id.
+    /// The same request soundcloud.com's "Create playlist" sends.
+    func createPlaylist(title: String, description: String?, trackIDs: [String]) async throws -> SCPlaylist {
+        var playlist: [String: Any] = ["title": title, "sharing": "private", "_resource_type": "playlist",
+                                       "tracks": trackIDs.compactMap { Int($0) }]
+        if let description, !description.isEmpty { playlist["description"] = description }
+        let body = try JSONSerialization.data(withJSONObject: ["playlist": playlist])
+        let answer = try await data("POST", "/playlists", auth: .required, body: body)
+        do { return try decoder.decode(SCPlaylist.self, from: answer) } catch {
+            throw ProviderError.decoding(String(localized: "SoundCloud sent something unexpected.", bundle: .app))
+        }
+    }
+
+    /// The ids of a playlist's tracks, in order, read fresh (no cache).
+    func playlistTrackIDs(_ id: String) async throws -> [String] {
+        let answer = try await data("GET", "/playlists/\(id)", auth: .required)
+        struct IDs: Decodable { struct Item: Decodable { let id: SCID }; let tracks: [Item]? }
+        return ((try? decoder.decode(IDs.self, from: answer))?.tracks ?? []).map(\.id.value)
+    }
+
+    /// Replaces a playlist's tracks with `trackIDs`, in order (SoundCloud edits a playlist as a whole).
+    func setPlaylistTracks(_ id: String, trackIDs: [String]) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["playlist": ["tracks": trackIDs.compactMap { Int($0) }]])
+        _ = try await data("PUT", "/playlists/\(id)", auth: .required, body: body)
     }
 
     /// The playable URL behind one of a track's transcodings.

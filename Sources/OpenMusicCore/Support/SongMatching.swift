@@ -1,0 +1,262 @@
+import Foundation
+
+/// Tells whether a song on one service is the same recording as a song on another, from title, artists and length
+/// alone (the services share no ids). Used by the YouTube Music stand-in (`SongMatcher`) and Convert Playlist.
+public enum SongMatching {
+    /// Lowercased, accents folded, without bracketed extras ("(Official Video)", "[Remastered]", "(feat. …)") and
+    /// punctuation.
+    public static func normalize(_ text: String) -> String {
+        // Accents folded: "Krzyż" and "Krzyz" are the same song.
+        var s = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
+        for (open, close) in [("(", ")"), ("[", "]")] {
+            while let a = s.firstIndex(of: Character(open)), let b = s[a...].firstIndex(of: Character(close)) {
+                s.removeSubrange(a...b)
+            }
+        }
+        for marker in [" - official", " feat. ", " feat ", " ft. ", " ft ", " - remaster", " - live"] {
+            if let r = s.range(of: marker) { s = String(s[..<r.lowerBound]) }
+        }
+        return words(s).joined(separator: " ")
+    }
+
+    /// Letters and digits only, split into words.
+    static func words(_ text: String) -> [String] {
+        let kept = text.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? Character($0) : " " }
+        return String(kept).split(separator: " ").map(String.init)
+    }
+
+    // MARK: Versions
+
+    /// A kind of recording that is a different song for the listener: a live take is not the studio one.
+    public enum Version: String, CaseIterable, Sendable, Hashable, Codable {
+        case live, remix, acoustic, spedUp, slowed, instrumental, demo, cover, extended, radioEdit
+
+        /// Word sequences (normalized) that mark it.
+        var marks: [[String]] {
+            switch self {
+            case .live: [["live"], ["en", "vivo"], ["ao", "vivo"]]
+            case .remix: [["remix"], ["rmx"], ["bootleg"], ["vip", "mix"], ["club", "mix"], ["flip"]]
+            case .acoustic: [["acoustic"], ["unplugged"], ["akustik"], ["akustisch"]]
+            case .spedUp: [["sped", "up"], ["speed", "up"], ["nightcore"]]
+            case .slowed: [["slowed"], ["reverb"]]
+            case .instrumental: [["instrumental"], ["karaoke"], ["off", "vocal"]]
+            case .demo: [["demo"]]
+            case .cover: [["cover"]]
+            case .extended: [["extended"]]
+            case .radioEdit: [["radio", "edit"]]
+            }
+        }
+
+        /// Marks that only count in a title's extras (brackets, after " - "): "Live Forever" is not a live take.
+        var needsExtras: Bool {
+            switch self {
+            case .live, .demo, .cover, .extended, .radioEdit, .slowed: true
+            case .remix, .acoustic, .spedUp, .instrumental: false
+            }
+        }
+
+        /// The word shown on a hint ("Live", "Remix"), in English like the services print it.
+        public var label: String {
+            switch self {
+            case .live: "Live"
+            case .remix: "Remix"
+            case .acoustic: "Acoustic"
+            case .spedUp: "Sped Up"
+            case .slowed: "Slowed"
+            case .instrumental: "Instrumental"
+            case .demo: "Demo"
+            case .cover: "Cover"
+            case .extended: "Extended"
+            case .radioEdit: "Radio Edit"
+            }
+        }
+    }
+
+    /// A title split into the song's name and what kind of recording it is.
+    public struct TitleParts: Hashable, Sendable {
+        /// Normalized name without extras and version words.
+        public var base: String
+        public var versions: Set<Version>
+    }
+
+    public static func parts(_ title: String) -> TitleParts {
+        let folded = title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
+        // Extras: everything in brackets, and after " - " ("Song - Live at Wembley", "Song - Acoustic Version").
+        var main = folded
+        var extras: [String] = []
+        for (open, close) in [("(", ")"), ("[", "]"), ("{", "}")] {
+            while let a = main.firstIndex(of: Character(open)), let b = main[a...].firstIndex(of: Character(close)) {
+                extras.append(String(main[main.index(after: a)..<b]))
+                main.removeSubrange(a...b)
+            }
+        }
+        for dash in [" - ", " – ", " — "] {
+            if let r = main.range(of: dash) {
+                extras.append(String(main[r.upperBound...]))
+                main = String(main[..<r.lowerBound])
+            }
+        }
+        for marker in [" feat. ", " feat ", " ft. ", " ft ", " featuring "] {
+            if let r = main.range(of: marker) { main = String(main[..<r.lowerBound]) }
+        }
+        let extraWords = extras.map(words)
+        var mainWords = words(main)
+        var versions = Set<Version>()
+        for version in Version.allCases {
+            for mark in version.marks {
+                if extraWords.contains(where: { contains($0, mark) }) { versions.insert(version) }
+                if !version.needsExtras, let at = find(mark, in: mainWords), at > 0 {
+                    // "Song Remix", "Song sped up": a version word after the name.
+                    versions.insert(version)
+                    mainWords.removeSubrange(at..<(at + mark.count))
+                }
+            }
+        }
+        return TitleParts(base: mainWords.joined(separator: " "), versions: versions)
+    }
+
+    private static func contains(_ words: [String], _ mark: [String]) -> Bool { find(mark, in: words) != nil }
+
+    private static func find(_ mark: [String], in words: [String]) -> Int? {
+        guard words.count >= mark.count, !mark.isEmpty else { return nil }
+        for i in 0...(words.count - mark.count) where Array(words[i..<(i + mark.count)]) == mark { return i }
+        return nil
+    }
+
+    // MARK: Scoring
+
+    /// How well a candidate stands for a song, 0 to 100, and why.
+    public struct Score: Hashable, Sendable {
+        public var value: Int
+        public var titleMatches: Bool
+        public var artistMatches: Bool
+        /// Candidate's length minus the song's, when both are known.
+        public var lengthDifference: TimeInterval?
+        /// Versions one of the two has and the other doesn't ("Live" on the candidate only).
+        public var versionDifference: Set<Version>
+        /// The candidate's own versions, for the hint.
+        public var candidateVersions: Set<Version>
+    }
+
+    public static func score(_ candidate: Track, for song: Track) -> Score {
+        let want = parts(song.title)
+        let have = parts(candidate.title)
+        var value = 0
+
+        // Title: up to 45.
+        var titleMatches = false
+        if !want.base.isEmpty, !have.base.isEmpty {
+            if want.base == have.base {
+                value += 45
+                titleMatches = true
+            } else if (want.base.contains(have.base) || have.base.contains(want.base)),
+                      Double(min(want.base.count, have.base.count)) / Double(max(want.base.count, have.base.count)) >= 0.5 {
+                value += 32
+                titleMatches = true
+            } else {
+                let a = Set(want.base.split(separator: " ")), b = Set(have.base.split(separator: " "))
+                let jaccard = Double(a.intersection(b).count) / Double(max(1, a.union(b).count))
+                if jaccard >= 0.5 { value += Int(30 * jaccard) }
+            }
+        }
+
+        // Artists: up to 30. Uploads on YouTube and SoundCloud often name the artist in the title or the channel
+        // ("ArtistVEVO", "Artist Official"), so the candidate's whole line counts.
+        let artists = song.artists.map { normalize($0.name) }.filter { !$0.isEmpty }
+        let line = " " + normalize(candidate.artists.map(\.name).joined(separator: " ") + " " + candidate.title) + " "
+        let squashed = line.replacingOccurrences(of: " ", with: "")
+        // Channel names glue words on: "KultVEVO", "TaylorSwiftOfficial".
+        let channels = candidate.artists.map { normalize($0.name).replacingOccurrences(of: " ", with: "") }
+        func appears(_ name: String) -> Bool {
+            let glued = name.replacingOccurrences(of: " ", with: "")
+            return line.contains(" \(name) ") || (glued.count >= 5 && squashed.contains(glued))
+                || (glued.count >= 3 && channels.contains { $0.hasPrefix(glued) })
+        }
+        var artistMatches = false
+        if let main = artists.first, appears(main) {
+            value += 30
+            artistMatches = true
+        } else if artists.dropFirst().contains(where: appears) {
+            value += 18
+            artistMatches = true
+        } else if artists.isEmpty {
+            value += 10
+        }
+
+        // Length: up to 25, and a penalty for a clearly different cut.
+        var difference: TimeInterval?
+        if let a = candidate.duration, let b = song.duration, a > 0, b > 0 {
+            let d = a - b
+            difference = d
+            switch abs(d) {
+            case ...2: value += 25
+            case ...5: value += 20
+            case ...10: value += 12
+            case ...20: value += 4
+            case ...45: value -= 10
+            default: value -= 25
+            }
+        } else {
+            value += 10
+        }
+
+        // Another song by the same artist, or the same name by someone else (a cover), is at best a guess.
+        if !titleMatches { value = min(value, 30) }
+        if !artistMatches, !artists.isEmpty { value = min(value, 60) }
+
+        // A different kind of recording is a different song.
+        let versionDifference = want.versions.symmetricDifference(have.versions)
+        value -= 35 * min(2, versionDifference.count)
+
+        return Score(value: max(0, min(100, value)), titleMatches: titleMatches, artistMatches: artistMatches,
+                     lengthDifference: difference, versionDifference: versionDifference, candidateVersions: have.versions)
+    }
+
+    // MARK: Verdict
+
+    public enum Confidence: String, Sendable, Hashable, Codable {
+        case confident, unsure, notFound
+    }
+
+    /// Scores at or above this are taken without asking, unless a different recording scores close behind.
+    public static let confidentScore = 80
+    /// Below this nothing is offered as a match.
+    public static let candidateScore = 40
+
+    /// Sorts candidates best first and says how sure the best one is.
+    public static func rank(_ candidates: [Track], for song: Track) -> (ranked: [(track: Track, score: Score)], confidence: Confidence) {
+        var seen = Set<String>()
+        let ranked = candidates
+            .filter { seen.insert($0.id).inserted && $0.isPlayable }
+            .map { (track: $0, score: score($0, for: song)) }
+            .sorted { $0.score.value > $1.score.value }
+        guard let best = ranked.first, best.score.value >= candidateScore else { return (ranked, .notFound) }
+        guard best.score.value >= confidentScore, best.score.titleMatches, best.score.artistMatches,
+              best.score.versionDifference.isEmpty else { return (ranked, .unsure) }
+        // A close runner-up only matters when it is another recording (other length, other version, other name):
+        // the same song twice (single and album) is no doubt.
+        if let runner = ranked.dropFirst().first, runner.score.value >= best.score.value - 8 {
+            let sameCut = abs((runner.track.duration ?? 0) - (best.track.duration ?? 0)) <= 3
+            let sameKind = runner.score.candidateVersions == best.score.candidateVersions
+                && parts(runner.track.title).base == parts(best.track.title).base
+            if !(sameCut && sameKind) { return (ranked, .unsure) }
+        }
+        return (ranked, .confident)
+    }
+
+    /// What to search for: the song's name with its version words, then the main artist.
+    public static func query(for song: Track) -> String {
+        let p = parts(song.title)
+        let versionWords = p.versions.map(\.label.localizedLowercase).sorted()
+        // The original title minus brackets keeps the spelling the services index ("Don't", not "don t").
+        var name = song.title
+        for (open, close) in [("(", ")"), ("[", "]")] {
+            while let a = name.firstIndex(of: Character(open)), let b = name[a...].firstIndex(of: Character(close)) {
+                name.removeSubrange(a...b)
+            }
+        }
+        if let r = name.range(of: " - ") { name = String(name[..<r.lowerBound]) }
+        let parts = [name.trimmingCharacters(in: .whitespaces)] + versionWords + [song.artists.first?.name].compactMap { $0 }
+        return parts.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+}

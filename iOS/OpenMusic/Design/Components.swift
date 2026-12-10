@@ -442,6 +442,7 @@ struct ItemMenu: View {
             Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { model.addToQueue(item) }
             if case .artist = item {} else {
                 AddToMixMenu(item: item)
+                ConvertMenuButton(source: .item(item))
                 Button("Download", systemImage: "arrow.down.circle") { model.download(item) }
             }
             if let provider = model.provider(item.provider), provider.isSignedIn, provider.capabilities.contains(.library) {

@@ -118,6 +118,7 @@ struct MixMenu: View {
         Button("Shuffle", systemImage: "shuffle") { model.play(mix, shuffled: true) }
         Divider()
         Button("Rename…", systemImage: "pencil") { model.mixRename = mix.id }
+        if !mix.tracks.isEmpty { ConvertMenuButton(source: .mix(mix.id)) }
         if !mix.tracks.isEmpty {
             let missing = mix.tracks.filter { !model.downloads.isDownloaded($0) }
             if missing.isEmpty {

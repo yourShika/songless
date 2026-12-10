@@ -39,7 +39,7 @@ public final class SoundCloudProvider: MusicProvider {
 
     public var capabilities: ProviderCapabilities {
         var caps: ProviderCapabilities = [.search, .home, .explore, .radio, .lyrics, .playback]
-        if authStatus.isSignedIn { caps.formUnion([.library, .like, .follow]) }
+        if authStatus.isSignedIn { caps.formUnion([.library, .like, .follow, .playlistEditing]) }
         return caps
     }
 
@@ -416,17 +416,33 @@ public final class SoundCloudProvider: MusicProvider {
         }
     }
 
+    /// A private playlist on the signed-in account (Convert Playlist makes these).
     public func createPlaylist(title: String, description: String?) async throws -> Playlist {
-        throw ProviderError.notSupported(String(localized: "Making SoundCloud playlists", bundle: .app))
+        let made = try await client.createPlaylist(title: title, description: description, trackIDs: [])
+        diag("soundcloud", "created playlist \(made.id.value)")
+        return SCMap.playlist(made)
     }
 
+    /// SoundCloud edits a playlist as a whole: its current tracks are read, the new ones appended, and the list sent back.
     public func add(_ tracks: [Track], toPlaylist playlistID: String) async throws {
-        throw ProviderError.notSupported(String(localized: "Editing SoundCloud playlists", bundle: .app))
+        guard !tracks.isEmpty else { return }
+        let current = try await client.playlistTrackIDs(playlistID)
+        var seen = Set(current)
+        let fresh = tracks.map(\.providerID).filter { seen.insert($0).inserted }
+        guard !fresh.isEmpty else { return }
+        try await client.setPlaylistTracks(playlistID, trackIDs: current + fresh)
     }
 
     public func remove(_ tracks: [Track], fromPlaylist playlistID: String) async throws {
-        throw ProviderError.notSupported(String(localized: "Editing SoundCloud playlists", bundle: .app))
+        guard !tracks.isEmpty else { return }
+        let gone = Set(tracks.map(\.providerID))
+        let current = try await client.playlistTrackIDs(playlistID)
+        guard current.contains(where: gone.contains) else { throw ProviderError.notFound }
+        try await client.setPlaylistTracks(playlistID, trackIDs: current.filter { !gone.contains($0) })
     }
+
+    /// One request sets the whole list; batches keep each one a sensible size.
+    public var playlistEditBatchSize: Int? { 100 }
 
     // MARK: Playback support
 

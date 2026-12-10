@@ -107,6 +107,8 @@ final class AppModel {
     var mixPrompt: MixPrompt?
     /// The "Rename Playlist" sheet's playlist.
     var mixRename: UUID?
+    /// The "Convert Playlist" sheet's source.
+    var convertRequest: ConvertRequest?
     /// Bumped when sign-in state changes, so library pages reload.
     var refreshTick = 0
 
