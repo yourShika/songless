@@ -34,7 +34,8 @@ enum CanvasLetterbox {
 
     /// Looks at a few frames; a band counts as bar only where it is dark in all of them (a dark scene isn't a bar).
     nonisolated static func detect(_ asset: AVAsset, at times: [Double]) async -> Box? {
-        let generator = AVAssetImageGenerator(asset: asset)
+        // Used by this one task only, one frame at a time.
+        nonisolated(unsafe) let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 160, height: 160)
         generator.requestedTimeToleranceBefore = CMTime(seconds: 0.5, preferredTimescale: 600)
