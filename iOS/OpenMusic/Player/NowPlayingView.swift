@@ -20,6 +20,8 @@ struct NowPlayingView: View {
     @State private var canvasLookup: CanvasMark.State = .looking
     /// Which way the last skip went, so the next cover slides in from that side.
     @State private var skipForward = true
+    /// Canvas was just turned on from its mark: say so if this song has none.
+    @State private var announceMissing = false
 
     var body: some View {
         let player = model.player
@@ -100,12 +102,16 @@ struct NowPlayingView: View {
         .onChange(of: model.player.currentIndex) { old, new in
             skipForward = (new ?? 0) >= (old ?? 0)
         }
-        .task(id: player.current?.id) {
+        // Its own task, so turning Canvas on in the mark looks for this song's loop at once, and off takes it away.
+        .task(id: "\(player.current?.id ?? "")|\(model.canvasEnabled)") {
             canvasReady = false
             canvas = nil
             canvasLookup = .looking
             guard let track = player.current else { return }
-            async let loop: Void = loadCanvas(track)
+            await loadCanvas(track)
+        }
+        .task(id: player.current?.id) {
+            guard let track = player.current else { return }
             async let liked: Void = model.checkLiked(track)
             // Ready before Lyrics or Playing Next is tapped: the lyrics, and the small artwork the header flies to.
             async let lyrics: Void = model.prefetchLyrics(track)
@@ -118,7 +124,7 @@ struct NowPlayingView: View {
                 }
                 ArtworkPalette.remember(sampled, for: track.artwork)
             }
-            _ = await (liked, lyrics, header, loop)
+            _ = await (liked, lyrics, header)
         }
         .accessibilityAction(.escape) { dismiss() }
     }
@@ -142,6 +148,12 @@ struct NowPlayingView: View {
         let clip = await model.canvas(for: track)
         guard !Task.isCancelled, model.player.current?.id == track.id else { return }
         canvasLookup = clip == nil ? .none : .loading
+        if announceMissing {
+            announceMissing = false
+            if clip == nil, model.canvasEnabled {
+                model.show(AppModel.Toast(text: String(localized: "No Canvas for this song", bundle: .app), symbol: "video.slash"))
+            }
+        }
         guard let clip else { return }
         canvas = clip
     }
@@ -178,7 +190,9 @@ struct NowPlayingView: View {
             .accessibilityElement(children: .combine)
             Group {
                 if model.nowPlayingMode == .artwork {
-                    CanvasMark(state: !model.canvasEnabled ? .off : (canvasShowing ? .showing : canvasLookup))
+                    CanvasMark(state: !model.canvasEnabled ? .off : (canvasShowing ? .showing : canvasLookup)) {
+                        announceMissing = true
+                    }
                         .transition(.opacity)
                 } else {
                     Color.clear
@@ -237,27 +251,44 @@ private struct Backdrop: View {
 // MARK: Canvas
 
 /// A small mark at the top right of Now Playing: the Canvas is being looked for, is loading, showing, missing for
-/// this song, or turned off. Tapping it says so in words.
+/// this song, or turned off. A tap turns Canvas on or off (the setting in Settings › Now Playing); a long press says
+/// in words what the mark shows.
 struct CanvasMark: View {
     enum State: Equatable { case looking, loading, showing, none, off }
     let state: State
+    /// Called after a tap turned Canvas on, so Now Playing can say when this song has none.
+    var turnedOn: () -> Void = {}
     @Environment(AppModel.self) private var model
+    @SwiftUI.State private var toggles = 0
 
     var body: some View {
-        Button {
-            model.show(AppModel.Toast(text: text, symbol: symbol))
-        } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white.opacity(state == .showing ? 0.85 : 0.4))
-                .symbolEffect(.pulse, isActive: state == .looking || state == .loading)
-                .frame(width: 30, height: 30)
-                .background(.black.opacity(state == .showing ? 0.25 : 0), in: .circle)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .animation(.easeInOut(duration: 0.3), value: state)
-        .accessibilityLabel(text)
+        Image(systemName: symbol)
+            .font(.system(size: 13, weight: .semibold))
+            .contentTransition(.symbolEffect(.replace))
+            .foregroundStyle(.white.opacity(state == .showing ? 0.85 : 0.4))
+            .symbolEffect(.pulse, isActive: state == .looking || state == .loading)
+            .frame(width: 30, height: 30)
+            .background(.black.opacity(state == .showing ? 0.25 : 0), in: .circle)
+            .contentShape(.circle)
+            .onTapGesture { toggle() }
+            .onLongPressGesture { model.show(AppModel.Toast(text: text, symbol: symbol)) }
+            .animation(.easeInOut(duration: 0.3), value: state)
+            .sensoryFeedback(.selection, trigger: toggles)
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel("Canvas")
+            .accessibilityValue(text)
+            .accessibilityHint(model.canvasEnabled ? "Turns Canvas off." : "Turns Canvas on.")
+            .accessibilityAction { toggle() }
+    }
+
+    private func toggle() {
+        model.canvasEnabled.toggle()
+        toggles += 1
+        let on = model.canvasEnabled
+        model.show(AppModel.Toast(text: on ? String(localized: "Canvas On", bundle: .app) : String(localized: "Canvas Off", bundle: .app),
+                                  symbol: on ? "video.fill" : "video.slash"))
+        if on { turnedOn() }
     }
 
     private var symbol: String {

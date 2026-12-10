@@ -687,3 +687,7 @@
 "%@ wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices." = "%@ wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices.";
 "Song-Colored Progress Bar" = "Song-Colored Progress Bar";
 "The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white." = "The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white.";
+"Canvas On" = "Canvas On";
+"Canvas Off" = "Canvas Off";
+"Turns Canvas off." = "Turns Canvas off.";
+"Turns Canvas on." = "Turns Canvas on.";
