@@ -82,6 +82,8 @@ struct SCTrack: Decodable, Sendable {
     let artworkUrl: String?
     /// "ALLOW", "MONETIZE", "SNIP" (a 30-second preview without Go+), "BLOCK".
     let policy: String?
+    /// "AD_SUPPORTED" (label content, often only encrypted streams), "BLACKBOX", "NOT_APPLICABLE", …; for the log.
+    let monetizationModel: String?
     let streamable: Bool?
     let user: SCUser?
     let publisherMetadata: SCPublisher?

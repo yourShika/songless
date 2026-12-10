@@ -89,14 +89,28 @@ extension YouTubeMusicProvider {
     /// The YouTube Music copy of a song from another service, shown with the original's title and cover.
     /// Nil when nothing matches well enough (title and artist must agree).
     public func matchSong(_ track: Track) async -> Track? {
-        let query = ([track.artists.first?.name, track.title].compactMap { $0 }).joined(separator: " ")
+        let query: String
         var found: Track?
-        if let results = try? await client.search(query, scope: .songs) {
-            found = SongMatcher.best(results.tracks.filter(\.isPlayable), for: track, lengthSlack: 10)
-        }
-        if found == nil, let videos = try? await client.searchVideos(query) {
-            // Not on YouTube Music as a song (smaller artists often aren't): the uploaded video of it, same length.
-            found = SongMatcher.best(videos.filter(\.isPlayable), for: track, lengthSlack: 15, minimum: 5)
+        if track.provider == .soundcloud {
+            // An upload's title holds the artist, the version and junk ("Artist - Song (sped up) [Free DL]").
+            let upload = SongMatching.Upload(track)
+            query = upload.query
+            var best = (try? await client.search(query, scope: .songs)).flatMap { upload.best($0.tracks.filter(\.isPlayable)) }
+            if (best?.score ?? 0) < SongMatching.Upload.sureScore, let videos = try? await client.searchVideos(query),
+               let video = upload.best(videos.filter(\.isPlayable)), video.score > (best?.score ?? 0) + 4 {
+                // Fan edits ("sped up", "hardstyle") are often only uploaded videos.
+                best = video
+            }
+            found = best?.track
+        } else {
+            query = ([track.artists.first?.name, track.title].compactMap { $0 }).joined(separator: " ")
+            if let results = try? await client.search(query, scope: .songs) {
+                found = SongMatcher.best(results.tracks.filter(\.isPlayable), for: track, lengthSlack: 10)
+            }
+            if found == nil, let videos = try? await client.searchVideos(query) {
+                // Not on YouTube Music as a song (smaller artists often aren't): the uploaded video of it, same length.
+                found = SongMatcher.best(videos.filter(\.isPlayable), for: track, lengthSlack: 15, minimum: 5)
+            }
         }
         guard let hit = found else {
             diag("youtube", "no YouTube match for \(query)")

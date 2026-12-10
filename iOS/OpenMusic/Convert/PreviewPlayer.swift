@@ -9,7 +9,8 @@ import YouTubeMusicKit
 /// A player of its own (an `AVPlayer` beside the engines), fed by the same stream resolvers the app plays with, so a
 /// preview never touches the queue, the lock screen or a crossfade. While it plays the main player is paused; once
 /// previews stop (a short pause after the last one, or leaving the sheet) it resumes, if it was playing before.
-/// Spotify's audio only plays in the Spotify app, so a Spotify song previews from its YouTube Music match.
+/// Spotify's audio only plays in the Spotify app, so a Spotify song previews from its YouTube Music match; so does a
+/// SoundCloud song SoundCloud can't play here (DRM-protected, blocked, a Go+ preview).
 @MainActor
 @Observable
 final class PreviewPlayer {
@@ -22,6 +23,8 @@ final class PreviewPlayer {
     private(set) var startedAt: Date?
     /// Songs whose preview couldn't be found or played.
     private(set) var failed: Set<String> = []
+    /// Songs that previewed from their YouTube Music match.
+    private(set) var fromYouTube: Set<String> = []
 
     @ObservationIgnored private let model: AppModel
     @ObservationIgnored private let player = AVPlayer()
@@ -149,16 +152,29 @@ final class PreviewPlayer {
             return (stream, stream.duration ?? track.duration ?? 60)
         case .soundcloud:
             guard let soundcloud = model.provider(.soundcloud) as? SoundCloudProvider else { throw ProviderError.notFound }
-            let stream = try await soundcloud.streamResolver.resolveStream(for: track)
-            return (stream, stream.duration ?? track.duration ?? 60)
+            if SoundCloudUnavailable.known(for: track) == nil {
+                do {
+                    let stream = try await soundcloud.streamResolver.resolveStream(for: track)
+                    return (stream, stream.duration ?? track.duration ?? 60)
+                } catch where !AppModel.soundCloudNeedsStandIn(track, error) {
+                    throw error
+                } catch {}
+            }
+            return try await youtubeCopy(of: track)
         case .spotify:
             // Spotify plays only in the Spotify app: the same song from YouTube Music stands in.
-            guard let youtube = model.provider(.youtubeMusic) as? YouTubeMusicProvider,
-                  let stand = await youtube.matchSong(track) else {
-                throw ProviderError.unplayable(String(localized: "No YouTube Music copy of this song was found.", bundle: .app))
-            }
-            let stream = try await youtube.streamResolver.resolveStream(for: stand)
-            return (stream, stream.duration ?? stand.duration ?? 60)
+            return try await youtubeCopy(of: track)
         }
+    }
+
+    /// The song's YouTube Music match, for a song its own service can't preview.
+    private func youtubeCopy(of track: Track) async throws -> (PlayableStream, TimeInterval) {
+        guard let youtube = model.provider(.youtubeMusic) as? YouTubeMusicProvider,
+              let stand = await youtube.matchSong(track) else {
+            throw ProviderError.unplayable(String(localized: "No YouTube Music copy of this song was found.", bundle: .app))
+        }
+        let stream = try await youtube.streamResolver.resolveStream(for: stand)
+        fromYouTube.insert(track.id)
+        return (stream, stream.duration ?? stand.duration ?? 60)
     }
 }
