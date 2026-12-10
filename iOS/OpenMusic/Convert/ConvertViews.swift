@@ -62,11 +62,7 @@ struct ConvertSheet: View {
         case .review, .creating:
             ConvertReview(session: session, preview: preview, path: $path)
         case .failed(let message):
-            ContentUnavailableView {
-                Label("Can't Convert", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(message)
-            }
+            TileUnavailableView(title: "Can't Convert", symbol: "exclamationmark.triangle.fill", color: .orange, message: Text(message))
         }
     }
 }

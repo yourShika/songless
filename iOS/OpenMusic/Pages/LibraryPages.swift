@@ -76,16 +76,13 @@ private struct SignedOutLibrary: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
-                ContentUnavailableView {
-                    Label("Your Library", systemImage: "music.note.house")
-                } description: {
-                    Text("Sign in to YouTube Music to see your liked songs, playlists, albums and artists here.")
-                } actions: {
+                TileUnavailableView(title: "Your Library", symbol: "music.note.house.fill", color: .songless,
+                                    message: Text("Sign in to YouTube Music to see your liked songs, playlists, albums and artists here.")) {
                     Button("Sign In to YouTube Music") { model.signInProvider = .youtubeMusic }
                         .buttonStyle(.glassProminent)
-                        .controlSize(.large)
+                        .tint(Color.songless)
                 }
-                .padding(.top, 40)
+                .padding(.top, 24)
                 if !model.downloads.songs.isEmpty {
                     NavigationLink(value: Route.downloads) { DownloadsRow.label(model) }
                         .buttonStyle(.plain)

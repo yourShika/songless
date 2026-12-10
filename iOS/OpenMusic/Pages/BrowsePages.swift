@@ -210,8 +210,8 @@ struct HomeTab: View {
         NavigationStack(path: model.path(.home)) {
             Loader(key: "home", placeholder: { AnyView(HomeSkeleton()) }) { try await loadShelves(model, .home) } content: { shelves in
                 if shelves.isEmpty {
-                    ContentUnavailableView("Nothing Here Yet", systemImage: "music.note.house",
-                                           description: Text("Play some music and Home fills up with picks for you."))
+                    TileUnavailableView(title: "Nothing Here Yet", symbol: "music.note.house",
+                                        message: Text("Play some music and Home fills up with picks for you."))
                         .onAppear { model.homeShown = true }
                 } else {
                     ShelfStack(shelves: shelves).onAppear { model.homeShown = true }
