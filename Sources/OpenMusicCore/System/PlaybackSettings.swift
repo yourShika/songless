@@ -52,8 +52,13 @@ public final class PlaybackSettings {
         didSet { defaults.set(fadeOnPause, forKey: Key.fadeOnPause); changed() }
     }
 
+    /// Skip silence at the start and a long quiet end of songs.
+    public var skipSilence: Bool {
+        didSet { defaults.set(skipSilence, forKey: Key.skipSilence); changed() }
+    }
+
     public var crossfadeStyle: CrossfadeStyle {
-        CrossfadeStyle(curve: crossfadeCurve, gaplessAlbums: gaplessAlbums, fadeOnPause: fadeOnPause)
+        CrossfadeStyle(curve: crossfadeCurve, gaplessAlbums: gaplessAlbums, fadeOnPause: fadeOnPause, skipSilence: skipSilence)
     }
 
     /// Player volume, 0...1.
@@ -84,6 +89,7 @@ public final class PlaybackSettings {
         static let curve = "playback.crossfadeCurve"
         static let gaplessAlbums = "playback.gaplessAlbums"
         static let fadeOnPause = "playback.fadeOnPause"
+        static let skipSilence = "playback.skipSilence"
     }
 
     public init(defaults: UserDefaults = .standard) {
@@ -97,6 +103,7 @@ public final class PlaybackSettings {
         crossfadeCurve = defaults.string(forKey: Key.curve).flatMap(CrossfadeCurve.init(rawValue:)) ?? .smooth
         gaplessAlbums = defaults.object(forKey: Key.gaplessAlbums) as? Bool ?? true
         fadeOnPause = defaults.object(forKey: Key.fadeOnPause) as? Bool ?? false
+        skipSilence = defaults.object(forKey: Key.skipSilence) as? Bool ?? false
     }
 
     private func changed() { onChange?() }

@@ -140,6 +140,11 @@ struct CrossfadeSettingsPage: View {
             } footer: {
                 Text("Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play & Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.")
             }
+            Section {
+                Toggle("Skip Silence", isOn: $settings.skipSilence)
+            } footer: {
+                Text("Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts. Works for YouTube Music, SoundCloud and downloaded songs; songs playing in Spotify aren't affected.")
+            }
         }
         .navigationTitle("Crossfade")
     }

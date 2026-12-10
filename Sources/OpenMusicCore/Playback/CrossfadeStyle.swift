@@ -53,10 +53,14 @@ public struct CrossfadeStyle: Sendable, Equatable {
     public var gaplessAlbums = true
     /// Play and pause fade in and out over a moment instead of cutting.
     public var fadeOnPause = false
+    /// A song starts where its sound starts, and the next song (or the crossfade) starts where a long quiet ending
+    /// begins (`SilenceAnalyzer`).
+    public var skipSilence = false
 
-    public init(curve: CrossfadeCurve = .smooth, gaplessAlbums: Bool = true, fadeOnPause: Bool = false) {
+    public init(curve: CrossfadeCurve = .smooth, gaplessAlbums: Bool = true, fadeOnPause: Bool = false, skipSilence: Bool = false) {
         self.curve = curve
         self.gaplessAlbums = gaplessAlbums
         self.fadeOnPause = fadeOnPause
+        self.skipSilence = skipSilence
     }
 }

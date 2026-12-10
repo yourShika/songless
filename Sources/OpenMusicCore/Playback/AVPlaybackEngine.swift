@@ -18,6 +18,9 @@ private final class Slot {
     var itemObservers: [NSObjectProtocol] = []
     var statusObservation: NSKeyValueObservation?
     var timeControlObservation: NSKeyValueObservation?
+    /// Silence at the item's start and end, once measured (Skip Silence).
+    var silence: SilenceInfo?
+    var silenceTask: Task<Void, Never>?
 
     var item: AVPlayerItem? { player.currentItem }
     var isUsable: Bool { track != nil && item != nil && item?.status != .failed }
@@ -44,6 +47,9 @@ private final class Slot {
         fade = 1
         recoveries = 0
         lastGoodTime = 0
+        silenceTask?.cancel()
+        silenceTask = nil
+        silence = nil
     }
 }
 
@@ -235,10 +241,13 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
             install(stream, for: track, into: active)
         }
         active.recoveries = 0
-        active.lastGoodTime = startAt
+        // Skip Silence: a song played from its start begins where its sound does.
+        var start = startAt
+        if startAt == 0, Self.style.skipSilence, let skip = active.silence?.introSkip { start = skip }
+        active.lastGoodTime = start
 
-        if startAt > 0 {
-            await active.player.seek(to: Self.cmTime(startAt), toleranceBefore: .zero, toleranceAfter: .zero)
+        if start > 0 {
+            await active.player.seek(to: Self.cmTime(start), toleranceBefore: .zero, toleranceAfter: .zero)
             try ensureCurrent()
         }
         isLoading = false
@@ -383,6 +392,12 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     // MARK: Items
 
     private func resolve(_ track: Track, forceRefresh: Bool = false) async throws -> PlayableStream {
+        // A downloaded song plays from the phone, online or not. A recovery (forceRefresh) goes to the service:
+        // the file itself failed.
+        if !forceRefresh, let local = DownloadStore.shared.playableStream(for: track) {
+            if let seconds = local.duration { onDurationResolved?(track.id, seconds) }
+            return local
+        }
         resolveCount += 1
         let stream = try await resolver.resolveStream(for: track, forceRefresh: forceRefresh)
         // The current song's length shows before the item reports one; the next song's fills its queue row.
@@ -424,6 +439,53 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         #endif
         slot.player.replaceCurrentItem(with: item)
         applyVolumes()
+        applySilence(to: slot)
+    }
+
+    // MARK: Skip Silence
+
+    /// Looks up (or starts measuring) the silence of the slot's song. Known at once for a downloaded song or one
+    /// measured before; otherwise measured from the stream's first and last seconds while it plays.
+    private func applySilence(to slot: Slot) {
+        slot.silenceTask?.cancel()
+        slot.silenceTask = nil
+        slot.silence = nil
+        guard Self.style.skipSilence, let track = slot.track, let stream = slot.stream, let item = slot.item else { return }
+        let key = SilenceAnalyzer.key(for: track, stream: stream)
+        if let known = SilenceAnalyzer.shared.cached(key) {
+            setSilence(known, slot: slot, item: item, late: false)
+            return
+        }
+        guard stream.url.isFileURL || stream.silenceSource != nil else { return }
+        slot.silenceTask = Task { [weak self, weak slot] in
+            let info = await SilenceAnalyzer.shared.info(for: track, stream: stream)
+            guard !Task.isCancelled, let self, let slot, let info, slot.item === item else { return }
+            self.setSilence(info, slot: slot, item: item, late: true)
+        }
+    }
+
+    private func setSilence(_ info: SilenceInfo, slot: Slot, item: AVPlayerItem, late: Bool) {
+        slot.silence = info
+        // The item ends where the quiet ending starts: AVPlayer then reports its end there, and the next song
+        // (handoff or crossfade, see `effectiveEnd`) starts at once.
+        if let end = info.endTime(duration: slot.stream?.duration ?? slot.track?.duration ?? duration(of: slot)) {
+            item.forwardPlaybackEndTime = Self.cmTime(end)
+        }
+        // Measured after the song started: jump over the silence it is still in.
+        if late, let skip = info.introSkip {
+            let t = slot.player.currentTime().seconds
+            let busy = slot === active && (isLoading || isRecovering)
+            if t.isFinite, t < skip - 0.3, !busy {
+                slot.player.seek(to: Self.cmTime(skip), toleranceBefore: .zero, toleranceAfter: .zero)
+            }
+        }
+    }
+
+    /// Where the slot's song ends: its length, or earlier where a long quiet ending starts (Skip Silence).
+    private func effectiveEnd(of slot: Slot) -> TimeInterval? {
+        guard let d = duration(of: slot) else { return nil }
+        if Self.style.skipSilence, let end = slot.silence?.endTime(duration: d) { return min(d, end) }
+        return d
     }
 
     private func observe(_ item: AVPlayerItem, in slot: Slot) {
@@ -515,7 +577,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     }
 
     private func isNearEnd(_ slot: Slot) -> Bool {
-        guard let d = duration(of: slot) else { return false }
+        guard let d = effectiveEnd(of: slot) else { return false }
         let t = slot.player.currentTime().seconds
         return t.isFinite && t >= d - 1
     }
@@ -549,18 +611,22 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     private func maybePreloadStandby() {
         guard let next = nextTrack, let standby, standby.track == nil,
               let prepared = preparedStream, prepared.trackID == next.id, !Self.isExpired(prepared.stream),
-              let d = duration else { return }
+              let d = effectiveEnd(of: active) else { return }
         let remaining = d - currentTime
         guard remaining <= max(preloadLead, crossfadeSeconds + 10) else { return }
         preparedStream = nil
         install(prepared.stream, for: next, into: standby)
+        // Skip Silence: the next song waits at its first sound. (Measured later, `setSilence` moves it there.)
+        if Self.style.skipSilence, let skip = standby.silence?.introSkip {
+            standby.player.seek(to: Self.cmTime(skip), toleranceBefore: .zero, toleranceAfter: .zero)
+        }
     }
 
     private func maybeStartCrossfade() {
         guard crossfadeSeconds > 0, fading == nil, wantsToPlay, !isLoading, !isRecovering,
               let standby, let next = nextTrack, standby.track?.id == next.id,
               standby.item?.status == .readyToPlay,
-              let d = duration, d > crossfadeSeconds * 2 else { return }
+              let d = effectiveEnd(of: active), d > crossfadeSeconds * 2 else { return }
         // Same album: let it run on gapless, as the record was made.
         if Self.style.gaplessAlbums, let album = active.track?.album?.id, album == next.album?.id { return }
         let remaining = d - currentTime

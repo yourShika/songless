@@ -49,9 +49,12 @@ public struct PlayableStream: Sendable, Hashable {
     /// The stream's length in seconds if the service reports it (YouTube `videoDetails.lengthSeconds`).
     /// It can differ from the catalog's when the service plays another cut of the song.
     public var duration: TimeInterval?
+    /// Where the start and end of the audio can be fetched on their own, for Skip Silence (`SilenceAnalyzer`).
+    public var silenceSource: SilenceSource?
 
-    public init(url: URL, httpHeaders: [String: String] = [:], expiresAt: Date? = nil, loudnessDB: Double? = nil, mimeType: String? = nil, bitrate: Int? = nil, duration: TimeInterval? = nil) {
+    public init(url: URL, httpHeaders: [String: String] = [:], expiresAt: Date? = nil, loudnessDB: Double? = nil, mimeType: String? = nil, bitrate: Int? = nil, duration: TimeInterval? = nil, silenceSource: SilenceSource? = nil) {
         self.duration = duration
+        self.silenceSource = silenceSource
         self.url = url
         self.httpHeaders = httpHeaders
         self.expiresAt = expiresAt
@@ -74,4 +77,52 @@ public extension StreamResolver {
     func resolveStream(for track: Track, forceRefresh: Bool) async throws -> PlayableStream {
         try await resolveStream(for: track)
     }
+}
+
+/// How to save a song's audio for offline listening: the requests whose bodies, joined in order, make one file
+/// AVPlayer plays (a YouTube itag 140 file in 4 MB ranges, a SoundCloud HLS header and its segments).
+public struct DownloadPlan: Sendable, Hashable {
+    public struct Part: Sendable, Hashable, Codable {
+        public var url: URL
+        /// Request headers, a `Range` among them for a piece of one file.
+        public var headers: [String: String]
+        public init(url: URL, headers: [String: String] = [:]) {
+            self.url = url
+            self.headers = headers
+        }
+    }
+
+    public var parts: [Part]
+    /// "m4a" or "mp3".
+    public var fileExtension: String
+    /// The parts are fragmented MP4 segments: their `styp`/`sidx` boxes are left out when they are joined.
+    public var segmented: Bool
+    public var loudnessDB: Double?
+    public var duration: TimeInterval?
+    /// Where the audio came from, for the log ("itag 140", "aac_160k").
+    public var label: String
+
+    public init(parts: [Part], fileExtension: String, segmented: Bool = false, loudnessDB: Double? = nil, duration: TimeInterval? = nil, label: String = "") {
+        self.parts = parts
+        self.fileExtension = fileExtension
+        self.segmented = segmented
+        self.loudnessDB = loudnessDB
+        self.duration = duration
+        self.label = label
+    }
+
+    /// Splits one file of `length` bytes into ranged parts of `chunk` bytes (googlevideo serves whole files slowly,
+    /// ranges at full speed).
+    public static func ranges(of url: URL, length: Int, chunk: Int = 4 << 20, headers: [String: String]) -> [Part] {
+        stride(from: 0, to: length, by: chunk).map { start in
+            var h = headers
+            h["Range"] = "bytes=\(start)-\(min(length, start + chunk) - 1)"
+            return Part(url: url, headers: h)
+        }
+    }
+}
+
+/// Providers whose audio can be saved for offline listening.
+public protocol DownloadPlanning: Sendable {
+    func downloadPlan(for track: Track) async throws -> DownloadPlan
 }

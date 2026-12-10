@@ -698,3 +698,5 @@
 "Link Copied" = "Skopiowano link";
 "No lyrics for this song" = "Brak tekstu dla tego utworu";
 "Not available" = "Niedostępne";
+"Skip Silence" = "Pomijaj ciszę";
+"Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts. Works for YouTube Music, SoundCloud and downloaded songs; songs playing in Spotify aren't affected." = "Utwory zaczynają się tam, gdzie zaczyna się dźwięk, a następny utwór (lub przenikanie) startuje tam, gdzie zaczyna się długie, ciche zakończenie. Działa dla YouTube Music, SoundCloud i pobranych utworów; nie dotyczy utworów odtwarzanych w Spotify.";

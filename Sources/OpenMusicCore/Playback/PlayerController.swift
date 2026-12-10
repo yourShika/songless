@@ -36,6 +36,15 @@ public final class PlayerController {
     @ObservationIgnored public var substitute: (@MainActor (Track, any Error) async -> Track?)?
     /// Told about every track that failed for good, just before it's skipped (the app shows why).
     @ObservationIgnored public var onLoadFailure: (@MainActor (Track, String) -> Void)?
+    /// Asked before a track loads. `.play` with another track plays that one in its place (a downloaded copy of a
+    /// Spotify song while offline); `.unavailable` skips it at once without asking the service (offline, not
+    /// downloaded). Nil, or `.play` with the same track: loads as usual.
+    @ObservationIgnored public var beforeLoad: (@MainActor (Track) -> LoadDecision)?
+
+    public enum LoadDecision: Sendable {
+        case play(Track)
+        case unavailable(String)
+    }
 
     public var repeatMode: RepeatMode = .off {
         didSet { if repeatMode != oldValue { queueDidChange() } }
@@ -696,7 +705,19 @@ public final class PlayerController {
 
     private func startEntry(at index: Int, startAt: TimeInterval = 0, autoplay: Bool = true) {
         guard queue.indices.contains(index) else { return }
-        let track = queue[index].track
+        var track = queue[index].track
+        var unavailable: String?
+        switch beforeLoad?(track) {
+        case .play(let other)? where other != track:
+            diag("player", "playing \(other.provider.displayName) copy of \(track.title)")
+            queue[index].track = other
+            track = other
+            notify(.queue)
+        case .unavailable(let message)?:
+            unavailable = message
+        default:
+            break
+        }
         diag("player", "load \(track.provider.displayName): \(track.title) – \(track.artistLine)")
         currentIndex = index
         currentTime = startAt
@@ -711,6 +732,12 @@ public final class PlayerController {
         let token = loadToken
         loadTask?.cancel()
 
+        if let unavailable {
+            notify(.track)
+            // Fails at once, so the player may look through the whole queue for one that plays.
+            handleLoadFailure(unavailable, token: token, quick: true)
+            return
+        }
         guard let provider = providers[track.provider] else {
             notify(.track)
             handleLoadFailure(String(localized: "\(track.provider.displayName) isn't available.", bundle: .app), token: token)
@@ -748,13 +775,13 @@ public final class PlayerController {
 
     /// Skips forward after a failed track, giving up after a few in a row (or once every entry failed),
     /// so a dead network or a queue of unplayable tracks can't loop forever.
-    private func handleLoadFailure(_ message: String, token: Int) {
+    private func handleLoadFailure(_ message: String, token: Int, quick: Bool = false) {
         guard token == loadToken else { return }
         lastError = message
         diag("player", "skipped \(currentEntry?.track.title ?? "?"): \(message)")
         if let track = currentEntry?.track { onLoadFailure?(track, message) }
         consecutiveFailures += 1
-        let limit = min(Self.maxConsecutiveFailures, queue.count)
+        let limit = quick ? queue.count : min(Self.maxConsecutiveFailures, queue.count)
         if consecutiveFailures < limit, let next = nextIndex(wrapping: repeatMode == .all) {
             startEntry(at: next, autoplay: loadAutoplays)
             return

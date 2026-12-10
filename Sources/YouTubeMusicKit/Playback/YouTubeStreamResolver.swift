@@ -82,7 +82,7 @@ struct PlayerInfo: Sendable {
 ///   3. IOS: HLS manifest only (its direct formats need a PO token).
 /// From each response we prefer the HLS audio-only rendition (itag 234, AAC ~128 kbps, the same audio as
 /// itag 140) so AVPlayer skips video and gets exact durations; the direct URL is the fallback.
-public actor YouTubeStreamResolver: StreamResolver {
+public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
     public struct Resolution: Sendable {
         public var stream: PlayableStream
         public var client: String
@@ -117,6 +117,10 @@ public actor YouTubeStreamResolver: StreamResolver {
 
     public func resolveStream(for track: Track, forceRefresh: Bool) async throws -> PlayableStream {
         try await resolve(videoId: track.providerID, forceRefresh: forceRefresh).stream
+    }
+
+    public func downloadPlan(for track: Track) async throws -> DownloadPlan {
+        try await downloadPlan(videoId: track.providerID)
     }
 
     /// Resolve (or reuse a cached, unexpired resolution) and report which client produced it.
@@ -194,6 +198,11 @@ public actor YouTubeStreamResolver: StreamResolver {
         let expires = Date().addingTimeInterval(info.expiresIn ?? 6 * 3600)
         let headers = ["User-Agent": profile.userAgent]
         let mode = LaunchEnvironment.current["OPENMUSIC_YTM_STREAM"] // "hls" | "direct" (testing)
+        // The same audio as a file with a segment index: Skip Silence fetches its first and last seconds from it.
+        let silence: SilenceSource? = info.bestDirectAudio.flatMap { f in
+            guard let url = f.url, let initRange = f.initRange, let indexRange = f.indexRange else { return nil }
+            return .indexed(url: url, headers: headers, initRange: initRange, indexRange: indexRange)
+        }
 
         // 1. HLS audio-only rendition. Preferred: AVPlayer gets exact durations and precise seeking from it.
         //    (YouTube's fragmented itag-140 MP4s carry the full duration in both `mvhd` and the fragments,
@@ -202,7 +211,7 @@ public actor YouTubeStreamResolver: StreamResolver {
             let stream = PlayableStream(url: audio.url, httpHeaders: headers, expiresAt: expires,
                                         loudnessDB: audio.loudnessDb ?? info.bestDirectAudio?.loudnessDb ?? info.loudnessDb,
                                         mimeType: "application/vnd.apple.mpegurl", bitrate: audio.bitrate,
-                                        duration: info.lengthSeconds)
+                                        duration: info.lengthSeconds, silenceSource: silence)
             return Resolution(stream: stream, client: name + " HLS", itag: audio.itag)
         }
         // 2. Direct progressive URL (not from IOS: its direct formats need a PO token).
@@ -210,10 +219,42 @@ public actor YouTubeStreamResolver: StreamResolver {
             let stream = PlayableStream(url: url, httpHeaders: headers, expiresAt: expires,
                                         loudnessDB: format.loudnessDb ?? info.loudnessDb,
                                         mimeType: format.mimeType, bitrate: format.bitrate,
-                                        duration: info.lengthSeconds)
+                                        duration: info.lengthSeconds, silenceSource: silence)
             return Resolution(stream: stream, client: name, itag: format.itag)
         }
         return nil
+    }
+
+    // MARK: Downloads
+
+    /// The song's AAC file (itag 140, m4a) for offline listening, from a client that hands out direct URLs, in 4 MB
+    /// ranges: googlevideo sends a whole file at about playback speed, ranges at full speed.
+    public func downloadPlan(videoId: String) async throws -> DownloadPlan {
+        var failures: [String] = []
+        for (name, profile) in Self.order where name != "IOS" {
+            do {
+                let info = try await client.player(videoId: videoId, profile: profile)
+                guard info.status == "OK" else {
+                    failures.append("\(name): \(info.reason ?? info.status)")
+                    continue
+                }
+                let headers = ["User-Agent": profile.userAgent]
+                guard let format = info.bestDirectAudio, let url = format.url, let length = format.contentLength, length > 0 else {
+                    failures.append("\(name): no downloadable audio")
+                    continue
+                }
+                guard await probe(url, headers: headers) else {
+                    failures.append("\(name): refused")
+                    continue
+                }
+                return DownloadPlan(parts: DownloadPlan.ranges(of: url, length: length, headers: headers), fileExtension: "m4a",
+                                    loudnessDB: format.loudnessDb ?? info.loudnessDb, duration: info.lengthSeconds,
+                                    label: "\(name) itag \(format.itag), \(length / 1024) KB")
+            } catch {
+                failures.append("\(name): \(error.localizedDescription)")
+            }
+        }
+        throw ProviderError.unplayable(failures.joined(separator: "; "))
     }
 
     /// A 2-byte range request: googlevideo answers 403 when a URL needs a PO token or is bound elsewhere.
