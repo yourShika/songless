@@ -50,6 +50,9 @@ public sealed class AppSettings
         [JsonPropertyName("hubPort")] public int HubPort { get; set; } = 7843;
         /// <summary>The user's own Spotify app (developer dashboard), for PKCE sign-in.</summary>
         [JsonPropertyName("spotifyClientId")] public string? SpotifyClientId { get; set; }
+        /// <summary>How Spotify songs play: "connect" (Spotify Connect, Premium) or "youtube" (always their YouTube Music
+        /// match).</summary>
+        [JsonPropertyName("spotifyPlayback")] public string SpotifyPlayback { get; set; } = "connect";
         [JsonPropertyName("outputDevice")] public string? OutputDevice { get; set; }
     }
 

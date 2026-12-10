@@ -81,13 +81,15 @@ public sealed partial class NowPlayingBar : UserControl
     {
         ServiceMark.Content = ViewModel.Service is { } service ? BrandMarks.For(service, 12) : null;
         ServiceMark.Visibility = ViewModel.Service is null ? Visibility.Collapsed : Visibility.Visible;
+        ToolTipService.SetToolTip(ServiceMark, string.IsNullOrEmpty(ViewModel.ServiceName) ? null : ViewModel.ServiceName);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ServiceMark, ViewModel.ServiceName);
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(PlayerViewModel.Position) or nameof(PlayerViewModel.DurationSeconds) && !_scrubbing)
             SetScrubber(ViewModel.Position);
-        if (e.PropertyName == nameof(PlayerViewModel.Service)) UpdateServiceMark();
+        if (e.PropertyName is nameof(PlayerViewModel.Service) or nameof(PlayerViewModel.ServiceName)) UpdateServiceMark();
     }
 
     private void SetScrubber(double value)

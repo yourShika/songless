@@ -14,6 +14,8 @@
     <Using Include="Xunit" />
     <ProjectReference Include="..\..\src\OpenMusic.Core\OpenMusic.Core.csproj" />
     <ProjectReference Include="..\..\src\OpenMusic.Providers.SoundCloud\OpenMusic.Providers.SoundCloud.csproj" />
+    <ProjectReference Include="..\..\src\OpenMusic.Providers.Spotify\OpenMusic.Providers.Spotify.csproj" />
+    <ProjectReference Include="..\..\src\OpenMusic.Providers.YouTube\OpenMusic.Providers.YouTube.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Fixtures\**\*.json;Fixtures\**\*.lrc" CopyToOutputDirectory="PreserveNewest" />

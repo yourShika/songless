@@ -52,7 +52,7 @@ public sealed partial class NowPlayingView : UserControl
                 if (_cover is not null && Player.Artwork != _coverArt) SetCoverImage(_cover, Player.Artwork);
                 _coverArt = Player.Artwork;
                 break;
-            case nameof(PlayerViewModel.Service):
+            case nameof(PlayerViewModel.Service) or nameof(PlayerViewModel.ServiceName):
                 UpdateServiceMark();
                 break;
             case nameof(PlayerViewModel.IsPlaying):
@@ -76,8 +76,12 @@ public sealed partial class NowPlayingView : UserControl
         Canvas.SetVisible(false);
     }
 
-    private void UpdateServiceMark() =>
+    private void UpdateServiceMark()
+    {
         ServiceMark.Content = Player.Service is { } service ? BrandMarks.For(service, 12) : null;
+        ToolTipService.SetToolTip(ServiceMark, string.IsNullOrEmpty(Player.ServiceName) ? null : Player.ServiceName);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ServiceMark, Player.ServiceName);
+    }
 
     // MARK: Cover
 

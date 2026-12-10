@@ -144,7 +144,7 @@ public static class SelfTest
             case "seek": services.Player.Seek(double.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)); break;
             case "state":
                 var sync = services.Sync;
-                Log.Info($"selftest: state {services.Player.State} \"{services.Player.Current?.Title}\" at {services.Player.CurrentTime:F1}s, queue {services.Player.Queue.Count} (up next {services.Player.UpNext.Count}), " +
+                Log.Info($"selftest: state {services.Player.State} \"{services.Player.Current?.Title}\" ({services.Player.Current?.Provider}, \"{services.PlayerViewModel.ServiceName}\") at {services.Player.CurrentTime:F1}s, queue {services.Player.Queue.Count} (up next {services.Player.UpNext.Count}), " +
                          $"youtube {services.Provider.AuthStatus.State} {services.Provider.AuthStatus.Account?.Name}, openmusic {(sync?.Account.IsSignedIn == true ? "signed in" : "signed out")}, " +
                          $"registered {sync?.Service.IsRegistered}, key {(sync is null ? "-" : SyncHub.Describe(sync.Service.KeyStatus))}, devices {sync?.Service.Devices.Count}, " +
                          $"continue {sync?.ContinueSuggestion?.Device.Name ?? "-"}, playback rows {(sync is null ? "-" : string.Join("; ", sync.Service.Playback.Values.Select(r => $"{sync.DeviceName(r.DeviceId)}: {r.Track?.Title ?? "(sealed)"} playing={r.Anchor.IsPlaying}")))}, lyrics {services.PlayerViewModel.LyricLines.Count} line(s) at {services.PlayerViewModel.CurrentLyricIndex}");

@@ -68,6 +68,10 @@
     <value>Moje playlisty</value>
     <comment>My Playlists</comment>
   </data>
+  <data name="T_073EAFFE" xml:space="preserve">
+    <value>Możesz zamknąć tę kartę i wrócić do {0}.</value>
+    <comment>You can close this tab and go back to {0}.</comment>
+  </data>
   <data name="T_073EC832" xml:space="preserve">
     <value>Użyj innego adresu e-mail</value>
     <comment>Use a Different Email</comment>
@@ -159,6 +163,10 @@
   <data name="T_0CCCAEC4" xml:space="preserve">
     <value>Przejmowanie danych logowania…</value>
     <comment>Taking your sign-ins…</comment>
+  </data>
+  <data name="T_0DAFEF24" xml:space="preserve">
+    <value>Zaloguj się do SoundCloud</value>
+    <comment>Sign in to SoundCloud</comment>
   </data>
   <data name="T_0DC6B4AA" xml:space="preserve">
     <value>Wył.</value>
@@ -380,6 +388,10 @@
     <value>Wybrano własny Client ID. Wklej go w Ustawienia › Spotify › Zaawansowane lub wyłącz tę opcję.</value>
     <comment>You chose to use your own Client ID. Paste it in Settings › Spotify › Advanced, or turn that option off.</comment>
   </data>
+  <data name="T_1B8A71B8" xml:space="preserve">
+    <value>Wylogować z SoundCloud?</value>
+    <comment>Sign out of SoundCloud?</comment>
+  </data>
   <data name="T_1B8A97A1" xml:space="preserve">
     <value>Playlista Songless</value>
     <comment>Songless Playlist</comment>
@@ -435,6 +447,10 @@
   <data name="T_207A7281" xml:space="preserve">
     <value>Nie zalogowano</value>
     <comment>Not signed in</comment>
+  </data>
+  <data name="T_20D9478C" xml:space="preserve">
+    <value>Wylogować ze Spotify?</value>
+    <comment>Sign out of Spotify?</comment>
   </data>
   <data name="T_20DB71EE" xml:space="preserve">
     <value>Kody nie są zgodne</value>
@@ -764,6 +780,14 @@
     <value>„System” używa języka Windows.</value>
     <comment>System follows the language of Windows.</comment>
   </data>
+  <data name="T_38689CD0" xml:space="preserve">
+    <value>Spotify nie jest częścią tej wersji.</value>
+    <comment>Spotify isn't part of this build.</comment>
+  </data>
+  <data name="T_386BDB80" xml:space="preserve">
+    <value>Najpierw wklej Client ID swojej aplikacji Spotify.</value>
+    <comment>Paste your Spotify app's Client ID first.</comment>
+  </data>
   <data name="T_38750782" xml:space="preserve">
     <value>Certyfikat {0}. Porównaj go z tym, który pokazuje hub, a potem sparuj.</value>
     <comment>Certificate {0}. Compare it with the one your hub shows, then pair.</comment>
@@ -791,6 +815,10 @@
   <data name="T_39F75C76" xml:space="preserve">
     <value>Kontynuuj z {0}</value>
     <comment>Continue from {0}</comment>
+  </data>
+  <data name="T_3A767F8D" xml:space="preserve">
+    <value>Odtwarzaj utwory Spotify przez</value>
+    <comment>Play Spotify Songs With</comment>
   </data>
   <data name="T_3C16FD7A" xml:space="preserve">
     <value>Krok {0}, {1}. {2}</value>
@@ -1296,6 +1324,10 @@
     <value>Najlepszy wynik</value>
     <comment>Top Result</comment>
   </data>
+  <data name="T_66E5FEAF" xml:space="preserve">
+    <value>Spotify Connect odtwarza je w aplikacji Spotify na tym PC (Premium, otwarty Spotify). YouTube Music odtwarza zamiast tego odpowiednik utworu, bez Spotify.</value>
+    <comment>Spotify Connect plays them in the Spotify app on this PC (Premium, Spotify open). YouTube Music plays each song's match there instead, without Spotify.</comment>
+  </data>
   <data name="T_67044FEA" xml:space="preserve">
     <value>Oba utwory przenikają się przy równej głośności.</value>
     <comment>Both songs blend at an even loudness.</comment>
@@ -1424,6 +1456,10 @@
     <value>Dodano {0} utworów do „{1}”</value>
     <comment>Added {0} songs to {1}</comment>
   </data>
+  <data name="T_6E67BB4C" xml:space="preserve">
+    <value>2. Dodaj do niej dokładnie ten Redirect URI:</value>
+    <comment>2. Add this Redirect URI to it, exactly:</comment>
+  </data>
   <data name="T_6EA41304" xml:space="preserve">
     <value>Pokaż okładkę</value>
     <comment>Show Artwork</comment>
@@ -1463,6 +1499,10 @@
   <data name="T_73301BA2" xml:space="preserve">
     <value>Ten komputer przestanie pokazywać i sterować innymi urządzeniami. Aby znów użyć huba, sparuj z nowym kodem.</value>
     <comment>This PC stops showing and controlling your other devices. To use the hub again, pair with a new code.</comment>
+  </data>
+  <data name="T_73FD9386" xml:space="preserve">
+    <value>Nie udało się otworzyć strony logowania.</value>
+    <comment>Couldn't open the sign-in page.</comment>
   </data>
   <data name="T_74367A61" xml:space="preserve">
     <value>Wylogowano</value>
@@ -1512,6 +1552,10 @@
     <value>Nie można zapisać logowania w pęku kluczy. {0}</value>
     <comment>Couldn't save the sign-in to the Keychain. {0}</comment>
   </data>
+  <data name="T_78205A19" xml:space="preserve">
+    <value>Spotify wpuszcza aplikacje takie jak Songless tylko przez Twoją własną aplikację. To zajmuje dwie minuty, jeden raz.</value>
+    <comment>Spotify only lets apps like Songless in through an app of your own. It takes two minutes, once.</comment>
+  </data>
   <data name="T_78DCE9DB" xml:space="preserve">
     <value>Odtwórz teraz</value>
     <comment>Play Now</comment>
@@ -1520,6 +1564,10 @@
     <value>Utworzone i zapisane playlisty pojawią się tutaj.</value>
     <comment>Playlists you make or save show up here.</comment>
   </data>
+  <data name="T_793A2F98" xml:space="preserve">
+    <value>SoundCloud nie jest częścią tej wersji.</value>
+    <comment>SoundCloud isn't part of this build.</comment>
+  </data>
   <data name="T_795DB914" xml:space="preserve">
     <value>Kod</value>
     <comment>Code</comment>
@@ -1527,6 +1575,14 @@
   <data name="T_799468B8" xml:space="preserve">
     <value>{0} nie może zapisać klucza Twoich danych logowania. Spróbuje ponownie za chwilę.</value>
     <comment>{0} couldn't save the key for your sign-ins. It tries again in a moment.</comment>
+  </data>
+  <data name="T_79B226DB" xml:space="preserve">
+    <value>Spotify {0}</value>
+    <comment>Spotify {0}</comment>
+  </data>
+  <data name="T_79BF6B79" xml:space="preserve">
+    <value>YouTube Music</value>
+    <comment>YouTube Music</comment>
   </data>
   <data name="T_79DD55DC" xml:space="preserve">
     <value>Wyślij kod</value>
@@ -1776,6 +1832,10 @@
     <value>{0} przestał prosić o Twoje dane logowania po kilku próbach. Otwórz {1} na drugim urządzeniu i poproś ponownie.</value>
     <comment>{0} stopped asking for your sign-ins after several tries. Open {1} on your other device, then ask again.</comment>
   </data>
+  <data name="T_921BC30D" xml:space="preserve">
+    <value>Logowanie…</value>
+    <comment>Signing In…</comment>
+  </data>
   <data name="T_92938574" xml:space="preserve">
     <value>Kompilacja</value>
     <comment>Compilation</comment>
@@ -1896,6 +1956,10 @@
     <value>Odtwarzanie i ustawienia już się synchronizują. Otwórz {0} na {1} i zezwól temu iPhone'owi używać danych logowania do YouTube Music i Spotify albo zaloguj się do nich tutaj.</value>
     <comment>Playback and settings already sync. Open {0} on {1} and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here.</comment>
   </data>
+  <data name="T_9D3ACD6D" xml:space="preserve">
+    <value>Szukaj i słuchaj bez konta. Zaloguj się, by mieć polubienia, playlisty i obserwowanych wykonawców.</value>
+    <comment>Search and play without an account. Sign in for your likes, playlists and the artists you follow.</comment>
+  </data>
   <data name="T_9DE04614" xml:space="preserve">
     <value>{0} nie odpowiada. Sprawdź adres lub spróbuj ponownie, gdy serwer będzie działać.</value>
     <comment>{0} didn't answer. Check the address, or try again once the server is running.</comment>
@@ -1975,6 +2039,10 @@
   <data name="T_A3D1F9AA" xml:space="preserve">
     <value>Aplikacje w trybie deweloperskim działają tylko wtedy, gdy właściciel aplikacji ma **Premium**, i dla maksymalnie 5 kont. Aby dodać kolejne konto, wpisz jego e-mail w panelu w sekcji **User Management**.</value>
     <comment>Development-mode apps work only if the app owner has **Premium**, for up to 5 accounts. To add another account, list its email under **User Management** in the dashboard.</comment>
+  </data>
+  <data name="T_A4685AAA" xml:space="preserve">
+    <value>Zaloguj się na soundcloud.com. {0} zachowuje tylko sesję, chronioną przez Windows, nigdy hasła.</value>
+    <comment>Sign in on soundcloud.com. {0} keeps only the session, protected by Windows, never your password.</comment>
   </data>
   <data name="T_A564642A" xml:space="preserve">
     <value>1 godzina</value>
@@ -2091,6 +2159,10 @@
   <data name="T_B1D225B6" xml:space="preserve">
     <value>Kod {0}</value>
     <comment>Code {0}</comment>
+  </data>
+  <data name="T_B21ADB2C" xml:space="preserve">
+    <value>Wyloguj…</value>
+    <comment>Sign Out…</comment>
   </data>
   <data name="T_B2411907" xml:space="preserve">
     <value>Nie można zsynchronizować Twoich danych logowania: {0}.</value>
@@ -2224,6 +2296,10 @@
     <value>Wyrównywanie głośności</value>
     <comment>Sound Check</comment>
   </data>
+  <data name="T_BDAA85B0" xml:space="preserve">
+    <value>Polubienia i playlisty zostają na SoundCloud. Songless dalej odtwarza utwory z SoundCloud bez konta.</value>
+    <comment>Your likes and playlists stay on SoundCloud. Songless keeps playing SoundCloud songs without an account.</comment>
+  </data>
   <data name="T_BDB07419" xml:space="preserve">
     <value>Dodaj do playlisty</value>
     <comment>Add to Playlist</comment>
@@ -2280,6 +2356,10 @@
     <value>Edytuj</value>
     <comment>Edit</comment>
   </data>
+  <data name="T_C4768193" xml:space="preserve">
+    <value>Spotify Connect</value>
+    <comment>Spotify Connect</comment>
+  </data>
   <data name="T_C47C37C8" xml:space="preserve">
     <value>Offline</value>
     <comment>Offline</comment>
@@ -2287,6 +2367,10 @@
   <data name="T_C52726AA" xml:space="preserve">
     <value>Pominięto „{0}”: {1}</value>
     <comment>Skipped {0}: {1}</comment>
+  </data>
+  <data name="T_C5283BEA" xml:space="preserve">
+    <value>Polubienia i playlisty zostają na Spotify. Utwory Spotify w playlistach Songless grają z YouTube Music, dopóki znów się nie zalogujesz.</value>
+    <comment>Your likes and playlists stay on Spotify. Spotify songs in your Songless playlists play from YouTube Music until you sign in again.</comment>
   </data>
   <data name="T_C53ED567" xml:space="preserve">
     <value>Wylogowano cię. Zaloguj się ponownie.</value>
@@ -2387,6 +2471,10 @@
   <data name="T_CF120350" xml:space="preserve">
     <value>Wpisz adres i kod, które pokazuje hub, albo wklej jego link parowania.</value>
     <comment>Enter the address and code your hub shows, or paste its pairing link.</comment>
+  </data>
+  <data name="T_CF17983E" xml:space="preserve">
+    <value>3. W „User Management” dodaj e-mail swojego konta Spotify. Potem wklej tutaj Client ID aplikacji i zaloguj się.</value>
+    <comment>3. Under User Management, add the email of your Spotify account. Then paste the app's Client ID here and sign in.</comment>
   </data>
   <data name="T_CF3344A9" xml:space="preserve">
     <value>Następny utwór wchodzi powoli, a potem przejmuje.</value>
@@ -2551,6 +2639,10 @@
   <data name="T_DCE2DA08" xml:space="preserve">
     <value>Następny</value>
     <comment>Next</comment>
+  </data>
+  <data name="T_DCF35875" xml:space="preserve">
+    <value>Niedostępne</value>
+    <comment>Not available</comment>
   </data>
   <data name="T_DD06A5F0" xml:space="preserve">
     <value>Zaloguj się do serwisu raz, a każde urządzenie będzie zalogowane. Logowania są szyfrowane end-to-end kluczem, który mają tylko Twoje urządzenia – serwer nie może ich odczytać.</value>
@@ -2744,6 +2836,10 @@
     <value>Odtwarza {0}</value>
     <comment>Playing {0}</comment>
   </data>
+  <data name="T_EFC5BDB7" xml:space="preserve">
+    <value>Zalogowano do Spotify</value>
+    <comment>Signed in to Spotify</comment>
+  </data>
   <data name="T_EFD10C09" xml:space="preserve">
     <value>Spotify gra na iPhonie przez Spotify Connect.</value>
     <comment>Spotify plays on iPhone through Spotify Connect.</comment>
@@ -2751,6 +2847,10 @@
   <data name="T_F0A54D3E" xml:space="preserve">
     <value>Zalogowano jako {0}</value>
     <comment>Signed in as {0}</comment>
+  </data>
+  <data name="T_F1328E01" xml:space="preserve">
+    <value>Zezwól Songless w przeglądarce. Ta strona odświeży się, gdy wrócisz.</value>
+    <comment>Allow Songless in your browser. This page updates when you're back.</comment>
   </data>
   <data name="T_F1776509" xml:space="preserve">
     <value>Singiel</value>
@@ -2863,6 +2963,10 @@
   <data name="T_FE2E59F1" xml:space="preserve">
     <value>Urządzenie Connect</value>
     <comment>Connect device</comment>
+  </data>
+  <data name="T_FED65F70" xml:space="preserve">
+    <value>1. Na developer.spotify.com/dashboard utwórz aplikację (dowolna nazwa) z Web API.</value>
+    <comment>1. At developer.spotify.com/dashboard, create an app (any name) with the Web API.</comment>
   </data>
   <data name="T_FEE576BE" xml:space="preserve">
     <value>ten iPhone</value>

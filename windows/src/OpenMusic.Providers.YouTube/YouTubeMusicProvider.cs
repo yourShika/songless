@@ -52,7 +52,7 @@ public sealed class YouTubeMusicProviderOptions
 /// the status and session, the account summary and the transfer snapshot change together, or not at all. Catalog requests
 /// never wait for it: they read the client's current credentials and go.
 /// </remarks>
-public sealed class YouTubeMusicProvider : IMusicProvider, IDisposable
+public sealed partial class YouTubeMusicProvider : IMusicProvider, IDisposable
 {
     public ProviderId Id => ProviderId.YouTubeMusic;
 

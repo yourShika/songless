@@ -27,6 +27,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenMusic.Sync.Tests", "tes
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenMusic.Providers.SoundCloud", "src\OpenMusic.Providers.SoundCloud\OpenMusic.Providers.SoundCloud.csproj", "{3130B08D-AA30-49DD-8BC0-8DA899785126}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenMusic.Providers.Spotify", "src\OpenMusic.Providers.Spotify\OpenMusic.Providers.Spotify.csproj", "{7A941619-8DD1-4505-9482-DD078328B7DD}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -157,6 +159,18 @@ Global
 		{3130B08D-AA30-49DD-8BC0-8DA899785126}.Release|x64.Build.0 = Release|Any CPU
 		{3130B08D-AA30-49DD-8BC0-8DA899785126}.Release|x86.ActiveCfg = Release|Any CPU
 		{3130B08D-AA30-49DD-8BC0-8DA899785126}.Release|x86.Build.0 = Release|Any CPU
+		{7A941619-8DD1-4505-9482-DD078328B7DD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7A941619-8DD1-4505-9482-DD078328B7DD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7A941619-8DD1-4505-9482-DD078328B7DD}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{7A941619-8DD1-4505-9482-DD078328B7DD}.Debug|x64.Build.0 = Debug|Any CPU
+		{7A941619-8DD1-4505-9482-DD078328B7DD}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{7A941619-8DD1-4505-9482-DD078328B7DD}.Debug|x86.Build.0 = Debug|Any CPU
+		{7A941619-8DD1-4505-9482-DD078328B7DD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7A941619-8DD1-4505-9482-DD078328B7DD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7A941619-8DD1-4505-9482-DD078328B7DD}.Release|x64.ActiveCfg = Release|Any CPU
+		{7A941619-8DD1-4505-9482-DD078328B7DD}.Release|x64.Build.0 = Release|Any CPU
+		{7A941619-8DD1-4505-9482-DD078328B7DD}.Release|x86.ActiveCfg = Release|Any CPU
+		{7A941619-8DD1-4505-9482-DD078328B7DD}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -172,5 +186,6 @@ Global
 		{A31D0C37-BBA8-493F-9A20-B0A6D010AEAB} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{D9D5069B-76FD-40C0-A9A6-865AC8FCB8D0} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{3130B08D-AA30-49DD-8BC0-8DA899785126} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{7A941619-8DD1-4505-9482-DD078328B7DD} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

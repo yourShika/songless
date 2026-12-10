@@ -4,6 +4,7 @@ using OpenMusic.Core.Mock;
 using OpenMusic.Core.Support;
 using OpenMusic.Providers.YouTube;
 using OpenMusic.Providers.SoundCloud;
+using OpenMusic.Providers.Spotify;
 using OpenMusic.Providers.YouTube.Auth;
 using OpenMusic.Providers.YouTube.Playback;
 using Microsoft.UI.Dispatching;
@@ -56,6 +57,7 @@ public sealed class AppServices
     }
     public YouTubeMusicProvider? YouTube { get; }
     public SoundCloudProvider? SoundCloud { get; }
+    public SpotifyProvider? Spotify { get; }
     public PlayerController Player { get; }
     public MediaPlaybackEngine Engine { get; }
     public QueuePersistence? Persistence { get; }
@@ -119,7 +121,17 @@ public sealed class AppServices
                 _providers.Add(SoundCloud);
             }
             else _providers.Add(new MockProvider(ProviderId.SoundCloud, signedIn: false, dataset: options.Dataset, engine: Engine));
-            _providers.Add(new MockProvider(ProviderId.Spotify, dataset: options.Dataset, engine: Engine));
+            if (options.LiveSpotify)
+            {
+                Spotify = new SpotifyProvider(new SpotifyProviderOptions
+                {
+                    UseConnect = () => Settings.Values.SpotifyPlayback != "youtube",
+                    Log = text => Log.Info(text),
+                });
+                _providers.Add(Spotify);
+            }
+            else _providers.Add(new MockProvider(ProviderId.Spotify, dataset: options.Dataset, engine: Engine));
+            if (options.NoSpotifyConnect) Streams.With(ProviderId.Spotify, new UnplayableResolver("No active Spotify device. Open Spotify on this PC."));
         }
         else
         {
@@ -143,8 +155,19 @@ public sealed class AppServices
                 Log = text => Log.Info(text),
             });
             _providers.Add(SoundCloud);
+            // Spotify plays through Spotify Connect (its own engine); a song Connect can't play plays its YouTube Music
+            // stand-in through the shared engine (Player.Substitute below).
+            Spotify = new SpotifyProvider(new SpotifyProviderOptions
+            {
+                Store = new SpotifyTokenStore(Secrets),
+                UseConnect = () => Settings.Values.SpotifyPlayback != "youtube",
+                Log = text => Log.Info(text),
+            });
+            _providers.Add(Spotify);
         }
         foreach (var service in _providers) Player.Register(service);
+        Player.Substitute = StandInAsync;
+        Player.OnLoadFailure = (track, why) => Log.Info($"couldn't play {track.Provider.RawValue()} song: {why}");
         Player.Autoplay = Settings.Values.Autoplay;
         Player.NormalizationEnabled = Settings.Values.Normalize;
         Player.Volume = (float)Math.Clamp(Settings.Values.Volume, 0, 1);
@@ -197,6 +220,34 @@ public sealed class AppServices
             }
         };
         LogPlayback();
+    }
+
+    /// <summary>A song another service can't play (Spotify without Connect, a SoundCloud Go+ preview) from YouTube Music
+    /// instead, when Settings › Playback › Spotify Fallback is on: matched by title, artist and length (iOS
+    /// <c>substitute</c>). Null leaves the player to skip it.</summary>
+    private async Task<Track?> StandInAsync(Track track, Exception error)
+    {
+        if (!Settings.Values.SpotifyFallback || track.Provider == ProviderId.YouTubeMusic) return null;
+        if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
+        Track? stand;
+        if (YouTube is { } youtube) stand = await youtube.MatchSongAsync(track);
+        else
+        {
+            // The demo: the mock catalog's best match, the same way.
+            var mock = ProviderFor(ProviderId.YouTubeMusic);
+            var query = string.Join(' ', new[] { track.Artists.FirstOrDefault()?.Name, track.Title }.Where(s => !string.IsNullOrEmpty(s)));
+            var results = await mock.SearchAsync(query, SearchScope.Songs);
+            var hit = OpenMusic.Providers.YouTube.SongMatcher.Best(results.Tracks, track, 10, minimum: 4);
+            stand = hit is null ? null : hit with
+            {
+                Title = track.Title, Artwork = track.Artwork ?? hit.Artwork,
+                Extra = new Dictionary<string, string>(hit.Extra) { ["substituteFor"] = track.Id, ["substituteFrom"] = track.Provider.RawValue() },
+            };
+        }
+        Log.Info(stand is null
+            ? $"no YouTube Music stand-in for a {track.Provider.RawValue()} song ({error.Message})"
+            : $"playing a {track.Provider.RawValue()} song from YouTube Music instead ({error.Message})");
+        return stand;
     }
 
     /// <summary>Crossfade length, curve, Gapless Albums and Fade on Play &amp; Pause from Settings, to the player and the
@@ -291,6 +342,8 @@ public sealed class AppServices
             // Its own token check runs on in the background; the library shows once it's back.
             _ = soundcloud.RestoreSessionAsync().ContinueWith(t => Log.Error("restore SoundCloud sign-in", t.Exception!), TaskContinuationOptions.OnlyOnFaulted);
         }
+        if (Spotify is { } spotify)
+            _ = spotify.RestoreSessionAsync().ContinueWith(t => Log.Error("restore Spotify sign-in", t.Exception!), TaskContinuationOptions.OnlyOnFaulted);
         var restored = false;
         try
         {
@@ -406,4 +459,10 @@ public sealed class BrowseCache
     }
 
     public void Clear() => _items.Clear();
+}
+
+/// <summary>The demo's Spotify without Connect: every song fails to load with <paramref name="why"/>.</summary>
+internal sealed class UnplayableResolver(string why) : IStreamResolver
+{
+    public Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct) => throw ProviderException.Unplayable(why);
 }

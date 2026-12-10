@@ -40,6 +40,10 @@ public sealed class AppOptions
     /// <summary>Demo runs: the real SoundCloud (signed out, nothing saved) instead of the mock one, to try it with the
     /// sample catalog around it.</summary>
     public bool LiveSoundCloud { get; set; }
+    /// <summary>Demo: Spotify songs can't play (as without Spotify Connect), so their YouTube Music stand-ins do.</summary>
+    public bool NoSpotifyConnect { get; set; }
+    /// <summary>Demo: the real Spotify service, signed out and saving nothing (for its sign-in card).</summary>
+    public bool LiveSpotify { get; set; }
 
     /// <summary><c>--lang en|de|pl</c>: the language for this run (snapshots of each language).</summary>
     public string? Language { get; private set; }
@@ -84,6 +88,8 @@ public sealed class AppOptions
                 case "--overtone": o.Overtone = true; break;
                 case "--hub": o.Hub = true; break;
                 case "--live-soundcloud": o.LiveSoundCloud = true; break;
+                case "--no-spotify-connect": o.NoSpotifyConnect = true; break;
+                case "--live-spotify": o.LiveSpotify = true; break;
                 case "--overtone-port": o.OvertonePort = int.TryParse(Next(), out var op) ? op : null; break;
                 case "--pane": o.Pane = Next(); break;
                 case "--mini": o.Mini = true; break;

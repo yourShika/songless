@@ -67,7 +67,8 @@ public sealed partial class PlayerViewModel : ObservableObject
     [ObservableProperty] public partial int CurrentLyricIndex { get; set; } = -1;
     [ObservableProperty] public partial string UpNextHeader { get; set; } = "Playing Next";
     [ObservableProperty] public partial bool IsLoading { get; set; }
-    /// <summary>The service playing the song: "YouTube Music", "Spotify", "SoundCloud" (empty with nothing loaded).</summary>
+    /// <summary>Where the song plays from, for the service mark's tooltip: "From Spotify", or for a stand-in "Playing from
+    /// YouTube Music instead of Spotify" (empty with nothing loaded). Set before <see cref="Service"/>.</summary>
     [ObservableProperty] public partial string ServiceName { get; set; } = "";
     [ObservableProperty] public partial ProviderId? Service { get; set; }
 
@@ -250,8 +251,12 @@ public sealed partial class PlayerViewModel : ObservableObject
         Artwork = track?.Artwork?.Url(600);
         if (track is { Artwork: null }) _ = FillArtworkAsync(track);
         SourceLabel = _player.SourceLabel ?? "";
+        // A stand-in (a Spotify or SoundCloud song playing from YouTube Music) says so: iOS PlayingService.
+        ServiceName = track is null ? ""
+            : track.Extra.ContainsKey("substituteFor") && track.Extra.GetValueOrDefault("substituteFrom") is { } raw && ProviderIdExtensions.Parse(raw) is { } from && from != track.Provider
+                ? Strings.F("Playing from {0} instead of {1}", track.Provider.DisplayName(), from.DisplayName())
+                : Strings.F("From {0}", track.Provider.DisplayName());
         Service = track?.Provider;
-        ServiceName = track?.Provider.DisplayName() ?? "";
         if (track?.Id != _paletteTrackId)
         {
             var index = _player.CurrentIndex ?? -1;
