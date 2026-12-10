@@ -94,7 +94,7 @@ private struct ConvertTargetList: View {
                 .padding(.vertical, 2)
             }
             Section {
-                ForEach(ProviderID.allCases) { id in
+                ForEach(ProviderID.allCases, id: .self) { (id: ProviderID) in
                     let reason = session.unavailableReason(id)
                     Button { session.start(id) } label: {
                         HStack(spacing: 12) {
