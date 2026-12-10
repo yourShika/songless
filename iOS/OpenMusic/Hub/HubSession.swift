@@ -90,6 +90,14 @@ final class HubSession {
     /// The scene became active or went to the background.
     func setForeground(_ active: Bool) {
         isForeground = active
+        if active, let client, client.connectionState == .stopped, client.stopCode == HubCloseCode.replaced {
+            // Another connection with this iPhone's token took over (an older one that iOS kept, a restored backup).
+            // Brought to the front, this one takes it back.
+            let credentials = client.credentials
+            client.stop()
+            self.client = nil
+            attach(credentials)
+        }
         updateConnection()
         if active { client?.reconnectNow() }
     }
