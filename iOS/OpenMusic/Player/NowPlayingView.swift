@@ -16,6 +16,8 @@ struct NowPlayingView: View {
     /// The song's music-video loop (Canvas), once found; shown after its first frame is ready.
     @State private var canvas: CanvasClip?
     @State private var canvasReady = false
+    /// For the small Canvas mark beside the grabber.
+    @State private var canvasLookup: CanvasMark.State = .looking
 
     var body: some View {
         let player = model.player
@@ -35,6 +37,14 @@ struct NowPlayingView: View {
             if let track = player.current {
                 VStack(spacing: 0) {
                     grabber
+                        // Top right, outside the layout: whether this song has a Canvas.
+                        .overlay(alignment: .topTrailing) {
+                            if model.nowPlayingMode == .artwork {
+                                CanvasMark(state: !model.canvasEnabled ? .off : (canvasShowing ? .showing : canvasLookup))
+                                    .padding(.top, 4)
+                                    .transition(.opacity)
+                            }
+                        }
                     switch model.nowPlayingMode {
                     case .artwork:
                         BigArtwork(track: track, isPlaying: player.isPlaying, namespace: art)
@@ -66,6 +76,7 @@ struct NowPlayingView: View {
         .task(id: player.current?.id) {
             canvasReady = false
             canvas = nil
+            canvasLookup = .looking
             guard let track = player.current else { return }
             async let loop: Void = loadCanvas(track)
             async let liked: Void = model.checkLiked(track)
@@ -88,7 +99,10 @@ struct NowPlayingView: View {
     private var canvasShowing: Bool { canvas != nil && canvasReady && model.nowPlayingMode == .artwork }
 
     private func loadCanvas(_ track: Track) async {
-        guard let clip = await model.canvas(for: track), !Task.isCancelled, model.player.current?.id == track.id else { return }
+        let clip = await model.canvas(for: track)
+        guard !Task.isCancelled, model.player.current?.id == track.id else { return }
+        canvasLookup = clip == nil ? .none : .loading
+        guard let clip else { return }
         canvas = clip
     }
 
@@ -153,6 +167,49 @@ private struct Backdrop: View {
 }
 
 // MARK: Canvas
+
+/// A small mark at the top right of Now Playing: the Canvas is being looked for, is loading, showing, missing for
+/// this song, or turned off. Tapping it says so in words.
+struct CanvasMark: View {
+    enum State: Equatable { case looking, loading, showing, none, off }
+    let state: State
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button {
+            model.show(Toast(text: text, symbol: symbol))
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white.opacity(state == .showing ? 0.85 : 0.4))
+                .symbolEffect(.pulse, isActive: state == .looking || state == .loading)
+                .frame(width: 30, height: 30)
+                .background(.black.opacity(state == .showing ? 0.25 : 0), in: .circle)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.plain)
+        .animation(.easeInOut(duration: 0.3), value: state)
+        .accessibilityLabel(text)
+    }
+
+    private var symbol: String {
+        switch state {
+        case .looking, .loading: "video"
+        case .showing: "video.fill"
+        case .none, .off: "video.slash"
+        }
+    }
+
+    private var text: String {
+        switch state {
+        case .looking: "Looking for a Canvas…"
+        case .loading: "Loading the Canvas…"
+        case .showing: "Canvas from the music video"
+        case .none: "No Canvas for this song"
+        case .off: "Canvas is off in Settings"
+        }
+    }
+}
 
 /// The music-video loop full screen, darkened top and bottom so the grabber, title and controls stay readable.
 private struct CanvasLayer: View {

@@ -14,7 +14,8 @@ public enum CanvasClip: Sendable, Hashable {
 enum SongMatcher {
     /// Lowercased, without bracketed extras ("(Official Video)", "[Remastered]", "(feat. …)") and punctuation.
     static func normalize(_ text: String) -> String {
-        var s = text.lowercased()
+        // Accents folded: "Krzyż" and "Krzyz" are the same song.
+        var s = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
         for (open, close) in [("(", ")"), ("[", "]")] {
             while let a = s.firstIndex(of: Character(open)), let b = s[a...].firstIndex(of: Character(close)) {
                 s.removeSubrange(a...b)
@@ -102,9 +103,16 @@ extension YouTubeMusicProvider {
     /// Nil when nothing matches well enough (title and artist must agree).
     public func matchSong(_ track: Track) async -> Track? {
         let query = ([track.artists.first?.name, track.title].compactMap { $0 }).joined(separator: " ")
-        guard let results = try? await client.search(query, scope: .songs),
-              let hit = SongMatcher.best(results.tracks.filter(\.isPlayable), for: track, lengthSlack: 10) else {
-            diag("youtube", "no YouTube Music match for \(query)")
+        var found: Track?
+        if let results = try? await client.search(query, scope: .songs) {
+            found = SongMatcher.best(results.tracks.filter(\.isPlayable), for: track, lengthSlack: 10)
+        }
+        if found == nil, let videos = try? await searchVideos(query) {
+            // Not on YouTube Music as a song (smaller artists often aren't): the uploaded video of it, same length.
+            found = SongMatcher.best(videos.filter(\.isPlayable), for: track, lengthSlack: 15, minimum: 5)
+        }
+        guard let hit = found else {
+            diag("youtube", "no YouTube match for \(query)")
             return nil
         }
         diag("youtube", "stand-in for \(query): \(hit.title) – \(hit.artistLine) (\(hit.providerID))")

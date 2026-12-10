@@ -1,6 +1,7 @@
 import AVFoundation
 import OpenMusicCore
 import SwiftUI
+import SpotifyKit
 import UIKit
 import YouTubeMusicKit
 
@@ -19,6 +20,12 @@ extension AppModel {
     /// Spotify on iPhone only plays through Spotify Connect, which needs the Spotify app awake. When it can't play,
     /// the same song plays from YouTube Music instead of being skipped. Any other failure says why it skipped.
     func installStandIns() {
+        if let spotify = providers.first(where: { $0.id == .spotify }) as? SpotifyProvider {
+            let waker = SpotifyWaker { [weak spotify] in spotify?.clientID }
+            spotifyWaker = waker
+            extensions.urlHandlers.insert({ [weak waker] url in waker?.handle(url) ?? false }, at: 0)
+            spotify.engine.wakeSpotify = { uri in await waker.wake(playing: uri) }
+        }
         player.substitute = { [weak self] track, error in
             guard let self, self.youtubeStandIn, track.provider == .spotify, let youtube = self.youtube,
                   let stand = await youtube.matchSong(track) else { return nil }

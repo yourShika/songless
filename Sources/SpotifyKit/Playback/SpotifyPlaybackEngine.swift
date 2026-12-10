@@ -33,6 +33,9 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
     }
 
     @ObservationIgnored public var onEvent: (@MainActor (PlaybackEvent) -> Void)?
+    /// Wakes the Spotify app on this device and has it play the URI (iPhone: a quick hop to Spotify and back). True
+    /// when Spotify came back saying it did. Used when Spotify Connect lists no device or the device doesn't answer.
+    @ObservationIgnored public var wakeSpotify: (@Sendable (String) async -> Bool)?
 
     public var preference: RoutePreference {
         didSet { defaults.set(preference.rawValue, forKey: Keys.route) }
@@ -136,7 +139,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         if let routeFactory { return routeFactory(route) }
         return switch route {
         case .thisMac: AppRoute(bridge: bridge)
-        case .connect: ConnectRoute(service: service, deviceID: connectDeviceID)
+        case .connect: ConnectRoute(service: service, deviceID: connectDeviceID, wake: wakeSpotify)
         }
     }
 

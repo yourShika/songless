@@ -62,11 +62,20 @@ struct ConnectRoute: SpotifyPlaybackRoute {
     let service: SpotifyService
     /// nil plays on whichever device is active.
     let deviceID: String?
+    /// See `SpotifyPlaybackEngine.wakeSpotify`.
+    var wake: (@Sendable (String) async -> Bool)? = nil
     /// Fewer Web API calls: interpolate locally and resync every few seconds.
     var pollInterval: TimeInterval { 5 }
 
     func start(uri: String, at seconds: TimeInterval) async throws {
-        let device = try await resolveDevice()
+        let device: String?
+        do {
+            device = try await resolveDevice()
+        } catch ProviderError.unplayable where wake != nil {
+            // No device at all: Spotify on this iPhone is asleep. Wake it with the track itself.
+            try await wakeAndStart(uri: uri, at: seconds)
+            return
+        }
         do {
             try await service.startPlayback(uri: uri, positionMS: Int(seconds * 1000), deviceID: device)
         } catch ProviderError.server(let code, _) where [500, 502, 503, 504].contains(code) {
@@ -77,9 +86,36 @@ struct ConnectRoute: SpotifyPlaybackRoute {
             do {
                 try await service.startPlayback(uri: uri, positionMS: Int(seconds * 1000), deviceID: device)
             } catch ProviderError.server(let code, _) where [500, 502, 503, 504].contains(code) {
-                throw ProviderError.unplayable(Self.asleepMessage)
+                guard wake != nil else { throw ProviderError.unplayable(Self.asleepMessage) }
+                try await wakeAndStart(uri: uri, at: seconds)
             }
         }
+    }
+
+    /// Spotify starts the track itself while waking; afterwards it is the active device, and only the position
+    /// still needs setting. If it came up playing something else, the track is started on it the usual way.
+    private func wakeAndStart(uri: String, at seconds: TimeInterval) async throws {
+        guard let wake else { throw ProviderError.unplayable(Self.asleepMessage) }
+        diag("spotify", "waking Spotify with \(uri)")
+        guard await wake(uri) else {
+            diag("spotify", "Spotify didn't come back from waking")
+            throw ProviderError.unplayable(Self.asleepMessage)
+        }
+        // Give Spotify a moment to show up in Connect, then check what it plays.
+        for attempt in 0..<8 {
+            try await Task.sleep(for: .milliseconds(attempt == 0 ? 400 : 700))
+            if let state = try? await service.playbackState(), state.item != nil {
+                diag("spotify", "after waking: \(state.item?.uri ?? "?") playing=\(state.is_playing)")
+                if state.item?.uri == uri {
+                    if !state.is_playing { try await service.resume(deviceID: nil) }
+                    if seconds > 1 { try await service.seek(positionMS: Int(seconds * 1000), deviceID: nil) }
+                    return
+                }
+                break
+            }
+        }
+        let device = try await resolveDevice()
+        try await service.startPlayback(uri: uri, positionMS: Int(seconds * 1000), deviceID: device)
     }
 
     #if os(iOS)
