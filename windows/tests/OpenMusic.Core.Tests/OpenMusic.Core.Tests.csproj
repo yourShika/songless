@@ -13,6 +13,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <ProjectReference Include="..\..\src\OpenMusic.Core\OpenMusic.Core.csproj" />
+    <ProjectReference Include="..\..\src\OpenMusic.Providers.SoundCloud\OpenMusic.Providers.SoundCloud.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Fixtures\**\*.json;Fixtures\**\*.lrc" CopyToOutputDirectory="PreserveNewest" />

@@ -97,7 +97,7 @@ public sealed class Snapshotter(MainWindow window, string directory)
         }
     }
 
-    private static async Task Save(UIElement element, string path, int width, int height, ElementTheme theme)
+    internal static async Task Save(UIElement element, string path, int width, int height, ElementTheme theme)
     {
         var rtb = new RenderTargetBitmap();
         await rtb.RenderAsync(element, width, height);

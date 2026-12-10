@@ -44,6 +44,7 @@
   <ItemGroup>
     <ProjectReference Include="..\OpenMusic.Core\OpenMusic.Core.csproj" />
     <ProjectReference Include="..\OpenMusic.Providers.YouTube\OpenMusic.Providers.YouTube.csproj" />
+    <ProjectReference Include="..\OpenMusic.Providers.SoundCloud\OpenMusic.Providers.SoundCloud.csproj" />
     <ProjectReference Include="..\OpenMusic.Sync\OpenMusic.Sync.csproj" />
     <!-- Songless Hub: the client (pairing, presence, remote control) and the hub itself, which this app can host. -->
     <ProjectReference Include="..\..\..\hub\src\Songless.Hub.Client\Songless.Hub.Client.csproj" />

@@ -3,6 +3,7 @@ using OpenMusic.Core;
 using OpenMusic.Core.Mock;
 using OpenMusic.Core.Support;
 using OpenMusic.Providers.YouTube;
+using OpenMusic.Providers.SoundCloud;
 using OpenMusic.Providers.YouTube.Auth;
 using OpenMusic.Providers.YouTube.Playback;
 using Microsoft.UI.Dispatching;
@@ -54,6 +55,7 @@ public sealed class AppServices
         return (Provider, pageId);
     }
     public YouTubeMusicProvider? YouTube { get; }
+    public SoundCloudProvider? SoundCloud { get; }
     public PlayerController Player { get; }
     public MediaPlaybackEngine Engine { get; }
     public QueuePersistence? Persistence { get; }
@@ -106,7 +108,17 @@ public sealed class AppServices
             Provider = Mock;
             _providers.Add(Mock);
             // The demo has all three services, from the mock catalog: SoundCloud signed out, Spotify signed in.
-            _providers.Add(new MockProvider(ProviderId.SoundCloud, signedIn: false, dataset: options.Dataset, engine: Engine));
+            if (options.LiveSoundCloud)
+            {
+                // Signed out and with nothing saved: no store, so no token or client_id lands on disk.
+                SoundCloud = new SoundCloudProvider(new SoundCloudProviderOptions
+                {
+                    PlaybackEngineFactory = resolver => { Streams.With(ProviderId.SoundCloud, resolver); return Engine; },
+                    Log = text => Log.Info(text),
+                });
+                _providers.Add(SoundCloud);
+            }
+            else _providers.Add(new MockProvider(ProviderId.SoundCloud, signedIn: false, dataset: options.Dataset, engine: Engine));
             _providers.Add(new MockProvider(ProviderId.Spotify, dataset: options.Dataset, engine: Engine));
         }
         else
@@ -122,6 +134,15 @@ public sealed class AppServices
             Engine = engine ?? throw new InvalidOperationException("The YouTube provider didn't make its engine.");
             Provider = YouTube;
             _providers.Add(YouTube);
+            // SoundCloud plays through the same engine: its resolver joins the others, so crossfades cross services.
+            SoundCloud = new SoundCloudProvider(new SoundCloudProviderOptions
+            {
+                Store = new SoundCloudCredentialStore(Secrets),
+                PlaybackEngineFactory = resolver => { Streams.With(ProviderId.SoundCloud, resolver); return Engine; },
+                ClearWebSignIn = SoundCloudSignInWindow.ClearWebProfileAsync,
+                Log = text => Log.Info(text),
+            });
+            _providers.Add(SoundCloud);
         }
         foreach (var service in _providers) Player.Register(service);
         Player.Autoplay = Settings.Values.Autoplay;
@@ -144,6 +165,19 @@ public sealed class AppServices
         {
             if (e.PropertyName is nameof(IMusicProvider.Session) or nameof(IMusicProvider.AuthStatus)) OnSessionMaybeChanged();
         };
+        foreach (var other in _providers.Where(p => p != Provider))
+        {
+            var known = other.Session.Identity;
+            other.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is not (nameof(IMusicProvider.Session) or nameof(IMusicProvider.AuthStatus)) || other.Session.Identity == known) return;
+                known = other.Session.Identity;
+                // Another service's account changed: its cached pages go (keys carry "soundcloud~" or "library:playlists:soundcloud").
+                var raw = other.Id.RawValue();
+                Cache.RemoveWhere(k => k.Contains(raw, StringComparison.Ordinal));
+                SessionChanged?.Invoke();
+            };
+        }
         Player.PropertyChanged += (_, e) =>
         {
             switch (e.PropertyName)
@@ -251,6 +285,11 @@ public sealed class AppServices
                 while (youtube.CurrentCredentials is null && !restore.IsCompleted && DateTime.UtcNow < deadline) await Task.Delay(10);
             }
             _identity = Provider.Session.Identity;
+        }
+        if (SoundCloud is { } soundcloud)
+        {
+            // Its own token check runs on in the background; the library shows once it's back.
+            _ = soundcloud.RestoreSessionAsync().ContinueWith(t => Log.Error("restore SoundCloud sign-in", t.Exception!), TaskContinuationOptions.OnlyOnFaulted);
         }
         var restored = false;
         try

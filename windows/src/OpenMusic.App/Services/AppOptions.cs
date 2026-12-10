@@ -37,6 +37,9 @@ public sealed class AppOptions
     public int? OvertonePort { get; private set; }
     /// <summary>Devices (the Songless Hub) in a demo run; off there otherwise.</summary>
     public bool Hub { get; private set; }
+    /// <summary>Demo runs: the real SoundCloud (signed out, nothing saved) instead of the mock one, to try it with the
+    /// sample catalog around it.</summary>
+    public bool LiveSoundCloud { get; set; }
 
     /// <summary><c>--lang en|de|pl</c>: the language for this run (snapshots of each language).</summary>
     public string? Language { get; private set; }
@@ -80,6 +83,7 @@ public sealed class AppOptions
                 case "--lang": o.Language = Next(); break;
                 case "--overtone": o.Overtone = true; break;
                 case "--hub": o.Hub = true; break;
+                case "--live-soundcloud": o.LiveSoundCloud = true; break;
                 case "--overtone-port": o.OvertonePort = int.TryParse(Next(), out var op) ? op : null; break;
                 case "--pane": o.Pane = Next(); break;
                 case "--mini": o.Mini = true; break;

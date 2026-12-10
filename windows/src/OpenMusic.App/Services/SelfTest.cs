@@ -104,11 +104,36 @@ public static class SelfTest
             case "play-first": PlayFirst(); break;
             case "play-search":
                 // "play-search daft punk | one more time": search, then play the first song whose title matches.
+                // "play-search @soundcloud nujabes | aruarian": the same on another service.
+                var searchService = services.Provider;
+                if (arg.StartsWith('@'))
+                {
+                    var at = arg.IndexOf(' ');
+                    searchService = services.ProviderFor(ProviderIdExtensions.Parse(arg[1..at]) ?? services.Provider.Id);
+                    arg = arg[(at + 1)..];
+                }
                 var (query, title) = arg.Split('|', 2, StringSplitOptions.TrimEntries) is { Length: 2 } qt ? (qt[0], qt[1]) : (arg, "");
-                var results = await services.Provider.SearchAsync(query, SearchScope.Songs);
+                var results = await searchService.SearchAsync(query, SearchScope.Songs);
                 var track = results.Tracks.FirstOrDefault(t => title.Length == 0 || t.Title.Contains(title, StringComparison.OrdinalIgnoreCase)) ?? results.Tracks.First();
                 services.Player.Play(results.Tracks.ToList(), startAt: results.Tracks.ToList().IndexOf(track), context: new PlaybackContext(PlaybackContextKind.Search, query));
                 Log.Info($"selftest: playing {track.Title} by {track.ArtistLine}");
+                break;
+            case "snap":
+                // "snap <file.png>": the window's content as it is now.
+                if (window.Content is FrameworkElement root)
+                    await Snapshotter.Save(root, Path.GetFullPath(arg), (int)root.ActualWidth, (int)root.ActualHeight, root.ActualTheme);
+                break;
+            case "volume": services.Player.Volume = float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture); break;
+            case "search-service": Pages.SearchPage.LastService = ProviderIdExtensions.Parse(arg); break;
+            case "queue-search":
+                // "queue-search @soundcloud lofi": adds the first song found to Up Next.
+                {
+                    var at2 = arg.IndexOf(' ');
+                    var service2 = services.ProviderFor(ProviderIdExtensions.Parse(arg[1..at2]) ?? services.Provider.Id);
+                    var found = (await service2.SearchAsync(arg[(at2 + 1)..], SearchScope.Songs)).Tracks.First(t => t.IsPlayable);
+                    services.Player.PlayNext([found]);
+                    Log.Info($"selftest: queued {found.Title} from {found.Provider.DisplayName()}");
+                }
                 break;
             case "radio": await services.Player.PlayRadioAsync(services.Player.Current!); break;
             case "next": services.Player.Next(); break;
