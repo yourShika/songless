@@ -310,26 +310,38 @@ private struct CategoryTiles: View {
 /// A tile in the category's color with its name in white. Opens the category's playlists.
 struct CategoryTile: View {
     let category: Playlist
+    /// Search's grid uses taller tiles than New's carousel.
+    var height: CGFloat = 84
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let fill = CategoryColor.fill(hex: category.extra["color"], title: category.title)
+        let radius: CGFloat = height >= 100 ? 14 : 12
         Button(action: open) {
             Text(category.title)
                 .font(.headline)
                 .foregroundStyle(.white)
                 .lineLimit(2)
+                .minimumScaleFactor(0.85)
                 .multilineTextAlignment(.leading)
-                .padding(12)
-                .frame(maxWidth: .infinity, minHeight: 84, alignment: .bottomLeading)
+                .padding(height >= 100 ? 14 : 12)
+                .frame(maxWidth: .infinity, minHeight: height, alignment: .bottomLeading)
                 .background {
                     ZStack {
                         LinearGradient(colors: [fill.top, fill.bottom], startPoint: .topLeading, endPoint: .bottomTrailing)
                         RadialGradient(colors: [.white.opacity(0.16), .clear], center: .topTrailing, startRadius: 0, endRadius: 140)
+                        // A large, faint note leaning out of the top right corner.
+                        Image(systemName: "music.note")
+                            .font(.system(size: height * 0.55, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.13))
+                            .rotationEffect(.degrees(18))
+                            .offset(x: 10, y: -6)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                            .accessibilityHidden(true)
                     }
                 }
-                .clipShape(.rect(cornerRadius: 12))
-                .contentShape(.rect(cornerRadius: 12))
+                .clipShape(.rect(cornerRadius: radius))
+                .contentShape(.rect(cornerRadius: radius))
         }
         .buttonStyle(PressScale())
         .accessibilityHint("Shows playlists for this mood or genre")

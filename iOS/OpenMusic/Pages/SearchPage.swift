@@ -9,6 +9,8 @@ struct SearchTab: View {
         @Bindable var model = model
         NavigationStack(path: model.path(.search)) {
             SearchContent()
+                // The same Songless color as Library and History, behind browsing and results alike.
+                .background { SonglessBackdrop(artwork: model.player.current?.artwork) }
                 .navigationTitle("Search")
                 // Results start right under the field and scopes, as in Music; the large title is for browsing.
                 .toolbarTitleDisplayMode(model.submittedQuery.isEmpty ? .inlineLarge : .inline)
@@ -119,15 +121,47 @@ private struct SearchContent: View {
             // The scopes stay under the field with the results; while the field is active the system shows its own.
             .safeAreaBar(edge: .top) {
                 if !isSearching {
-                    Picker("Search In", selection: $model.searchScope) {
-                        ForEach(SearchScope.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal, Metrics.gutter)
-                    .padding(.bottom, 8)
+                    ScopeChips(selection: $model.searchScope)
+                        .padding(.bottom, 10)
                 }
             }
         }
+    }
+}
+
+/// The search scopes as a row of capsules that scrolls sideways, so long names (German, Polish) keep their room
+/// instead of squeezing into a segmented control.
+private struct ScopeChips: View {
+    @Binding var selection: SearchScope
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(SearchScope.allCases, id: \.self) { scope in
+                    let on = scope == selection
+                    Button {
+                        withAnimation(.snappy(duration: 0.25)) { selection = scope }
+                    } label: {
+                        Text(scope.title)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 8)
+                            .foregroundStyle(on ? Color.white : Color.primary)
+                            .background(on ? AnyShapeStyle(Color.songless.gradient) : AnyShapeStyle(.fill.tertiary), in: .capsule)
+                            .contentShape(.capsule)
+                    }
+                    .buttonStyle(PressScale())
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, Metrics.gutter)
+            .padding(.vertical, 2)
+        }
+        .scrollIndicators(.hidden)
+        .sensoryFeedback(.selection, trigger: selection)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Search In")
     }
 }
 
@@ -166,18 +200,21 @@ private struct RecentSearches: View {
                     }
                 } header: {
                     HStack {
-                        Text("Recently Searched").foregroundStyle(.secondaryText)
+                        Text("Recently Searched").font(.headline).foregroundStyle(Color.primary).textCase(nil)
                         Spacer()
                         Button("Clear") { model.clearRecentSearches() }.font(.subheadline)
                     }
+                    .padding(.top, 12)
+                    .padding(.bottom, 4)
                 }
+                .listRowBackground(Color.clear)
             }
             if !categories.isEmpty {
                 Section {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                        ForEach(categories.prefix(8)) { CategoryTile(category: $0) }
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
+                        ForEach(categories.prefix(10)) { CategoryTile(category: $0, height: 100) }
                     }
-                    .listRowInsets(EdgeInsets(top: 4, leading: Metrics.gutter, bottom: 16, trailing: Metrics.gutter))
+                    .listRowInsets(EdgeInsets(top: 8, leading: Metrics.gutter, bottom: 28, trailing: Metrics.gutter))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                 } header: {
@@ -185,16 +222,19 @@ private struct RecentSearches: View {
                         .font(.title2.bold())
                         .foregroundStyle(Color.primary)
                         .textCase(nil)
-                        .padding(.top, 16)
+                        .padding(.top, 24)
+                        .padding(.bottom, 6)
                         .accessibilityAddTraits(.isHeader)
                 }
             } else if model.recentSearches.isEmpty {
                 ContentUnavailableView("Search YouTube Music", systemImage: "magnifyingglass",
                                        description: Text("Find songs, albums, artists and playlists. Lyrics work too."))
                     .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
         .task(id: model.refreshTick) {
             // The same page New loads, through the same cache entry.
             let shelves = try? await model.cached("new") { try await loadShelves(model, .explore) }
@@ -209,15 +249,15 @@ private struct TopResults: View {
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 26) {
+            LazyVStack(alignment: .leading, spacing: 28) {
                 if let top = results.top {
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: String(localized: "Top Result", bundle: .app))
                         TopResultCard(item: top, tracks: results.tracks).padding(.horizontal, Metrics.gutter)
                     }
                 }
                 if !results.tracks.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 6) {
                         HStack {
                             SectionHeader(title: String(localized: "Songs", bundle: .app))
                             if results.tracks.count > 4 {
@@ -226,31 +266,32 @@ private struct TopResults: View {
                         }
                         ForEach(Array(results.tracks.prefix(4).enumerated()), id: \.element.id) { i, track in
                             TrackRow(track: track) { play(i) }
-                                .padding(.vertical, 4)
+                                .padding(.vertical, 8)
                                 .padding(.horizontal, Metrics.gutter)
                         }
                     }
                 }
                 if !results.artists.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 14) {
                         SectionHeader(title: String(localized: "Artists", bundle: .app))
                         Carousel { ForEach(results.artists) { ArtistCircle(artist: $0, size: 100) } }
                     }
                 }
                 if !results.albums.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 14) {
                         SectionHeader(title: String(localized: "Albums", bundle: .app))
                         Carousel { ForEach(results.albums) { MediaCard(item: .album($0)) } }
                     }
                 }
                 if !results.playlists.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 14) {
                         SectionHeader(title: String(localized: "Playlists", bundle: .app))
                         Carousel { ForEach(results.playlists) { MediaCard(item: .playlist($0)) } }
                     }
                 }
             }
-            .padding(.vertical, 12)
+            .padding(.top, 16)
+            .padding(.bottom, 28)
         }
         .scrollDismissesKeyboard(.immediately)
     }
@@ -321,11 +362,13 @@ private struct ScopedResults: View {
                         TrackRow(track: track) {
                             model.play([track], from: PlaybackContext(kind: .search, title: model.submittedQuery))
                         }
-                        .padding(.vertical, 5)
+                        .padding(.vertical, 9)
                         .padding(.horizontal, Metrics.gutter)
                         Divider().padding(.leading, Metrics.gutter + 60)
                     }
                 }
+                .padding(.top, 8)
+                .padding(.bottom, 24)
             case .artists:
                 grid { ForEach(results.artists) { ArtistCircle(artist: $0, size: 150) } }
             case .albums:
@@ -338,8 +381,9 @@ private struct ScopedResults: View {
     }
 
     private func grid<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)], spacing: 22) { content() }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18, alignment: .top)], spacing: 26) { content() }
             .padding(.horizontal, Metrics.gutter)
-            .padding(.vertical, 12)
+            .padding(.top, 14)
+            .padding(.bottom, 28)
     }
 }
