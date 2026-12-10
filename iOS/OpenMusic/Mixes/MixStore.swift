@@ -114,10 +114,6 @@ final class MixStore {
         save()
     }
 
-    #if DEBUG
-    /// Sample-data runs: replace everything without touching disk.
-    func seed(_ list: [Mix]) { mixes = list }
-
     /// A restored backup: its playlists join these; one with the same id replaces the one here.
     func restore(_ list: [Mix]) {
         for mix in list {
@@ -125,6 +121,10 @@ final class MixStore {
         }
         save()
     }
+
+    #if DEBUG
+    /// Sample-data runs: replace everything without touching disk.
+    func seed(_ list: [Mix]) { mixes = list }
     #endif
 
     // MARK: Private
