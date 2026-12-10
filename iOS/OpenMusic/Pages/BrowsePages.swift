@@ -125,6 +125,8 @@ private struct HeroRow: View {
 /// Shelves stacked in a scrolling page.
 struct ShelfStack: View {
     let shelves: [Shelf]
+    @Environment(AppModel.self) private var model
+    @State private var scrolled: CGFloat = 0
 
     var body: some View {
         ScrollView {
@@ -133,6 +135,53 @@ struct ShelfStack: View {
             }
             .padding(.top, 8)
             .padding(.bottom, 24)
+        }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in
+            scrolled = y
+        }
+        // Color at the top: the song playing, else the first cover on the page. Fades as the page scrolls.
+        .background(alignment: .top) {
+            ColorGlow(artwork: model.player.current?.artwork ?? firstArtwork, fade: max(0, 1 - scrolled / 380))
+        }
+    }
+
+    private var firstArtwork: Artwork? {
+        shelves.lazy.flatMap(\.items).compactMap(\.artwork).first
+    }
+}
+
+/// A soft wash of a cover's colors behind the top of a page, fading into the black below: two glows from the
+/// top corners in the cover's own colors, darkened enough that white titles stay readable.
+struct ColorGlow: View {
+    let artwork: Artwork?
+    var fade: Double = 1
+    @State private var palette: ArtworkPalette?
+
+    var body: some View {
+        let p = palette ?? ArtworkPalette.cached(artwork)
+        ZStack {
+            if let p {
+                RadialGradient(colors: [p.colors[0].mix(with: .black, by: 0.2), .clear],
+                               center: .topLeading, startRadius: 0, endRadius: 460)
+                RadialGradient(colors: [p.colors[2].mix(with: .black, by: 0.3), .clear],
+                               center: .topTrailing, startRadius: 0, endRadius: 400)
+                RadialGradient(colors: [p.colors[4].mix(with: .black, by: 0.35).opacity(0.7), .clear],
+                               center: UnitPoint(x: 0.5, y: 0.35), startRadius: 0, endRadius: 300)
+            }
+        }
+        .frame(height: 520)
+        .frame(maxWidth: .infinity)
+        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.6), location: 0.45),
+                                     .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+        .opacity(0.9 * fade)
+        .animation(.easeInOut(duration: 0.8), value: p)
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .task(id: artwork?.url(minPixels: 60)) {
+            guard let artwork, let sampled = await ArtworkPalette.load(artwork) else { return }
+            ArtworkPalette.remember(sampled, for: artwork)
+            withAnimation(.easeInOut(duration: 0.8)) { palette = sampled }
         }
     }
 }
