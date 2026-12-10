@@ -109,6 +109,8 @@ final class AppModel {
     // MARK: Library
 
     private(set) var likedTrackIDs: Set<String> = []
+    /// See `hasNoLyrics`.
+    private(set) var tracksWithoutLyrics: Set<String> = []
     /// Like state already asked of the provider this session, so Now Playing asks once per track.
     @ObservationIgnored private var likeChecked: Set<String> = []
     /// Lyrics by track id (nil: the song has none), most recent 60.
@@ -696,8 +698,13 @@ final class AppModel {
             Task { @MainActor in request.waiterCancelled() }
         }
         lyricsCache.set(lyrics, for: id)
+        // Observed by Now Playing's lyrics button (crossed out when a song has none).
+        if lyrics?.lines.isEmpty ?? true { tracksWithoutLyrics.insert(id) } else { tracksWithoutLyrics.remove(id) }
         return lyrics
     }
+
+    /// Songs whose lyrics were looked up and the service has none. A failed lookup (no network) doesn't count.
+    func hasNoLyrics(_ track: Track) -> Bool { tracksWithoutLyrics.contains(track.id) }
 
     /// A lyrics request shared by everyone waiting for the same song.
     @MainActor private final class LyricsRequest {

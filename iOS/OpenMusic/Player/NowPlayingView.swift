@@ -869,9 +869,37 @@ private struct BottomBar: View {
                 accessory
             }
             Spacer()
-            modeButton(.lyrics, symbol: "quote.bubble", activeSymbol: "quote.bubble.fill", label: "Lyrics")
-                .disabled(!(model.player.current.map { model.can(.lyrics, $0.provider) } ?? false))
+            lyricsButton
             modeButton(.queue, symbol: "list.bullet", activeSymbol: "list.bullet", label: "Playing Next")
+        }
+    }
+
+    /// Crossed out when the song has no lyrics (looked up once per song, shared with the lyrics card and pane):
+    /// a tap then says so instead of opening an empty page. While the lookup runs it looks and works as usual.
+    @ViewBuilder private var lyricsButton: some View {
+        let track = model.player.current
+        let none = track.map(model.hasNoLyrics) ?? false
+        if none && model.nowPlayingMode != .lyrics {
+            Button {
+                model.show(AppModel.Toast(text: String(localized: "No lyrics for this song", bundle: .app), symbol: "quote.bubble"))
+            } label: {
+                Image(systemName: "quote.bubble")
+                    .font(.title3)
+                    .overlay {
+                        // SF Symbols has no slashed quote bubble: a thin line across it, as in video.slash.
+                        Capsule()
+                            .frame(width: 2, height: 30)
+                            .rotationEffect(.degrees(-45))
+                    }
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.white.opacity(0.35))
+            .accessibilityLabel("Lyrics")
+            .accessibilityValue("Not available")
+        } else {
+            modeButton(.lyrics, symbol: "quote.bubble", activeSymbol: "quote.bubble.fill", label: "Lyrics")
+                .disabled(!(track.map { model.can(.lyrics, $0.provider) } ?? false))
         }
     }
 
