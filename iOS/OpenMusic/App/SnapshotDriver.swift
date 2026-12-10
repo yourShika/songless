@@ -2,6 +2,7 @@ import MediaPlayer
 import OpenMusicCore
 import OpenMusicSync
 import SwiftUI
+import YouTubeMusicKit
 import UIKit
 
 // Screenshots and the live check exist only in Debug builds: Release has no code that a launch argument or a saved
@@ -109,6 +110,31 @@ struct SnapshotDriver {
         case "mix-new":
             model.tab = .library
             model.newMix()
+        case "canvas":
+            // Live: a real YouTube Music lookup for a well-known song, its Canvas loop, and the Spotify stand-in match.
+            let youtube = YouTubeMusicProvider()
+            model.debugYouTube = youtube
+            model.canvasEnabled = true
+            if var track = model.player.current {
+                track.title = "Blinding Lights"
+                track.artists = [ArtistRef(name: "The Weeknd")]
+                track.duration = 200
+                model.play([track], from: nil)
+                try? await Task.sleep(for: .milliseconds(150))
+            }
+            model.presentNowPlaying(.artwork)
+            let spotify = Track(providerID: "0VjIjW4GlUZAMYd2vXMi3b", provider: .spotify, title: "Blinding Lights",
+                                artists: [ArtistRef(name: "The Weeknd")], duration: 200)
+            let started = Date()
+            let stand = await youtube.matchSong(spotify)
+            FileHandle.standardError.write(Data(("CANVASTEST standin=\(stand?.providerID ?? "nil") type=\(stand?.extra["musicVideoType"] ?? "-") len=\(stand?.duration ?? 0)" + "\n").utf8))
+            let video = await youtube.musicVideoID(for: spotify)
+            FileHandle.standardError.write(Data(("CANVASTEST video=\(video ?? "nil")" + "\n").utf8))
+            if let clip = await model.canvas(for: spotify) {
+                FileHandle.standardError.write(Data(("CANVASTEST clip=\(clip) after=\(Int(Date().timeIntervalSince(started)))s" + "\n").utf8))
+            } else {
+                FileHandle.standardError.write(Data(("CANVASTEST clip=nil" + "\n").utf8))
+            }
         default: model.tab = .home
         }
     }

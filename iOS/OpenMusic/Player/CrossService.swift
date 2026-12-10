@@ -1,0 +1,127 @@
+import AVFoundation
+import OpenMusicCore
+import SwiftUI
+import UIKit
+import YouTubeMusicKit
+
+// MARK: YouTube Music stand-ins
+
+extension AppModel {
+    private var youtube: YouTubeMusicProvider? {
+        if let real = providers.first(where: { $0.id == .youtubeMusic }) as? YouTubeMusicProvider { return real }
+        #if DEBUG
+        return debugYouTube
+        #else
+        return nil
+        #endif
+    }
+
+    /// Spotify on iPhone only plays through Spotify Connect, which needs the Spotify app awake. When it can't play,
+    /// the same song plays from YouTube Music instead of being skipped. Any other failure says why it skipped.
+    func installStandIns() {
+        player.substitute = { [weak self] track, _ in
+            guard let self, self.youtubeStandIn, track.provider == .spotify, let youtube = self.youtube,
+                  let stand = await youtube.matchSong(track) else { return nil }
+            self.show(Toast(text: "Spotify isn't reachable. Playing from YouTube Music.", symbol: "arrow.triangle.swap"))
+            return stand
+        }
+        player.onLoadFailure = { [weak self] track, message in
+            guard let self else { return }
+            let reason = message.count > 90 ? String(message.prefix(87)) + "…" : message
+            self.show(Toast(text: "Skipped \(track.title): \(reason)", symbol: "exclamationmark.triangle.fill"))
+        }
+    }
+
+    /// A short muted loop of the song's music video, or nil (no video, turned off, Low Power Mode, sample data).
+    func canvas(for track: Track) async -> CanvasClip? {
+        guard canvasEnabled, !ProcessInfo.processInfo.isLowPowerModeEnabled, let youtube else { return nil }
+        let key = track.extra["substituteFor"] ?? track.id
+        if let known = canvasCache[key] { return known }
+        let clip = await youtube.canvasClip(for: track)
+        canvasCache[key] = .some(clip)
+        return clip
+    }
+}
+
+// MARK: Canvas view
+
+/// Loops a canvas clip, muted, filling its frame. Calls `onReady` once the first frame is on screen.
+struct CanvasVideo: UIViewRepresentable {
+    let clip: CanvasClip
+    let isPlaying: Bool
+    var onReady: () -> Void = {}
+
+    func makeUIView(context: Context) -> CanvasPlayerView {
+        let view = CanvasPlayerView()
+        view.onReady = onReady
+        view.load(clip)
+        return view
+    }
+
+    func updateUIView(_ view: CanvasPlayerView, context: Context) {
+        view.onReady = onReady
+        if view.clip != clip { view.load(clip) }
+        view.setPlaying(isPlaying)
+    }
+
+    static func dismantleUIView(_ view: CanvasPlayerView, coordinator: ()) {
+        view.unload()
+    }
+}
+
+final class CanvasPlayerView: UIView {
+    override static var layerClass: AnyClass { AVPlayerLayer.self }
+    private var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    private let player = AVQueuePlayer()
+    private var looper: AVPlayerLooper?
+    private var readyObservation: NSKeyValueObservation?
+    private(set) var clip: CanvasClip?
+    var onReady: () -> Void = {}
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        player.isMuted = true
+        player.allowsExternalPlayback = false
+        player.preventsDisplaySleepDuringVideoPlayback = false
+        player.audiovisualBackgroundPlaybackPolicy = .pauses
+        playerLayer.player = player
+        playerLayer.videoGravity = .resizeAspectFill
+        isUserInteractionEnabled = false
+        backgroundColor = .clear
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func load(_ clip: CanvasClip) {
+        self.clip = clip
+        looper?.disableLooping()
+        player.removeAllItems()
+        let item: AVPlayerItem
+        var range: CMTimeRange?
+        switch clip {
+        case .file(let url):
+            item = AVPlayerItem(url: url)
+        case .stream(let url, let start, let length, let agent):
+            item = AVPlayerItem(asset: AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: agent]))
+            range = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600), duration: CMTime(seconds: length, preferredTimescale: 600))
+        }
+        looper = range.map { AVPlayerLooper(player: player, templateItem: item, timeRange: $0) } ?? AVPlayerLooper(player: player, templateItem: item)
+        // KVO may call from any thread.
+        readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { @Sendable [weak self] layer, _ in
+            guard layer.isReadyForDisplay else { return }
+            Task { @MainActor in self?.onReady() }
+        }
+        player.play()
+    }
+
+    func setPlaying(_ playing: Bool) {
+        if playing, player.rate == 0 { player.play() } else if !playing, player.rate != 0 { player.pause() }
+    }
+
+    func unload() {
+        readyObservation = nil
+        looper?.disableLooping()
+        looper = nil
+        player.removeAllItems()
+    }
+}

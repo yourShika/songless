@@ -74,12 +74,13 @@ jobs:
             xcrun simctl ui "$UDID" appearance $appearance
             for s in $SCREENS; do
               xcrun simctl terminate "$UDID" dev.openmusic.OpenMusicMobile > /dev/null 2>&1 || true
-              xcrun simctl launch "$UDID" dev.openmusic.OpenMusicMobile -OpenMusicMock YES -OpenMusicScreen "$s" > /dev/null
-              sleep 6
+              xcrun simctl launch --stdout="$PWD/shots/$s-$appearance.log" --stderr="$PWD/shots/$s-$appearance.err"                 "$UDID" dev.openmusic.OpenMusicMobile -OpenMusicMock YES -OpenMusicScreen "$s" > /dev/null
+              case "$s" in canvas*) sleep 40 ;; *) sleep 6 ;; esac
               xcrun simctl io "$UDID" screenshot --type=png "shots/$s-$appearance.png" > /dev/null 2>&1
             done
           done
           ls shots
+          grep -h CANVASTEST shots/*.log shots/*.err || true
 
       - uses: actions/upload-artifact@v4
         if: always()

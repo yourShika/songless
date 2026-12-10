@@ -12,6 +12,9 @@ struct NowPlayingView: View {
     @Namespace private var art
     /// The colors sampled for the song on show. Nil until the first sample of this presentation.
     @State private var palette: ArtworkPalette?
+    /// The song's music-video loop (Canvas), once found; shown after its first frame is ready.
+    @State private var canvas: CanvasClip?
+    @State private var canvasReady = false
 
     var body: some View {
         let player = model.player
@@ -19,6 +22,12 @@ struct NowPlayingView: View {
             // Reopening for a song already sampled starts on its colors, not a fade from gray over the zoom.
             Backdrop(palette: palette ?? ArtworkPalette.cached(player.current?.artwork) ?? .neutral,
                      dimmed: model.nowPlayingMode == .lyrics)
+            if let canvas, model.nowPlayingMode == .artwork {
+                CanvasLayer(clip: canvas, isPlaying: player.isPlaying, isReady: canvasReady) {
+                    withAnimation(.easeInOut(duration: 0.8)) { canvasReady = true }
+                }
+                .transition(.opacity)
+            }
             if let track = player.current {
                 VStack(spacing: 0) {
                     grabber
@@ -26,6 +35,8 @@ struct NowPlayingView: View {
                     case .artwork:
                         BigArtwork(track: track, isPlaying: player.isPlaying, namespace: art)
                             .frame(maxHeight: .infinity)
+                            // The loop takes the artwork's place; kept in the layout for the move to lyrics.
+                            .opacity(canvasShowing ? 0 : 1)
                         TitleRow(track: track, large: true)
                             .padding(.bottom, 18)
                     case .lyrics:
@@ -47,8 +58,12 @@ struct NowPlayingView: View {
         .preferredColorScheme(.dark)
         .foregroundStyle(.white)
         .tint(.white)
+        .animation(.easeInOut(duration: 0.4), value: model.nowPlayingMode)
         .task(id: player.current?.id) {
+            canvasReady = false
+            canvas = nil
             guard let track = player.current else { return }
+            async let loop: Void = loadCanvas(track)
             async let liked: Void = model.checkLiked(track)
             // Ready before Lyrics or Playing Next is tapped: the lyrics, and the small artwork the header flies to.
             async let lyrics: Void = model.prefetchLyrics(track)
@@ -61,9 +76,16 @@ struct NowPlayingView: View {
                 }
                 ArtworkPalette.remember(sampled, for: track.artwork)
             }
-            _ = await (liked, lyrics, header)
+            _ = await (liked, lyrics, header, loop)
         }
         .accessibilityAction(.escape) { dismiss() }
+    }
+
+    private var canvasShowing: Bool { canvas != nil && canvasReady }
+
+    private func loadCanvas(_ track: Track) async {
+        guard let clip = await model.canvas(for: track), !Task.isCancelled, model.player.current?.id == track.id else { return }
+        canvas = clip
     }
 
     /// The grabber (a tap closes, as does a swipe down) and where the music plays from, on up to two centered
@@ -123,6 +145,32 @@ private struct Backdrop: View {
         }
         .animation(.easeInOut(duration: 0.4), value: dimmed)
         .ignoresSafeArea()
+    }
+}
+
+// MARK: Canvas
+
+/// The music-video loop full screen, darkened top and bottom so the grabber, title and controls stay readable.
+private struct CanvasLayer: View {
+    let clip: CanvasClip
+    let isPlaying: Bool
+    let isReady: Bool
+    let onReady: () -> Void
+
+    var body: some View {
+        ZStack {
+            CanvasVideo(clip: clip, isPlaying: isPlaying, onReady: onReady)
+            LinearGradient(stops: [
+                .init(color: .black.opacity(0.55), location: 0),
+                .init(color: .black.opacity(0.0), location: 0.22),
+                .init(color: .black.opacity(0.0), location: 0.45),
+                .init(color: .black.opacity(0.85), location: 0.78),
+                .init(color: .black.opacity(0.92), location: 1),
+            ], startPoint: .top, endPoint: .bottom)
+        }
+        .opacity(isReady ? 1 : 0)
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
     }
 }
 

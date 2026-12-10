@@ -155,9 +155,12 @@ private struct PlaybackSection: View {
 
     var body: some View {
         @Bindable var settings = model.playback.settings
+        @Bindable var model = model
         let player = model.player
         Section {
             Toggle("Autoplay", isOn: $settings.autoplay)
+            Toggle("Canvas", isOn: $model.canvasEnabled)
+            Toggle("Spotify Fallback", isOn: $model.youtubeStandIn)
             Toggle("Sound Check", isOn: $settings.normalizeVolume)
             VStack(alignment: .leading, spacing: 6) {
                 LabeledContent("Crossfade") {
@@ -189,7 +192,7 @@ private struct PlaybackSection: View {
         } header: {
             Text("Playback").foregroundStyle(.secondaryText)
         } footer: {
-            Text("Autoplay keeps similar music going when the queue ends. Sound Check plays songs at a similar volume.")
+            Text("Autoplay keeps similar music going when the queue ends. Sound Check plays songs at a similar volume. Canvas loops the song's music video behind Now Playing. Spotify Fallback plays a Spotify song from YouTube Music when Spotify can't play it (the Spotify app isn't open).")
                 .foregroundStyle(.secondaryText)
         }
     }

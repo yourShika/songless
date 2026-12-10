@@ -1,0 +1,154 @@
+import AVFoundation
+import Foundation
+import OpenMusicCore
+
+/// A short, muted loop of a song's music video, shown behind Now Playing like Spotify's Canvas.
+public enum CanvasClip: Sendable, Hashable {
+    /// Cut once and kept in Caches: loops without using the network again.
+    case file(URL)
+    /// Cutting failed: loop this range of the remote video instead.
+    case stream(URL, start: TimeInterval, length: TimeInterval, userAgent: String)
+}
+
+/// Finds a song's YouTube Music copy and its official video from title, artists and length alone.
+enum SongMatcher {
+    /// Lowercased, without bracketed extras ("(Official Video)", "[Remastered]", "(feat. …)") and punctuation.
+    static func normalize(_ text: String) -> String {
+        var s = text.lowercased()
+        for (open, close) in [("(", ")"), ("[", "]")] {
+            while let a = s.firstIndex(of: Character(open)), let b = s[a...].firstIndex(of: Character(close)) {
+                s.removeSubrange(a...b)
+            }
+        }
+        for marker in [" - official", " feat. ", " feat ", " ft. ", " ft ", " - remaster", " - live"] {
+            if let r = s.range(of: marker) { s = String(s[..<r.lowerBound]) }
+        }
+        let kept = s.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? Character($0) : " " }
+        return String(kept).split(separator: " ").joined(separator: " ")
+    }
+
+    /// How well `candidate` stands for `target`. Title and an artist must agree; length breaks ties.
+    static func score(_ candidate: Track, for target: Track, lengthSlack: TimeInterval) -> Int {
+        let want = normalize(target.title)
+        let have = normalize(candidate.title)
+        guard !want.isEmpty, !have.isEmpty else { return 0 }
+        var score = 0
+        if have == want { score += 4 } else if have.contains(want) || want.contains(have) { score += 2 } else { return 0 }
+        let artists = target.artists.map { normalize($0.name) }.filter { !$0.isEmpty }
+        let line = normalize(candidate.artistLine + " " + candidate.title)
+        if artists.contains(where: { line.contains($0) }) { score += 3 } else if !artists.isEmpty { return 0 }
+        if let a = candidate.duration, let b = target.duration {
+            let diff = abs(a - b)
+            if diff <= 3 { score += 2 } else if diff <= lengthSlack { score += 1 } else { score -= 3 }
+        }
+        return score
+    }
+
+    static func best(_ candidates: [Track], for target: Track, lengthSlack: TimeInterval, minimum: Int = 6) -> Track? {
+        candidates
+            .map { ($0, score($0, for: target, lengthSlack: lengthSlack)) }
+            .filter { $0.1 >= minimum }
+            .max { $0.1 < $1.1 }?.0
+    }
+}
+
+extension InnerTubeClient {
+    /// Search limited to videos (official music videos and uploads).
+    func searchVideos(_ query: String) async throws -> [Track] {
+        let root = try await post("search", body: ["query": query, "params": "EgWKAQIQAWoMEA4QChADEAQQCRAF"], cacheable: true)
+        return PageParser.search(root, scope: .songs).tracks
+    }
+}
+
+/// Cuts a few seconds out of a remote video into a local file, without re-encoding.
+enum CanvasCutter {
+    static func cut(_ url: URL, userAgent: String, start: TimeInterval, length: TimeInterval, to file: URL) async throws {
+        let asset = AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: userAgent])
+        guard let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetPassthrough) else {
+            throw CocoaError(.featureUnsupported)
+        }
+        export.timeRange = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600),
+                                       duration: CMTime(seconds: length, preferredTimescale: 600))
+        try? FileManager.default.removeItem(at: file)
+        try await export.export(to: file, as: .mp4)
+    }
+
+    /// `cut`, given up after `seconds`.
+    static func cut(_ url: URL, userAgent: String, start: TimeInterval, length: TimeInterval, to file: URL, timeout seconds: Double) async throws {
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            group.addTask { try await cut(url, userAgent: userAgent, start: start, length: length, to: file) }
+            group.addTask {
+                try await Task.sleep(for: .seconds(seconds))
+                throw CancellationError()
+            }
+            defer { group.cancelAll() }
+            try await group.next()
+        }
+    }
+
+    /// Keeps the newest 150 clips (about 100 MB).
+    static func trim(_ folder: URL) {
+        let keys: [URLResourceKey] = [.contentModificationDateKey]
+        guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys), files.count > 150 else { return }
+        let dated = files.map { ($0, (try? $0.resourceValues(forKeys: Set(keys)).contentModificationDate) ?? .distantPast) }
+        for (url, _) in dated.sorted(by: { $0.1 > $1.1 }).dropFirst(150) { try? FileManager.default.removeItem(at: url) }
+    }
+}
+
+extension YouTubeMusicProvider {
+    static let canvasLength: TimeInterval = 8
+
+    /// The YouTube Music copy of a song from another service, shown with the original's title and cover.
+    /// Nil when nothing matches well enough (title and artist must agree).
+    public func matchSong(_ track: Track) async -> Track? {
+        let query = ([track.artists.first?.name, track.title].compactMap { $0 }).joined(separator: " ")
+        guard let results = try? await client.search(query, scope: .songs),
+              let hit = SongMatcher.best(results.tracks.filter(\.isPlayable), for: track, lengthSlack: 10) else { return nil }
+        var extra = hit.extra
+        extra["substituteFor"] = track.id
+        // YouTube's artist and album links, so Go to Artist / Album open YouTube Music pages.
+        let artists = hit.artists.isEmpty ? track.artists.map { ArtistRef(id: nil, name: $0.name) } : hit.artists
+        return Track(providerID: hit.providerID, provider: .youtubeMusic, title: track.title, artists: artists,
+                     album: hit.album, duration: hit.duration ?? track.duration, artwork: track.artwork ?? hit.artwork,
+                     isExplicit: track.isExplicit, isPlayable: true, extra: extra)
+    }
+
+    /// The song's official music video on YouTube, if it has one.
+    public func musicVideoID(for track: Track) async -> String? {
+        if track.provider == .youtubeMusic, track.extra["musicVideoType"] == "MUSIC_VIDEO_TYPE_OMV" { return track.providerID }
+        let query = ([track.artists.first?.name, track.title].compactMap { $0 }).joined(separator: " ")
+        guard let found = try? await client.searchVideos(query) else { return nil }
+        let videos = found.filter { $0.extra["musicVideoType"] == "MUSIC_VIDEO_TYPE_OMV" }
+        // Videos run longer than the song (intros, outros), so length only weighs in loosely.
+        return SongMatcher.best(videos, for: track, lengthSlack: 90, minimum: 5)?.providerID
+    }
+
+    /// A short loop from the song's music video, or nil when it has none. Cut clips are kept by video id.
+    public func canvasClip(for track: Track) async -> CanvasClip? {
+        guard let videoID = await musicVideoID(for: track) else { return nil }
+        let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Canvas", isDirectory: true)
+        let file = folder.appendingPathComponent("\(videoID).mp4")
+        if FileManager.default.fileExists(atPath: file.path) { return .file(file) }
+        guard let info = try? await client.player(videoId: videoID, profile: .visionOS), info.status == "OK" else { return nil }
+        // H.264, small: 480p, else 360p, else 720p, else the lightest H.264 there is.
+        let videos = info.formats.filter { $0.mimeType.hasPrefix("video/mp4") && $0.mimeType.contains("avc1") && $0.url != nil && !$0.isCiphered }
+        guard let format = [135, 134, 136].lazy.compactMap({ itag in videos.first { $0.itag == itag } }).first ?? videos.min(by: { $0.bitrate < $1.bitrate }),
+              let url = format.url else { return nil }
+        let length = info.lengthSeconds ?? track.duration ?? 180
+        // Past the intro, where most videos are in full swing.
+        let start = max(0, min(length * 0.35, length - Self.canvasLength - 5))
+        let agent = InnerTubeProfile.visionOS.userAgent
+        let partial = folder.appendingPathComponent("\(videoID).part.mp4")
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try await CanvasCutter.cut(url, userAgent: agent, start: start, length: Self.canvasLength, to: partial, timeout: 20)
+            try? FileManager.default.removeItem(at: file)
+            try FileManager.default.moveItem(at: partial, to: file)
+            CanvasCutter.trim(folder)
+            return .file(file)
+        } catch {
+            try? FileManager.default.removeItem(at: partial)
+            return .stream(url, start: start, length: Self.canvasLength, userAgent: agent)
+        }
+    }
+}

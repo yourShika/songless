@@ -31,6 +31,12 @@ public final class PlayerController {
         set { setShuffle(newValue) }
     }
 
+    /// Asked when a track fails to load: another service's copy to play in its place, or nil to skip as usual.
+    /// The stand-in carries `extra["substituteFor"]`, so it is never asked about again.
+    @ObservationIgnored public var substitute: (@MainActor (Track, any Error) async -> Track?)?
+    /// Told about every track that failed for good, just before it's skipped (the app shows why).
+    @ObservationIgnored public var onLoadFailure: (@MainActor (Track, String) -> Void)?
+
     public var repeatMode: RepeatMode = .off {
         didSet { if repeatMode != oldValue { queueDidChange() } }
     }
@@ -734,7 +740,7 @@ public final class PlayerController {
                 self.extendWithRadioIfNeeded()
             } catch {
                 guard let self, token == self.loadToken, !(error is CancellationError) else { return }
-                self.handleLoadFailure(error.localizedDescription, token: token)
+                self.substituteOrSkip(error.localizedDescription, error: error, token: token)
             }
         }
     }
@@ -744,6 +750,7 @@ public final class PlayerController {
     private func handleLoadFailure(_ message: String, token: Int) {
         guard token == loadToken else { return }
         lastError = message
+        if let track = currentEntry?.track { onLoadFailure?(track, message) }
         consecutiveFailures += 1
         let limit = min(Self.maxConsecutiveFailures, queue.count)
         if consecutiveFailures < limit, let next = nextIndex(wrapping: repeatMode == .all) {
@@ -790,7 +797,32 @@ public final class PlayerController {
         case .finished:
             trackFinished()
         case .failed(let message):
-            handleLoadFailure(message, token: loadToken)
+            substituteOrSkip(message, error: nil, token: loadToken)
+        }
+    }
+
+    /// A track that can't play: first another service's copy of it (a Spotify song from YouTube Music when Spotify
+    /// can't play), asked once per entry; else skip as usual.
+    private func substituteOrSkip(_ message: String, error: (any Error)?, token: Int) {
+        guard token == loadToken else { return }
+        guard let substitute, let i = currentIndex, queue.indices.contains(i), queue[i].track.extra["substituteFor"] == nil else {
+            return handleLoadFailure(message, token: token)
+        }
+        let entry = queue[i]
+        let position = currentTime
+        let autoplay = loadAutoplays
+        state = .loading
+        notify(.state)
+        Task { [weak self] in
+            let stand = await substitute(entry.track, error ?? ProviderError.unplayable(message))
+            guard let self, token == self.loadToken else { return }
+            if let stand, let at = self.queue.firstIndex(where: { $0.uid == entry.uid }), self.providers[stand.provider] != nil {
+                self.queue[at].track = stand
+                self.notify(.queue)
+                self.startEntry(at: at, startAt: position, autoplay: autoplay)
+            } else {
+                self.handleLoadFailure(message, token: token)
+            }
         }
     }
 

@@ -51,6 +51,12 @@ final class AppModel {
     /// first launch (`FirstRun.shouldShow`); nil once finished or skipped.
     var firstRun: FirstRunFlow?
     @ObservationIgnored let cache = PageCache()
+    /// Canvas loops by track (nil: the song has no video), for this run.
+    @ObservationIgnored var canvasCache: [String: CanvasClip?] = [:]
+    #if DEBUG
+    /// Snapshot runs: a real YouTube Music provider for the Canvas check, beside the sample-data ones.
+    @ObservationIgnored var debugYouTube: YouTubeMusicProvider?
+    #endif
 
     // MARK: Navigation
 
@@ -63,6 +69,14 @@ final class AppModel {
     /// The provider whose sign-in sheet is up.
     var signInProvider: ProviderID?
     var toast: Toast?
+    /// A Spotify song that Spotify can't play right now (no Connect device) plays from YouTube Music instead.
+    var youtubeStandIn = UserDefaults.standard.object(forKey: "playback.youtubeStandIn") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(youtubeStandIn, forKey: "playback.youtubeStandIn") }
+    }
+    /// A short muted loop of the song's music video behind Now Playing, like Spotify's Canvas.
+    var canvasEnabled = UserDefaults.standard.object(forKey: "playback.canvas") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(canvasEnabled, forKey: "playback.canvas") }
+    }
     /// The "New Playlist" sheet, with the songs to put in it.
     var mixPrompt: MixPrompt?
     /// The "Rename Playlist" sheet's playlist.
@@ -110,6 +124,7 @@ final class AppModel {
             providers = [YouTubeMusicProvider(), SpotifyProvider()]
         }
         for provider in providers { player.register(provider) }
+        installStandIns()
         // Sample-data runs keep their queue and settings apart, so a real launch never restores a mock song.
         let store = options.mock
             ? QueueStore(url: FileManager.default.temporaryDirectory.appendingPathComponent("openmusic-mock-queue.json"))
