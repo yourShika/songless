@@ -107,7 +107,7 @@ extension YouTubeMusicProvider {
         if let results = try? await client.search(query, scope: .songs) {
             found = SongMatcher.best(results.tracks.filter(\.isPlayable), for: track, lengthSlack: 10)
         }
-        if found == nil, let videos = try? await searchVideos(query) {
+        if found == nil, let videos = try? await client.searchVideos(query) {
             // Not on YouTube Music as a song (smaller artists often aren't): the uploaded video of it, same length.
             found = SongMatcher.best(videos.filter(\.isPlayable), for: track, lengthSlack: 15, minimum: 5)
         }
