@@ -29,7 +29,7 @@ jobs:
 
       - name: Xcode and XcodeGen
         run: |
-          sudo xcode-select -s /Applications/Xcode_27.app 2>/dev/null || sudo xcode-select -s /Applications/Xcode_26.6.app || true
+          x=$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1); echo "Using $x"; [ -n "$x" ] && sudo xcode-select -s "$x" || true
           xcodebuild -version
           command -v xcodegen || brew install xcodegen
           xcodegen generate --spec iOS/project.yml --quiet
