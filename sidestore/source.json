@@ -18,6 +18,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.0.1",
+          "buildVersion": "2",
+          "date": "2026-12-10",
+          "localizedDescription": "German and Polish, Settings › Language, a mark for the playing song's service, a lighter heart, brighter Library and History.",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/v1.0.1/Songless.ipa",
+          "size": 3615685,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.0.0",
           "buildVersion": "1",
           "date": "2026-12-10",
