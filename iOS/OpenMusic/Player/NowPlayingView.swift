@@ -10,6 +10,7 @@ struct NowPlayingView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var art
     /// The colors sampled for the song on show. Nil until the first sample of this presentation.
     @State private var palette: ArtworkPalette?
@@ -22,7 +23,7 @@ struct NowPlayingView: View {
     @State private var skipForward = true
     /// Canvas was just turned on from its mark: say so if this song has none.
     @State private var announceMissing = false
-    /// The cover following a finger (`CoverSwipe`).
+    /// The cover following a finger (`CoverSwipe`), and the card flying out after a committed swipe.
     @State private var coverDrag = CoverDrag()
     /// The next song change came from a swipe, whose direction `skipForward` already holds.
     @State private var swipedSkip = false
@@ -52,15 +53,17 @@ struct NowPlayingView: View {
                     topBar(track)
                     switch model.nowPlayingMode {
                     case .artwork:
-                        BigArtwork(track: track, isPlaying: player.isPlaying, namespace: art, forward: skipForward, drag: coverDrag)
+                        BigArtwork(track: track, cards: coverCards, isPlaying: player.isPlaying, namespace: art, forward: skipForward,
+                                   drag: coverDrag, reduceMotion: reduceMotion)
                             .frame(maxHeight: .infinity)
-                            // The loop takes the artwork's place; kept in the layout for the move to lyrics.
-                            .opacity(canvasShowing ? 0 : 1)
-                            // Swipes on the cover (or the Canvas in its place): right for the next song, left for the
-                            // previous one, up to close. Downward drags stay the page's and the cover's.
+                            // The loop takes the artwork's place (kept in the layout for the move to lyrics); a swipe
+                            // brings the cards back over it.
+                            .opacity(canvasShowing && coverDrag.axis == nil ? 0 : 1)
+                            // Swipes on the cover (or the Canvas in its place), like a stack of cards: left for the next
+                            // song, right for the previous one, up to close. Downward drags stay the page's and the cover's.
                             .contentShape(.rect)
                             .gesture(CoverSwipe(changed: coverDragChanged, ended: coverDragEnded))
-                            .sensoryFeedback(.impact(weight: .medium), trigger: swipeCommits)
+                            .sensoryFeedback(.impact(weight: .light), trigger: swipeCommits)
                             .accessibilityAction(named: Text("Next")) { player.next() }
                             .accessibilityAction(named: Text("Previous")) { player.previous() }
                             .accessibilityAction(named: Text("Close")) { model.isNowPlayingPresented = false }
@@ -170,29 +173,51 @@ struct NowPlayingView: View {
         coverDrag = drag
     }
 
-    /// Past 30 % of the width (or a flick) a sideways swipe skips: right to the next song, left to the previous one (as
-    /// the Previous button: back to the start after 3 s). Past a quarter of the height (or a flick) an upward one
-    /// closes. Otherwise the cover springs back.
+    /// The covers a swipe can reach: the song before and after this one in the queue (the first one again after the last
+    /// with Repeat All). Each card is its queue entry, so the one that slides in stays the same view once it is current.
+    private var coverCards: [CoverCard] {
+        let player = model.player
+        guard let current = player.currentEntry else { return [] }
+        var cards = [CoverCard(id: current.uid, role: 0, track: current.track)]
+        if let previous = player.previousEntries.last, previous.uid != current.uid {
+            cards.append(CoverCard(id: previous.uid, role: -1, track: previous.track))
+        }
+        if let next = player.upNext.first ?? (player.repeatMode == .all ? player.queue.first : nil),
+           !cards.contains(where: { $0.id == next.uid }) {
+            cards.append(CoverCard(id: next.uid, role: 1, track: next.track))
+        }
+        return cards
+    }
+
+    /// Past 30 % of the width, or thrown far enough, a sideways swipe flips to the neighbouring card: left to the next
+    /// song, right to the previous one (without a card there it only stretches and springs back). Past a quarter of the
+    /// height (or a flick) an upward one closes. Otherwise the cover springs back.
     private func coverDragEnded(_ drag: CoverDrag, velocity: CGSize) {
         let player = model.player
         switch drag.axis {
         case .horizontal:
             let dx = drag.offset.width
-            let commit = abs(dx) > drag.space.width * 0.3 || (abs(velocity.width) > 800 && velocity.width * dx > 0)
-            guard commit, player.current != nil else { return springBack() }
+            let width = drag.space.width
+            // Where a throw would come to rest, like DragGesture's predictedEndTranslation.
+            let predicted = dx + velocity.width * 0.25
+            let thrown = abs(predicted) > width * 0.3 && predicted * dx > 0 && abs(velocity.width) > 250
+            let next = dx < 0
+            let cards = coverCards
+            guard abs(dx) > width * 0.3 || thrown, cards.contains(where: { $0.role == (next ? 1 : -1) }) else { return springBack() }
             swipeCommits += 1
-            let next = dx > 0
-            let restarts = !next && (player.currentTime > 3 || player.currentIndex == 0)
-            if restarts {
-                player.previous()
-                return springBack()
+            // The card flies out the way it was swiped while the neighbour settles in the middle; then the player moves
+            // to that song. The cards already stand where the skip puts them, so the skip itself doesn't animate them
+            // again (the title row still crossfades, from the side the cards went).
+            var flying = drag
+            flying.fling = next ? -1 : 1
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                coverDrag = flying
+            } completion: {
+                skipForward = next
+                swipedSkip = true
+                coverDrag = CoverDrag()
+                if next { player.next() } else { player.backOneEntry() }
             }
-            // Right: the cover leaves to the right and the next one comes in from the left; left the other way round.
-            skipForward = !next
-            swipedSkip = true
-            // The leaving cover keeps where the finger left it and flies on from there; the new one starts centered.
-            coverDrag = CoverDrag()
-            if next { player.next() } else { player.previous() }
         case .up:
             let commit = -drag.offset.height > drag.space.height * 0.25 || velocity.height < -900
             guard commit else { return springBack() }
@@ -401,40 +426,86 @@ private struct CanvasLayer: View {
 
 // MARK: Artwork and title
 
+/// One cover in the stack Now Playing swipes through: the current song (role 0), the previous (-1) or the next (+1).
+struct CoverCard: Identifiable, Equatable {
+    /// The queue entry.
+    let id: UUID
+    let role: Int
+    let track: Track
+}
+
+/// The cover as a small stack of cards. Swiping sideways moves the current card with the finger (turning up to 8° at the
+/// screen's width and shrinking a little) while the neighbour in that direction slides in beside it; with Reduce Motion
+/// the two crossfade in place instead. A skip from the buttons or the lock screen slides the cards the same way; a jump
+/// further away brings the new cover in from the side.
 private struct BigArtwork: View {
     let track: Track
+    let cards: [CoverCard]
     let isPlaying: Bool
     let namespace: Namespace.ID
     var forward = true
-    /// A swipe in progress: the cover follows the finger, tilts a little and shrinks.
+    /// A swipe in progress, or the card flying out after one.
     var drag = CoverDrag()
+    var reduceMotion = false
+
+    /// Room between two cards.
+    private static let gap: CGFloat = 32
 
     var body: some View {
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height)
-            // A skip slides the next cover in over the last one, from the side the skip went, instead of a cut.
+            let travel = side + Self.gap
+            let dx = offset(travel: travel)
             ZStack {
-                ArtworkView(artwork: track.artwork, points: side)
-                    .frame(width: side, height: side)
-                    .clipShape(.rect(cornerRadius: 8))
-                    .scaleEffect(1 - drag.progress * (drag.axis == .up ? 0.25 : 0.08))
-                    .rotationEffect(.degrees(drag.axis == .horizontal ? Double(drag.offset.width / max(1, drag.space.width)) * 10 : 0))
-                    .offset(x: drag.axis == .horizontal ? drag.offset.width : 0, y: drag.axis == .up ? min(0, drag.offset.height) : 0)
-                    .id(track.id)
-                    .transition(.asymmetric(
-                        insertion: .move(edge: forward ? .trailing : .leading).combined(with: .scale(scale: 0.92)),
-                        removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
+                ForEach(cards) { card in
+                    let x = CGFloat(card.role) * travel + dx
+                    let away = min(1, abs(x) / travel)
+                    ArtworkView(artwork: card.track.artwork, points: side)
+                        .frame(width: side, height: side)
+                        .clipShape(.rect(cornerRadius: 8))
+                        .scaleEffect(reduceMotion ? 1 : 1 - 0.06 * away)
+                        .rotationEffect(.degrees(reduceMotion || card.role != 0 ? 0 : 8 * Double(max(-1, min(1, dx / max(1, drag.space.width))))))
+                        .offset(x: reduceMotion ? 0 : x)
+                        .opacity(opacity(card, dx: dx, travel: travel))
+                        .zIndex(card.role == 0 ? 1 : 0)
+                        .transition(reduceMotion ? .opacity : .asymmetric(
+                            insertion: .move(edge: forward ? .trailing : .leading).combined(with: .scale(scale: 0.92)),
+                            removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
+                }
             }
-            .animation(.spring(response: 0.55, dampingFraction: 0.86), value: track.id)
+            .animation(.spring(response: 0.55, dampingFraction: 0.86), value: cards.first?.id)
                 .frame(width: side, height: side)
+                .scaleEffect(1 - (drag.axis == .up ? drag.progress * 0.25 : 0))
+                .offset(y: drag.axis == .up ? min(0, drag.offset.height) : 0)
                 .matchedGeometryEffect(id: "art", in: namespace)
                 .shadow(color: .black.opacity(0.45), radius: isPlaying ? 28 : 12, y: isPlaying ? 18 : 8)
                 .scaleEffect(isPlaying ? 1 : 0.9)
                 .animation(.spring(response: 0.45, dampingFraction: 0.72), value: isPlaying)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityElement()
                 .accessibilityLabel("Artwork for \(track.title)")
         }
         .padding(.vertical, 24)
+    }
+
+    /// How far the cards are moved: with the finger, stretched against resistance where there is no card to come
+    /// (`travel` at most), or all the way once a swipe is committed.
+    private func offset(travel: CGFloat) -> CGFloat {
+        if drag.fling != 0 { return drag.fling * travel }
+        guard drag.axis == .horizontal else { return 0 }
+        let raw = drag.offset.width
+        guard raw != 0 else { return 0 }
+        if cards.contains(where: { $0.role == (raw < 0 ? 1 : -1) }) { return max(-travel, min(travel, raw)) }
+        let limit = travel * 0.18
+        return (raw < 0 ? -1 : 1) * limit * (1 - 1 / (abs(raw) / limit + 1))
+    }
+
+    /// The current card is always shown; a neighbour only while the cards move towards it. Reduce Motion fades the two.
+    private func opacity(_ card: CoverCard, dx: CGFloat, travel: CGFloat) -> Double {
+        let progress = Double(min(1, abs(dx) / travel))
+        let incoming = card.role != 0 && Double(card.role) * Double(dx) < 0
+        if reduceMotion { return card.role == 0 ? 1 - progress : incoming ? progress : 0 }
+        return card.role == 0 || (incoming && abs(dx) > 0.5) ? 1 : 0
     }
 }
 
@@ -445,6 +516,8 @@ struct CoverDrag: Equatable {
     var offset: CGSize = .zero
     /// The screen's size, for the thresholds.
     var space: CGSize = CGSize(width: 390, height: 844)
+    /// After a committed sideways swipe: -1 while the card flies out to the left (next song), 1 to the right (previous).
+    var fling: CGFloat = 0
 
     /// 0 at rest, 1 at the commit threshold's distance and beyond.
     var progress: CGFloat {

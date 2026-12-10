@@ -610,6 +610,13 @@ public final class PlayerController {
         }
     }
 
+    /// Goes back one entry whatever the position, keeping play or pause as Next does. Now Playing's card swipe shows the
+    /// previous song as a card, so it goes there instead of restarting this one like `previous()`.
+    public func backOneEntry() {
+        guard let i = currentIndex, i > 0 else { return }
+        go(to: i - 1, autoplay: shouldAutoplayOnSkip)
+    }
+
     public func seek(to seconds: TimeInterval) {
         let target = max(0, min(seconds, duration ?? .greatestFiniteMagnitude))
         if !needsLoad { activeEngine?.seek(to: target) }
