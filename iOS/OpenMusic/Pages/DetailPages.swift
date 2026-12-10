@@ -52,7 +52,9 @@ private func duration(_ tracks: [Track]) -> String? {
     let total = tracks.compactMap(\.duration).reduce(0, +)
     guard total > 0 else { return nil }
     let minutes = Int(total / 60)
-    return minutes >= 60 ? "\(minutes / 60) hr \(minutes % 60) min" : "\(minutes) min"
+    return minutes >= 60
+        ? String(localized: "\(minutes / 60) hr \(minutes % 60) min", bundle: .app)
+        : String(localized: "\(minutes) min", bundle: .app)
 }
 
 // MARK: Album
@@ -119,7 +121,11 @@ private struct AlbumContent: View {
                     Divider().padding(.leading, Metrics.gutter + 36)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(detail.tracks.count) songs\(duration(detail.tracks).map { ", \($0)" } ?? "")")
+                    if let length = duration(detail.tracks) {
+                        Text("\(detail.tracks.count) songs, \(length)")
+                    } else {
+                        Text("\(detail.tracks.count) songs")
+                    }
                     if let footnote = detail.footnote { Text(footnote) }
                 }
                 .font(.footnote)
@@ -127,7 +133,7 @@ private struct AlbumContent: View {
                 .padding(.horizontal, Metrics.gutter)
                 .padding(.vertical, 14)
                 if !detail.moreByArtist.isEmpty {
-                    SectionHeader(title: "More by \(album.artistLine)").padding(.top, 16).padding(.bottom, 12)
+                    SectionHeader(title: String(localized: "More by \(album.artistLine)", bundle: .app)).padding(.top, 16).padding(.bottom, 12)
                     Carousel { ForEach(detail.moreByArtist) { MediaCard(item: .album($0)) } }
                 }
             }
@@ -138,10 +144,10 @@ private struct AlbumContent: View {
 
     private func kindLabel(_ kind: AlbumKind) -> String? {
         switch kind {
-        case .album: "Album"
-        case .single: "Single"
-        case .ep: "EP"
-        case .compilation: "Compilation"
+        case .album: String(localized: "Album", bundle: .app)
+        case .single: String(localized: "Single", bundle: .app)
+        case .ep: String(localized: "EP", bundle: .app)
+        case .compilation: String(localized: "Compilation", bundle: .app)
         case .unknown: nil
         }
     }
@@ -187,7 +193,7 @@ private struct PlaylistContent: View {
         let isCurrent = model.player.currentContext == context
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                CollectionHeader(artwork: playlist.artwork, title: playlist.title, artist: playlist.owner, meta: playlist.trackCount.map { "\($0) songs" },
+                CollectionHeader(artwork: playlist.artwork, title: playlist.title, artist: playlist.owner, meta: playlist.trackCount.map { String(localized: "\($0) songs", bundle: .app) },
                                  placeholder: "music.note.list")
                 PlayShuffleButtons(
                     play: {
@@ -273,7 +279,7 @@ private struct ArtistContent: View {
                 hero(artist, context: context)
                 if !detail.topTracks.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        SectionHeader(title: "Top Songs")
+                        SectionHeader(title: String(localized: "Top Songs", bundle: .app))
                         ForEach(Array(detail.topTracks.prefix(10).enumerated()), id: \.element.id) { i, track in
                             TrackRow(track: track) { model.play(detail.topTracks, startAt: i, from: context) }
                                 .padding(.vertical, 4)
@@ -281,24 +287,24 @@ private struct ArtistContent: View {
                         }
                     }
                 }
-                albumRow("Albums", detail.albums)
-                albumRow("Singles & EPs", detail.singles)
+                albumRow(String(localized: "Albums", bundle: .app), detail.albums)
+                albumRow(String(localized: "Singles & EPs", bundle: .app), detail.singles)
                 if !detail.playlists.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "Playlists")
+                        SectionHeader(title: String(localized: "Playlists", bundle: .app))
                         Carousel { ForEach(detail.playlists) { MediaCard(item: .playlist($0)) } }
                     }
                 }
-                albumRow("Appears On", detail.appearsOn)
+                albumRow(String(localized: "Appears On", bundle: .app), detail.appearsOn)
                 if !detail.related.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "Similar Artists")
+                        SectionHeader(title: String(localized: "Similar Artists", bundle: .app))
                         Carousel { ForEach(detail.related) { ArtistCircle(artist: $0) } }
                     }
                 }
                 if let bio = detail.bio, !bio.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        SectionHeader(title: "About \(artist.name)")
+                        SectionHeader(title: String(localized: "About \(artist.name)", bundle: .app))
                         ExpandableText(text: bio, lineLimit: 5).padding(.horizontal, Metrics.gutter)
                     }
                 }

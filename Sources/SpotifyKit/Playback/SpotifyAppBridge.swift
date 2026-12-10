@@ -253,7 +253,7 @@ public actor SpotifyAppBridge {
     public nonisolated static var isInstalled: Bool { false }
     public nonisolated static var isRunning: Bool { false }
 
-    private static var unavailable: ProviderError { .unplayable("Spotify plays on iPhone through Spotify Connect.") }
+    private static var unavailable: ProviderError { .unplayable(String(localized: "Spotify plays on iPhone through Spotify Connect.", bundle: .app)) }
 
     public func launchIfNeeded() async throws { throw Self.unavailable }
     public func permission(ask: Bool) -> Permission { .notRunning }
@@ -270,6 +270,6 @@ public struct SpotifyAppError: LocalizedError, Sendable, Hashable {
     public var isPermissionDenied: Bool { code == errAEEventNotPermitted || code == errAEEventWouldRequireUserConsent }
     public var isNotRunning: Bool { true }
     public var isNoSuchObject: Bool { code == -1728 || code == -1719 }
-    public var errorDescription: String? { "The Spotify app can't be controlled on iPhone." }
+    public var errorDescription: String? { String(localized: "The Spotify app can't be controlled on iPhone.", bundle: .app) }
 }
 #endif

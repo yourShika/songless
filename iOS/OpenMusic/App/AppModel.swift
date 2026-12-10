@@ -84,6 +84,15 @@ final class AppModel {
     var canvasEnabled = UserDefaults.standard.object(forKey: "playback.canvas") as? Bool ?? true {
         didSet { UserDefaults.standard.set(canvasEnabled, forKey: "playback.canvas") }
     }
+    /// Settings › Language: "" follows the iPhone, else "en", "de" or "pl" (`AppLanguage`).
+    var language = AppLanguage.choice {
+        didSet { AppLanguage.set(language) }
+    }
+    /// The locale the views get, for the language in use (`RootView` and the sheets it presents).
+    var locale: Locale {
+        _ = language
+        return AppLanguage.locale
+    }
     /// Home has shown its shelves once: the launch curtain may lift.
     var homeShown = false
     /// The "New Playlist" sheet, with the songs to put in it.
@@ -271,7 +280,7 @@ final class AppModel {
                 track = (try? await provider.linkedTrack(track)) ?? track
             }
             guard let ref = track.album, let id = ref.id else {
-                return show(Toast(text: "No album for this song", symbol: "square.stack"))
+                return show(Toast(text: String(localized: "No album for this song", bundle: .app), symbol: "square.stack"))
             }
             open(.album(Album(providerID: id, provider: track.provider, title: ref.title, artists: track.artists, artwork: track.artwork)))
         }
@@ -284,7 +293,7 @@ final class AppModel {
                 track = (try? await provider.linkedTrack(track)) ?? track
             }
             guard let ref = track.artists.first(where: { $0.id != nil }), let id = ref.id else {
-                return show(Toast(text: "No artist page for this song", symbol: "music.mic"))
+                return show(Toast(text: String(localized: "No artist page for this song", bundle: .app), symbol: "music.mic"))
             }
             open(.artist(Artist(providerID: id, provider: track.provider, name: ref.name)))
         }
@@ -379,7 +388,7 @@ final class AppModel {
         Task {
             guard let (tracks, context) = await tracks(for: item) else { return }
             player.playNext(tracks, from: context)
-            show(Toast(text: "Playing Next", symbol: "text.line.first.and.arrowtriangle.forward"))
+            show(Toast(text: String(localized: "Playing Next", bundle: .app), symbol: "text.line.first.and.arrowtriangle.forward"))
         }
     }
 
@@ -387,7 +396,7 @@ final class AppModel {
         Task {
             guard let (tracks, context) = await tracks(for: item) else { return }
             player.addToQueue(tracks, from: context)
-            show(Toast(text: "Added to Queue", symbol: "text.line.last.and.arrowtriangle.forward"))
+            show(Toast(text: String(localized: "Added to Queue", bundle: .app), symbol: "text.line.last.and.arrowtriangle.forward"))
         }
     }
 
@@ -416,7 +425,7 @@ final class AppModel {
     /// Plays one of the listener's own playlists. Each song plays through its own service.
     func play(_ mix: Mix, startAt index: Int = 0, shuffled: Bool = false) {
         let playable = mix.tracks.filter(\.isPlayable)
-        guard !playable.isEmpty else { return show(Toast(text: "This playlist is empty", symbol: "music.note.list")) }
+        guard !playable.isEmpty else { return show(Toast(text: String(localized: "This playlist is empty", bundle: .app), symbol: "music.note.list")) }
         let start = index < mix.tracks.count ? playable.firstIndex { $0.id == mix.tracks[index].id } ?? 0 : 0
         play(playable, startAt: start, shuffled: shuffled, from: mix.context)
     }
@@ -427,9 +436,11 @@ final class AppModel {
             guard let (tracks, _) = await tracks(for: item), let mix = mixes.mix(id) else { return }
             let added = mixes.add(tracks, to: id)
             if added == 0 {
-                show(Toast(text: tracks.count == 1 ? "Already in \(mix.title)" : "Already all in \(mix.title)", symbol: "checkmark.circle"))
+                show(Toast(text: tracks.count == 1 ? String(localized: "Already in \(mix.title)", bundle: .app)
+                                    : String(localized: "Already all in \(mix.title)", bundle: .app), symbol: "checkmark.circle"))
             } else {
-                show(Toast(text: added == 1 ? "Added to \(mix.title)" : "Added \(added) songs to \(mix.title)", symbol: "text.badge.plus"))
+                show(Toast(text: added == 1 ? String(localized: "Added to \(mix.title)", bundle: .app)
+                                    : String(localized: "Added \(added) songs to \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
             }
         }
     }
@@ -445,7 +456,8 @@ final class AppModel {
             var tracks: [Track] = []
             if let item, let (resolved, _) = await self.tracks(for: item) { tracks = resolved }
             let mix = mixes.create(title: title, tracks: tracks)
-            show(Toast(text: tracks.isEmpty ? "Created \(mix.title)" : "Added to \(mix.title)", symbol: "text.badge.plus"))
+            show(Toast(text: tracks.isEmpty ? String(localized: "Created \(mix.title)", bundle: .app)
+                                : String(localized: "Added to \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
         }
     }
 
@@ -552,7 +564,7 @@ final class AppModel {
             do {
                 try await provider.setSaved(item, saved: saved)
                 cache.invalidate(prefix: "library")
-                show(Toast(text: saved ? "Added to Library" : "Removed from Library", symbol: saved ? "plus.circle.fill" : "minus.circle.fill"))
+                show(Toast(text: saved ? String(localized: "Added to Library", bundle: .app) : String(localized: "Removed from Library", bundle: .app), symbol: saved ? "plus.circle.fill" : "minus.circle.fill"))
             } catch { report(error) }
         }
     }

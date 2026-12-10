@@ -11,14 +11,14 @@ import SwiftUI
 private let neutralTint = Color(nsColor: .systemGray)
 
 /// What playing music needs, shown wherever the listener signs in.
-private let playbackNote = "To play music you need Spotify Premium (to play through Spotify Connect) or the Spotify app on this Mac."
-private let signInDetail = "Sign in with your Spotify account in your browser."
-private let waitingText = "Waiting for your browser…"
+private var playbackNote: LocalizedStringKey { "To play music you need Spotify Premium (to play through Spotify Connect) or the Spotify app on this Mac." }
+private var signInDetail: LocalizedStringKey { "Sign in with your Spotify account in your browser." }
+private var waitingText: LocalizedStringKey { "Waiting for your browser…" }
 #else
 private let neutralTint = Color(uiColor: .systemGray)
-private let playbackNote = "\(ProductInfo.name) plays Spotify through Spotify Connect: it needs Premium and Spotify open on a device, such as this iPhone or a speaker."
-private let signInDetail = "Sign in with your Spotify account."
-private let waitingText = "Waiting for Spotify…"
+private var playbackNote: LocalizedStringKey { "\(ProductInfo.name) plays Spotify through Spotify Connect: it needs Premium and Spotify open on a device, such as this iPhone or a speaker." }
+private var signInDetail: LocalizedStringKey { "Sign in with your Spotify account." }
+private var waitingText: LocalizedStringKey { "Waiting for Spotify…" }
 #endif
 
 // MARK: Sign-in sheet
@@ -68,7 +68,7 @@ struct SpotifySignInContent: View {
             if needsClientID {
                 Notice("You chose to use your own Client ID. Paste it in Settings › Spotify › Advanced, or turn that option off.")
             } else if case .failed(let message) = status {
-                Notice(message)
+                Notice(verbatim: message)
             }
 
             HStack(spacing: 8) {
@@ -101,12 +101,13 @@ struct SpotifySignInContent: View {
 
 /// A short problem message. Yellow system warning symbol, normal text: no red.
 private struct Notice: View {
-    let message: String
-    init(_ message: String) { self.message = message }
+    let message: Text
+    init(_ key: LocalizedStringKey) { message = Text(key) }
+    init(verbatim message: String) { self.message = Text(message) }
 
     var body: some View {
         Label {
-            Text(message).fixedSize(horizontal: false, vertical: true)
+            message.fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: "exclamationmark.triangle.fill").symbolRenderingMode(.multicolor)
         }
@@ -179,11 +180,8 @@ struct SpotifySetupSteps: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             step(1) {
-                HStack(spacing: 4) {
-                    Text("Open the")
-                    Link("Spotify Developer Dashboard", destination: URL(string: "https://developer.spotify.com/dashboard")!)
-                    Text("and click Create app.")
-                }
+                // One sentence with the link inside, so it wraps and translates as a whole.
+                Text("Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and click Create app.")
             }
             step(2) { Text("Give it any name and description, and tick **Web API**.") }
             step(3) {
@@ -261,7 +259,7 @@ struct SpotifyPlaybackSection: View {
                     Picker("Connect device", selection: $engine.connectDeviceID) {
                         Text("Active device").tag(String?.none)
                         ForEach(engine.devices) { device in
-                            Text(device.isActive ? "\(device.name) (active)" : device.name).tag(Optional(device.id))
+                            (device.isActive ? Text("\(device.name) (active)") : Text(verbatim: device.name)).tag(Optional(device.id))
                         }
                     }
                     Button {
@@ -277,7 +275,7 @@ struct SpotifyPlaybackSection: View {
                     .foregroundStyle(.readableSecondary)
             }
             if let error = engine.lastError {
-                Notice(error)
+                Notice(verbatim: error)
             }
         } header: {
             // "Spotify" over "Playback" in Settings › Accounts; "Playback" alone elsewhere.

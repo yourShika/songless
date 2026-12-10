@@ -54,16 +54,16 @@ public enum ClerkError: LocalizedError, Sendable, Equatable {
         switch self {
         case .refused(_, let message): message
         case .unsupportedRequirements(let fields):
-            "This server's sign-in also asks for \(fields.joined(separator: ", ")), which \(ProductInfo.name) doesn't support. Its Clerk app should ask only for an email address."
-        case .notConfigured: "This server isn't set up for sign-in yet."
-        case .sessionEnded: "You were signed out. Sign in again."
-        case .network(let why): "Can't reach the sign-in service: \(why)"
-        case .unexpected(let why): "Sign-in failed: \(why)"
-        case .stale: "You signed out while that was in progress."
+            String(localized: "This server's sign-in also asks for \(fields.joined(separator: ", ")), which \(ProductInfo.name) doesn't support. Its Clerk app should ask only for an email address.", bundle: .app)
+        case .notConfigured: String(localized: "This server isn't set up for sign-in yet.", bundle: .app)
+        case .sessionEnded: String(localized: "You were signed out. Sign in again.", bundle: .app)
+        case .network(let why): String(localized: "Can't reach the sign-in service: \(why)", bundle: .app)
+        case .unexpected(let why): String(localized: "Sign-in failed: \(why)", bundle: .app)
+        case .stale: String(localized: "You signed out while that was in progress.", bundle: .app)
         case .originChanged(let host):
-            "This server now signs in through a different service (\(host)), so \(ProductInfo.name) signed you out instead of sending your sign-in there. Sign in again only if you trust this server."
+            String(localized: "This server now signs in through a different service (\(host)), so \(ProductInfo.name) signed you out instead of sending your sign-in there. Sign in again only if you trust this server.", bundle: .app)
         case .otherSessionNotAdopted(let name):
-            "Your sign-in on this device ended. \(ProductInfo.name) signed you out instead of switching to another sign-in it found (\(name)). Sign in again to choose the account."
+            String(localized: "Your sign-in on this device ended. \(ProductInfo.name) signed you out instead of switching to another sign-in it found (\(name)). Sign in again to choose the account.", bundle: .app)
         }
     }
 }
@@ -88,7 +88,7 @@ public struct ClerkUser: Codable, Sendable, Hashable {
     public var displayName: String {
         let name = [firstName, lastName].compactMap { $0?.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
         if !name.isEmpty { return name }
-        return email ?? "Signed in"
+        return email ?? String(localized: "Signed in", bundle: .app)
     }
 }
 
@@ -452,7 +452,7 @@ public actor ClerkClient: AuthTokenProvider {
             return try await finish(signUp)
         }
         if let error = (signIn["first_factor_verification"] as? [String: Any])?["error"] as? [String: Any] {
-            throw ClerkError.refused(code: error["code"] as? String ?? "oauth", message: Self.message(error) ?? "Sign-in was cancelled.")
+            throw ClerkError.refused(code: error["code"] as? String ?? "oauth", message: Self.message(error) ?? String(localized: "Sign-in was cancelled.", bundle: .app))
         }
         return try await finish(signIn)
     }
@@ -577,7 +577,7 @@ public actor ClerkClient: AuthTokenProvider {
         guard (200..<300).contains(http.statusCode) else {
             let first = (object["errors"] as? [[String: Any]])?.first
             let code = first?["code"] as? String ?? "http_\(http.statusCode)"
-            throw ClerkError.refused(code: code, message: first.flatMap(Self.message) ?? "Sign-in failed (\(http.statusCode)).")
+            throw ClerkError.refused(code: code, message: first.flatMap(Self.message) ?? String(localized: "Sign-in failed (\(http.statusCode)).", bundle: .app))
         }
         return object
     }

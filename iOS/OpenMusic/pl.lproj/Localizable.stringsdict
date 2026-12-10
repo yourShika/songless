@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>%lld Minutes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld minuty</string>
+			<key>many</key>
+			<string>%lld minut</string>
+			<key>one</key>
+			<string>%lld minuta</string>
+			<key>other</key>
+			<string>%lld minut</string>
+		</dict>
+	</dict>
+	<key>%lld seconds</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld sekundy</string>
+			<key>many</key>
+			<string>%lld sekund</string>
+			<key>one</key>
+			<string>%lld sekunda</string>
+			<key>other</key>
+			<string>%lld sekund</string>
+		</dict>
+	</dict>
+	<key>%lld songs</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld utwory</string>
+			<key>many</key>
+			<string>%lld utworów</string>
+			<key>one</key>
+			<string>%lld utwór</string>
+			<key>other</key>
+			<string>%lld utworów</string>
+		</dict>
+	</dict>
+	<key>%lld songs, %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld utwory, %@</string>
+			<key>many</key>
+			<string>%lld utworów, %@</string>
+			<key>one</key>
+			<string>%lld utwór, %@</string>
+			<key>other</key>
+			<string>%lld utworów, %@</string>
+		</dict>
+	</dict>
+	<key>Added %lld songs to %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Dodano %1$lld utwory do „%2$@”</string>
+			<key>many</key>
+			<string>Dodano %1$lld utworów do „%2$@”</string>
+			<key>one</key>
+			<string>Dodano %1$lld utwór do „%2$@”</string>
+			<key>other</key>
+			<string>Dodano %1$lld utworów do „%2$@”</string>
+		</dict>
+	</dict>
+	<key>Restored %lld playlists. Settings take effect the next time Songless starts.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Przywrócono %lld playlisty. Ustawienia zaczną działać po następnym uruchomieniu Songless.</string>
+			<key>many</key>
+			<string>Przywrócono %lld playlist. Ustawienia zaczną działać po następnym uruchomieniu Songless.</string>
+			<key>one</key>
+			<string>Przywrócono %lld playlistę. Ustawienia zaczną działać po następnym uruchomieniu Songless.</string>
+			<key>other</key>
+			<string>Przywrócono %lld playlist. Ustawienia zaczną działać po następnym uruchomieniu Songless.</string>
+		</dict>
+	</dict>
+	<key>Syncing with %lld other devices</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Synchronizacja z %lld innymi urządzeniami</string>
+			<key>many</key>
+			<string>Synchronizacja z %lld innymi urządzeniami</string>
+			<key>one</key>
+			<string>Synchronizacja z %lld innym urządzeniem</string>
+			<key>other</key>
+			<string>Synchronizacja z %lld innymi urządzeniami</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

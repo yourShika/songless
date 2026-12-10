@@ -396,9 +396,9 @@ public actor SpotifyAPI {
         let body = try? JSONDecoder().decode(SP.APIErrorBody.self, from: data)
         let message = body?.error.message ?? String(decoding: data.prefix(200), as: UTF8.self)
         switch (status, body?.error.reason) {
-        case (403, "PREMIUM_REQUIRED"): return .unplayable("Spotify Connect playback needs Spotify Premium.")
-        case (404, "NO_ACTIVE_DEVICE"): return .unplayable("No active Spotify device. Open Spotify on a device, or pick one in Settings.")
-        case (_, "NO_ACTIVE_DEVICE"): return .unplayable("No active Spotify device.")
+        case (403, "PREMIUM_REQUIRED"): return .unplayable(String(localized: "Spotify Connect playback needs Spotify Premium.", bundle: .app))
+        case (404, "NO_ACTIVE_DEVICE"): return .unplayable(String(localized: "No active Spotify device. Open Spotify on a device, or pick one in Settings.", bundle: .app))
+        case (_, "NO_ACTIVE_DEVICE"): return .unplayable(String(localized: "No active Spotify device.", bundle: .app))
         case (404, _): return .notFound
         case (429, _): return .rateLimited
         default: return .server(status, message)

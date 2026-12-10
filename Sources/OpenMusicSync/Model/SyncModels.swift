@@ -399,14 +399,14 @@ public enum CommandFailure: String, Codable, Sendable, Hashable {
     /// What the sender shows when no sealed message came (or it didn't open there). `device` is the target's name.
     public func message(device: String) -> String {
         switch self {
-        case .expired: "The command expired before it reached \(device)."
-        case .unavailable: "\(device) can't run commands right now."
-        case .nothingToPlay: "Nothing is loaded on \(device)."
-        case .needsKey: "\(device) doesn't have your sign-in key yet. Allow it on a device that has your sign-ins, then try again."
-        case .unreadable: "\(device) couldn't open what this device sent. Try again in a moment."
-        case .providerUnavailable: "That service isn't signed in on \(device)."
-        case .playbackFailed: "\(device) couldn't play it."
-        case .failed: "That didn't work on \(device)."
+        case .expired: String(localized: "The command expired before it reached \(device).", bundle: .app)
+        case .unavailable: String(localized: "\(device) can't run commands right now.", bundle: .app)
+        case .nothingToPlay: String(localized: "Nothing is loaded on \(device).", bundle: .app)
+        case .needsKey: String(localized: "\(device) doesn't have your sign-in key yet. Allow it on a device that has your sign-ins, then try again.", bundle: .app)
+        case .unreadable: String(localized: "\(device) couldn't open what this device sent. Try again in a moment.", bundle: .app)
+        case .providerUnavailable: String(localized: "That service isn't signed in on \(device).", bundle: .app)
+        case .playbackFailed: String(localized: "\(device) couldn't play it.", bundle: .app)
+        case .failed: String(localized: "That didn't work on \(device).", bundle: .app)
         }
     }
 }

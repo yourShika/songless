@@ -326,8 +326,12 @@ public final class SignInSync {
         try await task.value
     }
 
-    static let unreadableMessage = "A sign-in in the library couldn't be opened, so this device signed out of it. Sign in again here to replace it."
-    static let foreignMessage = "This sign-in came from the library this device left, so it isn't shared here. Sign in again to share one."
+    static var unreadableMessage: String {
+        String(localized: "A sign-in in the library couldn't be opened, so this device signed out of it. Sign in again here to replace it.", bundle: .app)
+    }
+    static var foreignMessage: String {
+        String(localized: "This sign-in came from the library this device left, so it isn't shared here. Sign in again to share one.", bundle: .app)
+    }
 
     private func sync(_ provider: ProviderID) async {
         let session = self.session
@@ -378,7 +382,7 @@ public final class SignInSync {
             }
             guard entry.keyId == key.id else {
                 // While the key is being replaced the entry may already be sealed with the new one.
-                status[provider] = endpoint.vaultWritesPaused ? .waiting : .failed("This sign-in was sealed with another library key.")
+                status[provider] = endpoint.vaultWritesPaused ? .waiting : .failed(String(localized: "This sign-in was sealed with another library key.", bundle: .app))
                 return
             }
             // Legacy (v1) ciphertext is accepted only at revision 0; every later revision must open as v2 for exactly it.
@@ -560,7 +564,7 @@ public final class SignInSync {
     }
 
     static func deletionFailedMessage(_ error: any Error) -> String {
-        "This device was signed out from the library, but its saved sign-in couldn't be deleted (\(error.localizedDescription)). \(ProductInfo.name) keeps trying and shares nothing from this device until it's gone."
+        String(localized: "This device was signed out from the library, but its saved sign-in couldn't be deleted (\(error.localizedDescription)). \(ProductInfo.name) keeps trying and shares nothing from this device until it's gone.", bundle: .app)
     }
 
     /// Re-seals a legacy entry (just opened at revision 0) in the current format at revision 1, with compare and

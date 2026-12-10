@@ -130,7 +130,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             #if os(macOS)
             throw ProviderError.unplayable("Install the Spotify app on this Mac, or sign in with Spotify Premium to play on a Spotify Connect device.")
             #else
-            throw ProviderError.unplayable("Sign in with Spotify Premium to play on a Spotify Connect device.")
+            throw ProviderError.unplayable(String(localized: "Sign in with Spotify Premium to play on a Spotify Connect device.", bundle: .app))
             #endif
         }
     }
@@ -389,7 +389,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         switch verdict {
         case .waiting:
             if now() - startedAt > 12 {
-                fail(ProviderError.unplayable("Spotify didn't start the track."))
+                fail(ProviderError.unplayable(String(localized: "Spotify didn't start the track.", bundle: .app)))
             }
             return 0.5
         case .playing:
@@ -397,7 +397,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
                 lastProgressPosition = sample.position
                 lastProgressAt = now()
             } else if now() - lastProgressAt > Self.stallLimit {
-                fail(ProviderError.unplayable("Spotify isn't playing on \(Self.stallDeviceHint). Open the Spotify app once, then try again."))
+                fail(ProviderError.unplayable(Self.stallMessage))
                 return route.pollInterval
             }
             anchorPosition = sample.position
@@ -446,9 +446,11 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
     /// Seconds a "playing" track may sit still before it counts as not playing.
     static let stallLimit: TimeInterval = 11
     #if os(iOS)
-    static let stallDeviceHint = "this iPhone"
+    static var stallMessage: String {
+        String(localized: "Spotify isn't playing on this iPhone. Open the Spotify app once, then try again.", bundle: .app)
+    }
     #else
-    static let stallDeviceHint = "the Spotify Connect device"
+    static let stallMessage = "Spotify isn't playing on the Spotify Connect device. Open the Spotify app once, then try again."
     #endif
 
     private func fail(_ error: any Error) {

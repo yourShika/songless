@@ -17,11 +17,16 @@ struct MiniPlayer: View {
                 .clipShape(.rect(cornerRadius: 6))
                 .matchedTransitionSource(id: "nowplaying", in: namespace)
             VStack(alignment: .leading, spacing: 0) {
-                Text(track?.title ?? "Not Playing")
+                (track.map { Text(verbatim: $0.title) } ?? Text("Not Playing"))
                     .font(.subheadline.weight(.medium))
                     .lineLimit(1)
-                if let artist = track?.artistLine, placement != .inline {
-                    Text(artist).font(.caption).foregroundStyle(.secondaryText).lineLimit(1)
+                if let track, placement != .inline {
+                    // A tiny mark of the service it plays from, then the artist.
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        PlayingServiceMark(track: track).font(.caption2.weight(.semibold))
+                        Text(track.artistLine).font(.caption).lineLimit(1)
+                    }
+                    .foregroundStyle(.secondaryText)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

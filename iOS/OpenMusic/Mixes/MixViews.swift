@@ -176,8 +176,8 @@ extension View {
 }
 
 private struct MixNameSheet: View {
-    let title: String
-    let action: String
+    let title: LocalizedStringKey
+    let action: LocalizedStringKey
     let initial: String
     let done: (String) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -302,7 +302,7 @@ struct SignedOutMixes: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "My Playlists")
+            SectionHeader(title: String(localized: "My Playlists", bundle: .app))
             VStack(spacing: 0) {
                 ForEach(model.mixes.sorted) { mix in
                     NavigationLink(value: Route.mix(mix.id)) {

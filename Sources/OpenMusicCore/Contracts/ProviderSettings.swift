@@ -10,10 +10,10 @@ extension EnvironmentValues {
 /// The header of a provider's first settings section: the service's name when Settings › Accounts set one
 /// (`providerSettingsTitle`), then the section's own name, if any.
 public struct ProviderSettingsHeader: View {
-    let subtitle: String?
+    let subtitle: LocalizedStringKey?
     @Environment(\.providerSettingsTitle) private var title
 
-    public init(_ subtitle: String? = nil) { self.subtitle = subtitle }
+    public init(_ subtitle: LocalizedStringKey? = nil) { self.subtitle = subtitle }
 
     public var body: some View {
         if title != nil || subtitle != nil {

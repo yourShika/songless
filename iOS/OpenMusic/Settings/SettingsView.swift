@@ -39,11 +39,17 @@ struct SettingsView: View {
                     }
                     NavigationLink(value: SettingsRoute.crossfade) {
                         SettingsTile(title: "Crossfade", symbol: "arrow.triangle.merge", color: .indigo,
-                                     value: model.playback.settings.crossfadeSeconds >= 1
-                                         ? "\(Int(model.playback.settings.crossfadeSeconds)) s" : "Off")
+                                     value: Text(model.playback.settings.crossfadeSeconds >= 1
+                                         ? "\(Int(model.playback.settings.crossfadeSeconds)) s" : "Off"))
                     }
                     NavigationLink(value: SettingsRoute.nowPlaying) {
                         SettingsTile(title: "Now Playing", symbol: "play.rectangle.fill", color: .pink)
+                    }
+                }
+                Section {
+                    NavigationLink(value: SettingsRoute.language) {
+                        SettingsTile(title: "Language", symbol: "globe", color: .blue,
+                                     value: LanguageSettingsPage.name(of: model.language))
                     }
                 }
                 Section {
@@ -52,7 +58,7 @@ struct SettingsView: View {
                     }
                     NavigationLink(value: SettingsRoute.server) {
                         SettingsTile(title: "Sync Server", symbol: "server.rack", color: .teal,
-                                     value: AppModel.hasOwnServer ? "On" : "Off")
+                                     value: Text(AppModel.hasOwnServer ? "On" : "Off"))
                     }
                 } footer: {
                     Text("Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or run your own sync server to use Songless on more devices.")
@@ -83,6 +89,7 @@ struct SettingsView: View {
                 case .nowPlaying: NowPlayingSettingsPage()
                 case .about: AboutSettingsPage()
                 case .backup: BackupSettingsPage()
+                case .language: LanguageSettingsPage()
                 }
             }
             .toolbar {
@@ -126,17 +133,17 @@ private struct AccountRow: View {
             ServiceMark(id: id)
             VStack(alignment: .leading, spacing: 1) {
                 Text(id.displayName)
-                Text(status).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
+                status.font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
             }
         }
     }
 
-    private var status: String {
+    private var status: Text {
         switch model.provider(id)?.authStatus ?? .signedOut {
-        case .signedIn(let info): info.name
-        case .signingIn: "Signing in…"
-        case .failed: "Couldn't sign in"
-        case .signedOut: "Not signed in"
+        case .signedIn(let info): Text(info.name)
+        case .signingIn: Text("Signing in…")
+        case .failed: Text("Couldn't sign in")
+        case .signedOut: Text("Not signed in")
         }
     }
 }
@@ -180,7 +187,7 @@ private struct ProviderSettingsPage: View {
         }
     }
 
-    private var signInTitle: String {
+    private var signInTitle: LocalizedStringKey {
         switch id {
         case .youtubeMusic: "Sign In with Google"
         case .spotify: "Sign In to Spotify"

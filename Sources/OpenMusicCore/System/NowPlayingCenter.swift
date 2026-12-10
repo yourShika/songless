@@ -205,8 +205,8 @@ public final class NowPlayingCenter {
         add(commandCenter.dislikeCommand) { [weak self] player, _ in
             if let track = player.current { self?.onDislike?(track) }
         }
-        commandCenter.likeCommand.localizedTitle = "Love"
-        commandCenter.dislikeCommand.localizedTitle = "Suggest Less"
+        commandCenter.likeCommand.localizedTitle = String(localized: "Love", bundle: .app)
+        commandCenter.dislikeCommand.localizedTitle = String(localized: "Suggest Less", bundle: .app)
         updateFeedbackCommands()
         updateTransportAvailability()
     }

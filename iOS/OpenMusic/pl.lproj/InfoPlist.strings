@@ -1,0 +1,2 @@
+/* Songless: teksty z Info.plist wyświetlane przez iOS. */
+"NSLocalNetworkUsageDescription" = "Songless łączy się z Twoim własnym serwerem synchronizacji, gdy działa on w sieci lokalnej.";

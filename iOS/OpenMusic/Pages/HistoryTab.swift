@@ -4,6 +4,7 @@ import SwiftUI
 /// Everything played lately, from every service, newest first and grouped by day.
 struct HistoryTab: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.locale) private var locale
 
     var body: some View {
         NavigationStack(path: model.path(.history)) {
@@ -56,9 +57,10 @@ struct HistoryTab: View {
         var result: [Day] = []
         for entry in model.player.recentlyPlayed {
             let title: String
-            if calendar.isDateInToday(entry.playedAt) { title = "Today" }
-            else if calendar.isDateInYesterday(entry.playedAt) { title = "Yesterday" }
-            else { title = entry.playedAt.formatted(.dateTime.weekday(.wide).day().month(.wide)) }
+            if calendar.isDateInToday(entry.playedAt) { title = String(localized: "Today", bundle: .app) }
+            else if calendar.isDateInYesterday(entry.playedAt) { title = String(localized: "Yesterday", bundle: .app) }
+            // In the language picked in Settings, not only the one Songless started in.
+            else { title = entry.playedAt.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(locale)) }
             if result.last?.title == title { result[result.count - 1].entries.append(entry) }
             else if calendar.isDateInToday(entry.playedAt) { result.append(Day(title: title, symbol: "sun.max.fill", color: .orange, entries: [entry])) }
             else if calendar.isDateInYesterday(entry.playedAt) { result.append(Day(title: title, symbol: "moon.fill", color: .purple, entries: [entry])) }

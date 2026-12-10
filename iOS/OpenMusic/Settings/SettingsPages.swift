@@ -3,10 +3,10 @@ import SwiftUI
 
 /// A settings row as in the Settings app: a small colored tile with a white symbol, then the title.
 struct SettingsTile: View {
-    let title: String
+    let title: LocalizedStringKey
     let symbol: String
     let color: Color
-    var value: String?
+    var value: Text?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -18,7 +18,7 @@ struct SettingsTile: View {
             Text(title)
             if let value {
                 Spacer()
-                Text(value).foregroundStyle(.secondaryText)
+                value.foregroundStyle(.secondaryText)
             }
         }
     }
@@ -64,7 +64,7 @@ struct PlaybackSettingsPage: View {
                         Button("Turn Off", role: .destructive) { player.cancelSleepTimer() }
                     }
                 } label: {
-                    LabeledContent("Sleep Timer", value: sleepLabel).foregroundStyle(.primary)
+                    LabeledContent { sleepLabel } label: { Text("Sleep Timer") }.foregroundStyle(.primary)
                 }
             } footer: {
                 Text("Stops the music after a while, or at the end of the song.")
@@ -73,11 +73,11 @@ struct PlaybackSettingsPage: View {
         .navigationTitle("Playback")
     }
 
-    private var sleepLabel: String {
+    private var sleepLabel: Text {
         switch model.player.sleepTimer {
-        case .off: "Off"
-        case .endOfTrack: "End of Song"
-        case .at(let date): "Until \(date.formatted(date: .omitted, time: .shortened))"
+        case .off: Text("Off")
+        case .endOfTrack: Text("End of Song")
+        case .at(let date): Text("Until \(date, style: .time)")
         }
     }
 }
@@ -191,6 +191,54 @@ struct NowPlayingSettingsPage: View {
             }
         }
         .navigationTitle("Now Playing")
+    }
+}
+
+// MARK: Language
+
+/// System, then each language named in its own language, with a checkmark on the choice (`AppLanguage`).
+struct LanguageSettingsPage: View {
+    @Environment(AppModel.self) private var model
+    private static let choices = [""] + AppLanguage.codes
+
+    /// The choice's name for Settings: System in the language in use, a language in its own.
+    static func name(of code: String) -> Text {
+        switch code {
+        case "en": Text(verbatim: "English")
+        case "de": Text(verbatim: "Deutsch")
+        case "pl": Text(verbatim: "Polski")
+        default: Text("System")
+        }
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(Self.choices, id: \.self) { code in
+                    Button {
+                        model.language = code
+                    } label: {
+                        HStack(spacing: 14) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Self.name(of: code).foregroundStyle(.primary)
+                                if code.isEmpty {
+                                    Text("Follows your iPhone's language.").font(.footnote).foregroundStyle(.secondaryText)
+                                }
+                            }
+                            Spacer()
+                            if model.language == code {
+                                Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint)
+                            }
+                        }
+                        .contentShape(.rect)
+                    }
+                    .accessibilityAddTraits(model.language == code ? .isSelected : [])
+                }
+            } footer: {
+                Text("Some text changes after Songless restarts. You can also choose the language in the Settings app, under Apps › Songless.")
+            }
+        }
+        .navigationTitle("Language")
     }
 }
 

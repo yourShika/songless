@@ -142,13 +142,15 @@ struct NowPlayingView: View {
             // Same width as the Canvas mark on the right, so the middle stays centered.
             Color.clear.frame(width: 30, height: 1)
             VStack(spacing: 2) {
-                let label = model.player.sourceLabel
-                Text(label?.hasPrefix("Playing from ") == true ? "PLAYING FROM" : "NOW PLAYING")
+                let context = model.player.currentContext
+                Text(context.map { $0.kind != .autoplay } == true ? "PLAYING FROM" : "NOW PLAYING")
                     .font(.system(size: 10, weight: .bold))
                     .tracking(1.4)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(.white.opacity(0.6))
-                if let label {
-                    Text(Self.sourceTitle(label))
+                if let context {
+                    context.sourceName
                         .font(.footnote.weight(.bold))
                         .lineLimit(1)
                 }
@@ -179,11 +181,6 @@ struct NowPlayingView: View {
         .padding(.horizontal, -10)
     }
 
-    /// "Playing from Discovery" → "Discovery"; "Autoplay" stays.
-    static func sourceTitle(_ label: String) -> String {
-        let prefix = "Playing from "
-        return label.hasPrefix(prefix) ? String(label.dropFirst(prefix.count)) : label
-    }
 }
 
 // MARK: Backdrop
@@ -252,11 +249,11 @@ struct CanvasMark: View {
 
     private var text: String {
         switch state {
-        case .looking: "Looking for a Canvas…"
-        case .loading: "Loading the Canvas…"
-        case .showing: "Canvas from the music video"
-        case .none: "No Canvas for this song"
-        case .off: "Canvas is off in Settings"
+        case .looking: String(localized: "Looking for a Canvas…", bundle: .app)
+        case .loading: String(localized: "Loading the Canvas…", bundle: .app)
+        case .showing: String(localized: "Canvas from the music video", bundle: .app)
+        case .none: String(localized: "No Canvas for this song", bundle: .app)
+        case .off: String(localized: "Canvas is off in Settings", bundle: .app)
         }
     }
 }
@@ -349,13 +346,19 @@ private struct TitleRow: View {
         HStack(alignment: .center, spacing: 4) {
             VStack(alignment: .leading, spacing: 2) {
                 MarqueeText(text: track.title, font: large ? .title2.weight(.heavy) : .headline)
-                Button { model.goToArtist(track) } label: {
-                    Text(track.artistLine)
-                        .font(large ? .body.weight(.medium) : .subheadline)
-                        .foregroundStyle(.white.opacity(0.65))
-                        .lineLimit(1)
+                // The service it plays from leads the artist line, in the same quiet white.
+                HStack(alignment: .firstTextBaseline, spacing: large ? 7 : 5) {
+                    PlayingServiceMark(track: track, showsName: large)
+                        .font(large ? .footnote.weight(.semibold) : .caption.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.5))
+                    Button { model.goToArtist(track) } label: {
+                        Text(track.artistLine)
+                            .font(large ? .body.weight(.medium) : .subheadline)
+                            .foregroundStyle(.white.opacity(0.65))
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if model.canLike(track) {
@@ -584,7 +587,7 @@ private struct Transport: View {
         .padding(.vertical, 4)
     }
 
-    private func repeatLabel(_ mode: RepeatMode) -> String {
+    private func repeatLabel(_ mode: RepeatMode) -> LocalizedStringKey {
         switch mode {
         case .off: "Repeat Off"
         case .all: "Repeat All"
@@ -597,7 +600,7 @@ private struct Transport: View {
 private struct ModeToggle: View {
     let symbol: String
     let isOn: Bool
-    let label: String
+    let label: LocalizedStringKey
     let action: () -> Void
 
     var body: some View {
@@ -659,7 +662,7 @@ private struct BottomBar: View {
         }
     }
 
-    private func modeButton(_ mode: NowPlayingMode, symbol: String, activeSymbol: String, label: String) -> some View {
+    private func modeButton(_ mode: NowPlayingMode, symbol: String, activeSymbol: String, label: LocalizedStringKey) -> some View {
         let active = model.nowPlayingMode == mode
         return Button {
             withAnimation(.smooth(duration: 0.4)) { model.nowPlayingMode = active ? .artwork : mode }

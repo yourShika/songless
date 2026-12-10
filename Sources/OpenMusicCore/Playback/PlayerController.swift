@@ -245,7 +245,7 @@ public final class PlayerController {
 
     /// Start a radio station seeded by `seed`. The seed plays first.
     public func playRadio(seed: Track) async {
-        guard let provider = providers[seed.provider] else { return fail("\(seed.provider.displayName) isn't available.") }
+        guard let provider = providers[seed.provider] else { return fail(String(localized: "\(seed.provider.displayName) isn't available.", bundle: .app)) }
         let context = PlaybackContext.radio(title: seed.title, seedID: seed.providerID, provider: seed.provider)
         do {
             let tracks = try await provider.radio(seed: seed)
@@ -259,7 +259,7 @@ public final class PlayerController {
 
     /// Start a radio from an artist/playlist seed (`ArtistDetail.radioSeed`, a playlist id).
     public func playRadio(seedID: String, provider id: ProviderID, title: String) async {
-        guard let provider = providers[id] else { return fail("\(id.displayName) isn't available.") }
+        guard let provider = providers[id] else { return fail(String(localized: "\(id.displayName) isn't available.", bundle: .app)) }
         do {
             let tracks = try await provider.radio(seedID: seedID)
             play(Self.dedupe(tracks), startAt: 0, shuffled: false, from: .radio(title: title, seedID: seedID, provider: id))
@@ -713,7 +713,7 @@ public final class PlayerController {
 
         guard let provider = providers[track.provider] else {
             notify(.track)
-            handleLoadFailure("\(track.provider.displayName) isn't available.", token: token)
+            handleLoadFailure(String(localized: "\(track.provider.displayName) isn't available.", bundle: .app), token: token)
             return
         }
         let engine = provider.playbackEngine

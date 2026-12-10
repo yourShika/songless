@@ -433,7 +433,7 @@ struct ItemMenu: View {
         }
     }
 
-    private var saveTitle: String {
+    private var saveTitle: LocalizedStringKey {
         if case .artist = item { return "Follow" }
         return "Add to Library"
     }

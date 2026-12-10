@@ -39,7 +39,7 @@ public enum Keychain {
         public let status: OSStatus
         public init(status: OSStatus) { self.status = status }
         public var description: String { "Keychain error \(status)" }
-        public var errorDescription: String? { "The Keychain didn't save the change (error \(status))." }
+        public var errorDescription: String? { String(localized: "The Keychain didn't save the change (error \(Int(status))).", bundle: .app) }
     }
 
     /// Stores `data` for `key` (deletes it when nil). Throws when the Keychain didn't take it; the value is then not

@@ -183,9 +183,9 @@ public final class SpotifySignInTransfer {
 
         public var errorDescription: String? {
             switch self {
-            case .unreadable: "The Spotify sign-in from your other device couldn't be read. Update \(ProductInfo.name) on both devices."
-            case .rejected: "Spotify no longer accepts the sign-in from your other device. Sign in again there or here."
-            case .unverified: "Couldn't check the Spotify sign-in from your other device with Spotify. \(ProductInfo.name) tries again shortly."
+            case .unreadable: String(localized: "The Spotify sign-in from your other device couldn't be read. Update \(ProductInfo.name) on both devices.", bundle: .app)
+            case .rejected: String(localized: "Spotify no longer accepts the sign-in from your other device. Sign in again there or here.", bundle: .app)
+            case .unverified: String(localized: "Couldn't check the Spotify sign-in from your other device with Spotify. \(ProductInfo.name) tries again shortly.", bundle: .app)
             }
         }
     }

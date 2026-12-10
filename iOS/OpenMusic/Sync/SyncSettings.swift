@@ -19,20 +19,22 @@ struct AccountSettingsRow: View {
                         .background(Color.accentColor.gradient, in: .rect(cornerRadius: 7))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(hub.account.user?.displayName ?? "\(ProductInfo.name) Account")
-                        Text(summary(hub)).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
+                        hub.account.user.map { Text($0.displayName) } ?? Text("\(ProductInfo.name) Account")
+                        summary(hub).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                     }
                 }
             }
         }
     }
 
-    private func summary(_ hub: SyncHub) -> String {
-        guard hub.account.isSignedIn else { return "Sign in to sync your devices" }
+    private func summary(_ hub: SyncHub) -> Text {
+        guard hub.account.isSignedIn else { return Text("Sign in to sync your devices") }
         let others = hub.service.otherDevices.count
         switch hub.service.keyStatus {
-        case .waiting, .comparing, .denied, .failed, .outdated: return "Sign-ins aren't shared with this iPhone yet"
-        default: return others == 0 ? "No other devices yet" : "Syncing with \(others) other device\(others == 1 ? "" : "s")"
+        case .waiting, .comparing, .denied, .failed, .outdated: return Text("Sign-ins aren't shared with this iPhone yet")
+        default:
+            if others == 0 { return Text("No other devices yet") }
+            return others == 1 ? Text("Syncing with 1 other device") : Text("Syncing with \(others) other devices")
         }
     }
 }
@@ -42,7 +44,7 @@ enum SettingsRoute: Hashable {
     case server
     case provider(ProviderID)
     case diagnostics
-    case playback, crossfade, nowPlaying, about, backup
+    case playback, crossfade, nowPlaying, about, backup, language
 }
 
 // MARK: - Settings › Account
@@ -228,7 +230,7 @@ private struct SignedInForm: View {
         .confirmationDialog("Sign out of \(ProductInfo.name) on this iPhone?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign Out", role: .destructive) { Task { await hub.signOutOfAccount() } }
         }
-        .confirmationDialog("Remove \(removing?.name ?? "this device")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+        .confirmationDialog(removing.map { Text("Remove \($0.name)?") } ?? Text("Remove this device?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             titleVisibility: .visible, presenting: removing) { device in
             Button("Remove", role: .destructive) {
                 Task {
@@ -251,12 +253,12 @@ private struct KeyStatusSection: View {
         switch service.keyStatus {
         case .waiting:
             Section {
-                KeyCard(symbol: "key.horizontal", title: "Waiting for your other device", text: waitingText(service), code: nil)
+                KeyCard(symbol: "key.horizontal", title: Text("Waiting for your other device"), text: waitingText(service), code: nil)
             }
         case .comparing(let comparison):
             Section {
-                KeyCard(symbol: comparison.allowed ? "checkmark.shield" : "number.square", title: comparison.title(here: "this iPhone"),
-                        text: comparison.instructions(here: "this iPhone"), code: comparison.code)
+                KeyCard(symbol: comparison.allowed ? "checkmark.shield" : "number.square", title: title(comparison),
+                        text: instructions(comparison), code: comparison.code)
                 if !comparison.confirmed {
                     Button("Codes Match") { service.confirmKeyCode() }
                         .fontWeight(.semibold)
@@ -266,24 +268,24 @@ private struct KeyStatusSection: View {
             }
         case .denied:
             Section {
-                KeyCard(symbol: "key.slash", title: "Your sign-ins weren't shared with this iPhone",
-                        text: "Sign in to YouTube Music and Spotify here, or ask again.", code: nil)
+                KeyCard(symbol: "key.slash", title: Text("Your sign-ins weren't shared with this iPhone"),
+                        text: Text("Sign in to YouTube Music and Spotify here, or ask again."), code: nil)
                 askAgain(service)
             }
         case .failed(let message):
             Section {
-                KeyCard(symbol: "exclamationmark.triangle", title: "Your sign-ins weren't shared with this iPhone", text: message, code: nil)
+                KeyCard(symbol: "exclamationmark.triangle", title: Text("Your sign-ins weren't shared with this iPhone"), text: Text(message), code: nil)
                 askAgain(service)
             }
         case .mismatch:
             Section {
-                KeyCard(symbol: "key.slash", title: "This iPhone's sign-in key isn't your account's",
-                        text: "Sign out of \(ProductInfo.name) and sign in again to fix it.", code: nil)
+                KeyCard(symbol: "key.slash", title: Text("This iPhone's sign-in key isn't your account's"),
+                        text: Text("Sign out of \(ProductInfo.name) and sign in again to fix it."), code: nil)
             }
         case .outdated:
             Section {
-                KeyCard(symbol: "key.slash", title: "Your sign-ins changed while this iPhone was away",
-                        text: outdatedText(service, here: "this iPhone"), code: nil)
+                KeyCard(symbol: "key.slash", title: Text("Your sign-ins changed while this iPhone was away"),
+                        text: outdatedText(service), code: nil)
                 askAgain(service)
             }
         case .none, .available:
@@ -301,37 +303,67 @@ private struct KeyStatusSection: View {
         .disabled(asking)
     }
 
-    private func outdatedText(_ service: SyncService, here: String) -> String {
-        let place = service.keyHolders.first?.name ?? "your other device"
-        return "Your account replaced the key for its YouTube Music and Spotify sign-ins, and \(here) missed it. Ask again, then compare the code with \(place)."
+    /// The comparison card's title (`SyncService.KeyComparison.title(here:)`, as whole sentences for translation).
+    private func title(_ comparison: SyncService.KeyComparison) -> Text {
+        let holder = comparison.holderName
+        return switch (comparison.allowed, comparison.confirmed) {
+        case (false, false): Text("Compare the codes")
+        case (false, true): Text("Waiting for \(holder)")
+        case (true, false): Text("\(holder) allowed this iPhone")
+        case (true, true): Text("Taking your sign-ins…")
+        }
     }
 
-    private func waitingText(_ service: SyncService) -> String {
+    /// What to do next (`SyncService.KeyComparison.instructions(here:)`).
+    private func instructions(_ comparison: SyncService.KeyComparison) -> Text {
+        let holder = comparison.holderName
+        return switch (comparison.allowed, comparison.confirmed) {
+        case (false, false):
+            Text("\(holder) shows a code too. If it's the same as this one, tap Allow on \(holder) and Codes Match here. If it isn't, tap Codes Don't Match.")
+        case (false, true):
+            Text("Tap Allow on \(holder) to share your YouTube Music and Spotify sign-ins with this iPhone.")
+        case (true, false):
+            Text("Tap Codes Match if \(holder) showed this same code. If it didn't, tap Codes Don't Match: this iPhone then doesn't take anything.")
+        case (true, true):
+            Text("Your YouTube Music and Spotify sign-ins arrive in a moment.")
+        }
+    }
+
+    private func outdatedText(_ service: SyncService) -> Text {
+        guard let place = service.keyHolders.first?.name else {
+            return Text("Your account replaced the key for its YouTube Music and Spotify sign-ins, and this iPhone missed it. Ask again, then compare the code with your other device.")
+        }
+        return Text("Your account replaced the key for its YouTube Music and Spotify sign-ins, and this iPhone missed it. Ask again, then compare the code with \(place).")
+    }
+
+    private func waitingText(_ service: SyncService) -> Text {
         let holders = service.keyHolders.map(\.name)
         guard let first = holders.first else {
-            return "Playback and settings already sync. To use your YouTube Music and Spotify sign-ins here, sign in to them on this iPhone."
+            return Text("Playback and settings already sync. To use your YouTube Music and Spotify sign-ins here, sign in to them on this iPhone.")
         }
-        let place = holders.count == 1 ? first : "\(first) or another of your devices"
-        return "Playback and settings already sync. Open \(ProductInfo.name) on \(place) and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here."
+        if holders.count == 1 {
+            return Text("Playback and settings already sync. Open \(ProductInfo.name) on \(first) and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here.")
+        }
+        return Text("Playback and settings already sync. Open \(ProductInfo.name) on \(first) or another of your devices and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here.")
     }
 }
 
 private struct KeyCard: View {
     let symbol: String
-    let title: String
-    let text: String
+    let title: Text
+    let text: Text
     let code: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label {
-                Text(title).foregroundStyle(.primary)
+                title.foregroundStyle(.primary)
             } icon: {
                 Image(systemName: symbol).foregroundStyle(.tint)
             }
             .font(.headline)
             .accessibilityAddTraits(.isHeader)
-            Text(text)
+            text
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if let code {
@@ -349,7 +381,7 @@ private struct ConnectionRow: View {
     let status: ConvexClient.Status
 
     var body: some View {
-        let (text, color): (String, Color) = switch status.state {
+        let (text, color): (LocalizedStringKey, Color) = switch status.state {
         case .connected: (status.httpFallback ? "Connected (slow network)" : "Connected", .green)
         case .connecting, .idle: ("Connecting…", .orange)
         case .waitingToReconnect: (status.httpFallback ? "Reconnecting (syncing slowly)" : "Offline, reconnecting…", .orange)
@@ -386,7 +418,7 @@ private struct DeviceListRow: View {
                     Circle().fill(online ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
                         .accessibilityLabel(online ? "Online" : "Offline")
                 }
-                Text(detail(row: row, playing: playing, online: online))
+                detail(row: row, playing: playing, online: online)
                     .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
             if wantsKey {
@@ -402,21 +434,22 @@ private struct DeviceListRow: View {
     /// This iPhone has the sign-in key and the device asks for it.
     private var wantsKey: Bool { hub.service.keyRequests.contains { $0.id == device.id } }
 
-    private func detail(row: RemotePlayback?, playing: Bool, online: Bool) -> String {
-        if wantsKey { return "Asking to use your sign-ins" }
-        let seen = hub.service.clock.localDate(device.lastSeenAt).formatted(.relative(presentation: .named))
+    private func detail(row: RemotePlayback?, playing: Bool, online: Bool) -> Text {
+        if wantsKey { return Text("Asking to use your sign-ins") }
+        let seen = hub.service.clock.localDate(device.lastSeenAt)
+        let offline = Text("Offline · seen \(seen, format: .relative(presentation: .named))")
         if let row {
             guard let what = row.trackLine else {
-                return playing ? "Playing on \(device.name)" : (online ? "Paused" : "Offline · seen \(seen)")
+                return playing ? Text("Playing on \(device.name)") : (online ? Text("Paused") : offline)
             }
-            return playing ? "Playing \(what)" : (online ? "Paused · \(what)" : "Offline · seen \(seen)")
+            return playing ? Text("Playing \(what)") : (online ? Text("Paused · \(what)") : offline)
         }
-        return online ? "Online" : "Offline · seen \(seen)"
+        return online ? Text("Online") : offline
     }
 }
 
 enum SignInSyncText {
-    static func status(_ status: SignInSync.Status?, keyStatus: SyncService.KeyStatus) -> String {
+    static func status(_ status: SignInSync.Status?, keyStatus: SyncService.KeyStatus) -> LocalizedStringKey {
         switch keyStatus {
         case .waiting, .comparing, .denied, .failed: return "Not shared with this iPhone"
         case .mismatch, .outdated: return "Needs key"
@@ -434,13 +467,13 @@ enum SignInSyncText {
     }
 
     /// A sentence for the provider's settings page.
-    static func footer(_ status: SignInSync.Status?, provider: ProviderID) -> String? {
+    static func footer(_ status: SignInSync.Status?, provider: ProviderID) -> Text? {
         switch status {
-        case .synced?: "This sign-in syncs to your other devices."
-        case .signedOutHere?: "Signed out on this iPhone only. Your other devices are still signed in; sign in here to sync again."
-        case .signedOutEverywhere?: "Signed out on all your devices."
-        case .needsKey?: "To sync this sign-in, allow this iPhone on a device that has your sign-ins (Settings › Account)."
-        case .failed(let message)?: message
+        case .synced?: Text("This sign-in syncs to your other devices.")
+        case .signedOutHere?: Text("Signed out on this iPhone only. Your other devices are still signed in; sign in here to sync again.")
+        case .signedOutEverywhere?: Text("Signed out on all your devices.")
+        case .needsKey?: Text("To sync this sign-in, allow this iPhone on a device that has your sign-ins (Settings › Account).")
+        case .failed(let message)?: Text(message)
         default: nil
         }
     }
@@ -476,7 +509,7 @@ struct SignInSyncFooter: View {
 
     var body: some View {
         if let hub = model.sync, hub.service.isRegistered, let text = SignInSyncText.footer(hub.service.signIns.status[id], provider: id) {
-            Label(text, systemImage: "arrow.triangle.2.circlepath")
+            Label { text } icon: { Image(systemName: "arrow.triangle.2.circlepath") }
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }

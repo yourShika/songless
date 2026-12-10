@@ -136,7 +136,7 @@ public extension MusicProvider {
     func uncachedPlaylistTracks(continuation: String) async throws -> Page<Track> { try await playlistTracks(continuation: continuation) }
 
     func insert(_ tracks: [Track], intoPlaylist playlistID: String, at position: Int) async throws {
-        throw ProviderError.notSupported("Adding songs at a position in a playlist")
+        throw ProviderError.notSupported(String(localized: "Adding songs at a position in a playlist", bundle: .app))
     }
 
     var playlistEditBatchSize: Int? { nil }

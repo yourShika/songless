@@ -1,4 +1,5 @@
 import Foundation
+import OpenMusicCore
 import Synchronization
 
 /// The identity a call is made for, as `ConvexClient.setAuth` returned it. A call made with a scope that is no longer
@@ -27,11 +28,11 @@ public enum ConvexClientError: LocalizedError, Sendable, Equatable {
     public var errorDescription: String? {
         switch self {
         case .function(let message, let data): data?["message"]?.stringValue ?? message
-        case .transport(let why): "Can't reach the sync server: \(why)"
-        case .http(let status, _): "Sync server error \(status)."
-        case .decoding(let why): "Unexpected sync response: \(why)"
-        case .stopped: "Sync is stopped."
-        case .authChanged: "The account changed before this was sent."
+        case .transport(let why): String(localized: "Can't reach the sync server: \(why)", bundle: .app)
+        case .http(let status, _): String(localized: "Sync server error \(status).", bundle: .app)
+        case .decoding(let why): String(localized: "Unexpected sync response: \(why)", bundle: .app)
+        case .stopped: String(localized: "Sync is stopped.", bundle: .app)
+        case .authChanged: String(localized: "The account changed before this was sent.", bundle: .app)
         }
     }
 }
@@ -1065,7 +1066,7 @@ extension ConvexClient {
         if authRefusals > Self.maxAuthRefusals {
             authProvider = nil
             identityPending = false
-            setAuthState(.failed(message.isEmpty ? "The sync server refused the sign-in." : message))
+            setAuthState(.failed(message.isEmpty ? String(localized: "The sync server refused the sign-in.", bundle: .app) : message))
         } else {
             // Calls wait for the fresh token `openSocket` fetches.
             identityPending = true

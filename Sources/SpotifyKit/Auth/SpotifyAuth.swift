@@ -79,8 +79,8 @@ public enum SpotifyRedirect: String, CaseIterable, Sendable, Hashable, Identifia
 
     public var label: String {
         switch self {
-        case .loopback: "Browser (loopback)"
-        case .customScheme: "In-app sheet (\(ProductInfo.urlScheme)://)"
+        case .loopback: String(localized: "Browser (loopback)", bundle: .app)
+        case .customScheme: String(localized: "In-app sheet (\(ProductInfo.urlScheme)://)", bundle: .app)
         }
     }
 
@@ -194,12 +194,12 @@ public enum SpotifyAuthError: LocalizedError, Sendable, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .missingClientID: "Paste your Client ID in Settings, or turn off Use My Own Client ID."
-        case .cancelled: "Sign-in was cancelled."
-        case .stateMismatch: "Sign-in response didn't match the request. Try again."
-        case .authorization(let reason): "Spotify didn't finish the sign-in (\(reason)). Try again."
-        case .token(let reason): "Spotify didn't issue a token: \(reason)"
-        case .portInUse(let port): "Another app is using port \(port), so \(ProductInfo.name) can't hear back from your browser. Quit that app and try again, or switch the redirect to \(ProductInfo.urlScheme):// in Settings."
+        case .missingClientID: String(localized: "Paste your Client ID in Settings, or turn off Use My Own Client ID.", bundle: .app)
+        case .cancelled: String(localized: "Sign-in was cancelled.", bundle: .app)
+        case .stateMismatch: String(localized: "Sign-in response didn't match the request. Try again.", bundle: .app)
+        case .authorization(let reason): String(localized: "Spotify didn't finish the sign-in (\(reason)). Try again.", bundle: .app)
+        case .token(let reason): String(localized: "Spotify didn't issue a token: \(reason)", bundle: .app)
+        case .portInUse(let port): String(localized: "Another app is using port \(Int(port)), so \(ProductInfo.name) can't hear back from your browser. Quit that app and try again, or switch the redirect to \(ProductInfo.urlScheme):// in Settings.", bundle: .app)
         }
     }
 }

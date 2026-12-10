@@ -118,6 +118,8 @@ extension YouTubeMusicProvider {
         diag("youtube", "stand-in for \(query): \(hit.title) – \(hit.artistLine) (\(hit.providerID))")
         var extra = hit.extra
         extra["substituteFor"] = track.id
+        // The service the listener chose it from (Now Playing says "from YouTube Music instead of Spotify").
+        extra["substituteFrom"] = track.provider.rawValue
         // YouTube's artist and album links, so Go to Artist / Album open YouTube Music pages.
         let artists = hit.artists.isEmpty ? track.artists.map { ArtistRef(id: nil, name: $0.name) } : hit.artists
         return Track(providerID: hit.providerID, provider: .youtubeMusic, title: track.title, artists: artists,

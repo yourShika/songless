@@ -47,7 +47,7 @@ struct YTMSettingsView: View {
             do {
                 try await provider.signIn(cookieHeader: header)
                 cookieHeader = ""
-                message = "Signed in."
+                message = String(localized: "Signed in.", bundle: .app)
             } catch {
                 message = error.localizedDescription
             }

@@ -77,7 +77,7 @@ struct BackupSettingsPage: View {
         .fileExporter(isPresented: Binding(get: { exporting != nil }, set: { if !$0 { exporting = nil } }),
                       document: exporting, contentType: .json,
                       defaultFilename: "Songless Backup \(Date().formatted(.iso8601.year().month().day()))") { result in
-            if case .failure(let error) = result { message = error.localizedDescription } else { message = "Backup saved." }
+            if case .failure(let error) = result { message = error.localizedDescription } else { message = String(localized: "Backup saved.", bundle: .app) }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             switch result {
@@ -111,9 +111,9 @@ struct BackupSettingsPage: View {
             for (key, value) in backup.settings where SonglessBackup.prefixes.contains(where: key.hasPrefix) {
                 UserDefaults.standard.set(value.any, forKey: key)
             }
-            message = "Restored \(backup.playlists.count) playlists. Settings take effect the next time Songless starts."
+            message = String(localized: "Restored \(backup.playlists.count) playlists. Settings take effect the next time Songless starts.", bundle: .app)
         } catch {
-            message = "That file isn't a Songless backup (\(error.localizedDescription))."
+            message = String(localized: "That file isn't a Songless backup (\(error.localizedDescription)).", bundle: .app)
         }
     }
 }

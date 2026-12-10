@@ -181,7 +181,7 @@ public final class SoundCloudProvider: MusicProvider {
         let rows = (try? await selections) ?? []
         // One of SoundCloud's own rows: Home already has every service's picks.
         if let first = rows.compactMap(Self.selectionShelf).first { shelves.append(first) }
-        if shelves.isEmpty, charts == nil { throw ProviderError.network("SoundCloud didn't answer.") }
+        if shelves.isEmpty, charts == nil { throw ProviderError.network(String(localized: "SoundCloud didn't answer.", bundle: .app)) }
         return shelves
     }
 
@@ -193,7 +193,7 @@ public final class SoundCloudProvider: MusicProvider {
         let charts = try? await trending
         if let charts, !charts.isEmpty { shelves.append(Self.trendingShelf(charts)) }
         shelves += ((try? await selections) ?? []).compactMap(Self.selectionShelf)
-        if shelves.isEmpty, charts == nil { throw ProviderError.network("SoundCloud didn't answer.") }
+        if shelves.isEmpty, charts == nil { throw ProviderError.network(String(localized: "SoundCloud didn't answer.", bundle: .app)) }
         return shelves
     }
 
@@ -412,20 +412,20 @@ public final class SoundCloudProvider: MusicProvider {
         case .artist(let a):
             try await client.write(saved ? "POST" : "DELETE", "/me/followings/\(a.providerID)")
         case .playlist:
-            throw ProviderError.notSupported("Saving SoundCloud's own mixes")
+            throw ProviderError.notSupported(String(localized: "Saving SoundCloud's own mixes", bundle: .app))
         }
     }
 
     public func createPlaylist(title: String, description: String?) async throws -> Playlist {
-        throw ProviderError.notSupported("Making SoundCloud playlists")
+        throw ProviderError.notSupported(String(localized: "Making SoundCloud playlists", bundle: .app))
     }
 
     public func add(_ tracks: [Track], toPlaylist playlistID: String) async throws {
-        throw ProviderError.notSupported("Editing SoundCloud playlists")
+        throw ProviderError.notSupported(String(localized: "Editing SoundCloud playlists", bundle: .app))
     }
 
     public func remove(_ tracks: [Track], fromPlaylist playlistID: String) async throws {
-        throw ProviderError.notSupported("Editing SoundCloud playlists")
+        throw ProviderError.notSupported(String(localized: "Editing SoundCloud playlists", bundle: .app))
     }
 
     // MARK: Playback support
@@ -467,7 +467,7 @@ enum SoundCloudSignInError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .refused: "SoundCloud didn't accept this sign-in. Sign in again."
+        case .refused: String(localized: "SoundCloud didn't accept this sign-in. Sign in again.", bundle: .app)
         }
     }
 }

@@ -31,14 +31,14 @@ extension AppModel {
             guard let self, self.youtubeStandIn, track.provider == .spotify || Self.isSoundCloudPreview(track, error),
                   let youtube = self.youtube, let stand = await youtube.matchSong(track) else { return nil }
             // Why the service couldn't, in its first sentence: the listener can tell "Spotify is closed" from a sign-in problem.
-            let why = error.localizedDescription.split(separator: ".").first.map(String.init) ?? "\(track.provider.displayName) can't play right now"
-            self.show(Toast(text: "From YouTube Music. \(why).", symbol: "arrow.triangle.swap"), seconds: 4)
+            let why = error.localizedDescription.split(separator: ".").first.map(String.init) ?? String(localized: "\(track.provider.displayName) can't play right now", bundle: .app)
+            self.show(Toast(text: String(localized: "From YouTube Music. \(why).", bundle: .app), symbol: "arrow.triangle.swap"), seconds: 4)
             return stand
         }
         player.onLoadFailure = { [weak self] track, message in
             guard let self else { return }
             let reason = message.count > 90 ? String(message.prefix(87)) + "…" : message
-            self.show(Toast(text: "Skipped \(track.title): \(reason)", symbol: "exclamationmark.triangle.fill"))
+            self.show(Toast(text: String(localized: "Skipped \(track.title): \(reason)", bundle: .app), symbol: "exclamationmark.triangle.fill"))
         }
     }
 

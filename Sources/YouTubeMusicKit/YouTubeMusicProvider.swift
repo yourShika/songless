@@ -124,7 +124,7 @@ public final class YouTubeMusicProvider: MusicProvider {
     /// Signs in with a `Cookie:` header copied from a signed-in browser session (advanced fallback).
     public func signIn(cookieHeader: String, persist: Bool = true) async throws {
         guard let creds = YTMCredentials(cookieHeader: cookieHeader) else {
-            throw ProviderError.decoding("The cookie header needs SAPISID (or __Secure-3PAPISID) and SID cookies from music.youtube.com.")
+            throw ProviderError.decoding(String(localized: "The cookie header needs SAPISID (or __Secure-3PAPISID) and SID cookies from music.youtube.com.", bundle: .app))
         }
         try await signIn(credentials: creds, persist: persist)
     }
@@ -379,7 +379,7 @@ public final class YouTubeMusicProvider: MusicProvider {
     }
 
     nonisolated static func saveFailure(_ error: any Error) -> String {
-        "Couldn't save the sign-in to the Keychain. \(error.localizedDescription)"
+        String(localized: "Couldn't save the sign-in to the Keychain. \(error.localizedDescription)", bundle: .app)
     }
 
     /// Commits a sign-in another device made (`YouTubeMusicSignInTransfer`), already checked by the transfer.
@@ -523,10 +523,10 @@ public final class YouTubeMusicProvider: MusicProvider {
         case .album(let album):
             var playlistId = album.extra["playlistId"]
             if playlistId == nil { playlistId = try await client.album(id: album.providerID).album.extra["playlistId"] }
-            guard let playlistId else { throw ProviderError.notSupported("Saving this album") }
+            guard let playlistId else { throw ProviderError.notSupported(String(localized: "Saving this album", bundle: .app)) }
             try await client.rate(playlistId: playlistId, like: saved)
         case .playlist(let playlist):
-            guard playlist.extra["category"] == nil else { throw ProviderError.notSupported("Saving a category") }
+            guard playlist.extra["category"] == nil else { throw ProviderError.notSupported(String(localized: "Saving a category", bundle: .app)) }
             try await client.rate(playlistId: playlist.providerID, like: saved)
         case .artist(let artist):
             var channel = artist.extra["channelId"]
@@ -611,7 +611,7 @@ public final class YouTubeMusicProvider: MusicProvider {
         var token = detail.continuation
         var pages = 0
         while let next = token {
-            guard pages < Self.entryPageLimit else { throw ProviderError.notSupported("Removing songs from a playlist this long") }
+            guard pages < Self.entryPageLimit else { throw ProviderError.notSupported(String(localized: "Removing songs from a playlist this long", bundle: .app)) }
             let page = try await client.playlistTracks(continuation: next)
             all += page.items
             token = page.continuation

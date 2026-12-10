@@ -13,19 +13,19 @@ public enum CrossfadeCurve: String, CaseIterable, Sendable, Codable {
 
     public var title: String {
         switch self {
-        case .smooth: "Smooth"
-        case .linear: "Linear"
-        case .gentle: "Gentle"
-        case .dip: "Fade Out, Then In"
+        case .smooth: String(localized: "Smooth", bundle: .app)
+        case .linear: String(localized: "Linear", bundle: .app)
+        case .gentle: String(localized: "Gentle", bundle: .app)
+        case .dip: String(localized: "Fade Out, Then In", bundle: .app)
         }
     }
 
     public var detail: String {
         switch self {
-        case .smooth: "Both songs blend at an even loudness."
-        case .linear: "A straight fade, a little quieter in the middle."
-        case .gentle: "The next song eases in slowly, then takes over."
-        case .dip: "One song fades out before the next fades in."
+        case .smooth: String(localized: "Both songs blend at an even loudness.", bundle: .app)
+        case .linear: String(localized: "A straight fade, a little quieter in the middle.", bundle: .app)
+        case .gentle: String(localized: "The next song eases in slowly, then takes over.", bundle: .app)
+        case .dip: String(localized: "One song fades out before the next fades in.", bundle: .app)
         }
     }
 

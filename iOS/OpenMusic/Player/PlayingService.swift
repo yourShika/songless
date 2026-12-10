@@ -1,0 +1,63 @@
+import OpenMusicCore
+import SwiftUI
+
+/// Which service the playing song really plays from. A Spotify or SoundCloud song that plays from YouTube Music
+/// instead (a stand-in, `extra["substituteFor"]`, see `CrossServiceMatch`) counts as YouTube Music.
+struct PlayingService: Equatable {
+    /// The service that plays it.
+    let provider: ProviderID
+    /// For a stand-in: the service it was chosen from (`extra["substituteFrom"]`), if known.
+    let standInFor: ProviderID?
+
+    init(_ track: Track) {
+        provider = track.provider
+        if track.extra["substituteFor"] != nil, let from = track.extra["substituteFrom"].flatMap(ProviderID.init(rawValue:)),
+           from != track.provider {
+            standInFor = from
+        } else {
+            standInFor = nil
+        }
+    }
+
+    var accessibilityLabel: Text {
+        if let standInFor {
+            Text("Playing from \(provider.displayName) instead of \(standInFor.displayName)")
+        } else {
+            Text("From \(provider.displayName)")
+        }
+    }
+}
+
+/// A quiet mark of the playing song's service: its symbol, and in Now Playing its short name. Takes the color of
+/// the text around it, so it reads as part of the artist line rather than a badge.
+struct PlayingServiceMark: View {
+    let track: Track
+    var showsName = false
+
+    var body: some View {
+        let service = PlayingService(track)
+        HStack(spacing: 3) {
+            Image(systemName: service.provider.markSymbol)
+                .imageScale(.small)
+            if showsName {
+                Text(verbatim: service.provider.tagName)
+                    .lineLimit(1)
+            }
+        }
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(service.accessibilityLabel)
+    }
+}
+
+extension PlaybackContext {
+    /// Where the music plays from, under "Playing from": the album, playlist or artist, "<artist> Radio", or
+    /// Autoplay. Built here rather than from `label`, so it follows the app's language.
+    var sourceName: Text {
+        switch kind {
+        case .autoplay: Text("Autoplay")
+        case .radio: title.hasSuffix("Radio") ? Text(verbatim: title) : Text("\(title) Radio")
+        default: Text(verbatim: title)
+        }
+    }
+}

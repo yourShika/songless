@@ -25,9 +25,17 @@ struct ContinueBanner: View {
                         .labelStyle(.titleAndIcon)
                         .lineLimit(1)
                     // Without the key: where the other device is, never what it plays ("Playing on Riley's Mac · 2:13").
-                    Text(row.track?.title ?? "\(suggestion.isPlaying ? "Playing" : "Paused") on \(device.name)")
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
+                    Group {
+                        if let title = row.track?.title {
+                            Text(title)
+                        } else if suggestion.isPlaying {
+                            Text("Playing on \(device.name)")
+                        } else {
+                            Text("Paused on \(device.name)")
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
                     LivePositionText(hub: hub, device: device.id, prefix: row.track?.artistLine ?? "", playing: suggestion.isPlaying)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -63,7 +71,7 @@ struct ContinueBanner: View {
             .onTapGesture { if !pulling { hub.playHere(from: device.id) } }
             .sensoryFeedback(.impact(weight: .light), trigger: pulling) { _, new in new }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(row.track.map { "Continue \($0.title) from \(device.name)" } ?? "Continue from \(device.name)")
+            .accessibilityLabel(row.track.map { Text("Continue \($0.title) from \(device.name)") } ?? Text("Continue from \(device.name)"))
             .accessibilityAction(named: "Play Here") { hub.playHere(from: device.id) }
             .accessibilityAction(named: "Dismiss") { hub.dismissBanner() }
         }
@@ -215,7 +223,7 @@ private struct ThisDeviceRow: View {
             DeviceIcon(symbol: "iphone", active: player.isPlaying)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.body.weight(.medium))
-                Text(status).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                status.font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
             if player.isPlaying {
@@ -226,9 +234,9 @@ private struct ThisDeviceRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var status: String {
-        guard let track = player.current else { return "Not playing" }
-        return "\(player.isPlaying ? "Playing" : "Paused") · \(track.title)"
+    private var status: Text {
+        guard let track = player.current else { return Text("Not playing") }
+        return player.isPlaying ? Text("Playing · \(track.title)") : Text("Paused · \(track.title)")
     }
 }
 
@@ -276,7 +284,7 @@ private struct RemoteDeviceRow: View {
                             Circle().fill(online ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
                                 .accessibilityLabel(online ? "Online" : "Offline")
                         }
-                        Text(subtitle(row: row, playing: playing, online: online))
+                        subtitle(row: row, playing: playing, online: online)
                             .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: 8)
@@ -293,7 +301,8 @@ private struct RemoteDeviceRow: View {
             }
             .buttonStyle(.plain)
             .disabled(busy || !canSend)
-            .accessibilityHint(canSend ? (online ? "Moves what's playing here to \(device.name)" : "\(device.name) is offline") : "")
+            .accessibilityHint(canSend ? (online ? Text("Moves what's playing here to \(device.name)") : Text("\(device.name) is offline"))
+                                       : Text(verbatim: ""))
 
             if let row, let anchor {
                 RemoteControls(device: device, row: row, anchor: anchor, online: online, hub: hub, report: report)
@@ -302,18 +311,21 @@ private struct RemoteDeviceRow: View {
         .padding(.vertical, 4)
     }
 
-    private func subtitle(row: RemotePlayback?, playing: Bool, online: Bool) -> String {
+    private func subtitle(row: RemotePlayback?, playing: Bool, online: Bool) -> Text {
         if !online {
             let seen = hub.service.clock.localDate(device.lastSeenAt)
-            return "Offline · seen \(seen.formatted(.relative(presentation: .named)))"
+            return Text("Offline · seen \(seen, format: .relative(presentation: .named))")
         }
-        guard let row else { return "Not playing" }
+        guard let row else { return Text("Not playing") }
         // Sealed from this iPhone (it has no key yet): the state and position only, never a title.
         guard let track = row.track else {
-            let position = hub.coordinator.livePosition(of: device.id).map { " · \(Scrubber.format($0))" } ?? ""
-            return "\(playing ? "Playing on" : "Paused on") \(device.name)\(position)"
+            let name = device.name
+            if let position = hub.coordinator.livePosition(of: device.id).map(Scrubber.format) {
+                return playing ? Text("Playing on \(name) · \(position)") : Text("Paused on \(name) · \(position)")
+            }
+            return playing ? Text("Playing on \(name)") : Text("Paused on \(name)")
         }
-        return "\(playing ? "Playing" : "Paused") · \(track.artistLine)"
+        return playing ? Text("Playing · \(track.artistLine)") : Text("Paused · \(track.artistLine)")
     }
 }
 
@@ -342,7 +354,8 @@ private struct RemoteControls: View {
                         Text(track.title).font(.subheadline.weight(.semibold)).lineLimit(1)
                         Text(track.artistLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     } else {
-                        Text("\(anchor.isPlaying ? "Playing" : "Paused") on \(device.name)").font(.subheadline.weight(.semibold)).lineLimit(1)
+                        (anchor.isPlaying ? Text("Playing on \(device.name)") : Text("Paused on \(device.name)"))
+                            .font(.subheadline.weight(.semibold)).lineLimit(1)
                         Text("This iPhone sees what plays once it has your sign-in key.").font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     }
                 }
@@ -369,9 +382,10 @@ private struct RemoteControls: View {
                 }
             }
             HStack(spacing: 28) {
-                control("backward.fill", "Previous") { try await $0.previous() }
-                control(anchor.isPlaying ? "pause.fill" : "play.fill", anchor.isPlaying ? "Pause" : "Play", large: true) { try await $0.toggle() }
-                control("forward.fill", "Next") { try await $0.next() }
+                control("backward.fill", "Previous", spoken: "Previous on \(device.name)") { try await $0.previous() }
+                control(anchor.isPlaying ? "pause.fill" : "play.fill", anchor.isPlaying ? "Pause" : "Play",
+                        spoken: anchor.isPlaying ? "Pause on \(device.name)" : "Play on \(device.name)", large: true) { try await $0.toggle() }
+                control("forward.fill", "Next", spoken: "Next on \(device.name)") { try await $0.next() }
             }
             .disabled(!online)
             // iPhones use the system volume, which apps can't set; Macs take a volume command.
@@ -407,7 +421,8 @@ private struct RemoteControls: View {
         .background(.fill.quaternary, in: .rect(cornerRadius: 16))
     }
 
-    private func control(_ symbol: String, _ label: String, large: Bool = false,
+    /// `label` names the command in the log (English); `spoken` is VoiceOver's label.
+    private func control(_ symbol: String, _ label: String, spoken: LocalizedStringKey, large: Bool = false,
                          _ action: @escaping @MainActor (RemoteControl) async throws -> CommandID) -> some View {
         Button {
             Task { report(await hub.remote(device.id, label.lowercased(), action)) }
@@ -419,7 +434,7 @@ private struct RemoteControls: View {
                 .contentShape(.rect)
         }
         .buttonStyle(PressScale())
-        .accessibilityLabel("\(label) on \(device.name)")
+        .accessibilityLabel(spoken)
     }
 }
 

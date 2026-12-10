@@ -83,10 +83,10 @@ private struct SuggestedItemRow: View {
 
     private var kind: String {
         switch item {
-        case .track: "Song"
-        case .album: "Album"
-        case .artist: "Artist"
-        case .playlist: "Playlist"
+        case .track: String(localized: "Song", bundle: .app)
+        case .album: String(localized: "Album", bundle: .app)
+        case .artist: String(localized: "Artist", bundle: .app)
+        case .playlist: String(localized: "Playlist", bundle: .app)
         }
     }
 }
@@ -132,7 +132,7 @@ private struct SearchContent: View {
 }
 
 extension SearchScope {
-    var title: String {
+    var title: LocalizedStringKey {
         switch self {
         case .all: "All"
         case .songs: "Songs"
@@ -212,14 +212,14 @@ private struct TopResults: View {
             LazyVStack(alignment: .leading, spacing: 26) {
                 if let top = results.top {
                     VStack(alignment: .leading, spacing: 10) {
-                        SectionHeader(title: "Top Result")
+                        SectionHeader(title: String(localized: "Top Result", bundle: .app))
                         TopResultCard(item: top, tracks: results.tracks).padding(.horizontal, Metrics.gutter)
                     }
                 }
                 if !results.tracks.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            SectionHeader(title: "Songs")
+                            SectionHeader(title: String(localized: "Songs", bundle: .app))
                             if results.tracks.count > 4 {
                                 Button("See All") { model.searchScope = .songs }.padding(.trailing, Metrics.gutter)
                             }
@@ -233,19 +233,19 @@ private struct TopResults: View {
                 }
                 if !results.artists.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "Artists")
+                        SectionHeader(title: String(localized: "Artists", bundle: .app))
                         Carousel { ForEach(results.artists) { ArtistCircle(artist: $0, size: 100) } }
                     }
                 }
                 if !results.albums.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "Albums")
+                        SectionHeader(title: String(localized: "Albums", bundle: .app))
                         Carousel { ForEach(results.albums) { MediaCard(item: .album($0)) } }
                     }
                 }
                 if !results.playlists.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: "Playlists")
+                        SectionHeader(title: String(localized: "Playlists", bundle: .app))
                         Carousel { ForEach(results.playlists) { MediaCard(item: .playlist($0)) } }
                     }
                 }
@@ -299,10 +299,10 @@ private struct TopResultCard: View {
 
     private var kind: String {
         switch item {
-        case .track: "Song"
-        case .album: "Album"
-        case .artist: "Artist"
-        case .playlist: "Playlist"
+        case .track: String(localized: "Song", bundle: .app)
+        case .album: String(localized: "Album", bundle: .app)
+        case .artist: String(localized: "Artist", bundle: .app)
+        case .playlist: String(localized: "Playlist", bundle: .app)
         }
     }
 }

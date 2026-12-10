@@ -173,6 +173,6 @@ struct ConnectRoute: SpotifyPlaybackRoute {
         if let phone = usable.first(where: { $0.type.caseInsensitiveCompare("Smartphone") == .orderedSame }) { return phone.id }
         #endif
         if let first = usable.first { return first.id }
-        throw ProviderError.unplayable("No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account.")
+        throw ProviderError.unplayable(String(localized: "No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account.", bundle: .app))
     }
 }

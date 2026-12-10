@@ -265,7 +265,9 @@ final class SyncHub {
     func didSignIn() async {
         isSignInPresented = false
         await connect()
-        model?.show(.init(text: "Signed in as \(account.user?.displayName ?? "you")", symbol: "checkmark.circle.fill"))
+        let text = account.user.map { String(localized: "Signed in as \($0.displayName)", bundle: .app) }
+            ?? String(localized: "Signed In", bundle: .app)
+        model?.show(.init(text: text, symbol: "checkmark.circle.fill"))
     }
 
     /// Settings › Account › Sign Out: removes this iPhone from the account's devices, then ends the Clerk session.
@@ -285,7 +287,8 @@ final class SyncHub {
             let session = await account.currentSession()
             if account.isCurrent(session), signIn == nil || session.signIn == signIn { await account.signOut(ifStill: session) }
             await service.signOut(ifSignIn: signIn)
-            model?.show(.init(text: "This iPhone was removed from your devices", symbol: "person.crop.circle.badge.minus"))
+            model?.show(.init(text: String(localized: "This iPhone was removed from your devices", bundle: .app),
+                              symbol: "person.crop.circle.badge.minus"))
         }
     }
 
@@ -295,7 +298,8 @@ final class SyncHub {
         let signIn = account.endedSignIn
         Task {
             await service.signOut(ifSignIn: signIn)
-            model?.show(.init(text: "You were signed out of \(ProductInfo.name)", symbol: "person.crop.circle.badge.minus"))
+            model?.show(.init(text: String(localized: "You were signed out of \(ProductInfo.name)", bundle: .app),
+                              symbol: "person.crop.circle.badge.minus"))
         }
     }
 
@@ -320,7 +324,7 @@ final class SyncHub {
         do {
             try await service.allowKey(for: request)
             log?.write("KEY allowed \(request.device.name) (code \(request.code))")
-            model?.show(.init(text: "\(request.device.name) can now use your sign-ins", symbol: "key.fill"))
+            model?.show(.init(text: String(localized: "\(request.device.name) can now use your sign-ins", bundle: .app), symbol: "key.fill"))
         } catch {
             dismissedKeyRequests.dismiss(request)
             model?.report(error)
@@ -373,9 +377,13 @@ final class SyncHub {
         log?.write("SIGN-IN \(i.provider.rawValue) \(i.signedOut ? "signed out everywhere" : "imported") from \(from ?? "?"), \(Int(i.latencyMs)) ms after it was written; provider \(model.provider(i.provider)?.authStatus.logText ?? "-")")
         Task { await model.refreshLibraryState() }
         if i.signedOut {
-            model.show(.init(text: "Signed out of \(i.provider.displayName) on all devices", symbol: "person.crop.circle.badge.minus"))
+            model.show(.init(text: String(localized: "Signed out of \(i.provider.displayName) on all devices", bundle: .app),
+                             symbol: "person.crop.circle.badge.minus"))
         } else if model.provider(i.provider)?.isSignedIn == true {
-            model.show(.init(text: "Signed in to \(i.provider.displayName)\(from.map { " from \($0)" } ?? "")", symbol: "person.crop.circle.badge.checkmark"))
+            let name = i.provider.displayName
+            let text = from.map { String(localized: "Signed in to \(name) from \($0)", bundle: .app) }
+                ?? String(localized: "Signed in to \(name)", bundle: .app)
+            model.show(.init(text: text, symbol: "person.crop.circle.badge.checkmark"))
         }
     }
 

@@ -4,12 +4,24 @@ import SwiftUI
 extension LibraryKind {
     var title: String {
         switch self {
-        case .likedSongs: "Liked Songs"
-        case .songs: "Songs"
-        case .albums: "Albums"
-        case .artists: "Artists"
-        case .playlists: "Playlists"
-        case .recentlyPlayed: "Recently Played"
+        case .likedSongs: String(localized: "Liked Songs", bundle: .app)
+        case .songs: String(localized: "Songs", bundle: .app)
+        case .albums: String(localized: "Albums", bundle: .app)
+        case .artists: String(localized: "Artists", bundle: .app)
+        case .playlists: String(localized: "Playlists", bundle: .app)
+        case .recentlyPlayed: String(localized: "Recently Played", bundle: .app)
+        }
+    }
+
+    /// The title of the empty list ("No Albums").
+    var emptyTitle: LocalizedStringKey {
+        switch self {
+        case .likedSongs: "No Liked Songs"
+        case .songs: "No Songs"
+        case .albums: "No Albums"
+        case .artists: "No Artists"
+        case .playlists: "No Playlists"
+        case .recentlyPlayed: "Nothing Played Yet"
         }
     }
 
@@ -124,7 +136,7 @@ private struct RecentlyPlayedShelf: View {
         let recent = recentItems
         if !recent.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "Recently Played")
+                SectionHeader(title: String(localized: "Recently Played", bundle: .app))
                 Carousel { ForEach(recent) { MediaCard(item: $0, width: 150) } }
             }
             .padding(.top, 24)
@@ -204,7 +216,7 @@ struct LibraryListPage: View {
                 }
             case .loaded:
                 if items.isEmpty {
-                    ContentUnavailableView("No \(kind.title)", systemImage: kind.symbol, description: Text(emptyMessage))
+                    ContentUnavailableView(kind.emptyTitle, systemImage: kind.symbol, description: Text(emptyMessage))
                 } else {
                     list
                 }
@@ -270,7 +282,7 @@ struct LibraryListPage: View {
         }
     }
 
-    private var emptyMessage: String {
+    private var emptyMessage: LocalizedStringKey {
         switch kind {
         case .likedSongs: "Songs you like show up here."
         case .playlists: "Playlists you make or save show up here."

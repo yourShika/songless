@@ -166,7 +166,7 @@ public final class SpotifyProvider: MusicProvider {
     }
 
     nonisolated static func saveFailure(_ error: any Error) -> String {
-        "Couldn't save the sign-in to the Keychain. \(error.localizedDescription)"
+        String(localized: "Couldn't save the sign-in to the Keychain. \(error.localizedDescription)", bundle: .app)
     }
 
     /// The redirect URI to register in the listener's own Spotify app.
@@ -325,16 +325,16 @@ public final class SpotifyProvider: MusicProvider {
         switch error as? ProviderError {
         case .server(403, let message)? where ownClient:
             if message.localizedCaseInsensitiveContains("not registered") || message.localizedCaseInsensitiveContains("developer dashboard") {
-                return "This Spotify account isn't on your app's user list. Add it under User Management in the Spotify developer dashboard."
+                return String(localized: "This Spotify account isn't on your app's user list. Add it under User Management in the Spotify developer dashboard.", bundle: .app)
             }
-            return "Spotify refused the request (403). Development-mode apps need the app owner to have Premium. \(message)"
+            return String(localized: "Spotify refused the request (403). Development-mode apps need the app owner to have Premium. \(message)", bundle: .app)
         case .server(403, let message)?:
-            return "Spotify refused the request (403): \(message). Try again later, or sign in with your own Client ID (Settings › Spotify › Advanced)."
+            return String(localized: "Spotify refused the request (403): \(message). Try again later, or sign in with your own Client ID (Settings › Spotify › Advanced).", bundle: .app)
         case .rateLimited? where !ownClient:
-            return "Spotify is turning away requests from \(ProductInfo.name) right now. Try again in a few minutes, or sign in with your own Client ID (Settings › Spotify › Advanced)."
+            return String(localized: "Spotify is turning away requests from \(ProductInfo.name) right now. Try again in a few minutes, or sign in with your own Client ID (Settings › Spotify › Advanced).", bundle: .app)
         default:
             if case SpotifyAuthError.authorization(let reason)? = error as? SpotifyAuthError, ownClient {
-                return "Spotify didn't finish the sign-in (\(reason)). Check that your Spotify app's redirect URI matches the one in Settings exactly."
+                return String(localized: "Spotify didn't finish the sign-in (\(reason)). Check that your Spotify app's redirect URI matches the one in Settings exactly.", bundle: .app)
             }
             return error.localizedDescription
         }

@@ -30,24 +30,24 @@ public enum SyncError: LocalizedError, Sendable, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .notPaired: "Sign in to sync this device with your others."
-        case .notSignedIn: "Your sign-in expired. Sign in again to sync."
-        case .removedFromLibrary: "This device was removed from your devices. Sign in again to sync."
-        case .signInTransferFailed(let why): "Your sign-ins couldn't be synced: \(why)."
-        case .libraryKeyMismatch: "This device's sign-in key isn't your account's."
-        case .keyGrantFailed(let why): "Your sign-ins couldn't be shared with this device: \(why)."
-        case .unknownDevice: "That device isn't in your devices any more."
-        case .deviceOffline(let name): "\(name) isn't online."
-        case .nothingPlaying(let name): "Nothing is playing on \(name)."
+        case .notPaired: String(localized: "Sign in to sync this device with your others.", bundle: .app)
+        case .notSignedIn: String(localized: "Your sign-in expired. Sign in again to sync.", bundle: .app)
+        case .removedFromLibrary: String(localized: "This device was removed from your devices. Sign in again to sync.", bundle: .app)
+        case .signInTransferFailed(let why): String(localized: "Your sign-ins couldn't be synced: \(why).", bundle: .app)
+        case .libraryKeyMismatch: String(localized: "This device's sign-in key isn't your account's.", bundle: .app)
+        case .keyGrantFailed(let why): String(localized: "Your sign-ins couldn't be shared with this device: \(why).", bundle: .app)
+        case .unknownDevice: String(localized: "That device isn't in your devices any more.", bundle: .app)
+        case .deviceOffline(let name): String(localized: "\(name) isn't online.", bundle: .app)
+        case .nothingPlaying(let name): String(localized: "Nothing is playing on \(name).", bundle: .app)
         case .providerUnavailable(let provider, let device):
-            if let device { "\(provider.displayName) isn't signed in on \(device)." }
-            else { "\(provider.displayName) isn't signed in on this device." }
-        case .playbackFailed(let why): "Couldn't start playback: \(why)"
+            if let device { String(localized: "\(provider.displayName) isn't signed in on \(device).", bundle: .app) }
+            else { String(localized: "\(provider.displayName) isn't signed in on this device.", bundle: .app) }
+        case .playbackFailed(let why): String(localized: "Couldn't start playback: \(why)", bundle: .app)
         case .commandFailed(let why): why
-        case .timedOut(let what): "\(what) didn't respond in time."
+        case .timedOut(let what): String(localized: "\(what) didn't respond in time.", bundle: .app)
         case .needsKey(let device):
-            if let device { "\(device) doesn't have your sign-in key yet, so it can't take over playback. Allow it on a device that has your sign-ins first." }
-            else { "This device doesn't have your sign-in key yet, so it can't see or continue what plays elsewhere. Allow it on a device that has your sign-ins first." }
+            if let device { String(localized: "\(device) doesn't have your sign-in key yet, so it can't take over playback. Allow it on a device that has your sign-ins first.", bundle: .app) }
+            else { String(localized: "This device doesn't have your sign-in key yet, so it can't see or continue what plays elsewhere. Allow it on a device that has your sign-ins first.", bundle: .app) }
         case .server(let why): why
         case .network(let why): why
         }

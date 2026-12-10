@@ -22,11 +22,11 @@ public actor SoundCloudStreamResolver: StreamResolver {
         let full = try await client.track(id: id)
         guard let pick = Self.pick(full.media?.transcodings ?? []) else {
             diag("soundcloud", "no playable stream for \(id): \((full.media?.transcodings ?? []).map { "\($0.format.protocol) \($0.format.mimeType)" })")
-            throw ProviderError.unplayable("SoundCloud has no stream this iPhone can play.")
+            throw ProviderError.unplayable(String(localized: "SoundCloud has no stream this iPhone can play.", bundle: .app))
         }
         if pick.snipped == true || (full.policy == "SNIP" && pick.snipped != false) {
             diag("soundcloud", "\(id) is a Go+ preview only")
-            throw ProviderError.unplayable("SoundCloud only has a 30-second preview of this song (Go+).")
+            throw ProviderError.unplayable(String(localized: "SoundCloud only has a 30-second preview of this song (Go+).", bundle: .app))
         }
         let url = try await client.streamURL(pick, trackAuthorization: full.trackAuthorization)
         let stream = PlayableStream(

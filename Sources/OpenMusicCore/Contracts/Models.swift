@@ -538,8 +538,8 @@ public enum PlaylistEditError: LocalizedError, Sendable, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .unidentifiedCopies(let count): "\(count) of the copies have no entry id to remove them by."
-        case .accountChanged: "The sign-in changed before the request went out."
+        case .unidentifiedCopies(let count): String(localized: "\(count) of the copies have no entry id to remove them by.", bundle: .app)
+        case .accountChanged: String(localized: "The sign-in changed before the request went out.", bundle: .app)
         }
     }
 }
@@ -556,14 +556,14 @@ public enum ProviderError: LocalizedError, Sendable, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .notSignedIn: "Sign in to use this."
-        case .notSupported(let what): "\(what) isn't supported."
-        case .notFound: "Not found."
-        case .rateLimited: "Too many requests. Try again in a moment."
-        case .unplayable(let why): "Can't play this track: \(why)"
-        case .network(let msg): "Network error: \(msg)"
-        case .decoding(let msg): "Unexpected response: \(msg)"
-        case .server(let code, let msg): "Server error \(code): \(msg)"
+        case .notSignedIn: String(localized: "Sign in to use this.", bundle: .app)
+        case .notSupported(let what): String(localized: "\(what) isn't supported.", bundle: .app)
+        case .notFound: String(localized: "Not found.", bundle: .app)
+        case .rateLimited: String(localized: "Too many requests. Try again in a moment.", bundle: .app)
+        case .unplayable(let why): String(localized: "Can't play this track: \(why)", bundle: .app)
+        case .network(let msg): String(localized: "Network error: \(msg)", bundle: .app)
+        case .decoding(let msg): String(localized: "Unexpected response: \(msg)", bundle: .app)
+        case .server(let code, let msg): String(localized: "Server error \(code): \(msg)", bundle: .app)
         }
     }
 }

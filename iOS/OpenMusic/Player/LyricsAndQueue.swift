@@ -15,7 +15,7 @@ struct LyricsPane: View {
             case .loading:
                 ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let error):
-                message(title: "Lyrics Unavailable", detail: error)
+                message(title: "Lyrics Unavailable", detail: Text(error))
             case .loaded(let lyrics?) where !lyrics.lines.isEmpty:
                 if lyrics.isSynced {
                     SyncedLyrics(lyrics: lyrics)
@@ -23,7 +23,7 @@ struct LyricsPane: View {
                     PlainLyrics(lyrics: lyrics)
                 }
             case .loaded:
-                message(title: "No Lyrics", detail: "Lyrics aren't available for this song.")
+                message(title: "No Lyrics", detail: Text("Lyrics aren't available for this song."))
             }
         }
         .frame(maxHeight: .infinity)
@@ -38,11 +38,11 @@ struct LyricsPane: View {
         return phase
     }
 
-    private func message(title: String, detail: String) -> some View {
+    private func message(title: LocalizedStringKey, detail: Text) -> some View {
         VStack(spacing: 8) {
             Image(systemName: "quote.bubble").font(.largeTitle)
             Text(title).font(.title3.bold())
-            Text(detail).font(.subheadline).multilineTextAlignment(.center)
+            detail.font(.subheadline).multilineTextAlignment(.center)
         }
         .foregroundStyle(.white.opacity(0.7))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -265,8 +265,8 @@ struct QueuePane: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Playing Next").font(.headline).foregroundStyle(.white)
-                    if let label = player.sourceLabel {
-                        Text(label.replacingOccurrences(of: "Playing from", with: "From"))
+                    if let context = player.currentContext {
+                        (context.kind == .autoplay ? context.sourceName : Text("From \(context.sourceName)"))
                             .font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                     }
                 }
@@ -418,7 +418,7 @@ private struct QueueToggles: View {
         }
     }
 
-    private var repeatLabel: String {
+    private var repeatLabel: LocalizedStringKey {
         switch model.player.repeatMode {
         case .off: "Repeat"
         case .all: "Repeat All"
@@ -426,7 +426,7 @@ private struct QueueToggles: View {
         }
     }
 
-    private func toggle(_ title: String, symbol: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+    private func toggle(_ title: LocalizedStringKey, symbol: String, isOn: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
@@ -504,5 +504,5 @@ extension RepeatMode {
 
 /// "Lyrics from LRCLIB", or the provider's own credit line as given ("Source: LyricFind").
 func lyricsCredit(_ source: String) -> String {
-    source.lowercased().hasPrefix("source") ? source : "Lyrics from \(source)"
+    source.lowercased().hasPrefix("source") ? source : String(localized: "Lyrics from \(source)", bundle: .app)
 }

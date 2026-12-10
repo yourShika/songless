@@ -132,9 +132,9 @@ public final class YouTubeMusicSignInTransfer {
 
         public var errorDescription: String? {
             switch self {
-            case .unreadable: "The YouTube Music sign-in from your other device couldn't be read. Update \(ProductInfo.name) on both devices."
-            case .rejected: "YouTube Music no longer accepts the sign-in from your other device. Sign in again there or here."
-            case .unverified: "Couldn't check the YouTube Music sign-in from your other device with YouTube. \(ProductInfo.name) tries again shortly."
+            case .unreadable: String(localized: "The YouTube Music sign-in from your other device couldn't be read. Update \(ProductInfo.name) on both devices.", bundle: .app)
+            case .rejected: String(localized: "YouTube Music no longer accepts the sign-in from your other device. Sign in again there or here.", bundle: .app)
+            case .unverified: String(localized: "Couldn't check the YouTube Music sign-in from your other device with YouTube. \(ProductInfo.name) tries again shortly.", bundle: .app)
             }
         }
     }

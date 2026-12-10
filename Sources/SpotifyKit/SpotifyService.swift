@@ -121,7 +121,7 @@ public struct SpotifyService: Sendable {
         }
         if shelves.isEmpty {
             _ = try await searchTracks("year:\(year)", pages: 1) // throws the underlying error if there is one
-            throw ProviderError.notSupported("Browse for this Spotify app")
+            throw ProviderError.notSupported(String(localized: "Browse for this Spotify app", bundle: .app))
         }
         return shelves
     }
@@ -534,7 +534,7 @@ public struct SpotifyService: Sendable {
         default:
             let detail = try await playlist(id: id)
             var tracks = detail.tracks.filter(\.isPlayable)
-            if tracks.isEmpty { throw ProviderError.notSupported("Radio from playlists you don't own") }
+            if tracks.isEmpty { throw ProviderError.notSupported(String(localized: "Radio from playlists you don't own", bundle: .app)) }
             tracks.shuffle(using: &rng)
             if tracks.count >= limit { return Array(tracks.prefix(limit)) }
             let extra = try await radio(seed: tracks[0], limit: limit - tracks.count)

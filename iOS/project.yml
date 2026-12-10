@@ -6,6 +6,7 @@ options:
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
+  developmentLanguage: en
 packages:
   OpenMusic:
     path: ..
@@ -40,6 +41,10 @@ targets:
       path: OpenMusic/Info.plist
       properties:
         CFBundleDisplayName: Songless
+        # English, German and Polish (Localizable.strings in OpenMusic/*.lproj). Also lists Songless under
+        # Settings › Apps › Songless › Language.
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, de, pl]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:

@@ -522,13 +522,13 @@ public final class AccountService {
 
         public var errorDescription: String? {
             switch self {
-            case .invalidURL: "Enter the server's https:// address, for example https://happy-otter-123.convex.cloud."
-            case .hasPath: "Enter only the server's address, without a path, for example https://sync.example.com:3443."
-            case .insecure(let host): "\(ProductInfo.name) uses http:// only for this computer and your local network. Use https://\(host)."
-            case .tailnetHTTP: "Plain http:// doesn't work over Tailscale. Use the server's https:// address from Tailscale Serve, for example https://my-server.your-tailnet.ts.net."
-            case .blockedHTTP: "This device allows plain http:// only on your local network. Use the server's https:// address."
+            case .invalidURL: String(localized: "Enter the server's https:// address, for example https://happy-otter-123.convex.cloud.", bundle: .app)
+            case .hasPath: String(localized: "Enter only the server's address, without a path, for example https://sync.example.com:3443.", bundle: .app)
+            case .insecure(let host): String(localized: "\(ProductInfo.name) uses http:// only for this computer and your local network. Use https://\(host).", bundle: .app)
+            case .tailnetHTTP: String(localized: "Plain http:// doesn't work over Tailscale. Use the server's https:// address from Tailscale Serve, for example https://my-server.your-tailnet.ts.net.", bundle: .app)
+            case .blockedHTTP: String(localized: "This device allows plain http:// only on your local network. Use the server's https:// address.", bundle: .app)
             case .unreachable(let why): why
-            case .notOpenMusic: "That address doesn't run the \(ProductInfo.name) sync server."
+            case .notOpenMusic: String(localized: "That address doesn't run the \(ProductInfo.name) sync server.", bundle: .app)
             }
         }
     }
@@ -542,15 +542,15 @@ public final class AccountService {
     nonisolated static func unreachableMessage(_ error: any Error, host: String) -> String {
         switch (error as? URLError)?.code {
         case .cannotFindHost?, .dnsLookupFailed?:
-            "Can't find a server at \(host). Check the address and try again."
+            String(localized: "Can't find a server at \(host). Check the address and try again.", bundle: .app)
         case .notConnectedToInternet?, .networkConnectionLost?, .dataNotAllowed?:
-            "This device is offline. Connect to the internet, then try again."
+            String(localized: "This device is offline. Connect to the internet, then try again.", bundle: .app)
         case .timedOut?:
-            "\(host) didn't answer. Check the address, or try again once the server is running."
+            String(localized: "\(host) didn't answer. Check the address, or try again once the server is running.", bundle: .app)
         case .cannotConnectToHost?:
-            "\(host) refused the connection. Check that the server is running and the address includes the right port."
+            String(localized: "\(host) refused the connection. Check that the server is running and the address includes the right port.", bundle: .app)
         default:
-            "Can't reach that server: \(error.localizedDescription)"
+            String(localized: "Can't reach that server: \(error.localizedDescription)", bundle: .app)
         }
     }
 

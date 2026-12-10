@@ -100,7 +100,7 @@ public final class SyncCoordinator {
         guard changeHandler == nil else { return }
         changeHandler = player.addChangeHandler { [weak self] _ in self?.playerChanged() }
         service.commandHandler = { [weak self] command in
-            guard let self else { return .failure("This device stopped syncing.") }
+            guard let self else { return .failure(String(localized: "This device stopped syncing.", bundle: .app)) }
             return await self.execute(command)
         }
         // The key this device seals with changed (it got the key, a rotation, it lost it): publish the queue again,

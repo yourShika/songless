@@ -67,9 +67,11 @@ struct RootView: View {
                 // Now Playing covers the root, and its toasts (a YouTube stand-in, a skipped song) belong on top.
                 .overlay(alignment: .top) { ToastView() }
                 .navigationTransition(.zoom(sourceID: "nowplaying", in: transition))
+                .environment(\.locale, model.locale)
         }
         .sheet(isPresented: $model.isSettingsPresented) {
             SettingsView()
+                .environment(\.locale, model.locale)
         }
         .sheet(item: $model.signInProvider) { id in
             if let provider = model.provider(id) {
@@ -79,7 +81,7 @@ struct RootView: View {
         }
         // The first-run flow: Welcome, Your music, Sync, Approve this device. Home loads underneath.
         .fullScreenCover(isPresented: Binding(get: { model.firstRun != nil }, set: { if !$0, model.firstRun != nil { model.finishFirstRun() } })) {
-            if let flow = model.firstRun { FirstRunView(flow: flow) }
+            if let flow = model.firstRun { FirstRunView(flow: flow).environment(\.locale, model.locale) }
         }
         // Another device asks for this iPhone's sign-in key.
         .modifier(KeyRequestAlert())
@@ -89,6 +91,8 @@ struct RootView: View {
             geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom < 740
         } action: { isShortScreen = $0 }
         .environment(\.isShortScreen, isShortScreen)
+        // Settings › Language: every view below, and the sheets presented from here, look their text up in it.
+        .environment(\.locale, model.locale)
     }
 }
 

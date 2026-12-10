@@ -95,7 +95,7 @@ actor SoundCloudClient {
         } catch {
             let why = String(String(describing: error).prefix(240))
             diag("soundcloud", "unexpected JSON from \(path.split(separator: "?").first ?? ""): \(why)")
-            throw ProviderError.decoding("SoundCloud sent something unexpected.")
+            throw ProviderError.decoding(String(localized: "SoundCloud sent something unexpected.", bundle: .app))
         }
     }
 
@@ -315,7 +315,7 @@ extension SoundCloudClient {
         var query: [String: String] = [:]
         if let trackAuthorization { query["track_authorization"] = trackAuthorization }
         let answer = try await get(SCStreamURL.self, transcoding.url, query: query)
-        guard let url = URL(string: answer.url) else { throw ProviderError.decoding("SoundCloud sent no stream URL.") }
+        guard let url = URL(string: answer.url) else { throw ProviderError.decoding(String(localized: "SoundCloud sent no stream URL.", bundle: .app)) }
         return url
     }
 }

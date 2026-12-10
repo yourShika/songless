@@ -39,17 +39,17 @@ struct FirstRunView: View {
 
 private struct FirstRunPage<Content: View, Actions: View>: View {
     let symbol: String
-    let title: String
-    let subtitle: String?
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey?
     /// False while the page is about one field (the email code): the symbol and the line go, so the field, its error
     /// and its links stay above the keyboard.
     var showsHeader = true
     /// The step's way past it (Not Now, Do This Later): always in the bottom bar, at every text size.
-    var escape: (title: String, action: () -> Void)? = nil
+    var escape: (title: LocalizedStringKey, action: () -> Void)? = nil
     /// The way past is shown but waits (a sign-in on its way).
     var escapeDisabled = false
     /// Explanation that, at accessibility sizes, comes after the actions instead of before them.
-    var explanation: String? = nil
+    var explanation: LocalizedStringKey? = nil
     @ViewBuilder var content: Content
     @ViewBuilder var actions: Actions
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -126,7 +126,7 @@ private struct FirstRunPage<Content: View, Actions: View>: View {
         }
     }
 
-    private func explanationText(_ text: String) -> some View {
+    private func explanationText(_ text: LocalizedStringKey) -> some View {
         Text(text)
             .font(.body)
             .foregroundStyle(.secondary)
@@ -135,7 +135,7 @@ private struct FirstRunPage<Content: View, Actions: View>: View {
             .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .center)
     }
 
-    private func subtitleText(_ text: String, alignment: TextAlignment) -> some View {
+    private func subtitleText(_ text: LocalizedStringKey, alignment: TextAlignment) -> some View {
         Text(text)
             .font(.body)
             .foregroundStyle(.secondary)
@@ -154,7 +154,7 @@ private struct ActionBar<Content: View>: View {
 
 /// The step's one prominent action, full width.
 private struct PrimaryButton: View {
-    let title: String
+    let title: LocalizedStringKey
     var busy = false
     let action: () -> Void
 
@@ -184,7 +184,7 @@ private struct LargeTextShape: ViewModifier {
 
 /// Not Now, Do This Later, Codes Don't Match: a plain text button under the primary one.
 private struct SecondaryButton: View {
-    let title: String
+    let title: LocalizedStringKey
     let action: () -> Void
 
     var body: some View {
@@ -205,7 +205,7 @@ private struct Card<Content: View>: View {
 
 /// "Signed in as …" with a green check.
 private struct DoneLabel: View {
-    let text: String
+    let text: LocalizedStringKey
     var body: some View {
         Label {
             Text(text).foregroundStyle(.primary)
@@ -332,13 +332,15 @@ private struct YouTubeCard: View {
                 if !status.isSignedIn {
                     PairLayout {
                         Button { flow.signIn(.youtubeMusic) } label: {
-                            Text("Sign in with Google").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+                            Text("Sign in with Google").font(.subheadline.weight(.semibold))
+                                .lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.glass)
                         .controlSize(.large)
                         if !flow.youTubeWithoutAccount {
                             Button { flow.useYouTubeWithoutAccount() } label: {
-                                Text("Use without an account").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+                                Text("Use without an account").font(.subheadline.weight(.semibold))
+                                    .lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.glass)
                             .controlSize(.large)
@@ -405,9 +407,7 @@ private struct SyncStep: View {
         FirstRunPage(symbol: "iphone.and.arrow.forward", title: enteringCode ? "Check your email" : "Pick up where you left off.",
                      subtitle: "Sign in to see what's playing on your other devices and move it here with one tap.",
                      showsHeader: !enteringCode,
-                     escape: model.sync?.account.user == nil
-                        ? (enteringCode ? nil : ("Not Now", { flow.finish() }))
-                        : (flow.connectProblem != nil ? ("Continue Without Syncing", { flow.continueWithoutSync() }) : nil),
+                     escape: escape(enteringCode: enteringCode),
                      escapeDisabled: flow.isSigningIn) {
             VStack(spacing: 0) {
                 if let user = model.sync?.account.user {
@@ -452,6 +452,15 @@ private struct SyncStep: View {
             }
         }
         .onChange(of: flow.challenge) { _, new in focus = new == nil ? nil : .code }
+    }
+
+    /// Not Now before signing in (not while the code is entered: it sits beside Back then); after it, Continue
+    /// Without Syncing when this iPhone couldn't start syncing.
+    private func escape(enteringCode: Bool) -> (title: LocalizedStringKey, action: () -> Void)? {
+        if model.sync?.account.user == nil {
+            return enteringCode ? nil : ("Not Now", { flow.finish() })
+        }
+        return flow.connectProblem != nil ? ("Continue Without Syncing", { flow.continueWithoutSync() }) : nil
     }
 
     private var signInChoices: some View {
@@ -744,7 +753,8 @@ private struct ApproveStep: View {
         let holders = service?.keyHolders ?? []
         FirstRunPage(symbol: status == .available ? "checkmark.shield" : "lock.shield",
                      title: status == .available ? "This iPhone is approved"
-                        : typeSize.isAccessibilitySize ? "Approve this iPhone" : FirstRun.approveTitle(holders: holders, here: "this iPhone"),
+                        : typeSize.isAccessibilitySize ? "Approve this iPhone"
+                        : "\(FirstRun.approveTitle(holders: holders, here: String(localized: "this iPhone", bundle: .app)))",
                      subtitle: status == .available
                         ? "Your sign-ins and settings now sync to this iPhone."
                         : "Your YouTube Music and Spotify sign-ins are encrypted with a key only your devices hold. Approving shares it with this iPhone.",
@@ -758,7 +768,7 @@ private struct ApproveStep: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                content(status, holder: holders.first?.name ?? "your other device")
+                content(status, holder: holders.first?.name ?? String(localized: "your other device", bundle: .app))
                 if let error = flow.syncError { WarningText(error).font(.subheadline) }
             }
         } actions: {
@@ -806,7 +816,7 @@ private struct ApproveStep: View {
     }
 
     /// What to do with the code: under it, or after the buttons at accessibility sizes.
-    private func comparisonText(_ status: SyncService.KeyStatus) -> String? {
+    private func comparisonText(_ status: SyncService.KeyStatus) -> LocalizedStringKey? {
         guard case .comparing(let comparison) = status else { return nil }
         return comparison.confirmed && !comparison.allowed
             ? "Now tap Allow on \(comparison.holderName)."
@@ -857,7 +867,7 @@ private struct CodeCard: View {
         .frame(maxWidth: .infinity)
         .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(code.map { "Code \(FirstRun.spokenCode($0))" } ?? "No code yet")
+        .accessibilityLabel(code.map { Text("Code \(FirstRun.spokenCode($0))") } ?? Text("No code yet"))
     }
 }
 

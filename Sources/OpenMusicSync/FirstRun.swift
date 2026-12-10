@@ -58,10 +58,11 @@ public enum FirstRun {
     /// "your Mac", "your iPhone": the device to open, for "Open OpenMusic on your Mac to approve this iPhone".
     public static func deviceNoun(_ platform: DevicePlatform?) -> String {
         switch platform {
-        case .mac: "your Mac"
-        case .ios: "your iPhone"
-        case .windows: "your PC"
-        case .android, .linux, .unknown, nil: "your other device"
+        // Own keys: in German and Polish the noun takes the case "on …" needs.
+        case .mac: String(localized: "FirstRun.deviceNoun.mac", defaultValue: "your Mac", bundle: .app)
+        case .ios: String(localized: "FirstRun.deviceNoun.iPhone", defaultValue: "your iPhone", bundle: .app)
+        case .windows: String(localized: "FirstRun.deviceNoun.pc", defaultValue: "your PC", bundle: .app)
+        case .android, .linux, .unknown, nil: String(localized: "FirstRun.deviceNoun.other", defaultValue: "your other device", bundle: .app)
         }
     }
 
@@ -69,7 +70,7 @@ public enum FirstRun {
     public static func approveTitle(holders: [SyncDevice], here: String) -> String {
         let platforms = Set(holders.map(\.platform))
         let noun = platforms.count == 1 ? deviceNoun(platforms.first) : deviceNoun(nil)
-        return "Open \(ProductInfo.name) on \(noun) to approve \(here)"
+        return String(localized: "Open \(ProductInfo.name) on \(noun) to approve \(here)", bundle: .app)
     }
 
     /// What a failed code check says in the flow: Clerk's short answers ("Incorrect code") said with what to do next.
@@ -77,11 +78,11 @@ public enum FirstRun {
         if case ClerkError.refused(let code, _)? = error as? ClerkError {
             switch code {
             case "form_code_incorrect":
-                return "That code isn't right. Check the newest email from \(ProductInfo.name) and try again, or send a new code."
+                return String(localized: "That code isn't right. Check the newest email from \(ProductInfo.name) and try again, or send a new code.", bundle: .app)
             case "verification_expired":
-                return "That code has expired. Send a new code."
+                return String(localized: "That code has expired. Send a new code.", bundle: .app)
             case "verification_failed", "too_many_requests":
-                return "Too many tries. Wait a minute, then send a new code."
+                return String(localized: "Too many tries. Wait a minute, then send a new code.", bundle: .app)
             default: break
             }
         }
@@ -90,18 +91,20 @@ public enum FirstRun {
 
     /// "Set up an OpenMusic server": the self-hosting guide (docs/self-hosting.md) in four steps, the same on every
     /// platform. Each is a title and one or two sentences.
-    public static let serverSetupSteps: [(title: String, detail: String)] = [
-        ("Make a Clerk app", "Free at clerk.com. Turn on email code sign-in and the Native API, allow openmusic://oauth-callback, and add a JWT template named “convex”."),
-        ("Start the server", "In the \(ProductInfo.name) source, open sync/self-host, put your Clerk keys in .env and run ./deploy.sh. It needs Docker or Podman."),
-        ("Give it an HTTPS address", "Tailscale Serve is the easiest: only your own devices can reach it. A domain with a reverse proxy works too."),
-        ("Enter the address here", "deploy.sh ends with the address to paste. Check it here, then sign in with the same email on each device."),
-    ]
-    public static let serverSetupFooter = "Details, troubleshooting and upgrades are in the self-hosting guide that comes with the server. Your server stores no names or email addresses, and never the key to what you play."
+    public static var serverSetupSteps: [(title: String, detail: String)] { [
+        (String(localized: "Make a Clerk app", bundle: .app), String(localized: "Free at clerk.com. Turn on email code sign-in and the Native API, allow openmusic://oauth-callback, and add a JWT template named “convex”.", bundle: .app)),
+        (String(localized: "Start the server", bundle: .app), String(localized: "In the \(ProductInfo.name) source, open sync/self-host, put your Clerk keys in .env and run ./deploy.sh. It needs Docker or Podman.", bundle: .app)),
+        (String(localized: "Give it an HTTPS address", bundle: .app), String(localized: "Tailscale Serve is the easiest: only your own devices can reach it. A domain with a reverse proxy works too.", bundle: .app)),
+        (String(localized: "Enter the address here", bundle: .app), String(localized: "deploy.sh ends with the address to paste. Check it here, then sign in with the same email on each device.", bundle: .app)),
+    ] }
+    public static var serverSetupFooter: String {
+        String(localized: "Details, troubleshooting and upgrades are in the self-hosting guide that comes with the server. Your server stores no names or email addresses, and never the key to what you play.", bundle: .app)
+    }
 
     /// The holder's prompt when `device` asks for the key: a short question and what to check.
-    public static func allowTitle(_ device: String) -> String { "Allow \(device)?" }
+    public static func allowTitle(_ device: String) -> String { String(localized: "Allow \(device)?", bundle: .app) }
     public static func allowMessage(_ device: String) -> String {
-        "\(device) wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices."
+        String(localized: "\(device) wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices.", bundle: .app)
     }
 
     /// The email code's resend wait.

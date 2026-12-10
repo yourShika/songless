@@ -327,7 +327,7 @@ final class FirstRunFlow {
         try? await Task.sleep(for: .milliseconds(900))
         guard isCurrent, step == .approve else { return }
         finish()
-        model?.show(.init(text: "This iPhone is approved", symbol: "checkmark.shield.fill"))
+        model?.show(.init(text: String(localized: "This iPhone is approved", bundle: .app), symbol: "checkmark.shield.fill"))
     }
 
     // MARK: Done

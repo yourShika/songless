@@ -119,7 +119,7 @@ extension InnerTubeClient {
         var queue = try await watchQueue(playlistId: playlistId, params: nil)
         if queue.isEmpty { queue = try await watchQueue(playlistId: playlistId, params: "wAEB") }
         // YouTube occasionally generates nothing for a mix; report it so the UI can offer a retry.
-        guard !queue.isEmpty else { throw ProviderError.network("YouTube Music returned an empty mix. Try again.") }
+        guard !queue.isEmpty else { throw ProviderError.network(String(localized: "YouTube Music returned an empty mix. Try again.", bundle: .app)) }
         let playlist = Playlist(providerID: playlistId, provider: .youtubeMusic, title: "Mix", owner: "YouTube Music",
                                 artwork: queue.first?.artwork, trackCount: queue.count)
         return PlaylistDetail(playlist: playlist, tracks: queue)

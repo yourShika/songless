@@ -136,7 +136,7 @@ extension SyncService {
             keyStatus = .waiting
             return
         }
-        let name = devices.first { $0.id == answer.holder }?.name ?? "your other device"
+        let name = devices.first { $0.id == answer.holder }?.name ?? String(localized: "your other device", bundle: .app)
         keyStatus = .comparing(KeyComparison(code: transcript.code, holderID: answer.holder, holderName: name,
                                              allowed: pendingGrantKey != nil, confirmed: attempt.confirmed))
     }
@@ -144,11 +144,11 @@ extension SyncService {
     static func message(_ outcome: KeyLedger.Outcome) -> String {
         switch outcome {
         case .codesDidNotMatch:
-            "The codes didn't match, so this device didn't take your sign-ins. Ask again, and allow it only when both devices show the same code."
+            String(localized: "The codes didn't match, so this device didn't take your sign-ins. Ask again, and allow it only when both devices show the same code.", bundle: .app)
         case .grantDidNotOpen:
-            "What your other device sent didn't open here, so this device didn't take it. Ask again."
+            String(localized: "What your other device sent didn't open here, so this device didn't take it. Ask again.", bundle: .app)
         case .tooManyAttempts:
-            "\(ProductInfo.name) stopped asking for your sign-ins after several tries. Open \(ProductInfo.name) on your other device, then ask again."
+            String(localized: "\(ProductInfo.name) stopped asking for your sign-ins after several tries. Open \(ProductInfo.name) on your other device, then ask again.", bundle: .app)
         }
     }
 
@@ -159,13 +159,13 @@ extension SyncService {
         let at = now()
         let recent = ledger.failures(since: at.addingTimeInterval(-24 * 3600))
         if recent.contains(where: { $0.kind == .tampered }) {
-            return "A request for your sign-ins was changed on its way to this device, so \(ProductInfo.name) refused it. If this happens again, your sync server may not be trustworthy."
+            return String(localized: "A request for your sign-ins was changed on its way to this device, so \(ProductInfo.name) refused it. If this happens again, your sync server may not be trustworthy.", bundle: .app)
         }
         if recent.count >= 2 {
-            return "\(recent.count) requests for your sign-ins failed or were refused today. If they weren't yours, remove devices you don't know and sign out of your account's other sessions."
+            return String(localized: "\(recent.count) requests for your sign-ins failed or were refused today. If they weren't yours, remove devices you don't know and sign out of your account's other sessions.", bundle: .app)
         }
         if holdsCurrentKey, !answeringAllowed() {
-            return "\(ProductInfo.name) paused answering requests for your sign-ins after several tries. It answers again later."
+            return String(localized: "\(ProductInfo.name) paused answering requests for your sign-ins after several tries. It answers again later.", bundle: .app)
         }
         return nil
     }
@@ -378,7 +378,7 @@ extension SyncService {
         guard let key = pendingGrantKey, var credentials, credentials.libraryKey == nil else { return }
         credentials.libraryKey = key
         guard store.persist(credentials) else {
-            lastError = .server("\(ProductInfo.name) couldn't save the key for your sign-ins. It tries again in a moment.")
+            lastError = .server(String(localized: "\(ProductInfo.name) couldn't save the key for your sign-ins. It tries again in a moment.", bundle: .app))
             return
         }
         self.credentials = credentials
@@ -559,7 +559,7 @@ extension SyncService {
     func performRotation(_ ticket: AccountOperations.Ticket) async throws {
         guard var credentials, let old = credentials.libraryKey, serverKeyID == old.id else { throw SyncError.libraryKeyMismatch }
         guard let entries = vaultEntries, let settingRows = sealedSettings, let me = selfID else {
-            throw SyncError.server("Your sign-ins haven't loaded yet. Try again in a moment.")
+            throw SyncError.server(String(localized: "Your sign-ins haven't loaded yet. Try again in a moment.", bundle: .app))
         }
         let next = credentials.nextLibraryKey ?? LibraryKey.generate()
         if credentials.nextLibraryKey == nil {
@@ -683,7 +683,7 @@ extension SyncService {
             // Saved before it's acknowledged (see `commitGrantedKey`): an unsaved rotated key stays unaccepted, the
             // held key and any saved rotation stay as they were, and the next list opens the wrap again.
             guard store.persist(credentials) else {
-                lastError = .server("\(ProductInfo.name) couldn't save the new key for your sign-ins. It tries again in a moment.")
+                lastError = .server(String(localized: "\(ProductInfo.name) couldn't save the new key for your sign-ins. It tries again in a moment.", bundle: .app))
                 return
             }
             self.credentials = credentials
@@ -794,7 +794,7 @@ extension SyncService {
                 // and a list newer than it settles the saved key (`settleSavedClaim`).
                 credentials.claimingLibraryKeyRevision = service.appliedKeyRevision
                 guard service.store.persist(credentials) else {
-                    service.lastError = .server("\(ProductInfo.name) couldn't save a new key for your sign-ins. It tries again later.")
+                    service.lastError = .server(String(localized: "\(ProductInfo.name) couldn't save a new key for your sign-ins. It tries again later.", bundle: .app))
                     return
                 }
                 service.credentials = credentials

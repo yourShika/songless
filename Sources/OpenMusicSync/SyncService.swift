@@ -99,10 +99,10 @@ public final class SyncService: SyncServicing, VaultEndpoint, SettingsEndpoint {
         /// The card's title, the same on both apps. `here` is "this Mac" or "this iPhone".
         public func title(here: String) -> String {
             switch (allowed, confirmed) {
-            case (false, false): "Compare the codes"
-            case (false, true): "Waiting for \(holderName)"
-            case (true, false): "\(holderName) allowed \(here)"
-            case (true, true): "Taking your sign-ins…"
+            case (false, false): String(localized: "Compare the codes", bundle: .app)
+            case (false, true): String(localized: "Waiting for \(holderName)", bundle: .app)
+            case (true, false): String(localized: "\(holderName) allowed \(here)", bundle: .app)
+            case (true, true): String(localized: "Taking your sign-ins…", bundle: .app)
             }
         }
 
@@ -110,13 +110,13 @@ public final class SyncService: SyncServicing, VaultEndpoint, SettingsEndpoint {
         public func instructions(here: String) -> String {
             switch (allowed, confirmed) {
             case (false, false):
-                "\(holderName) shows a code too. If it's the same as this one, tap Allow on \(holderName) and Codes Match here. If it isn't, tap Codes Don't Match."
+                String(localized: "\(holderName) shows a code too. If it's the same as this one, tap Allow there and Codes Match here. If it isn't, tap Codes Don't Match.", bundle: .app)
             case (false, true):
-                "Tap Allow on \(holderName) to share your YouTube Music and Spotify sign-ins with \(here)."
+                String(localized: "Tap Allow on \(holderName) to share your YouTube Music and Spotify sign-ins with \(here).", bundle: .app)
             case (true, false):
-                "Tap Codes Match if \(holderName) showed this same code. If it didn't, tap Codes Don't Match: \(here) then doesn't take anything."
+                String(localized: "Tap Codes Match if \(holderName) showed this same code. If it didn't, tap Codes Don't Match: \(here) then doesn't take anything.", bundle: .app)
             case (true, true):
-                "Your YouTube Music and Spotify sign-ins arrive in a moment."
+                String(localized: "Your YouTube Music and Spotify sign-ins arrive in a moment.", bundle: .app)
             }
         }
     }
@@ -642,7 +642,7 @@ public final class SyncService: SyncServicing, VaultEndpoint, SettingsEndpoint {
                 continue
             }
             do {
-                let result = try await withTimeout(.seconds(10), "The sync server") { [self] in
+                let result = try await withTimeout(.seconds(10), String(localized: "The sync server", bundle: .app)) { [self] in
                     try await self.callReportingCodes("account:unregister", TokenArgs(token: record.token), as: UnregisterResult.self, ticket: ticket)
                 }
                 try ticket.check(operations)
@@ -722,7 +722,7 @@ public final class SyncService: SyncServicing, VaultEndpoint, SettingsEndpoint {
         if let credentials, let id = selfID {
             let removed: Bool
             do {
-                _ = try await withTimeout(.seconds(5), "The sync server") { [self] in
+                _ = try await withTimeout(.seconds(5), String(localized: "The sync server", bundle: .app)) { [self] in
                     try await self.callReportingCodes("devices:remove", DeviceArgs(token: credentials.token, deviceId: id),
                                                       as: ServerNowResult.self, ticket: ticket)
                 }
@@ -741,7 +741,7 @@ public final class SyncService: SyncServicing, VaultEndpoint, SettingsEndpoint {
             var removed = false
             if saved.userID == authUserID, saved.deploymentURL == client.deploymentURL {
                 do {
-                    let result = try await withTimeout(.seconds(5), "The sync server") { [self] in
+                    let result = try await withTimeout(.seconds(5), String(localized: "The sync server", bundle: .app)) { [self] in
                         try await self.callReportingCodes("account:unregister", TokenArgs(token: saved.token), as: UnregisterResult.self, ticket: ticket)
                     }
                     // The registration may still be on its way: "not found" alone doesn't settle it, only the server
@@ -985,7 +985,7 @@ public final class SyncService: SyncServicing, VaultEndpoint, SettingsEndpoint {
     private func failAckWaiter(_ command: CommandID, _ waiter: UUID) {
         guard let continuation = ackWaiters[command]?.removeValue(forKey: waiter) else { return }
         if ackWaiters[command]?.isEmpty == true { ackWaiters[command] = nil }
-        continuation.resume(throwing: SyncError.timedOut("The other device"))
+        continuation.resume(throwing: SyncError.timedOut(String(localized: "The other device", bundle: .app)))
     }
 
     private func resolveAckWaiters() {
@@ -1083,7 +1083,7 @@ public final class SyncService: SyncServicing, VaultEndpoint, SettingsEndpoint {
                 let message = result.content.flatMap { content in
                     open(content, as: ResultContent.self, kind: .result, writer: wire.toDeviceId, context: wire.id.rawValue)?.message
                 }
-                let name = devices.first { $0.id == wire.toDeviceId }?.name ?? "The other device"
+                let name = devices.first { $0.id == wire.toDeviceId }?.name ?? String(localized: "The other device", bundle: .app)
                 return CommandResult(ok: false, message: message ?? reason.message(device: name), reason: reason)
             }
             return OutgoingCommand(id: wire.id, toDeviceId: wire.toDeviceId, kind: wire.kind, createdAt: wire.createdAt, expiresAt: wire.expiresAt,
@@ -1121,7 +1121,7 @@ public final class SyncService: SyncServicing, VaultEndpoint, SettingsEndpoint {
         let token = credentials?.token
         do {
             let args = DeviceArgs(token: try requireToken(), deviceId: device)
-            let result = try await withTimeout(.seconds(15), "The sync server") { [client] in
+            let result = try await withTimeout(.seconds(15), String(localized: "The sync server", bundle: .app)) { [client] in
                 try await client.query("playback:queue", args: args, as: QueueResult?.self)
             }
             guard let result else { return nil }
@@ -1129,7 +1129,7 @@ public final class SyncService: SyncServicing, VaultEndpoint, SettingsEndpoint {
             guard let library = credentials?.libraryID,
                   let window = try openThrowing(result.content, as: QueueWindow.self, kind: .queue, library: library, writer: device),
                   window.entries.indices.contains(window.index) else {
-                throw SyncError.server("That device's queue is sealed with a key this device doesn't have yet. Try again in a moment.")
+                throw SyncError.server(String(localized: "That device's queue is sealed with a key this device doesn't have yet. Try again in a moment.", bundle: .app))
             }
             return window
         } catch {
@@ -1141,7 +1141,7 @@ public final class SyncService: SyncServicing, VaultEndpoint, SettingsEndpoint {
 
     /// The device list as the server has it now, outside the live query (whose last result may be older).
     func fetchDeviceList(token: String) async throws -> DeviceListResult {
-        try await withTimeout(.seconds(15), "The sync server") { [client] in
+        try await withTimeout(.seconds(15), String(localized: "The sync server", bundle: .app)) { [client] in
             try await client.query("devices:list", args: TokenArgs(token: token), as: DeviceListResult.self)
         }
     }

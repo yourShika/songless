@@ -1,0 +1,687 @@
+/* Songless — Polski. Forma „Ty”, jak w polskim interfejsie Apple. */
+
+/* SettingsView.swift */
+"Continue what's playing on your other devices, and keep sign-ins and settings the same." = "Kontynuuj słuchanie na innych urządzeniach, z tymi samymi danymi logowania i ustawieniami.";
+"Services" = "Serwisy";
+"YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs." = "YouTube Music i SoundCloud działają bez konta. Zaloguj się, aby zobaczyć swoją bibliotekę i polubić utwory.";
+"Playback" = "Odtwarzanie";
+"Crossfade" = "Płynne przejście";
+"Now Playing" = "Teraz odtwarzane";
+"Language" = "Język";
+"Backup" = "Kopia zapasowa";
+"Sync Server" = "Serwer synchronizacji";
+"On" = "Wł.";
+"Off" = "Wył.";
+"%lld s" = "%lld s";
+"Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or run your own sync server to use Songless on more devices." = "Wszystko zostaje na tym iPhonie. Zapisz kopię zapasową playlist i ustawień w pliku albo uruchom własny serwer synchronizacji, aby używać Songless na wielu urządzeniach.";
+"Diagnostics Log" = "Dziennik diagnostyczny";
+"The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play." = "Dziennik diagnostyczny pokazuje, o co Songless pytał Spotify, YouTube i SoundCloud i co dostał w odpowiedzi – pomaga ustalić, dlaczego utwór się nie odtworzył.";
+"Settings" = "Ustawienia";
+"Done" = "Gotowe";
+"Signing in…" = "Logowanie…";
+"Couldn't sign in" = "Nie udało się zalogować";
+"Not signed in" = "Nie zalogowano";
+"Sign In with Google" = "Zaloguj się przez Google";
+"Sign In to Spotify" = "Zaloguj się do Spotify";
+"Sign In to SoundCloud" = "Zaloguj się do SoundCloud";
+
+/* SettingsPages.swift */
+"Autoplay" = "Autoodtwarzanie";
+"When the queue ends, keep playing similar music." = "Gdy kolejka się skończy, odtwarzaj dalej podobną muzykę.";
+"Sound Check" = "Wyrównywanie głośności";
+"Plays songs at a similar volume." = "Odtwarza utwory z podobną głośnością.";
+"Spotify Fallback" = "Zastępstwo dla Spotify";
+"When Spotify can't play a song, or SoundCloud only has a preview of it, plays the same song from YouTube Music instead." = "Gdy Spotify nie może odtworzyć utworu albo SoundCloud ma tylko jego podgląd, ten sam utwór zostanie odtworzony z YouTube Music.";
+"%lld Minutes" = "%lld minut";
+"End of Current Song" = "Koniec bieżącego utworu";
+"Turn Off" = "Wyłącz";
+"Sleep Timer" = "Wyłącznik czasowy";
+"Stops the music after a while, or at the end of the song." = "Zatrzymuje muzykę po pewnym czasie albo na końcu utworu.";
+"End of Song" = "Koniec utworu";
+"Until %@" = "Do %@";
+"Length" = "Długość";
+"12 s" = "12 s";
+"%lld seconds" = "%lld sekund";
+"How long the end of one song overlaps the start of the next." = "Jak długo koniec jednego utworu nakłada się na początek następnego.";
+"Style" = "Styl";
+"Gapless Albums" = "Albumy bez przerw";
+"Fade on Play & Pause" = "Płynny start i pauza";
+"Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play & Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app." = "„Albumy bez przerw” odtwarza utwory z jednego albumu jeden po drugim, tak jak powstała płyta. „Płynny start i pauza” łagodzi rozpoczynanie i zatrzymywanie. Płynne przejście działa dla utworów z YouTube Music; Spotify używa własnego ustawienia w aplikacji Spotify.";
+"Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time." = "Odtwarza w pętli kilka sekund teledysku za ekranem „Teraz odtwarzane”. Każdy klip zostaje zapisany na telefonie, więc następnym razem pojawi się od razu.";
+"Keep Screen On" = "Nie wygaszaj ekranu";
+"1 Hour" = "1 godzina";
+"While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off." = "Podczas odtwarzania ekran pozostaje włączony przez ten czas od ostatniego dotknięcia, potem przygasa, a minutę później wyłącza go blokada automatyczna.";
+"System" = "Systemowy";
+"Follows your iPhone's language." = "Zgodnie z językiem iPhone’a.";
+"Some text changes after Songless restarts. You can also choose the language in the Settings app, under Apps › Songless." = "Część tekstów zmieni się dopiero po ponownym uruchomieniu Songless. Język możesz też wybrać w aplikacji Ustawienia, w sekcji Aplikacje › Songless.";
+"Version %@" = "Wersja %@";
+"YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself." = "YouTube Music, Spotify i SoundCloud w jednym odtwarzaczu, z własnymi playlistami łączącymi wszystkie serwisy. Bez naszego konta i bez naszego serwera: wszystko zostaje na Twoim telefonie albo na serwerze, który prowadzisz sam.";
+"Source Code" = "Kod źródłowy";
+"Open source under the MIT License. Songless began as a fork of OpenMusic (© 2026 The OpenMusic Authors, MIT). Lyrics come from the services or LRCLIB." = "Otwarte oprogramowanie na licencji MIT. Songless powstał jako fork OpenMusic (© 2026 The OpenMusic Authors, MIT). Teksty pochodzą z serwisów lub z LRCLIB.";
+"About" = "Informacje";
+
+/* CrossfadeStyle.swift (OpenMusicCore) */
+"Smooth" = "Gładkie";
+"Linear" = "Liniowe";
+"Gentle" = "Łagodne";
+"Fade Out, Then In" = "Wycisz, potem zgłośnij";
+"Both songs blend at an even loudness." = "Oba utwory przenikają się przy równej głośności.";
+"A straight fade, a little quieter in the middle." = "Równomierne przejście, w środku nieco ciszej.";
+"The next song eases in slowly, then takes over." = "Następny utwór wchodzi powoli, a potem przejmuje.";
+"One song fades out before the next fades in." = "Jeden utwór cichnie, zanim wejdzie następny.";
+
+/* BackupPage.swift */
+"Save Backup…" = "Zapisz kopię zapasową…";
+"Restore from Backup…" = "Przywróć z kopii zapasowej…";
+"A backup holds your playlists (%lld), your listening history and your settings, in one file you can keep in Files or iCloud Drive. Sign-ins aren't in it: after restoring on a new phone, sign in to the services again." = "Kopia zapasowa zawiera Twoje playlisty (%lld), historię słuchania i ustawienia w jednym pliku, który możesz trzymać w Plikach lub na iCloud Drive. Nie ma w niej danych logowania: po przywróceniu na nowym telefonie zaloguj się ponownie do serwisów.";
+"Backup saved." = "Zapisano kopię zapasową.";
+"Restored %lld playlists. Settings take effect the next time Songless starts." = "Przywrócono playlisty: %lld. Ustawienia zaczną działać po następnym uruchomieniu Songless.";
+"That file isn't a Songless backup (%@)." = "Ten plik nie jest kopią zapasową Songless (%@).";
+
+/* DiagnosticsPage.swift */
+"Nothing logged yet. Play a song, then come back." = "Jeszcze nic nie zapisano. Odtwórz utwór i wróć tutaj.";
+"Share" = "Udostępnij";
+"Clear" = "Wyczyść";
+"Copy" = "Kopiuj";
+"Copied" = "Skopiowano";
+
+/* Components.swift */
+"Couldn't Load" = "Nie można wczytać";
+"Try Again" = "Spróbuj ponownie";
+"Liked" = "Polubione";
+"More" = "Więcej";
+"Explicit" = "Wulgarne";
+"Playing" = "Odtwarzanie";
+"Paused" = "Wstrzymano";
+"Play Next" = "Odtwarzaj jako następne";
+"Add to Queue" = "Dodaj do kolejki";
+"Like" = "Lubię to";
+"Unlike" = "Nie lubię już";
+"Start Radio" = "Włącz radio";
+"Go to Album" = "Przejdź do albumu";
+"Go to Artist" = "Przejdź do wykonawcy";
+"Play" = "Odtwórz";
+"Pause" = "Wstrzymaj";
+"Shuffle" = "Losowo";
+"Follow" = "Obserwuj";
+"Add to Library" = "Dodaj do biblioteki";
+"Account and Settings" = "Konto i ustawienia";
+
+/* RootView.swift */
+"Home" = "Główna";
+"Library" = "Biblioteka";
+"History" = "Historia";
+
+/* AppModel.swift */
+"No album for this song" = "Brak albumu dla tego utworu";
+"No artist page for this song" = "Brak strony wykonawcy dla tego utworu";
+"Playing Next" = "Następne";
+"Added to Queue" = "Dodano do kolejki";
+"This playlist is empty" = "Ta playlista jest pusta";
+"Already in %@" = "Już jest na playliście „%@”";
+"Already all in %@" = "Wszystkie już są na playliście „%@”";
+"Added to %@" = "Dodano do „%@”";
+"Added %lld songs to %@" = "Dodano %1$lld utworów do „%2$@”";
+"Created %@" = "Utworzono „%@”";
+"Added to Library" = "Dodano do biblioteki";
+"Removed from Library" = "Usunięto z biblioteki";
+
+/* CrossService.swift */
+"%@ can't play right now" = "%@ nie może teraz odtwarzać";
+"From YouTube Music. %@." = "Z YouTube Music. %@.";
+"Skipped %@: %@" = "Pominięto „%1$@”: %2$@";
+
+/* LyricsAndQueue.swift */
+"Lyrics Unavailable" = "Tekst niedostępny";
+"No Lyrics" = "Brak tekstu";
+"Lyrics aren't available for this song." = "Tekst tego utworu jest niedostępny.";
+"From %@" = "Źródło: %@";
+"Autoplay picks similar songs when the queue ends." = "Autoodtwarzanie wybierze podobne utwory, gdy kolejka się skończy.";
+"Nothing up next." = "Nic więcej w kolejce.";
+"Play Now" = "Odtwórz teraz";
+"Remove from Queue" = "Usuń z kolejki";
+"Move Up" = "Przesuń w górę";
+"Move Down" = "Przesuń w dół";
+"Repeat" = "Powtarzaj";
+"Repeat All" = "Powtarzaj wszystko";
+"Repeat One" = "Powtarzaj utwór";
+"Lyrics from %@" = "Tekst: %@";
+
+/* LyricsCard.swift */
+"Lyrics" = "Tekst";
+"Open Lyrics" = "Otwórz tekst";
+
+/* MiniPlayer.swift */
+"Not Playing" = "Nic nie jest odtwarzane";
+"Next" = "Następny";
+"Open Now Playing" = "Otwórz „Teraz odtwarzane”";
+
+/* NowPlayingView.swift */
+"Close Now Playing" = "Zamknij „Teraz odtwarzane”";
+"PLAYING FROM" = "ODTWARZANE Z";
+"NOW PLAYING" = "TERAZ ODTWARZANE";
+"Looking for a Canvas…" = "Szukanie Canvas…";
+"Loading the Canvas…" = "Wczytywanie Canvas…";
+"Canvas from the music video" = "Canvas z teledysku";
+"No Canvas for this song" = "Brak Canvas dla tego utworu";
+"Canvas is off in Settings" = "Canvas jest wyłączony w Ustawieniach";
+"Artwork for %@" = "Okładka: %@";
+"Show Artwork" = "Pokaż okładkę";
+"Position" = "Pozycja";
+"%@ of %@" = "%1$@ z %2$@";
+"Previous" = "Poprzedni";
+"Repeat Off" = "Powtarzanie wył.";
+"AirPlay" = "AirPlay";
+
+/* PlayingService.swift */
+"Playing from %@ instead of %@" = "Odtwarzane z serwisu %1$@ zamiast z serwisu %2$@";
+"%@ Radio" = "Radio %@";
+
+/* BrowsePages.swift */
+"Nothing Here Yet" = "Jeszcze nic tu nie ma";
+"Play some music and Home fills up with picks for you." = "Posłuchaj czegoś, a na stronie głównej pojawią się propozycje dla ciebie.";
+"New & Charts" = "Nowości i listy";
+"Shows playlists for this mood or genre" = "Pokazuje playlisty dla tego nastroju lub gatunku";
+
+/* DetailPages.swift */
+"%lld songs, %@" = "%lld utworów, %@";
+"%lld songs" = "%lld utworów";
+"%lld hr %lld min" = "%lld godz. %lld min";
+"%lld min" = "%lld min";
+"More by %@" = "Więcej od: %@";
+"Album" = "Album";
+"Single" = "Singiel";
+"EP" = "EP";
+"Compilation" = "Kompilacja";
+"Top Songs" = "Najpopularniejsze utwory";
+"Albums" = "Albumy";
+"Singles & EPs" = "Single i EP";
+"Playlists" = "Playlisty";
+"Appears On" = "Występuje na";
+"Similar Artists" = "Podobni wykonawcy";
+"About %@" = "Informacje: %@";
+"Shows the full text" = "Pokazuje cały tekst";
+
+/* HistoryTab.swift */
+"No History Yet" = "Brak historii";
+"Songs you play show up here, from every service." = "Odtwarzane utwory pojawią się tutaj – ze wszystkich serwisów.";
+"Today" = "Dzisiaj";
+"Yesterday" = "Wczoraj";
+
+/* LibraryPages.swift */
+"Your Library" = "Twoja biblioteka";
+"Sign in to YouTube Music to see your liked songs, playlists, albums and artists here." = "Zaloguj się w YouTube Music, aby zobaczyć tu polubione utwory, playlisty, albumy i wykonawców.";
+"Sign In to YouTube Music" = "Zaloguj się w YouTube Music";
+"Liked Songs" = "Polubione utwory";
+"Songs" = "Utwory";
+"Artists" = "Wykonawcy";
+"Recently Played" = "Ostatnio odtwarzane";
+"No Liked Songs" = "Brak polubionych utworów";
+"No Songs" = "Brak utworów";
+"No Albums" = "Brak albumów";
+"No Artists" = "Brak wykonawców";
+"No Playlists" = "Brak playlist";
+"Nothing Played Yet" = "Nic jeszcze nie odtworzono";
+"Songs you like show up here." = "Polubione utwory pojawią się tutaj.";
+"Playlists you make or save show up here." = "Utworzone i zapisane playlisty pojawią się tutaj.";
+"Things you add to your library show up here." = "To, co dodasz do biblioteki, pojawi się tutaj.";
+
+/* SearchPage.swift */
+"Search" = "Szukaj";
+"Artists, Songs, Albums and More" = "Wykonawcy, utwory, albumy i inne";
+"All" = "Wszystko";
+"No Results for “%@”" = "Brak wyników dla „%@”";
+"Check the spelling or try a new search." = "Sprawdź pisownię lub spróbuj wyszukać coś innego.";
+"Search In" = "Szukaj w";
+"Recently Searched" = "Ostatnio wyszukiwane";
+"Browse Categories" = "Przeglądaj kategorie";
+"Search YouTube Music" = "Szukaj w YouTube Music";
+"Find songs, albums, artists and playlists. Lyrics work too." = "Znajdź utwory, albumy, wykonawców i playlisty. Działa też wyszukiwanie po tekście.";
+"See All" = "Pokaż wszystko";
+"Song" = "Utwór";
+"Artist" = "Wykonawca";
+"Playlist" = "Playlista";
+"Top Result" = "Najlepszy wynik";
+
+/* MixStore.swift */
+"1 song" = "1 utwór";
+
+/* MixViews.swift */
+"New Playlist" = "Nowa playlista";
+"My Playlists" = "Moje playlisty";
+"Rename…" = "Zmień nazwę…";
+"Delete Playlist" = "Usuń playlistę";
+"Add to Playlist" = "Dodaj do playlisty";
+"New Playlist…" = "Nowa playlista…";
+"Playlist Name" = "Nazwa playlisty";
+"Cancel" = "Anuluj";
+"Create" = "Utwórz";
+"Rename Playlist" = "Zmień nazwę playlisty";
+"Save" = "Zapisz";
+"Edit" = "Edytuj";
+"Playlist Deleted" = "Playlista usunięta";
+"No Songs Yet" = "Brak utworów";
+"Add songs from YouTube Music or Spotify with “Add to Playlist” in any song's menu." = "Dodawaj utwory z YouTube Music lub Spotify, wybierając „Dodaj do playlisty” w menu utworu.";
+"Remove" = "Usuń";
+
+/* Launch.swift */
+"Loading" = "Wczytywanie";
+
+/* FirstRunFlow.swift */
+"This iPhone is approved" = "Ten iPhone jest zatwierdzony";
+
+/* FirstRunView.swift */
+"Get Started" = "Zaczynamy";
+"YouTube Music and Spotify in one fast player, on all your devices." = "YouTube Music i Spotify w jednym szybkim odtwarzaczu, na wszystkich Twoich urządzeniach.";
+"Your music" = "Twoja muzyka";
+"Play from YouTube Music, Spotify or both. You can change this later in Settings." = "Słuchaj z YouTube Music, Spotify albo obu. Możesz to później zmienić w Ustawieniach.";
+"Choose how to use YouTube Music, or connect Spotify, to continue." = "Wybierz, jak chcesz korzystać z YouTube Music, albo połącz Spotify, aby kontynuować.";
+"Continue" = "Dalej";
+"Signed in as %@" = "Zalogowano jako %@";
+"Using without an account" = "Korzystasz bez konta";
+"Browse and play for free, or sign in for your library and mixes." = "Przeglądaj i słuchaj za darmo albo zaloguj się, aby mieć dostęp do biblioteki i miksów.";
+"Sign in with Google" = "Zaloguj się przez Google";
+"Use without an account" = "Używaj bez konta";
+"Connected as %@" = "Połączono jako %@";
+"Connecting…" = "Łączenie…";
+"Optional. Playback needs Spotify Premium." = "Opcjonalnie. Odtwarzanie wymaga Spotify Premium.";
+"Connect" = "Połącz";
+"Connect Spotify" = "Połącz Spotify";
+"Check your email" = "Sprawdź pocztę";
+"Pick up where you left off." = "Kontynuuj tam, gdzie skończyłeś.";
+"Sign in to see what's playing on your other devices and move it here with one tap." = "Zaloguj się, aby widzieć, co gra na Twoich innych urządzeniach, i przenieść to tutaj jednym stuknięciem.";
+"Not Now" = "Nie teraz";
+"Continue Without Syncing" = "Kontynuuj bez synchronizacji";
+"Continue with %@" = "Kontynuuj przez %@";
+"or" = "lub";
+"Email address" = "Adres e-mail";
+"Send Code" = "Wyślij kod";
+"Enter the 6-digit code sent to" = "Wpisz 6-cyfrowy kod wysłany na adres";
+"Code" = "Kod";
+"6-digit code" = "6-cyfrowy kod";
+"Checking the code" = "Sprawdzanie kodu";
+"Setting up sync" = "Konfigurowanie synchronizacji";
+"Change Email" = "Zmień e-mail";
+"Resend Code in %lld s" = "Wyślij kod ponownie za %lld s";
+"Resend Code" = "Wyślij kod ponownie";
+"Setting up sync on this iPhone…" = "Konfigurowanie synchronizacji na tym iPhonie…";
+"Signed in, but this iPhone can't sync yet: %@ It keeps trying; Settings › Account shows how it's going." = "Zalogowano, ale ten iPhone nie może jeszcze synchronizować: %@ Będzie próbować dalej; postęp zobaczysz w Ustawienia › Konto.";
+"Server: %@" = "Serwer: %@";
+"Use your own server" = "Użyj własnego serwera";
+"%@'s server sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices." = "Serwer %@ widzi, kiedy odtwarzasz i wstrzymujesz, ale nigdy, czego słuchasz. Utwory, kolejki i wyszukiwania są szyfrowane na Twoich urządzeniach.";
+"Enter the address of your %@ server. %@ checks it before switching, and sign-in then goes through that server." = "Wpisz adres swojego serwera %1$@. %2$@ sprawdzi go przed przełączeniem, a logowanie będzie potem przechodzić przez ten serwer.";
+"Server address" = "Adres serwera";
+"Already have a server? Enter its address above." = "Masz już serwer? Wpisz jego adres powyżej.";
+"Set up an %@ server" = "Skonfiguruj serwer %@";
+"Use This Server" = "Użyj tego serwera";
+"Check Server" = "Sprawdź serwer";
+"Use %@'s Server" = "Użyj serwera %@";
+"Checking %@…" = "Sprawdzanie %@…";
+"Reachable and set up" = "Dostępny i skonfigurowany";
+"%@ runs the %@ server with sign-in on. Use This Server signs this iPhone in there." = "%1$@ działa jako serwer %2$@ z włączonym logowaniem. „Użyj tego serwera” zaloguje tam ten iPhone.";
+"Approve this iPhone" = "Zatwierdź ten iPhone";
+"this iPhone" = "ten iPhone";
+"Your sign-ins and settings now sync to this iPhone." = "Twoje logowania i ustawienia synchronizują się teraz z tym iPhone’em.";
+"Your YouTube Music and Spotify sign-ins are encrypted with a key only your devices hold. Approving shares it with this iPhone." = "Twoje logowania do YouTube Music i Spotify są zaszyfrowane kluczem, który mają tylko Twoje urządzenia. Zatwierdzenie udostępni go temu iPhone’owi.";
+"Do This Later" = "Zrób to później";
+"Open %@ on %@." = "Otwórz %1$@ na urządzeniu: %2$@.";
+"your other device" = "Twoje drugie urządzenie";
+"Taking your sign-ins…" = "Przejmowanie danych logowania…";
+"Waiting for %@…" = "Oczekiwanie na: %@…";
+"%@ didn't allow this iPhone. Ask again, or sign in to YouTube Music and Spotify here." = "Urządzenie %@ nie zezwoliło na ten iPhone. Poproś ponownie albo zaloguj się tutaj do YouTube Music i Spotify.";
+"Your sign-ins changed while this iPhone was away. Ask again, then compare the code." = "Twoje logowania zmieniły się, gdy ten iPhone był offline. Poproś ponownie, a potem porównaj kod.";
+"Open %@ on %@. It asks to approve this iPhone and shows the same code." = "Otwórz %1$@ na urządzeniu: %2$@. Pojawi się prośba o zatwierdzenie tego iPhone’a i ten sam kod.";
+"Now tap Allow on %@." = "Teraz stuknij „Zezwól” na urządzeniu: %@.";
+"%@ allowed this iPhone. Tap Codes Match if it showed this same code." = "Urządzenie %@ zezwoliło na ten iPhone. Stuknij „Kody są zgodne”, jeśli wyświetlił się tam ten sam kod.";
+"%@ shows a code too. If it's the same, tap Allow there and Codes Match here." = "%@ też pokazuje kod. Jeśli jest taki sam, stuknij tam „Zezwól”, a tutaj „Kody są zgodne”.";
+"Codes Match" = "Kody są zgodne";
+"Codes Don't Match" = "Kody nie są zgodne";
+"Ask Again" = "Poproś ponownie";
+"Code %@" = "Kod %@";
+"No code yet" = "Jeszcze brak kodu";
+"Open %@ on %@" = "Otwórz %1$@ na urządzeniu: %2$@";
+"Approve" = "Zatwierdź";
+"Dismiss" = "Zamknij";
+"Your own server keeps sync on a machine you control." = "Własny serwer utrzymuje synchronizację na komputerze, nad którym masz kontrolę.";
+"Step %lld, %@. %@" = "Krok %lld, %@. %@";
+
+/* AccountViews.swift */
+"Enter the code sent to %@." = "Wpisz kod wysłany na adres %@.";
+"Sign In" = "Zaloguj się";
+"Send a New Code" = "Wyślij nowy kod";
+"Use a Different Email" = "Użyj innego adresu e-mail";
+"We'll email you a 6-digit code. New to %@? The same steps create your account." = "Wyślemy ci e-mailem 6-cyfrowy kod. Nie masz jeszcze konta w %@? Te same kroki je utworzą.";
+"Sign In to %@" = "Zaloguj się do %@";
+"Your own sync server: the open-source sync backend in Docker on a computer of yours (see the guide in the source code). Without one, Songless keeps everything on this iPhone and talks to no server of its own." = "Twój własny serwer synchronizacji: otwartoźródłowy backend synchronizacji w Dockerze na Twoim komputerze (instrukcja w kodzie źródłowym). Bez niego Songless trzyma wszystko na tym iPhonie i nie łączy się z żadnym własnym serwerem.";
+"Use Server" = "Użyj serwera";
+"Stop Syncing" = "Zatrzymaj synchronizację";
+"Your Own Server" = "Własny serwer";
+"Allow" = "Zezwól";
+"Don't Allow" = "Nie zezwalaj";
+
+/* DevicesViews.swift */
+"Continue from %@" = "Kontynuuj z %@";
+"Playing on %@" = "Odtwarzanie na %@";
+"Paused on %@" = "Wstrzymano na %@";
+"Play Here" = "Odtwarzaj tutaj";
+"Continue %@ from %@" = "Kontynuuj „%1$@” z %2$@";
+"Devices" = "Urządzenia";
+"This iPhone" = "Ten iPhone";
+"No other devices yet. Sign in on your Mac with the same account." = "Brak innych urządzeń. Zaloguj się na Macu na to samo konto.";
+"Your Devices" = "Twoje urządzenia";
+"Tap a device to move what's playing here to it." = "Stuknij urządzenie, aby przenieść na nie to, co tu gra.";
+"Playing here" = "Odtwarzane tutaj";
+"Not playing" = "Nic nie gra";
+"Playing · %@" = "Odtwarzanie · %@";
+"Paused · %@" = "Wstrzymano · %@";
+"Online" = "Online";
+"Offline" = "Offline";
+"Moves what's playing here to %@" = "Przenosi to, co tu gra, na %@";
+"%@ is offline" = "%@ jest offline";
+"Offline · seen %@" = "Offline · ostatnio aktywne %@";
+"Playing on %@ · %@" = "Odtwarzanie na %1$@ · %2$@";
+"Paused on %@ · %@" = "Wstrzymano na %1$@ · %2$@";
+"This iPhone sees what plays once it has your sign-in key." = "Ten iPhone zobaczy, co gra, gdy dostanie Twój klucz logowania.";
+"Position on %@" = "Pozycja na %@";
+"Volume on %@" = "Głośność na %@";
+"Play on This iPhone" = "Odtwarzaj na tym iPhonie";
+"Previous on %@" = "Poprzedni na %@";
+"Pause on %@" = "Wstrzymaj na %@";
+"Play on %@" = "Odtwarzaj na %@";
+"Next on %@" = "Następny na %@";
+
+/* SyncHub.swift */
+"Signed In" = "Zalogowano";
+"This iPhone was removed from your devices" = "Ten iPhone został usunięty z Twoich urządzeń";
+"You were signed out of %@" = "Wylogowano Cię z %@";
+"%@ can now use your sign-ins" = "%@ może teraz używać Twoich danych logowania";
+"Signed out of %@ on all devices" = "Wylogowano z %@ na wszystkich urządzeniach";
+"Signed in to %@ from %@" = "Zalogowano do %1$@ (z %2$@)";
+"Signed in to %@" = "Zalogowano do %@";
+
+/* SyncSettings.swift */
+"%@ Account" = "Konto %@";
+"Sign in to sync your devices" = "Zaloguj się, aby synchronizować urządzenia";
+"Sign-ins aren't shared with this iPhone yet" = "Logowania nie są jeszcze udostępnione temu iPhone'owi";
+"No other devices yet" = "Brak innych urządzeń";
+"Syncing with 1 other device" = "Synchronizacja z 1 innym urządzeniem";
+"Syncing with %lld other devices" = "Synchronizacja z %lld innymi urządzeniami";
+"Account" = "Konto";
+"Listen Across Your Devices" = "Słuchaj na wszystkich urządzeniach";
+"Sign in on your iPhone and Mac to pick up on one what the other is playing, control one from the other, and keep sign-ins and settings the same on both." = "Zaloguj się na iPhonie i Macu, aby na jednym kontynuować to, co gra na drugim, sterować jednym z drugiego i mieć te same logowania i ustawienia na obu.";
+"Server" = "Serwer";
+"Advanced" = "Zaawansowane";
+"Name" = "Nazwa";
+"This iPhone's name" = "Nazwa tego iPhone'a";
+"Your other devices see this name." = "Twoje inne urządzenia widzą tę nazwę.";
+"Sign in on your Mac with the same account and it shows up here." = "Zaloguj się na Macu na to samo konto, a pojawi się tutaj.";
+"Sign-ins" = "Logowania";
+"Sign in to a service once and every device is signed in. Sign-ins are end-to-end encrypted with a key only your devices hold; the server can't read them." = "Zaloguj się do serwisu raz, a każde urządzenie będzie zalogowane. Logowania są szyfrowane end-to-end kluczem, który mają tylko Twoje urządzenia – serwer nie może ich odczytać.";
+"Sign Out" = "Wyloguj się";
+"This iPhone stops syncing and is removed from your devices. It stays signed in to YouTube Music and Spotify." = "Ten iPhone przestanie synchronizować i zostanie usunięty z Twoich urządzeń. Pozostanie zalogowany do YouTube Music i Spotify.";
+"Sign out of %@ on this iPhone?" = "Wylogować się z %@ na tym iPhonie?";
+"Remove %@?" = "Usunąć %@?";
+"Remove this device?" = "Usunąć to urządzenie?";
+"%@ is signed out of %@ and stops syncing. It can sign in again." = "%1$@ zostanie wylogowane z %2$@ i przestanie synchronizować. Może zalogować się ponownie.";
+"Waiting for your other device" = "Czekam na Twoje drugie urządzenie";
+"Your sign-ins weren't shared with this iPhone" = "Twoje logowania nie zostały udostępnione temu iPhone'owi";
+"Sign in to YouTube Music and Spotify here, or ask again." = "Zaloguj się tutaj do YouTube Music i Spotify albo poproś ponownie.";
+"This iPhone's sign-in key isn't your account's" = "Klucz logowania tego iPhone'a nie należy do Twojego konta";
+"Sign out of %@ and sign in again to fix it." = "Wyloguj się z %@ i zaloguj ponownie, aby to naprawić.";
+"Your sign-ins changed while this iPhone was away" = "Twoje logowania zmieniły się, gdy ten iPhone był offline";
+"Compare the codes" = "Porównaj kody";
+"Waiting for %@" = "Czekam na %@";
+"%@ allowed this iPhone" = "%@ zezwolił temu iPhone'owi";
+"%@ shows a code too. If it's the same as this one, tap Allow on %@ and Codes Match here. If it isn't, tap Codes Don't Match." = "%1$@ też pokazuje kod. Jeśli jest taki sam jak ten, stuknij „Zezwól” na %2$@ i „Kody są zgodne” tutaj. Jeśli nie, stuknij „Kody nie są zgodne”.";
+"Tap Allow on %@ to share your YouTube Music and Spotify sign-ins with this iPhone." = "Stuknij „Zezwól” na %@, aby udostępnić temu iPhone'owi logowania do YouTube Music i Spotify.";
+"Tap Codes Match if %@ showed this same code. If it didn't, tap Codes Don't Match: this iPhone then doesn't take anything." = "Stuknij „Kody są zgodne”, jeśli %@ pokazał ten sam kod. Jeśli nie, stuknij „Kody nie są zgodne” – ten iPhone niczego wtedy nie pobierze.";
+"Your YouTube Music and Spotify sign-ins arrive in a moment." = "Twoje dane logowania do YouTube Music i Spotify zaraz dotrą.";
+"Your account replaced the key for its YouTube Music and Spotify sign-ins, and this iPhone missed it. Ask again, then compare the code with your other device." = "Twoje konto wymieniło klucz do danych logowania YouTube Music i Spotify, a ten iPhone to przegapił. Poproś ponownie, a potem porównaj kod z drugim urządzeniem.";
+"Your account replaced the key for its YouTube Music and Spotify sign-ins, and this iPhone missed it. Ask again, then compare the code with %@." = "Twoje konto wymieniło klucz do danych logowania YouTube Music i Spotify, a ten iPhone to przegapił. Poproś ponownie, a potem porównaj kod z urządzeniem %@.";
+"Playback and settings already sync. To use your YouTube Music and Spotify sign-ins here, sign in to them on this iPhone." = "Odtwarzanie i ustawienia już się synchronizują. Aby używać tu danych logowania do YouTube Music i Spotify, zaloguj się do nich na tym iPhonie.";
+"Playback and settings already sync. Open %@ on %@ and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here." = "Odtwarzanie i ustawienia już się synchronizują. Otwórz %1$@ na %2$@ i zezwól temu iPhone'owi używać danych logowania do YouTube Music i Spotify albo zaloguj się do nich tutaj.";
+"Playback and settings already sync. Open %@ on %@ or another of your devices and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here." = "Odtwarzanie i ustawienia już się synchronizują. Otwórz %1$@ na %2$@ lub innym swoim urządzeniu i zezwól temu iPhone'owi używać danych logowania do YouTube Music i Spotify albo zaloguj się do nich tutaj.";
+"Connected (slow network)" = "Połączono (wolna sieć)";
+"Connected" = "Połączono";
+"Reconnecting (syncing slowly)" = "Ponowne łączenie (wolna synchronizacja)";
+"Offline, reconnecting…" = "Offline, ponowne łączenie…";
+"Stopped" = "Zatrzymano";
+"Sync" = "Synchronizacja";
+"Allow %@ to use your sign-ins" = "Zezwól urządzeniu %@ na używanie Twoich danych logowania";
+"Asking to use your sign-ins" = "Prosi o dostęp do Twoich danych logowania";
+"Playing %@" = "Odtwarza %@";
+"Not shared with this iPhone" = "Nieudostępnione temu iPhone'owi";
+"Needs key" = "Wymaga klucza";
+"Checking…" = "Sprawdzanie…";
+"Synced" = "Zsynchronizowano";
+"Signed out here" = "Wylogowano tutaj";
+"Signed out" = "Wylogowano";
+"Couldn't sync" = "Nie udało się zsynchronizować";
+"This sign-in syncs to your other devices." = "To logowanie synchronizuje się z Twoimi innymi urządzeniami.";
+"Signed out on this iPhone only. Your other devices are still signed in; sign in here to sync again." = "Wylogowano tylko na tym iPhonie. Twoje inne urządzenia są nadal zalogowane – zaloguj się tutaj, aby znów synchronizować.";
+"Signed out on all your devices." = "Wylogowano na wszystkich Twoich urządzeniach.";
+"To sync this sign-in, allow this iPhone on a device that has your sign-ins (Settings › Account)." = "Aby synchronizować to logowanie, zezwól temu iPhone'owi na urządzeniu, które ma Twoje logowania (Ustawienia › Konto).";
+"Sign out of %@?" = "Wylogować się z %@?";
+"Sign Out on This iPhone" = "Wyloguj na tym iPhonie";
+"Sign Out on All Devices" = "Wyloguj na wszystkich urządzeniach";
+"Signing out on this iPhone keeps your other devices signed in." = "Wylogowanie na tym iPhonie nie wylogowuje innych urządzeń.";
+
+/* OpenMusicCore: Models.swift, MusicProvider.swift, PlayerController.swift, Keychain.swift */
+"%lld of the copies have no entry id to remove them by." = "%lld z kopii nie ma identyfikatora wpisu, by je usunąć.";
+"The sign-in changed before the request went out." = "Logowanie zmieniło się, zanim wysłano żądanie.";
+"Sign in to use this." = "Zaloguj się, aby z tego korzystać.";
+"%@ isn't supported." = "%@ nie jest obsługiwane.";
+"Not found." = "Nie znaleziono.";
+"Too many requests. Try again in a moment." = "Zbyt wiele żądań. Spróbuj ponownie za chwilę.";
+"Can't play this track: %@" = "Nie można odtworzyć tego utworu: %@";
+"Network error: %@" = "Błąd sieci: %@";
+"Unexpected response: %@" = "Nieoczekiwana odpowiedź: %@";
+"Server error %lld: %@" = "Błąd serwera %lld: %@";
+"Adding songs at a position in a playlist" = "Dodawanie utworów w wybranym miejscu playlisty";
+"%@ isn't available." = "Usługa %@ jest niedostępna.";
+"The Keychain didn't save the change (error %lld)." = "Pęk kluczy nie zapisał zmiany (błąd %lld).";
+
+/* OpenMusicCore: NowPlayingCenter.swift (lock screen) */
+"Love" = "Kocham";
+"Suggest Less" = "Proponuj mniej";
+
+/* YouTubeMusicKit: YTMSettingsView.swift */
+"Replace with a browser cookie" = "Zastąp ciasteczkiem z przeglądarki";
+"Sign in with a browser cookie" = "Zaloguj się ciasteczkiem z przeglądarki";
+"In a browser signed in to music.youtube.com, open the developer tools, copy the Cookie request header from any request to music.youtube.com, and paste it here. It's stored only in your Keychain." = "W przeglądarce zalogowanej do music.youtube.com otwórz narzędzia deweloperskie, skopiuj nagłówek Cookie dowolnego żądania do music.youtube.com i wklej go tutaj. Jest przechowywany tylko w Twoim pęku kluczy.";
+"Use Cookie" = "Użyj ciasteczka";
+"Signed in." = "Zalogowano.";
+
+/* YouTubeMusicKit: YTMSignInView+iOS.swift */
+"Signing you in…" = "Logowanie…";
+"Choose an Account" = "Wybierz konto";
+"Use a Different Account" = "Użyj innego konta";
+"This Google account has more than one channel. Pick the one for %@." = "To konto Google ma kilka kanałów. Wybierz ten dla aplikacji %@.";
+
+/* YouTubeMusicKit: YouTubeMusicProvider.swift, InnerTubeClient+Music.swift, YouTubeMusicSignInTransfer.swift */
+"The cookie header needs SAPISID (or __Secure-3PAPISID) and SID cookies from music.youtube.com." = "Nagłówek Cookie musi zawierać ciasteczka SAPISID (lub __Secure-3PAPISID) i SID z music.youtube.com.";
+"Couldn't save the sign-in to the Keychain. %@" = "Nie można zapisać logowania w pęku kluczy. %@";
+"Saving this album" = "Zapisywanie tego albumu";
+"Saving a category" = "Zapisywanie kategorii";
+"Removing songs from a playlist this long" = "Usuwanie utworów z tak długiej playlisty";
+"YouTube Music returned an empty mix. Try again." = "YouTube Music zwrócił pusty miks. Spróbuj ponownie.";
+"The YouTube Music sign-in from your other device couldn't be read. Update %@ on both devices." = "Nie można odczytać logowania do YouTube Music z drugiego urządzenia. Zaktualizuj %@ na obu urządzeniach.";
+"YouTube Music no longer accepts the sign-in from your other device. Sign in again there or here." = "YouTube Music nie akceptuje już logowania z drugiego urządzenia. Zaloguj się ponownie tam lub tutaj.";
+"Couldn't check the YouTube Music sign-in from your other device with YouTube. %@ tries again shortly." = "Nie można sprawdzić w YouTube logowania do YouTube Music z drugiego urządzenia. %@ wkrótce spróbuje ponownie.";
+
+/* SpotifyKit: SpotifyViews.swift */
+"%@ plays Spotify through Spotify Connect: it needs Premium and Spotify open on a device, such as this iPhone or a speaker." = "%@ odtwarza Spotify przez Spotify Connect: potrzebujesz Premium i Spotify otwartego na jakimś urządzeniu, np. tym iPhonie lub głośniku.";
+"Sign in with your Spotify account." = "Zaloguj się na swoje konto Spotify.";
+"Waiting for Spotify…" = "Czekam na Spotify…";
+"You chose to use your own Client ID. Paste it in Settings › Spotify › Advanced, or turn that option off." = "Wybrano własny Client ID. Wklej go w Ustawienia › Spotify › Zaawansowane lub wyłącz tę opcję.";
+"Lyrics come from LRCLIB (lrclib.net)." = "Teksty utworów pochodzą z LRCLIB (lrclib.net).";
+"Use my own Client ID" = "Użyj własnego Client ID";
+"%@ signs in through your Spotify developer app. Takes effect the next time you sign in." = "%@ loguje się przez Twoją aplikację deweloperską Spotify. Zadziała przy następnym logowaniu.";
+"%@ signs in through Spotify's own desktop client. If Spotify starts refusing it, set up a free developer app and use its Client ID here." = "%@ loguje się przez własnego klienta desktopowego Spotify. Jeśli Spotify zacznie go odrzucać, utwórz darmową aplikację deweloperską i użyj tutaj jej Client ID.";
+"Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and click Create app." = "Otwórz [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) i kliknij „Create app”.";
+"Give it any name and description, and tick **Web API**." = "Nadaj jej dowolną nazwę i opis, a następnie zaznacz **Web API**.";
+"Add this Redirect URI exactly, then save:" = "Dodaj dokładnie ten URI przekierowania i zapisz:";
+"Open the app's **Settings**, copy its **Client ID**, and paste it below." = "Otwórz **Settings** aplikacji, skopiuj jej **Client ID** i wklej poniżej.";
+"Client ID" = "Client ID";
+"32-character Client ID" = "32-znakowy Client ID";
+"Redirect" = "Przekierowanie";
+"Development-mode apps work only if the app owner has **Premium**, for up to 5 accounts. To add another account, list its email under **User Management** in the dashboard." = "Aplikacje w trybie deweloperskim działają tylko wtedy, gdy właściciel aplikacji ma **Premium**, i dla maksymalnie 5 kont. Aby dodać kolejne konto, wpisz jego e-mail w panelu w sekcji **User Management**.";
+"Connect device" = "Urządzenie Connect";
+"Active device" = "Aktywne urządzenie";
+"%@ (active)" = "%@ (aktywne)";
+"Refresh devices" = "Odśwież urządzenia";
+"Spotify Connect needs Premium and a device with Spotify open." = "Spotify Connect wymaga Premium i urządzenia z otwartym Spotify.";
+
+/* SpotifyKit: SpotifyAuth.swift */
+"Browser (loopback)" = "Przeglądarka (loopback)";
+"In-app sheet (%@://)" = "W aplikacji (%@://)";
+"Paste your Client ID in Settings, or turn off Use My Own Client ID." = "Wklej swój Client ID w Ustawieniach lub wyłącz „Użyj własnego Client ID”.";
+"Sign-in was cancelled." = "Logowanie zostało anulowane.";
+"Sign-in response didn't match the request. Try again." = "Odpowiedź logowania nie pasowała do żądania. Spróbuj ponownie.";
+"Spotify didn't finish the sign-in (%@). Try again." = "Spotify nie dokończył logowania (%@). Spróbuj ponownie.";
+"Spotify didn't issue a token: %@" = "Spotify nie wydał tokenu: %@";
+"Another app is using port %lld, so %@ can't hear back from your browser. Quit that app and try again, or switch the redirect to %@:// in Settings." = "Inna aplikacja używa portu %1$lld, więc %2$@ nie otrzyma odpowiedzi z przeglądarki. Zamknij tę aplikację i spróbuj ponownie lub zmień w Ustawieniach przekierowanie na %3$@://.";
+
+/* SpotifyKit: SpotifyAPI.swift, SpotifyAppBridge.swift, SpotifyPlaybackEngine.swift, SpotifyPlaybackRoutes.swift, SpotifyService.swift */
+"Spotify Connect playback needs Spotify Premium." = "Odtwarzanie przez Spotify Connect wymaga Spotify Premium.";
+"No active Spotify device. Open Spotify on a device, or pick one in Settings." = "Brak aktywnego urządzenia Spotify. Otwórz Spotify na jakimś urządzeniu lub wybierz je w Ustawieniach.";
+"No active Spotify device." = "Brak aktywnego urządzenia Spotify.";
+"Spotify plays on iPhone through Spotify Connect." = "Spotify gra na iPhonie przez Spotify Connect.";
+"The Spotify app can't be controlled on iPhone." = "Aplikacją Spotify nie można sterować na iPhonie.";
+"Sign in with Spotify Premium to play on a Spotify Connect device." = "Zaloguj się do Spotify Premium, aby odtwarzać na urządzeniu Spotify Connect.";
+"Spotify didn't start the track." = "Spotify nie uruchomił utworu.";
+"Spotify isn't playing on this iPhone. Open the Spotify app once, then try again." = "Spotify nie gra na tym iPhonie. Otwórz raz aplikację Spotify i spróbuj ponownie.";
+"No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account." = "Brak dostępnego urządzenia Spotify Connect. Otwórz Spotify na telefonie, głośniku lub komputerze zalogowanym na Twoje konto.";
+"Browse for this Spotify app" = "Przeglądanie dla tej aplikacji Spotify";
+"Radio from playlists you don't own" = "Radio z cudzych playlist";
+
+/* SpotifyKit: SpotifyProvider.swift, SpotifySignInTransfer.swift */
+"This Spotify account isn't on your app's user list. Add it under User Management in the Spotify developer dashboard." = "Tego konta Spotify nie ma na liście użytkowników Twojej aplikacji. Dodaj je w panelu deweloperskim Spotify w sekcji „User Management”.";
+"Spotify refused the request (403). Development-mode apps need the app owner to have Premium. %@" = "Spotify odrzucił żądanie (403). Aplikacje w trybie deweloperskim wymagają, by właściciel miał Premium. %@";
+"Spotify refused the request (403): %@. Try again later, or sign in with your own Client ID (Settings › Spotify › Advanced)." = "Spotify odrzucił żądanie (403): %@. Spróbuj później lub zaloguj się własnym Client ID (Ustawienia › Spotify › Zaawansowane).";
+"Spotify is turning away requests from %@ right now. Try again in a few minutes, or sign in with your own Client ID (Settings › Spotify › Advanced)." = "Spotify obecnie odrzuca żądania z %@. Spróbuj za kilka minut lub zaloguj się własnym Client ID (Ustawienia › Spotify › Zaawansowane).";
+"Spotify didn't finish the sign-in (%@). Check that your Spotify app's redirect URI matches the one in Settings exactly." = "Spotify nie dokończył logowania (%@). Sprawdź, czy URI przekierowania Twojej aplikacji Spotify dokładnie odpowiada temu w Ustawieniach.";
+"The Spotify sign-in from your other device couldn't be read. Update %@ on both devices." = "Nie można odczytać logowania do Spotify z drugiego urządzenia. Zaktualizuj %@ na obu urządzeniach.";
+"Spotify no longer accepts the sign-in from your other device. Sign in again there or here." = "Spotify nie akceptuje już logowania z drugiego urządzenia. Zaloguj się ponownie tam lub tutaj.";
+"Couldn't check the Spotify sign-in from your other device with Spotify. %@ tries again shortly." = "Nie można sprawdzić w Spotify logowania z drugiego urządzenia. %@ wkrótce spróbuje ponownie.";
+
+/* SoundCloudKit: SoundCloudSignIn.swift, SoundCloudProvider.swift, SoundCloudClient.swift, SoundCloudStreamResolver.swift */
+"SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the artists you follow, and to like tracks. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Spotify Fallback is on (Settings › Playback); otherwise they're skipped." = "SoundCloud działa bez konta: wyszukiwanie, playlisty, wykonawcy i odtwarzanie. Zaloguj się, aby zobaczyć swoje polubienia, playlisty i obserwowanych wykonawców oraz polubić utwory. Utwory, które SoundCloud bez Go+ udostępnia tylko jako podgląd, są odtwarzane z YouTube Music, gdy włączone jest „Zastępstwo dla Spotify” (Ustawienia › Odtwarzanie). W przeciwnym razie są pomijane.";
+"SoundCloud didn't accept this sign-in. Sign in again." = "SoundCloud nie przyjął tego logowania. Zaloguj się ponownie.";
+"SoundCloud didn't answer." = "SoundCloud nie odpowiada.";
+"Saving SoundCloud's own mixes" = "Zapisywanie własnych miksów SoundCloud";
+"Making SoundCloud playlists" = "Tworzenie playlist SoundCloud";
+"Editing SoundCloud playlists" = "Edytowanie playlist SoundCloud";
+"SoundCloud sent something unexpected." = "SoundCloud przesłał coś nieoczekiwanego.";
+"SoundCloud sent no stream URL." = "SoundCloud nie przesłał adresu strumienia.";
+"SoundCloud has no stream this iPhone can play." = "SoundCloud nie ma strumienia, który ten iPhone może odtworzyć.";
+"SoundCloud only has a 30-second preview of this song (Go+)." = "SoundCloud ma tylko 30-sekundowy podgląd tego utworu (Go+).";
+
+/* OpenMusicSync: AccountService.swift */
+"Enter the server's https:// address, for example https://happy-otter-123.convex.cloud." = "Wpisz adres https:// serwera, np. https://happy-otter-123.convex.cloud.";
+"Enter only the server's address, without a path, for example https://sync.example.com:3443." = "Wpisz tylko adres serwera, bez ścieżki, np. https://sync.example.com:3443.";
+"%@ uses http:// only for this computer and your local network. Use https://%@." = "%1$@ używa http:// tylko dla tego komputera i Twojej sieci lokalnej. Użyj https://%2$@.";
+"Plain http:// doesn't work over Tailscale. Use the server's https:// address from Tailscale Serve, for example https://my-server.your-tailnet.ts.net." = "Zwykłe http:// nie działa przez Tailscale. Użyj adresu https:// serwera z Tailscale Serve, np. https://my-server.your-tailnet.ts.net.";
+"This device allows plain http:// only on your local network. Use the server's https:// address." = "To urządzenie zezwala na zwykłe http:// tylko w sieci lokalnej. Użyj adresu https:// serwera.";
+"That address doesn't run the %@ sync server." = "Pod tym adresem nie działa serwer synchronizacji %@.";
+"Can't find a server at %@. Check the address and try again." = "Nie znaleziono serwera pod adresem %@. Sprawdź adres i spróbuj ponownie.";
+"This device is offline. Connect to the internet, then try again." = "To urządzenie jest offline. Połącz się z internetem i spróbuj ponownie.";
+"%@ didn't answer. Check the address, or try again once the server is running." = "%@ nie odpowiada. Sprawdź adres lub spróbuj ponownie, gdy serwer będzie działać.";
+"%@ refused the connection. Check that the server is running and the address includes the right port." = "%@ odrzuca połączenie. Sprawdź, czy serwer działa i czy adres zawiera właściwy port.";
+"Can't reach that server: %@" = "Nie można połączyć się z tym serwerem: %@";
+
+/* OpenMusicSync: ClerkClient.swift */
+"This server's sign-in also asks for %@, which %@ doesn't support. Its Clerk app should ask only for an email address." = "Logowanie na tym serwerze wymaga też: %1$@, czego %2$@ nie obsługuje. Jego aplikacja Clerk powinna prosić tylko o adres e-mail.";
+"This server isn't set up for sign-in yet." = "Ten serwer nie jest jeszcze skonfigurowany do logowania.";
+"You were signed out. Sign in again." = "Wylogowano cię. Zaloguj się ponownie.";
+"Can't reach the sign-in service: %@" = "Nie można połączyć się z usługą logowania: %@";
+"Sign-in failed: %@" = "Logowanie nie powiodło się: %@";
+"You signed out while that was in progress." = "Wylogowano się w trakcie tej operacji.";
+"This server now signs in through a different service (%@), so %@ signed you out instead of sending your sign-in there. Sign in again only if you trust this server." = "Ten serwer loguje teraz przez inną usługę (%1$@), więc %2$@ wylogował cię, zamiast wysyłać tam Twoje logowanie. Zaloguj się ponownie tylko, jeśli ufasz temu serwerowi.";
+"Your sign-in on this device ended. %@ signed you out instead of switching to another sign-in it found (%@). Sign in again to choose the account." = "Twoje logowanie na tym urządzeniu wygasło. %1$@ wylogował cię, zamiast przełączyć na inne znalezione logowanie (%2$@). Zaloguj się ponownie, aby wybrać konto.";
+"Signed in" = "Zalogowano";
+"Sign-in failed (%lld)." = "Logowanie nie powiodło się (%lld).";
+
+/* OpenMusicSync: ConvexClient.swift */
+"Can't reach the sync server: %@" = "Nie można połączyć się z serwerem synchronizacji: %@";
+"Sync server error %lld." = "Błąd serwera synchronizacji %lld.";
+"Unexpected sync response: %@" = "Nieoczekiwana odpowiedź synchronizacji: %@";
+"Sync is stopped." = "Synchronizacja jest zatrzymana.";
+"The account changed before this was sent." = "Konto zmieniło się przed wysłaniem.";
+"The sync server refused the sign-in." = "Serwer synchronizacji odrzucił logowanie.";
+
+/* OpenMusicSync: SyncError.swift */
+"Sign in to sync this device with your others." = "Zaloguj się, aby synchronizować to urządzenie z pozostałymi.";
+"Your sign-in expired. Sign in again to sync." = "Twoje logowanie wygasło. Zaloguj się ponownie, aby synchronizować.";
+"This device was removed from your devices. Sign in again to sync." = "To urządzenie zostało usunięte z Twoich urządzeń. Zaloguj się ponownie, aby synchronizować.";
+"Your sign-ins couldn't be synced: %@." = "Nie można zsynchronizować Twoich danych logowania: %@.";
+"This device's sign-in key isn't your account's." = "Klucz danych logowania na tym urządzeniu nie należy do Twojego konta.";
+"Your sign-ins couldn't be shared with this device: %@." = "Nie można udostępnić Twoich danych logowania temu urządzeniu: %@.";
+"That device isn't in your devices any more." = "Tego urządzenia nie ma już wśród Twoich urządzeń.";
+"%@ isn't online." = "%@ jest offline.";
+"Nothing is playing on %@." = "Na urządzeniu %@ nic nie gra.";
+"%@ isn't signed in on %@." = "Usługa %1$@ nie jest zalogowana na urządzeniu %2$@.";
+"%@ isn't signed in on this device." = "Usługa %@ nie jest zalogowana na tym urządzeniu.";
+"Couldn't start playback: %@" = "Nie można rozpocząć odtwarzania: %@";
+"%@ didn't respond in time." = "%@ nie odpowiada.";
+"%@ doesn't have your sign-in key yet, so it can't take over playback. Allow it on a device that has your sign-ins first." = "%@ nie ma jeszcze klucza Twoich danych logowania, więc nie może przejąć odtwarzania. Najpierw zatwierdź je na urządzeniu, które ma Twoje dane logowania.";
+"This device doesn't have your sign-in key yet, so it can't see or continue what plays elsewhere. Allow it on a device that has your sign-ins first." = "To urządzenie nie ma jeszcze klucza Twoich danych logowania, więc nie widzi ani nie może kontynuować tego, co gra gdzie indziej. Najpierw zatwierdź je na urządzeniu, które ma Twoje dane logowania.";
+
+/* OpenMusicSync: SyncModels.swift (CommandFailure) */
+"The command expired before it reached %@." = "Polecenie wygasło, zanim dotarło do urządzenia %@.";
+"%@ can't run commands right now." = "%@ nie może teraz wykonywać poleceń.";
+"Nothing is loaded on %@." = "Na urządzeniu %@ nic nie jest załadowane.";
+"%@ doesn't have your sign-in key yet. Allow it on a device that has your sign-ins, then try again." = "%@ nie ma jeszcze klucza Twoich danych logowania. Zatwierdź je na urządzeniu, które ma Twoje dane logowania, i spróbuj ponownie.";
+"%@ couldn't open what this device sent. Try again in a moment." = "%@ nie może otworzyć tego, co wysłało to urządzenie. Spróbuj ponownie za chwilę.";
+"That service isn't signed in on %@." = "Ta usługa nie jest zalogowana na urządzeniu %@.";
+"%@ couldn't play it." = "%@ nie może tego odtworzyć.";
+"That didn't work on %@." = "To nie zadziałało na urządzeniu %@.";
+
+/* OpenMusicSync: SignInSync.swift, SyncCoordinator.swift */
+"A sign-in in the library couldn't be opened, so this device signed out of it. Sign in again here to replace it." = "Nie można otworzyć logowania zapisanego na koncie, więc to urządzenie się z niego wylogowało. Zaloguj się tu ponownie, aby je zastąpić.";
+"This sign-in came from the library this device left, so it isn't shared here. Sign in again to share one." = "To logowanie pochodzi z konta, które to urządzenie opuściło, więc nie jest tu udostępniane. Zaloguj się ponownie, aby je udostępnić.";
+"This sign-in was sealed with another library key." = "To logowanie zaszyfrowano innym kluczem.";
+"This device was signed out from the library, but its saved sign-in couldn't be deleted (%@). %@ keeps trying and shares nothing from this device until it's gone." = "To urządzenie zostało wylogowane z konta, ale nie można usunąć zapisanego logowania (%1$@). %2$@ próbuje dalej i nie udostępnia niczego z tego urządzenia, dopóki go nie usunie.";
+"This device stopped syncing." = "To urządzenie przestało synchronizować.";
+
+/* OpenMusicSync: SyncService.swift (key comparison card, timeouts) */
+"%@ allowed %@" = "%1$@ zatwierdza %2$@";
+"%@ shows a code too. If it's the same as this one, tap Allow there and Codes Match here. If it isn't, tap Codes Don't Match." = "%@ też pokazuje kod. Jeśli jest taki sam jak ten, stuknij tam „Zezwól”, a tutaj „Kody są zgodne”. Jeśli nie, stuknij „Kody są różne”.";
+"Tap Allow on %@ to share your YouTube Music and Spotify sign-ins with %@." = "%1$@: stuknij „Zezwól”, aby %2$@ otrzymał Twoje dane logowania do YouTube Music i Spotify.";
+"Tap Codes Match if %@ showed this same code. If it didn't, tap Codes Don't Match: %@ then doesn't take anything." = "Stuknij „Kody są zgodne”, jeśli %1$@ wyświetla ten sam kod. Jeśli nie, stuknij „Kody są różne”: %2$@ wtedy niczego nie przejmie.";
+"That device's queue is sealed with a key this device doesn't have yet. Try again in a moment." = "Kolejka tamtego urządzenia jest zaszyfrowana kluczem, którego to urządzenie jeszcze nie ma. Spróbuj ponownie za chwilę.";
+"The sync server" = "Serwer synchronizacji";
+"The other device" = "Drugie urządzenie";
+
+/* OpenMusicSync: SyncService+Keys.swift */
+"%@ couldn't save the key for your sign-ins. It tries again in a moment." = "%@ nie może zapisać klucza Twoich danych logowania. Spróbuje ponownie za chwilę.";
+"%@ couldn't save the new key for your sign-ins. It tries again in a moment." = "%@ nie może zapisać nowego klucza Twoich danych logowania. Spróbuje ponownie za chwilę.";
+"%@ couldn't save a new key for your sign-ins. It tries again later." = "%@ nie może zapisać nowego klucza Twoich danych logowania. Spróbuje ponownie później.";
+"The codes didn't match, so this device didn't take your sign-ins. Ask again, and allow it only when both devices show the same code." = "Kody nie były zgodne, więc to urządzenie nie przejęło Twoich danych logowania. Poproś ponownie i zezwól tylko, gdy oba urządzenia pokażą ten sam kod.";
+"What your other device sent didn't open here, so this device didn't take it. Ask again." = "Nie można tu otworzyć tego, co wysłało Twoje drugie urządzenie, więc nie zostało przejęte. Poproś ponownie.";
+"%@ stopped asking for your sign-ins after several tries. Open %@ on your other device, then ask again." = "%1$@ przestał prosić o Twoje dane logowania po kilku próbach. Otwórz %2$@ na drugim urządzeniu i poproś ponownie.";
+"A request for your sign-ins was changed on its way to this device, so %@ refused it. If this happens again, your sync server may not be trustworthy." = "Prośba o Twoje dane logowania została zmieniona w drodze do tego urządzenia, więc %@ ją odrzucił. Jeśli to się powtórzy, twój serwer synchronizacji może nie być godny zaufania.";
+"%lld requests for your sign-ins failed or were refused today. If they weren't yours, remove devices you don't know and sign out of your account's other sessions." = "Nieudane lub odrzucone dziś prośby o Twoje dane logowania: %lld. Jeśli to nie ty, usuń nieznane urządzenia i wyloguj pozostałe sesje konta.";
+"%@ paused answering requests for your sign-ins after several tries. It answers again later." = "%@ po kilku próbach wstrzymał odpowiadanie na prośby o Twoje dane logowania. Później znów będzie odpowiadać.";
+"Your sign-ins haven't loaded yet. Try again in a moment." = "Twoje dane logowania jeszcze się nie wczytały. Spróbuj ponownie za chwilę.";
+
+/* OpenMusicSync: FirstRun.swift (deviceNoun keys are said after "on": dative in German, locative in Polish) */
+"FirstRun.deviceNoun.mac" = "swoim Macu";
+"FirstRun.deviceNoun.iPhone" = "swoim iPhonie";
+"FirstRun.deviceNoun.pc" = "swoim PC";
+"FirstRun.deviceNoun.other" = "swoim drugim urządzeniu";
+"Open %@ on %@ to approve %@" = "Otwórz %1$@ na %2$@, aby zatwierdzić %3$@";
+"That code isn't right. Check the newest email from %@ and try again, or send a new code." = "Ten kod jest nieprawidłowy. Sprawdź najnowszy e-mail od %@ i spróbuj ponownie lub wyślij nowy kod.";
+"That code has expired. Send a new code." = "Ten kod wygasł. Wyślij nowy kod.";
+"Too many tries. Wait a minute, then send a new code." = "Zbyt wiele prób. Odczekaj minutę i wyślij nowy kod.";
+"Make a Clerk app" = "Utwórz aplikację Clerk";
+"Free at clerk.com. Turn on email code sign-in and the Native API, allow openmusic://oauth-callback, and add a JWT template named “convex”." = "Za darmo na clerk.com. Włącz logowanie kodem z e-maila i Native API, zezwól na openmusic://oauth-callback i dodaj szablon JWT o nazwie „convex”.";
+"Start the server" = "Uruchom serwer";
+"In the %@ source, open sync/self-host, put your Clerk keys in .env and run ./deploy.sh. It needs Docker or Podman." = "W kodzie źródłowym %@ otwórz sync/self-host, wpisz klucze Clerk do .env i uruchom ./deploy.sh. Wymaga to Dockera lub Podmana.";
+"Give it an HTTPS address" = "Nadaj mu adres HTTPS";
+"Tailscale Serve is the easiest: only your own devices can reach it. A domain with a reverse proxy works too." = "Najprościej przez Tailscale Serve: dostęp mają wtedy tylko Twoje urządzenia. Domena z reverse proxy też działa.";
+"Enter the address here" = "Wpisz tutaj adres";
+"deploy.sh ends with the address to paste. Check it here, then sign in with the same email on each device." = "deploy.sh na końcu podaje adres do wklejenia. Sprawdź go tutaj, a potem zaloguj się tym samym e-mailem na każdym urządzeniu.";
+"Details, troubleshooting and upgrades are in the self-hosting guide that comes with the server. Your server stores no names or email addresses, and never the key to what you play." = "Szczegóły, rozwiązywanie problemów i aktualizacje znajdziesz w przewodniku po samodzielnym hostingu dołączonym do serwera. Twój serwer nie przechowuje imion ani adresów e-mail, a już nigdy klucza do tego, czego słuchasz.";
+"Allow %@?" = "Zezwolić urządzeniu %@?";
+"%@ wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices." = "%@ chce używać Twoich danych logowania do YouTube Music i Spotify. Zezwól tylko wtedy, gdy wyświetla ten sam kod. Twoje dane logowania pozostają zaszyfrowane end-to-end między Twoimi urządzeniami.";
