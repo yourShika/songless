@@ -13,7 +13,16 @@ public sealed class PlayerInfo
 
         /// <summary>AAC in MP4: plays everywhere (AVPlayer, Media Foundation). WebM/Opus is left out like in the Swift client.</summary>
         public bool IsAacMp4 => MimeType.StartsWith("audio/mp4", StringComparison.Ordinal);
+
+        /// <summary>Byte ranges (inclusive) of a DASH format's header and its segment index (sidx), when sent.</summary>
+        public (long Start, long End)? InitRange { get; init; }
+        public (long Start, long End)? IndexRange { get; init; }
     }
+
+    private static (long, long)? Range(JsonObject f, string key) =>
+        f.S(key, "start") is { } a && f.S(key, "end") is { } b
+        && long.TryParse(a, NumberStyles.None, CultureInfo.InvariantCulture, out var start) && long.TryParse(b, NumberStyles.None, CultureInfo.InvariantCulture, out var end) && end >= start
+            ? (start, end) : null;
 
     public string Status { get; }
     public string? Reason { get; }
@@ -46,7 +55,7 @@ public sealed class PlayerInfo
                 f.ContainsKey("signatureCipher") || f.ContainsKey("cipher"),
                 f.S("contentLength") is { } cl && long.TryParse(cl, NumberStyles.None, CultureInfo.InvariantCulture, out var len) ? len : null,
                 f.D("loudnessDb"),
-                f.B("audioTrack", "audioIsDefault") ?? true));
+                f.B("audioTrack", "audioIsDefault") ?? true) { InitRange = Range(f, "initRange"), IndexRange = Range(f, "indexRange") });
         }
         Formats = formats;
         HlsManifestUrl = streaming.S("hlsManifestUrl") is { } h && Uri.TryCreate(h, UriKind.Absolute, out var hls) ? hls : null;

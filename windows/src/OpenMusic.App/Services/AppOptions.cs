@@ -44,6 +44,8 @@ public sealed class AppOptions
     public bool NoSpotifyConnect { get; set; }
     /// <summary>Demo: the real Spotify service, signed out and saving nothing (for its sign-in card).</summary>
     public bool LiveSpotify { get; set; }
+    /// <summary>Demo: Canvas clips from the real YouTube (the demo's songs are real songs).</summary>
+    public bool LiveCanvas { get; set; }
 
     /// <summary><c>--lang en|de|pl</c>: the language for this run (snapshots of each language).</summary>
     public string? Language { get; private set; }
@@ -90,6 +92,7 @@ public sealed class AppOptions
                 case "--live-soundcloud": o.LiveSoundCloud = true; break;
                 case "--no-spotify-connect": o.NoSpotifyConnect = true; break;
                 case "--live-spotify": o.LiveSpotify = true; break;
+                case "--live-canvas": o.LiveCanvas = true; break;
                 case "--overtone-port": o.OvertonePort = int.TryParse(Next(), out var op) ? op : null; break;
                 case "--pane": o.Pane = Next(); break;
                 case "--mini": o.Mini = true; break;

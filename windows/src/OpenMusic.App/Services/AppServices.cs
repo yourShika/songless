@@ -222,6 +222,35 @@ public sealed class AppServices
         LogPlayback();
     }
 
+    /// <summary>Where Canvas clips are kept (the newest 60, about 250 MB at most).</summary>
+    public static string CanvasDirectory => Path.Combine(DataDirectory, "cache", "canvas");
+
+    /// <summary>Finds Canvas clips in the demo (--live-canvas): the real YouTube Music, anonymous and saving no sign-in.</summary>
+    private YouTubeMusicProvider? _canvasSource;
+
+    /// <summary>The Canvas for a song from any service: a short loop of its music video on YouTube, or null (none, or
+    /// off). The demo has none unless run with --live-canvas.</summary>
+    public async Task<CanvasClip?> CanvasAsync(Track track, CancellationToken ct)
+    {
+        if (!Settings.Values.Canvas) return null;
+        var source = YouTube ?? (Options.LiveCanvas ? _canvasSource ??= new YouTubeMusicProvider(new YouTubeMusicProviderOptions()) : null);
+        if (source is null) return null;
+        source.CanvasLog ??= text => Log.Info(text);
+        try
+        {
+            return await source.CanvasClipAsync(track, CanvasDirectory, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        catch (Exception e)
+        {
+            Log.Error("canvas", e);
+            return null;
+        }
+    }
+
     /// <summary>A song another service can't play (Spotify without Connect, a SoundCloud Go+ preview) from YouTube Music
     /// instead, when Settings › Playback › Spotify Fallback is on: matched by title, artist and length (iOS
     /// <c>substitute</c>). Null leaves the player to skip it.</summary>
