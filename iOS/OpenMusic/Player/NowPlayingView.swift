@@ -361,14 +361,13 @@ private struct TitleRow: View {
             if model.canLike(track) {
                 let liked = model.isLiked(track)
                 Button { model.toggleLike(track) } label: {
-                    // A ring that fills when liked: the heart turns dark on a white disc.
+                    // A plain heart, as light as the title beside it; liked, it fills with the Songless green and pops.
                     Image(systemName: liked ? "heart.fill" : "heart")
-                        .font(.system(size: 15, weight: .bold))
+                        .font(.system(size: 23, weight: .medium))
                         .contentTransition(.symbolEffect(.replace))
-                        .foregroundStyle(liked ? .black : .white)
-                        .frame(width: 32, height: 32)
-                        .background(liked ? AnyShapeStyle(.white) : AnyShapeStyle(.clear), in: .circle)
-                        .overlay { Circle().strokeBorder(.white.opacity(liked ? 0 : 0.75), lineWidth: 1.6) }
+                        .symbolEffect(.bounce, value: liked)
+                        .foregroundStyle(liked ? AnyShapeStyle(Color.songless) : AnyShapeStyle(.white.opacity(0.85)))
+                        .shadow(color: liked ? Color.songless.opacity(0.55) : .clear, radius: 8)
                         .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }

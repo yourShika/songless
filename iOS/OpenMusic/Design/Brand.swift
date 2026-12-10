@@ -52,3 +52,48 @@ extension ProviderID {
         }
     }
 }
+
+/// A page's backdrop: the Songless sea green washing down from the top, and over it the playing song's colors.
+struct SonglessBackdrop: View {
+    let artwork: Artwork?
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            LinearGradient(colors: [Color.songlessGlow.opacity(0.55), Color.songlessDeep.opacity(0.35), .clear],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 560)
+            ColorGlow(artwork: artwork, fade: 0.75)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// A list on the Songless backdrop instead of plain black.
+    func songlessBackdrop(_ artwork: Artwork?) -> some View {
+        scrollContentBackground(.hidden)
+            .background { SonglessBackdrop(artwork: artwork) }
+    }
+}
+
+/// A Library or History row's icon: a filled symbol on a small gradient tile, each kind in its own color.
+struct ColorTile: View {
+    let symbol: String
+    let color: Color
+    var size: CGFloat = 40
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.45, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(
+                LinearGradient(colors: [color.mix(with: .white, by: 0.15), color.mix(with: .black, by: 0.25)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: .rect(cornerRadius: size * 0.26))
+            .shadow(color: color.opacity(0.35), radius: 6, y: 2)
+    }
+}

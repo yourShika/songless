@@ -15,12 +15,24 @@ extension LibraryKind {
 
     var symbol: String {
         switch self {
-        case .likedSongs: "heart"
+        case .likedSongs: "heart.fill"
         case .songs: "music.note"
-        case .albums: "square.stack"
-        case .artists: "music.mic"
+        case .albums: "opticaldisc.fill"
+        case .artists: "person.2.fill"
         case .playlists: "music.note.list"
-        case .recentlyPlayed: "clock"
+        case .recentlyPlayed: "clock.fill"
+        }
+    }
+
+    /// Each kind's tile color in Library.
+    var tint: Color {
+        switch self {
+        case .likedSongs: .pink
+        case .songs: .songless
+        case .albums: .orange
+        case .artists: .purple
+        case .playlists: .indigo
+        case .recentlyPlayed: .teal
         }
     }
 }
@@ -32,7 +44,7 @@ struct LibraryTab: View {
         NavigationStack(path: model.path(.library)) {
             Group {
                 if model.libraryProviders.isEmpty {
-                    SignedOutLibrary()
+                    SignedOutLibrary().background { SonglessBackdrop(artwork: model.player.current?.artwork) }
                 } else {
                     LibraryHome()
                 }
@@ -78,13 +90,13 @@ private struct LibraryHome: View {
             Section {
                 ForEach([LibraryKind.likedSongs, .playlists, .albums, .artists, .songs], id: \.self) { kind in
                     NavigationLink(value: Route.library(kind)) {
-                        Label {
-                            Text(kind.title).font(.title3)
-                        } icon: {
-                            Image(systemName: kind.symbol).foregroundStyle(.tint)
+                        HStack(spacing: 14) {
+                            ColorTile(symbol: kind.symbol, color: kind.tint)
+                            Text(kind.title).font(.title3.weight(.medium))
                         }
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 3)
                     }
+                    .listRowBackground(Color.clear)
                 }
             }
             MixSection()
@@ -96,6 +108,7 @@ private struct LibraryHome: View {
             }
         }
         .listStyle(.plain)
+        .songlessBackdrop(model.player.current?.artwork)
         .task(id: model.refreshTick) { recentFromServices = await RecentlyPlayedShelf.load(model) }
     }
 }
