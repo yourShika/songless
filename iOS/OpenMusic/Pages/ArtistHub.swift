@@ -7,64 +7,77 @@ import Observation
 
 // MARK: Finding the same artist
 
-/// Finds an artist on another service by name and remembers the answer (UserDefaults), per artist and service.
-enum ArtistLinks {
-    enum Lookup: Equatable {
-        /// Not asked yet, or the answer is old.
-        case unknown
-        /// The service has no artist by that name.
-        case missing
-        /// Found; `score` says how exactly the names agree (100: the same).
-        case found(Artist, score: Int)
-    }
+/// What a service has for an item from another service: remembered (UserDefaults) per item and service, so a page
+/// asks each service once. A found item is asked again after a month, a miss after two days (it may be new there).
+enum LinkLookup<Item: Equatable>: Equatable {
+    /// Not asked yet, or the answer is old.
+    case unknown
+    /// The service doesn't have it.
+    case missing
+    /// Found; `score` says how exactly it agrees (100: the same name).
+    case found(Item, score: Int)
+}
 
+@MainActor
+final class ServiceLinkStore<Item: Codable & Equatable> {
     private struct Entry: Codable {
-        var artist: Artist?
+        var item: Item?
         var score: Int
         var date: Date
     }
 
-    private static let defaultsKey = "artistLinks.v1"
-    /// A found artist is asked again after a month, a miss after two days (it may be new on the service).
-    private static let foundLifetime: TimeInterval = 30 * 86_400
-    private static let missLifetime: TimeInterval = 2 * 86_400
-    private static let limit = 400
-    @MainActor private static var entries: [String: Entry]?
+    private let defaultsKey: String
+    private let foundLifetime: TimeInterval = 30 * 86_400
+    private let missLifetime: TimeInterval = 2 * 86_400
+    private let limit = 400
+    private var entries: [String: Entry]?
 
-    private static func key(_ artist: Artist, _ service: ProviderID) -> String { "\(artist.id)>\(service.rawValue)" }
+    init(defaultsKey: String) { self.defaultsKey = defaultsKey }
 
-    @MainActor private static func load() -> [String: Entry] {
+    private func key(_ id: String, _ service: ProviderID) -> String { "\(id)>\(service.rawValue)" }
+
+    private func load() -> [String: Entry] {
         if let entries { return entries }
         let decoded = UserDefaults.standard.data(forKey: defaultsKey).flatMap { try? JSONDecoder().decode([String: Entry].self, from: $0) } ?? [:]
         entries = decoded
         return decoded
     }
 
-    @MainActor private static func store(_ new: [String: Entry]) {
-        var new = new
-        if new.count > limit {
-            for (key, _) in new.sorted(by: { $0.value.date < $1.value.date }).prefix(new.count - limit) { new.removeValue(forKey: key) }
-        }
-        entries = new
-        if let data = try? JSONEncoder().encode(new) { UserDefaults.standard.set(data, forKey: defaultsKey) }
+    func lookup(_ id: String, on service: ProviderID) -> LinkLookup<Item> {
+        guard let entry = load()[key(id, service)] else { return .unknown }
+        let age = Date().timeIntervalSince(entry.date)
+        guard let found = entry.item else { return age < missLifetime ? .missing : .unknown }
+        return age < foundLifetime ? .found(found, score: entry.score) : .unknown
     }
 
+    /// Remembers the answer and, given `back` (the item it was found for and its id there), the way back.
+    func save(_ match: (item: Item, score: Int)?, for id: String, on service: ProviderID, back: (item: Item, matchID: String, service: ProviderID)? = nil) {
+        var all = load()
+        let now = Date()
+        all[key(id, service)] = Entry(item: match?.item, score: match?.score ?? 0, date: now)
+        if let match, let back { all[key(back.matchID, back.service)] = Entry(item: back.item, score: match.score, date: now) }
+        if all.count > limit {
+            for (old, _) in all.sorted(by: { $0.value.date < $1.value.date }).prefix(all.count - limit) { all.removeValue(forKey: old) }
+        }
+        entries = all
+        if let data = try? JSONEncoder().encode(all) { UserDefaults.standard.set(data, forKey: defaultsKey) }
+    }
+}
+
+/// Finds an artist on another service by name and remembers the answer, per artist and service.
+enum ArtistLinks {
+    typealias Lookup = LinkLookup<Artist>
+
+    @MainActor private static let store = ServiceLinkStore<Artist>(defaultsKey: "artistLinks.v1")
+
     @MainActor static func lookup(_ artist: Artist, on service: ProviderID) -> Lookup {
-        guard let entry = load()[key(artist, service)] else { return .unknown }
-        let age = Date().timeIntervalSince(entry.date)
-        guard let found = entry.artist else { return age < missLifetime ? .missing : .unknown }
-        return age < foundLifetime ? .found(found, score: entry.score) : .unknown
+        store.lookup(artist.id, on: service)
     }
 
     /// Remembers the answer, and the way back: the found artist links to this one.
     @MainActor static func save(_ match: (artist: Artist, score: Int)?, for artist: Artist, on service: ProviderID) {
-        var all = load()
-        let now = Date()
-        all[key(artist, service)] = Entry(artist: match?.artist, score: match?.score ?? 0, date: now)
-        if let match {
-            all[key(match.artist, artist.provider)] = Entry(artist: artist, score: match.score, date: now)
-        }
-        store(all)
+        store.save(match.map { ($0.artist, $0.score) }, for: artist.id, on: service,
+                   back: match.map { (artist, $0.artist.id, artist.provider) })
     }
 
     // MARK: Names
@@ -379,11 +392,14 @@ final class ArtistHub {
         order = [origin.provider] + ordered
         for gone in slots.keys where !order.contains(gone) { slots.removeValue(forKey: gone) }
         if force { followOverride = [:] }
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { @MainActor in await self.loadDetail(self.origin, model: model, force: force) }
-            for service in ordered {
-                group.addTask { @MainActor in await self.link(service, model: model, force: force) }
-            }
+        // Main-actor tasks side by side: each publishes as it finishes.
+        let origin = self.origin
+        let tasks = [Task { await self.loadDetail(origin, model: model, force: force) }]
+            + ordered.map { service in Task { await self.link(service, model: model, force: force) } }
+        await withTaskCancellationHandler {
+            for task in tasks { await task.value }
+        } onCancel: {
+            for task in tasks { task.cancel() }
         }
     }
 
