@@ -199,6 +199,7 @@ final class AppModel {
         pendingURLs = []
         for url in queued { handle(url: url) }
         await refreshLibraryState()
+        backfillSpotifyHistory()
     }
 
     /// Sync starts after the providers restored their sessions, so their sign-ins can be compared with the library's.

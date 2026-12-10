@@ -557,6 +557,20 @@ public struct SpotifyService: Sendable {
 
     // MARK: Building blocks
 
+    /// Songs played in Spotify lately and when (`played_at`), newest first: History adds the ones that played while
+    /// Songless was asleep.
+    public func recentPlays(limit: Int = 50) async throws -> [PlayedTrack] {
+        let page: SP.CursorPaging<SP.PlayHistory> = try await api.get("me/player/recently-played", query: ["limit": String(limit)], uncached: true)
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let plain = ISO8601DateFormatter()
+        return page.items.compactMap { item in
+            guard let track = SpotifyMapping.track(item.track), let text = item.played_at,
+                  let date = fractional.date(from: text) ?? plain.date(from: text) else { return nil }
+            return PlayedTrack(track: track, playedAt: date)
+        }
+    }
+
     func recentlyPlayed(limit: Int) async throws -> [Track] {
         let page: SP.CursorPaging<SP.PlayHistory> = try await api.get("me/player/recently-played", query: ["limit": String(limit)], ttl: 30)
         return page.items.compactMap { SpotifyMapping.track($0.track) }

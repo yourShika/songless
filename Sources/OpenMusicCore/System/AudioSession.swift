@@ -107,6 +107,8 @@ public final class AudioSessionController {
     private var inBackground = false
     private var deactivationTask: Task<Void, Never>?
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+    /// Plays silence, mixed with other apps, while a Spotify song plays for Songless (see `updateKeepAlive`).
+    private var keepAlive: AVAudioPlayer?
 
     public private(set) var isActive = false
     /// True while an interruption that paused playback may still resume it.
@@ -250,6 +252,7 @@ public final class AudioSessionController {
 
     private func update() {
         guard let player else { return }
+        if updateKeepAlive() { return }
         switch policy.sessionAction(isPlaying: player.isPlaying, isLocal: isLocal, isActive: isActive, inBackground: inBackground) {
         case .activate: activate()
         case .deactivate: deactivate()
@@ -298,6 +301,77 @@ public final class AudioSessionController {
         backgroundTask = .invalid
     }
 
+    // MARK: Keeping awake during Spotify playback
+
+    /// While a Spotify song plays for Songless (on any Spotify Connect device), Songless itself plays no audio, so
+    /// iOS suspends it in the background: the queue stops moving on, History stops counting, and Spotify carries on
+    /// with its own picks. So for that time the session mixes with other apps (it never interrupts Spotify's sound
+    /// and never becomes the lock screen's Now Playing app) and loops a second of silence. It stops when Spotify
+    /// pauses or stops or a local song takes over, and the session goes back to its usual category.
+    /// Returns true while it is keeping the app awake (the usual session rules are on hold).
+    private func updateKeepAlive() -> Bool {
+        guard let player else { return false }
+        let wanted = player.isPlaying && !isLocal && currentEngine != nil && !policy.isInterrupted
+        if wanted {
+            if keepAlive == nil { startKeepAlive() }
+            return keepAlive != nil
+        }
+        if keepAlive != nil { stopKeepAlive() }
+        return false
+    }
+
+    private func startKeepAlive() {
+        cancelDeactivation()
+        do {
+            try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try session.setActive(true)
+            isActive = true
+            let silence = try AVAudioPlayer(data: Self.silentWAV)
+            silence.numberOfLoops = -1
+            silence.volume = 0
+            guard silence.play() else { throw CocoaError(.featureUnsupported) }
+            keepAlive = silence
+            diag("spotify", "keeping Songless awake while Spotify plays (silent, mixed with others)")
+        } catch {
+            lastError = error.localizedDescription
+            diag("spotify", "couldn't keep Songless awake during Spotify playback: \(error.localizedDescription)")
+            keepAlive = nil
+            try? session.setActive(false)
+            isActive = false
+            configure()
+        }
+    }
+
+    private func stopKeepAlive() {
+        keepAlive?.stop()
+        keepAlive = nil
+        // No `.notifyOthersOnDeactivation`: the session only mixed, nobody was interrupted.
+        try? session.setActive(false)
+        isActive = false
+        configure()
+        diag("spotify", "stopped keeping Songless awake")
+    }
+
+    /// Ends the silence without touching the session (the system took it: an interruption, a media-server reset).
+    private func dropKeepAlive() {
+        keepAlive?.stop()
+        keepAlive = nil
+    }
+
+    /// One second of 16-bit mono silence at 8 kHz as a WAV file.
+    private static let silentWAV: Data = {
+        let rate: UInt32 = 8000
+        let samples = Data(count: Int(rate) * 2)
+        var data = Data()
+        func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+        func u16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { data.append(contentsOf: $0) } }
+        data.append(contentsOf: Array("RIFF".utf8)); u32(36 + UInt32(samples.count))
+        data.append(contentsOf: Array("WAVEfmt ".utf8)); u32(16); u16(1); u16(1); u32(rate); u32(rate * 2); u16(2); u16(16)
+        data.append(contentsOf: Array("data".utf8)); u32(UInt32(samples.count))
+        data.append(samples)
+        return data
+    }()
+
     // MARK: System events
 
     private func interruption(type: AVAudioSession.InterruptionType?, options: AVAudioSession.InterruptionOptions,
@@ -308,6 +382,10 @@ public final class AudioSessionController {
             // The system deactivated the session.
             isActive = false
             cancelDeactivation()
+            if keepAlive != nil {
+                dropKeepAlive()
+                configure()
+            }
             if policy.interruptionBegan(isPlayingLocally: player.isPlaying && isLocal, appWasSuspended: reason == .appWasSuspended) {
                 pausingForInterruption = true
                 player.pause()
@@ -329,6 +407,7 @@ public final class AudioSessionController {
     private func mediaServicesReset() {
         isActive = false
         cancelDeactivation()
+        dropKeepAlive()
         configure()
         let resume = policy.resumeAfterMediaReset
         let current = currentEngine
@@ -336,6 +415,7 @@ public final class AudioSessionController {
         for engine in localEngines {
             engine.rebuildPlayers(playing: resume && engine === current)
         }
+        if !isLocal { update() }
     }
 }
 #endif

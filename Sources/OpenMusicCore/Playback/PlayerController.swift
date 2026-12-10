@@ -146,6 +146,9 @@ public final class PlayerController {
 
     @ObservationIgnored private var listenedSeconds: TimeInterval = 0
     @ObservationIgnored private var lastTickTime: TimeInterval = 0
+    /// When the last tick arrived, by the clock: a long gap between ticks counts as listening only if the song moved
+    /// on by about as much (see `listenedDelta`).
+    @ObservationIgnored private var lastTickWall: Date?
     @ObservationIgnored private var playRecorded = false
 
     public static let maxRecentlyPlayed = 100
@@ -722,6 +725,7 @@ public final class PlayerController {
         currentIndex = index
         currentTime = startAt
         lastTickTime = startAt
+        lastTickWall = nil
         duration = track.duration
         lastError = nil
         listenedSeconds = 0
@@ -804,9 +808,10 @@ public final class PlayerController {
             if s == .paused { loadAutoplays = false }
             notify(.state)
         case .time(let current, let total):
-            let delta = current - lastTickTime
-            if delta > 0 && delta <= 2 { listenedSeconds += delta }
+            let wall = lastTickWall.map { scheduler.now.timeIntervalSince($0) }
+            listenedSeconds += Self.listenedDelta(position: current - lastTickTime, wall: wall, playing: state == .playing)
             lastTickTime = current
+            lastTickWall = scheduler.now
             currentTime = current
             if let total, let entry = currentEntry {
                 // A no-op once known (one lookup), so rows learn it even when the entry already agrees.
@@ -870,6 +875,7 @@ public final class PlayerController {
             listenedSeconds = 0
             playRecorded = false
             lastTickTime = 0
+            lastTickWall = nil
             activeEngine?.seek(to: 0)
             activeEngine?.play()
             currentTime = 0
@@ -891,6 +897,7 @@ public final class PlayerController {
             currentIndex = index
             currentTime = 0
             lastTickTime = 0
+            lastTickWall = nil
             duration = queue[index].track.duration
             notify(.track)
             notify(.timing)
@@ -1157,6 +1164,41 @@ public final class PlayerController {
     }
 
     // MARK: Internals: history
+
+    /// How much of a tick's position change counts as listened. Small steps count as they are. A larger one counts
+    /// only while playing, up to 15 s, and when the clock moved on by about as much: an engine that reports seldom
+    /// (Spotify between polls, or after the app was held up) played through the gap; a seek didn't.
+    static func listenedDelta(position delta: TimeInterval, wall: TimeInterval?, playing: Bool) -> TimeInterval {
+        guard delta > 0 else { return 0 }
+        if delta <= 2 { return delta }
+        guard playing, delta <= 15, let wall, abs(delta - wall) <= max(1.5, wall * 0.15) else { return 0 }
+        return delta
+    }
+
+    /// Adds plays reported by a service (Spotify's recently played: songs that played while Songless was asleep)
+    /// to History. A song already there within 3 minutes of the play is left as it is; an older entry of the same
+    /// song moves to the newer time, as History keeps each song once. Newest first, at most `maxRecentlyPlayed`.
+    public func mergePlays(_ plays: [PlayedTrack]) {
+        let merged = Self.merged(recentlyPlayed, with: plays, limit: Self.maxRecentlyPlayed)
+        guard merged != recentlyPlayed else { return }
+        diag("player", "history: \(merged.filter { !recentlyPlayed.contains($0) }.count) play(s) added from the service")
+        recentlyPlayed = merged
+        notify(.queue)
+    }
+
+    static func merged(_ existing: [PlayedTrack], with plays: [PlayedTrack], limit: Int) -> [PlayedTrack] {
+        var out = existing
+        for play in plays {
+            if let i = out.firstIndex(where: { $0.track.id == play.track.id }) {
+                guard play.playedAt.timeIntervalSince(out[i].playedAt) > 180 else { continue }
+                out[i].playedAt = play.playedAt
+            } else {
+                out.append(play)
+            }
+        }
+        out.sort { $0.playedAt > $1.playedAt }
+        return Array(out.prefix(limit))
+    }
 
     private func recordPlayIfNeeded() {
         guard !playRecorded, let entry = currentEntry else { return }

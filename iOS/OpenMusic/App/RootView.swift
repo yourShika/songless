@@ -25,7 +25,10 @@ struct OpenMusicMobileApp: App {
                 .overlay { LaunchCurtain(ready: model.homeShown) }
                 .onOpenURL { model.handle(url: $0) }
                 // Sync heartbeats only while in the foreground or playing; coming back reconnects at once.
-                .onChange(of: scenePhase) { _, phase in model.sync?.setForeground(phase == .active) }
+                .onChange(of: scenePhase) { _, phase in
+                    model.sync?.setForeground(phase == .active)
+                    if phase == .active { model.backfillSpotifyHistory() }
+                }
                 // Keep Screen On While Playing.
                 .onChange(of: "\(model.keepScreenOnMinutes)|\(model.player.isPlaying)|\(scenePhase == .active)", initial: true) {
                     ScreenKeeper.shared.update(minutes: model.keepScreenOnMinutes, playing: model.player.isPlaying,
