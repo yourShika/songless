@@ -1,124 +1,77 @@
 <p align="center">
-  <img src="docs/images/icon.png" width="96" height="96" alt="OpenMusic icon">
+  <img src="docs/brand/icon-512.png" width="112" height="112" alt="Songless icon">
 </p>
 
-<h1 align="center">OpenMusic</h1>
+<h1 align="center">Songless</h1>
 
 <p align="center">
-  One native player for your YouTube Music and Spotify libraries, on Mac, iPhone and Windows.<br>
-  Free and open source. In beta.
+  YouTube Music, Spotify and SoundCloud in one iPhone player.<br>
+  Your playlists across all of them. No account of ours, no server of ours.
 </p>
 
 <p align="center">
-  <a href="https://github.com/opencoredev/openmusic/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/opencoredev/openmusic?include_prereleases&label=release"></a>
-  <a href="https://github.com/opencoredev/openmusic/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/opencoredev/openmusic/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/opencoredev/openmusic"></a>
-  <img alt="Platforms: macOS, iOS, Windows" src="https://img.shields.io/badge/platforms-macOS%20%7C%20iOS%20%7C%20Windows-555">
+  <a href="https://github.com/yourShika/songless/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/yourShika/songless?label=release&color=7ECEC8"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-0B1319"></a>
+  <img alt="iOS 26" src="https://img.shields.io/badge/iOS-26-3F6B6F">
 </p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.webp">
-  <img src="docs/images/hero-light.webp" alt="OpenMusic on a Mac showing Home, with Now Playing on an iPhone beside it">
-</picture>
+---
 
-OpenMusic was called Medley before its first public release.
+## What it does
 
-## Download
+- **One player for your services.** Browse, search and play YouTube Music and Spotify side by side; your likes and
+  playlists from each service show up in one library.
+- **Playlists that mix services.** Put a Spotify song, a YouTube Music song and a SoundCloud track in the same playlist.
+- **Spotify Fallback.** When Spotify can't play a song, Songless plays the same song from YouTube Music instead.
+- **Canvas.** A few seconds of the song's music video loop behind Now Playing, in up to 1080p, saved per song.
+- **Lyrics.** Synced lyrics under the player and full screen, from the services or LRCLIB.
+- **Crossfade, your way.** 0–12 seconds, four curves (Smooth, Linear, Gentle, Fade Out Then In), gapless albums, and
+  soft fades on play and pause.
+- **History.** Everything you played lately, from every service, grouped by day.
+- **Keep Screen On.** The screen stays on while music plays, dims after the minutes you pick, then Auto-Lock takes over.
+- **Diagnostics Log.** See what Songless asked each service and what came back, when a song won't play.
 
-| Platform | How to get it |
-| --- | --- |
-| **Windows** | Download `OpenMusic-<version>-windows-x64.zip` from [Releases](https://github.com/opencoredev/openmusic/releases), extract it, and run `OpenMusic.exe` in the `OpenMusic` folder. Needs Windows 10 version 2004 or later, or Windows 11, on x64. Google sign-in needs the [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which Windows 11 already has. |
-| **Mac** | No signed build is published yet: [build it from source](CONTRIBUTING.md#mac). Needs macOS 15 or later on an Apple silicon Mac. |
-| **iPhone** | Not on the App Store, and releases include no `.ipa` yet: [build it with Xcode](iOS/README.md#install-on-your-iphone) and your own Apple ID. Needs iOS 26 or later. |
+## Private by design
 
-The Windows build isn't code-signed, so the first launch shows SmartScreen's "Windows protected your PC": click **More info**, then **Run anyway**.
+Songless talks only to the services you use (YouTube Music, Spotify, SoundCloud) and to LRCLIB for lyrics. There is no
+Songless account and no Songless server:
 
-## Why use it
+- Playlists, history and settings live on your iPhone. **Settings › Backup** saves them as one JSON file and restores them.
+- Sign-ins stay in the iPhone's Keychain and are never part of a backup.
+- Want the same library on several devices? Run your **own** sync server in Docker
+  ([docs/self-hosting.md](docs/self-hosting.md)) and enter its address in **Settings › Sync Server**. Until you do,
+  sync is off and nothing is sent anywhere.
 
-- **Both services in one place.** Search, browse and play YouTube Music and Spotify side by side, with one library, one queue, Play Next, shuffle, repeat and autoplay radio when the queue runs out.
-- **Native on each platform.** SwiftUI on the Mac and iPhone, WinUI 3 on Windows. No web views for the interface, and no CPU use while paused.
-- **Synced lyrics and system controls.** Lyrics follow the song, from YouTube Music first and [LRCLIB](https://lrclib.net) second. Media keys, Control Center, the lock screen, AirPods and the Windows media flyout all work.
-- **Move playback between devices.** Continue on your iPhone what your Mac was playing, send playback to another device, or control one from another. Optional, end-to-end encrypted, and you can run your own server.
+## Install
 
-## What works where
+Songless isn't in the App Store. Sideload the IPA from [Releases](https://github.com/yourShika/songless/releases):
 
-| | Mac | iPhone | Windows |
-| --- | --- | --- | --- |
-| YouTube Music: browse, search, library, playback | Yes | Yes | Yes |
-| YouTube Music signed out | Browse and play | Browse and play | Browse and play |
-| Spotify | Remote control (below) | Remote control (below) | Not yet |
-| Synced lyrics | Yes | Yes | Yes |
-| Sync and handoff between devices | Yes | Yes | Yes |
-| Sound Check and crossfade | Yes | Yes | Not yet |
+- **SideStore (no computer after setup):** add this source in SideStore:
+  `https://raw.githubusercontent.com/yourShika/songless/main/sidestore/source.json`.
+  SideStore shows new versions there and refreshes the 7-day signature by itself (with a Shortcuts automation that runs
+  SideStore's "Refresh All").
+- **Sideloadly / AltStore:** open `Songless.ipa` and sign it with your Apple ID.
 
-Spotify works as a remote control: OpenMusic browses Spotify, keeps the queue and sends each song to Spotify, and the audio plays in the Spotify app or on a Spotify Connect device.
+Spotify playback needs Spotify Premium and your own Spotify app (Client ID) with the redirect URI
+`openmusic://spotify-callback`; see [docs/spotify.md](docs/spotify.md).
 
-- On a Mac with the Spotify app installed, OpenMusic plays through it, with a Free or Premium account. macOS asks once whether OpenMusic may control Spotify.
-- Spotify Connect (another device, a speaker, or the iPhone) needs Spotify Premium and Spotify open on that device. The iPhone app plays Spotify only this way.
+## Build
 
-## Screenshots
+On a Mac with Xcode 26: `cd iOS && xcodegen && open OpenMusic.xcodeproj`.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/mac-lyrics-dark.webp">
-  <img src="docs/images/mac-lyrics-light.webp" alt="An album on the Mac with synced lyrics beside it">
-</picture>
+On Linux (no Mac needed) with [xtool](https://github.com/xtool-org/xtool) and XcodeGen:
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/windows-home-dark.webp">
-  <img src="docs/images/windows-home-light.webp" alt="Home in OpenMusic for Windows">
-</picture>
+```sh
+scripts/server-ios.sh release   # → build/Songless.ipa (unsigned; your sideloading tool signs it)
+```
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/ios-home-dark.webp">
-    <img src="docs/images/ios-home-light.webp" width="280" alt="Home on the iPhone">
-  </picture>
-  &nbsp;&nbsp;
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/ios-nowplaying-dark.webp">
-    <img src="docs/images/ios-nowplaying-light.webp" width="280" alt="Now Playing on the iPhone">
-  </picture>
-</p>
+The code is Swift 6 and SwiftUI: `Sources/OpenMusicCore` (player, queue, models), `Sources/YouTubeMusicKit`,
+`Sources/SpotifyKit` and `iOS/OpenMusic` (the app). Internal names still say OpenMusic; the app is Songless.
 
-The artists, albums and covers in these images are made up: they come from the apps' sample data.
+## Credits
 
-## Getting started
+Songless began as a fork of [OpenMusic](https://github.com/opencoredev/openmusic) (MIT, © 2026 The OpenMusic Authors)
+and keeps its license. Icon and Songless changes © 2026 yourShika, also MIT.
 
-1. **Open OpenMusic.** The first launch walks you through signing in to your services and, optionally, to sync. You can skip any step and find it later in Settings.
-2. **Sign in to YouTube Music** with Google in the window OpenMusic opens. Everything except your library works signed out too, playback included.
-3. **Connect Spotify** (Mac and iPhone): sign in on Spotify's own page (in your browser on the Mac, in a sheet on the iPhone) and you're back in OpenMusic. [How Spotify sign-in works](docs/spotify.md), and what to do if it stops working.
-4. **Optional: sign in to sync** with an email code, Apple or Google, on each device you want to connect. A new device gets your sync key after you approve it on a device that has it, by comparing a six-digit code.
-
-If something doesn't work, see [Troubleshooting](docs/troubleshooting.md).
-
-## Sync and privacy
-
-What you play, your queue, your searches, your settings and your service sign-ins are encrypted on your devices with a key the server never has. The server sees your devices, their names, and when each one plays, pauses or seeks, so it can tell when and for how long you listen, but not what. The hosted sync server is a beta run by the OpenMusic maintainers: it is limited, may show a sign-in banner from its sign-in provider, and may be reset, so [running your own server](docs/self-hosting.md) is the stable option.
-
-Details: [Privacy](docs/privacy.md) and [what the server can see](docs/sync-design.md#what-the-server-can-see). Sync is optional; OpenMusic works without an account.
-
-## Build and contribute
-
-[CONTRIBUTING.md](CONTRIBUTING.md) has the repository map and the commands for each platform from a fresh clone. The [docs index](docs/README.md) lists every guide and design document. Security problems: see [SECURITY.md](SECURITY.md).
-
-## Known limits
-
-- YouTube Music streams are AAC at about 128 kbps. Premium's 256 kbps streams aren't used.
-- OpenMusic relies on unofficial YouTube Music and Spotify interfaces. When YouTube changes how playback works, songs can stop playing until OpenMusic is updated.
-- Spotify plays only through the Spotify app or Spotify Connect, never inside OpenMusic, and isn't available on Windows yet.
-- Mac and iPhone builds from source aren't notarized. On the Mac, sign-ins stay across rebuilds only with the local signing identity described in [CONTRIBUTING.md](CONTRIBUTING.md#mac).
-- The Windows app isn't code-signed. Releases are x64 only; ARM64 builds from source.
-
-## Disclaimer
-
-OpenMusic is an unofficial app, not affiliated with, endorsed by or sponsored by Google, YouTube or Spotify. It uses unofficial interfaces to those services, which can change or stop working at any time and may conflict with their terms of service. Use it at your own risk. OpenMusic streams music for playback only and never downloads or saves it. YouTube, YouTube Music and Spotify are trademarks of their owners.
-
-## Acknowledgements
-
-- [librespot](https://github.com/librespot-org/librespot), [ncspot](https://github.com/hrkfdn/ncspot) and [spotify_player](https://github.com/aome510/spotify-player), whose use of Spotify's desktop client ID for sign-in OpenMusic follows.
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp), whose work on YouTube's player clients and their versions guides OpenMusic's stream resolution.
-- [LRCLIB](https://lrclib.net), the free synced-lyrics database OpenMusic uses when YouTube Music has no lyrics.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+Songless is not affiliated with YouTube, Google, Spotify or SoundCloud. Use it with your own accounts and within each
+service's terms.

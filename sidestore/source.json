@@ -1,0 +1,37 @@
+{
+  "name": "Songless",
+  "identifier": "app.songless.source",
+  "subtitle": "YouTube Music, Spotify and SoundCloud in one player.",
+  "description": "Songless: one iPhone player for YouTube Music, Spotify and SoundCloud. Open source, no account, no server.",
+  "iconURL": "https://raw.githubusercontent.com/yourShika/songless/main/docs/brand/icon-512.png",
+  "website": "https://github.com/yourShika/songless",
+  "tintColor": "#7ECEC8",
+  "apps": [
+    {
+      "name": "Songless",
+      "bundleIdentifier": "dev.openmusic.OpenMusicMobile",
+      "developerName": "yourShika",
+      "subtitle": "Your music services in one player.",
+      "localizedDescription": "YouTube Music, Spotify and SoundCloud side by side, playlists that mix them, Canvas, synced lyrics, crossfade styles and a history of everything you played. Everything stays on your iPhone.",
+      "iconURL": "https://raw.githubusercontent.com/yourShika/songless/main/docs/brand/icon-512.png",
+      "tintColor": "#7ECEC8",
+      "category": "entertainment",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "1",
+          "date": "2026-12-10",
+          "localizedDescription": "First Songless release.",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/v1.0.0/Songless.ipa",
+          "size": 0,
+          "minOSVersion": "26.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {}
+      }
+    }
+  ],
+  "news": []
+}
