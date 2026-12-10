@@ -140,6 +140,8 @@ final class CanvasPlayerView: UIView {
         switch clip {
         case .file(let url):
             item = AVPlayerItem(url: url)
+            // A saved clip holds at least the Canvas length; its header may claim the whole video's length.
+            range = CMTimeRange(start: .zero, duration: CMTime(seconds: YouTubeMusicProvider.canvasLength - 0.1, preferredTimescale: 600))
         case .stream(let url, let start, let length, let agent):
             item = AVPlayerItem(asset: AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: agent]))
             range = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600), duration: CMTime(seconds: length, preferredTimescale: 600))

@@ -12,6 +12,9 @@ struct PlayerInfo: Sendable {
         var contentLength: Int?
         var loudnessDb: Double?
         var audioTrackDefault: Bool
+        /// DASH byte ranges: the header (`ftyp`+`moov`) and the segment index (`sidx`).
+        var initRange: ClosedRange<Int>? = nil
+        var indexRange: ClosedRange<Int>? = nil
 
         var isAudio: Bool { mimeType.hasPrefix("audio/") }
         /// AVPlayer plays AAC in MP4. It can't play WebM/Opus.
@@ -44,7 +47,9 @@ struct PlayerInfo: Sendable {
                 isCiphered: f["signatureCipher"] != nil || f["cipher"] != nil,
                 contentLength: (f["contentLength"] as? String).flatMap(Int.init),
                 loudnessDb: f["loudnessDb"] as? Double,
-                audioTrackDefault: f.b("audioTrack", "audioIsDefault") ?? true
+                audioTrackDefault: f.b("audioTrack", "audioIsDefault") ?? true,
+                initRange: Self.range(f["initRange"]),
+                indexRange: Self.range(f["indexRange"])
             )
         }
         hlsManifestURL = (streaming["hlsManifestUrl"] as? String).flatMap(URL.init(string:))
@@ -52,6 +57,12 @@ struct PlayerInfo: Sendable {
         loudnessDb = root.any(["playerConfig", "audioConfig", "loudnessDb"]) as? Double
         title = root.s("videoDetails", "title")
         lengthSeconds = root.s("videoDetails", "lengthSeconds").flatMap(TimeInterval.init).flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    private static func range(_ value: Any?) -> ClosedRange<Int>? {
+        guard let o = value as? JSONObject, let a = (o["start"] as? String).flatMap(Int.init),
+              let b = (o["end"] as? String).flatMap(Int.init), a <= b else { return nil }
+        return a...b
     }
 
     /// Best directly playable audio format: AAC, unciphered, default audio track, highest bitrate.

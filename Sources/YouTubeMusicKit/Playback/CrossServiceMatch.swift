@@ -97,7 +97,7 @@ enum CanvasCutter {
 }
 
 extension YouTubeMusicProvider {
-    static let canvasLength: TimeInterval = 8
+    public static let canvasLength: TimeInterval = 8
 
     /// The YouTube Music copy of a song from another service, shown with the original's title and cover.
     /// Nil when nothing matches well enough (title and artist must agree).
@@ -178,7 +178,13 @@ extension YouTubeMusicProvider {
                 var attempt = 0
                 while true {
                     do {
-                        try await CanvasCutter.cut(url, userAgent: agent, start: start, length: Self.canvasLength, to: partial, timeout: 30)
+                        if let initRange = format.initRange, let indexRange = format.indexRange {
+                            // Just the few segments needed, straight from YouTube (a few MB, seconds).
+                            _ = try await CanvasSegments.save(url, userAgent: agent, initRange: initRange, indexRange: indexRange,
+                                                              start: start, length: Self.canvasLength, to: partial)
+                        } else {
+                            try await CanvasCutter.cut(url, userAgent: agent, start: start, length: Self.canvasLength, to: partial, timeout: 30)
+                        }
                         break
                     } catch {
                         attempt += 1
