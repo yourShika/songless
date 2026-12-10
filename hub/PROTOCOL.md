@@ -1,0 +1,448 @@
+# Songless Hub protocol, version 1
+
+This is the contract between the hub (`hub/src/Songless.Hub`) and every Songless client: the C# client library
+(`hub/src/Songless.Hub.Client`, used by the Windows app) and the Swift client for the iPhone app, which is to be written
+from this page. Where this page and the code disagree, the code is wrong; the message types and constants are in
+`hub/src/Songless.Hub.Protocol/HubProtocol.cs` and `Messages.cs`.
+
+The hub is a relay. It knows which devices are paired, which are online, what each one says it is playing, and it routes
+remote commands between them. It has no accounts and talks to no third party.
+
+## 1. Conventions
+
+- JSON in UTF-8. Field names are camelCase. A field that has no value is **left out** (never `null`), except where this
+  page shows `null` explicitly (`state` in `state.changed`, `deviceId` in `active.changed`).
+- **Readers ignore fields they don't know**, and clients ignore message types they don't know. This is how the protocol
+  grows within version 1: new optional fields and new hub-to-client message types may appear at any time.
+- Times are Unix milliseconds (`Int64`) on the **hub's clock** ("hub time"). Durations and positions are milliseconds.
+- Ids (`deviceId`, `commandId`, `transferId`, hub id) are opaque strings. Today they are lowercase hex with a prefix;
+  don't parse them.
+- Enumerated strings (`kind`, `provider`, `reason`) may gain values. Treat an unknown one as "other"/generic.
+
+## 2. Transport and endpoints
+
+One TCP port, default **7843**, plain HTTP or HTTPS (see 3).
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/v1/info` | none | Hub id, name, version, protocols, TLS pin |
+| `POST` | `/v1/pair` | pairing code | Exchange a one-time code for a device token |
+| `GET` (upgrade) | `/v1/ws` | device token in `hello` | The WebSocket session (everything else) |
+| `GET` | `/healthz` | none | `ok` |
+| `POST` | `/v1/admin/pairing-code` | admin key, loopback only | Make a pairing code (the CLI) |
+| `GET` / `DELETE` | `/v1/admin/devices[/{id}]` | admin key, loopback only | List / remove devices (the CLI) |
+
+The WebSocket URL is the hub URL with `ws`/`wss` instead of `http`/`https` and the path `/v1/ws`, for example
+`wss://hub.tailnet.ts.net/v1/ws` or `ws://192.168.178.26:7843/v1/ws`. A plain `GET /v1/ws` answers `426`.
+
+The version is in the path (`/v1/…`) and in `hello.protocol`. A future incompatible version gets new paths; a hub may
+serve several. `GET /v1/info` lists them in `protocols`.
+
+### `GET /v1/info`
+
+```json
+{"id":"f9259a3a09ca5f8e886654c064318bbf","name":"Songless Hub (hdm)","version":"0.1.0","protocols":[1],"tls":true,"fingerprint":"qLVISprDYXE5Mw88XjZ6lzved+ZB1OD+ypErEhDIQkw="}
+```
+
+`tls` and `fingerprint` describe the hub's **own** TLS. Behind a reverse proxy the hub itself speaks plain HTTP, so `tls`
+is `false` there even though the client uses `https`.
+
+## 3. TLS and what an iPhone can trust
+
+The hub can run three ways. All three use the same protocol; only the URL scheme and the trust check differ.
+
+| Setup | URL | How the client trusts it |
+| --- | --- | --- |
+| **Behind Tailscale Serve or a reverse proxy** (recommended) | `https://name.tailnet.ts.net` | Normal system trust. The proxy's certificate is publicly trusted (Let's Encrypt via Tailscale or Caddy). No pin. |
+| **Self-signed** (`--tls self-signed`) | `https://192.168.1.5:7843` | **Pin**: the hub made an ECDSA P-256 certificate on first run; the client accepts exactly that public key and nothing else (no chain, no host-name check). |
+| **Plain HTTP on the LAN** (`--tls none`, the default) | `http://192.168.1.5:7843` | Nothing: anyone on the network can read the token. Only on a network you trust. |
+
+**The pin** is `base64(SHA-256(SubjectPublicKeyInfo DER))` of the hub's certificate, as in HPKP's `pin-sha256`. The
+self-signed key never changes: the certificate is renewed with the same key 30 days before it expires (validity 825
+days, within Apple's limit), so a pin stays valid for the life of the data directory. People compare the first 8 bytes in
+hex, `A8B5 484A 9AC3 6171` (`Fingerprints.Short`).
+
+Computing the pin in Swift for a P-256 key (the hub's own certificate is always P-256):
+
+```swift
+// In URLSessionDelegate.urlSession(_:didReceive:completionHandler:), authenticationMethod == NSURLAuthenticationMethodServerTrust
+let trust = challenge.protectionSpace.serverTrust!
+let leaf = (SecTrustCopyCertificateChain(trust) as! [SecCertificate])[0]
+let key = SecCertificateCopyKey(leaf)!
+let raw = SecKeyCopyExternalRepresentation(key, nil)! as Data          // 04 || X || Y, 65 bytes
+let header = Data([0x30,0x59,0x30,0x13,0x06,0x07,0x2a,0x86,0x48,0xce,0x3d,0x02,0x01,
+                   0x06,0x08,0x2a,0x86,0x48,0xce,0x3d,0x03,0x01,0x07,0x03,0x42,0x00])
+let pin = Data(SHA256.hash(data: header + raw)).base64EncodedString()
+if pin == storedPin { completionHandler(.useCredential, URLCredential(trust: trust)) }
+else { completionHandler(.cancelAuthenticationChallenge, nil) }
+```
+
+Use the same delegate for the pairing request and for the `URLSessionWebSocketTask`. With no stored pin (proxy setup),
+call `completionHandler(.performDefaultHandling, nil)`. `ProtocolTests.The_pin_is_what_the_swift_recipe_computes_from_the_raw_p256_key`
+checks this recipe against the hub's code.
+
+App Transport Security on the iPhone:
+- `https` with a publicly trusted certificate (Tailscale Serve, Caddy): nothing to add.
+- `https` with a self-signed certificate and the pin check above: the custom trust decision replaces the system's. The
+  hub's certificate meets ATS's other requirements (TLS 1.2+ with forward secrecy, ECDSA P-256, SHA-256 signature).
+- `http`/`ws` to a LAN address: needs `NSAppTransportSecurity` → `NSAllowsLocalNetworking = YES` (covers `.local` names
+  and local addresses). Never add `NSAllowsArbitraryLoads`.
+- Any LAN access (and Bonjour) on iOS 14+ needs `NSLocalNetworkUsageDescription`, and browsing needs
+  `NSBonjourServices = ["_songless._tcp"]`. Over Tailscale the hub is not "local network".
+
+## 4. Pairing
+
+There are no accounts. A device becomes a member of the hub by redeeming a **pairing code** once and receives its own
+**device token**, which it presents on every connection.
+
+1. Someone makes a code: the hub's log shows one whenever no device is paired yet (a fresh one every 5 minutes); the CLI
+   `Songless.Hub.Server pair` makes one; any paired device can ask with `pairing.create` (and show it, ideally as a QR
+   code of the pairing link).
+2. The new device sends the code with `POST /v1/pair`.
+3. The hub answers with the device id and token. The token is shown only this once; the hub stores only
+   `HMAC-SHA256(hub secret, token)`.
+
+A code is **8 digits**, displayed `1234 5678` (spaces and dashes are ignored on input), valid for **5 minutes**, usable
+**once**. At most 5 codes are valid at a time.
+
+### Pairing link (QR code)
+
+```
+songless://pair?hub=<url>&code=<8 digits>&fp=<pin>&name=<hub name>
+```
+
+All values percent-encoded. `hub` is the hub's base URL (`https://192.168.178.26:7843`), `fp` is present only when the
+hub terminates TLS itself, `name` is for display. A link carries everything needed to pair **securely**: a client that
+pairs from a link must pin `fp` from the start and never ask the user to compare fingerprints. Example:
+
+```
+songless://pair?hub=https%3A%2F%2F192.168.178.20%3A7843&code=18571930&fp=qLVISprDYXE5Mw88XjZ6lzved%2BZB1OD%2BypErEhDIQkw%3D&name=Songless%20Hub
+```
+
+Typed by hand instead (address + code), a client facing a self-signed hub first reads the certificate's pin (connect,
+accept any certificate, compute the pin, send nothing), shows `Fingerprints.Short` of it ("A8B5 484A 9AC3 6171") and asks
+the user to check it against the hub's console or the device that made the code, and only then sends the code with that
+pin enforced. mDNS results (section 12) may carry the pin as a hint; they are not authenticated.
+
+### `POST /v1/pair`
+
+Request (`Content-Type: application/json`, at most 64 KB):
+
+```json
+{"code":"18571930","device":{"name":"Riley's iPhone","kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0"}}
+```
+
+| Field | Rules |
+| --- | --- |
+| `code` | The 8 digits; spaces and dashes ignored |
+| `device.name` | 1–64 characters after trimming, no control characters |
+| `device.kind` | `iphone`, `ipad`, `mac`, `pc`, `android` or `other` (a short word; unknown words are kept as given) |
+| `device.model`, `device.appVersion` | Optional, ≤ 64 characters |
+
+Answers:
+
+| Status | Body |
+| --- | --- |
+| `200` | `{"deviceId":"6b0c…","token":"slh1_…","hub":{"id":"f925…","name":"Songless Hub (hdm)","version":"0.1.0"}}` |
+| `400` | `{"error":{"code":"badRequest","message":"name must be 1–64 characters"}}` |
+| `403` | `{"error":{"code":"invalidCode","message":"the code is wrong or has expired"}}` |
+| `409` | `{"error":{"code":"tooManyDevices",…}}` (64 devices per hub) |
+| `429` | `{"error":{"code":"rateLimited","message":"too many attempts","retryAfterMs":42000}}` and a `Retry-After` header in seconds |
+
+The token is `slh1_` followed by 43 base64url characters (256 random bits). Store it like a password (iOS: Keychain,
+`kSecAttrAccessibleAfterFirstUnlock`; Windows: Credential Locker or DPAPI), together with the hub URL, the device id and
+the pin.
+
+Limits on guessing (all in the hub's memory):
+- One source address may fail 5 times a minute; then it gets `429` without its code being looked at.
+- Every wrong attempt counts against every valid code; a code that collected 10 wrong attempts is withdrawn. So one code
+  is guessed with probability at most 10 in 10^8.
+- More than 30 wrong attempts within 10 minutes from anywhere lock pairing for 10 minutes.
+
+Behind a reverse proxy the source address is taken from `X-Forwarded-For`, trusted only from loopback and from proxies
+given with `--trusted-proxy`.
+
+## 5. The WebSocket session
+
+### Envelope
+
+Every message in both directions is one text frame holding one JSON object:
+
+```json
+{"type":"command.send","id":"r12","data":{ … }}
+{"type":"ok","re":"r12","data":{ … }}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `type` | The message type (sections 6 and 7) |
+| `id` | Set by the sender of a **request** that wants a reply. Any string up to 64 characters, unique among the sender's open requests. |
+| `re` | Set on a reply: the `id` it answers |
+| `data` | The payload object; left out when empty |
+
+Rules:
+- A client message **with** an `id` gets exactly one reply: `ok` (with `data` depending on the request) or `error`.
+  A message **without** `id` gets no `ok`, but it can still get an `error` without `re`.
+- Replies may come out of order: `command.send` and `transfer` reply only when the other device has answered.
+- The hub sends `error` without `re` for problems it can't tie to a request.
+- Binary frames are a protocol error. Text frames may be fragmented; a whole message is at most 1 MiB.
+
+### Opening
+
+1. Connect to `/v1/ws`.
+2. Send `hello` within **10 seconds**, before anything else.
+3. The hub answers `welcome` (with `re` = the hello's `id`) carrying a full **snapshot**, or an `error` and a close.
+4. After every `welcome`, the client **replaces** everything it knew about the hub with the snapshot and then publishes
+   its own state again (`state.publish`, or `state.clear` if nothing is loaded). The hub keeps playback in memory only, so
+   after a hub restart this is how it learns it again.
+
+```json
+→ {"type":"hello","id":"hello","data":{"token":"slh1_…","protocol":1,"device":{"kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0"}}}
+← {"type":"welcome","re":"hello","data":{"protocol":1,"deviceId":"6b0c…","hub":{"id":"f925…","name":"Songless Hub (hdm)","version":"0.1.0"},
+     "serverTime":1765396800000,"heartbeatSeconds":15,"presenceTimeoutSeconds":45,
+     "snapshot":{"devices":[{"id":"6b0c…","name":"Riley's iPhone","kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0","online":true,"lastSeenAt":1765396800000,"pairedAt":1765300000000},
+                            {"id":"9e41…","name":"Desktop","kind":"pc","online":true,"lastSeenAt":1765396790000,"pairedAt":1765300100000}],
+                 "states":[{"deviceId":"9e41…","state":{"track":{…},"positionMs":133000,"positionAt":1765396795000,"isPlaying":true,"volume":0.5,"updatedAt":1765396795000}}],
+                 "activeDeviceId":"9e41…"}}}
+```
+
+`hello.device` is optional; when present, its `kind`, `model` and `appVersion` update the stored device (the name changes
+only with `device.rename`). If the same device is already connected, the older connection is closed with `4409`.
+
+### Clock
+
+`welcome.serverTime` and each `ping` reply carry hub time. Keep an offset `hubNow = localNow + offset`; refresh it from
+pings, preferring the fastest round trips (`offset = serverTime + rtt/2 − localReceiveTime`). All anchors are on hub time.
+
+## 6. Data shapes
+
+### `Track`
+
+| Field | Type | |
+| --- | --- | --- |
+| `id` | string, 1–256 | The provider's own id (YouTube `videoId`, Spotify track id, SoundCloud id) |
+| `provider` | string | `youtubeMusic`, `spotify`, `soundcloud` (more may come) |
+| `title` | string, ≤ 500 | |
+| `artists` | `[{ "name": string, "id"?: string }]`, ≤ 20 | Same shape as OpenMusicCore's `ArtistRef` |
+| `album` | `{ "title": string, "id"?: string }`? | Same shape as `AlbumRef` |
+| `artworkUrl` | string? | Absolute `https`/`http` URL, ≤ 2048. Pick a rendition of about 600 px. |
+| `durationMs` | int? | |
+| `extra` | `{ string: string }`?, ≤ 16 entries | What the provider needs to play it (Spotify `uri`, YouTube `setVideoId`, …) |
+
+From the Swift `Track`: `id` = `providerID`, `durationMs` = `duration × 1000`, `artworkUrl` = `artwork?.url(minPixels: 600)`.
+
+### `PlaybackState`
+
+| Field | Type | |
+| --- | --- | --- |
+| `track` | `Track`? | Missing: nothing loaded (prefer `state.clear`) |
+| `positionMs` | int ≥ 0 | Position at `positionAt` |
+| `positionAt` | int? | Hub time at which `positionMs` was true. The client may set it (`hubNow` at the moment it read the position); the hub clamps it into `[now − 10 s, now]` and fills in `now` when missing. |
+| `isPlaying` | bool | |
+| `volume` | number 0…1? | |
+| `shuffle` | bool? | |
+| `repeat` | `off` \| `all` \| `one`? | |
+| `queue` | `QueueSnapshot`? | Optional; needed for a transfer to carry the queue |
+| `updatedAt` | int | Set by the hub |
+
+**Live position** while playing: `min(durationMs, positionMs + max(0, hubNow − positionAt))`; while paused, `positionMs`.
+Publish on changes (track, play/pause, seek, volume, queue), not as a stream of ticks; a playing device need not publish
+while nothing changes.
+
+### `QueueSnapshot`
+
+`{ "tracks": [Track], "index": int, "total"?: int }`: a window of the queue with `tracks[index]` the current track
+(`index` 0 when `tracks` is empty), at most 500 tracks; `total` is the length of the whole queue on the device when the
+window is cut. Suggested window: 20 before and 100 after the current track.
+
+### `DeviceView`
+
+`{ "id", "name", "kind", "model"?, "appVersion"?, "online": bool, "lastSeenAt": int, "pairedAt": int }`
+
+### `HubCommand`
+
+`{ "kind": string, … }` with fields per kind (section 8).
+
+## 7. Messages
+
+### Client to hub
+
+| Type | `data` | Reply `ok` data | Errors |
+| --- | --- | --- | --- |
+| `hello` | `{ token, protocol: 1, device?: { kind?, model?, appVersion? } }` | `welcome` instead of `ok` | `unauthorized` (close 4401), `unsupportedProtocol` (close 4426) |
+| `ping` | none | `{ serverTime }` | |
+| `state.publish` | `{ state: PlaybackState }` | none | `badRequest` |
+| `state.clear` | none | none | |
+| `command.send` | `{ target: deviceId, command: HubCommand, commandId?: string(1–64) }` | `{ commandId }` once the target ran it | `notFound`, `targetIsSelf`, `targetOffline`, `badRequest`, `commandFailed` (+ `reason`), `timeout` |
+| `command.result` | `{ commandId, ok: bool, reason?, message? }` | none | |
+| `transfer` | `{ from: deviceId, to: deviceId, positionMs?: int, play?: bool }` | `{ transferId, from, to, positionMs, sourcePaused }` | `notFound`, `targetIsSelf`, `targetOffline`, `nothingPlaying`, `commandFailed`, `timeout` |
+| `device.rename` | `{ deviceId, name }` | none | `notFound`, `badRequest` |
+| `device.remove` | `{ deviceId }` | none | `notFound` |
+| `pairing.create` | none | `{ code, expiresAt, uri?, fingerprint?, hubUrl? }` | |
+
+Send `command.send` and `transfer` **with** an `id`: their outcome arrives only as the reply, so without one a failure
+goes unreported. `commandId` in `command.send` is the client's idempotency key: send the same one again (after a reconnect) within 60
+seconds and the hub doesn't run the command twice; it answers with the first command's outcome. Every paired device may
+rename or remove any device, and make pairing codes: all devices are equal.
+
+### Hub to client
+
+| Type | `data` | When |
+| --- | --- | --- |
+| `welcome` | see 5 | After `hello` |
+| `ok` / `error` | reply data / `{ code, message?, reason?, retryAfterMs? }` | Replies |
+| `device.updated` | `{ device: DeviceView }` | A device paired, connected, went offline, was renamed, or updated its model |
+| `device.removed` | `{ deviceId }` | A device was removed (its token is gone) |
+| `state.changed` | `{ deviceId, state: PlaybackState \| null }` | Another device published or cleared its state, or went offline while playing (then `isPlaying` is `false`). Not sent back to the publisher. |
+| `active.changed` | `{ deviceId: string \| null }` | The active device changed (section 9). Sent to everyone. |
+| `command` | `{ commandId, from, command: HubCommand, expiresAt }` | Another device wants this one to do something |
+| `revoked` | `{ reason }` | This device was removed; the connection closes with 4403 right after |
+
+Examples:
+
+```json
+← {"type":"state.changed","data":{"deviceId":"9e41…","state":{"track":{"id":"4uLU6hMCjMI75M1A2tKUQC","provider":"spotify","title":"Get Lucky","artists":[{"name":"Daft Punk"}],"durationMs":369000},"positionMs":133000,"positionAt":1765396795000,"isPlaying":true,"volume":0.5,"updatedAt":1765396795000}}}
+→ {"type":"command.send","id":"r7","data":{"target":"9e41…","commandId":"6F1C…","command":{"kind":"seek","positionMs":60000}}}
+   (the target receives) ← {"type":"command","data":{"commandId":"c_1a2b…","from":"6b0c…","command":{"kind":"seek","positionMs":60000},"expiresAt":1765396820000}}
+   (the target answers)  → {"type":"command.result","data":{"commandId":"c_1a2b…","ok":true}}
+← {"type":"ok","re":"r7","data":{"commandId":"c_1a2b…"}}
+← {"type":"error","re":"r8","data":{"code":"commandFailed","reason":"providerUnavailable","message":"Spotify isn't signed in on Desktop"}}
+```
+
+## 8. Commands
+
+| `kind` | Fields | The target should |
+| --- | --- | --- |
+| `play` | | Resume |
+| `pause` | (`transferId` when part of a transfer) | Pause |
+| `next` / `previous` | | Skip |
+| `seek` | `positionMs` (required) | Seek |
+| `setVolume` | `volume` 0…1 (required) | Set its own volume |
+| `playTrack` | `track` (required), `queue`?, `index`? (required with `queue`, inside it), `positionMs`?, `positionAt`?, `play`? (default true), `transferId`? | Load the queue (or just the track) at `index`, cue at the position, play unless `play` is `false` |
+
+Starting position of a `playTrack`: `positionMs + max(0, hubNow − positionAt)` when `positionAt` is present and `play` is
+not `false`, else `positionMs` (else 0), clamped to the duration. Compute it **when the stream is ready**, so loading time
+doesn't cost position (`HubClient.StartPositionMs`).
+
+The target runs each command and answers **once** with `command.result`:
+- `ok: true` once it did it (for `playTrack`: once it plays, or is cued when `play` is `false`).
+- `ok: false` with a `reason`: `unsupported`, `nothingToPlay`, `providerUnavailable` (not signed in to that service),
+  `playbackFailed`, `failed`; optionally a short `message` for people (≤ 500 characters).
+
+The hub waits **20 seconds** (`expiresAt`); a result after that is ignored and the sender gets `timeout`. A target that
+goes offline fails its pending commands with `targetOffline`. Commands are never queued for offline devices.
+
+## 9. Transfer and the active device
+
+`transfer { from, to }` moves playback, like Spotify Connect's "play on this device". Any device may ask: the source
+("send to"), the target ("play here") or a third one ("move from the PC to the laptop").
+
+1. The hub checks: both exist, they differ, `to` is online, `from` has a state with a track (`from` may be offline: then
+   the transfer continues from where it was last seen).
+2. It sends `to` a `playTrack` with `from`'s track and queue window, `positionMs` = `from`'s live position (or the
+   request's `positionMs`), `positionAt` = now, `play` = the request's `play` (default true), and a `transferId`.
+3. If `to` fails or times out, the request fails with `to`'s error and **`from` keeps playing**.
+4. Otherwise `to` becomes the active device, and if `from` is online and playing the hub sends it `pause` (same
+   `transferId`) and waits for that too.
+5. Reply: `{ transferId, from, to, positionMs, sourcePaused }`. `sourcePaused` is false only when `from` was playing and
+   its pause failed.
+
+The **active device** (`activeDeviceId`) is where playback "is": the device that most recently started playing (published
+a state with a track and `isPlaying: true`) or received a transfer. It stays active while paused. It becomes `null` when
+it clears its state, goes offline or is removed. The hub doesn't pause other devices when one starts playing; a client
+that wants exclusive playback sends `pause` itself.
+
+## 10. Presence and heartbeats
+
+- The client sends `ping` (with an `id`) every `heartbeatSeconds` (15). Any message counts as a sign of life.
+- A device is **online** while it has an authenticated connection that sent something in the last
+  `presenceTimeoutSeconds` (45). After that the hub closes the connection with `4408`.
+- When a device goes offline (close or timeout) the others get `device.updated` with `online: false` and `lastSeenAt`.
+  If it was playing, its state is frozen: `isPlaying: false` at the position it had reached when it was last heard from,
+  and the others get `state.changed`. If it was the active device, `active.changed` to `null` follows.
+- If a ping isn't answered within two intervals, the client drops the connection and reconnects.
+- The hub also sends WebSocket pings every 20 seconds; clients only need to answer them (every WebSocket stack does).
+
+## 11. Close codes and reconnecting
+
+| Code | Meaning | Client |
+| --- | --- | --- |
+| 1000/1001/1006 | Normal, hub stopping, connection lost | Reconnect with backoff |
+| 1009 | A message over 1 MiB | Reconnect with backoff; send smaller queue windows |
+| 4000 | Protocol error (bad JSON, no hello first, binary frame) | Reconnect with backoff; fix the bug |
+| 4001 | No hello within 10 s | Reconnect with backoff |
+| 4401 | Unknown token | **Stop.** Forget the credentials; the user pairs again. |
+| 4403 | This device was removed (after a `revoked` message) | **Stop.** Same. |
+| 4408 | Presence timeout | Reconnect at once |
+| 4409 | Replaced by a newer connection of this device | **Stop** this connection (another one is live) |
+| 4426 | Unsupported protocol version | **Stop.** Tell the user to update the app or the hub. |
+| 4429 | Too many messages (more than 50/s sustained, 200 burst) or not reading fast enough | Reconnect with backoff |
+
+Backoff: start at 0.5 s, double each failed attempt up to 30 s, multiply by a random 0.5–1.0; reset after a connection
+that stayed up 30 s. On iOS, also reconnect at once when the app comes to the foreground or the network path changes,
+and let the socket go when the app is suspended without playing; the hub marks the phone offline (and freezes its state)
+until it is back.
+
+After a reconnect: replace the local picture with the snapshot, publish the current state again, and retry an unanswered
+`command.send` with the **same** `commandId` if it is still wanted. There is no replay of missed events: the snapshot is
+the truth.
+
+## 12. Errors
+
+| Code | Where | Meaning |
+| --- | --- | --- |
+| `badRequest` | any | Malformed message or a field outside its limits (`message` says which) |
+| `unsupportedProtocol` | hello | |
+| `notAuthenticated` | before hello | |
+| `unauthorized` | hello, admin | Unknown token / not allowed |
+| `unknownType` | any | The hub doesn't know this message type (the connection stays open) |
+| `notFound` | commands, transfer, devices | No such device |
+| `targetOffline` | commands, transfer | |
+| `targetIsSelf` | commands, transfer | |
+| `nothingPlaying` | transfer | The source has no track |
+| `commandFailed` | commands, transfer | The target said no; `reason` is its reason |
+| `timeout` | commands, transfer | The target didn't answer in 20 s |
+| `rateLimited` | pairing, flood | `retryAfterMs` says when to try again |
+| `invalidCode` | pairing | Wrong, used or expired code |
+| `tooManyDevices` | pairing | |
+| `internal` | any | A bug in the hub |
+
+## 13. Limits
+
+| What | Limit |
+| --- | --- |
+| Message | 1 MiB |
+| Device name | 1–64 characters |
+| Track: id 256, title/artist/album 500, artists 20, URL 2048, extra 16 entries (key 64, value 1024) | |
+| Queue window | 500 tracks |
+| Messages per connection | 50/s sustained, bursts of 200 |
+| Devices per hub | 64 |
+| Valid pairing codes at once | 5 |
+
+## 14. Discovery (mDNS / DNS-SD)
+
+On the LAN the hub advertises `<hub name>._songless._tcp.local` (RFC 6762/6763) unless started with `--no-mdns`:
+
+- `PTR _songless._tcp.local → <hub name>._songless._tcp.local`
+- `SRV <instance> → songless-<first 8 hex of hub id>.local:<port>`
+- `A songless-….local → <LAN IPv4 addresses>`
+- `TXT`: `v=1`, `id=<hub id>`, `tls=0|1`, `path=/v1/ws`, and `fp=<pin>` with self-signed TLS
+
+The URL is `http(s)://<address>:<port>` with `https` when `tls=1`. iOS: `NWBrowser(for: .bonjour(type: "_songless._tcp", domain: nil), …)`
+and resolve the endpoint (needs `NSBonjourServices`). The TXT `fp` is only a hint: mDNS is not authenticated, so either
+pair from a pairing link or have the user compare the short fingerprint. Over Tailscale there is no mDNS; enter the
+`ts.net` URL.
+
+## 15. Security model (summary)
+
+- No accounts, no third parties, no telemetry. The hub keeps `hub.secret` (32 random bytes), `hub.json` (hub id, name,
+  devices with **hashed** tokens) and, for self-signed TLS, `tls.pfx` in its data directory, owner-readable only on Unix.
+- A device token is 256 random bits, sent only in `hello` over the WebSocket (never in a URL), stored on the hub as
+  `HMAC-SHA256(hub secret, token)`. Removing a device deletes its hash, revokes it at once and closes its connection.
+- Pairing codes are short-lived, single-use and rate-limited (section 4). Pair from a link/QR to get the pin without
+  trust-on-first-use.
+- All paired devices are equal: each can control, rename and remove the others and invite new ones.
+- The hub sees what every device plays (titles, positions). Unlike the old Convex sync, nothing is end-to-end encrypted
+  between devices: the hub is yours, on your machine.
+- Admin endpoints answer only loopback callers that present the admin key (derived from `hub.secret`), so only someone
+  with access to the data directory on the hub's machine can use the CLI.

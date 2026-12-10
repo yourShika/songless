@@ -1,0 +1,54 @@
+namespace Songless.Hub.Engine;
+
+/// <summary>The transport under a session: a WebSocket in the host, a fake in tests.</summary>
+internal interface IHubPeer
+{
+    /// <summary>Queues a text message. False when the peer's send queue is full or closed.</summary>
+    bool TrySend(string json);
+
+    /// <summary>Sends what is queued, then closes with <paramref name="code"/>. Safe to call more than once.</summary>
+    void Close(int code, string reason);
+}
+
+/// <summary>One connection. Guarded by the engine's lock.</summary>
+internal sealed class HubSession(IHubPeer peer, string source, long openedAt)
+{
+    private const double BucketSize = 200;
+    private const double RefillPerMs = 50 / 1000.0;   // 50 messages per second sustained
+
+    private double _tokens = BucketSize;
+    private long _refilledAt = openedAt;
+
+    public IHubPeer Peer { get; } = peer;
+    /// <summary>Remote address (for logs and rate limits).</summary>
+    public string Source { get; } = source;
+    public long OpenedAt { get; } = openedAt;
+    public long LastMessageAt { get; set; } = openedAt;
+    /// <summary>Set once hello succeeded.</summary>
+    public string? DeviceId { get; set; }
+    /// <summary>The hub asked the peer to close; nothing more is sent.</summary>
+    public bool Closing { get; set; }
+
+    public bool TryConsume(long now)
+    {
+        _tokens = Math.Min(BucketSize, _tokens + (now - _refilledAt) * RefillPerMs);
+        _refilledAt = now;
+        if (_tokens < 1) return false;
+        _tokens -= 1;
+        return true;
+    }
+}
+
+internal readonly record struct CommandOutcome(bool Ok, string? ErrorCode = null, string? Reason = null, string? Message = null)
+{
+    public static readonly CommandOutcome Success = new(true);
+}
+
+internal sealed class PendingCommand(string commandId, string from, string target, long expiresAt)
+{
+    public string CommandId { get; } = commandId;
+    public string From { get; } = from;
+    public string Target { get; } = target;
+    public long ExpiresAt { get; } = expiresAt;
+    public TaskCompletionSource<CommandOutcome> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+}

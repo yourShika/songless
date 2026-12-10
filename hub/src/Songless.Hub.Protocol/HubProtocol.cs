@@ -1,0 +1,165 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Songless.Hub.Protocol;
+
+/// <summary>Constants of protocol version 1. hub/PROTOCOL.md is the normative description.</summary>
+public static class HubProtocol
+{
+    /// <summary>The protocol version this library speaks.</summary>
+    public const int Version = 1;
+
+    public const int DefaultPort = 7843;
+
+    /// <summary>DNS-SD service type the hub advertises over mDNS.</summary>
+    public const string ServiceType = "_songless._tcp";
+
+    public const string WebSocketPath = "/v1/ws";
+    public const string InfoPath = "/v1/info";
+    public const string PairPath = "/v1/pair";
+    public const string AdminPairingCodePath = "/v1/admin/pairing-code";
+    public const string AdminDevicesPath = "/v1/admin/devices";
+
+    /// <summary>Largest text message either side accepts (1 MiB).</summary>
+    public const int MaxMessageBytes = 1024 * 1024;
+
+    /// <summary>Prefix of every device token, so secret scanners can recognise leaked ones.</summary>
+    public const string TokenPrefix = "slh1_";
+
+    /// <summary>The JSON settings of the wire format: camelCase names, nulls left out, unknown fields ignored.</summary>
+    public static readonly JsonSerializerOptions Json = CreateJsonOptions();
+
+    private static JsonSerializerOptions CreateJsonOptions()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            WriteIndented = false,
+            NumberHandling = JsonNumberHandling.Strict,
+            // Plain UTF-8 and '+' instead of \u escapes: this JSON never ends up inside HTML.
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            // Source-generated metadata only: works in trimmed and Native AOT apps (the Windows app may be one).
+            TypeInfoResolver = HubJsonContext.Default,
+        };
+        options.MakeReadOnly(populateMissingResolver: true);
+        return options;
+    }
+}
+
+/// <summary>Message types (the envelope's <c>type</c>).</summary>
+public static class MessageTypes
+{
+    // Client to hub
+    public const string Hello = "hello";
+    public const string Ping = "ping";
+    public const string StatePublish = "state.publish";
+    public const string StateClear = "state.clear";
+    public const string CommandSend = "command.send";
+    public const string CommandResult = "command.result";
+    public const string Transfer = "transfer";
+    public const string DeviceRename = "device.rename";
+    public const string DeviceRemove = "device.remove";
+    public const string PairingCreate = "pairing.create";
+
+    // Hub to client
+    public const string Welcome = "welcome";
+    public const string Ok = "ok";
+    public const string Error = "error";
+    public const string DeviceUpdated = "device.updated";
+    public const string DeviceRemoved = "device.removed";
+    public const string StateChanged = "state.changed";
+    public const string ActiveChanged = "active.changed";
+    public const string Command = "command";
+    public const string Revoked = "revoked";
+}
+
+/// <summary>Error codes carried in <c>error</c> messages and HTTP error bodies.</summary>
+public static class ErrorCodes
+{
+    public const string BadRequest = "badRequest";
+    public const string UnsupportedProtocol = "unsupportedProtocol";
+    public const string NotAuthenticated = "notAuthenticated";
+    public const string Unauthorized = "unauthorized";
+    public const string UnknownType = "unknownType";
+    public const string NotFound = "notFound";
+    public const string TargetOffline = "targetOffline";
+    public const string TargetIsSelf = "targetIsSelf";
+    public const string NothingPlaying = "nothingPlaying";
+    public const string CommandFailed = "commandFailed";
+    public const string Timeout = "timeout";
+    public const string RateLimited = "rateLimited";
+    public const string InvalidCode = "invalidCode";
+    public const string TooManyDevices = "tooManyDevices";
+    public const string Internal = "internal";
+}
+
+/// <summary>WebSocket close codes the hub uses (4000–4999 are application codes).</summary>
+public static class CloseCodes
+{
+    /// <summary>The hub is shutting down. Reconnect with backoff.</summary>
+    public const int GoingAway = 1001;
+    /// <summary>The client broke the protocol (bad JSON, first message not hello). Reconnect with backoff.</summary>
+    public const int ProtocolError = 4000;
+    /// <summary>No hello within 10 s. Reconnect with backoff.</summary>
+    public const int HelloTimeout = 4001;
+    /// <summary>Unknown token. Do not reconnect: the device has to pair again.</summary>
+    public const int Unauthorized = 4401;
+    /// <summary>The device was removed. Do not reconnect: the device has to pair again.</summary>
+    public const int Revoked = 4403;
+    /// <summary>No message for the presence timeout. Reconnect at once.</summary>
+    public const int PresenceTimeout = 4408;
+    /// <summary>A newer connection of the same device replaced this one. Do not reconnect from this connection.</summary>
+    public const int Replaced = 4409;
+    /// <summary>The hub doesn't speak the requested protocol version. Do not reconnect; update the app or the hub.</summary>
+    public const int UnsupportedProtocol = 4426;
+    /// <summary>Too many messages, or the client didn't read fast enough. Reconnect with backoff.</summary>
+    public const int RateLimited = 4429;
+
+    /// <summary>True when a client should not reconnect after this close code without user action.</summary>
+    public static bool IsTerminal(int code) => code is Unauthorized or Revoked or Replaced or UnsupportedProtocol;
+}
+
+/// <summary>Values of <see cref="Track.Provider"/>. Clients must accept values they don't know.</summary>
+public static class Providers
+{
+    public const string YouTubeMusic = "youtubeMusic";
+    public const string Spotify = "spotify";
+    public const string SoundCloud = "soundcloud";
+}
+
+/// <summary>Values of <see cref="DeviceView.Kind"/>. Clients must accept values they don't know.</summary>
+public static class DeviceKinds
+{
+    public const string IPhone = "iphone";
+    public const string IPad = "ipad";
+    public const string Mac = "mac";
+    public const string Pc = "pc";
+    public const string Android = "android";
+    public const string Other = "other";
+
+    public static readonly IReadOnlySet<string> Known = new HashSet<string>(StringComparer.Ordinal) { IPhone, IPad, Mac, Pc, Android, Other };
+}
+
+/// <summary>Values of <see cref="HubCommand.Kind"/>.</summary>
+public static class CommandKinds
+{
+    public const string Play = "play";
+    public const string Pause = "pause";
+    public const string Next = "next";
+    public const string Previous = "previous";
+    public const string Seek = "seek";
+    public const string SetVolume = "setVolume";
+    public const string PlayTrack = "playTrack";
+
+    public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal) { Play, Pause, Next, Previous, Seek, SetVolume, PlayTrack };
+}
+
+/// <summary>Values of <see cref="CommandResultData.Reason"/> a target reports when it can't run a command.</summary>
+public static class CommandFailureReasons
+{
+    public const string Unsupported = "unsupported";
+    public const string NothingToPlay = "nothingToPlay";
+    public const string ProviderUnavailable = "providerUnavailable";
+    public const string PlaybackFailed = "playbackFailed";
+    public const string Failed = "failed";
+}

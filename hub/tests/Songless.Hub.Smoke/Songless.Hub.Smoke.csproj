@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- End-to-end smoke test against the real server binary: starts Songless.Hub.Server, pairs two fake devices
+       through the CLI and the client library, exchanges state, commands and a transfer. Exit code 0 = pass. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Songless.Hub.Client\Songless.Hub.Client.csproj" />
+  </ItemGroup>
+</Project>

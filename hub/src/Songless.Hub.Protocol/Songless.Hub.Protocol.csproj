@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Wire types of the Songless Hub protocol (hub/PROTOCOL.md) and the small DNS codec used for mDNS discovery.
+       No dependencies beyond the base class library, shared by the hub and the client. -->
+  <PropertyGroup>
+    <RootNamespace>Songless.Hub.Protocol</RootNamespace>
+  </PropertyGroup>
+</Project>

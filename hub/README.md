@@ -1,0 +1,195 @@
+# Songless Hub
+
+A small, self-hosted relay that lets your Songless devices (the iPhone app, the Windows app) see each other and control
+playback across devices, like Spotify Connect's "play on this device":
+
+- a list of your devices, online or offline and when they were last seen;
+- what each one is playing (track, position, volume, queue), live on the others;
+- remote control of any device: play, pause, next, previous, seek, volume, play a track or queue;
+- **transfer**: move what one device plays to another, at the same position; the first one pauses;
+- which device is the active one.
+
+No accounts, no cloud, no telemetry, no third-party services. It replaces the hosted Convex + Clerk sync of OpenMusic
+for presence and remote control. Devices pair with a one-time code; everything else is in [PROTOCOL.md](PROTOCOL.md).
+
+Written in C# on .NET 10. Runs on Linux, Windows and macOS, in Docker or directly, or inside the Windows app.
+
+| Project | What |
+| --- | --- |
+| `src/Songless.Hub.Protocol` | Wire types, constants, pairing links, a small DNS codec (no dependencies) |
+| `src/Songless.Hub` | The hub: pairing, registry, state fan-out, commands, transfer, persistence, Kestrel host, mDNS responder |
+| `src/Songless.Hub.Server` | The console host and its admin commands |
+| `src/Songless.Hub.Client` | Client library for .NET apps (the Windows app): pairing, pinning, reconnects, discovery |
+| `tests/Songless.Hub.Tests` | xunit tests |
+| `tests/Songless.Hub.Smoke` | End-to-end smoke test against the real server binary |
+
+No NuGet packages beyond the .NET 10 SDK and the ASP.NET Core shared framework (tests use xunit).
+
+## Quick start (run directly)
+
+```bash
+cd hub
+dotnet run --project src/Songless.Hub.Server -- run --data ./data --tls self-signed
+```
+
+The log shows a pairing code (8 digits, valid 5 minutes, one use), the hub's address, the certificate fingerprint and a
+`songless://pair?…` link while no device is paired. Later, make a code with:
+
+```bash
+dotnet run --project src/Songless.Hub.Server -- pair --data ./data
+```
+
+Other admin commands: `devices` (list), `remove <id>` (revoke a device), `info` (hub id, certificate pin). They talk to
+the running hub over loopback with a key derived from `data/hub.secret`, so they work only on the hub's machine, for a
+user who can read its data directory (and only while the hub listens on loopback: `--bind` `*`, `localhost` or `127.0.0.1`).
+
+### Options
+
+Each option can also come from an environment variable.
+
+| Option | Environment | Default | |
+| --- | --- | --- | --- |
+| `--data DIR` | `SONGLESS_HUB_DATA` | `./data` | `hub.json`, `hub.secret`, `tls.pfx` |
+| `--port N` | `SONGLESS_HUB_PORT` | `7843` | |
+| `--bind ADDR` | `SONGLESS_HUB_BIND` | `*` | `127.0.0.1` behind a reverse proxy |
+| `--tls MODE` | `SONGLESS_HUB_TLS` | `none` | `none`, `self-signed`, or a path to a `.pfx` |
+| `--tls-password PW` | `SONGLESS_HUB_TLS_PASSWORD` | | for a `.pfx` |
+| `--name NAME` | `SONGLESS_HUB_NAME` | `Songless Hub (<machine>)` | shown on devices and in mDNS |
+| `--public-url URL` | `SONGLESS_HUB_PUBLIC_URL` | first LAN address | what pairing links point to |
+| `--trusted-proxy IP` | `SONGLESS_HUB_TRUSTED_PROXIES` | loopback | whose `X-Forwarded-For` counts for rate limits |
+| `--no-mdns` | `SONGLESS_HUB_MDNS=0` | on | LAN discovery as `_songless._tcp` |
+| `--log-level L` | `SONGLESS_HUB_LOG_LEVEL` | `Information` | |
+
+## Which TLS setup?
+
+The device token is what lets a device control your others, so it should not travel in clear text.
+
+1. **Tailscale Serve (recommended if you use Tailscale).** The hub listens on loopback with plain HTTP; Tailscale gives
+   it a real certificate on `https://<machine>.<tailnet>.ts.net`, which the iPhone trusts like any website, from home and
+   away. No pinning, no App Transport Security exceptions.
+   ```bash
+   Songless.Hub.Server run --bind 127.0.0.1 --tls none --public-url https://hdm.<tailnet>.ts.net
+   tailscale serve --bg --https=443 http://127.0.0.1:7843
+   ```
+   (`tailscale serve` as a normal user needs `sudo tailscale set --operator=$USER` once.) Tailscale Serve passes
+   WebSockets through. There is no mDNS over Tailscale; enter the URL or use the pairing link.
+2. **A reverse proxy you already run** (Caddy, nginx, Traefik) with a real certificate: same as above; proxy `/` with
+   WebSocket upgrade to `127.0.0.1:7843`. If the proxy runs elsewhere, pass its address with `--trusted-proxy`.
+   Caddy: `hub.example.org { reverse_proxy 127.0.0.1:7843 }`.
+3. **Self-signed (`--tls self-signed`, good on the LAN).** The hub makes an ECDSA P-256 certificate on first run and
+   devices pin its public key when they pair. Pair from the pairing link (QR code) and the pin comes with it; typing the
+   address and code by hand, the app shows the fingerprint (`A8B5 484A 9AC3 6171`) to compare with the hub's log. The
+   key never changes (renewals reuse it), so the pin stays valid.
+4. **Plain HTTP (`--tls none`) on the LAN.** Works (the iPhone app needs `NSAllowsLocalNetworking`), but anyone on the
+   network can read the tokens. Only on a network you trust.
+
+Details for app developers, including the Swift pinning code: [PROTOCOL.md, section 3](PROTOCOL.md#3-tls-and-what-an-iphone-can-trust).
+
+## On a Linux server without root (systemd user service)
+
+The server needs no root and no system packages: publish a self-contained build (it carries the .NET runtime) on any
+machine with the .NET 10 SDK, copy it over, and run it as a user service.
+
+```bash
+# On the build machine (Windows or Linux), from hub/:
+dotnet publish src/Songless.Hub.Server -c Release -r linux-x64 --self-contained -o publish/linux-x64
+scp -r publish/linux-x64 server:songless-hub        # or: tar it, copy, untar
+
+# On the server:
+chmod +x ~/songless-hub/Songless.Hub.Server
+mkdir -p ~/.config/systemd/user
+cp songless-hub.service ~/.config/systemd/user/     # hub/deploy/songless-hub.service
+systemctl --user daemon-reload
+systemctl --user enable --now songless-hub
+journalctl --user -u songless-hub -f                # the pairing code is in here
+~/songless-hub/Songless.Hub.Server pair --data ~/.local/share/songless-hub
+```
+
+- A user service stops when you log out unless lingering is on: `loginctl enable-linger $USER` (on some systems this
+  needs an administrator once).
+- Port 7843 is above 1024, so no privileges are needed; a firewall (`ufw`) may still have to allow it for the LAN.
+- Edit `ExecStart` in the unit for other options (for example `--tls none --bind 127.0.0.1` behind Tailscale Serve).
+- Framework-dependent instead: install the ASP.NET Core 10 runtime into your home directory with Microsoft's
+  `dotnet-install.sh --channel 10.0 --runtime aspnetcore --install-dir ~/.dotnet`, publish without `-r`/`--self-contained`,
+  and run `~/.dotnet/dotnet ~/songless-hub/Songless.Hub.Server.dll run …`.
+- Back up `~/.local/share/songless-hub`. Losing `hub.secret` invalidates every device token (pair again); losing `tls.pfx`
+  changes the pin.
+
+## Docker
+
+```bash
+cd hub
+docker compose up -d
+docker compose logs hub                                   # pairing code
+docker compose exec hub dotnet Songless.Hub.Server.dll pair
+```
+
+The image (`Dockerfile`) is multi-stage, runs as the non-root `app` user and keeps its data in the `/data` volume.
+Edit `compose.yaml`: in the default bridge network the container can't see the LAN, so set `SONGLESS_HUB_PUBLIC_URL` to
+the host's address, and mDNS is off; with `network_mode: host` (Linux) the hub finds the address itself and mDNS works.
+For Tailscale Serve or a reverse proxy set `SONGLESS_HUB_TLS: none` and publish the port on `127.0.0.1` only.
+
+## Embedding (the Windows app)
+
+```csharp
+await using var hub = await SonglessHub.StartAsync(new HubOptions
+{
+    DataDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Songless", "Hub"),
+    Tls = HubTlsMode.SelfSigned,
+    Name = "Songless Hub (Desktop)",
+}, loggerFactory);
+hub.PairingCodeCreated += code => ShowPairingQr(code.Uri!);   // or hub.CreatePairingCode() on demand
+// hub.Devices, hub.RemoveDevice(id), hub.Port, hub.Fingerprint, hub.StopAsync()
+```
+
+`Songless.Hub` references the ASP.NET Core shared framework (`Microsoft.AspNetCore.App`); a self-contained app publish
+carries it. On first start Windows Defender Firewall asks whether to allow incoming connections; the app should explain
+why. The app's own client then connects to its own hub like any other device (`HubPairing.PairAsync(hub.LocalUrl, hub.CreatePairingCode().Code, …)`).
+
+The client side, for any .NET app:
+
+```csharp
+if (!PairingUri.TryParse(scannedOrPastedLink, out var link)) return;     // songless://pair?…
+var credentials = await HubPairing.PairAsync(link!, new DeviceInfo { Name = "Desktop", Kind = DeviceKinds.Pc });
+// store credentials (the token is a secret), then on every start:
+var client = new HubClient(credentials, new HubClientOptions
+{
+    Device = new DeviceInfo { Kind = DeviceKinds.Pc, AppVersion = "1.0" },
+    CommandHandler = async (command, ct) => await player.RunAsync(command, ct),   // returns CommandResultData
+});
+client.PlaybackChanged += (deviceId, state) => …;   // events fire on background threads
+client.Revoked += _ => ForgetCredentials();
+client.Start();
+await client.PublishStateAsync(current);                  // on every play/pause/seek/track/volume/queue change
+await client.TransferAsync(fromDeviceId, client.DeviceId); // "play here"
+var hubs = await HubDiscovery.BrowseAsync(TimeSpan.FromSeconds(3));   // LAN discovery
+```
+
+## Tests
+
+```bash
+dotnet test tests/Songless.Hub.Tests
+dotnet build && dotnet tests/Songless.Hub.Smoke/bin/Debug/net10.0/Songless.Hub.Smoke.dll \
+    --server src/Songless.Hub.Server/bin/Debug/net10.0/Songless.Hub.Server.dll [--tls] [--skip-mdns]
+```
+
+The unit tests drive the engine with a manual clock (pairing limits, expiry, auth, presence timeout, fan-out, command
+routing, transfer) and the real host over loopback (pairing over HTTP, pinned TLS, reconnect after a hub restart). The
+smoke test starts the real server binary, pairs two fake devices through the `pair` command and the client library, and
+walks through state, commands, transfer, mDNS discovery, `devices` and `remove`.
+
+## What the hub stores
+
+| File | Contents |
+| --- | --- |
+| `hub.secret` | 32 random bytes made on first run. Keys the token hashes, the admin key and the certificate file's password. |
+| `hub.json` | Hub id and name; per device: id, name, kind, model, app version, paired and last-seen times, `HMAC-SHA256(secret, token)` |
+| `tls.pfx` | The self-signed certificate and its key (self-signed mode only) |
+| `runtime.json` | Port and TLS of the running hub, for the admin commands; deleted on shutdown |
+
+Playback states live in memory only; devices publish theirs again when they reconnect. On Unix every file is readable by
+its owner only.
+
+## License
+
+MIT, like the rest of Songless.

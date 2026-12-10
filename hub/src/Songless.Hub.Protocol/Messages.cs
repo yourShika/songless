@@ -1,0 +1,375 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Songless.Hub.Protocol;
+
+/// <summary>
+/// Every WebSocket message: <c>{ "type": "...", "id": "...", "re": "...", "data": { ... } }</c>.
+/// <c>id</c> is set by the sender of a request that wants a reply; <c>re</c> is set on the reply (<c>ok</c> or <c>error</c>).
+/// </summary>
+public sealed record Envelope
+{
+    public string Type { get; init; } = "";
+    public string? Id { get; init; }
+    public string? Re { get; init; }
+    public JsonElement? Data { get; init; }
+
+    public static Envelope Create<T>(string type, T data, string? id = null, string? re = null) => new()
+    {
+        Type = type,
+        Id = id,
+        Re = re,
+        // Serialise by the runtime type, so callers holding the data as `object` work with source-generated metadata too.
+        Data = data is null ? null : JsonSerializer.SerializeToElement(data, data.GetType(), HubProtocol.Json),
+    };
+
+    public static Envelope Create(string type, string? id = null, string? re = null) => new() { Type = type, Id = id, Re = re };
+
+    /// <summary>The data as <typeparamref name="T"/>; null when the message carries none.</summary>
+    public T? DataAs<T>() where T : class =>
+        Data is { ValueKind: JsonValueKind.Object } element ? element.Deserialize<T>(HubProtocol.Json) : null;
+
+    public string ToJson() => JsonSerializer.Serialize(this, HubProtocol.Json);
+
+    public static Envelope Parse(string json) =>
+        JsonSerializer.Deserialize<Envelope>(json, HubProtocol.Json) ?? throw new JsonException("null message");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Shared shapes
+
+public sealed record ArtistRef
+{
+    public string Name { get; init; } = "";
+    public string? Id { get; init; }
+}
+
+public sealed record AlbumRef
+{
+    public string Title { get; init; } = "";
+    public string? Id { get; init; }
+}
+
+/// <summary>A playable track. <c>id</c> is the provider-native id (YouTube videoId, Spotify track id, SoundCloud id).</summary>
+public sealed record Track
+{
+    public string Id { get; init; } = "";
+    public string Provider { get; init; } = "";
+    public string Title { get; init; } = "";
+    public List<ArtistRef> Artists { get; init; } = [];
+    public AlbumRef? Album { get; init; }
+    public string? ArtworkUrl { get; init; }
+    public long? DurationMs { get; init; }
+    /// <summary>Provider-specific values the provider needs to play the track (for example a Spotify <c>uri</c>).</summary>
+    public Dictionary<string, string>? Extra { get; init; }
+}
+
+/// <summary>A window of a device's queue: <c>tracks[index]</c> is the current track.</summary>
+public sealed record QueueSnapshot
+{
+    public List<Track> Tracks { get; init; } = [];
+    public int Index { get; init; }
+    /// <summary>Length of the whole queue on the device, when the window is cut.</summary>
+    public int? Total { get; init; }
+}
+
+/// <summary>
+/// What a device is playing. Position is an anchor: <c>positionMs</c> was true at hub time <c>positionAt</c>; while
+/// playing, the live position is <c>positionMs + (hubNow - positionAt)</c>, clamped to the track's duration.
+/// </summary>
+public sealed record PlaybackState
+{
+    public Track? Track { get; init; }
+    public long PositionMs { get; init; }
+    /// <summary>Hub time (Unix ms) at which <see cref="PositionMs"/> was true. Set by the hub.</summary>
+    public long? PositionAt { get; init; }
+    public bool IsPlaying { get; init; }
+    /// <summary>0…1.</summary>
+    public double? Volume { get; init; }
+    public bool? Shuffle { get; init; }
+    /// <summary><c>off</c>, <c>all</c> or <c>one</c>.</summary>
+    public string? Repeat { get; init; }
+    public QueueSnapshot? Queue { get; init; }
+    /// <summary>Hub time (Unix ms) of the publish. Set by the hub.</summary>
+    public long? UpdatedAt { get; init; }
+
+    /// <summary>The position at hub time <paramref name="hubNow"/>.</summary>
+    public long LivePositionMs(long hubNow)
+    {
+        var position = PositionMs;
+        if (IsPlaying && PositionAt is { } at) position += Math.Max(0, hubNow - at);
+        if (Track?.DurationMs is { } duration && duration > 0) position = Math.Min(position, duration);
+        return Math.Max(0, position);
+    }
+}
+
+/// <summary>A device as every client sees it.</summary>
+public sealed record DeviceView
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Kind { get; init; } = DeviceKinds.Other;
+    public string? Model { get; init; }
+    public string? AppVersion { get; init; }
+    public bool Online { get; init; }
+    /// <summary>Unix ms.</summary>
+    public long LastSeenAt { get; init; }
+    /// <summary>Unix ms.</summary>
+    public long PairedAt { get; init; }
+}
+
+/// <summary>What a device says about itself when pairing.</summary>
+public sealed record DeviceInfo
+{
+    public string Name { get; init; } = "";
+    public string Kind { get; init; } = DeviceKinds.Other;
+    public string? Model { get; init; }
+    public string? AppVersion { get; init; }
+}
+
+public sealed record HubInfo
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Version { get; init; } = "";
+}
+
+/// <summary>A remote command. Fields beyond <c>kind</c> depend on the kind (see PROTOCOL.md).</summary>
+public sealed record HubCommand
+{
+    public string Kind { get; init; } = "";
+    /// <summary><c>seek</c>, <c>playTrack</c>: position in ms.</summary>
+    public long? PositionMs { get; init; }
+    /// <summary><c>playTrack</c>: hub time at which <see cref="PositionMs"/> was true (added by the hub on transfers).</summary>
+    public long? PositionAt { get; init; }
+    /// <summary><c>setVolume</c>: 0…1.</summary>
+    public double? Volume { get; init; }
+    /// <summary><c>playTrack</c>: the track to play.</summary>
+    public Track? Track { get; init; }
+    /// <summary><c>playTrack</c>: the queue to load, with <see cref="Index"/> the track's place in it.</summary>
+    public List<Track>? Queue { get; init; }
+    public int? Index { get; init; }
+    /// <summary><c>playTrack</c>: start playing (default true) or only cue paused.</summary>
+    public bool? Play { get; init; }
+    /// <summary>Set by the hub when the command is part of a transfer.</summary>
+    public string? TransferId { get; init; }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Message data, client to hub
+
+public sealed record HelloData
+{
+    public string Token { get; init; } = "";
+    public int Protocol { get; init; }
+    /// <summary>Optional updates of the device's model and app version (the name changes with device.rename).</summary>
+    public DeviceInfo? Device { get; init; }
+}
+
+public sealed record StatePublishData
+{
+    public PlaybackState State { get; init; } = new();
+}
+
+public sealed record CommandSendData
+{
+    public string Target { get; init; } = "";
+    public HubCommand Command { get; init; } = new();
+    /// <summary>Client-chosen id (1–64 chars) that makes a retry after a reconnect run once.</summary>
+    public string? CommandId { get; init; }
+}
+
+public sealed record CommandResultData
+{
+    public string CommandId { get; init; } = "";
+    public bool Ok { get; init; }
+    public string? Reason { get; init; }
+    public string? Message { get; init; }
+}
+
+public sealed record TransferData
+{
+    public string From { get; init; } = "";
+    public string To { get; init; } = "";
+    /// <summary>Overrides the position (ms) the target starts at. Default: the source's live position.</summary>
+    public long? PositionMs { get; init; }
+    /// <summary>Start playing on the target (default true) or only cue it paused there.</summary>
+    public bool? Play { get; init; }
+}
+
+public sealed record DeviceRenameData
+{
+    public string DeviceId { get; init; } = "";
+    public string Name { get; init; } = "";
+}
+
+public sealed record DeviceRemoveData
+{
+    public string DeviceId { get; init; } = "";
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Message data, hub to client
+
+public sealed record DeviceStateEntry
+{
+    public string DeviceId { get; init; } = "";
+    public PlaybackState? State { get; init; }
+}
+
+public sealed record Snapshot
+{
+    public List<DeviceView> Devices { get; init; } = [];
+    public List<DeviceStateEntry> States { get; init; } = [];
+    public string? ActiveDeviceId { get; init; }
+}
+
+public sealed record WelcomeData
+{
+    public int Protocol { get; init; }
+    public string DeviceId { get; init; } = "";
+    public HubInfo Hub { get; init; } = new();
+    /// <summary>Hub clock, Unix ms.</summary>
+    public long ServerTime { get; init; }
+    public int HeartbeatSeconds { get; init; }
+    public int PresenceTimeoutSeconds { get; init; }
+    public Snapshot Snapshot { get; init; } = new();
+}
+
+public sealed record ErrorData
+{
+    public string Code { get; init; } = "";
+    public string? Message { get; init; }
+    public long? RetryAfterMs { get; init; }
+    /// <summary><c>commandFailed</c>: the target's reason.</summary>
+    public string? Reason { get; init; }
+}
+
+public sealed record PongData
+{
+    public long ServerTime { get; init; }
+}
+
+public sealed record DeviceUpdatedData
+{
+    public DeviceView Device { get; init; } = new();
+}
+
+public sealed record DeviceRemovedData
+{
+    public string DeviceId { get; init; } = "";
+}
+
+public sealed record StateChangedData
+{
+    public string DeviceId { get; init; } = "";
+    public PlaybackState? State { get; init; }
+}
+
+public sealed record ActiveChangedData
+{
+    public string? DeviceId { get; init; }
+}
+
+public sealed record CommandData
+{
+    public string CommandId { get; init; } = "";
+    /// <summary>The device that sent the command (for a transfer, the device that asked for it).</summary>
+    public string From { get; init; } = "";
+    public HubCommand Command { get; init; } = new();
+    /// <summary>Hub time after which the hub no longer waits for the result.</summary>
+    public long ExpiresAt { get; init; }
+}
+
+public sealed record CommandAckData
+{
+    public string CommandId { get; init; } = "";
+}
+
+public sealed record TransferResultData
+{
+    public string TransferId { get; init; } = "";
+    public string From { get; init; } = "";
+    public string To { get; init; } = "";
+    public long PositionMs { get; init; }
+    public bool SourcePaused { get; init; }
+}
+
+public sealed record PairingCodeData
+{
+    public string Code { get; init; } = "";
+    public long ExpiresAt { get; init; }
+    /// <summary><c>songless://pair?…</c>, for a QR code.</summary>
+    public string? Uri { get; init; }
+    /// <summary>SHA-256 of the TLS certificate's public key (base64), when the hub terminates TLS itself.</summary>
+    public string? Fingerprint { get; init; }
+    public string? HubUrl { get; init; }
+}
+
+public sealed record RevokedData
+{
+    public string Reason { get; init; } = "";
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// HTTP bodies
+
+public sealed record HubInfoResponse
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Version { get; init; } = "";
+    public List<int> Protocols { get; init; } = [HubProtocol.Version];
+    public bool Tls { get; init; }
+    public string? Fingerprint { get; init; }
+}
+
+public sealed record PairRequest
+{
+    public string Code { get; init; } = "";
+    public DeviceInfo Device { get; init; } = new();
+}
+
+public sealed record PairResponse
+{
+    public string DeviceId { get; init; } = "";
+    public string Token { get; init; } = "";
+    public HubInfo Hub { get; init; } = new();
+}
+
+public sealed record HttpError
+{
+    public ErrorData Error { get; init; } = new();
+}
+
+/// <summary>Source-generated JSON metadata for every wire type (no reflection, trim- and AOT-safe).</summary>
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(Envelope))]
+[JsonSerializable(typeof(HelloData))]
+[JsonSerializable(typeof(StatePublishData))]
+[JsonSerializable(typeof(CommandSendData))]
+[JsonSerializable(typeof(CommandResultData))]
+[JsonSerializable(typeof(TransferData))]
+[JsonSerializable(typeof(DeviceRenameData))]
+[JsonSerializable(typeof(DeviceRemoveData))]
+[JsonSerializable(typeof(WelcomeData))]
+[JsonSerializable(typeof(ErrorData))]
+[JsonSerializable(typeof(PongData))]
+[JsonSerializable(typeof(DeviceUpdatedData))]
+[JsonSerializable(typeof(DeviceRemovedData))]
+[JsonSerializable(typeof(StateChangedData))]
+[JsonSerializable(typeof(ActiveChangedData))]
+[JsonSerializable(typeof(CommandData))]
+[JsonSerializable(typeof(CommandAckData))]
+[JsonSerializable(typeof(TransferResultData))]
+[JsonSerializable(typeof(PairingCodeData))]
+[JsonSerializable(typeof(RevokedData))]
+[JsonSerializable(typeof(HubInfoResponse))]
+[JsonSerializable(typeof(PairRequest))]
+[JsonSerializable(typeof(PairResponse))]
+[JsonSerializable(typeof(HttpError))]
+[JsonSerializable(typeof(List<DeviceView>))]
+[JsonSerializable(typeof(IReadOnlyList<DeviceView>))]
+[JsonSerializable(typeof(PlaybackState))]
+[JsonSerializable(typeof(HubCommand))]
+internal sealed partial class HubJsonContext : JsonSerializerContext;
