@@ -114,6 +114,8 @@ final class FirstRunFlow {
 
     func continueFromMusic() {
         guard canContinueFromMusic else { return }
+        // Local first: no account to make. Syncing is for those who run their own server (Settings › Sync Server).
+        guard AppModel.hasOwnServer else { model?.finishFirstRun(); return }
         go(to: .sync)
     }
 

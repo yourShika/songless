@@ -193,8 +193,13 @@ final class AppModel {
         #if DEBUG
         if options.syncSelfTest { SyncSelfTest.start(hub) }
         #endif
-        hub.start()
+        // Local first: nothing leaves the phone for a sync server until the listener names their own.
+        if Self.hasOwnServer { hub.start() }
     }
+
+    /// The listener entered their own sync server (Settings › Sync Server). Without one, Songless talks to no
+    /// server of its own at all: only to YouTube Music, Spotify, SoundCloud and LRCLIB.
+    static var hasOwnServer: Bool { UserDefaults.standard.string(forKey: SyncServer.defaultsKey) != nil }
 
     /// The first-run flow finished or was skipped: Home, and the flow never comes back by itself.
     func finishFirstRun() {

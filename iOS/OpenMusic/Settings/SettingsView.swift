@@ -10,7 +10,7 @@ struct SettingsView: View {
         @Bindable var model = model
         NavigationStack(path: $model.settingsPath) {
             Form {
-                if model.sync != nil {
+                if model.sync != nil, AppModel.hasOwnServer {
                     Section {
                         AccountSettingsRow()
                     } footer: {
@@ -47,6 +47,18 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    NavigationLink(value: SettingsRoute.backup) {
+                        SettingsTile(title: "Backup", symbol: "externaldrive.fill", color: .orange)
+                    }
+                    NavigationLink(value: SettingsRoute.server) {
+                        SettingsTile(title: "Sync Server", symbol: "server.rack", color: .teal,
+                                     value: AppModel.hasOwnServer ? "On" : "Off")
+                    }
+                } footer: {
+                    Text("Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or run your own sync server to use Songless on more devices.")
+                        .foregroundStyle(.secondaryText)
+                }
+                Section {
                     NavigationLink(value: SettingsRoute.diagnostics) {
                         SettingsTile(title: "Diagnostics Log", symbol: "list.bullet.rectangle.fill", color: .gray)
                     }
@@ -70,6 +82,7 @@ struct SettingsView: View {
                 case .crossfade: CrossfadeSettingsPage()
                 case .nowPlaying: NowPlayingSettingsPage()
                 case .about: AboutSettingsPage()
+                case .backup: BackupSettingsPage()
                 }
             }
             .toolbar {

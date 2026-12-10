@@ -166,7 +166,7 @@ struct ServerForm: View {
             } header: {
                 Text("Server address")
             } footer: {
-                Text("\(ProductInfo.name) syncs through its own server unless you run one: the \(ProductInfo.name) sync backend on your own Convex deployment, with your own Clerk app. Sign-in then goes through that server.")
+                Text("Your own sync server: the open-source sync backend in Docker on a computer of yours (see the guide in the source code). Without one, Songless keeps everything on this iPhone and talks to no server of its own.")
             }
             Section {
                 Button { useServer() } label: {
@@ -178,7 +178,7 @@ struct ServerForm: View {
                 }
                 .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
                 if hub.account.server.isCustom {
-                    Button("Use \(ProductInfo.name)'s Server") { switchTo(nil) }
+                    Button("Stop Syncing", role: .destructive) { switchTo(nil) }
                 }
             }
             if let error {
