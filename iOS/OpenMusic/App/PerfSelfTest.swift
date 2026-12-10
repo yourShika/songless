@@ -45,7 +45,7 @@ struct PerfSelfTest {
             Self.mainScrollView()?.setContentOffset(.zero, animated: false)
         }
         await measure("tab-switch", runs: runs, window: 0.6) { _ in
-            let order: [AppTab] = [.home, .new, .library, .search]
+            let order: [AppTab] = [.home, .library, .history, .search]
             let next = order[((order.firstIndex(of: model.tab) ?? 0) + 1) % order.count]
             model.tab = next
         }

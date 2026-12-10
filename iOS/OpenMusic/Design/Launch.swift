@@ -1,0 +1,94 @@
+import SwiftUI
+import UIKit
+
+/// The Songless ribbon, from the app icon (a transparent PNG in the app bundle).
+struct SonglessSymbol: View {
+    var body: some View {
+        if let image = UIImage(named: "SonglessSymbol") {
+            Image(uiImage: image).resizable().scaledToFit()
+        } else {
+            Image(systemName: "waveform").resizable().scaledToFit().foregroundStyle(Color.songless)
+        }
+    }
+}
+
+/// Covers the app from launch until Home has its shelves, then opens into it: the ribbon grows and fades while
+/// the page underneath comes forward. Lifts after 8 seconds at the latest (offline, or another tab first).
+struct LaunchCurtain: View {
+    let ready: Bool
+    @State private var lifted = false
+    @State private var gone = false
+    @State private var breathe = false
+    @State private var shown = Date()
+
+    var body: some View {
+        if !gone {
+            ZStack {
+                Color.songlessDeep
+                RadialGradient(colors: [Color.songlessGlow.opacity(breathe ? 0.55 : 0.3), .clear],
+                               center: .center, startRadius: 10, endRadius: 360)
+                VStack(spacing: 22) {
+                    SonglessSymbol()
+                        .frame(width: 150, height: 150)
+                        .scaleEffect(lifted ? 2.6 : (breathe ? 1.04 : 0.96))
+                        .rotationEffect(.degrees(breathe ? 4 : -4))
+                        .shadow(color: Color.songless.opacity(0.5), radius: breathe ? 30 : 14)
+                    Text("Songless")
+                        .font(.system(.title2, design: .rounded).weight(.semibold))
+                        .tracking(3)
+                        .foregroundStyle(.white.opacity(0.85))
+                        .opacity(lifted ? 0 : 1)
+                }
+            }
+            .ignoresSafeArea()
+            .opacity(lifted ? 0 : 1)
+            .allowsHitTesting(!lifted)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { breathe = true }
+            }
+            .task(id: ready) {
+                if !ready { try? await Task.sleep(for: .seconds(8)) }
+                // Long enough to be seen as a moment, not a flash.
+                let left = 0.7 - Date().timeIntervalSince(shown)
+                if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+                guard !Task.isCancelled || ready else { return }
+                withAnimation(.easeIn(duration: 0.55)) { lifted = true }
+                try? await Task.sleep(for: .seconds(0.6))
+                gone = true
+            }
+        }
+    }
+}
+
+/// Home while it loads: the shape of its shelves, softly shimmering, instead of an empty page.
+struct HomeSkeleton: View {
+    @State private var phase = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                ForEach(0..<4, id: \.self) { row in
+                    VStack(alignment: .leading, spacing: 12) {
+                        RoundedRectangle(cornerRadius: 5).frame(width: row.isMultiple(of: 2) ? 150 : 110, height: 18)
+                        HStack(spacing: 12) {
+                            ForEach(0..<3, id: \.self) { _ in
+                                VStack(alignment: .leading, spacing: 6) {
+                                    RoundedRectangle(cornerRadius: 8).frame(width: 150, height: 150)
+                                    RoundedRectangle(cornerRadius: 4).frame(width: 110, height: 11)
+                                    RoundedRectangle(cornerRadius: 4).frame(width: 70, height: 10)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .foregroundStyle(Color.songlessGlow.opacity(phase ? 0.30 : 0.14))
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollDisabled(true)
+        .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { phase = true } }
+        .accessibilityLabel("Loading")
+    }
+}

@@ -22,6 +22,7 @@ struct OpenMusicMobileApp: App {
                     if model.options.selfTest == "perf", model.options.mock { await PerfSelfTest(model: model).run() }
                     #endif
                 }
+                .overlay { LaunchCurtain(ready: model.homeShown) }
                 .onOpenURL { model.handle(url: $0) }
                 // Sync heartbeats only while in the foreground or playing; coming back reconnects at once.
                 .onChange(of: scenePhase) { _, phase in model.sync?.setForeground(phase == .active) }
@@ -45,11 +46,11 @@ struct RootView: View {
             Tab("Home", systemImage: "house.fill", value: AppTab.home) {
                 HomeTab().miniPlayerBanner()
             }
-            Tab("New", systemImage: "square.grid.2x2.fill", value: AppTab.new) {
-                NewTab().miniPlayerBanner()
-            }
             Tab("Library", systemImage: "square.stack.fill", value: AppTab.library) {
                 LibraryTab().miniPlayerBanner()
+            }
+            Tab("History", systemImage: "clock.arrow.circlepath", value: AppTab.history) {
+                HistoryTab().miniPlayerBanner()
             }
             Tab(value: AppTab.search, role: .search) {
                 SearchTab().miniPlayerBanner()

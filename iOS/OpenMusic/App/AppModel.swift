@@ -7,7 +7,7 @@ import UIKit
 import YouTubeMusicKit
 
 enum AppTab: String, Hashable, CaseIterable {
-    case home, new, library, search
+    case home, library, history, search
 }
 
 /// A page pushed on a tab's navigation stack.
@@ -83,6 +83,8 @@ final class AppModel {
     var canvasEnabled = UserDefaults.standard.object(forKey: "playback.canvas") as? Bool ?? true {
         didSet { UserDefaults.standard.set(canvasEnabled, forKey: "playback.canvas") }
     }
+    /// Home has shown its shelves once: the launch curtain may lift.
+    var homeShown = false
     /// The "New Playlist" sheet, with the songs to put in it.
     var mixPrompt: MixPrompt?
     /// The "Rename Playlist" sheet's playlist.

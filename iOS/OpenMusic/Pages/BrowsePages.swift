@@ -208,35 +208,25 @@ struct HomeTab: View {
 
     var body: some View {
         NavigationStack(path: model.path(.home)) {
-            Loader(key: "home") { try await loadShelves(model, .home) } content: { shelves in
+            Loader(key: "home", placeholder: { AnyView(HomeSkeleton()) }) { try await loadShelves(model, .home) } content: { shelves in
                 if shelves.isEmpty {
                     ContentUnavailableView("Nothing Here Yet", systemImage: "music.note.house",
                                            description: Text("Play some music and Home fills up with picks for you."))
+                        .onAppear { model.homeShown = true }
                 } else {
-                    ShelfStack(shelves: shelves)
+                    ShelfStack(shelves: shelves).onAppear { model.homeShown = true }
                 }
             }
             .navigationTitle("Home")
             // The large title and the account button share one row, as in Music.
             .toolbarTitleDisplayMode(.inlineLarge)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { AccountButton() } }
-            .openMusicDestinations()
-        }
-    }
-}
-
-struct NewTab: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        NavigationStack(path: model.path(.new)) {
-            Loader(key: "new") { try await loadShelves(model, .explore) } content: { shelves in
-                ShelfStack(shelves: shelves)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink { NewPage() } label: { Image(systemName: "sparkles") }
+                        .accessibilityLabel("New & Charts")
+                }
+                ToolbarItem(placement: .topBarTrailing) { AccountButton() }
             }
-            .navigationTitle("New")
-            // The large title and the account button share one row, as in Music.
-            .toolbarTitleDisplayMode(.inlineLarge)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { AccountButton() } }
             .openMusicDestinations()
         }
     }

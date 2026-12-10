@@ -54,7 +54,7 @@ struct SnapshotDriver {
         model.mixes.seed([gym, Mix(title: "Late Night", tracks: Array(youtube.prefix(5)), created: Date().addingTimeInterval(-3600))])
         let path: (Route) -> Void = { model.paths[model.tab, default: []].append($0) }
         switch screen {
-        case "new": model.tab = .new
+        case "new", "history": model.tab = .history
         case "library", "library-signedout": model.tab = .library
         case "library-liked":
             model.tab = .library

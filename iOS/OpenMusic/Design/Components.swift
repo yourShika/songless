@@ -53,9 +53,13 @@ struct Loader<Value: Sendable, Content: View>: View {
     @State private var phaseKey: String?
     /// Bumped by every load; only the newest one may publish.
     @State private var generation = 0
+    /// Shown while loading instead of the spinner (Home's shelves sketched out).
+    private let placeholder: (() -> AnyView)?
 
-    init(key: String, load: @escaping () async throws -> Value, @ViewBuilder content: @escaping (Value) -> Content) {
+    init(key: String, placeholder: (() -> AnyView)? = nil, load: @escaping () async throws -> Value,
+         @ViewBuilder content: @escaping (Value) -> Content) {
         self.key = key
+        self.placeholder = placeholder
         self.load = load
         self.content = content
     }
@@ -64,9 +68,13 @@ struct Loader<Value: Sendable, Content: View>: View {
         Group {
             switch resolvedPhase {
             case .loading:
-                ProgressView()
-                    .controlSize(.large)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if let placeholder {
+                    placeholder()
+                } else {
+                    ProgressView()
+                        .controlSize(.large)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             case .failed(let message):
                 ContentUnavailableView {
                     Label("Couldn't Load", systemImage: "wifi.exclamationmark")
