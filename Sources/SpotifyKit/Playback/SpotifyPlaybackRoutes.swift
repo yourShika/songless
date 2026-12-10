@@ -67,8 +67,26 @@ struct ConnectRoute: SpotifyPlaybackRoute {
 
     func start(uri: String, at seconds: TimeInterval) async throws {
         let device = try await resolveDevice()
-        try await service.startPlayback(uri: uri, positionMS: Int(seconds * 1000), deviceID: device)
+        do {
+            try await service.startPlayback(uri: uri, positionMS: Int(seconds * 1000), deviceID: device)
+        } catch ProviderError.server(let code, _) where [500, 502, 503, 504].contains(code) {
+            // 502: Spotify couldn't reach the device (an iPhone's Spotify app that iOS has frozen in the background).
+            // Handing playback to it first sometimes wakes it; one more try, then say what to do.
+            if let device { try? await service.transfer(to: device, play: false) }
+            try await Task.sleep(for: .milliseconds(1500))
+            do {
+                try await service.startPlayback(uri: uri, positionMS: Int(seconds * 1000), deviceID: device)
+            } catch ProviderError.server(let code, _) where [500, 502, 503, 504].contains(code) {
+                throw ProviderError.unplayable(Self.asleepMessage)
+            }
+        }
     }
+
+    #if os(iOS)
+    static let asleepMessage = "Spotify on this iPhone is asleep. Play any song in the Spotify app, then come back"
+    #else
+    static let asleepMessage = "The Spotify device didn't answer. Play any song on it, then try again"
+    #endif
 
     // After `start`, the device we played on is the active one, so the rest target the active device.
     func resume() async throws { try await service.resume(deviceID: nil) }
