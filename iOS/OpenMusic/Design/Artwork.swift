@@ -1,3 +1,4 @@
+import CryptoKit
 import ImageIO
 import OpenMusicCore
 import SwiftUI
@@ -70,9 +71,56 @@ nonisolated final class ArtworkPipeline: Sendable {
         return nil
     }
 
+    // MARK: Offline
+
+    /// Covers of downloaded songs, kept apart from the URL cache so they're never evicted.
+    static let pinnedFolder: URL? = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+        .appendingPathComponent("Downloads/Artwork", isDirectory: true)
+
+    static func pinnedFile(_ url: URL) -> URL? {
+        let hash = SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
+        return pinnedFolder?.appendingPathComponent(String(hash.prefix(32)))
+    }
+
+    /// Saves the cover in the size Now Playing shows, so a downloaded song has it offline.
+    func pin(_ artwork: Artwork?) async {
+        guard let artwork, let url = artwork.url(minPixels: 1200), let file = Self.pinnedFile(url),
+              !FileManager.default.fileExists(atPath: file.path) else { return }
+        let request = URLRequest(url: url)
+        guard let (data, response) = try? await session.data(for: request),
+              (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true,
+              Self.downsample(data, pixels: 64) != nil
+        else { return }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: file, options: .atomic)
+    }
+
+    /// Any size of this cover that is already on the phone (a saved one, or one in the URL cache), biggest first.
+    /// Without a connection the exact size asked for is often missing while a smaller one was seen before.
+    func onPhone(_ artwork: Artwork?, pixels: Int) async -> DecodedImage? {
+        guard let artwork else { return nil }
+        let urls = artwork.images.sorted { ($0.width ?? 0) > ($1.width ?? 0) }.map(\.url)
+        let px = Self.bucket(pixels)
+        let cache = session.configuration.urlCache
+        for url in urls {
+            let k = key(url, px)
+            if let hit = memory.object(forKey: k) { return hit.image }
+            let data = Self.pinnedFile(url).flatMap { try? Data(contentsOf: $0) }
+                ?? cache?.cachedResponse(for: URLRequest(url: url))?.data
+            if let data, let decoded = Self.downsample(data, pixels: px) {
+                memory.setObject(CacheEntry(decoded), forKey: key(urls[0], px), cost: decoded.cgImage.bytesPerRow * decoded.cgImage.height)
+                return decoded
+            }
+        }
+        return nil
+    }
+
     private static func fetchAndDecode(_ url: URL, pixels: Int, session: URLSession) async -> DecodedImage? {
         if MockArtwork.isMock(url) {
             return MockArtwork.render(url, pixels: pixels).map(DecodedImage.init)
+        }
+        if let file = pinnedFile(url), let data = try? Data(contentsOf: file), let image = downsample(data, pixels: pixels) {
+            return image
         }
         let request = URLRequest(url: url)
         guard let (data, response) = try? await session.data(for: request),
@@ -140,8 +188,16 @@ struct ArtworkView: View {
         }
         .task(id: url) {
             guard let url, currentImage == nil else { return }
-            if let decoded = await ArtworkPipeline.shared.load(url, pixels: pixels) {
+            if let decoded = await ArtworkPipeline.shared.image(url, pixels: pixels) {
                 withAnimation(.easeOut(duration: 0.2)) { loaded = (url, decoded.cgImage) }
+                return
+            }
+            // Offline or a dropped connection: show any size of the cover the phone already has, then keep trying.
+            if let near = await ArtworkPipeline.shared.onPhone(artwork, pixels: pixels), !Task.isCancelled {
+                withAnimation(.easeOut(duration: 0.2)) { loaded = (url, near.cgImage) }
+            }
+            if let decoded = await ArtworkPipeline.shared.load(url, pixels: pixels), !Task.isCancelled {
+                loaded = (url, decoded.cgImage)
             }
         }
     }
@@ -257,7 +313,16 @@ nonisolated struct ArtworkPalette: Equatable, Sendable {
     }
 
     static func load(_ artwork: Artwork?) async -> ArtworkPalette? {
-        guard let url = artwork?.url(minPixels: 64), let decoded = await ArtworkPipeline.shared.load(url, pixels: 64) else { return nil }
+        guard let url = artwork?.url(minPixels: 64) else { return nil }
+        let found: DecodedImage?
+        if let exact = await ArtworkPipeline.shared.image(url, pixels: 64) {
+            found = exact
+        } else if let near = await ArtworkPipeline.shared.onPhone(artwork, pixels: 64) {
+            found = near
+        } else {
+            found = await ArtworkPipeline.shared.load(url, pixels: 64)
+        }
+        guard let decoded = found else { return nil }
         let image = decoded.cgImage
         return await Task.detached(priority: .utility) { sample(image) }.value
     }

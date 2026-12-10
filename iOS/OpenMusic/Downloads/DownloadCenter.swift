@@ -210,8 +210,20 @@ final class DownloadCenter {
 
     // MARK: Running jobs
 
+    /// Songs downloaded before covers were saved with them get theirs on the first chance online.
+    @ObservationIgnored private var coversPinned = false
+    private func pinCoversOnce() {
+        guard !coversPinned, !isExpensive else { return }
+        coversPinned = true
+        let artworks = songs.map(\.track.artwork)
+        Task.detached(priority: .utility) {
+            for artwork in artworks { await ArtworkPipeline.shared.pin(artwork) }
+        }
+    }
+
     private func pump() {
         guard restored, isOnline, hooks != nil else { return }
+        pinCoversOnce()
         while running.count < Self.maxRunning,
               let job = jobs.first(where: { !running.contains($0.id) && !isFailed($0.id) }) {
             // On cellular only what was asked for by hand, unless Download over Cellular is on.
@@ -371,6 +383,7 @@ final class DownloadCenter {
             try? FileManager.default.removeItem(at: target)
             if (try? FileManager.default.copyItem(at: clip, to: target)) != nil { canvasFile = name }
         }
+        await ArtworkPipeline.shared.pin(job.track.artwork)
         await SilenceAnalyzer.shared.measureDownloaded(destination)
         let song = DownloadedSong(track: job.track, source: job.source, file: file, bytes: bytes,
                                   loudnessDB: plan.loudnessDB, duration: plan.duration ?? length,
