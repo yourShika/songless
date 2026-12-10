@@ -39,7 +39,7 @@ struct SettingsView: View {
                         Label("Diagnostics Log", systemImage: "list.bullet.rectangle")
                     }
                 } footer: {
-                    Text("What OpenMusic asked Spotify and YouTube and what came back, to find out why a song didn't play.")
+                    Text("What Songless asked Spotify and YouTube and what came back, to find out why a song didn't play.")
                         .foregroundStyle(.secondaryText)
                 }
                 Section {

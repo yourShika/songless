@@ -426,5 +426,5 @@ private struct RemoteControls: View {
 extension Color {
     /// The app's accent from the asset catalog. Unlike `Color.accentColor`, it ignores the surrounding `.tint`
     /// (Now Playing tints everything white).
-    static let openMusicAccent = Color("AccentColor")
+    static let openMusicAccent = Color.songless
 }

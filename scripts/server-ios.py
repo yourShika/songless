@@ -22,13 +22,11 @@ swap("""    sources:
       - path: Prebuilt
         buildPhase: resources
     dependencies:""")
-swap("""        CFBundleDisplayName: OpenMusic
-""", """        CFBundleDisplayName: OpenMusic
-        NSAccentColorName: AccentColor
+swap("""        CFBundleDisplayName: Songless
+""", """        CFBundleDisplayName: Songless
         CFBundleIcons:
           CFBundlePrimaryIcon:
             CFBundleIconFiles: [AppIcon60x60]
-            CFBundleIconName: AppIcon
         CFBundleIcons~ipad:
           CFBundlePrimaryIcon:
             CFBundleIconFiles: [AppIcon60x60, AppIcon76x76]

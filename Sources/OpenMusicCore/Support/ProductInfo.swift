@@ -3,7 +3,7 @@ import Foundation
 /// The product's name and identifiers as listeners and the system see them. Use these instead of spelling the name out.
 public enum ProductInfo {
     /// The name shown in the UI, in messages and to other apps.
-    public static let name = "OpenMusic"
+    public static let name = "Songless"
     /// The URL scheme the apps register: the Clerk social sign-in callback (`openmusic://oauth-callback`), the Spotify
     /// custom-scheme redirect and Debug self-test links.
     public static let urlScheme = "openmusic"

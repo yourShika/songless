@@ -37,7 +37,7 @@ targets:
     info:
       path: OpenMusic/Info.plist
       properties:
-        CFBundleDisplayName: OpenMusic
+        CFBundleDisplayName: Songless
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
@@ -51,7 +51,7 @@ targets:
         # redirect and Debug self-test links.
         CFBundleURLTypes:
           - CFBundleURLName: dev.openmusic.OpenMusicMobile
-            CFBundleURLSchemes: [openmusic]
+            CFBundleURLSchemes: [songless, openmusic]
         # Convex deployment for cross-device sync (docs/sync-design.md). Override per build with OPENMUSIC_SYNC_URL.
         OpenMusicSyncURL: $(OPENMUSIC_SYNC_URL)
         # Plain http only to a self-hosted sync server on the local network; the app refuses http anywhere else
@@ -61,7 +61,7 @@ targets:
         NSLocalNetworkUsageDescription: OpenMusic connects to your own sync server when it runs on your local network.
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.openmusic.OpenMusicMobile
+        PRODUCT_BUNDLE_IDENTIFIER: app.songless.player
         PRODUCT_NAME: OpenMusic
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

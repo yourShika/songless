@@ -56,6 +56,7 @@ struct RootView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .tint(Color.songless)
         .tabViewBottomAccessory {
             MiniPlayer(namespace: transition)
         }

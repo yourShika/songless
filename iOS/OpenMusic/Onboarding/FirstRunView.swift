@@ -69,7 +69,7 @@ private struct FirstRunPage<Content: View, Actions: View>: View {
                         .font(.system(size: 34, weight: .medium))
                         .foregroundStyle(.tint)
                         .frame(width: 76, height: 76)
-                        .glassEffect(.regular.tint(.accentColor.opacity(0.14)), in: .circle)
+                        .glassEffect(.regular.tint(Color.songless.opacity(0.14)), in: .circle)
                         .padding(.bottom, 20)
                         .accessibilityHidden(true)
                 }
@@ -929,7 +929,7 @@ private struct ServerGuide: View {
                                 .font(.subheadline.weight(.bold).monospacedDigit())
                                 .foregroundStyle(.white)
                                 .frame(width: 26, height: 26)
-                                .background(Circle().fill(Color.accentColor))
+                                .background(Circle().fill(Color.songless))
                                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
                                 .accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 3) {

@@ -454,7 +454,7 @@ struct PlayShuffleButtons: View {
             }
         }
         .buttonStyle(.glass)
-        .tint(.accentColor)
+        .tint(Color.songless)
         .foregroundStyle(.tint)
         .controlSize(.large)
         .padding(.horizontal, Metrics.gutter)

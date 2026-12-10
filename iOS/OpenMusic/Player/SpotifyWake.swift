@@ -11,7 +11,7 @@ import UIKit
 /// from Settings › Spotify. The built-in client can't, it only redirects to 127.0.0.1.
 @MainActor
 final class SpotifyWaker {
-    static let redirect = "openmusic://spotify-callback"
+    static let redirect = "songless://spotify-callback"
 
     private let clientID: () -> String?
     private var waiting: CheckedContinuation<Bool, Never>?
@@ -30,7 +30,7 @@ final class SpotifyWaker {
                 // Back without the callback (the listener switched back by hand): give the link a moment, then go on.
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(1500))
-                    self.finish(true, "back in OpenMusic without Spotify's answer")
+                    self.finish(true, "back in Songless without Spotify's answer")
                 }
             }
         })
@@ -88,7 +88,7 @@ final class SpotifyWaker {
 
     /// `openmusic://spotify-callback…` from the Spotify app. True when it was ours.
     func handle(_ url: URL) -> Bool {
-        guard url.scheme == "openmusic", url.host == "spotify-callback", waiting != nil else { return false }
+        guard ["songless", "openmusic"].contains(url.scheme ?? ""), url.host == "spotify-callback", waiting != nil else { return false }
         // The answer is in the fragment (#access_token=…) or the query (?error=…). The token isn't needed or kept.
         let fields = (url.fragment ?? url.query ?? "").split(separator: "&").reduce(into: [String: String]()) { dict, pair in
             let kv = pair.split(separator: "=", maxSplits: 1)

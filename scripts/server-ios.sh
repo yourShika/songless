@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds an unsigned OpenMusic.ipa on Linux with xtool (Swift 6.4 + Darwin SDK from Xcode.xip) and XcodeGen.
-# Usage: scripts/server-ios.sh [release|debug]   → build/OpenMusic.ipa (unsigned; Sideloadly signs it)
+# Builds an unsigned Songless.ipa on Linux with xtool (Swift 6.4 + Darwin SDK from Xcode.xip) and XcodeGen.
+# Usage: scripts/server-ios.sh [release|debug]   → build/Songless.ipa (unsigned; Sideloadly signs it)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 config="${1:-release}"
@@ -11,7 +11,7 @@ cd iOS
 nice -n 15 xtool dev build -c "$config" --scheme OpenMusic
 app=xtool/.xtool-tmp/Install/arm64-apple-ios/OpenMusic.app
 mkdir -p ../build
-python3 - "$app" ../build/OpenMusic.ipa <<'PY'
+python3 - "$app" ../build/Songless.ipa <<'PY'
 import os, sys, zipfile
 app, out = sys.argv[1], sys.argv[2]
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
@@ -22,4 +22,4 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
             with open(full, "rb") as fh:
                 z.writestr(info, fh.read(), zipfile.ZIP_DEFLATED)
 PY
-ls -la ../build/OpenMusic.ipa
+ls -la ../build/Songless.ipa
