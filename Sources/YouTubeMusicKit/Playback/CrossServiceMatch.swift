@@ -137,15 +137,25 @@ extension YouTubeMusicProvider {
 
     /// A short loop from the song's music video, or nil when it has none. Cut clips are kept by video id.
     public func canvasClip(for track: Track) async -> CanvasClip? {
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        let folder = caches.appendingPathComponent("CanvasHD", isDirectory: true)
+        let key = track.extra["substituteFor"] ?? track.id
+        // A song played before: its clip straight from the phone, no lookup.
+        if let known = CanvasIndex.videoID(for: key) {
+            let file = folder.appendingPathComponent("\(known).mp4")
+            if FileManager.default.fileExists(atPath: file.path) {
+                diag("canvas", "\(track.title): saved clip of \(known)")
+                return .file(file)
+            }
+        }
         guard let videoID = await musicVideoID(for: track) else {
             diag("canvas", "no music video for \(track.title)")
             return nil
         }
-        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         try? FileManager.default.removeItem(at: caches.appendingPathComponent("Canvas", isDirectory: true)) // the old 480p clips
-        let folder = caches.appendingPathComponent("CanvasHD", isDirectory: true)
         let file = folder.appendingPathComponent("\(videoID).mp4")
         if FileManager.default.fileExists(atPath: file.path) {
+            CanvasIndex.remember(videoID, for: key)
             diag("canvas", "\(track.title): cached clip of \(videoID)")
             return .file(file)
         }
@@ -162,10 +172,15 @@ extension YouTubeMusicProvider {
         let partial = folder.appendingPathComponent("\(videoID).part.mp4")
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try await CanvasCutter.cut(url, userAgent: agent, start: start, length: Self.canvasLength, to: partial, timeout: 20)
-            try? FileManager.default.removeItem(at: file)
-            try FileManager.default.moveItem(at: partial, to: file)
-            CanvasCutter.trim(folder)
+            // Not tied to Now Playing: skipping to the next song while it cuts still leaves the clip saved for later.
+            let cutting = Task.detached {
+                try await CanvasCutter.cut(url, userAgent: agent, start: start, length: Self.canvasLength, to: partial, timeout: 30)
+                try? FileManager.default.removeItem(at: file)
+                try FileManager.default.moveItem(at: partial, to: file)
+                CanvasCutter.trim(folder)
+                CanvasIndex.remember(videoID, for: key)
+            }
+            try await cutting.value
             diag("canvas", "\(track.title): cut \(videoID) itag \(format.itag) from \(Int(start)) s")
             return .file(file)
         } catch {
@@ -173,5 +188,26 @@ extension YouTubeMusicProvider {
             try? FileManager.default.removeItem(at: partial)
             return .stream(url, start: start, length: Self.canvasLength, userAgent: agent)
         }
+    }
+}
+
+/// Which music video's clip belongs to which song, kept across launches so a song played before shows its Canvas
+/// at once, without searching YouTube again.
+enum CanvasIndex {
+    private static let key = "canvas.videoIDs"
+    private static let lock = NSLock()
+
+    static func videoID(for song: String) -> String? {
+        lock.lock(); defer { lock.unlock() }
+        return (UserDefaults.standard.dictionary(forKey: key) as? [String: String])?[song]
+    }
+
+    static func remember(_ videoID: String, for song: String) {
+        lock.lock(); defer { lock.unlock() }
+        var all = (UserDefaults.standard.dictionary(forKey: key) as? [String: String]) ?? [:]
+        all[song] = videoID
+        // Plenty for the 60 clips kept; old songs drop out at random, which is fine (their lookup just runs again).
+        while all.count > 400, let any = all.keys.first { all.removeValue(forKey: any) }
+        UserDefaults.standard.set(all, forKey: key)
     }
 }
