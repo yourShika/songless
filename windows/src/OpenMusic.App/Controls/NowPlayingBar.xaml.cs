@@ -38,6 +38,7 @@ public sealed partial class NowPlayingBar : UserControl
         ActualThemeChanged += (_, _) => UpdateTint(animate: false);
         UpdateTint(animate: false);
         UpdateServiceMark();
+        InitRemote();
     }
 
     private static readonly string[] TintKeys =

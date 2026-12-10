@@ -35,6 +35,8 @@ public sealed class AppOptions
     /// <summary><c>--overtone</c>: talk to Overtone in a demo run too (tests); <c>--overtone-port N</c> for this run.</summary>
     public bool Overtone { get; private set; }
     public int? OvertonePort { get; private set; }
+    /// <summary>Devices (the Songless Hub) in a demo run; off there otherwise.</summary>
+    public bool Hub { get; private set; }
 
     /// <summary><c>--lang en|de|pl</c>: the language for this run (snapshots of each language).</summary>
     public string? Language { get; private set; }
@@ -77,6 +79,7 @@ public sealed class AppOptions
                 case "--screen": o.Screen = Next(); break;
                 case "--lang": o.Language = Next(); break;
                 case "--overtone": o.Overtone = true; break;
+                case "--hub": o.Hub = true; break;
                 case "--overtone-port": o.OvertonePort = int.TryParse(Next(), out var op) ? op : null; break;
                 case "--pane": o.Pane = Next(); break;
                 case "--mini": o.Mini = true; break;

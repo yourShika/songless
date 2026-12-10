@@ -45,6 +45,15 @@
     <ProjectReference Include="..\OpenMusic.Core\OpenMusic.Core.csproj" />
     <ProjectReference Include="..\OpenMusic.Providers.YouTube\OpenMusic.Providers.YouTube.csproj" />
     <ProjectReference Include="..\OpenMusic.Sync\OpenMusic.Sync.csproj" />
+    <!-- Songless Hub: the client (pairing, presence, remote control) and the hub itself, which this app can host. -->
+    <ProjectReference Include="..\..\..\hub\src\Songless.Hub.Client\Songless.Hub.Client.csproj" />
+    <ProjectReference Include="..\..\..\hub\src\Songless.Hub\Songless.Hub.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The hub runs on Kestrel (Settings › Devices › Run the hub on this PC). -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- The pairing QR code. -->
+    <PackageReference Include="QRCoder" Version="1.6.0" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="Assets\**\*.png;Assets\**\*.ico" CopyToOutputDirectory="PreserveNewest" />

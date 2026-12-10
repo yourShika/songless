@@ -45,6 +45,9 @@ public sealed class AppServices
     /// <summary>What plays, for things that show it elsewhere (the local player; a remote device later).</summary>
     public INowPlayingSource NowPlaying { get; }
 
+    /// <summary>Your other devices through the Songless Hub (Settings › Devices).</summary>
+    public HubService Hub { get; }
+
     /// <summary>Discord Status via Overtone.</summary>
     public OvertoneClient Overtone { get; }
 
@@ -101,7 +104,8 @@ public sealed class AppServices
         if (!options.NoRestore)
             Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(DataDirectory, options.IsDemo ? "queue-demo.json" : "queue.json")));
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
-        NowPlaying = new LocalNowPlayingSource(Player);
+        Hub = new HubService(Settings, Player, Provider, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub);
+        NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
         Overtone = new OvertoneClient(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo || options.Overtone);
         _identity = Provider.Session.Identity;
@@ -202,6 +206,7 @@ public sealed class AppServices
     public async Task StartAsync()
     {
         Overtone.Start();
+        Hub.Start();
         if (YouTube is { } youtube)
         {
             var restore = youtube.RestoreSessionAsync();

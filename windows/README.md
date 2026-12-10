@@ -1,4 +1,21 @@
-# OpenMusic for Windows
+# Songless for Windows
+
+Songless for Windows is this app (`Songless.exe`), rebranded from OpenMusic for Windows and brought closer to the iPhone app. It is local first: there's no hosted server and no Clerk sign-in. Hosted OpenMusic Sync stays in the code, off unless `SONGLESS_HOSTED_SYNC=1`.
+
+- **Look.** The sidebar has Home, Search, Library, History and Songless playlists. The bottom bar shows the service mark and a scrubber in the song's color. Now Playing has a mesh backdrop, a skip slide and a lyrics card. The pages have a color glow, and the app opens with a launch splash.
+- **Playlists, history and backup.** Songless playlists can mix services. They are saved to `%LOCALAPPDATA%\Songless\mixes.json` in the iPhone's MixStore format. Settings › Backup writes and reads the iPhone's backup file.
+- **Settings.** They are organized like the iPhone app: Services, Playback, Crossfade, Now Playing, Devices, Discord Status, Appearance, Language, Backup, Diagnostics Log, About.
+  - Crossfade runs on two MediaPlayers, with the iPhone's four curves and Gapless Albums.
+  - The languages are English, German and Polish. They are generated from the iPhone's `Localizable.strings` by `scripts/windows-strings.py`. Windows-only text comes from `scripts/windows-strings-extra.json`.
+- **Discord Status via Overtone.** The app speaks the Overtone extension's protocol on `127.0.0.1:8787`. It sends source `songless` when the agent lists that source; that needs the Overtone branch `songless-source`. Older agents get `ytmusic`. Demo runs only connect with `--overtone [--overtone-port N]`.
+- **Devices (Songless Hub, `../hub`).** Settings › Devices pairs this PC with a hub. You enter its address and 8-digit code, paste its `songless://pair` link, or find it on the network over mDNS. The pairing checks the certificate fingerprint first. The credentials are sealed with DPAPI.
+  - This PC publishes what it plays, and other devices can run play, pause, next, previous, seek, volume and playTrack on it.
+  - The Devices flyout lists your devices and offers Continue on This PC, Play on … and remote controls.
+  - While another device is the active one and this PC is paused, the bottom bar becomes that device's remote. Overtone then shows that device's song.
+  - "Run the hub on this PC" hosts the hub in the app (Kestrel, self-signed TLS, port 7843). The first start brings up the Windows Firewall prompt, and the page explains it. "Pair a New Device" shows the code and a QR code.
+  - Demo runs use the hub only with `--hub`. There it binds to loopback, without mDNS.
+
+## Background (from OpenMusic for Windows)
 
 A native YouTube Music player for Windows 10 (2004 or later) and Windows 11, built with WinUI 3 (Windows App SDK 1.8) on .NET 10. It plays YouTube Music signed out, or signed in with Google in a WebView2 window, and syncs with the Mac and iPhone apps through an OpenMusic account. Spotify isn't in the Windows app yet. It shares its logic with a cross-platform C# core, `OpenMusic.Core`, which builds and tests on Linux. `--demo` runs on the mock catalog for screenshots.
 

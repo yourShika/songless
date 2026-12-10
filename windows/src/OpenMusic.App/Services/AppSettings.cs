@@ -45,6 +45,9 @@ public sealed class AppSettings
         /// <summary>Discord status through Overtone: null until the user chooses (on whenever the agent answers).</summary>
         [JsonPropertyName("overtone")] public bool? Overtone { get; set; }
         [JsonPropertyName("overtonePort")] public int OvertonePort { get; set; } = 8787;
+        /// <summary>Run the Songless Hub inside this app (Settings › Devices).</summary>
+        [JsonPropertyName("hubHost")] public bool HubHost { get; set; }
+        [JsonPropertyName("hubPort")] public int HubPort { get; set; } = 7843;
         /// <summary>The user's own Spotify app (developer dashboard), for PKCE sign-in.</summary>
         [JsonPropertyName("spotifyClientId")] public string? SpotifyClientId { get; set; }
         [JsonPropertyName("outputDevice")] public string? OutputDevice { get; set; }

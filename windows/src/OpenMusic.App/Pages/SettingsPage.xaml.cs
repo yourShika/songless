@@ -79,6 +79,7 @@ public sealed partial class SettingsPage : Page
         yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("Spotify Fallback")}, {T("Sleep Timer")}");
         yield return new("crossfade", "", T("Crossfade"), CrossfadeSummary());
         yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}");
+        yield return new("devices", "", T("Devices"), DevicesSummary());
         yield return new("discord", "", T("Discord Status"), S.Overtone.StatusText);
         yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows"));
         yield return new("language", "", T("Language"), LanguageName(S.Settings.Values.Language));
@@ -108,6 +109,7 @@ public sealed partial class SettingsPage : Page
             case "playback": BuildPlaybackPage(); break;
             case "crossfade": BuildCrossfadePage(); break;
             case "nowplaying": BuildNowPlayingPage(); break;
+            case "devices": BuildDevicesPage(); break;
             case "discord": BuildDiscordPage(); break;
             case "appearance": BuildAppearancePage(); break;
             case "language": BuildLanguagePage(); break;

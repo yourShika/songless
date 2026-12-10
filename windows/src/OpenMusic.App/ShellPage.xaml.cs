@@ -411,6 +411,13 @@ public sealed partial class ShellPage : Page
     public void HandleLink(Uri link)
     {
         Log.Info($"link: {link.Scheme}://{link.Host}");
+        // songless://pair?hub=…&code=… (a hub's pairing link): Settings › Devices with it filled in.
+        if (link.Host == "pair" && Songless.Hub.Protocol.PairingUri.TryParse(link.OriginalString, out _))
+        {
+            Pages.SettingsPage.PendingPairLink = link.OriginalString;
+            Navigate("settings", "devices");
+            return;
+        }
         if (!BrowserSignIn.HandleCallback(link)) Log.Info("link: not one Songless handles; ignored");
     }
 

@@ -1,0 +1,381 @@
+using OpenMusic.App.Services;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Songless.Hub.Client;
+using H = Songless.Hub.Protocol;
+using static OpenMusic.App.Services.Strings;
+
+namespace OpenMusic.App.Pages;
+
+/// <summary>Settings › Devices: pairing with a Songless Hub, and running one in this app.</summary>
+public sealed partial class SettingsPage
+{
+    /// <summary>A <c>songless://pair</c> link the app was opened with; the Devices page fills it in.</summary>
+    internal static string? PendingPairLink { get; set; }
+
+    private StackPanel? _devicesStatus;
+    private string _devicesShape = "";
+
+    private static string DevicesSummary() => S.Hub.Host is not null ? T("This PC runs the hub.") : S.Hub.StatusText;
+
+    private void BuildDevicesPage()
+    {
+        var hub = S.Hub;
+        Body.Children.Add(new TextBlock
+        {
+            Text = T("Pair your devices with a Songless Hub to see what each one plays, control it from here, and move playback between them. The hub runs on a computer of yours; nothing goes through a cloud."),
+            Style = Ui.Style("OpenMusicSecondaryTextStyle"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 8),
+        });
+        if (!hub.IsAllowed)
+        {
+            Body.Children.Add(Card("", T("Devices"), hub.StatusText, null));
+            return;
+        }
+        _devicesStatus = new StackPanel { Spacing = 4 };
+        Body.Children.Add(_devicesStatus);
+        void Refresh()
+        {
+            var shape = $"{hub.IsPaired}|{hub.State}|{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{string.Join(",", hub.Devices.Select(d => d.Id + d.Online + d.Name))}";
+            if (shape == _devicesShape) return;
+            _devicesShape = shape;
+            BuildDevicesStatus();
+        }
+        _devicesShape = "";
+        Refresh();
+        hub.Changed += Refresh;
+        Unloaded += (_, _) => hub.Changed -= Refresh;
+
+        Body.Children.Add(Header(hub.IsPaired ? T("Pair With Another Hub") : T("Pair With a Hub")));
+        Body.Children.Add(PairCard());
+
+        Body.Children.Add(Header(T("Run the Hub on This PC")));
+        Body.Children.Add(HostCard());
+    }
+
+    private void BuildDevicesStatus()
+    {
+        var hub = S.Hub;
+        var panel = _devicesStatus!;
+        panel.Children.Clear();
+        if (hub.Credentials is not { } credentials)
+        {
+            panel.Children.Add(Card("", T("Not paired"), T("Enter the address and code your hub shows, or paste its pairing link."), null, "HubStatus"));
+            return;
+        }
+        var forget = Plain(T("Forget"), "HubForget", async () =>
+        {
+            var dialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = F("Forget {0}?", hub.HubName),
+                Content = T("This PC stops showing and controlling your other devices. To use the hub again, pair with a new code."),
+                PrimaryButtonText = T("Forget"),
+                CloseButtonText = T("Cancel"),
+                DefaultButton = ContentDialogButton.Close,
+            };
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary) await hub.ForgetAsync();
+        });
+        var details = new StackPanel { Spacing = 2 };
+        details.Children.Add(Caption(hub.StatusText));
+        details.Children.Add(Caption($"{credentials.HubUrl.ToString().TrimEnd('/')} · {F("This PC is {0}", HubService.ThisDevice(S.Settings).Name)}"));
+        if (credentials.Fingerprint is { } fp) details.Children.Add(Caption(F("Certificate {0}", FormatFingerprint(fp))));
+        panel.Children.Add(Card("", hub.HubName.Length > 0 ? hub.HubName : T("Songless Hub"), details, forget, "HubStatus"));
+        var others = hub.OtherDevices;
+        if (others.Count > 0)
+        {
+            var list = new StackPanel { Spacing = 2 };
+            foreach (var d in others.OrderByDescending(d => d.Online).ThenBy(d => d.Name))
+                list.Children.Add(Caption($"{d.Name} · {(d.Online ? T("Online") : F("Last seen {0}", DateTimeOffset.FromUnixTimeMilliseconds(d.LastSeenAt).LocalDateTime.ToString("g")))}"));
+            panel.Children.Add(Card("", T("Your Devices"), list, null, "HubDevices"));
+        }
+    }
+
+    private static TextBlock Caption(string text) => new()
+    {
+        Text = text,
+        Style = Ui.Style("OpenMusicSecondaryCaptionStyle"),
+        TextWrapping = TextWrapping.Wrap,
+        IsTextSelectionEnabled = true,
+    };
+
+    /// <summary>The pin as people compare it, the way the hub shows it (<c>AB12 CD34 EF56 7890</c>).</summary>
+    internal static string FormatFingerprint(string fingerprint) => H.Fingerprints.Short(fingerprint);
+
+    /// <summary>Address and code (or a pasted link), then the hub's certificate to compare, then Pair.</summary>
+    private FrameworkElement PairCard()
+    {
+        var address = new TextBox { Header = T("Hub address or pairing link"), PlaceholderText = "https://192.168.1.20:7843", MinWidth = 320 };
+        var code = new TextBox { Header = T("Pairing code"), PlaceholderText = "1234 5678", Width = 160 };
+        AutomationProperties.SetAutomationId(address, "HubAddress");
+        AutomationProperties.SetAutomationId(code, "HubCode");
+        var fingerprint = new TextBlock { Style = Ui.Style("OpenMusicSecondaryTextStyle"), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, IsTextSelectionEnabled = true };
+        AutomationProperties.SetAutomationId(fingerprint, "HubFingerprint");
+        var error = new InfoBar { Severity = InfoBarSeverity.Error, IsClosable = false, IsOpen = false };
+        var found = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        string? checkedPin = null;
+        Uri? checkedUrl = null;
+        H.PairingUri? link = null;
+
+        if (PendingPairLink is { } pending)
+        {
+            address.Text = pending;
+            PendingPairLink = null;
+        }
+
+        Button? pair = null;
+        void Reset()
+        {
+            checkedPin = null;
+            checkedUrl = null;
+            fingerprint.Visibility = Visibility.Collapsed;
+            if (pair is not null) pair.Content = T("Check Hub");
+            error.IsOpen = false;
+        }
+        address.TextChanged += (_, _) =>
+        {
+            Reset();
+            link = H.PairingUri.TryParse(address.Text, out var parsed) ? parsed : null;
+            code.IsEnabled = link is null;
+            if (link is not null) code.Text = H.PairingCodes.Format(link.Code);
+        };
+
+        pair = Accent(T("Check Hub"), "HubPair", async () =>
+        {
+            error.IsOpen = false;
+            var url = link?.HubUrl ?? ParseHubUrl(address.Text);
+            if (url is null)
+            {
+                Fail(T("Enter the hub's address, like https://192.168.1.20:7843, or paste its songless://pair link."));
+                return;
+            }
+            var normalized = H.PairingCodes.Normalize(link?.Code ?? code.Text);
+            if (!H.PairingCodes.IsWellFormed(normalized))
+            {
+                Fail(T("The pairing code has 8 digits."));
+                return;
+            }
+            try
+            {
+                // Step 1: read the certificate the hub presents, for the user to compare with what the hub shows.
+                if (url.Scheme == "https" && (checkedPin is null || checkedUrl != url))
+                {
+                    var pin = await HubPairing.FetchPinAsync(url);
+                    checkedPin = pin;
+                    checkedUrl = url;
+                    var matches = link?.Fingerprint is not { } expected ? (bool?)null : expected == pin;
+                    fingerprint.Text = matches switch
+                    {
+                        true => F("Certificate {0}. It matches the pairing link.", FormatFingerprint(pin)),
+                        false => F("Certificate {0}. It does NOT match the pairing link: someone may be in between. Don't pair.", FormatFingerprint(pin)),
+                        null => F("Certificate {0}. Compare it with the one your hub shows, then pair.", FormatFingerprint(pin)),
+                    };
+                    fingerprint.Visibility = Visibility.Visible;
+                    if (matches == false) return;
+                    if (matches != true)
+                    {
+                        pair!.Content = T("Pair");
+                        return;
+                    }
+                }
+                // Step 2: pair, pinning the certificate just compared (none over plain http).
+                await S.Hub.PairAsync(url, normalized, url.Scheme == "https" ? checkedPin : null);
+                address.Text = "";
+                code.Text = "";
+                Reset();
+            }
+            catch (HubException e)
+            {
+                Fail(e.Code == H.ErrorCodes.InvalidCode ? T("That code didn't work. Codes work once and for 5 minutes; make a new one on the hub.") : e.Message);
+            }
+            catch (Exception e)
+            {
+                Fail(F("Couldn't reach the hub. {0}", e.Message));
+            }
+        });
+
+        void Fail(string message)
+        {
+            error.Message = message;
+            error.IsOpen = true;
+        }
+
+        var browse = Plain(T("Find on This Network"), "HubBrowse", async () =>
+        {
+            found.Children.Clear();
+            try
+            {
+                var hubs = await HubDiscovery.BrowseAsync(TimeSpan.FromSeconds(3));
+                if (hubs.Count == 0) found.Children.Add(Caption(T("No hub answered on this network.")));
+                foreach (var h in hubs)
+                {
+                    var b = new HyperlinkButton { Content = h.InstanceName };
+                    b.Click += (_, _) =>
+                    {
+                        address.Text = h.Url.ToString().TrimEnd('/');
+                        code.Focus(FocusState.Programmatic);
+                    };
+                    found.Children.Add(b);
+                }
+            }
+            catch (Exception e)
+            {
+                found.Children.Add(Caption(e.Message));
+            }
+        });
+
+        var fields = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        fields.Children.Add(address);
+        fields.Children.Add(code);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        buttons.Children.Add(pair);
+        buttons.Children.Add(browse);
+        var stack = new StackPanel { Spacing = 10 };
+        stack.Children.Add(fields);
+        stack.Children.Add(fingerprint);
+        stack.Children.Add(buttons);
+        stack.Children.Add(found);
+        stack.Children.Add(error);
+        return new Border { Style = Ui.Style("OpenMusicCardStyle"), Padding = new Thickness(16), Child = stack };
+    }
+
+    private static Uri? ParseHubUrl(string text)
+    {
+        text = text.Trim();
+        if (text.Length == 0) return null;
+        if (!text.Contains("://", StringComparison.Ordinal)) text = "https://" + text;
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https")) return null;
+        if (url.IsDefaultPort && !text.Contains($":{url.Port}", StringComparison.Ordinal)) url = new UriBuilder(url) { Port = H.HubProtocol.DefaultPort }.Uri;
+        return url;
+    }
+
+    private FrameworkElement HostCard()
+    {
+        var hub = S.Hub;
+        var panel = new StackPanel { Spacing = 4 };
+        void Build()
+        {
+            panel.Children.Clear();
+            var toggle = Toggle(S.Settings.Values.HubHost, async on =>
+            {
+                await hub.SetHostingAsync(on);
+            }, "HubHostSwitch");
+            toggle.IsEnabled = !hub.IsStartingHost;
+            panel.Children.Add(Card("", T("Run the hub on this PC"),
+                T("Your other devices pair with this PC and find it on your network. It runs while Songless is open."), toggle));
+            var firewall = new InfoBar
+            {
+                Severity = InfoBarSeverity.Informational,
+                IsClosable = false,
+                IsOpen = true,
+                Title = T("Windows Firewall"),
+                Message = T("The first time the hub starts, Windows asks whether Songless may accept connections. Allow it on private networks (your home Wi-Fi) so your iPhone can reach this PC. Songless doesn't change firewall settings itself; if you said no, allow Songless in Windows Security › Firewall."),
+            };
+            panel.Children.Add(firewall);
+            if (hub.HostError is { } why)
+                panel.Children.Add(new InfoBar { Severity = InfoBarSeverity.Error, IsClosable = false, IsOpen = true, Title = T("The hub didn't start"), Message = why });
+            if (hub.Host is { } host)
+            {
+                var details = new StackPanel { Spacing = 2 };
+                details.Children.Add(Caption($"{(host.PublicUrl ?? host.LocalUrl).ToString().TrimEnd('/')} · {host.Info.Name}"));
+                if (host.Fingerprint is { } fp) details.Children.Add(Caption(F("Certificate {0}", FormatFingerprint(fp))));
+                var newDevice = Accent(T("Pair a New Device"), "HubNewDevice", ShowPairingCodeAsync);
+                panel.Children.Add(Card("", T("Pair a New Device"), details, newDevice, "HubHostCard"));
+                foreach (var device in host.Devices.Where(d => d.Id != hub.DeviceId).OrderBy(d => d.Name))
+                {
+                    var remove = Plain(T("Remove"), $"HubRemove-{Controls.DevicesView.Id(device.Name)}", () =>
+                    {
+                        hub.RemoveDevice(device.Id);
+                        return Task.CompletedTask;
+                    });
+                    panel.Children.Add(Card(device.Kind is H.DeviceKinds.IPhone or H.DeviceKinds.Android ? "" : "", device.Name,
+                        device.Online ? T("Online") : F("Last seen {0}", DateTimeOffset.FromUnixTimeMilliseconds(device.LastSeenAt).LocalDateTime.ToString("g")), remove));
+                }
+            }
+        }
+        var shape = "";
+        void Refresh()
+        {
+            var now = $"{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{string.Join(",", hub.Host?.Devices.Select(d => d.Id + d.Online) ?? [])}";
+            if (now == shape) return;
+            shape = now;
+            Build();
+        }
+        Refresh();
+        hub.Changed += Refresh;
+        Unloaded += (_, _) => hub.Changed -= Refresh;
+        return panel;
+    }
+
+    /// <summary>The 8-digit code, big, and the pairing link as a QR code for the iPhone's camera.</summary>
+    private async Task ShowPairingCodeAsync()
+    {
+        if (S.Hub.CreatePairingCode() is not { } code) return;
+        var content = new StackPanel { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center };
+        content.Children.Add(new TextBlock
+        {
+            Text = H.PairingCodes.Format(code.Code),
+            FontSize = 40,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            CharacterSpacing = 120,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            IsTextSelectionEnabled = true,
+        });
+        if (code.Uri is { } uri)
+        {
+            var qr = new Image { Width = 220, Height = 220, Source = await QrImageAsync(uri) };
+            AutomationProperties.SetName(qr, T("Pairing QR code"));
+            content.Children.Add(new Border { Background = new SolidColorBrush(Microsoft.UI.Colors.White), Padding = new Thickness(10), CornerRadius = new CornerRadius(8), HorizontalAlignment = HorizontalAlignment.Center, Child = qr });
+        }
+        content.Children.Add(new TextBlock
+        {
+            Text = T("On the iPhone: Settings › Devices › Pair, then scan this code or type the numbers. The code works once, for 5 minutes."),
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 360,
+            Style = Ui.Style("OpenMusicSecondaryTextStyle"),
+        });
+        if (code.Fingerprint is { } fp) content.Children.Add(Caption(F("Certificate {0}", FormatFingerprint(fp))));
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = T("Pair a New Device"),
+            Content = content,
+            CloseButtonText = T("Done"),
+        };
+        if (code.Uri is { } link)
+        {
+            dialog.SecondaryButtonText = T("Copy Link");
+            dialog.SecondaryButtonClick += (_, args) =>
+            {
+                var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                package.SetText(link);
+                Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+                args.Cancel = true;
+            };
+        }
+        await dialog.ShowAsync();
+    }
+
+    internal static async Task<BitmapImage> QrImageAsync(string text)
+    {
+        using var generator = new QRCoder.QRCodeGenerator();
+        using var data = generator.CreateQrCode(text, QRCoder.QRCodeGenerator.ECCLevel.M);
+        var png = new QRCoder.PngByteQRCode(data).GetGraphic(8);
+        var image = new BitmapImage();
+        using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+        using (var writer = new Windows.Storage.Streams.DataWriter(stream.GetOutputStreamAt(0)))
+        {
+            writer.WriteBytes(png);
+            await writer.StoreAsync();
+            await writer.FlushAsync();
+            writer.DetachStream();
+        }
+        stream.Seek(0);
+        await image.SetSourceAsync(stream);
+        return image;
+    }
+}

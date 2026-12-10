@@ -33,6 +33,7 @@ public sealed partial class DevicesView : UserControl
         Loaded += (_, _) =>
         {
             if (App.Services.Sync is { } sync) sync.PropertyChanged += Sync_PropertyChanged;
+            App.Services.Hub.Changed += Hub_Changed;
             Rebuild(force: true);
             _tick.Start();
         };
@@ -40,8 +41,11 @@ public sealed partial class DevicesView : UserControl
         {
             _tick.Stop();
             if (App.Services.Sync is { } sync) sync.PropertyChanged -= Sync_PropertyChanged;
+            App.Services.Hub.Changed -= Hub_Changed;
         };
     }
+
+    private void Hub_Changed() => Rebuild();
 
     /// <summary>Flyout size: narrower rows.</summary>
     public bool Compact
@@ -54,6 +58,8 @@ public sealed partial class DevicesView : UserControl
 
     private void Tick()
     {
+        foreach (var (id, label) in _hubPositions)
+            if (App.Services.Hub.StateOf(id) is { } state) label.Text = HubPositionText(state);
         if (App.Services.Sync is not { } sync) return;
         foreach (var (id, label) in _positions) label.Text = PositionText(sync, id);
         Rebuild();
@@ -71,6 +77,11 @@ public sealed partial class DevicesView : UserControl
     private void Rebuild(bool force = false)
     {
         var sync = App.Services.Sync;
+        if (sync is null)
+        {
+            BuildHub(force);
+            return;
+        }
         // Rebuild only when what's listed changed (devices, tracks, online state), not every tick.
         var shape = sync is null ? "none" : string.Join(";", new[] { $"{sync.Account.IsSignedIn}{sync.Service.IsRegistered}{sync.Coordinator.Phase}|{App.Services.Player.Current?.Id}{App.Services.Player.IsPlaying}" }
             .Concat(sync.Service.OtherDevices.Select(d => $"{d.Id.Value}|{d.Name}|{sync.Service.IsOnline(d)}|{(sync.Service.Playback.TryGetValue(d.Id, out var r) ? (r.Track?.Id ?? "sealed") + r.Anchor.IsPlaying : "-")}")));
@@ -109,6 +120,150 @@ public sealed partial class DevicesView : UserControl
             return;
         }
         foreach (var device in others) _list.Children.Add(Device(sync, device));
+    }
+
+    private readonly Dictionary<string, TextBlock> _hubPositions = [];
+
+    private string HubPositionText(Songless.Hub.Protocol.PlaybackState state)
+    {
+        var position = App.Services.Hub.LivePosition(state);
+        var label = state.IsPlaying ? Strings.T("Playing") : Strings.T("Paused");
+        return state.Track?.DurationMs is { } ms ? $"{label} · {Format.Time(position)} / {Format.Time(ms / 1000.0)}" : $"{label} · {Format.Time(position)}";
+    }
+
+    /// <summary>Your devices on the Songless Hub: this PC, then the others with what each plays, Continue on This PC,
+    /// Play on …, and a remote for one that plays.</summary>
+    private void BuildHub(bool force)
+    {
+        var hub = App.Services.Hub;
+        var player = App.Services.Player;
+        var shape = $"{hub.IsAllowed}{hub.IsPaired}{hub.State}|{hub.ActiveDeviceId}|{player.Current?.Id}{player.IsPlaying}|{hub.LastError}|"
+            + string.Join(";", hub.OtherDevices.Select(d => $"{d.Id}|{d.Name}|{d.Online}|{(hub.StateOf(d.Id) is { } s ? s.Track?.Id + s.IsPlaying : "-")}"));
+        if (!force && shape == _shape) return;
+        _shape = shape;
+        _list.Children.Clear();
+        _hubPositions.Clear();
+        if (_compact) _list.Children.Add(new TextBlock { Text = Strings.T("Devices"), Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"], Margin = new Thickness(0, 0, 0, 4) });
+        if (!hub.IsPaired && App.Services.Options.DemoSync)
+        {
+            BuildPreview();
+            return;
+        }
+        if (!hub.IsAllowed || !hub.IsPaired)
+        {
+            _list.Children.Add(Secondary(hub.IsAllowed
+                ? Strings.T("Pair this PC with a Songless Hub to play on your iPhone and pick up what it plays. The hub can run on this PC.")
+                : hub.StatusText));
+            if (hub.IsAllowed)
+            {
+                var setUp = new Button { Content = Strings.T("Set Up Devices…"), Style = (Style)Application.Current.Resources["AccentButtonStyle"], Margin = new Thickness(0, 4, 0, 0) };
+                AutomationProperties.SetAutomationId(setUp, "DevicesSetUp");
+                setUp.Click += (_, _) =>
+                {
+                    ShellPage.Current.CloseDevices();
+                    ShellPage.Current.Navigate("settings", "devices");
+                };
+                _list.Children.Add(setUp);
+            }
+            return;
+        }
+        if (!hub.IsConnected)
+        {
+            _list.Children.Add(Secondary(hub.StatusText));
+            return;
+        }
+        var me = HubService.ThisDevice(App.Services.Settings).Name;
+        var mine = DeviceCard("\uE770", Strings.F("{0} (this PC)", me),
+            player.Current is { } t ? $"{(player.IsPlaying ? Strings.T("Playing") : Strings.T("Paused"))} · {t.Title}" : Strings.T("Not playing"), null, []);
+        _list.Children.Add(mine);
+        var others = hub.OtherDevices.OrderByDescending(d => d.Online).ThenByDescending(d => d.LastSeenAt).ToList();
+        if (others.Count == 0)
+        {
+            _list.Children.Add(Secondary(Strings.T("Your other devices show up here once they're paired with the same hub.")));
+            return;
+        }
+        foreach (var device in others) _list.Children.Add(HubDevice(hub, device));
+        if (hub.LastError is { } why) _list.Children.Add(Secondary(why));
+    }
+
+    private FrameworkElement HubDevice(HubService hub, Songless.Hub.Protocol.DeviceView device)
+    {
+        var state = hub.StateOf(device.Id);
+        var player = App.Services.Player;
+        var detail = state?.Track is { } t ? $"{t.Title} · {string.Join(", ", t.Artists.Select(a => a.Name))}" : device.Online ? Strings.T("Not playing") : Strings.T("Offline");
+        var buttons = new List<FrameworkElement>();
+        var idPart = Id(device.Name);
+        if (state?.Track is not null && device.Online)
+        {
+            var here = new Button { Content = Strings.T(ContinueHereLabel), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+            AutomationProperties.SetAutomationId(here, $"PlayHere-{idPart}");
+            here.Click += async (_, _) =>
+            {
+                here.IsEnabled = false;
+                if (await hub.TransferAsync(device.Id, hub.DeviceId!)) ShellPage.Current.CloseDevices();
+                else here.IsEnabled = true;
+            };
+            buttons.Add(here);
+        }
+        if (device.Online && player.Current is not null)
+        {
+            var send = new Button { Content = HubPlayOnLabel(device) };
+            AutomationProperties.SetName(send, Strings.F("Play on {0}", device.Name));
+            AutomationProperties.SetAutomationId(send, $"SendTo-{idPart}");
+            send.Click += async (_, _) =>
+            {
+                send.IsEnabled = false;
+                if (await hub.TransferAsync(hub.DeviceId!, device.Id)) ShellPage.Current.CloseDevices();
+                else send.IsEnabled = true;
+            };
+            buttons.Add(send);
+        }
+        FrameworkElement? remote = null;
+        if (state?.Track is not null && device.Online)
+        {
+            var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+            controls.Children.Add(HubRemoteButton(hub, device, "\uE892", Strings.T("Previous"), Songless.Hub.Protocol.CommandKinds.Previous));
+            controls.Children.Add(state.IsPlaying
+                ? HubRemoteButton(hub, device, "\uE769", Strings.T("Pause"), Songless.Hub.Protocol.CommandKinds.Pause)
+                : HubRemoteButton(hub, device, "\uE768", Strings.T("Play"), Songless.Hub.Protocol.CommandKinds.Play));
+            controls.Children.Add(HubRemoteButton(hub, device, "\uE893", Strings.T("Next"), Songless.Hub.Protocol.CommandKinds.Next));
+            remote = controls;
+        }
+        var glyph = device.Kind switch
+        {
+            Songless.Hub.Protocol.DeviceKinds.IPhone or Songless.Hub.Protocol.DeviceKinds.Android => "\uE8EA",
+            Songless.Hub.Protocol.DeviceKinds.IPad => "\uE70A",
+            Songless.Hub.Protocol.DeviceKinds.Mac => "\uE7F8",
+            _ => "\uE770",
+        };
+        var card = DeviceCard(glyph, device.Name + (device.Id == hub.ActiveDeviceId ? $" · {Strings.T("Active")}" : ""), detail, remote, buttons);
+        if (state?.Track is not null)
+        {
+            var position = new TextBlock { Text = HubPositionText(state), Style = Ui.Style("OpenMusicSecondaryCaptionStyle") };
+            AutomationProperties.SetAutomationId(position, $"Position-{idPart}");
+            _hubPositions[device.Id] = position;
+            ((StackPanel)((Grid)card.Child).Children[1]).Children.Insert(2, position);
+        }
+        AutomationProperties.SetName(card, device.Name);
+        return card;
+    }
+
+    private static string HubPlayOnLabel(Songless.Hub.Protocol.DeviceView device) => device.Kind switch
+    {
+        Songless.Hub.Protocol.DeviceKinds.IPhone => Strings.T("Play on iPhone"),
+        Songless.Hub.Protocol.DeviceKinds.Mac => Strings.T("Play on Mac"),
+        Songless.Hub.Protocol.DeviceKinds.Pc => Strings.T("Play on PC"),
+        _ => Strings.F("Play on {0}", Short(device.Name)),
+    };
+
+    private static Button HubRemoteButton(HubService hub, Songless.Hub.Protocol.DeviceView device, string glyph, string label, string kind)
+    {
+        var button = new Button { Content = new FontIcon { Glyph = glyph, FontSize = 14 }, Style = (Style)Application.Current.Resources["BarIconButtonStyle"] };
+        AutomationProperties.SetName(button, $"{label} · {device.Name}");
+        AutomationProperties.SetAutomationId(button, $"Remote{kind}-{Id(device.Name)}");
+        ToolTipService.SetToolTip(button, $"{label} · {device.Name}");
+        button.Click += async (_, _) => await hub.RemoteAsync(device.Id, kind);
+        return button;
     }
 
     /// <summary><c>--demo --demo-sync</c> (screenshots): made-up devices, as the Mac's SyncHub.preview. Buttons do nothing.</summary>
