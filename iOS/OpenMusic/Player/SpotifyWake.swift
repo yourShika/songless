@@ -11,7 +11,8 @@ import UIKit
 /// from Settings › Spotify. The built-in client can't, it only redirects to 127.0.0.1.
 @MainActor
 final class SpotifyWaker {
-    static let redirect = "songless://spotify-callback"
+    /// Must match a Redirect URI in the listener's Spotify app; openmusic:// is the one set up there.
+    static let redirect = "openmusic://spotify-callback"
 
     private let clientID: () -> String?
     private var waiting: CheckedContinuation<Bool, Never>?
