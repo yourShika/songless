@@ -1,0 +1,742 @@
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Songless.Hub.Pairing;
+using Songless.Hub.Protocol;
+using Songless.Hub.Storage;
+
+namespace Songless.Hub.Engine;
+
+/// <summary>Result of an HTTP pairing request.</summary>
+internal readonly record struct PairOutcome(int Status, PairResponse? Response, ErrorData? Error);
+
+/// <summary>
+/// The hub's state machine, independent of the transport: devices, sessions, published states, the active device,
+/// commands and transfers, pairing and presence. All state is guarded by one lock; nothing awaits while holding it.
+/// </summary>
+internal sealed class HubEngine
+{
+    private readonly object _gate = new();
+    private readonly HubStore _store;
+    private readonly HubOptions _options;
+    private readonly ILogger _log;
+    private readonly PairingManager _pairing;
+
+    private readonly Dictionary<string, DeviceRecord> _devices = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DeviceRecord> _byTokenHash = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HubSession> _online = new(StringComparer.Ordinal);
+    private readonly HashSet<HubSession> _sessions = [];
+    private readonly Dictionary<string, PlaybackState> _states = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PendingCommand> _pending = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (Task<CommandOutcome> Task, string CommandId, long ExpiresAt)> _dedupe = new(StringComparer.Ordinal);
+    private string? _activeDeviceId;
+    private bool _dirty;
+    private long _lastSave;
+
+    public static readonly string Version =
+        typeof(HubEngine).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
+
+    public HubEngine(HubStore store, HubOptions options, ILogger log)
+    {
+        _store = store;
+        _options = options;
+        _log = log;
+        _pairing = new PairingManager(options.PairingCodeLifetime);
+        _pairing.CodeWithdrawn += _ => _log.LogWarning("A pairing code was withdrawn after {Count} wrong attempts. Create a new one.", PairingManager.FailuresPerCode);
+        foreach (var device in store.Data.Devices)
+        {
+            _devices[device.Id] = device;
+            _byTokenHash[device.TokenHash] = device;
+        }
+        _lastSave = Now;
+    }
+
+    /// <summary>SHA-256 pin of the TLS certificate when the hub terminates TLS itself.</summary>
+    public string? Fingerprint { get; set; }
+
+    /// <summary>The URL put into pairing links.</summary>
+    public Uri? PublicUrl { get; set; }
+
+    /// <summary>Raised outside the lock whenever a pairing code is made (the host logs it).</summary>
+    public event Action<PairingCodeData, string>? PairingCodeCreated;
+
+    public long Now => _options.TimeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+
+    public HubInfo Info => new() { Id = _store.Data.HubId, Name = _store.Data.Name, Version = Version };
+
+    public IReadOnlyList<DeviceView> Devices
+    {
+        get
+        {
+            lock (_gate) return _devices.Values.OrderBy(d => d.PairedAt).Select(ViewLocked).ToList();
+        }
+    }
+
+    public string? ActiveDeviceId
+    {
+        get
+        {
+            lock (_gate) return _activeDeviceId;
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
+    // Pairing
+
+    public PairingCodeData CreatePairingCode(string createdBy)
+    {
+        PairingCodeData data;
+        lock (_gate)
+        {
+            var (code, expiresAt) = _pairing.Create(Now);
+            data = PairingDataLocked(code, expiresAt);
+        }
+        PairingCodeCreated?.Invoke(data, createdBy);
+        return data;
+    }
+
+    private PairingCodeData PairingDataLocked(string code, long expiresAt) => new()
+    {
+        Code = code,
+        ExpiresAt = expiresAt,
+        Fingerprint = Fingerprint,
+        HubUrl = PublicUrl?.ToString().TrimEnd('/'),
+        Uri = PublicUrl is null ? null : new PairingUri(PublicUrl, code, Fingerprint, _store.Data.Name).ToString(),
+    };
+
+    public PairOutcome Pair(PairRequest? request, string source)
+    {
+        lock (_gate)
+        {
+            var now = Now;
+            if (request is null || request.Code is null) return Fail(400, ErrorCodes.BadRequest, "code and device are required");
+            DeviceInfo info;
+            try
+            {
+                info = Validation.Device(request.Device);
+            }
+            catch (HubRequestException e)
+            {
+                return Fail(400, e.Code, e.Message);
+            }
+            if (_devices.Count >= _options.MaxDevices)
+                return Fail(409, ErrorCodes.TooManyDevices, $"the hub has {_options.MaxDevices} devices; remove one first");
+
+            var outcome = _pairing.Redeem(request.Code, source, now);
+            if (!outcome.Ok)
+            {
+                _log.LogWarning("Pairing attempt from {Source} refused: {Code}", source, outcome.ErrorCode);
+                return outcome.ErrorCode == ErrorCodes.RateLimited
+                    ? new PairOutcome(429, null, new ErrorData { Code = ErrorCodes.RateLimited, Message = "too many attempts", RetryAfterMs = outcome.RetryAfterMs })
+                    : Fail(403, ErrorCodes.InvalidCode, "the code is wrong or has expired");
+            }
+
+            var token = HubProtocol.TokenPrefix + HubStore.Base64Url(RandomNumberGenerator.GetBytes(32));
+            var record = new DeviceRecord
+            {
+                Id = NewId(16),
+                Name = info.Name,
+                Kind = info.Kind,
+                Model = info.Model,
+                AppVersion = info.AppVersion,
+                TokenHash = _store.HashToken(token),
+                PairedAt = now,
+                LastSeenAt = now,
+            };
+            _devices[record.Id] = record;
+            _byTokenHash[record.TokenHash] = record;
+            SaveLocked();
+            _log.LogInformation("Paired {Name} ({Kind}) from {Source} as {DeviceId}", record.Name, record.Kind, source, record.Id);
+            BroadcastLocked(Envelope.Create(MessageTypes.DeviceUpdated, new DeviceUpdatedData { Device = ViewLocked(record) }), except: null);
+            return new PairOutcome(200, new PairResponse { DeviceId = record.Id, Token = token, Hub = Info }, null);
+        }
+
+        static PairOutcome Fail(int status, string code, string message) => new(status, null, new ErrorData { Code = code, Message = message });
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
+    // Sessions
+
+    public HubSession Open(IHubPeer peer, string source)
+    {
+        lock (_gate)
+        {
+            var session = new HubSession(peer, source, Now);
+            _sessions.Add(session);
+            return session;
+        }
+    }
+
+    public void Closed(HubSession session)
+    {
+        lock (_gate)
+        {
+            _sessions.Remove(session);
+            session.Closing = true;
+            if (session.DeviceId is { } id && _online.TryGetValue(id, out var current) && current == session)
+            {
+                _online.Remove(id);
+                MarkOfflineLocked(id, Now);
+                _log.LogInformation("{Name} disconnected", Name(id));
+            }
+        }
+    }
+
+    /// <summary>Handles one message. Work under the lock happens before it returns; replies to commands and transfers
+    /// follow later from the tasks it starts, so the caller's read loop is never blocked.</summary>
+    public void Handle(HubSession session, string text)
+    {
+        try
+        {
+            Observe(HandleCore(session, text));
+        }
+        catch (Exception e)
+        {
+            _log.LogError(e, "Handling a message from {Source} failed", session.Source);
+            lock (_gate)
+            {
+                SendErrorLocked(session, null, ErrorCodes.Internal, "the hub failed to handle a message");
+                CloseLocked(session, CloseCodes.ProtocolError, "internal error");
+            }
+        }
+    }
+
+    private Task HandleCore(HubSession session, string text)
+    {
+        Envelope envelope;
+        try
+        {
+            envelope = Envelope.Parse(text);
+            if (string.IsNullOrEmpty(envelope.Type)) throw new JsonException("type is missing");
+        }
+        catch (JsonException)
+        {
+            lock (_gate)
+            {
+                SendErrorLocked(session, null, ErrorCodes.BadRequest, "the message isn't a valid envelope");
+                CloseLocked(session, CloseCodes.ProtocolError, "bad message");
+            }
+            return Task.CompletedTask;
+        }
+
+        string creator;
+        try
+        {
+            lock (_gate)
+            {
+                if (session.Closing) return Task.CompletedTask;
+                var now = Now;
+                session.LastMessageAt = now;
+                if (!session.TryConsume(now))
+                {
+                    SendErrorLocked(session, envelope.Id, ErrorCodes.RateLimited, "too many messages");
+                    CloseLocked(session, CloseCodes.RateLimited, "too many messages");
+                    return Task.CompletedTask;
+                }
+                if (session.DeviceId is null)
+                {
+                    if (envelope.Type != MessageTypes.Hello)
+                    {
+                        SendErrorLocked(session, envelope.Id, ErrorCodes.NotAuthenticated, "send hello first");
+                        CloseLocked(session, CloseCodes.ProtocolError, "hello expected");
+                        return Task.CompletedTask;
+                    }
+                    HelloLocked(session, envelope);
+                    return Task.CompletedTask;
+                }
+                if (_devices.TryGetValue(session.DeviceId, out var device)) device.LastSeenAt = now;
+                _dirty = true;
+
+                switch (envelope.Type)
+                {
+                    case MessageTypes.Ping:
+                        ReplyOkLocked(session, envelope.Id, new PongData { ServerTime = now });
+                        return Task.CompletedTask;
+                    case MessageTypes.StatePublish:
+                        PublishLocked(session, envelope);
+                        return Task.CompletedTask;
+                    case MessageTypes.StateClear:
+                        ClearStateLocked(session.DeviceId);
+                        ReplyOkLocked(session, envelope.Id);
+                        return Task.CompletedTask;
+                    case MessageTypes.CommandSend:
+                        return CommandSendLocked(session, envelope);
+                    case MessageTypes.CommandResult:
+                        CommandResultLocked(session, envelope);
+                        return Task.CompletedTask;
+                    case MessageTypes.Transfer:
+                        return TransferLocked(session, envelope);
+                    case MessageTypes.DeviceRename:
+                        RenameLocked(session, envelope);
+                        return Task.CompletedTask;
+                    case MessageTypes.DeviceRemove:
+                        RemoveRequestLocked(session, envelope);
+                        return Task.CompletedTask;
+                    case MessageTypes.PairingCreate:
+                        creator = Name(session.DeviceId);
+                        break; // the code is made outside the lock (it raises an event)
+                    case MessageTypes.Hello:
+                        throw Validation.Bad("already authenticated");
+                    default:
+                        SendErrorLocked(session, envelope.Id, ErrorCodes.UnknownType, $"unknown message type '{envelope.Type}'");
+                        return Task.CompletedTask;
+                }
+            }
+            // pairing.create
+            var data = CreatePairingCode(creator);
+            lock (_gate) ReplyOkLocked(session, envelope.Id, data);
+            return Task.CompletedTask;
+        }
+        catch (HubRequestException e)
+        {
+            lock (_gate) SendErrorLocked(session, envelope.Id, e.Code, e.Message, e.Reason);
+            return Task.CompletedTask;
+        }
+        catch (JsonException e)
+        {
+            lock (_gate) SendErrorLocked(session, envelope.Id, ErrorCodes.BadRequest, "data doesn't match the message type: " + e.Message);
+            return Task.CompletedTask;
+        }
+    }
+
+    private void HelloLocked(HubSession session, Envelope envelope)
+    {
+        var hello = envelope.DataAs<HelloData>() ?? throw Validation.Bad("hello needs data");
+        if (hello.Protocol != HubProtocol.Version)
+        {
+            SendErrorLocked(session, envelope.Id, ErrorCodes.UnsupportedProtocol, $"this hub speaks protocol {HubProtocol.Version}");
+            CloseLocked(session, CloseCodes.UnsupportedProtocol, "unsupported protocol");
+            return;
+        }
+        if (string.IsNullOrEmpty(hello.Token) || hello.Token.Length > 200 || !_byTokenHash.TryGetValue(_store.HashToken(hello.Token), out var device))
+        {
+            _log.LogWarning("Refused a connection from {Source}: unknown token", session.Source);
+            SendErrorLocked(session, envelope.Id, ErrorCodes.Unauthorized, "unknown device token; pair again");
+            CloseLocked(session, CloseCodes.Unauthorized, "unauthorized");
+            return;
+        }
+
+        if (hello.Device is { } update)
+        {
+            if (!string.IsNullOrWhiteSpace(update.Kind)) device.Kind = Validation.Kind(update.Kind);
+            device.Model = Validation.Optional(update.Model, Validation.MaxShortLength, "model") ?? device.Model;
+            device.AppVersion = Validation.Optional(update.AppVersion, Validation.MaxShortLength, "appVersion") ?? device.AppVersion;
+        }
+
+        var now = Now;
+        if (_online.TryGetValue(device.Id, out var previous) && previous != session)
+        {
+            SendLocked(previous, Envelope.Create(MessageTypes.Error, new ErrorData { Code = "replaced", Message = "a newer connection of this device took over" }));
+            CloseLocked(previous, CloseCodes.Replaced, "replaced");
+        }
+        session.DeviceId = device.Id;
+        _online[device.Id] = session;
+        device.LastSeenAt = now;
+        _dirty = true;
+
+        var welcome = new WelcomeData
+        {
+            Protocol = HubProtocol.Version,
+            DeviceId = device.Id,
+            Hub = Info,
+            ServerTime = now,
+            HeartbeatSeconds = (int)_options.HeartbeatInterval.TotalSeconds,
+            PresenceTimeoutSeconds = (int)_options.PresenceTimeout.TotalSeconds,
+            Snapshot = new Snapshot
+            {
+                Devices = _devices.Values.OrderBy(d => d.PairedAt).Select(ViewLocked).ToList(),
+                States = _states.Select(kv => new DeviceStateEntry { DeviceId = kv.Key, State = kv.Value }).ToList(),
+                ActiveDeviceId = _activeDeviceId,
+            },
+        };
+        SendLocked(session, Envelope.Create(MessageTypes.Welcome, welcome, re: envelope.Id));
+        BroadcastLocked(Envelope.Create(MessageTypes.DeviceUpdated, new DeviceUpdatedData { Device = ViewLocked(device) }), except: device.Id);
+        _log.LogInformation("{Name} connected from {Source}", device.Name, session.Source);
+    }
+
+    private void PublishLocked(HubSession session, Envelope envelope)
+    {
+        var data = envelope.DataAs<StatePublishData>() ?? throw Validation.Bad("state.publish needs data");
+        var id = session.DeviceId!;
+        var state = Validation.State(data.State, Now);
+        _states[id] = state;
+        BroadcastLocked(Envelope.Create(MessageTypes.StateChanged, new StateChangedData { DeviceId = id, State = state }), except: id);
+        if (state.IsPlaying && state.Track is not null && _activeDeviceId != id) SetActiveLocked(id);
+        else if (state.Track is null && _activeDeviceId == id) SetActiveLocked(null);
+        ReplyOkLocked(session, envelope.Id);
+    }
+
+    private void ClearStateLocked(string id)
+    {
+        if (!_states.Remove(id)) return;
+        BroadcastLocked(Envelope.Create(MessageTypes.StateChanged, new StateChangedData { DeviceId = id, State = null }), except: id);
+        if (_activeDeviceId == id) SetActiveLocked(null);
+    }
+
+    private void SetActiveLocked(string? id)
+    {
+        if (_activeDeviceId == id) return;
+        _activeDeviceId = id;
+        BroadcastLocked(Envelope.Create(MessageTypes.ActiveChanged, new ActiveChangedData { DeviceId = id }), except: null);
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
+    // Commands and transfer
+
+    private Task CommandSendLocked(HubSession session, Envelope envelope)
+    {
+        var data = envelope.DataAs<CommandSendData>() ?? throw Validation.Bad("command.send needs data");
+        var command = Validation.Command(data.Command);
+        var clientId = Validation.ClientId(data.CommandId);
+        var from = session.DeviceId!;
+        var now = Now;
+
+        Task<CommandOutcome> task;
+        string commandId;
+        var dedupeKey = clientId is null ? null : from + "\n" + clientId;
+        if (dedupeKey is not null && _dedupe.TryGetValue(dedupeKey, out var earlier))
+        {
+            task = earlier.Task;
+            commandId = earlier.CommandId;
+        }
+        else
+        {
+            CheckTargetLocked(from, data.Target);
+            var pending = SendCommandLocked(from, data.Target, command);
+            task = pending.Completion.Task;
+            commandId = pending.CommandId;
+            if (dedupeKey is not null) _dedupe[dedupeKey] = (task, commandId, now + 60_000);
+        }
+        if (envelope.Id is null) return Task.CompletedTask;
+        return ReplyWhenDoneAsync(session, envelope.Id, task, commandId);
+    }
+
+    private async Task ReplyWhenDoneAsync(HubSession session, string requestId, Task<CommandOutcome> task, string commandId)
+    {
+        var outcome = await task.ConfigureAwait(false);
+        lock (_gate)
+        {
+            if (outcome.Ok) ReplyOkLocked(session, requestId, new CommandAckData { CommandId = commandId });
+            else SendErrorLocked(session, requestId, outcome.ErrorCode ?? ErrorCodes.CommandFailed, outcome.Message, outcome.Reason);
+        }
+    }
+
+    private void CheckTargetLocked(string from, string target)
+    {
+        if (string.IsNullOrEmpty(target) || !_devices.ContainsKey(target)) throw new HubRequestException(ErrorCodes.NotFound, "no such device");
+        if (target == from) throw new HubRequestException(ErrorCodes.TargetIsSelf, "a device can't send itself commands");
+        if (!_online.ContainsKey(target)) throw new HubRequestException(ErrorCodes.TargetOffline, $"{Name(target)} is offline");
+    }
+
+    private PendingCommand SendCommandLocked(string from, string target, HubCommand command)
+    {
+        var now = Now;
+        var pending = new PendingCommand("c_" + NewId(12), from, target, now + (long)_options.CommandTimeout.TotalMilliseconds);
+        _pending[pending.CommandId] = pending;
+        SendLocked(_online[target], Envelope.Create(MessageTypes.Command, new CommandData
+        {
+            CommandId = pending.CommandId,
+            From = from,
+            Command = command,
+            ExpiresAt = pending.ExpiresAt,
+        }));
+        return pending;
+    }
+
+    private void CommandResultLocked(HubSession session, Envelope envelope)
+    {
+        var data = envelope.DataAs<CommandResultData>() ?? throw Validation.Bad("command.result needs data");
+        if (_pending.TryGetValue(data.CommandId ?? "", out var pending) && pending.Target == session.DeviceId)
+        {
+            _pending.Remove(pending.CommandId);
+            pending.Completion.TrySetResult(data.Ok
+                ? CommandOutcome.Success
+                : new CommandOutcome(false, ErrorCodes.CommandFailed,
+                    Validation.Optional(data.Reason, Validation.MaxShortLength, "reason") ?? CommandFailureReasons.Failed,
+                    data.Message is { Length: > 500 } long_ ? long_[..500] : data.Message));
+        }
+        ReplyOkLocked(session, envelope.Id);
+    }
+
+    private Task TransferLocked(HubSession session, Envelope envelope)
+    {
+        var data = envelope.DataAs<TransferData>() ?? throw Validation.Bad("transfer needs data");
+        var initiator = session.DeviceId!;
+        if (string.IsNullOrEmpty(data.From) || !_devices.ContainsKey(data.From)) throw new HubRequestException(ErrorCodes.NotFound, "no such source device");
+        if (string.IsNullOrEmpty(data.To) || !_devices.ContainsKey(data.To)) throw new HubRequestException(ErrorCodes.NotFound, "no such target device");
+        if (data.From == data.To) throw new HubRequestException(ErrorCodes.TargetIsSelf, "source and target are the same device");
+        if (!_online.ContainsKey(data.To)) throw new HubRequestException(ErrorCodes.TargetOffline, $"{Name(data.To)} is offline");
+        if (!_states.TryGetValue(data.From, out var state) || state.Track is null)
+            throw new HubRequestException(ErrorCodes.NothingPlaying, $"nothing is loaded on {Name(data.From)}");
+        if (data.PositionMs is < 0) throw Validation.Bad("positionMs must not be negative");
+
+        var now = Now;
+        var transferId = "t_" + NewId(12);
+        var position = data.PositionMs ?? state.LivePositionMs(now);
+        var queue = state.Queue is { Tracks.Count: > 0 } q ? q : null;
+        var command = new HubCommand
+        {
+            Kind = CommandKinds.PlayTrack,
+            Track = state.Track,
+            Queue = queue?.Tracks,
+            Index = queue?.Index,
+            PositionMs = position,
+            PositionAt = now,
+            Play = data.Play ?? true,
+            TransferId = transferId,
+        };
+        var start = SendCommandLocked(initiator, data.To, command);
+        _log.LogInformation("Transfer {TransferId}: {From} → {To} at {Position} ms", transferId, Name(data.From), Name(data.To), position);
+        return CompleteTransferAsync(session, envelope.Id, transferId, initiator, data.From, data.To, position, start.Completion.Task);
+    }
+
+    private async Task CompleteTransferAsync(HubSession session, string? requestId, string transferId, string initiator,
+        string from, string to, long position, Task<CommandOutcome> started)
+    {
+        var outcome = await started.ConfigureAwait(false);
+        if (!outcome.Ok)
+        {
+            _log.LogInformation("Transfer {TransferId} failed: {Code} {Reason}", transferId, outcome.ErrorCode, outcome.Reason);
+            if (requestId is not null)
+                lock (_gate) SendErrorLocked(session, requestId, outcome.ErrorCode ?? ErrorCodes.CommandFailed, outcome.Message, outcome.Reason);
+            return;
+        }
+
+        Task<CommandOutcome>? pause = null;
+        lock (_gate)
+        {
+            if (_devices.ContainsKey(to)) SetActiveLocked(to);
+            if (_online.ContainsKey(from) && _states.TryGetValue(from, out var sourceState) && sourceState.IsPlaying)
+                pause = SendCommandLocked(initiator, from, new HubCommand { Kind = CommandKinds.Pause, TransferId = transferId }).Completion.Task;
+        }
+        var sourcePaused = pause is null || (await pause.ConfigureAwait(false)).Ok;
+        if (requestId is null) return;
+        lock (_gate)
+            ReplyOkLocked(session, requestId, new TransferResultData
+            {
+                TransferId = transferId,
+                From = from,
+                To = to,
+                PositionMs = position,
+                SourcePaused = sourcePaused,
+            });
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
+    // Devices
+
+    private void RenameLocked(HubSession session, Envelope envelope)
+    {
+        var data = envelope.DataAs<DeviceRenameData>() ?? throw Validation.Bad("device.rename needs data");
+        if (!_devices.TryGetValue(data.DeviceId ?? "", out var device)) throw new HubRequestException(ErrorCodes.NotFound, "no such device");
+        device.Name = Validation.Name(data.Name);
+        SaveLocked();
+        BroadcastLocked(Envelope.Create(MessageTypes.DeviceUpdated, new DeviceUpdatedData { Device = ViewLocked(device) }), except: null);
+        ReplyOkLocked(session, envelope.Id);
+    }
+
+    private void RemoveRequestLocked(HubSession session, Envelope envelope)
+    {
+        var data = envelope.DataAs<DeviceRemoveData>() ?? throw Validation.Bad("device.remove needs data");
+        if (!_devices.ContainsKey(data.DeviceId ?? "")) throw new HubRequestException(ErrorCodes.NotFound, "no such device");
+        ReplyOkLocked(session, envelope.Id);
+        RemoveDeviceLocked(data.DeviceId!, $"removed by {Name(session.DeviceId!)}");
+    }
+
+    /// <summary>Removes a device and revokes its token (admin endpoint, CLI, the embedding app).</summary>
+    public bool RemoveDevice(string deviceId, string reason)
+    {
+        lock (_gate) return RemoveDeviceLocked(deviceId, reason);
+    }
+
+    private bool RemoveDeviceLocked(string id, string reason)
+    {
+        if (!_devices.Remove(id, out var device)) return false;
+        _byTokenHash.Remove(device.TokenHash);
+        _store.Data.Devices.RemoveAll(d => d.Id == id);
+        _states.Remove(id);
+        if (_activeDeviceId == id) SetActiveLocked(null);
+        FailPendingForLocked(id, ErrorCodes.NotFound, "the device was removed");
+        if (_online.Remove(id, out var session))
+        {
+            SendLocked(session, Envelope.Create(MessageTypes.Revoked, new RevokedData { Reason = reason }));
+            CloseLocked(session, CloseCodes.Revoked, "revoked");
+        }
+        BroadcastLocked(Envelope.Create(MessageTypes.DeviceRemoved, new DeviceRemovedData { DeviceId = id }), except: null);
+        SaveLocked();
+        _log.LogInformation("Removed {Name} ({DeviceId}): {Reason}", device.Name, id, reason);
+        return true;
+    }
+
+    private void MarkOfflineLocked(string id, long lastSeen)
+    {
+        if (!_devices.TryGetValue(id, out var device)) return;
+        var now = Now;
+        device.LastSeenAt = Math.Max(device.LastSeenAt, lastSeen);
+        _dirty = true;
+        FailPendingForLocked(id, ErrorCodes.TargetOffline, $"{device.Name} went offline");
+        if (_states.TryGetValue(id, out var state) && state.IsPlaying)
+        {
+            // A device that disappears while playing counts as paused where it was last heard from.
+            var frozen = state with { PositionMs = state.LivePositionMs(lastSeen), PositionAt = now, IsPlaying = false, UpdatedAt = now };
+            _states[id] = frozen;
+            BroadcastLocked(Envelope.Create(MessageTypes.StateChanged, new StateChangedData { DeviceId = id, State = frozen }), except: id);
+        }
+        BroadcastLocked(Envelope.Create(MessageTypes.DeviceUpdated, new DeviceUpdatedData { Device = ViewLocked(device) }), except: id);
+        if (_activeDeviceId == id) SetActiveLocked(null);
+    }
+
+    private void FailPendingForLocked(string target, string code, string message)
+    {
+        foreach (var pending in _pending.Values.Where(p => p.Target == target).ToList())
+        {
+            _pending.Remove(pending.CommandId);
+            pending.Completion.TrySetResult(new CommandOutcome(false, code, null, message));
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
+    // Sweep (the host calls it every second; tests call it after moving the clock)
+
+    public void Sweep()
+    {
+        PairingCodeData? created = null;
+        lock (_gate)
+        {
+            var now = Now;
+            foreach (var session in _sessions.ToList())
+            {
+                if (session.Closing) continue;
+                if (session.DeviceId is null)
+                {
+                    if (now - session.OpenedAt > _options.HelloTimeout.TotalMilliseconds)
+                    {
+                        SendErrorLocked(session, null, ErrorCodes.NotAuthenticated, "no hello in time");
+                        CloseLocked(session, CloseCodes.HelloTimeout, "hello timeout");
+                    }
+                }
+                else if (now - session.LastMessageAt > _options.PresenceTimeout.TotalMilliseconds)
+                {
+                    var id = session.DeviceId;
+                    if (_online.TryGetValue(id, out var current) && current == session)
+                    {
+                        _online.Remove(id);
+                        MarkOfflineLocked(id, session.LastMessageAt);
+                        _log.LogInformation("{Name} timed out", Name(id));
+                    }
+                    CloseLocked(session, CloseCodes.PresenceTimeout, "presence timeout");
+                }
+            }
+            foreach (var pending in _pending.Values.Where(p => p.ExpiresAt <= now).ToList())
+            {
+                _pending.Remove(pending.CommandId);
+                pending.Completion.TrySetResult(new CommandOutcome(false, ErrorCodes.Timeout, null, $"{Name(pending.Target)} didn't answer in time"));
+            }
+            foreach (var (key, entry) in _dedupe.Where(kv => kv.Value.ExpiresAt <= now).ToList()) _dedupe.Remove(key);
+            _pairing.Sweep(now);
+            if (_options.PairingCodeWhenEmpty && _devices.Count == 0 && !_pairing.HasActiveCode(now))
+            {
+                var (code, expiresAt) = _pairing.Create(now);
+                created = PairingDataLocked(code, expiresAt);
+            }
+            if (_dirty && now - _lastSave >= 60_000) SaveLocked(); // last-seen times; pairing and removal save at once
+        }
+        if (created is not null) PairingCodeCreated?.Invoke(created, "hub (no device paired yet)");
+    }
+
+    /// <summary>Closes every connection (1001) and fails what is pending. The engine is done afterwards.</summary>
+    public void Shutdown()
+    {
+        lock (_gate)
+        {
+            foreach (var session in _sessions.ToList()) CloseLocked(session, CloseCodes.GoingAway, "hub stopping");
+            foreach (var pending in _pending.Values) pending.Completion.TrySetResult(new CommandOutcome(false, ErrorCodes.Timeout, null, "the hub is stopping"));
+            _pending.Clear();
+            SaveLocked();
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
+    // Helpers
+
+    private DeviceView ViewLocked(DeviceRecord device) => new()
+    {
+        Id = device.Id,
+        Name = device.Name,
+        Kind = device.Kind,
+        Model = device.Model,
+        AppVersion = device.AppVersion,
+        Online = _online.ContainsKey(device.Id),
+        LastSeenAt = device.LastSeenAt,
+        PairedAt = device.PairedAt,
+    };
+
+    private string Name(string id) => _devices.TryGetValue(id, out var device) ? device.Name : id;
+
+    private void SaveLocked()
+    {
+        _store.Data.Devices = _devices.Values.OrderBy(d => d.PairedAt).ToList();
+        try
+        {
+            _store.Save();
+            _dirty = false;
+            _lastSave = Now;
+        }
+        catch (IOException e)
+        {
+            _log.LogError(e, "Couldn't save {File}", HubStore.StateFile);
+        }
+    }
+
+    private void SendLocked(HubSession session, Envelope envelope)
+    {
+        if (session.Closing) return;
+        if (session.Peer.TrySend(envelope.ToJson())) return;
+        _log.LogWarning("Send queue of a connection from {Source} is full; closing it", session.Source);
+        CloseLocked(session, CloseCodes.RateLimited, "send queue full");
+    }
+
+    private void BroadcastLocked(Envelope envelope, string? except)
+    {
+        var json = envelope.ToJson();
+        foreach (var (id, session) in _online.ToList())
+        {
+            if (id == except || session.Closing) continue;
+            if (!session.Peer.TrySend(json)) CloseLocked(session, CloseCodes.RateLimited, "send queue full");
+        }
+    }
+
+    private void ReplyOkLocked(HubSession session, string? requestId)
+    {
+        if (requestId is not null) SendLocked(session, Envelope.Create(MessageTypes.Ok, re: requestId));
+    }
+
+    private void ReplyOkLocked<T>(HubSession session, string? requestId, T data)
+    {
+        if (requestId is not null) SendLocked(session, Envelope.Create(MessageTypes.Ok, data, re: requestId));
+    }
+
+    private void SendErrorLocked(HubSession session, string? requestId, string code, string? message, string? reason = null) =>
+        SendLocked(session, Envelope.Create(MessageTypes.Error, new ErrorData { Code = code, Message = message, Reason = reason }, re: requestId));
+
+    private static void CloseLocked(HubSession session, int code, string reason)
+    {
+        if (session.Closing) return;
+        session.Closing = true;
+        session.Peer.Close(code, reason);
+    }
+
+    private void Observe(Task task)
+    {
+        if (task.IsCompleted)
+        {
+            if (task.IsFaulted) _log.LogError(task.Exception, "A message handler failed");
+            return;
+        }
+        task.ContinueWith(t => _log.LogError(t.Exception, "A message handler failed"), CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+    }
+
+    private static string NewId(int bytes) => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(bytes));
+}

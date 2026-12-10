@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Console host: `dotnet Songless.Hub.Server.dll` runs the hub; `pair`, `devices`, `remove`, `info` talk to it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Songless.Hub.Server</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Songless.Hub\Songless.Hub.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,23 @@
+# systemd user service for Songless Hub (no root needed).
+#   mkdir -p ~/.config/systemd/user && cp songless-hub.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now songless-hub
+#   journalctl --user -u songless-hub -f          # logs, including pairing codes
+# Runs the self-contained Linux build unpacked in ~/songless-hub (see README). For a framework-dependent build use
+#   ExecStart=%h/.dotnet/dotnet %h/songless-hub/Songless.Hub.Server.dll run …
+[Unit]
+Description=Songless Hub (device presence and remote control for Songless)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/songless-hub/Songless.Hub.Server run --data %h/.local/share/songless-hub --tls self-signed
+Restart=on-failure
+RestartSec=5
+Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+Nice=10
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target
