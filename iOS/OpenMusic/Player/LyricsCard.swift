@@ -1,0 +1,118 @@
+import OpenMusicCore
+import SwiftUI
+
+/// The lyrics card under the player: scroll down in Now Playing to see the lines around the one being sung,
+/// without leaving the artwork. The expand button (or a tap on the card) opens the full lyrics view.
+struct LyricsCard: View {
+    let track: Track
+    let tint: Color
+    let open: () -> Void
+    @Environment(AppModel.self) private var model
+    /// nil while loading; .some(nil) when the song has none.
+    @State private var lyrics: Lyrics??
+
+    /// Lines shown at a time.
+    private static let window = 7
+
+    var body: some View {
+        // Nothing to show: no card at all, rather than an empty one.
+        if case .some(.none) = lyrics {
+            EmptyView()
+        } else {
+            card
+                .task(id: track.id) { await load() }
+        }
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Lyrics").font(.headline.weight(.heavy))
+                Spacer()
+                Button(action: open) {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 14, weight: .bold))
+                        .frame(width: 34, height: 34)
+                        .background(.black.opacity(0.28), in: .circle)
+                }
+                .buttonStyle(PressScale())
+                .accessibilityLabel("Open Lyrics")
+            }
+            content
+                .frame(maxWidth: .infinity, minHeight: 230, alignment: .topLeading)
+        }
+        .padding(18)
+        .background {
+            // The cover's color, deepened, with a soft light from the top left: its own card, not a flat panel.
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(tint)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(LinearGradient(colors: [.white.opacity(0.12), .black.opacity(0.25)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                }
+        }
+        .contentShape(.rect(cornerRadius: 18))
+        .onTapGesture(perform: open)
+        .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch lyrics {
+        case .some(.some(let lyrics)) where lyrics.isSynced:
+            SyncedWindow(lyrics: lyrics, window: Self.window)
+        case .some(.some(let lyrics)):
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(lyrics.lines.prefix(Self.window).enumerated()), id: \.offset) { _, line in
+                    Text(line.text).font(.title3.weight(.bold)).lineLimit(2)
+                }
+            }
+        default:
+            ProgressView().tint(.white).frame(maxWidth: .infinity, minHeight: 230)
+        }
+    }
+
+    private func load() async {
+        if let hit = model.cachedLyrics(track) { lyrics = .some(hit); return }
+        lyrics = nil
+        do {
+            let loaded = try await model.lyrics(for: track)
+            lyrics = .some(loaded?.lines.isEmpty == false ? loaded : nil)
+        } catch is CancellationError {
+        } catch {
+            lyrics = .some(nil)
+        }
+    }
+}
+
+/// The sung line and the ones around it; sung lines bright, the rest dimmed. Follows the playback time.
+private struct SyncedWindow: View {
+    let lyrics: Lyrics
+    let window: Int
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let active = Self.activeLine(lyrics, at: model.player.currentTime)
+        // One line of what came before, then what is coming.
+        let first = max(0, min((active ?? 0) - 1, lyrics.lines.count - window))
+        let shown = Array(lyrics.lines.indices.dropFirst(first).prefix(window))
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(shown, id: \.self) { i in
+                let line = lyrics.lines[i]
+                Text(line.text.isEmpty ? "♪" : line.text)
+                    .font(.title3.weight(.bold))
+                    .lineLimit(2)
+                    .foregroundStyle(i == active ? .white : (active.map { i < $0 } ?? false) ? .white.opacity(0.55) : .black.opacity(0.55))
+                    .onTapGesture {
+                        if let time = line.time { model.player.seek(to: time) }
+                    }
+            }
+        }
+        .animation(.easeInOut(duration: 0.35), value: active)
+    }
+
+    static func activeLine(_ lyrics: Lyrics, at time: TimeInterval) -> Int? {
+        let now = time + 0.25
+        return lyrics.lines.indices.last { i in (lyrics.lines[i].time ?? .infinity) <= now }
+    }
+}

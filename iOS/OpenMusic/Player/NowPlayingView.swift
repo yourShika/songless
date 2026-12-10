@@ -35,6 +35,10 @@ struct NowPlayingView: View {
                 .transition(.opacity)
             }
             if let track = player.current {
+                // The player fills the screen; in the artwork view the lyrics card waits below it.
+                ScrollViewReader { pageProxy in
+                ScrollView {
+                VStack(spacing: 0) {
                 VStack(spacing: 0) {
                     topBar(track)
                     switch model.nowPlayingMode {
@@ -56,6 +60,25 @@ struct NowPlayingView: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 8)
+                .containerRelativeFrame(.vertical)
+                .id("player")
+                if model.nowPlayingMode == .artwork, model.can(.lyrics, track.provider) {
+                    LyricsCard(track: track, tint: cardTint) {
+                        withAnimation(.smooth(duration: 0.4)) { model.nowPlayingMode = .lyrics }
+                    }
+                    .id(track.id)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 40)
+                    .transition(.opacity)
+                }
+                }
+                }
+                .scrollIndicators(.hidden)
+                // Lyrics and Playing Next have their own scrolling; the page only scrolls when there is a card.
+                .scrollBounceBehavior(.basedOnSize)
+                .onChange(of: model.nowPlayingMode) { _, _ in pageProxy.scrollTo("player", anchor: .top) }
+                .onChange(of: track.id) { _, _ in withAnimation { pageProxy.scrollTo("player", anchor: .top) } }
+                }
             } else {
                 ContentUnavailableView("Not Playing", systemImage: "music.note")
                     .onAppear { dismiss() }
@@ -86,6 +109,12 @@ struct NowPlayingView: View {
             _ = await (liked, lyrics, header, loop)
         }
         .accessibilityAction(.escape) { dismiss() }
+    }
+
+    /// The lyrics card's color: the middle of the cover, deepened.
+    private var cardTint: Color {
+        let p = palette ?? ArtworkPalette.cached(model.player.current?.artwork) ?? .neutral
+        return p.colors[4].mix(with: .black, by: 0.35)
     }
 
     private var canvasShowing: Bool { canvas != nil && canvasReady && model.nowPlayingMode == .artwork }
