@@ -46,6 +46,8 @@ struct SCUser: Decodable, Sendable {
     let description: String?
     let permalink: String?
     let permalinkUrl: String?
+    /// SoundCloud's blue check: the artist's own account, not a fan upload channel.
+    let verified: Bool?
 }
 
 struct SCPublisher: Decodable, Sendable {

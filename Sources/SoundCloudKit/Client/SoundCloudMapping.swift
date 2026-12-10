@@ -38,8 +38,12 @@ enum SCMap {
 
     static func artist(_ u: SCUser) -> Artist {
         let followers = u.followersCount.map { $0 == 1 ? "1 follower" : "\(compact($0)) followers" }
+        // The raw count and the blue check, so the artist page can pick the artist's own account among same-named ones.
+        var extra = page(u.permalinkUrl)
+        if let count = u.followersCount { extra[Artist.followersKey] = String(count) }
+        if u.verified == true { extra[Artist.verifiedKey] = "1" }
         return Artist(providerID: u.id.value, provider: .soundcloud, name: u.username ?? "SoundCloud",
-                      artwork: artwork(u.avatarUrl), subtitle: followers, extra: page(u.permalinkUrl))
+                      artwork: artwork(u.avatarUrl), subtitle: followers, extra: extra)
     }
 
     static func playlist(_ p: SCPlaylist) -> Playlist {

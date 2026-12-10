@@ -807,3 +807,17 @@
 "Spotify plays in the Spotify app, where Songless can't change the sound." = "Spotify spielt in der Spotify-App, dort kann Songless den Klang nicht ändern.";
 "SoundCloud only streams in a format the filter can't reach. Download the song to use it." = "SoundCloud streamt nur in einem Format, an das der Filter nicht herankommt. Lade den Song herunter, um ihn zu nutzen.";
 "This song's stream can't be filtered." = "Der Stream dieses Songs lässt sich nicht filtern.";
+
+/* ArtistPage.swift, ArtistHub.swift, PageColor.swift */
+"Open on %@" = "Auf %@ Ã¶ffnen";
+"%@ followers" = "%@ Follower";
+"%@ monthly listeners" = "%@ HÃ¶rer im Monat";
+"%@ subscribers" = "%@ Abonnenten";
+"Following %@" = "Du folgst %@";
+"Unfollowed %@" = "Du folgst %@ nicht mehr";
+"Unfollow on %@" = "Auf %@ nicht mehr folgen";
+"Follow on %@" = "Auf %@ folgen";
+"%@, loading" = "%@, wird geladen";
+"Show Less" = "Weniger anzeigen";
+"More on SoundCloud" = "Mehr auf SoundCloud";
+"Following" = "Folge ich";
