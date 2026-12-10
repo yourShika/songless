@@ -18,6 +18,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.0",
+          "buildVersion": "3",
+          "date": "2026-12-10",
+          "localizedDescription": "Downloads for offline listening (liked songs automatically if you like), Skip Silence, swipe the cover to skip or close, Copy Link and Share, song-colored progress bar, Canvas without black bars, smoother skips, brighter Search, fixed History.",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/v1.1.0/Songless.ipa",
+          "size": 3880929,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.0.1",
           "buildVersion": "2",
           "date": "2026-12-10",
