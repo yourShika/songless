@@ -80,7 +80,7 @@ final class CanvasPlayerView: UIView {
     private var looper: AVPlayerLooper?
     private var readyObservation: NSKeyValueObservation?
     private var statusObservation: NSKeyValueObservation?
-    private var foreground: NSObjectProtocol?
+    nonisolated(unsafe) private var foreground: NSObjectProtocol?
     /// What the screen wants, kept so the loop picks up again after the app was in the background (iOS pauses it).
     private var wantsPlaying = true
     private var reloads = 0
