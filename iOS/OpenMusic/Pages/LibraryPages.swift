@@ -270,6 +270,7 @@ struct LibraryListPage: View {
             }
             .padding(.bottom, 32)
         }
+        .collapsingTitle(kind.title, after: 70)
     }
 
     /// The kind's tile, its name large, how many and from where, and Play / Shuffle for song lists.

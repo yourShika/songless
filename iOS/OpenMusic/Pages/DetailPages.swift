@@ -16,6 +16,10 @@ private struct CoverHeader: View {
     @Environment(\.isShortScreen) private var isShortScreen
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
+    /// Where the cover sits with the page at rest (in the scroll view, under the navigation bar), and how far it has
+    /// moved from there: down when the page is pulled, up when it scrolls.
+    @State private var rest: CGFloat?
+    @State private var moved: CGFloat = 0
 
     /// Smaller on a short iPhone, so Play / Shuffle and the first songs show above the mini player.
     static func artworkSide(short: Bool) -> CGFloat { short ? 180 : 270 }
@@ -23,24 +27,24 @@ private struct CoverHeader: View {
     var body: some View {
         let side = Self.artworkSide(short: isShortScreen)
         VStack(spacing: 6) {
-            GeometryReader { geo in
-                let minY = geo.frame(in: .scrollView).minY
-                let pull = max(0, minY)
-                let push = max(0, -minY)
-                ArtworkView(artwork: artwork, points: side, placeholder: placeholder)
-                    .frame(width: side, height: side)
-                    .clipShape(.rect(cornerRadius: 14))
-                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.14), lineWidth: 0.5) }
-                    .shadow(color: (tint.palette?.colors[4] ?? .black).opacity(0.6), radius: 28, y: 14)
-                    .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
-                    .scaleEffect(reduceMotion ? 1 : 1 + pull / 600 - min(push, 240) / 2400, anchor: .bottom)
-                    .offset(y: reduceMotion ? 0 : push * 0.3)
-                    .opacity(1 - min(push, side) / (side * 1.6))
-                    .frame(maxWidth: .infinity)
-                    .scaleEffect(appeared || reduceMotion ? 1 : 0.92)
-                    .opacity(appeared ? 1 : 0)
-            }
-            .frame(height: side)
+            let pull = max(0, moved)
+            let push = max(0, -moved)
+            ArtworkView(artwork: artwork, points: side, placeholder: placeholder)
+                .frame(width: side, height: side)
+                .clipShape(.rect(cornerRadius: 14))
+                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.14), lineWidth: 0.5) }
+                .shadow(color: (tint.palette?.colors[4] ?? .black).opacity(0.6), radius: 28, y: 14)
+                .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
+                .scaleEffect(reduceMotion ? 1 : 1 + pull / 600 - min(push, 240) / 2400, anchor: .bottom)
+                .offset(y: reduceMotion ? 0 : push * 0.3)
+                .opacity(1 - min(push, side) / (side * 1.6))
+                .scaleEffect(appeared || reduceMotion ? 1 : 0.92)
+                .opacity(appeared ? 1 : 0)
+                .frame(maxWidth: .infinity)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .scrollView).minY } action: { minY in
+                    if rest == nil { rest = minY }
+                    moved = minY - (rest ?? minY)
+                }
             .padding(.bottom, isShortScreen ? 10 : 18)
             .accessibilityHidden(true)
             Text(title)

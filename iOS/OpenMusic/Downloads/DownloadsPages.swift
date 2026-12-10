@@ -106,6 +106,7 @@ struct DownloadsPage: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background { ColorWash(color: .green) }
+        .collapsingTitle(String(localized: "Downloads", bundle: .app), after: 70)
         .navigationTitle("Downloads")
         .navigationBarTitleDisplayMode(.inline)
     }
