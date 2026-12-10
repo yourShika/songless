@@ -146,11 +146,8 @@ private struct SearchContent: View {
                 try await model.search(model.submittedQuery, scope: model.searchScope)
             } content: { results in
                 if results.isEmpty {
-                    ContentUnavailableView {
-                        Label("No Results for “\(model.submittedQuery)”", systemImage: "magnifyingglass")
-                    } description: {
-                        Text("Check the spelling or try a new search.").font(.subheadline).foregroundStyle(.secondaryText)
-                    }
+                    TileUnavailableView(title: "No Results for “\(model.submittedQuery)”", symbol: "magnifyingglass",
+                                        message: Text("Check the spelling or try a new search."))
                 } else if model.searchScope == .all {
                     TopResults(results: results)
                 } else {
@@ -267,8 +264,9 @@ private struct RecentSearches: View {
                         .accessibilityAddTraits(.isHeader)
                 }
             } else if model.recentSearches.isEmpty {
-                ContentUnavailableView("Search YouTube Music", systemImage: "magnifyingglass",
-                                       description: Text("Find songs, albums, artists and playlists. Lyrics work too."))
+                TileUnavailableView(title: "Search YouTube Music", symbol: "magnifyingglass",
+                                    message: Text("Find songs, albums, artists and playlists. Lyrics work too."))
+                    .frame(minHeight: 360)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
             }
@@ -305,8 +303,8 @@ private struct TopResults: View {
                             }
                         }
                         ForEach(Array(results.tracks.prefix(4).enumerated()), id: \.element.id) { i, track in
-                            TrackRow(track: track) { play(i) }
-                                .padding(.vertical, 8)
+                            SongRow(track: track, subtitle: track.artistLine, service: results.isMixed ? track.provider : nil) { play(i) }
+                                .padding(.vertical, 5)
                                 .padding(.horizontal, Metrics.gutter)
                         }
                     }
@@ -320,7 +318,9 @@ private struct TopResults: View {
                 if !results.albums.isEmpty {
                     VStack(alignment: .leading, spacing: 14) {
                         SectionHeader(title: String(localized: "Albums", bundle: .app))
-                        Carousel { ForEach(results.albums) { MediaCard(item: .album($0)) } }
+                        Carousel(spacing: 16) {
+                            ForEach(results.albums) { ReleaseCard(album: $0, showsServices: results.isMixed, subtitle: $0.artistLine) }
+                        }
                     }
                 }
                 if !results.playlists.isEmpty {
@@ -348,6 +348,7 @@ private struct TopResultCard: View {
     let tracks: [Track]
     @Environment(AppModel.self) private var model
     @Environment(\.isShortScreen) private var isShortScreen
+    @State private var palette: ArtworkPalette?
 
     var body: some View {
         Button {
@@ -369,11 +370,21 @@ private struct TopResultCard: View {
                 Spacer(minLength: 0)
             }
             .padding(isShortScreen ? 12 : 14)
-            .background(.fill.quinary, in: .rect(cornerRadius: 16))
+            // A wash of the result's own colors.
+            .background {
+                PaletteBackground(palette: palette)
+                    .clipShape(.rect(cornerRadius: 18))
+                    .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.1), lineWidth: 0.5) }
+            }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .contextMenu { ItemMenu(item: item) }
+        .task(id: item.artwork?.url(minPixels: 64)) {
+            if palette == nil { palette = ArtworkPalette.cached(item.artwork) }
+            guard let sampled = await ArtworkPalette.resolved(item.artwork) else { return }
+            withAnimation(.easeInOut(duration: 0.6)) { palette = sampled }
+        }
     }
 
     private var isArtist: Bool { if case .artist = item { true } else { false } }
@@ -399,12 +410,11 @@ private struct ScopedResults: View {
             case .songs, .all:
                 LazyVStack(spacing: 0) {
                     ForEach(Array(results.tracks.enumerated()), id: \.element.id) { i, track in
-                        TrackRow(track: track) {
+                        SongRow(track: track, subtitle: track.artistLine, service: results.isMixed ? track.provider : nil, showsDuration: true) {
                             model.play([track], from: PlaybackContext(kind: .search, title: model.submittedQuery))
                         }
-                        .padding(.vertical, 9)
+                        .padding(.vertical, 6)
                         .padding(.horizontal, Metrics.gutter)
-                        Divider().padding(.leading, Metrics.gutter + 60)
                     }
                 }
                 .padding(.top, 8)
@@ -412,7 +422,7 @@ private struct ScopedResults: View {
             case .artists:
                 grid { ForEach(results.artists) { ArtistCircle(artist: $0, size: 150) } }
             case .albums:
-                grid { ForEach(results.albums) { MediaCard(item: .album($0)) } }
+                grid { ForEach(results.albums) { ReleaseCard(album: $0, showsServices: results.isMixed, subtitle: $0.artistLine) } }
             case .playlists:
                 grid { ForEach(results.playlists) { MediaCard(item: .playlist($0)) } }
             }
@@ -425,5 +435,13 @@ private struct ScopedResults: View {
             .padding(.horizontal, Metrics.gutter)
             .padding(.top, 14)
             .padding(.bottom, 28)
+    }
+}
+
+extension SearchResults {
+    /// Results from more than one service: rows and cards say which.
+    var isMixed: Bool {
+        let services = Set(tracks.map(\.provider) + albums.map(\.provider) + artists.map(\.provider) + playlists.map(\.provider))
+        return services.count > 1
     }
 }
