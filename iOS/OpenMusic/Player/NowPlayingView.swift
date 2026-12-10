@@ -36,15 +36,7 @@ struct NowPlayingView: View {
             }
             if let track = player.current {
                 VStack(spacing: 0) {
-                    grabber
-                        // Top right, outside the layout: whether this song has a Canvas.
-                        .overlay(alignment: .topTrailing) {
-                            if model.nowPlayingMode == .artwork {
-                                CanvasMark(state: !model.canvasEnabled ? .off : (canvasShowing ? .showing : canvasLookup))
-                                    .padding(.top, 4)
-                                    .transition(.opacity)
-                            }
-                        }
+                    topBar(track)
                     switch model.nowPlayingMode {
                     case .artwork:
                         BigArtwork(track: track, isPlaying: player.isPlaying, namespace: art)
@@ -62,7 +54,7 @@ struct NowPlayingView: View {
                     }
                     Controls()
                 }
-                .padding(.horizontal, 28)
+                .padding(.horizontal, 24)
                 .padding(.bottom, 8)
             } else {
                 ContentUnavailableView("Not Playing", systemImage: "music.note")
@@ -106,32 +98,56 @@ struct NowPlayingView: View {
         canvas = clip
     }
 
-    /// The grabber (a tap closes, as does a swipe down) and where the music plays from, on up to two centered
-    /// lines without the "Playing from" prefix. One close cue: no separate chevron.
-    private var grabber: some View {
-        VStack(spacing: 5) {
+    /// Close on the left, where the music plays from in the middle, the song's menu on the right. Beside the menu,
+    /// in the artwork view, a small mark says whether this song has a Canvas. A swipe down closes too.
+    private func topBar(_ track: Track) -> some View {
+        HStack(spacing: 0) {
             Button { dismiss() } label: {
-                Capsule().fill(.white.opacity(0.35)).frame(width: 38, height: 5)
-                    .frame(width: 120, height: 44)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 19, weight: .semibold))
+                    .frame(width: 44, height: 44)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            // A 44 pt target that takes 18 pt of layout, so the source line stays tucked under the grabber.
-            .padding(.vertical, -13)
+            .buttonStyle(PressScale())
             .accessibilityLabel("Close Now Playing")
-            if let label = model.player.sourceLabel {
-                Text(Self.sourceTitle(label))
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.white.opacity(0.65))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .padding(.horizontal, 24)
-                    .accessibilityLabel(label)
+            // Same width as the Canvas mark on the right, so the middle stays centered.
+            Color.clear.frame(width: 30, height: 1)
+            VStack(spacing: 2) {
+                let label = model.player.sourceLabel
+                Text(label?.hasPrefix("Playing from ") == true ? "PLAYING FROM" : "NOW PLAYING")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1.4)
+                    .foregroundStyle(.white.opacity(0.6))
+                if let label {
+                    Text(Self.sourceTitle(label))
+                        .font(.footnote.weight(.bold))
+                        .lineLimit(1)
+                }
             }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+            Group {
+                if model.nowPlayingMode == .artwork {
+                    CanvasMark(state: !model.canvasEnabled ? .off : (canvasShowing ? .showing : canvasLookup))
+                        .transition(.opacity)
+                } else {
+                    Color.clear
+                }
+            }
+            .frame(width: 30, height: 30)
+            Menu {
+                TrackMenu(track: track)
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 19, weight: .bold))
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel("More")
         }
-        .padding(.top, 2)
-        .frame(maxWidth: .infinity)
-        .frame(minHeight: 44, alignment: .top)
+        .padding(.top, 4)
+        // The two outer buttons sit closer to the screen edges than the content.
+        .padding(.horizontal, -10)
     }
 
     /// "Playing from Discovery" → "Discovery"; "Autoplay" stays.
@@ -158,7 +174,12 @@ private struct Backdrop: View {
                 [0, 1], [0.5, 1], [1, 1],
             ], colors: palette.colors)
             // A soft vignette keeps controls readable whatever the artwork.
-            LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.32)], startPoint: .top, endPoint: .bottom)
+            // Cover colors at the top fading into near black at the bottom, where the controls sit.
+            LinearGradient(stops: [
+                .init(color: .black.opacity(0.0), location: 0),
+                .init(color: .black.opacity(0.25), location: 0.45),
+                .init(color: .black.opacity(0.62), location: 1),
+            ], startPoint: .top, endPoint: .bottom)
             Color.black.opacity(dimmed ? 0.22 : 0)
         }
         .animation(.easeInOut(duration: 0.4), value: dimmed)
@@ -247,15 +268,15 @@ private struct BigArtwork: View {
             let side = min(geo.size.width, geo.size.height)
             ArtworkView(artwork: track.artwork, points: side)
                 .frame(width: side, height: side)
-                .clipShape(.rect(cornerRadius: 12))
+                .clipShape(.rect(cornerRadius: 8))
                 .matchedGeometryEffect(id: "art", in: namespace)
-                .shadow(color: .black.opacity(0.35), radius: isPlaying ? 24 : 10, y: isPlaying ? 16 : 6)
-                .scaleEffect(isPlaying ? 1 : 0.82)
+                .shadow(color: .black.opacity(0.45), radius: isPlaying ? 28 : 12, y: isPlaying ? 18 : 8)
+                .scaleEffect(isPlaying ? 1 : 0.9)
                 .animation(.spring(response: 0.45, dampingFraction: 0.72), value: isPlaying)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityLabel("Artwork for \(track.title)")
         }
-        .padding(.vertical, 16)
+        .padding(.vertical, 24)
     }
 }
 
@@ -298,10 +319,10 @@ private struct TitleRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 4) {
             VStack(alignment: .leading, spacing: 2) {
-                MarqueeText(text: track.title, font: large ? .title3.bold() : .headline)
+                MarqueeText(text: track.title, font: large ? .title2.weight(.heavy) : .headline)
                 Button { model.goToArtist(track) } label: {
                     Text(track.artistLine)
-                        .font(large ? .title3 : .subheadline)
+                        .font(large ? .body.weight(.medium) : .subheadline)
                         .foregroundStyle(.white.opacity(0.65))
                         .lineLimit(1)
                 }
@@ -311,28 +332,21 @@ private struct TitleRow: View {
             if model.canLike(track) {
                 let liked = model.isLiked(track)
                 Button { model.toggleLike(track) } label: {
+                    // A ring that fills when liked: the heart turns dark on a white disc.
                     Image(systemName: liked ? "heart.fill" : "heart")
-                        .font(.system(size: 22, weight: .semibold))
+                        .font(.system(size: 15, weight: .bold))
                         .contentTransition(.symbolEffect(.replace))
+                        .foregroundStyle(liked ? .black : .white)
+                        .frame(width: 32, height: 32)
+                        .background(liked ? AnyShapeStyle(.white) : AnyShapeStyle(.clear), in: .circle)
+                        .overlay { Circle().strokeBorder(.white.opacity(liked ? 0 : 0.75), lineWidth: 1.6) }
                         .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }
                 .buttonStyle(PressScale())
-                .foregroundStyle(.white.opacity(liked ? 1 : 0.85))
                 .sensoryFeedback(.selection, trigger: liked)
                 .accessibilityLabel(liked ? "Unlike" : "Like")
             }
-            // Plain symbols, lighter than the title: circles are kept for the active Lyrics / Playing Next button.
-            Menu {
-                TrackMenu(track: track)
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 22, weight: .semibold))
-                    .frame(width: 44, height: 44)
-                    .contentShape(.rect)
-            }
-            .foregroundStyle(.white.opacity(0.85))
-            .accessibilityLabel("More")
         }
     }
 }
@@ -408,12 +422,12 @@ private struct Controls: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 14) {
             Scrubber()
             Transport()
-            VolumeRow()
             BottomBar()
         }
+        .padding(.bottom, 6)
     }
 }
 
@@ -428,12 +442,18 @@ struct Scrubber: View {
         let elapsed = fraction * duration
         VStack(spacing: 6) {
             GeometryReader { geo in
+                let dragging = dragFraction != nil
                 ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.22))
-                    Capsule().fill(.white.opacity(dragFraction == nil ? 0.7 : 1))
+                    Capsule().fill(.white.opacity(0.25))
+                    Capsule().fill(.white)
                         .frame(width: max(0, geo.size.width * fraction))
+                    // The knob, a little larger while dragging.
+                    Circle().fill(.white)
+                        .frame(width: dragging ? 16 : 12, height: dragging ? 16 : 12)
+                        .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                        .offset(x: max(0, geo.size.width * fraction - (dragging ? 8 : 6)))
                 }
-                .frame(height: dragFraction == nil ? 7 : 12)
+                .frame(height: dragging ? 6 : 4)
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
                 .gesture(
@@ -454,7 +474,7 @@ struct Scrubber: View {
             HStack {
                 Text(Self.format(elapsed))
                 Spacer()
-                Text("-" + Self.format(PlaybackClock.remaining(elapsed: elapsed, total: duration)))
+                Text(Self.format(duration))
             }
             .font(.caption.weight(.medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.6))
@@ -494,14 +514,17 @@ private struct Transport: View {
             Spacer()
             Button { player.togglePlayPause() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 48))
+                    .font(.system(size: 28, weight: .bold))
                     .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 72, height: 64)
+                    .foregroundStyle(.black)
+                    .frame(width: 68, height: 68)
+                    .background(.white, in: .circle)
+                    .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
             }
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
             .overlay {
                 if player.state == .loading || player.state == .buffering {
-                    ProgressView().tint(.white).offset(y: 44).accessibilityHidden(true)
+                    ProgressView().tint(.black).accessibilityHidden(true)
                 }
             }
             Spacer()
@@ -539,11 +562,14 @@ private struct ModeToggle: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 19, weight: .semibold))
+                .font(.system(size: 20, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 40, height: 40)
-                .background(isOn ? AnyShapeStyle(.white.opacity(0.2)) : AnyShapeStyle(.clear), in: .circle)
                 .foregroundStyle(.white.opacity(isOn ? 1 : 0.55))
+                // On: a small dot under the symbol.
+                .overlay(alignment: .bottom) {
+                    Circle().fill(.white).frame(width: 4, height: 4).offset(y: 2).opacity(isOn ? 1 : 0)
+                }
         }
         .sensoryFeedback(.selection, trigger: symbol + "\(isOn)")
         .accessibilityLabel(label)
@@ -578,21 +604,18 @@ private struct BottomBar: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        HStack {
-            modeButton(.lyrics, symbol: "quote.bubble", activeSymbol: "quote.bubble.fill", label: "Lyrics")
-                .disabled(!(model.player.current.map { model.can(.lyrics, $0.provider) } ?? false))
-            Spacer()
+        HStack(spacing: 6) {
             RoutePicker()
                 .frame(width: 44, height: 44)
                 .accessibilityLabel("AirPlay")
             if let accessory = model.extensions.nowPlayingAccessory {
-                Spacer()
                 accessory
             }
             Spacer()
+            modeButton(.lyrics, symbol: "quote.bubble", activeSymbol: "quote.bubble.fill", label: "Lyrics")
+                .disabled(!(model.player.current.map { model.can(.lyrics, $0.provider) } ?? false))
             modeButton(.queue, symbol: "list.bullet", activeSymbol: "list.bullet", label: "Playing Next")
         }
-        .padding(.horizontal, 12)
     }
 
     private func modeButton(_ mode: NowPlayingMode, symbol: String, activeSymbol: String, label: String) -> some View {
