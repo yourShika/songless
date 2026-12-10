@@ -531,7 +531,7 @@ private struct Controls: View {
     var body: some View {
         VStack(spacing: 14) {
             Scrubber(accent: accent)
-            Transport()
+            Transport(accent: accent)
             BottomBar()
         }
         .padding(.bottom, 6)
@@ -610,6 +610,8 @@ struct Scrubber: View {
 }
 
 private struct Transport: View {
+    /// The song color of the progress bar (white when that setting is off), for the loading ring.
+    var accent: Color = .white
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -633,10 +635,15 @@ private struct Transport: View {
                     .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
             }
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
-            .overlay {
-                if player.state == .loading || player.state == .buffering {
-                    ProgressView().tint(.black).accessibilityHidden(true)
-                }
+            .accessibilityValue(isLoading ? String(localized: "Loading", bundle: .app) : "")
+            // Loading: a thin arc turns just outside the disc; the symbol stays as it is.
+            .background {
+                LoadingRing(color: model.songColoredProgress ? accent : .white.opacity(0.85), active: isLoading)
+                    .frame(width: 76, height: 76)
+                    .opacity(isLoading ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.25), value: isLoading)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
             Spacer()
             Button { player.next() } label: {
@@ -653,6 +660,8 @@ private struct Transport: View {
         .sensoryFeedback(.impact(weight: .medium), trigger: player.isPlaying)
         .padding(.vertical, 4)
     }
+
+    private var isLoading: Bool { model.player.state == .loading || model.player.state == .buffering }
 
     private func repeatLabel(_ mode: RepeatMode) -> LocalizedStringKey {
         switch mode {
@@ -744,6 +753,89 @@ private struct BottomBar: View {
         .accessibilityLabel(label)
         .accessibilityAddTraits(active ? .isSelected : [])
         .sensoryFeedback(.selection, trigger: active)
+    }
+}
+
+/// A thin arc around the play button while a song loads, turned by Core Animation (nothing re-renders in SwiftUI per
+/// frame). With Reduce Motion the whole ring pulses gently instead of turning.
+private struct LoadingRing: UIViewRepresentable {
+    let color: Color
+    let active: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeUIView(context: Context) -> RingView { RingView() }
+
+    func updateUIView(_ view: RingView, context: Context) {
+        view.update(color: UIColor(color), active: active, reduceMotion: reduceMotion)
+    }
+
+    final class RingView: UIView {
+        private let arc = CAShapeLayer()
+        private var active = false
+        private var reduceMotion = false
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            backgroundColor = .clear
+            arc.fillColor = UIColor.clear.cgColor
+            arc.lineWidth = 2.75
+            arc.lineCap = .round
+            layer.addSublayer(arc)
+        }
+
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            arc.frame = bounds
+            let inset = arc.lineWidth / 2
+            let rect = bounds.insetBy(dx: inset, dy: inset)
+            arc.path = UIBezierPath(ovalIn: rect).cgPath
+            // A bit over a quarter of the circle.
+            arc.strokeStart = 0
+            arc.strokeEnd = reduceMotion ? 1 : 0.28
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            // Animations are dropped when the view leaves the window (and the app the foreground): start again.
+            restart()
+        }
+
+        func update(color: UIColor, active: Bool, reduceMotion: Bool) {
+            arc.strokeColor = color.cgColor
+            let changed = active != self.active || reduceMotion != self.reduceMotion
+            self.active = active
+            self.reduceMotion = reduceMotion
+            if changed {
+                setNeedsLayout()
+                restart()
+            }
+        }
+
+        private func restart() {
+            arc.removeAllAnimations()
+            guard active, window != nil else { return }
+            if reduceMotion {
+                let pulse = CABasicAnimation(keyPath: "opacity")
+                pulse.fromValue = 1
+                pulse.toValue = 0.35
+                pulse.duration = 0.9
+                pulse.autoreverses = true
+                pulse.repeatCount = .infinity
+                pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                arc.add(pulse, forKey: "pulse")
+            } else {
+                let spin = CABasicAnimation(keyPath: "transform.rotation.z")
+                spin.fromValue = 0
+                spin.toValue = 2 * Double.pi
+                spin.duration = 0.9
+                spin.repeatCount = .infinity
+                spin.timingFunction = CAMediaTimingFunction(name: .linear)
+                arc.add(spin, forKey: "spin")
+            }
+        }
     }
 }
 
