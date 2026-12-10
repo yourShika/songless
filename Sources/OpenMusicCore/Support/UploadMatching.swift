@@ -36,10 +36,11 @@ extension SongMatching {
             let raw = SongMatching.words(title.lowercased())
             let folded = raw.map(Upload.fold)
             let junk = Upload.junkPositions(folded)
-            titleWords = folded.enumerated().filter { !junk.contains($0.offset) }.map(\.element)
+            let kept = folded.enumerated().filter { !junk.contains($0.offset) }.map(\.element)
+            titleWords = kept
             let versionWords = Set(versions.flatMap { $0.marks.flatMap { $0 } })
-            coreWords = Set(titleWords).subtracting(versionWords).subtracting(Upload.styleWords).subtracting(Upload.joining)
-            styles = Set(titleWords).intersection(Upload.styleWords)
+            coreWords = Set(kept).subtracting(versionWords).subtracting(Upload.styleWords).subtracting(Upload.joining)
+            styles = Set(kept).intersection(Upload.styleWords)
             names = track.artists.flatMap { Upload.split($0.name) }.map { SongMatching.words(Upload.fold($0)) }.filter { !$0.isEmpty }
             duration = track.duration
             var seen = Set<String>()
@@ -47,7 +48,7 @@ extension SongMatching {
                 .map(\.element).filter { seen.insert($0).inserted }
             // The listed artist (a label's upload names it; a fan's upload only has the uploader, often not the artist).
             if let artist = track.artists.first(where: { $0.id == nil }) ?? (track.provider == .soundcloud ? nil : track.artists.first),
-               !SongMatching.words(Upload.fold(artist.name)).allSatisfy({ titleWords.contains($0) }) {
+               !SongMatching.words(Upload.fold(artist.name)).allSatisfy({ kept.contains($0) }) {
                 query.append(artist.name)
             }
             self.query = query.joined(separator: " ")
