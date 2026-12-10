@@ -243,7 +243,11 @@ struct MixPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isShortScreen) private var isShortScreen
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var editing = false
+    @State private var palette: ArtworkPalette?
+    @State private var appeared = false
 
     var body: some View {
         if let mix = model.mixes.mix(id) {
@@ -261,49 +265,60 @@ struct MixPage: View {
                 }
                 .environment(\.editMode, .constant(editing ? .active : .inactive))
         } else {
-            ContentUnavailableView("Playlist Deleted", systemImage: "music.note.list")
+            TileUnavailableView(title: "Playlist Deleted", symbol: "music.note.list", color: .indigo)
+                .background { ColorWash(color: .indigo) }
         }
     }
 
     private func content(_ mix: Mix) -> some View {
         let isCurrent = model.player.currentContext == mix.context
-        let side: CGFloat = isShortScreen ? 160 : 240
+        let side: CGFloat = isShortScreen ? 180 : 260
+        let tint = PageTint(palette: palette, scheme: scheme)
+        let cover = MixArtwork.covers(mix).first
+        let services = ProviderID.allCases.filter { id in mix.tracks.contains { $0.provider == id } }
         return List {
             Section {
                 VStack(spacing: 6) {
                     MixArtwork(mix: mix, side: side)
-                        .clipShape(.rect(cornerRadius: 12))
-                        .shadow(color: .black.opacity(0.18), radius: 18, y: 10)
-                        .padding(.bottom, 10)
-                    Text(mix.title).font(.title2.bold()).multilineTextAlignment(.center)
-                    Text(mix.summary).font(.footnote.weight(.semibold)).foregroundStyle(.secondaryText)
+                        .clipShape(.rect(cornerRadius: 16))
+                        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(.white.opacity(0.14), lineWidth: 0.5) }
+                        .shadow(color: (palette?.colors[4] ?? Color.songlessGlow).opacity(0.6), radius: 28, y: 14)
+                        .padding(.bottom, 14)
+                        .scaleEffect(appeared || reduceMotion ? 1 : 0.92)
+                        .opacity(appeared ? 1 : 0)
+                    Text(mix.title).font(.title2.bold()).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 6) {
+                        ForEach(services, id: \.self) { ServiceMark(id: $0, size: 16) }
+                        Text(mix.summary).font(.footnote.weight(.semibold)).foregroundStyle(.secondaryText)
+                    }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.top, 4)
+                .padding(.top, 8)
+                .padding(.bottom, 6)
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
                 if mix.tracks.isEmpty {
-                    ContentUnavailableView {
-                        Label("No Songs Yet", systemImage: "text.badge.plus")
-                    } description: {
-                        Text("Add songs from YouTube Music or Spotify with “Add to Playlist” in any song's menu.")
-                    }
+                    TileUnavailableView(title: "No Songs Yet", symbol: "text.badge.plus", color: .indigo,
+                                        message: Text("Add songs from YouTube Music or Spotify with “Add to Playlist” in any song's menu."))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                 } else {
-                    PlayShuffleButtons(
+                    TintedPlayButtons(
+                        tint: tint,
+                        isCurrentPlaying: isCurrent && model.player.isPlaying,
                         play: { if isCurrent { model.player.togglePlayPause() } else { model.play(mix) } },
-                        shuffle: { model.play(mix, shuffled: true) },
-                        isCurrentPlaying: isCurrent && model.player.isPlaying
+                        shuffle: { model.play(mix, shuffled: true) }
                     )
-                    .padding(.horizontal, -Metrics.gutter)
+                    .padding(.bottom, 8)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                 }
             }
             Section {
                 ForEach(Array(mix.tracks.enumerated()), id: \.element.id) { i, track in
-                    TrackRow(track: track, service: track.provider) { model.play(mix, startAt: i) }
+                    SongRow(track: track, subtitle: track.artistLine, service: track.provider, showsDuration: true) { model.play(mix, startAt: i) }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparatorTint(.white.opacity(0.12))
                     .swipeActions(edge: .trailing) {
                         Button("Remove", systemImage: "trash", role: .destructive) { model.mixes.remove(track, from: mix.id) }
                     }
@@ -313,6 +328,15 @@ struct MixPage: View {
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background { PaletteBackground(palette: palette) }
+        .tint(tint.accent)
+        .task(id: cover?.url(minPixels: 64)) {
+            if palette == nil { palette = ArtworkPalette.cached(cover) }
+            guard let sampled = await ArtworkPalette.resolved(cover) else { return }
+            withAnimation(.easeInOut(duration: 0.7)) { palette = sampled }
+        }
+        .onAppear { withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.6, bounce: 0.2)) { appeared = true } }
     }
 }
 
