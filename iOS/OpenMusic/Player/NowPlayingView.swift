@@ -177,7 +177,7 @@ struct CanvasMark: View {
 
     var body: some View {
         Button {
-            model.show(Toast(text: text, symbol: symbol))
+            model.show(AppModel.Toast(text: text, symbol: symbol))
         } label: {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .semibold))
