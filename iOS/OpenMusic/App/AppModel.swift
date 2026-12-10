@@ -92,6 +92,14 @@ final class AppModel {
     var songColoredProgress = UserDefaults.standard.object(forKey: "nowPlaying.songColoredProgress") as? Bool ?? true {
         didSet { UserDefaults.standard.set(songColoredProgress, forKey: "nowPlaying.songColoredProgress") }
     }
+    /// Settings › Now Playing › Lyrics Style.
+    var lyricsStyle = LyricsStyle(rawValue: UserDefaults.standard.string(forKey: "nowPlaying.lyricsStyle") ?? "") ?? .classic {
+        didSet { UserDefaults.standard.set(lyricsStyle.rawValue, forKey: "nowPlaying.lyricsStyle") }
+    }
+    /// The full lyrics show karaoke. Not kept across launches; turning it off turns Reduce Vocals off.
+    var karaoke = false {
+        didSet { if !karaoke, VocalReduction.shared.amount != 0 { VocalReduction.shared.amount = 0 } }
+    }
     /// Settings › Language: "" follows the iPhone, else "en", "de" or "pl" (`AppLanguage`).
     var language = AppLanguage.choice {
         didSet { AppLanguage.set(language) }

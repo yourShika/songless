@@ -21,6 +21,9 @@ private final class Slot {
     /// Silence at the item's start and end, once measured (Skip Silence).
     var silence: SilenceInfo?
     var silenceTask: Task<Void, Never>?
+    /// The item carries the Reduce Vocals tap (or one is being attached).
+    var vocalTap = false
+    var vocalTask: Task<Void, Never>?
 
     var item: AVPlayerItem? { player.currentItem }
     var isUsable: Bool { track != nil && item != nil && item?.status != .failed }
@@ -50,6 +53,9 @@ private final class Slot {
         silenceTask?.cancel()
         silenceTask = nil
         silence = nil
+        vocalTask?.cancel()
+        vocalTask = nil
+        vocalTap = false
     }
 }
 
@@ -140,6 +146,9 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     private var preparedStream: (trackID: String, stream: PlayableStream)?
     private var prepareTask: Task<Void, Never>?
 
+    /// Swapping the playing song's HLS item for its file (Reduce Vocals).
+    private var vocalSwitch: Task<Void, Never>?
+
     private var timeObserver: Any?
     private var timeObserverPlayer: AVPlayer?
     private var stallTask: Task<Void, Never>?
@@ -163,6 +172,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         standby = Slot()
         observeTimeControl(of: active)
         if let standby { observeTimeControl(of: standby) }
+        VocalReduction.shared.register(self)
     }
 
     // MARK: PlaybackEngine
@@ -399,6 +409,11 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
             return local
         }
         resolveCount += 1
+        // Reduce Vocals is on: a stream its tap can reach (YouTube Music's file instead of HLS), when there is one.
+        if VocalReduction.shared.amount > 0, let direct = try? await resolver.processableStream(for: track) {
+            if let seconds = direct.duration { onDurationResolved?(track.id, seconds) }
+            return direct
+        }
         let stream = try await resolver.resolveStream(for: track, forceRefresh: forceRefresh)
         // The current song's length shows before the item reports one; the next song's fills its queue row.
         if let seconds = stream.duration { onDurationResolved?(track.id, seconds) }
@@ -440,6 +455,109 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         slot.player.replaceCurrentItem(with: item)
         applyVolumes()
         applySilence(to: slot)
+        slot.vocalTask?.cancel()
+        slot.vocalTask = nil
+        slot.vocalTap = false
+        if VocalReduction.shared.amount > 0 { applyVocalFilter(to: slot) }
+    }
+
+    // MARK: Reduce Vocals
+
+    /// The slider crossed zero or moved: taps on (or off) every item; the taps read the amount themselves.
+    func vocalAmountChanged() {
+        let on = VocalReduction.shared.amount > 0
+        for slot in slots {
+            if on {
+                if !slot.vocalTap { applyVocalFilter(to: slot) }
+            } else if slot.vocalTap {
+                slot.vocalTask?.cancel()
+                slot.vocalTask = nil
+                slot.vocalTap = false
+                slot.item?.audioMix = nil
+                if let id = slot.track?.id { VocalReduction.shared.set(.off, for: id) }
+            }
+        }
+        // The next song, already resolved as HLS, would play unfiltered: resolve it again.
+        let preparedHLS = preparedStream.map { !VocalReduction.canTap($0.stream) } ?? false
+        let standbyHLS = standby?.stream.map { !VocalReduction.canTap($0) } ?? false
+        if on, fading == nil, let next = nextTrack, preparedHLS || standbyHLS {
+            if standbyHLS { standby?.clear() }
+            preparedStream = nil
+            nextTrack = nil
+            prepareNext(next)
+        }
+    }
+
+    /// Puts the tap on the slot's item, once its audio track is known. An HLS item of the playing song is swapped
+    /// for the same audio as a file first, when the service has one.
+    private func applyVocalFilter(to slot: Slot) {
+        guard let track = slot.track, let stream = slot.stream, let item = slot.item else { return }
+        slot.vocalTap = true
+        guard VocalReduction.canTap(stream) else {
+            // Tried once per song while the filter stays on (`vocalTap` stays set): the slider moving doesn't ask again.
+            if slot === active { switchToTappable(track) }
+            return
+        }
+        let asset = item.asset
+        slot.vocalTask = Task { [weak self, weak slot] in
+            let audio = try? await asset.loadTracks(withMediaType: .audio).first
+            guard !Task.isCancelled, let self, let slot, slot.item === item, slot.vocalTap else { return }
+            guard let audio, let mix = VocalTap.audioMix(for: audio) else {
+                diag("player", "vocal filter: no audio track to tap for \(track.title)")
+                VocalReduction.shared.set(.unavailable, for: track.id)
+                return
+            }
+            item.audioMix = mix
+            VocalReduction.shared.set(.filtering, for: track.id)
+            if slot === self.active { diag("player", "vocal filter on for \(track.title)") }
+        }
+    }
+
+    /// The playing song streams as HLS: fetch it as a file and continue from the same place, as a recovery does.
+    private func switchToTappable(_ track: Track) {
+        VocalReduction.shared.set(.switching, for: track.id)
+        let generation = loadGeneration
+        let item = active.item
+        vocalSwitch?.cancel()
+        vocalSwitch = Task { [weak self] in
+            // A song still loading (its HLS stream was resolved before the filter came on) is swapped once it plays.
+            for _ in 0..<100 {
+                guard let self, self.isLoading || self.isRecovering else { break }
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            guard let self, !Task.isCancelled else { return }
+            let stream = try? await self.resolver.processableStream(for: track)
+            let position = self.currentTime
+            guard generation == self.loadGeneration, !Task.isCancelled, self.active.item === item,
+                  VocalReduction.shared.amount > 0, !self.isLoading, !self.isRecovering else {
+                if VocalReduction.shared.status(for: track.id) == .switching { VocalReduction.shared.set(.off, for: track.id) }
+                return
+            }
+            guard let stream else {
+                diag("player", "vocal filter: \(track.title) only streams as HLS")
+                VocalReduction.shared.set(.unavailable, for: track.id)
+                return
+            }
+            // While swapping, the old item's pause isn't the listener's (`timeControlChanged` skips it).
+            self.isRecovering = true
+            self.active.lastGoodTime = max(position, self.active.lastGoodTime)
+            let recoveries = self.active.recoveries
+            self.install(stream, for: track, into: self.active)
+            self.active.recoveries = recoveries
+            let resume = self.active.lastGoodTime
+            if resume > 0 {
+                await self.active.player.seek(to: Self.cmTime(resume), toleranceBefore: .zero, toleranceAfter: .zero)
+            }
+            guard generation == self.loadGeneration else { return }
+            self.isRecovering = false
+            diag("player", "vocal filter: \(track.title) switched from HLS to the audio file at \(Int(resume)) s")
+            if self.wantsToPlay {
+                self.active.player.play()
+                self.emitCurrentState()
+            } else {
+                self.emit(.state(.paused))
+            }
+        }
     }
 
     // MARK: Skip Silence

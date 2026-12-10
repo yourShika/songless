@@ -780,3 +780,30 @@
 "Only a Songless Playlist can hold this song" = "Nur eine Songless-Playlist kann diesen Song aufnehmen";
 "Include This Song" = "Song aufnehmen";
 "Skip This Song" = "Song auslassen";
+
+/* Lyrics Style and Karaoke */
+"Classic" = "Klassisch";
+"Glow" = "Leuchten";
+"Focus" = "Fokus";
+"Bounce" = "Hüpfen";
+"Wave" = "Welle";
+"The sung line lights up, the others dim." = "Die gesungene Zeile leuchtet auf, die anderen werden blasser.";
+"The sung line glows in the song's color." = "Die gesungene Zeile leuchtet in der Farbe des Songs.";
+"The sung line grows, the others blur the further away they are." = "Die gesungene Zeile wird größer, die anderen verschwimmen, je weiter sie entfernt sind.";
+"Each new line springs up." = "Jede neue Zeile hüpft nach oben.";
+"The words of each new line rise one after another." = "Die Wörter jeder neuen Zeile steigen nacheinander auf.";
+"With Reduce Motion on, Bounce and Wave fade like Classic. Karaoke, in the full lyrics, fills each line word by word in any style." = "Mit „Bewegung reduzieren“ blenden Hüpfen und Welle nur über, wie Klassisch. Karaoke im ganzen Songtext füllt jede Zeile Wort für Wort, egal welcher Stil.";
+"Lyrics Style" = "Songtext-Stil";
+"How the full lyrics move from line to line." = "Wie der ganze Songtext von Zeile zu Zeile wechselt.";
+"City lights are calling" = "Die Lichter der Stadt rufen";
+"We run until the morning" = "Wir laufen bis zum Morgen";
+"Every word a little louder" = "Jedes Wort ein bisschen lauter";
+"Sing it back to me" = "Sing es mir zurück";
+"Karaoke" = "Karaoke";
+"Reduce Vocals" = "Gesang leiser";
+"Experimental" = "Experimentell";
+"Getting the song as a file the filter can reach…" = "Song wird als Datei geholt, die der Filter bearbeiten kann …";
+"Lowers what's sung in the middle of the mix. Works best on studio recordings." = "Macht leiser, was in der Mitte des Mixes gesungen wird. Klappt am besten bei Studioaufnahmen.";
+"Spotify plays in the Spotify app, where Songless can't change the sound." = "Spotify spielt in der Spotify-App, dort kann Songless den Klang nicht ändern.";
+"SoundCloud only streams in a format the filter can't reach. Download the song to use it." = "SoundCloud streamt nur in einem Format, an das der Filter nicht herankommt. Lade den Song herunter, um ihn zu nutzen.";
+"This song's stream can't be filtered." = "Der Stream dieses Songs lässt sich nicht filtern.";

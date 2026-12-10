@@ -148,9 +148,11 @@ public struct LRCLibClient: Sendable {
     ///
     /// Handles `[mm:ss.xx]`, `[mm:ss.xxx]`, `[mm:ss]`, `[mm:ss:xx]`, several timestamps on one line,
     /// and the `[offset:±ms]` tag (positive offsets shift lyrics earlier). Other tags are ignored.
+    /// Enhanced LRC's word tags (`[00:12.00]<00:12.00>Never <00:12.40>gonna<00:12.90>`) become the line's `words`
+    /// (a last tag with no text after it is where the line ends); the line's text is shown without them.
     public static func parseLRC(_ text: String) -> [LyricLine] {
         var offset: TimeInterval = 0
-        var lines: [(time: TimeInterval, order: Int, text: String)] = []
+        var lines: [(time: TimeInterval, order: Int, text: String, words: [LyricWord]?, end: TimeInterval?)] = []
         var order = 0
         for rawLine in text.components(separatedBy: .newlines) {
             var rest = Substring(rawLine.trimmingCharacters(in: .whitespaces))
@@ -166,15 +168,72 @@ public struct LRCLibClient: Sendable {
                 rest = rest[rest.index(after: close)...]
             }
             guard !times.isEmpty else { continue }
-            let lyric = rest.trimmingCharacters(in: .whitespaces)
+            let (lyric, words, end) = parseWords(rest)
             for time in times {
-                lines.append((time, order, lyric))
+                // A line repeated at several times ([00:10][00:40]) carries its word times shifted with it.
+                let shift = time - times[0]
+                let moved = shift == 0 ? words : words?.map { LyricWord(time: $0.time + shift, text: $0.text) }
+                lines.append((time, order, lyric, moved, end.map { $0 + shift }))
                 order += 1
             }
         }
         return lines
             .sorted { $0.time == $1.time ? $0.order < $1.order : $0.time < $1.time }
-            .map { LyricLine(time: max(0, $0.time - offset), text: $0.text) }
+            .map { line in
+                LyricLine(time: max(0, line.time - offset), text: line.text,
+                          words: line.words?.map { LyricWord(time: max(0, $0.time - offset), text: $0.text) },
+                          end: line.end.map { max(0, $0 - offset) })
+            }
+    }
+
+    /// Splits a line's text at its `<mm:ss.xx>` word tags. Text without tags comes back as it is, with no words.
+    static func parseWords(_ rest: Substring) -> (text: String, words: [LyricWord]?, end: TimeInterval?) {
+        var words: [LyricWord] = []
+        var lead = ""
+        var current: (time: TimeInterval, text: String)?
+        var end: TimeInterval?
+        var s = rest[...]
+        while let open = s.firstIndex(of: "<") {
+            guard let close = s[open...].firstIndex(of: ">"),
+                  let time = parseTimestamp(s[s.index(after: open)..<close]) else {
+                // Not a tag ("<3"): plain text.
+                let upTo = s.index(after: open)
+                if let c = current { current = (c.time, c.text + s[..<upTo]) } else { lead += s[..<upTo] }
+                s = s[upTo...]
+                continue
+            }
+            let before = String(s[..<open])
+            if let c = current {
+                let text = c.text + before
+                if text.trimmingCharacters(in: .whitespaces).isEmpty {
+                    // Only a space between two tags: it belongs to the word before.
+                    if let last = words.popLast() { words.append(LyricWord(time: last.time, text: last.text + text)) }
+                } else {
+                    words.append(LyricWord(time: c.time, text: text))
+                }
+            } else {
+                lead += before
+            }
+            current = (time, "")
+            s = s[s.index(after: close)...]
+        }
+        if let c = current {
+            let text = c.text + s
+            if text.trimmingCharacters(in: .whitespaces).isEmpty {
+                end = c.time
+            } else {
+                words.append(LyricWord(time: c.time, text: text))
+            }
+        } else {
+            lead += s
+        }
+        guard !words.isEmpty else { return (rest.trimmingCharacters(in: .whitespaces), nil, nil) }
+        if !lead.trimmingCharacters(in: .whitespaces).isEmpty, let first = words.first {
+            words[0] = LyricWord(time: first.time, text: lead + first.text)
+        }
+        let joined = words.map(\.text).joined()
+        let text = joined.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+        return (text, words, end)
     }
 
     static func parseTimestamp(_ tag: Substring) -> TimeInterval? {

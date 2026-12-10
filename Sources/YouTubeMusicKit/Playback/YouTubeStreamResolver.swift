@@ -123,6 +123,18 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
         try await downloadPlan(videoId: track.providerID)
     }
 
+    /// The song's direct audio file (itag 140) instead of the HLS rendition, for Reduce Vocals: audio taps don't see
+    /// HLS. Not cached, so the next normal play still gets HLS.
+    public func processableStream(for track: Track) async throws -> PlayableStream? {
+        for (name, profile) in Self.order where name != "IOS" {
+            guard let info = try? await client.player(videoId: track.providerID, profile: profile), info.status == "OK",
+                  let resolution = try? await usable(info, client: name, profile: profile, directOnly: true) else { continue }
+            diag("youtube", "direct audio for the vocal filter from \(name), itag \(resolution.itag.map(String.init) ?? "?")")
+            return resolution.stream
+        }
+        return nil
+    }
+
     /// Resolve (or reuse a cached, unexpired resolution) and report which client produced it.
     /// `forceRefresh` drops the cached entry first: googlevideo can revoke a URL well before `expiresAt`.
     public func resolve(videoId: String, forceRefresh: Bool = false) async throws -> Resolution {
@@ -194,10 +206,10 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
         throw ProviderError.unplayable(failures.joined(separator: "; "))
     }
 
-    private func usable(_ info: PlayerInfo, client name: String, profile: InnerTubeProfile) async throws -> Resolution? {
+    private func usable(_ info: PlayerInfo, client name: String, profile: InnerTubeProfile, directOnly: Bool = false) async throws -> Resolution? {
         let expires = Date().addingTimeInterval(info.expiresIn ?? 6 * 3600)
         let headers = ["User-Agent": profile.userAgent]
-        let mode = LaunchEnvironment.current["OPENMUSIC_YTM_STREAM"] // "hls" | "direct" (testing)
+        let mode = directOnly ? "direct" : LaunchEnvironment.current["OPENMUSIC_YTM_STREAM"] // "hls" | "direct" (testing)
         // The same audio as a file with a segment index: Skip Silence fetches its first and last seconds from it.
         let silence: SilenceSource? = info.bestDirectAudio.flatMap { f in
             guard let url = f.url, let initRange = f.initRange, let indexRange = f.indexRange else { return nil }

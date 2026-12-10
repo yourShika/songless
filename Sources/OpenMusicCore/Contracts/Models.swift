@@ -475,8 +475,26 @@ public struct LyricLine: Hashable, Sendable, Codable {
     /// Start time in seconds, nil for unsynced lyrics.
     public var time: TimeInterval?
     public var text: String
+    /// When each word (or syllable) starts, when the source times them (enhanced LRC's `<mm:ss.xx>` tags). Their
+    /// texts joined make `text`.
+    public var words: [LyricWord]?
+    /// When the line's last word ends, when the source says.
+    public var end: TimeInterval?
 
-    public init(time: TimeInterval? = nil, text: String) {
+    public init(time: TimeInterval? = nil, text: String, words: [LyricWord]? = nil, end: TimeInterval? = nil) {
+        self.time = time
+        self.text = text
+        self.words = words
+        self.end = end
+    }
+}
+
+/// A timed piece of a lyric line: a word with the space after it, or a syllable of a word ("Hel", "lo ").
+public struct LyricWord: Hashable, Sendable, Codable {
+    public var time: TimeInterval
+    public var text: String
+
+    public init(time: TimeInterval, text: String) {
         self.time = time
         self.text = text
     }

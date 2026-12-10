@@ -30,6 +30,22 @@ import Testing
         #expect(lines.map(\.time) == [0, 9.5]) // shifted earlier, clamped at 0
     }
 
+    @Test func readsWordTimes() {
+        let lines = LRCLibClient.parseLRC("""
+        [00:10.00]<00:10.00>Never <00:10.40>gonna <00:10.90>give <00:11.30>you <00:11.60>up<00:12.20>
+        [00:13.00]<00:13.00>Hel<00:13.20>lo <00:13.50>world
+        [00:15.00]Plain line <3 you
+        [00:17.00][00:30.00]<00:17.00>Twice <00:17.50>here<00:18.00>
+        """)
+        #expect(lines.map(\.text) == ["Never gonna give you up", "Hello world", "Plain line <3 you", "Twice here", "Twice here"])
+        #expect(lines[0].words?.map(\.text) == ["Never ", "gonna ", "give ", "you ", "up"])
+        #expect(abs((lines[0].end ?? 0) - 12.2) < 0.001)
+        #expect(lines[1].words?.map { ($0.time * 100).rounded() } == [1300, 1320, 1350])
+        #expect(lines[2].words == nil)
+        #expect(lines[4].words?.map(\.time) == [30, 30.5])  // the repeat carries its words along
+        #expect(lines[4].end == 31)
+    }
+
     @Test func ignoresMetadataAndJunk() {
         #expect(LRCLibClient.parseLRC("[ar:Someone]\n[ti:Song]\nplain text\n[99:99.99] bad").isEmpty)
     }

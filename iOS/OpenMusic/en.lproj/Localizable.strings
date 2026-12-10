@@ -780,3 +780,30 @@
 "Only a Songless Playlist can hold this song" = "Only a Songless Playlist can hold this song";
 "Include This Song" = "Include This Song";
 "Skip This Song" = "Skip This Song";
+
+/* Lyrics Style and Karaoke */
+"Classic" = "Classic";
+"Glow" = "Glow";
+"Focus" = "Focus";
+"Bounce" = "Bounce";
+"Wave" = "Wave";
+"The sung line lights up, the others dim." = "The sung line lights up, the others dim.";
+"The sung line glows in the song's color." = "The sung line glows in the song's color.";
+"The sung line grows, the others blur the further away they are." = "The sung line grows, the others blur the further away they are.";
+"Each new line springs up." = "Each new line springs up.";
+"The words of each new line rise one after another." = "The words of each new line rise one after another.";
+"With Reduce Motion on, Bounce and Wave fade like Classic. Karaoke, in the full lyrics, fills each line word by word in any style." = "With Reduce Motion on, Bounce and Wave fade like Classic. Karaoke, in the full lyrics, fills each line word by word in any style.";
+"Lyrics Style" = "Lyrics Style";
+"How the full lyrics move from line to line." = "How the full lyrics move from line to line.";
+"City lights are calling" = "City lights are calling";
+"We run until the morning" = "We run until the morning";
+"Every word a little louder" = "Every word a little louder";
+"Sing it back to me" = "Sing it back to me";
+"Karaoke" = "Karaoke";
+"Reduce Vocals" = "Reduce Vocals";
+"Experimental" = "Experimental";
+"Getting the song as a file the filter can reach…" = "Getting the song as a file the filter can reach…";
+"Lowers what's sung in the middle of the mix. Works best on studio recordings." = "Lowers what's sung in the middle of the mix. Works best on studio recordings.";
+"Spotify plays in the Spotify app, where Songless can't change the sound." = "Spotify plays in the Spotify app, where Songless can't change the sound.";
+"SoundCloud only streams in a format the filter can't reach. Download the song to use it." = "SoundCloud only streams in a format the filter can't reach. Download the song to use it.";
+"This song's stream can't be filtered." = "This song's stream can't be filtered.";

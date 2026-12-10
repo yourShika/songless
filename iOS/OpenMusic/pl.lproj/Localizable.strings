@@ -780,3 +780,30 @@
 "Only a Songless Playlist can hold this song" = "Tylko playlista Songless może zawierać ten utwór";
 "Include This Song" = "Uwzględnij ten utwór";
 "Skip This Song" = "Pomiń ten utwór";
+
+/* Lyrics Style and Karaoke */
+"Classic" = "Klasyczny";
+"Glow" = "Poświata";
+"Focus" = "Skupienie";
+"Bounce" = "Podskok";
+"Wave" = "Fala";
+"The sung line lights up, the others dim." = "Śpiewana linijka się rozjaśnia, pozostałe przygasają.";
+"The sung line glows in the song's color." = "Śpiewana linijka świeci kolorem utworu.";
+"The sung line grows, the others blur the further away they are." = "Śpiewana linijka się powiększa, a pozostałe rozmywają się tym bardziej, im są dalej.";
+"Each new line springs up." = "Każda nowa linijka podskakuje do góry.";
+"The words of each new line rise one after another." = "Słowa każdej nowej linijki unoszą się jedno po drugim.";
+"With Reduce Motion on, Bounce and Wave fade like Classic. Karaoke, in the full lyrics, fills each line word by word in any style." = "Gdy włączone jest „Ogranicz ruch”, Podskok i Fala tylko się przenikają, jak Klasyczny. Karaoke w pełnym tekście wypełnia każdą linijkę słowo po słowie w każdym stylu.";
+"Lyrics Style" = "Styl tekstu";
+"How the full lyrics move from line to line." = "Jak pełny tekst przechodzi od linijki do linijki.";
+"City lights are calling" = "Światła miasta wołają";
+"We run until the morning" = "Biegniemy aż do rana";
+"Every word a little louder" = "Każde słowo trochę głośniej";
+"Sing it back to me" = "Zaśpiewaj mi to jeszcze raz";
+"Karaoke" = "Karaoke";
+"Reduce Vocals" = "Ścisz wokal";
+"Experimental" = "Eksperymentalne";
+"Getting the song as a file the filter can reach…" = "Pobieranie utworu jako pliku, który filtr może obrobić…";
+"Lowers what's sung in the middle of the mix. Works best on studio recordings." = "Ścisza to, co śpiewane jest na środku miksu. Najlepiej działa z nagraniami studyjnymi.";
+"Spotify plays in the Spotify app, where Songless can't change the sound." = "Spotify gra w aplikacji Spotify, gdzie Songless nie może zmienić dźwięku.";
+"SoundCloud only streams in a format the filter can't reach. Download the song to use it." = "SoundCloud streamuje tylko w formacie, do którego filtr nie ma dostępu. Pobierz utwór, żeby go użyć.";
+"This song's stream can't be filtered." = "Strumienia tego utworu nie da się przefiltrować.";

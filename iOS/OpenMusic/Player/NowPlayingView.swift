@@ -76,7 +76,7 @@ struct NowPlayingView: View {
                         .padding(.bottom, 18)
                     case .lyrics:
                         CompactHeader(track: track, namespace: art)
-                        LyricsPane(track: track).id(track.id)
+                        LyricsPane(track: track, accent: songAccent).id(track.id)
                     case .queue:
                         CompactHeader(track: track, namespace: art)
                         QueuePane()
@@ -143,6 +143,9 @@ struct NowPlayingView: View {
             _ = await (liked, lyrics, header)
         }
         .accessibilityAction(.escape) { dismiss() }
+        // Karaoke (and its Reduce Vocals) belongs to the full lyrics: leaving them ends it.
+        .onChange(of: model.nowPlayingMode) { _, mode in if mode != .lyrics { model.karaoke = false } }
+        .onDisappear { model.karaoke = false }
     }
 
     /// The played part of the progress bar: the song's color (Settings › Now Playing), else white. Changes with the
@@ -150,6 +153,11 @@ struct NowPlayingView: View {
     private var progressAccent: Color {
         guard model.songColoredProgress else { return .white }
         return (palette ?? ArtworkPalette.cached(model.player.current?.artwork))?.accent ?? .white
+    }
+
+    /// The song's color for the lyrics' Glow and karaoke, whatever the progress bar does.
+    private var songAccent: Color {
+        (palette ?? ArtworkPalette.cached(model.player.current?.artwork))?.accent ?? .white
     }
 
     /// The lyrics card's color: the middle of the cover, deepened.

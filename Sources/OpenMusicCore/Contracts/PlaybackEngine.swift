@@ -70,6 +70,9 @@ public protocol StreamResolver: Sendable {
     /// `forceRefresh: true` skips any cached stream and asks the service again. Recovery after a stream
     /// failed uses it, so a URL revoked before its nominal expiry isn't handed back.
     func resolveStream(for track: Track, forceRefresh: Bool) async throws -> PlayableStream
+    /// The same audio as a stream an audio tap can process (a plain file, not HLS), always fresh, for Reduce Vocals
+    /// (`VocalReduction`). Nil when the service has none; the default.
+    func processableStream(for track: Track) async throws -> PlayableStream?
 }
 
 public extension StreamResolver {
@@ -77,6 +80,8 @@ public extension StreamResolver {
     func resolveStream(for track: Track, forceRefresh: Bool) async throws -> PlayableStream {
         try await resolveStream(for: track)
     }
+
+    func processableStream(for track: Track) async throws -> PlayableStream? { nil }
 }
 
 /// How to save a song's audio for offline listening: the requests whose bodies, joined in order, make one file

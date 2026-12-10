@@ -3,10 +3,14 @@ import SwiftUI
 
 // MARK: Lyrics
 
-/// Lyrics for the current song. Synced lyrics follow playback and a tap on a line jumps there.
+/// Lyrics for the current song. Synced lyrics follow playback and a tap on a line jumps there; the karaoke switch
+/// shows them a line at a time, filling word by word.
 struct LyricsPane: View {
     let track: Track
+    /// The song's color (`ArtworkPalette.accent`): Glow and karaoke use it.
+    var accent: Color = .white
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase: LoadPhase<Lyrics?> = .loading
 
     var body: some View {
@@ -18,7 +22,17 @@ struct LyricsPane: View {
                 message(title: "Lyrics Unavailable", detail: Text(error))
             case .loaded(let lyrics?) where !lyrics.lines.isEmpty:
                 if lyrics.isSynced {
-                    SyncedLyrics(lyrics: lyrics)
+                    Group {
+                        if model.karaoke {
+                            KaraokeLyrics(lyrics: lyrics, track: track, accent: accent)
+                                .padding(.top, 44)
+                                .transition(.opacity)
+                        } else {
+                            SyncedLyrics(lyrics: lyrics, style: model.lyricsStyle.calmed(reduceMotion), accent: accent)
+                                .transition(.opacity)
+                        }
+                    }
+                    .overlay(alignment: .topTrailing) { KaraokeButton().offset(x: 8) }
                 } else {
                     PlainLyrics(lyrics: lyrics)
                 }
@@ -58,6 +72,8 @@ struct LyricsPane: View {
 ///   fades in; only later line changes glide.
 private struct SyncedLyrics: View {
     let lyrics: Lyrics
+    let style: LyricsStyle
+    let accent: Color
     /// Each timed line's index and time, in order, for the clock's lookup.
     private let cues: [LyricCue]
     @Environment(AppModel.self) private var model
@@ -67,8 +83,10 @@ private struct SyncedLyrics: View {
     /// The first line is placed by `onAppear`; its `onChange` must not glide there again during the transition.
     @State private var placedInstantly = false
 
-    init(lyrics: Lyrics) {
+    init(lyrics: Lyrics, style: LyricsStyle, accent: Color) {
         self.lyrics = lyrics
+        self.style = style
+        self.accent = accent
         cues = lyrics.lines.enumerated().compactMap { i, line in line.time.map { LyricCue(index: i, time: $0) } }
     }
 
@@ -81,7 +99,8 @@ private struct SyncedLyrics: View {
                     ForEach(lyrics.lines.indices, id: \.self) { i in
                         let line = lyrics.lines[i]
                         LyricRow(text: line.text, emphasis: LyricRow.Emphasis(i, active: active),
-                                 blur: manualScrollAt == nil ? LyricRow.blur(distance: abs(i - (active ?? 0))) : 0) {
+                                 blur: manualScrollAt == nil ? LyricRow.blur(distance: abs(i - (active ?? 0)), style: style) : 0,
+                                 style: style, accent: accent) {
                             if let time = line.time { model.player.seek(to: time); setManualScroll(nil) }
                         }
                         .equatable()
@@ -173,8 +192,9 @@ private struct LyricsClock: View {
 /// One synced line. Equatable on what it shows, so a new sung line redraws only the rows whose look changes.
 /// The dimming is view opacity, not a text color: an animated text color redraws the glyphs on the CPU every frame.
 /// Lines blur a little more the further they are from the sung one; rows are lazy, so only the few on screen carry
-/// the filter.
-private struct LyricRow: View, Equatable {
+/// the filter. The style (Settings › Now Playing › Lyrics Style) adds a glow in the song's color (Glow), more blur
+/// and a larger sung line (Focus), a hop (Bounce) or words rising one by one (Wave).
+struct LyricRow: View, Equatable {
     enum Emphasis: Equatable {
         case active, sung, upcoming
 
@@ -197,33 +217,108 @@ private struct LyricRow: View, Equatable {
     let text: String
     let emphasis: Emphasis
     let blur: CGFloat
+    var style: LyricsStyle = .classic
+    var accent: Color = .white
+    /// Smaller, for the preview in Settings.
+    var compact = false
     let seek: () -> Void
     /// Large, like Apple Music's lyrics, and still following Dynamic Type.
     @ScaledMetric(relativeTo: .title) private var size: CGFloat = 30
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Counts the times this line became the sung one: Bounce hops on each.
+    @State private var hops = 0
 
-    /// No blur on the sung line and its neighbours, then a little more per line.
-    static func blur(distance: Int) -> CGFloat {
-        distance <= 1 ? 0 : min(2.4, CGFloat(distance - 1) * 0.8)
+    /// No blur on the sung line and its neighbours, then a little more per line; Focus blurs more, from the
+    /// neighbours on.
+    static func blur(distance: Int, style: LyricsStyle = .classic) -> CGFloat {
+        if style == .focus { return distance == 0 ? 0 : min(6, 1.2 + CGFloat(distance - 1) * 1.4) }
+        return distance <= 1 ? 0 : min(2.4, CGFloat(distance - 1) * 0.8)
     }
 
-    static func == (a: LyricRow, b: LyricRow) -> Bool { a.text == b.text && a.emphasis == b.emphasis && a.blur == b.blur }
+    static func == (a: LyricRow, b: LyricRow) -> Bool {
+        a.text == b.text && a.emphasis == b.emphasis && a.blur == b.blur && a.style == b.style && a.accent == b.accent
+            && a.compact == b.compact
+    }
+
+    private var scale: CGFloat {
+        if reduceMotion || emphasis == .active { return 1 }
+        return style == .focus ? 0.86 : 0.95
+    }
+
+    private var opacity: Double {
+        style == .focus && emphasis != .active ? emphasis.opacity * 0.9 : emphasis.opacity
+    }
 
     var body: some View {
+        let shown = text.isEmpty ? "♪" : text
+        let fontSize = compact ? size * 0.68 : size
         Button(action: seek) {
-            Text(text.isEmpty ? "♪" : text)
-                .font(.system(size: size, weight: .bold))
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .foregroundStyle(.white)
-                .opacity(emphasis.opacity)
-                .scaleEffect(emphasis == .active ? 1 : 0.95, anchor: .leading)
-                .blur(radius: blur)
-                .contentShape(.rect)
+            Group {
+                if style == .wave {
+                    WaveWords(text: shown, risen: emphasis != .upcoming, spacing: fontSize * 0.26)
+                } else {
+                    Text(shown).multilineTextAlignment(.leading)
+                }
+            }
+            .font(.system(size: fontSize, weight: .bold))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(.white)
+            .modifier(GlowModifier(on: style == .glow && emphasis == .active, enabled: style == .glow, accent: accent))
+            .opacity(opacity)
+            .scaleEffect(scale, anchor: .leading)
+            .blur(radius: blur)
+            .modifier(BounceModifier(enabled: style == .bounce, hops: hops))
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .animation(.smooth(duration: 0.45), value: emphasis)
         .animation(.smooth(duration: 0.45), value: blur)
+        .onChange(of: emphasis) { _, new in if new == .active { hops += 1 } }
         .accessibilityAddTraits(emphasis == .active ? .isSelected : [])
+    }
+}
+
+/// Glow: the sung line shines in the song's color. Only Glow carries the shadows at all.
+private struct GlowModifier: ViewModifier {
+    let on: Bool
+    let enabled: Bool
+    let accent: Color
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .shadow(color: accent.opacity(on ? 0.95 : 0), radius: 5)
+                .shadow(color: accent.opacity(on ? 0.7 : 0), radius: 16)
+        } else {
+            content
+        }
+    }
+}
+
+/// Bounce: a quick dip and spring up when the line becomes the sung one.
+private struct BounceModifier: ViewModifier {
+    let enabled: Bool
+    let hops: Int
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.keyframeAnimator(initialValue: BounceMotion(), trigger: hops) { view, motion in
+                view.scaleEffect(motion.scale, anchor: .leading).offset(y: motion.lift)
+            } keyframes: { _ in
+                KeyframeTrack(\.scale) {
+                    CubicKeyframe(0.93, duration: 0.08)
+                    SpringKeyframe(1.06, duration: 0.22, spring: .snappy)
+                    SpringKeyframe(1, duration: 0.4, spring: .bouncy)
+                }
+                KeyframeTrack(\.lift) {
+                    CubicKeyframe(14, duration: 0.08)
+                    SpringKeyframe(-5, duration: 0.22, spring: .snappy)
+                    SpringKeyframe(0, duration: 0.4, spring: .bouncy)
+                }
+            }
+        } else {
+            content
+        }
     }
 }
 

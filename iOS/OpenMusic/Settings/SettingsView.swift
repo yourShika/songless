@@ -95,6 +95,7 @@ struct SettingsView: View {
                 case .backup: BackupSettingsPage()
                 case .language: LanguageSettingsPage()
                 case .downloads: DownloadsSettingsPage()
+                case .lyricsStyle: LyricsStyleSettingsPage()
                 }
             }
             .toolbar {
