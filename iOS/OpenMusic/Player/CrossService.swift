@@ -46,7 +46,10 @@ extension AppModel {
         guard canvasEnabled, !ProcessInfo.processInfo.isLowPowerModeEnabled, let youtube else { return nil }
         let key = track.extra["substituteFor"] ?? track.id
         if let known = canvasCache[key], case .file(let url)? = known, FileManager.default.fileExists(atPath: url.path) { return known }
+        // No music video found a little while ago: don't search again for every open of Now Playing.
+        if let missed = canvasMisses[key], Date().timeIntervalSince(missed) < 1800 { return nil }
         let clip = await youtube.canvasClip(for: track)
+        if clip == nil { canvasMisses[key] = Date() }
         // Only a clip saved on the phone is remembered: a streamed one (its link expires) or none at all (no network,
         // a cut that timed out) is looked up again the next time Now Playing opens.
         if case .file? = clip { canvasCache[key] = .some(clip) }

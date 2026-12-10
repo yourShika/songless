@@ -174,7 +174,19 @@ extension YouTubeMusicProvider {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             // Not tied to Now Playing: skipping to the next song while it cuts still leaves the clip saved for later.
             let cutting = Task.detached {
-                try await CanvasCutter.cut(url, userAgent: agent, start: start, length: Self.canvasLength, to: partial, timeout: 30)
+                // iOS stops an export when OpenMusic leaves the foreground (waking Spotify does): try again.
+                var attempt = 0
+                while true {
+                    do {
+                        try await CanvasCutter.cut(url, userAgent: agent, start: start, length: Self.canvasLength, to: partial, timeout: 30)
+                        break
+                    } catch {
+                        attempt += 1
+                        guard attempt < 3 else { throw error }
+                        try? FileManager.default.removeItem(at: partial)
+                        try await Task.sleep(for: .seconds(3))
+                    }
+                }
                 try? FileManager.default.removeItem(at: file)
                 try FileManager.default.moveItem(at: partial, to: file)
                 CanvasCutter.trim(folder)

@@ -53,6 +53,7 @@ final class AppModel {
     @ObservationIgnored let cache = PageCache()
     /// Canvas loops by track (nil: the song has no video), for this run.
     @ObservationIgnored var spotifyWaker: SpotifyWaker?
+    @ObservationIgnored var canvasMisses: [String: Date] = [:]
     @ObservationIgnored var canvasCache: [String: CanvasClip?] = [:]
     #if DEBUG
     /// Snapshot runs: a real YouTube Music provider for the Canvas check, beside the sample-data ones.

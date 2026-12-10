@@ -462,6 +462,10 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
     }
 
     private func scheduleVolume(immediately: Bool = false) {
+        #if os(iOS)
+        // Spotify on an iPhone refuses remote volume (403 VOLUME_CONTROL_DISALLOW); the phone's buttons set it.
+        return
+        #else
         guard let route, !needsStart else { return }
         let percent = Int((max(0, min(1, volume)) * 100).rounded())
         volumeTask?.cancel()
@@ -471,6 +475,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             guard !Task.isCancelled else { return }
             try? await route.setVolume(percent)
         }
+        #endif
     }
 
     private func now() -> TimeInterval { ProcessInfo.processInfo.systemUptime }

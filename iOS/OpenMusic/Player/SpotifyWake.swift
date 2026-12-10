@@ -36,8 +36,21 @@ final class SpotifyWaker {
         })
     }
 
-    /// True when Spotify was woken and came back (or the listener came back) in time.
+    /// True when Spotify was woken and came back (or the listener came back) in time. Spotify fresh out of the
+    /// background sometimes answers with its own network error (accounts_http_transport_error); one more try then.
     func wake(playing uri: String) async -> Bool {
+        if await wakeOnce(playing: uri) { return true }
+        guard spotifyRefused else { return false }
+        try? await Task.sleep(for: .milliseconds(1200))
+        diag("spotify", "waking again")
+        return await wakeOnce(playing: uri)
+    }
+
+    /// The last wake ended with an error from Spotify itself (not a timeout or a missing Client ID).
+    private var spotifyRefused = false
+
+    private func wakeOnce(playing uri: String) async -> Bool {
+        spotifyRefused = false
         guard let clientID = clientID(), !clientID.isEmpty else {
             diag("spotify", "can't wake Spotify: no own Client ID with \(Self.redirect) set in Settings › Spotify")
             return false
@@ -82,6 +95,7 @@ final class SpotifyWaker {
             if kv.count == 2 { dict[String(kv[0])] = String(kv[1]).removingPercentEncoding }
         }
         if let error = fields["error"] {
+            spotifyRefused = true
             finish(false, "Spotify said: \(error)\(fields["error_description"].map { " – \($0)" } ?? "")")
         } else {
             finish(true, "Spotify is awake")
