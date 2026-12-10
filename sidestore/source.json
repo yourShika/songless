@@ -18,6 +18,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.2.0",
+          "buildVersion": "4",
+          "date": "2026-12-10",
+          "localizedDescription": "Play on other devices with the Songless Hub, new artist, album and library pages in color with all services together, Convert Playlist, lyrics styles and karaoke, card swipe on the cover, SoundCloud fixes, offline covers and an offline indicator, Keep Screen On: Always.",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/v1.2.0/Songless.ipa",
+          "size": 4829574,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.1.0",
           "buildVersion": "3",
           "date": "2026-12-10",
@@ -30,7 +39,7 @@
           "version": "1.0.1",
           "buildVersion": "2",
           "date": "2026-12-10",
-          "localizedDescription": "German and Polish, Settings › Language, a mark for the playing song's service, a lighter heart, brighter Library and History.",
+          "localizedDescription": "German and Polish, Settings â€º Language, a mark for the playing song's service, a lighter heart, brighter Library and History.",
           "downloadURL": "https://github.com/yourShika/songless/releases/download/v1.0.1/Songless.ipa",
           "size": 3615685,
           "minOSVersion": "26.0"
