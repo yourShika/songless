@@ -45,6 +45,7 @@ struct SCUser: Decodable, Sendable {
     let trackCount: Int?
     let description: String?
     let permalink: String?
+    let permalinkUrl: String?
 }
 
 struct SCPublisher: Decodable, Sendable {
@@ -87,6 +88,8 @@ struct SCTrack: Decodable, Sendable {
     let media: SCMedia?
     let trackAuthorization: String?
     let genre: String?
+    /// The song's page, soundcloud.com/<user>/<song>.
+    let permalinkUrl: String?
 
     var isStub: Bool { title == nil }
 }
@@ -109,6 +112,7 @@ struct SCPlaylist: Decodable, Sendable {
     let shortDescription: String?
     let releaseDate: String?
     let displayDate: String?
+    let permalinkUrl: String?
 }
 
 struct SCCollection<Item: Decodable>: Decodable {

@@ -118,6 +118,12 @@ struct MixMenu: View {
         Button("Shuffle", systemImage: "shuffle") { model.play(mix, shuffled: true) }
         Divider()
         Button("Rename…", systemImage: "pencil") { model.mixRename = mix.id }
+        // Songless's own playlists have no page on the web: they share as a list of their songs with links.
+        if !mix.tracks.isEmpty {
+            ShareLink(item: mix.shareText, subject: Text(mix.title), preview: SharePreview(mix.title)) {
+                Label("Share…", systemImage: "square.and.arrow.up")
+            }
+        }
         Button("Delete Playlist", systemImage: "trash", role: .destructive) {
             onDelete?()
             model.mixes.delete(mix.id)

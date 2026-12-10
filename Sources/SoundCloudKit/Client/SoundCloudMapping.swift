@@ -23,6 +23,7 @@ enum SCMap {
         let album = t.publisherMetadata?.albumTitle.flatMap { $0.isEmpty ? nil : AlbumRef(id: nil, title: $0) }
         var extra: [String: String] = [:]
         if let policy = t.policy { extra[policyKey] = policy }
+        if let page = t.permalinkUrl { extra[WebLink.key] = page }
         // A preview plays 30 s; the listing shows the song's own length (a stand-in plays all of it).
         let ms = t.fullDuration ?? t.duration
         return Track(
@@ -38,7 +39,7 @@ enum SCMap {
     static func artist(_ u: SCUser) -> Artist {
         let followers = u.followersCount.map { $0 == 1 ? "1 follower" : "\(compact($0)) followers" }
         return Artist(providerID: u.id.value, provider: .soundcloud, name: u.username ?? "SoundCloud",
-                      artwork: artwork(u.avatarUrl), subtitle: followers)
+                      artwork: artwork(u.avatarUrl), subtitle: followers, extra: page(u.permalinkUrl))
     }
 
     static func playlist(_ p: SCPlaylist) -> Playlist {
@@ -48,7 +49,8 @@ enum SCMap {
             artwork: playlistArtwork(p),
             trackCount: p.trackCount ?? p.tracks?.items.count,
             summary: (p.description ?? p.shortDescription).flatMap { $0.isEmpty ? nil : $0 },
-            isEditable: false
+            isEditable: false,
+            extra: page(p.permalinkUrl)
         )
     }
 
@@ -63,8 +65,14 @@ enum SCMap {
             providerID: p.id.value, provider: .soundcloud, title: p.title ?? "Album",
             artists: p.user.map { [ArtistRef(id: $0.id.value, name: $0.username ?? "SoundCloud")] } ?? [],
             year: year(p.releaseDate ?? p.displayDate), artwork: playlistArtwork(p), kind: kind,
-            trackCount: p.trackCount
+            trackCount: p.trackCount,
+            extra: page(p.permalinkUrl)
         )
+    }
+
+    /// `extra` with the item's web page (Copy Link, Share).
+    static func page(_ url: String?) -> [String: String] {
+        url.map { [WebLink.key: $0] } ?? [:]
     }
 
     /// An album (or EP, single) shows as an album; any other set as a playlist.

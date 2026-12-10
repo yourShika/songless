@@ -407,6 +407,24 @@ struct TrackMenu: View {
         }
         Button("Go to Album", systemImage: "square.stack") { model.goToAlbum(track) }
         Button("Go to Artist", systemImage: "music.mic") { model.goToArtist(track) }
+        ShareItems(url: track.webURL, title: track.title + (track.artists.isEmpty ? "" : " – " + track.artistLine))
+    }
+}
+
+/// Copy Link and Share… for an item with a public web page (a stand-in shares its original's page).
+struct ShareItems: View {
+    let url: URL?
+    let title: String
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let url {
+            Divider()
+            Button("Copy Link", systemImage: "link") { model.copyLink(url) }
+            ShareLink(item: url, subject: Text(title), preview: SharePreview(title)) {
+                Label("Share…", systemImage: "square.and.arrow.up")
+            }
+        }
     }
 }
 
@@ -430,6 +448,7 @@ struct ItemMenu: View {
                 Divider()
                 Button(saveTitle, systemImage: "plus") { model.setSaved(item, saved: true) }
             }
+            ShareItems(url: item.webURL, title: item.title)
         }
     }
 

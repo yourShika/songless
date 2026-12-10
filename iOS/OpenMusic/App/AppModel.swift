@@ -729,6 +729,13 @@ final class AppModel {
         }
     }
 
+    /// Copy Link: the page as a URL and as plain text, so it pastes into a message as a link and into any text field.
+    func copyLink(_ url: URL) {
+        UIPasteboard.general.items = [["public.url": url, "public.utf8-plain-text": url.absoluteString]]
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        show(Toast(text: String(localized: "Link Copied", bundle: .app), symbol: "link"))
+    }
+
     func report(_ error: any Error) {
         guard !(error is CancellationError) else { return }
         show(Toast(text: error.localizedDescription, symbol: "exclamationmark.triangle.fill"))

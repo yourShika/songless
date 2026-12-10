@@ -21,6 +21,15 @@ struct Mix: Identifiable, Hashable, Codable, Sendable {
     /// What "Playing from …" shows and what marks the mix as the one playing.
     var context: PlaybackContext { PlaybackContext(kind: .playlist, id: "mix:\(id.uuidString)", title: title) }
 
+    /// The playlist as text to share: its name, then one line per song, "Title — Artist" and the song's link.
+    var shareText: String {
+        let lines = tracks.map { track in
+            let name = track.artists.isEmpty ? track.title : "\(track.title) — \(track.artistLine)"
+            return track.webURL.map { "\(name) \($0.absoluteString)" } ?? name
+        }
+        return ([title, ""] + lines).joined(separator: "\n")
+    }
+
     /// "12 songs · YouTube Music and Spotify", "… · YouTube Music, Spotify and SoundCloud", in the language picked
     /// in Settings.
     var summary: String {
