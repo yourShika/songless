@@ -687,11 +687,11 @@ final class AppModel {
 
     // MARK: Feedback
 
-    func show(_ toast: Toast) {
+    func show(_ toast: Toast, seconds: Double = 2) {
         self.toast = toast
         let id = toast.id
         Task {
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .seconds(seconds))
             if self.toast?.id == id { self.toast = nil }
         }
     }

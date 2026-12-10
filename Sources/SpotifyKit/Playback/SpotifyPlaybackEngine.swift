@@ -81,6 +81,10 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
     @ObservationIgnored private var anchorPosition: TimeInterval = 0
     @ObservationIgnored private var anchorTime: TimeInterval = 0
     @ObservationIgnored private var startedAt: TimeInterval = 0
+    /// The last time Spotify's reported position moved forward. A device that says "playing" but never moves (Spotify
+    /// asleep in the background on an iPhone) is caught by this.
+    @ObservationIgnored private var lastProgressAt: TimeInterval = 0
+    @ObservationIgnored private var lastProgressPosition: TimeInterval = -1
     @ObservationIgnored private var failures = 0
 
     enum Keys {
@@ -326,6 +330,8 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         isPlaying = true
         anchorPosition = position
         anchorTime = now()
+        lastProgressAt = now()
+        lastProgressPosition = -1
         onEvent?(.state(.playing))
         startLoop()
     }
@@ -384,6 +390,13 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             }
             return 0.5
         case .playing:
+            if sample.position > lastProgressPosition + 0.5 {
+                lastProgressPosition = sample.position
+                lastProgressAt = now()
+            } else if now() - lastProgressAt > Self.stallLimit {
+                fail(ProviderError.unplayable("Spotify isn't playing on \(Self.stallDeviceHint). Open the Spotify app once, then try again."))
+                return route.pollInterval
+            }
             anchorPosition = sample.position
             anchorTime = sample.timestamp
             if let d = sample.duration { duration = d }
@@ -426,6 +439,14 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         if let duration { return min(t, duration) }
         return t
     }
+
+    /// Seconds a "playing" track may sit still before it counts as not playing.
+    static let stallLimit: TimeInterval = 11
+    #if os(iOS)
+    static let stallDeviceHint = "this iPhone"
+    #else
+    static let stallDeviceHint = "the Spotify Connect device"
+    #endif
 
     private func fail(_ error: any Error) {
         stopLoop()

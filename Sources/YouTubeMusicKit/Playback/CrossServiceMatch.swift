@@ -86,12 +86,12 @@ enum CanvasCutter {
         }
     }
 
-    /// Keeps the newest 150 clips (about 100 MB).
+    /// Keeps the newest 60 clips (8 s of 1080p is about 4 MB, so about 250 MB).
     static func trim(_ folder: URL) {
         let keys: [URLResourceKey] = [.contentModificationDateKey]
-        guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys), files.count > 150 else { return }
+        guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys), files.count > 60 else { return }
         let dated = files.map { ($0, (try? $0.resourceValues(forKeys: Set(keys)).contentModificationDate) ?? .distantPast) }
-        for (url, _) in dated.sorted(by: { $0.1 > $1.1 }).dropFirst(150) { try? FileManager.default.removeItem(at: url) }
+        for (url, _) in dated.sorted(by: { $0.1 > $1.1 }).dropFirst(60) { try? FileManager.default.removeItem(at: url) }
     }
 }
 
@@ -126,13 +126,16 @@ extension YouTubeMusicProvider {
     /// A short loop from the song's music video, or nil when it has none. Cut clips are kept by video id.
     public func canvasClip(for track: Track) async -> CanvasClip? {
         guard let videoID = await musicVideoID(for: track) else { return nil }
-        let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Canvas", isDirectory: true)
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.removeItem(at: caches.appendingPathComponent("Canvas", isDirectory: true)) // the old 480p clips
+        let folder = caches.appendingPathComponent("CanvasHD", isDirectory: true)
         let file = folder.appendingPathComponent("\(videoID).mp4")
         if FileManager.default.fileExists(atPath: file.path) { return .file(file) }
         guard let info = try? await client.player(videoId: videoID, profile: .visionOS), info.status == "OK" else { return nil }
-        // H.264, small: 480p, else 360p, else 720p, else the lightest H.264 there is.
+        // H.264 at 1080p, else 720p, else the sharpest H.264 there is. The loop fills a portrait screen from a 16:9
+        // video, so only a 9:16 slice of each frame shows: from 1080p that is about 600×1080, from 480p a blurry 270×480.
         let videos = info.formats.filter { $0.mimeType.hasPrefix("video/mp4") && $0.mimeType.contains("avc1") && $0.url != nil && !$0.isCiphered }
-        guard let format = [135, 134, 136].lazy.compactMap({ itag in videos.first { $0.itag == itag } }).first ?? videos.min(by: { $0.bitrate < $1.bitrate }),
+        guard let format = [137, 136].lazy.compactMap({ itag in videos.first { $0.itag == itag } }).first ?? videos.max(by: { $0.bitrate < $1.bitrate }),
               let url = format.url else { return nil }
         let length = info.lengthSeconds ?? track.duration ?? 180
         // Past the intro, where most videos are in full swing.

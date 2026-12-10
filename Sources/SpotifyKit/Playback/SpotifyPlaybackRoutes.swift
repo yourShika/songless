@@ -104,6 +104,10 @@ struct ConnectRoute: SpotifyPlaybackRoute {
         let usable = devices.filter { !$0.isRestricted }
         if let preferred, usable.contains(where: { $0.id == preferred }) { return preferred }
         if let active = usable.first(where: \.isActive) { return active.id }
+        #if os(iOS)
+        // Nothing playing anywhere: this iPhone's Spotify app, not a speaker or computer that happens to be listed first.
+        if let phone = usable.first(where: { $0.type.caseInsensitiveCompare("Smartphone") == .orderedSame }) { return phone.id }
+        #endif
         if let first = usable.first { return first.id }
         throw ProviderError.unplayable("No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account.")
     }

@@ -19,10 +19,12 @@ extension AppModel {
     /// Spotify on iPhone only plays through Spotify Connect, which needs the Spotify app awake. When it can't play,
     /// the same song plays from YouTube Music instead of being skipped. Any other failure says why it skipped.
     func installStandIns() {
-        player.substitute = { [weak self] track, _ in
+        player.substitute = { [weak self] track, error in
             guard let self, self.youtubeStandIn, track.provider == .spotify, let youtube = self.youtube,
                   let stand = await youtube.matchSong(track) else { return nil }
-            self.show(Toast(text: "Spotify isn't reachable. Playing from YouTube Music.", symbol: "arrow.triangle.swap"))
+            // Why Spotify couldn't, in its first sentence: the listener can tell "Spotify is closed" from a sign-in problem.
+            let why = error.localizedDescription.split(separator: ".").first.map(String.init) ?? "Spotify can't play right now"
+            self.show(Toast(text: "From YouTube Music. \(why).", symbol: "arrow.triangle.swap"), seconds: 4)
             return stand
         }
         player.onLoadFailure = { [weak self] track, message in
