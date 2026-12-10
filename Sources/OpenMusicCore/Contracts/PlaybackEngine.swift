@@ -81,7 +81,7 @@ public extension StreamResolver {
 
 /// How to save a song's audio for offline listening: the requests whose bodies, joined in order, make one file
 /// AVPlayer plays (a YouTube itag 140 file in 4 MB ranges, a SoundCloud HLS header and its segments).
-public struct DownloadPlan: Sendable, Hashable {
+public struct DownloadPlan: Sendable, Hashable, Codable {
     public struct Part: Sendable, Hashable, Codable {
         public var url: URL
         /// Request headers, a `Range` among them for a piece of one file.

@@ -103,29 +103,29 @@ public final class SilenceAnalyzer: @unchecked Sendable {
     /// Measures (or returns the kept measurement of) a track's stream. Nil when it can't be measured.
     public func info(for track: Track, stream: PlayableStream) async -> SilenceInfo? {
         let key = Self.key(for: track, stream: stream)
-        let task: Task<SilenceInfo?, Never>
-        lock.lock()
-        if let hit = results[key] { lock.unlock(); return hit }
-        if let existing = running[key] {
-            task = existing
-        } else {
-            let url = stream.url
-            let source = stream.silenceSource
-            let expected = stream.duration ?? track.duration
-            task = Task.detached(priority: .utility) {
+        let url = stream.url
+        let source = stream.silenceSource
+        let expected = stream.duration ?? track.duration
+        // `withLock`: plain lock()/unlock() aren't allowed in async code.
+        let found: (hit: SilenceInfo?, task: Task<SilenceInfo?, Never>?) = lock.withLock {
+            if let hit = results[key] { return (hit, nil) }
+            if let existing = running[key] { return (nil, existing) }
+            let task = Task.detached(priority: .utility) { () -> SilenceInfo? in
                 if url.isFileURL { return try? await Self.measureFile(url) }
                 guard let source else { return nil }
                 return try? await Self.measure(source, expectedLength: expected)
             }
             running[key] = task
+            return (nil, task)
         }
-        lock.unlock()
+        if let hit = found.hit { return hit }
+        guard let task = found.task else { return nil }
         let info = await task.value
-        lock.lock()
-        running.removeValue(forKey: key)
-        if let info { results[key] = info }
-        if results.count > 4000 { results.removeAll() }
-        lock.unlock()
+        lock.withLock {
+            running.removeValue(forKey: key)
+            if let info { results[key] = info }
+            if results.count > 4000 { results.removeAll() }
+        }
         if let info {
             scheduleSave()
             diag("silence", "\(track.title): silent start \(Self.format(info.leading)), quiet end \(info.trailing.map(Self.format) ?? "?")")
@@ -137,9 +137,7 @@ public final class SilenceAnalyzer: @unchecked Sendable {
     @discardableResult
     public func measureDownloaded(_ url: URL) async -> SilenceInfo? {
         guard let info = try? await Self.measureFile(url) else { return nil }
-        lock.lock()
-        results["file:" + url.lastPathComponent] = info
-        lock.unlock()
+        lock.withLock { results["file:" + url.lastPathComponent] = info }
         scheduleSave()
         return info
     }
@@ -153,10 +151,10 @@ public final class SilenceAnalyzer: @unchecked Sendable {
         lock.unlock()
         Task.detached(priority: .background) { [self] in
             try? await Task.sleep(for: .seconds(2))
-            self.lock.lock()
-            self.saveScheduled = false
-            let snapshot = self.results
-            self.lock.unlock()
+            let snapshot = self.lock.withLock {
+                self.saveScheduled = false
+                return self.results
+            }
             guard let file = self.file, let data = try? JSONEncoder().encode(snapshot) else { return }
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? data.write(to: file, options: .atomic)
