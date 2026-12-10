@@ -89,23 +89,26 @@ public sealed partial class LibraryPage : Page
             _content.Children.Insert(_content.Children.Count - 1, Secondary(Strings.Get("Library_NoMixes",
                 "Make a playlist here and put songs from YouTube Music, Spotify and SoundCloud in it, side by side.")));
 
-        if (!provider.IsSignedIn) return;
-        try
+        // Every signed-in service's own playlists, after Songless's.
+        foreach (var service in services.Providers.Where(p => p.IsSignedIn && p.Capabilities.HasFlag(ProviderCapabilities.Library)).ToList())
         {
-            var page = await services.Cache.GetAsync("library:playlists", () => provider.LibraryAsync(LibraryKind.Playlists, null));
-            if (generation != _generation) return;
-            foreach (var item in page.Items.OfType<MediaItem.PlaylistItem>().Where(p => !p.Playlist.IsLikedSongs))
+            try
             {
-                var p = item.Playlist;
-                var art = new Controls.ArtworkView { Source = p.Artwork?.Url(300), Pixels = 172, Width = 172, Height = 172, CornerRadius = new CornerRadius(8) };
-                var card = Card(art, p.Title, p.Owner ?? provider.Id.DisplayName(), () => ShellPage.Current.Navigate("playlist", p.ProviderID), BrandMarks.For(provider.Id, 11));
-                card.ContextFlyout = MediaMenus.For(item);
-                _playlists.Children.Add(card);
+                var page = await services.Cache.GetAsync($"library:playlists:{service.Id.RawValue()}", () => service.LibraryAsync(LibraryKind.Playlists, null));
+                if (generation != _generation) return;
+                foreach (var item in page.Items.OfType<MediaItem.PlaylistItem>().Where(p => !p.Playlist.IsLikedSongs))
+                {
+                    var p = item.Playlist;
+                    var art = new Controls.ArtworkView { Source = p.Artwork?.Url(300), Pixels = 172, Width = 172, Height = 172, CornerRadius = new CornerRadius(8) };
+                    var card = Card(art, p.Title, p.Owner ?? service.Id.DisplayName(), () => ShellPage.Current.Navigate("playlist", AppServices.PageId(p.Provider, p.ProviderID)), BrandMarks.For(service.Id, 11));
+                    card.ContextFlyout = MediaMenus.For(item);
+                    _playlists.Children.Add(card);
+                }
             }
-        }
-        catch (Exception e)
-        {
-            Log.Error($"library playlists: {e.Message}");
+            catch (Exception e)
+            {
+                Log.Error($"library playlists ({service.Id.DisplayName()}): {e.Message}");
+            }
         }
     }
 }

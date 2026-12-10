@@ -19,6 +19,42 @@ public sealed partial class SearchPage : Page
         InitializeComponent();
         Songs.Embedded = true;
         SizeChanged += (_, e) => Layout(e.NewSize.Width);
+        BuildServices();
+    }
+
+    /// <summary>The service searches go to; it stays chosen for the next search.</summary>
+    internal static ProviderId? LastService { get; set; }
+
+    private readonly StackPanel _services = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 8) };
+
+    /// <summary>One pill per service that searches (YouTube Music, SoundCloud, Spotify), like the iPhone's service switch.</summary>
+    private void BuildServices()
+    {
+        var searchable = App.Services.Providers.Where(p => p.Capabilities.HasFlag(ProviderCapabilities.Search)).ToList();
+        if (searchable.Count < 2) return;
+        var chosen = LastService is { } last && searchable.Any(p => p.Id == last) ? last : App.Services.Provider.Id;
+        ViewModel.Service = chosen;
+        foreach (var service in searchable)
+        {
+            var id = service.Id;
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            content.Children.Add(BrandMarks.For(id, 14));
+            content.Children.Add(new TextBlock { Text = id.DisplayName(), VerticalAlignment = VerticalAlignment.Center });
+            var pill = new Microsoft.UI.Xaml.Controls.Primitives.ToggleButton { Content = content, IsChecked = id == chosen, CornerRadius = new CornerRadius(16), Padding = new Thickness(12, 5, 14, 6) };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(pill, $"SearchService-{id.RawValue()}");
+            pill.Click += async (_, _) =>
+            {
+                foreach (var other in _services.Children.OfType<Microsoft.UI.Xaml.Controls.Primitives.ToggleButton>()) other.IsChecked = other == pill;
+                if (ViewModel.Service == id) return;
+                ViewModel.Service = id;
+                LastService = id;
+                if (_query.Length == 0 || _query.StartsWith("shelf:", StringComparison.Ordinal)) return;
+                var scope = Enum.TryParse<SearchScope>(Scopes.SelectedItem?.Tag as string, out var s) ? s : SearchScope.All;
+                await Load(scope);
+            };
+            _services.Children.Add(pill);
+        }
+        PageBody.Children.Insert(1, _services);
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -26,6 +62,7 @@ public sealed partial class SearchPage : Page
         _query = e.Parameter as string ?? "";
         var isShelf = _query.StartsWith("shelf:", StringComparison.Ordinal);
         Scopes.Visibility = isShelf ? Visibility.Collapsed : Visibility.Visible;
+        _services.Visibility = Scopes.Visibility;
         await Load(SearchScope.All);
     }
 

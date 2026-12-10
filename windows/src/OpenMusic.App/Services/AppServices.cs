@@ -28,6 +28,31 @@ public sealed class AppServices
     /// <summary>The music service everything browses and plays: YouTube Music, or the mock in demo runs.</summary>
     public IMusicProvider Provider { get; }
     public MockProvider? Mock { get; }
+
+    /// <summary>Every service, the main one (<see cref="Provider"/>) first, then SoundCloud and Spotify when present.</summary>
+    public IReadOnlyList<IMusicProvider> Providers => _providers;
+    private readonly List<IMusicProvider> _providers = [];
+
+    /// <summary>Hands each track to its service's stream resolver: one engine plays every service.</summary>
+    public ServiceStreamResolver Streams { get; } = new();
+
+    /// <summary>The service for <paramref name="id"/>; the main one when it isn't here.</summary>
+    public IMusicProvider ProviderFor(ProviderId id) => _providers.FirstOrDefault(p => p.Id == id) ?? Provider;
+
+    public bool Has(ProviderId id) => _providers.Any(p => p.Id == id);
+
+    /// <summary>A page parameter for an album, artist or playlist: the id, with "soundcloud~" or "spotify~" in front
+    /// for services other than the main one, so the page knows which service to ask.</summary>
+    public static string PageId(ProviderId provider, string id) =>
+        provider == App.Services.Provider.Id ? id : $"{provider.RawValue()}~{id}";
+
+    /// <summary>The service and its own id from a <see cref="PageId"/>.</summary>
+    public (IMusicProvider Provider, string Id) Resolve(string pageId)
+    {
+        var tilde = pageId.IndexOf('~');
+        if (tilde > 0 && ProviderIdExtensions.Parse(pageId[..tilde]) is { } id && Has(id)) return (ProviderFor(id), pageId[(tilde + 1)..]);
+        return (Provider, pageId);
+    }
     public YouTubeMusicProvider? YouTube { get; }
     public PlayerController Player { get; }
     public MediaPlaybackEngine Engine { get; }
@@ -75,9 +100,14 @@ public sealed class AppServices
         if (options.IsDemo)
         {
             MockArtwork.DemoDirectory = options.DemoArtDirectory;
-            Engine = new MediaPlaybackEngine(new MockAudioResolver(options.MockAudioUrl), dispatcher);
+            Streams.Fallback = new MockAudioResolver(options.MockAudioUrl);
+            Engine = new MediaPlaybackEngine(Streams, dispatcher);
             Mock = new MockProvider(ProviderId.YouTubeMusic, dataset: options.Dataset, engine: Engine);
             Provider = Mock;
+            _providers.Add(Mock);
+            // The demo has all three services, from the mock catalog: SoundCloud signed out, Spotify signed in.
+            _providers.Add(new MockProvider(ProviderId.SoundCloud, signedIn: false, dataset: options.Dataset, engine: Engine));
+            _providers.Add(new MockProvider(ProviderId.Spotify, dataset: options.Dataset, engine: Engine));
         }
         else
         {
@@ -85,14 +115,15 @@ public sealed class AppServices
             YouTube = new YouTubeMusicProvider(new YouTubeMusicProviderOptions
             {
                 Store = new ProtectedFileCredentialStore(Dpapi.SecretsDirectory, new DpapiProtector()),
-                PlaybackEngineFactory = resolver => engine = new MediaPlaybackEngine(resolver, dispatcher),
+                PlaybackEngineFactory = resolver => engine = new MediaPlaybackEngine(Streams.With(ProviderId.YouTubeMusic, resolver), dispatcher),
                 ClearWebSignIn = YouTubeSignInWindow.ClearWebProfileAsync,
                 StreamPreference = Settings.Values.StreamPreference == "hls" ? StreamPreference.Hls : StreamPreference.Direct,
             });
             Engine = engine ?? throw new InvalidOperationException("The YouTube provider didn't make its engine.");
             Provider = YouTube;
+            _providers.Add(YouTube);
         }
-        Player.Register(Provider);
+        foreach (var service in _providers) Player.Register(service);
         Player.Autoplay = Settings.Values.Autoplay;
         Player.NormalizationEnabled = Settings.Values.Normalize;
         Player.Volume = (float)Math.Clamp(Settings.Values.Volume, 0, 1);
@@ -100,11 +131,11 @@ public sealed class AppServices
         Settings.Changed += ApplyPlaybackSettings;
         Lyrics = new LyricsService(Player);
         Mixes = new OpenMusic.Core.Library.MixStore(options.IsDemo ? null : Path.Combine(DataDirectory, "mixes.json"));
-        if (Mock is { } demoProvider) Mixes.Seed(DemoMixes(demoProvider));
+        if (Mock is { } demoProvider) Mixes.Seed(DemoMixes(demoProvider, _providers.OfType<MockProvider>().ToList()));
         if (!options.NoRestore)
             Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(DataDirectory, options.IsDemo ? "queue-demo.json" : "queue.json")));
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
-        Hub = new HubService(Settings, Player, Provider, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub);
+        Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub);
         NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
         Overtone = new OvertoneClient(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo || options.Overtone);
@@ -158,15 +189,16 @@ public sealed class AppServices
     }
 
     /// <summary>Demo runs: two playlists of the sample songs, one of them tagged across services to show a mixed list.</summary>
-    private static IEnumerable<OpenMusic.Core.Library.Mix> DemoMixes(MockProvider mock)
+    private static IEnumerable<OpenMusic.Core.Library.Mix> DemoMixes(MockProvider mock, IReadOnlyList<MockProvider> all)
     {
-        var tracks = mock.SampleTracks(24);
+        // Every fourth song from Spotify's or SoundCloud's mock catalog, so the mixes really mix services.
+        var others = all.Where(p => p.Id != mock.Id).Select(p => p.SampleTracks(24)).ToList();
+        var tracks = mock.SampleTracks(24).Select((t, i) => i % 4 == 1 && others.Count > 0 && others[(i / 4) % others.Count].Count > i ? others[(i / 4) % others.Count][i] : t).ToList();
         var now = DateTimeOffset.UtcNow;
-        var services = new[] { ProviderId.YouTubeMusic, ProviderId.Spotify, ProviderId.SoundCloud };
         yield return new OpenMusic.Core.Library.Mix
         {
             Id = Guid.Parse("6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162"), Title = "Late Night Drive",
-            Tracks = tracks.Take(12).Select((t, i) => i % 4 == 1 ? t with { Provider = services[1 + i / 4 % 2] } : t).ToList(),
+            Tracks = tracks.Take(12).ToList(),
             Created = now.AddDays(-12), Updated = now.AddHours(-3),
         };
         yield return new OpenMusic.Core.Library.Mix

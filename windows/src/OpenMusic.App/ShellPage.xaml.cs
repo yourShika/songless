@@ -782,12 +782,12 @@ public sealed partial class ShellPage : Page
     {
         switch (item)
         {
-            case MediaItem.AlbumItem a: Navigate("album", a.Album.ProviderID); break;
-            case MediaItem.ArtistItem a: Navigate("artist", a.Artist.ProviderID); break;
+            case MediaItem.AlbumItem a: Navigate("album", AppServices.PageId(a.Album.Provider, a.Album.ProviderID)); break;
+            case MediaItem.ArtistItem a: Navigate("artist", AppServices.PageId(a.Artist.Provider, a.Artist.ProviderID)); break;
             case MediaItem.PlaylistItem p when p.Playlist.Extra.GetValueOrDefault("moreToken") is { } token:
                 Navigate("search", "shelf:" + token); // a mood or genre ("mood:Chill"): its playlists
                 break;
-            case MediaItem.PlaylistItem p: Navigate("playlist", p.Playlist.ProviderID); break;
+            case MediaItem.PlaylistItem p: Navigate("playlist", AppServices.PageId(p.Playlist.Provider, p.Playlist.ProviderID)); break;
             case MediaItem.TrackItem t: App.Services.Player.Play(t.Track); break;
         }
     }
@@ -946,7 +946,7 @@ public sealed partial class ShellPage : Page
         SearchSuggestions suggestions;
         try
         {
-            suggestions = await App.Services.Provider.RichSearchSuggestionsAsync(text);
+            suggestions = await App.Services.ProviderFor(Pages.SearchPage.LastService ?? App.Services.Provider.Id).RichSearchSuggestionsAsync(text);
         }
         catch (Exception)
         {

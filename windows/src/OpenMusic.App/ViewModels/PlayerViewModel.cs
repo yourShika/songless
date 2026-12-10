@@ -142,7 +142,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     private async Task LoadLikedAsync(Track? track)
     {
         var generation = ++_likeGeneration;
-        CanLike = track is not null && MediaMenus.CanLike && App.Services.Player.Provider(track.Provider) is not null;
+        CanLike = track is not null && MediaMenus.CanLikeOn(track.Provider);
         IsLiked = false;
         if (!CanLike || track is null) return;
         try

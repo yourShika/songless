@@ -150,7 +150,8 @@ public sealed partial class AlbumViewModel : PageViewModel
 
     public Task LoadAsync(string id) => Run(async () =>
     {
-        var detail = await Services.Cache.GetAsync($"album:{id}", () => Provider.AlbumAsync(id));
+        var (service, raw) = Services.Resolve(id);
+        var detail = await Services.Cache.GetAsync($"album:{id}", () => service.AlbumAsync(raw));
         var a = detail.Album;
         Album = a;
         Title = a.Title;
@@ -177,7 +178,7 @@ public sealed partial class AlbumViewModel : PageViewModel
 
     public void OpenArtist()
     {
-        if (Album?.Artists.FirstOrDefault(a => a.Id is not null)?.Id is { } id) ShellPage.Current.Navigate("artist", id);
+        if (Album?.Artists.FirstOrDefault(a => a.Id is not null)?.Id is { } id) ShellPage.Current.Navigate("artist", AppServices.PageId(Album.Provider, id));
     }
 }
 
@@ -197,7 +198,8 @@ public sealed partial class ArtistViewModel : PageViewModel
 
     public Task LoadAsync(string id) => Run(async () =>
     {
-        var detail = await Services.Cache.GetAsync($"artist:{id}", () => Provider.ArtistAsync(id));
+        var (service, raw) = Services.Resolve(id);
+        var detail = await Services.Cache.GetAsync($"artist:{id}", () => service.ArtistAsync(raw));
         Artist = detail.Artist;
         Name = detail.Artist.Name;
         // The header already says "Artist" above the name: the line under it is for real details only.
@@ -223,7 +225,7 @@ public sealed partial class ArtistViewModel : PageViewModel
     [RelayCommand]
     public async Task Radio()
     {
-        if (_radioSeed is { } seed && Artist is { } a) await MediaMenus.StartSeedRadioAsync(seed, a.Name, a.Artwork?.Url(300), "artist");
+        if (_radioSeed is { } seed && Artist is { } a) await MediaMenus.StartSeedRadioAsync(seed, a.Name, a.Artwork?.Url(300), "artist", a.Provider);
     }
 }
 
@@ -262,7 +264,8 @@ public sealed partial class PlaylistViewModel : PageViewModel
         _id = id;
         var (info, pager) = await Services.Cache.GetAsync($"playlist:{id}", async () =>
         {
-            var detail = await Provider.PlaylistAsync(id);
+            var (service, raw) = Services.Resolve(id);
+            var detail = await service.PlaylistAsync(raw);
             return (detail.Playlist, new PlaylistPager(detail));
         });
         if (generation != _generation) return;
@@ -308,7 +311,8 @@ public sealed partial class PlaylistViewModel : PageViewModel
         var generation = _generation;
         IsLoadingMore = true;
         var before = pager.Tracks.Count;
-        await pager.LoadNextAsync((token, ct) => Provider.PlaylistTracksAsync(token, ct), eager, empty);
+        var service = _id is { } pageId ? Services.Resolve(pageId).Provider : Provider;
+        await pager.LoadNextAsync((token, ct) => service.PlaylistTracksAsync(token, ct), eager, empty);
         IsLoadingMore = false;
         if (generation != _generation) return;
         for (var i = before; i < pager.Tracks.Count; i++) Tracks.Add(new TrackRow(pager.Tracks[i], i));
@@ -338,7 +342,7 @@ public sealed partial class PlaylistViewModel : PageViewModel
     [RelayCommand]
     public async Task Radio()
     {
-        if (Playlist is { } p) await MediaMenus.StartSeedRadioAsync(p.ProviderID, p.Title, p.Artwork?.Url(300));
+        if (Playlist is { } p) await MediaMenus.StartSeedRadioAsync(p.ProviderID, p.Title, p.Artwork?.Url(300), provider: p.Provider);
     }
 }
 
@@ -349,6 +353,9 @@ public sealed partial class SearchViewModel : PageViewModel
     [ObservableProperty] public partial IReadOnlyList<TrackRow> Songs { get; set; } = [];
     [ObservableProperty] public partial IReadOnlyList<ShelfModel> Shelves { get; set; } = [];
     [ObservableProperty] public partial bool IsEmpty { get; set; }
+
+    /// <summary>The service the search asks (the search page's service switch); the main one by default.</summary>
+    public ProviderId Service { get; set; } = App.Services.Provider.Id;
 
     private int _request;
 
@@ -378,7 +385,8 @@ public sealed partial class SearchViewModel : PageViewModel
             return;
         }
         var started = System.Diagnostics.Stopwatch.StartNew();
-        var results = await Services.Cache.GetAsync($"search:{scope}:{query}", () => Provider.SearchAsync(query, scope));
+        var searcher = Services.ProviderFor(Service);
+        var results = await Services.Cache.GetAsync($"search:{searcher.Id.RawValue()}:{scope}:{query}", () => searcher.SearchAsync(query, scope));
         if (request != _request) return;
         Log.Info($"timing: search ({scope}) answered in {started.ElapsedMilliseconds} ms");
         Top = results.Top is { } top && scope == SearchScope.All ? new CardItem(top) : null;

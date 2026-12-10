@@ -18,7 +18,7 @@ public sealed class HubService
 {
     private readonly AppSettings _settings;
     private readonly PlayerController _player;
-    private readonly IMusicProvider _provider;
+    private readonly Func<ProviderId, bool> _canPlay;
     private readonly DispatcherQueue _ui;
     private readonly DpapiSecretStore _secrets;
     private readonly string _secretName;
@@ -31,11 +31,11 @@ public sealed class HubService
     private bool _changeQueued;
     private string _lastPublished = "";
 
-    public HubService(AppSettings settings, PlayerController player, IMusicProvider provider, DispatcherQueue ui, DpapiSecretStore secrets, bool demo, bool allowed)
+    public HubService(AppSettings settings, PlayerController player, Func<ProviderId, bool> canPlay, DispatcherQueue ui, DpapiSecretStore secrets, bool demo, bool allowed)
     {
         _settings = settings;
         _player = player;
-        _provider = provider;
+        _canPlay = canPlay;
         _ui = ui;
         _secrets = secrets;
         _secretName = demo ? "hub-demo" : "hub";
@@ -431,7 +431,7 @@ public sealed class HubService
         var index = Math.Clamp(command.Queue is { Count: > 0 } ? command.Index ?? 0 : 0, 0, Math.Max(0, list.Count - 1));
         if (list.Count == 0) return Result(data, H.CommandFailureReasons.NothingToPlay, "No song in the command.");
         var wanted = command.Track ?? list[index];
-        if (HubTracks.FromHub(wanted) is not { } track || track.Provider != _provider.Id)
+        if (HubTracks.FromHub(wanted) is not { } track || !_canPlay(track.Provider))
             return Result(data, H.CommandFailureReasons.ProviderUnavailable,
                 $"{ProviderIdExtensions.Parse(wanted.Provider)?.DisplayName() ?? wanted.Provider} can't play on this PC yet.");
         // The queue keeps the songs this PC can play, around the wanted one.
@@ -440,7 +440,7 @@ public sealed class HubService
         for (var i = 0; i < list.Count; i++)
         {
             var t = i == index ? track : HubTracks.FromHub(list[i]);
-            if (t is null || t.Provider != _provider.Id) continue;
+            if (t is null || !_canPlay(t.Provider)) continue;
             if (i == index) at = entries.Count;
             entries.Add(new QueueEntry { Uid = Guid.NewGuid(), Track = t });
         }
