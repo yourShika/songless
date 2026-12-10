@@ -24,6 +24,8 @@ enum SCMap {
         var extra: [String: String] = [:]
         if let policy = t.policy { extra[policyKey] = policy }
         if let page = t.permalinkUrl { extra[WebLink.key] = page }
+        // Only DRM-encrypted streams: plays (and previews) from YouTube Music.
+        if let transcodings = t.media?.transcodings, SoundCloudStreamResolver.isProtected(transcodings) { extra[Track.protectedKey] = "1" }
         // A preview plays 30 s; the listing shows the song's own length (a stand-in plays all of it).
         let ms = t.fullDuration ?? t.duration
         return Track(
@@ -38,8 +40,12 @@ enum SCMap {
 
     static func artist(_ u: SCUser) -> Artist {
         let followers = u.followersCount.map { $0 == 1 ? "1 follower" : "\(compact($0)) followers" }
+        // The raw count and the blue check, so the artist page can pick the artist's own account among same-named ones.
+        var extra = page(u.permalinkUrl)
+        if let count = u.followersCount { extra[Artist.followersKey] = String(count) }
+        if u.verified == true { extra[Artist.verifiedKey] = "1" }
         return Artist(providerID: u.id.value, provider: .soundcloud, name: u.username ?? "SoundCloud",
-                      artwork: artwork(u.avatarUrl), subtitle: followers, extra: page(u.permalinkUrl))
+                      artwork: artwork(u.avatarUrl), subtitle: followers, extra: extra)
     }
 
     static func playlist(_ p: SCPlaylist) -> Playlist {

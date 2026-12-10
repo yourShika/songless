@@ -288,6 +288,8 @@ public final class SoundCloudProvider: MusicProvider {
         async let sets = client.userPlaylists("/users/\(id)/albums", limit: 30)
         async let playlists = client.userPlaylists("/users/\(id)/playlists_without_albums", limit: 20)
         async let related = client.users("/users/\(id)/relatedartists", limit: 12)
+        let signedIn = authStatus.isSignedIn
+        async let followings: Set<String>? = signedIn ? (try? await client.followedUserIDs()) : nil
         let u = try await user
         // Top tracks when SoundCloud ranks them; else the latest uploads (smaller artists have no ranking).
         var tracks = ((try? await top)?.items ?? []).compactMap(SCMap.track)
@@ -301,7 +303,8 @@ public final class SoundCloudProvider: MusicProvider {
             playlists: ((try? await playlists)?.items ?? []).map(SCMap.playlist),
             related: ((try? await related)?.items ?? []).map(SCMap.artist),
             bio: u.description.flatMap { $0.isEmpty ? nil : $0 },
-            radioSeed: "user:\(id)"
+            radioSeed: "user:\(id)",
+            isFollowed: await followings.map { $0.contains(id) }
         )
     }
 

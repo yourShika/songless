@@ -309,6 +309,18 @@ extension SoundCloudClient {
         })
     }
 
+    /// The ids of the accounts the signed-in listener follows (for the artist page's Follow button).
+    func followedUserIDs() async throws -> Set<String> {
+        let body = try await data("GET", "/me/followings/ids", query: ["limit": "5000"], auth: .required)
+        let root = try JSON.parse(body)
+        let list = (root as? [String: Any])?["collection"] as? [Any] ?? root as? [Any] ?? []
+        return Set(list.compactMap { item -> String? in
+            if let n = item as? Int { return String(n) }
+            if let s = item as? String { return s }
+            return nil
+        })
+    }
+
     /// PUT / DELETE / POST that needs the sign-in (likes, follows).
     func write(_ method: String, _ path: String) async throws {
         _ = try await data(method, path, auth: .required)

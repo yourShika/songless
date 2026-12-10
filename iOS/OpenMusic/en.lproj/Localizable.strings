@@ -31,7 +31,7 @@
 "Sound Check" = "Sound Check";
 "Plays songs at a similar volume." = "Plays songs at a similar volume.";
 "Spotify Fallback" = "Spotify Fallback";
-"When Spotify can't play a song, or SoundCloud only has a preview of it, plays the same song from YouTube Music instead." = "When Spotify can't play a song, or SoundCloud only has a preview of it, plays the same song from YouTube Music instead.";
+"When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead." = "When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead.";
 "%lld Minutes" = "%lld Minutes";
 "End of Current Song" = "End of Current Song";
 "Turn Off" = "Turn Off";
@@ -879,3 +879,32 @@
 "Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or pair with your own Songless Hub to see and control your other devices." = "Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or pair with your own Songless Hub to see and control your other devices.";
 "Pair" = "Pair";
 "Fingerprint Matches, Pair" = "Fingerprint Matches, Pair";
+/* ArtistPage.swift, ArtistHub.swift, PageColor.swift */
+"Open on %@" = "Open on %@";
+"%@ followers" = "%@ followers";
+"%@ monthly listeners" = "%@ monthly listeners";
+"%@ subscribers" = "%@ subscribers";
+"Following %@" = "Following %@";
+"Unfollowed %@" = "Unfollowed %@";
+"Unfollow on %@" = "Unfollow on %@";
+"Follow on %@" = "Follow on %@";
+"%@, loading" = "%@, loading";
+"Show Less" = "Show Less";
+"More on SoundCloud" = "More on SoundCloud";
+"Following" = "Following";
+
+/* DetailPages.swift (album and playlist) */
+"Shows this album from %@" = "Shows this album from %@";
+
+/* LibraryPages.swift */
+"%lld albums" = "%lld albums";
+"%lld artists" = "%lld artists";
+"%lld playlists" = "%lld playlists";
+"Protected on SoundCloud." = "Protected on SoundCloud.";
+"Not available on SoundCloud in your country." = "Not available on SoundCloud in your country.";
+"SoundCloud can't play this song." = "SoundCloud can't play this song.";
+"Protected on SoundCloud, no copy found elsewhere." = "Protected on SoundCloud, no copy found elsewhere.";
+"Not available on SoundCloud in your country, no copy found elsewhere." = "Not available on SoundCloud in your country, no copy found elsewhere.";
+"SoundCloud can't play this song, no copy found elsewhere." = "SoundCloud can't play this song, no copy found elsewhere.";
+"Protected on SoundCloud" = "Protected on SoundCloud";
+"Not available on SoundCloud here" = "Not available on SoundCloud here";

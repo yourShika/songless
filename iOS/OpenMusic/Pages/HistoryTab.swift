@@ -10,13 +10,9 @@ struct HistoryTab: View {
         NavigationStack(path: model.path(.history)) {
             Group {
                 if model.player.recentlyPlayed.isEmpty {
-                    ContentUnavailableView {
-                        ColorTile(symbol: "clock.arrow.circlepath", color: .teal, size: 64)
-                        Text("No History Yet")
-                    } description: {
-                        Text("Songs you play show up here, from every service.")
-                    }
-                    .background { SonglessBackdrop(artwork: nil) }
+                    TileUnavailableView(title: "No History Yet", symbol: "clock.arrow.circlepath", color: .teal,
+                                        message: Text("Songs you play show up here, from every service."))
+                    .background { ColorWash(color: .teal) }
                 } else {
                     List {
                         ForEach(days, id: \.title) { day in

@@ -76,16 +76,13 @@ private struct SignedOutLibrary: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
-                ContentUnavailableView {
-                    Label("Your Library", systemImage: "music.note.house")
-                } description: {
-                    Text("Sign in to YouTube Music to see your liked songs, playlists, albums and artists here.")
-                } actions: {
+                TileUnavailableView(title: "Your Library", symbol: "music.note.house.fill", color: .songless,
+                                    message: Text("Sign in to YouTube Music to see your liked songs, playlists, albums and artists here.")) {
                     Button("Sign In to YouTube Music") { model.signInProvider = .youtubeMusic }
                         .buttonStyle(.glassProminent)
-                        .controlSize(.large)
+                        .tint(Color.songless)
                 }
-                .padding(.top, 40)
+                .padding(.top, 24)
                 if !model.downloads.songs.isEmpty {
                     NavigationLink(value: Route.downloads) { DownloadsRow.label(model) }
                         .buttonStyle(.plain)
@@ -200,10 +197,13 @@ private struct RecentlyPlayedShelf: View {
     }
 }
 
-/// One library list, merged across signed-in services, loading more pages as it scrolls.
+/// One library list, merged across signed-in services, loading more pages as it scrolls: a header with the kind's
+/// tile on a wash of its color, songs as rows, albums and playlists as a grid of covers, artists as portraits.
 struct LibraryListPage: View {
     let kind: LibraryKind
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var items: [MediaItem] = []
     @State private var continuations: [ProviderID: String] = [:]
     @State private var phase: LoadPhase<Void> = .loading
@@ -218,69 +218,142 @@ struct LibraryListPage: View {
                 LoadFailedView(message: message) { Task { await reload() } }
             case .loaded:
                 if items.isEmpty {
-                    ContentUnavailableView(kind.emptyTitle, systemImage: kind.symbol, description: Text(emptyMessage))
+                    TileUnavailableView(title: kind.emptyTitle, symbol: kind.symbol, color: kind.tint, message: Text(emptyMessage))
                 } else {
-                    list
+                    page
                 }
             }
         }
+        .background { ColorWash(color: kind.tint) }
         .navigationTitle(kind.title)
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await reload() }
         .task(id: model.refreshTick) { await reload() }
     }
 
     private var tracks: [Track] { items.compactMap { if case .track(let t) = $0 { t } else { nil } } }
+    private var context: PlaybackContext { PlaybackContext(kind: kind == .likedSongs ? .likedSongs : .library, title: kind.title) }
+    private var services: [ProviderID] { ProviderID.allCases.filter { id in items.contains { $0.provider == id } } }
 
-    @ViewBuilder
-    private var list: some View {
+    private var page: some View {
         let tracks = tracks
-        List {
-            if !tracks.isEmpty {
-                Section {
-                    PlayShuffleButtons(
-                        play: { model.play(tracks, from: PlaybackContext(kind: kind == .likedSongs ? .likedSongs : .library, title: kind.title)) },
-                        shuffle: { model.play(tracks, shuffled: true, from: PlaybackContext(kind: kind == .likedSongs ? .likedSongs : .library, title: kind.title)) }
-                    )
-                    .padding(.horizontal, -Metrics.gutter)
-                    .listRowSeparator(.hidden)
+        let tags = services.count > 1
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                header(tracks)
+                switch kind {
+                case .albums, .playlists:
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)], alignment: .leading, spacing: 22) {
+                        ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                            gridCard(item, tags: tags).onAppear { if i == items.count - 1 { Task { await loadMore() } } }
+                        }
+                    }
+                    .padding(.horizontal, Metrics.gutter)
+                case .artists:
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 14, alignment: .top)], spacing: 22) {
+                        ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                            if case .artist(let artist) = item {
+                                ArtistCircle(artist: artist, size: 104).onAppear { if i == items.count - 1 { Task { await loadMore() } } }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, Metrics.gutter)
+                default:
+                    ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                        row(item, tracks: tracks, tags: tags)
+                            .padding(.horizontal, Metrics.gutter)
+                            .padding(.vertical, 5)
+                            .onAppear { if i == items.count - 1 { Task { await loadMore() } } }
+                    }
                 }
+                if loadingMore { ProgressView().frame(maxWidth: .infinity).padding() }
             }
-            ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
-                row(item, tracks: tracks)
-                    .onAppear { if i == items.count - 1 { Task { await loadMore() } } }
-            }
-            if loadingMore { ProgressView().frame(maxWidth: .infinity) }
+            .padding(.bottom, 32)
         }
-        .listStyle(.plain)
+        .collapsingTitle(kind.title, after: 70)
     }
 
-    @ViewBuilder
-    private func row(_ item: MediaItem, tracks: [Track]) -> some View {
-        switch item {
-        case .track(let track):
-            TrackRow(track: track) {
-                let index = tracks.firstIndex { $0.id == track.id } ?? 0
-                model.play(tracks, startAt: index, from: PlaybackContext(kind: kind == .likedSongs ? .likedSongs : .library, title: kind.title))
-            }
-        case .artist(let artist):
-            NavigationLink(value: Route.artist(artist)) {
-                HStack(spacing: 12) {
-                    ArtworkView(artwork: artist.artwork, points: 52, placeholder: "music.mic").frame(width: 52, height: 52).clipShape(Circle())
-                    Text(artist.name)
-                }
-            }
-            .contextMenu { ItemMenu(item: item) }
-        default:
-            NavigationLink(value: item.route) {
-                HStack(spacing: 12) {
-                    ArtworkView(artwork: item.artwork, points: 56, placeholder: kind.symbol).frame(width: 56, height: 56).clipShape(.rect(cornerRadius: 6))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title).lineLimit(1)
-                        if let subtitle = item.subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1) }
+    /// The kind's tile, its name large, how many and from where, and Play / Shuffle for song lists.
+    private func header(_ tracks: [Track]) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 16) {
+                ColorTile(symbol: kind.symbol, color: kind.tint, size: 72)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(kind.title)
+                        .font(.largeTitle.bold())
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                        .accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 6) {
+                        ForEach(services, id: \.self) { ServiceMark(id: $0, size: 16) }
+                        Text(countLine)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondaryText)
                     }
                 }
             }
-            .contextMenu { ItemMenu(item: item) }
+            if !tracks.isEmpty {
+                TintedPlayButtons(
+                    tint: PageTint(palette: nil, scheme: scheme),
+                    isCurrentPlaying: model.player.currentContext == context && model.player.isPlaying,
+                    play: {
+                        if model.player.currentContext == context { model.player.togglePlayPause() } else { model.play(tracks, from: context) }
+                    },
+                    shuffle: { model.play(tracks, shuffled: true, from: context) }
+                )
+            }
+        }
+        .padding(.horizontal, Metrics.gutter)
+        .padding(.top, 8)
+        .padding(.bottom, 22)
+    }
+
+    /// "120 songs", "24 albums", once every page is in.
+    private var countLine: String {
+        guard continuations.isEmpty else { return "" }
+        let n = items.count
+        switch kind {
+        case .likedSongs, .songs, .recentlyPlayed: return String(localized: "\(n) songs", bundle: .app)
+        case .albums: return String(localized: "\(n) albums", bundle: .app)
+        case .artists: return String(localized: "\(n) artists", bundle: .app)
+        case .playlists: return String(localized: "\(n) playlists", bundle: .app)
+        }
+    }
+
+    @ViewBuilder
+    private func gridCard(_ item: MediaItem, tags: Bool) -> some View {
+        switch item {
+        case .album(let album):
+            ReleaseCard(album: album, showsServices: tags, subtitle: album.artistLine, width: 150)
+        default:
+            MediaCard(item: item, width: 150)
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ item: MediaItem, tracks: [Track], tags: Bool) -> some View {
+        switch item {
+        case .track(let track):
+            SongRow(track: track, subtitle: track.artistLine, service: tags ? track.provider : nil) {
+                let index = tracks.firstIndex { $0.id == track.id } ?? 0
+                model.play(tracks, startAt: index, from: context)
+            }
+        default:
+            if let route = item.route {
+                NavigationLink(value: route) {
+                    HStack(spacing: 12) {
+                        ArtworkView(artwork: item.artwork, points: 56, placeholder: kind.symbol).frame(width: 56, height: 56).clipShape(.rect(cornerRadius: 8))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title).lineLimit(1)
+                            if let subtitle = item.subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1) }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .contextMenu { ItemMenu(item: item) }
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 import AVFoundation
 import OpenMusicCore
+import SoundCloudKit
 import SwiftUI
 import SpotifyKit
 import UIKit
@@ -18,8 +19,9 @@ extension AppModel {
     }
 
     /// Spotify on iPhone only plays through Spotify Connect, which needs the Spotify app awake. When it can't play,
-    /// the same song plays from YouTube Music instead of being skipped. So does a SoundCloud song SoundCloud only
-    /// previews (Go+). Any other failure says why it skipped.
+    /// the same song plays from YouTube Music instead of being skipped. So does a SoundCloud song SoundCloud can't
+    /// play in full here (a Go+ preview, DRM-protected, blocked in this country, gone). Any other failure says why it
+    /// skipped.
     func installStandIns() {
         if let spotify = providers.first(where: { $0.id == .spotify }) as? SpotifyProvider {
             let waker = SpotifyWaker { [weak spotify] in spotify?.clientID }
@@ -33,7 +35,7 @@ extension AppModel {
                 self?.show(Toast(text: String(localized: "Downloaded from YouTube Music", bundle: .app), symbol: "arrow.down.circle.fill"), seconds: 3)
                 return song.playableTrack
             }
-            guard let self, self.youtubeStandIn, track.provider == .spotify || Self.isSoundCloudPreview(track, error),
+            guard let self, self.youtubeStandIn, track.provider == .spotify || Self.soundCloudNeedsStandIn(track, error),
                   let youtube = self.youtube, let stand = await youtube.matchSong(track) else { return nil }
             // Why the service couldn't, in its first sentence: the listener can tell "Spotify is closed" from a sign-in problem.
             let why = error.localizedDescription.split(separator: ".").first.map(String.init) ?? String(localized: "\(track.provider.displayName) can't play right now", bundle: .app)
@@ -47,7 +49,12 @@ extension AppModel {
                 self.show(Toast(text: String(localized: "You're offline. Only downloaded songs play.", bundle: .app), symbol: "wifi.slash"), seconds: 3)
                 return
             }
-            let reason = message.count > 90 ? String(message.prefix(87)) + "…" : message
+            var text = message
+            // SoundCloud can't play it and the stand-in found nothing (or is off): say both.
+            if let known = SoundCloudUnavailable.known(for: track) {
+                text = self.youtubeStandIn ? known.noCopyDescription : known.localizedDescription
+            }
+            let reason = text.count > 90 ? String(text.prefix(87)) + "…" : text
             self.show(Toast(text: String(localized: "Skipped \(track.title): \(reason)", bundle: .app), symbol: "exclamationmark.triangle.fill"))
         }
     }
@@ -56,6 +63,12 @@ extension AppModel {
     /// failures (removed, blocked) skip as before.
     static func isSoundCloudPreview(_ track: Track, _ error: any Error) -> Bool {
         track.provider == .soundcloud && (track.extra["policy"] == "SNIP" || error.localizedDescription.contains("Go+"))
+    }
+
+    /// A SoundCloud song SoundCloud can't play in full here: a Go+ preview, only DRM-protected streams, blocked in
+    /// this country, or gone. Plays, previews and downloads from YouTube Music.
+    static func soundCloudNeedsStandIn(_ track: Track, _ error: any Error) -> Bool {
+        isSoundCloudPreview(track, error) || (track.provider == .soundcloud && (error is SoundCloudUnavailable || SoundCloudUnavailable.known(for: track) != nil))
     }
 
     /// A short muted loop of the song's music video, or nil (no video, turned off, Low Power Mode, sample data).

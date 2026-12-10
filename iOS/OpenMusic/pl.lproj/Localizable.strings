@@ -31,7 +31,7 @@
 "Sound Check" = "Wyrównywanie głośności";
 "Plays songs at a similar volume." = "Odtwarza utwory z podobną głośnością.";
 "Spotify Fallback" = "Zastępstwo dla Spotify";
-"When Spotify can't play a song, or SoundCloud only has a preview of it, plays the same song from YouTube Music instead." = "Gdy Spotify nie może odtworzyć utworu albo SoundCloud ma tylko jego podgląd, ten sam utwór zostanie odtworzony z YouTube Music.";
+"When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead." = "Gdy Spotify nie może odtworzyć utworu albo SoundCloud nie może odtworzyć go w całości (podgląd Go+, utwór chroniony lub zablokowany w Twoim kraju), ten sam utwór zostanie odtworzony z YouTube Music.";
 "%lld Minutes" = "%lld minut";
 "End of Current Song" = "Koniec bieżącego utworu";
 "Turn Off" = "Wyłącz";
@@ -879,3 +879,32 @@
 "Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or pair with your own Songless Hub to see and control your other devices." = "Wszystko zostaje na tym iPhonie. Zapisz kopię zapasową playlist i ustawień w pliku albo sparuj własny Songless Hub, aby widzieć Twoje inne urządzenia i nimi sterować.";
 "Pair" = "Sparuj";
 "Fingerprint Matches, Pair" = "Odcisk się zgadza, sparuj";
+/* ArtistPage.swift, ArtistHub.swift, PageColor.swift */
+"Open on %@" = "Otwórz w %@";
+"%@ followers" = "%@ obserwujących";
+"%@ monthly listeners" = "%@ słuchaczy miesięcznie";
+"%@ subscribers" = "%@ subskrybentów";
+"Following %@" = "Obserwujesz: %@";
+"Unfollowed %@" = "Nie obserwujesz już: %@";
+"Unfollow on %@" = "Przestań obserwować w %@";
+"Follow on %@" = "Obserwuj w %@";
+"%@, loading" = "%@, wczytywanie";
+"Show Less" = "Pokaż mniej";
+"More on SoundCloud" = "Więcej na SoundCloud";
+"Following" = "Obserwujesz";
+
+/* DetailPages.swift (album and playlist) */
+"Shows this album from %@" = "Pokazuje ten album z %@";
+
+/* LibraryPages.swift */
+"%lld albums" = "Albumy: %lld";
+"%lld artists" = "Wykonawcy: %lld";
+"%lld playlists" = "Playlisty: %lld";
+"Protected on SoundCloud." = "Chroniony na SoundCloud.";
+"Not available on SoundCloud in your country." = "Niedostępny na SoundCloud w Twoim kraju.";
+"SoundCloud can't play this song." = "SoundCloud nie może odtworzyć tego utworu.";
+"Protected on SoundCloud, no copy found elsewhere." = "Chroniony na SoundCloud, nigdzie indziej nie znaleziono kopii.";
+"Not available on SoundCloud in your country, no copy found elsewhere." = "Niedostępny na SoundCloud w Twoim kraju, nigdzie indziej nie znaleziono kopii.";
+"SoundCloud can't play this song, no copy found elsewhere." = "SoundCloud nie może odtworzyć tego utworu, nigdzie indziej nie znaleziono kopii.";
+"Protected on SoundCloud" = "Chroniony na SoundCloud";
+"Not available on SoundCloud here" = "Tutaj niedostępny na SoundCloud";

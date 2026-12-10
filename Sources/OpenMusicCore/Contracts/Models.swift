@@ -196,6 +196,11 @@ public struct Artist: Identifiable, Hashable, Sendable, Codable {
         self.subtitle = subtitle
         self.extra = extra
     }
+
+    /// `extra` key for the follower count as a plain number, when the service gives one (SoundCloud).
+    public static let followersKey = "followers"
+    /// `extra` key set to "1" for the service's verified mark (SoundCloud's blue check).
+    public static let verifiedKey = "verified"
 }
 
 public struct Playlist: Identifiable, Hashable, Sendable, Codable {

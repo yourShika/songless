@@ -1,4 +1,5 @@
 import OpenMusicCore
+import SoundCloudKit
 import SwiftUI
 
 // MARK: Sheet
@@ -62,11 +63,7 @@ struct ConvertSheet: View {
         case .review, .creating:
             ConvertReview(session: session, preview: preview, path: $path)
         case .failed(let message):
-            ContentUnavailableView {
-                Label("Can't Convert", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(message)
-            }
+            TileUnavailableView(title: "Can't Convert", symbol: "exclamationmark.triangle.fill", color: .orange, message: Text(message))
         }
     }
 }
@@ -450,6 +447,23 @@ private struct CandidateLine: View {
                 }
                 .font(.footnote)
                 .foregroundStyle(.secondaryText)
+                if let unavailable = SoundCloudUnavailable.known(for: track) {
+                    // SoundCloud can't play it here: it plays (and previews) from YouTube Music.
+                    HStack(spacing: 4) {
+                        if unavailable.reason == .protected {
+                            Label("Protected on SoundCloud", systemImage: "lock.fill")
+                        } else {
+                            Label("Not available on SoundCloud here", systemImage: "lock.fill")
+                        }
+                        if preview.fromYouTube.contains(track.id) {
+                            Text(verbatim: "·")
+                            Text("Preview from YouTube Music")
+                        }
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondaryText)
+                    .lineLimit(1)
+                }
                 let hints = Self.hints(score)
                 if !hints.isEmpty {
                     HStack(spacing: 4) {
@@ -519,7 +533,8 @@ private struct PreviewButton: View {
         }
         .buttonStyle(.borderless)
         .foregroundStyle(Color.songless)
-        .accessibilityLabel(track.provider == .spotify ? Text("Preview from YouTube Music") : Text("Preview"))
+        .accessibilityLabel(track.provider == .spotify || SoundCloudUnavailable.known(for: track) != nil
+                            ? Text("Preview from YouTube Music") : Text("Preview"))
     }
 }
 
