@@ -1,0 +1,497 @@
+import AVFoundation
+import Network
+import Observation
+import OpenMusicCore
+import OpenMusicSync
+import SonglessHubKit
+import SwiftUI
+import UIKit
+
+/// This iPhone on the listener's own Songless Hub (Settings › Devices & Hub): its other devices, what they play, and
+/// moving playback between them like Spotify Connect.
+///
+/// - Publishes what plays here (debounced; the position as an anchor in hub time, not every tick) and runs the
+///   commands other devices send (play, pause, skip, seek, play this song and queue).
+/// - "Remote": when another device is the active one and this iPhone isn't playing, the mini player and Now Playing
+///   show that device's song and their controls send commands to it.
+/// - The connection is up while Songless is in the foreground or playing (its own engine, or the silent keep-alive
+///   beside Spotify). In the background without playing it lets go after a few seconds, as iOS would suspend the app
+///   anyway; coming back to the foreground or a new network reconnects at once.
+/// - The credentials (the device token) live in the Keychain; nothing talks to a hub until the listener paired one.
+@MainActor
+@Observable
+final class HubSession {
+    /// In the Keychain family the Mac's Keychain service already serves (`sync.credentials.state.<name>`), so no
+    /// allow-list changes; the old sync never reads this name.
+    static let credentialsKey = "sync.credentials.state.hub"
+
+    /// The connection, while this iPhone is paired with a hub.
+    private(set) var client: HubClient?
+    /// Why the hub let this iPhone go, for Settings (it was removed, or the hub didn't know its token any more).
+    private(set) var endedReason: String?
+    /// The device whose playback the listener moved to or picked in Devices: shown as the remote even while paused.
+    var selectedRemote: String?
+    /// The device a transfer to is under way, for a spinner in Devices.
+    private(set) var busyDevice: String?
+    /// The Devices sheet (Now Playing's speaker button, the remote banner).
+    var isDevicesPresented = false
+    /// A `songless://pair` link that arrived, for Settings › Devices & Hub to pair with.
+    var pendingLink: PendingLink?
+
+    struct PendingLink: Identifiable {
+        let id = UUID()
+        let link: HubPairingLink
+    }
+
+    /// Another device's playback, shown and controlled from here.
+    struct Remote: Equatable {
+        let device: HubDeviceView
+        let state: HubPlaybackState
+        let track: HubTrack
+    }
+
+    @ObservationIgnored private weak var model: AppModel?
+    @ObservationIgnored private var changeHandler: UUID?
+    @ObservationIgnored private var publishTask: Task<Void, Never>?
+    @ObservationIgnored private var suspendTask: Task<Void, Never>?
+    @ObservationIgnored private var pathMonitor: NWPathMonitor?
+    @ObservationIgnored private var pathSatisfied = true
+    @ObservationIgnored private var isForeground = true
+    @ObservationIgnored private var wasPlaying = false
+    /// Commands from other devices under way: playback they start doesn't pause the others.
+    @ObservationIgnored private var runningCommands = 0
+
+    init(model: AppModel) {
+        self.model = model
+    }
+
+    // MARK: Lifecycle
+
+    /// At launch: connects if this iPhone is paired, and follows the player from now on.
+    func start() {
+        guard let model, changeHandler == nil else { return }
+        wasPlaying = model.player.isPlaying
+        changeHandler = model.player.addChangeHandler { [weak self] change in self?.playerChanged(change) }
+        model.extensions.urlHandlers.insert({ [weak self] url in self?.handle(url) ?? false }, at: 0)
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            let ok = path.status == .satisfied
+            Task { @MainActor in self?.pathChanged(ok) }
+        }
+        monitor.start(queue: .main)
+        pathMonitor = monitor
+        if let credentials = Keychain.codable(HubCredentials.self, for: Self.credentialsKey) {
+            attach(credentials)
+        }
+    }
+
+    var isPaired: Bool { client != nil }
+
+    /// The scene became active or went to the background.
+    func setForeground(_ active: Bool) {
+        isForeground = active
+        updateConnection()
+        if active { client?.reconnectNow() }
+    }
+
+    private func pathChanged(_ satisfied: Bool) {
+        defer { pathSatisfied = satisfied }
+        if satisfied, !pathSatisfied { client?.reconnectNow() }
+    }
+
+    /// Up while in the foreground or playing; otherwise let go after a moment.
+    private func updateConnection() {
+        guard let client, client.connectionState != .stopped, let model else { return }
+        if isForeground || model.player.isPlaying {
+            suspendTask?.cancel()
+            suspendTask = nil
+            client.start()
+        } else if suspendTask == nil {
+            suspendTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(8))
+                guard !Task.isCancelled, let self else { return }
+                self.suspendTask = nil
+                guard !self.isForeground, !(self.model?.player.isPlaying ?? false) else { return }
+                self.client?.suspend()
+            }
+        }
+    }
+
+    private func attach(_ credentials: HubCredentials) {
+        let info = DeviceInfo.current()
+        // The hub keeps the name; hello only tells it what this device is.
+        let client = HubClient(credentials: credentials,
+                               device: HubDeviceInfo(kind: HubDeviceKind.iPhone, model: info.model, appVersion: info.appVersion))
+        client.commandHandler = { [weak self] incoming in
+            guard let self else { return .failure(HubCommandFailure.failed) }
+            return await self.run(incoming)
+        }
+        client.onRevoked = { [weak self] reason in self?.revoked(reason) }
+        client.onWelcome = { [weak self] _ in self?.publishNow() }
+        client.onDiagnostic = { message in diag("hub", message) }
+        self.client = client
+        endedReason = nil
+        publishNow()
+        updateConnection()
+    }
+
+    /// Paired: keeps the credentials and connects.
+    func paired(_ credentials: HubCredentials) throws {
+        try Keychain.storeCodable(credentials, for: Self.credentialsKey)
+        client?.stop()
+        client = nil
+        selectedRemote = nil
+        attach(credentials)
+    }
+
+    /// Disconnect: forgets the hub on this iPhone. With `removeFromHub`, asks the hub to forget this iPhone first.
+    func forget(removeFromHub: Bool) async {
+        if removeFromHub, let client, client.connectionState == .connected {
+            try? await client.remove(client.deviceId)
+        }
+        client?.stop()
+        client = nil
+        selectedRemote = nil
+        Keychain.set(nil, for: Self.credentialsKey)
+    }
+
+    private func revoked(_ reason: String) {
+        let name = client?.credentials.hubName ?? ""
+        client = nil
+        selectedRemote = nil
+        Keychain.set(nil, for: Self.credentialsKey)
+        endedReason = String(localized: "\(name) removed this iPhone. Pair again to use it.", bundle: .app)
+        model?.show(AppModel.Toast(text: String(localized: "Removed from \(name)", bundle: .app), symbol: "hifispeaker.2"), seconds: 3)
+        _ = reason
+    }
+
+    /// `songless://pair?…` (and `openmusic://pair?…`): opens Settings › Devices & Hub with it.
+    private func handle(_ url: URL) -> Bool {
+        guard url.host() == "pair", let link = HubPairingLink(url.absoluteString) else { return false }
+        guard let model else { return false }
+        model.isNowPlayingPresented = false
+        model.settingsPath = [.hub]
+        model.isSettingsPresented = true
+        pendingLink = PendingLink(link: link)
+        return true
+    }
+
+    // MARK: Devices
+
+    var connectionState: HubClient.ConnectionState { client?.connectionState ?? .disconnected }
+    var isConnected: Bool { connectionState == .connected }
+
+    /// The other devices, online ones first.
+    var otherDevices: [HubDeviceView] {
+        (client?.otherDevices ?? []).sorted { a, b in a.online != b.online ? a.online : a.pairedAt < b.pairedAt }
+    }
+
+    func state(of id: String) -> HubPlaybackState? { client?.states[id] }
+
+    func name(of id: String) -> String { client?.device(id)?.name ?? String(localized: "The other device", bundle: .app) }
+
+    /// The device shown and controlled from here: the active one while it plays, or the one picked in Devices. Nil
+    /// while this iPhone plays itself.
+    var remote: Remote? {
+        guard let model, !model.player.isPlaying else { return nil }
+        return remoteCandidate
+    }
+
+    private var remoteCandidate: Remote? {
+        guard let client, client.connectionState == .connected else { return nil }
+        for id in [client.activeDeviceId, selectedRemote].compactMap({ $0 }) where id != client.deviceId {
+            guard let device = client.device(id), device.online, let state = client.states[id], let track = state.track else { continue }
+            if state.isPlaying || id == selectedRemote { return Remote(device: device, state: state, track: track) }
+        }
+        return nil
+    }
+
+    /// The remote's position now, in seconds.
+    func livePosition(_ remote: Remote) -> TimeInterval {
+        Double(client?.livePositionMs(remote.state) ?? remote.state.positionMs) / 1000
+    }
+
+    /// A transport control for the remote (play, pause, skip, seek, volume).
+    func sendToRemote(_ command: HubCommand) {
+        guard let client, let remote else { return }
+        let target = remote.device.id
+        Task {
+            do {
+                try await client.send(command, to: target)
+            } catch {
+                self.report(error, device: target)
+            }
+        }
+    }
+
+    /// Plays on `target`: moves what plays here (or on the remote) there, or brings the remote's playback here.
+    func play(on target: String) async {
+        guard let client, let model, busyDevice == nil else { return }
+        let me = client.deviceId
+        let source: String
+        if target == me {
+            guard let remote = remoteCandidate else { selectedRemote = nil; return }
+            source = remote.device.id
+        } else if let remote {
+            source = remote.device.id
+        } else if model.player.current != nil {
+            // The hub moves what it knows: the position as of now.
+            publishNow(force: true)
+            source = me
+        } else if let candidate = remoteCandidate {
+            source = candidate.device.id
+        } else {
+            model.show(AppModel.Toast(text: String(localized: "Nothing is playing", bundle: .app), symbol: "music.note"), seconds: 2)
+            return
+        }
+        guard source != target else {
+            // Already playing there: just control it from here.
+            selectedRemote = target == me ? nil : target
+            return
+        }
+        busyDevice = target
+        defer { busyDevice = nil }
+        do {
+            _ = try await client.transfer(from: source, to: target)
+            selectedRemote = target == me ? nil : target
+            if target != me {
+                model.show(AppModel.Toast(text: String(localized: "Playing on \(name(of: target))", bundle: .app), symbol: "hifispeaker.fill"), seconds: 2)
+            }
+        } catch {
+            report(error, device: target)
+        }
+    }
+
+    func rename(_ id: String, to name: String) async {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let client, !trimmed.isEmpty else { return }
+        do { try await client.rename(id, to: String(trimmed.prefix(64))) } catch { report(error, device: id) }
+    }
+
+    func remove(_ id: String) async {
+        guard let client else { return }
+        do { try await client.remove(id) } catch { report(error, device: id) }
+    }
+
+    func report(_ error: any Error, device: String? = nil) {
+        guard !(error is CancellationError) else { return }
+        model?.show(AppModel.Toast(text: Self.message(for: error, device: device.map(name(of:))), symbol: "exclamationmark.triangle.fill"), seconds: 3)
+    }
+
+    /// What went wrong, for the listener.
+    static func message(for error: any Error, device: String? = nil) -> String {
+        guard let error = error as? HubError else { return error.localizedDescription }
+        let device = device ?? String(localized: "The other device", bundle: .app)
+        switch error.code {
+        case HubErrorCode.targetOffline: return String(localized: "\(device) is offline.", bundle: .app)
+        case HubErrorCode.timeout: return String(localized: "\(device) didn't answer.", bundle: .app)
+        case HubErrorCode.commandFailed:
+            switch error.reason {
+            case HubCommandFailure.nothingToPlay: return String(localized: "\(device) has nothing to play.", bundle: .app)
+            case HubCommandFailure.unsupported: return String(localized: "\(device) can't do that.", bundle: .app)
+            default:
+                if let message = error.message, !message.isEmpty { return message }
+                return String(localized: "\(device) couldn't play it.", bundle: .app)
+            }
+        case HubErrorCode.disconnected: return String(localized: "Not connected to your hub.", bundle: .app)
+        case HubErrorCode.pinMismatch:
+            return String(localized: "The hub's certificate isn't the one this iPhone knows. If you set the hub up again, pair again.", bundle: .app)
+        case HubErrorCode.insecureAddress: return String(localized: "Outside your local network the hub needs https.", bundle: .app)
+        case HubErrorCode.invalidCode: return String(localized: "That code is wrong or has expired.", bundle: .app)
+        case HubErrorCode.rateLimited: return String(localized: "Too many tries. Wait a moment and try again.", bundle: .app)
+        case HubErrorCode.tooManyDevices: return String(localized: "The hub has as many devices as it takes. Remove one first.", bundle: .app)
+        case HubErrorCode.nothingPlaying: return String(localized: "Nothing is playing there.", bundle: .app)
+        case HubErrorCode.notFound: return String(localized: "The hub doesn't know that device any more.", bundle: .app)
+        default: return error.message.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "The hub couldn't do that.", bundle: .app)
+        }
+    }
+
+    // MARK: Publishing
+
+    private func playerChanged(_ change: PlayerChange) {
+        guard let model else { return }
+        if change == .state {
+            let playing = model.player.isPlaying
+            if playing, !wasPlaying { startedPlaying() }
+            wasPlaying = playing
+            updateConnection()
+        }
+        schedulePublish()
+    }
+
+    /// Playback started here: only one device plays, so the remote that was playing pauses (not when a command or a
+    /// transfer started it, where the hub pauses the source itself).
+    private func startedPlaying() {
+        selectedRemote = nil
+        guard runningCommands == 0, let client, let candidate = remoteCandidate, candidate.state.isPlaying else { return }
+        let target = candidate.device.id
+        Task { try? await client.send(.pause, to: target) }
+    }
+
+    private func schedulePublish() {
+        guard client != nil else { return }
+        publishTask?.cancel()
+        publishTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            self?.publishNow()
+        }
+    }
+
+    /// Publishes this iPhone's playback, unless the hub already has the same (with the position where the anchor puts it).
+    func publishNow(force: Bool = false) {
+        publishTask?.cancel()
+        publishTask = nil
+        guard let client, let model else { return }
+        let player = model.player
+        guard let index = player.currentIndex, let entry = player.currentEntry else { return client.clearState() }
+        let lower = max(0, index - HubProtocol.queueWindowBefore)
+        let upper = min(player.queue.count, index + HubProtocol.queueWindowAfter + 1)
+        let window = player.queue[lower..<upper].map { HubTrack($0.track) }
+        let playing = player.state == .playing || player.state == .buffering
+        let state = HubPlaybackState(
+            track: HubTrack(entry.track), positionMs: Int64((player.currentTime * 1000).rounded()), positionAt: client.hubNow(),
+            isPlaying: playing, volume: Double(AVAudioSession.sharedInstance().outputVolume), shuffle: player.shuffle,
+            repeat: Self.repeatName(player.repeatMode),
+            queue: HubQueueSnapshot(tracks: window, index: index - lower, total: player.queue.count))
+        if !force, let last = client.publishedState, last.track == state.track, last.isPlaying == state.isPlaying,
+           last.shuffle == state.shuffle, last.repeat == state.repeat, last.queue == state.queue,
+           abs(client.livePositionMs(last) - state.positionMs) < 1500 {
+            return
+        }
+        client.publish(state)
+    }
+
+    private static func repeatName(_ mode: RepeatMode) -> String {
+        switch mode {
+        case .off: "off"
+        case .all: "all"
+        case .one: "one"
+        }
+    }
+
+    // MARK: Commands from other devices
+
+    private func run(_ incoming: HubIncomingCommand) async -> HubCommandResult {
+        guard let model, let client else { return .failure(HubCommandFailure.failed) }
+        let player = model.player
+        let command = incoming.command
+        runningCommands += 1
+        defer { runningCommands -= 1 }
+        let nothing = HubCommandResult.failure(HubCommandFailure.nothingToPlay, String(localized: "Nothing is loaded on this iPhone.", bundle: .app))
+        switch command.kind {
+        case HubCommandKind.play:
+            guard player.current != nil else { return nothing }
+            selectedRemote = nil
+            player.resume()
+        case HubCommandKind.pause:
+            player.pause()
+        case HubCommandKind.next:
+            guard player.current != nil else { return nothing }
+            player.next()
+        case HubCommandKind.previous:
+            guard player.current != nil else { return nothing }
+            player.previous()
+        case HubCommandKind.seek:
+            guard player.current != nil else { return nothing }
+            player.seek(to: Double(max(0, command.positionMs ?? 0)) / 1000)
+        case HubCommandKind.setVolume:
+            // The iPhone's volume is the system volume; apps can't set it.
+            return .failure(HubCommandFailure.unsupported, String(localized: "Set this iPhone's volume with its buttons.", bundle: .app))
+        case HubCommandKind.playTrack:
+            return await playTrack(command, player: player, client: client)
+        default:
+            return .failure(HubCommandFailure.unsupported)
+        }
+        publishNow()
+        return .success
+    }
+
+    /// Starts the song (and the queue around it) another device sent, at its live position, the way a restored queue
+    /// starts: the providers find each song by its id. Answers once it plays (or is ready, paused), so a transfer
+    /// pauses the other device only when this one really took over.
+    private func playTrack(_ command: HubCommand, player: PlayerController, client: HubClient) async -> HubCommandResult {
+        guard let sent = command.track, let track = Track(hub: sent) else {
+            return .failure(HubCommandFailure.nothingToPlay, String(localized: "Songless on iPhone can't play songs from there.", bundle: .app))
+        }
+        if let failure = unavailable(track) { return failure }
+        var entries: [QueueEntry] = []
+        var index = 0
+        if let queue = command.queue, let at = command.index, queue.indices.contains(at), queue[at].id == sent.id, queue[at].provider == sent.provider {
+            for (i, item) in queue.enumerated() {
+                guard let t = i == at ? track : Track(hub: item) else { continue }
+                if i == at { index = entries.count }
+                entries.append(QueueEntry(track: t))
+            }
+        } else {
+            entries = [QueueEntry(track: track)]
+        }
+        let play = command.play != false
+        selectedRemote = nil
+        player.load(entries, at: index, position: Double(client.startPositionMs(command)) / 1000, shuffle: false,
+                    repeatMode: player.repeatMode, autoplay: play)
+        let started = Date()
+        while Date().timeIntervalSince(started) < 15 {
+            try? await Task.sleep(for: .milliseconds(100))
+            switch player.state {
+            case .playing:
+                // Loading took a moment: catch up to where the song is now.
+                let target = Double(client.startPositionMs(command)) / 1000
+                if play, abs(target - player.currentTime) > 1.5 { player.seek(to: target) }
+                publishNow(force: true)
+                return .success
+            case .paused where !play:
+                publishNow(force: true)
+                return .success
+            case .failed:
+                return .failure(HubCommandFailure.playbackFailed, player.lastError)
+            default:
+                continue
+            }
+        }
+        // Still loading: it will most likely play; don't leave the other device waiting longer.
+        return .success
+    }
+
+    private func unavailable(_ track: Track) -> HubCommandResult? {
+        guard let model, let provider = model.provider(track.provider) else {
+            return .failure(HubCommandFailure.providerUnavailable,
+                            String(localized: "Songless on this iPhone doesn't have \(track.provider.displayName).", bundle: .app))
+        }
+        if track.provider == .spotify, !provider.isSignedIn, !model.youtubeStandIn {
+            return .failure(HubCommandFailure.providerUnavailable, String(localized: "Spotify isn't signed in on this iPhone.", bundle: .app))
+        }
+        return nil
+    }
+}
+
+// MARK: - Tracks on the hub
+
+extension HubTrack {
+    /// A song as the hub carries it. Provider values the other devices need (Spotify's uri, YouTube's setVideoId)
+    /// travel in `extra`; long ones (stream data) stay here.
+    init(_ track: Track) {
+        let extra = track.extra.filter { $0.value.count <= 256 }
+        self.init(id: track.providerID, provider: track.provider.rawValue, title: track.title,
+                  artists: track.artists.map { HubArtist(name: $0.name, id: $0.id) },
+                  album: track.album.map { HubAlbum(title: $0.title, id: $0.id) },
+                  artworkUrl: track.artwork?.url(minPixels: 600)?.absoluteString,
+                  durationMs: track.duration.map { Int64(($0 * 1000).rounded()) },
+                  extra: extra.isEmpty ? nil : extra)
+    }
+
+    var artwork: Artwork? { Artwork(url: artworkUrl.flatMap(URL.init(string:))) }
+}
+
+extension Track {
+    /// A song from another device. Nil for a service this app doesn't have.
+    init?(hub: HubTrack) {
+        guard let provider = ProviderID(rawValue: hub.provider), !hub.id.isEmpty else { return nil }
+        self.init(providerID: hub.id, provider: provider, title: hub.title,
+                  artists: hub.artists.map { ArtistRef(id: $0.id, name: $0.name) },
+                  album: hub.album.map { AlbumRef(id: $0.id, title: $0.title) },
+                  duration: hub.durationMs.map { Double($0) / 1000 },
+                  artwork: hub.artwork,
+                  extra: hub.extra ?? [:])
+    }
+}

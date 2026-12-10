@@ -3,15 +3,76 @@ import SwiftUI
 
 /// The tab bar's bottom accessory: artwork, title, play/pause and next. Tapping it opens Now Playing.
 /// When the tab bar minimizes on scroll it shows inline, and Next drops out to make room.
+/// While another device on the hub plays, it shows that device's song and its buttons control that device.
 struct MiniPlayer: View {
     let namespace: Namespace.ID
     @Environment(AppModel.self) private var model
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
 
     var body: some View {
+        if let remote = model.hub?.remote {
+            remoteBody(remote)
+        } else {
+            localBody
+        }
+    }
+
+    private func remoteBody(_ remote: HubSession.Remote) -> some View {
+        let playing = remote.state.isPlaying
+        return HStack(spacing: 10) {
+            ArtworkView(artwork: remote.track.artwork, points: 34)
+                .frame(width: 34, height: 34)
+                .clipShape(.rect(cornerRadius: 6))
+                .matchedTransitionSource(id: "nowplaying", in: namespace)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: remote.track.title)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+                if placement != .inline {
+                    Label(remote.device.name, systemImage: HubDeviceRow.symbol(remote.device.kind))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.songless)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                model.hub?.sendToRemote(playing ? .pause : .play)
+            } label: {
+                Image(systemName: playing ? "pause.fill" : "play.fill")
+                    .font(.title3)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 36, height: 36)
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel(playing ? "Pause" : "Play")
+            if placement != .inline {
+                Button {
+                    model.hub?.sendToRemote(.next)
+                } label: {
+                    Image(systemName: "forward.fill")
+                        .font(.title3)
+                        .frame(width: 36, height: 36)
+                        .contentShape(.rect)
+                }
+                .accessibilityLabel("Next")
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, 10)
+        .padding(.trailing, 8)
+        .contentShape(.rect)
+        .onTapGesture { model.presentNowPlaying() }
+        .sensoryFeedback(.impact(weight: .light), trigger: playing)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Playing on \(remote.device.name)")
+        .accessibilityAction(named: "Open Now Playing") { model.presentNowPlaying() }
+    }
+
+    private var localBody: some View {
         let player = model.player
         let track = player.current
-        HStack(spacing: 10) {
+        return HStack(spacing: 10) {
             ArtworkView(artwork: track?.artwork, points: 34)
                 .frame(width: 34, height: 34)
                 .clipShape(.rect(cornerRadius: 6))

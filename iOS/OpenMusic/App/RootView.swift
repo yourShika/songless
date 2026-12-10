@@ -29,6 +29,7 @@ struct OpenMusicMobileApp: App {
                 // Sync heartbeats only while in the foreground or playing; coming back reconnects at once.
                 .onChange(of: scenePhase) { _, phase in
                     model.sync?.setForeground(phase == .active)
+                    model.hub?.setForeground(phase == .active)
                     if phase == .active { model.backfillSpotifyHistory() }
                 }
                 // Keep Screen On While Playing.
@@ -140,6 +141,12 @@ private struct MiniPlayerBanner: ViewModifier {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let banner = model.extensions.miniPlayerBanner {
                     banner
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 8)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else if model.hub?.remote != nil {
+                    // Another device on the hub plays: where, and Play Here.
+                    HubRemoteBanner()
                         .padding(.horizontal, 16)
                         .padding(.bottom, 8)
                         .transition(.move(edge: .bottom).combined(with: .opacity))

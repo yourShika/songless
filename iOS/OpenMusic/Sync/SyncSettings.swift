@@ -45,6 +45,8 @@ enum SettingsRoute: Hashable {
     case provider(ProviderID)
     case diagnostics
     case playback, crossfade, nowPlaying, about, backup, language, downloads, lyricsStyle
+    /// Settings › Devices & Hub (Songless Hub).
+    case hub
 }
 
 // MARK: - Settings › Account

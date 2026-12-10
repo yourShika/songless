@@ -1,2 +1,3 @@
 /* Songless: Texte aus der Info.plist, die iOS anzeigt. */
-"NSLocalNetworkUsageDescription" = "Songless verbindet sich mit deinem eigenen Sync-Server, wenn er in deinem lokalen Netzwerk läuft.";
+"NSLocalNetworkUsageDescription" = "Songless findet deinen eigenen Songless Hub in deinem lokalen Netzwerk und verbindet sich mit ihm, um deine anderen Geräte zu zeigen und auf ihnen abzuspielen.";
+"NSCameraUsageDescription" = "Songless scannt den QR-Code, den dein Songless Hub zeigt, um dieses iPhone mit ihm zu koppeln.";

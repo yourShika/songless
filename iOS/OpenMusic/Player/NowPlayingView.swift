@@ -30,8 +30,17 @@ struct NowPlayingView: View {
     @State private var swipeCommits = 0
 
     var body: some View {
+        // Another device plays (Songless Hub): its song, with controls that send it commands.
+        if let remote = model.hub?.remote {
+            RemoteNowPlayingView(remote: remote)
+        } else {
+            localBody
+        }
+    }
+
+    private var localBody: some View {
         let player = model.player
-        ZStack {
+        return ZStack {
             // Reopening for a song already sampled starts on its colors, not a fade from gray over the zoom.
             Backdrop(palette: palette ?? ArtworkPalette.cached(player.current?.artwork) ?? .neutral,
                      dimmed: model.nowPlayingMode == .lyrics)
@@ -308,7 +317,7 @@ struct NowPlayingView: View {
 
 // MARK: Backdrop
 
-private struct Backdrop: View {
+struct Backdrop: View {
     let palette: ArtworkPalette
     /// Lyrics put a lot of white text on the backdrop; a darker one keeps the inactive lines at 3:1 or better
     /// even under light artwork.
@@ -946,7 +955,9 @@ private struct BottomBar: View {
             RoutePicker()
                 .frame(width: 44, height: 44)
                 .accessibilityLabel("AirPlay")
-            if let accessory = model.extensions.nowPlayingAccessory {
+            HubDevicesButton()
+            // The old sync's Devices, only for someone who still runs their own sync server.
+            if AppModel.hasOwnServer, model.hub?.isPaired != true, let accessory = model.extensions.nowPlayingAccessory {
                 accessory
             }
             Spacer()

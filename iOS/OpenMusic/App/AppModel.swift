@@ -52,6 +52,9 @@ final class AppModel {
     let downloads = DownloadCenter()
     /// OpenMusic Sync (the account, handoff, sign-ins, settings). Nil in sample-data runs.
     private(set) var sync: SyncHub?
+    /// The listener's own Songless Hub (Settings › Devices & Hub): other devices, remote control, transfer. Nil in
+    /// sample-data runs.
+    private(set) var hub: HubSession?
     /// The first-run flow (`FirstRunView`, full screen): Welcome, Your music, Sync, Approve this device. Set at the
     /// first launch (`FirstRun.shouldShow`); nil once finished or skipped.
     var firstRun: FirstRunFlow?
@@ -208,6 +211,7 @@ final class AppModel {
             firstRun = FirstRunFlow(model: self)
         }
         startSync()
+        startHub()
         // URL handlers are in place now: take the links that arrived while sessions were restoring.
         isLaunched = true
         let queued = pendingURLs
@@ -228,6 +232,14 @@ final class AppModel {
         #endif
         // Local first: nothing leaves the phone for a sync server until the listener names their own.
         if Self.hasOwnServer { hub.start() }
+    }
+
+    /// Songless Hub: connects only once this iPhone is paired with one.
+    private func startHub() {
+        guard !options.mock, hub == nil else { return }
+        let session = HubSession(model: self)
+        hub = session
+        session.start()
     }
 
     /// The listener entered their own sync server (Settings › Sync Server). Without one, Songless talks to no
@@ -323,7 +335,7 @@ final class AppModel {
     }
 
     func presentNowPlaying(_ mode: NowPlayingMode = .artwork) {
-        guard player.current != nil else { return }
+        guard player.current != nil || hub?.remote != nil else { return }
         nowPlayingMode = mode
         isNowPlayingPresented = true
     }

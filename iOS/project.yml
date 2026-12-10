@@ -37,6 +37,8 @@ targets:
         product: SoundCloudKit
       - package: OpenMusic
         product: OpenMusicSync
+      - package: OpenMusic
+        product: SonglessHubKit
     info:
       path: OpenMusic/Info.plist
       properties:
@@ -61,11 +63,15 @@ targets:
             CFBundleURLSchemes: [songless, openmusic]
         # Convex deployment for cross-device sync (docs/sync-design.md). Override per build with OPENMUSIC_SYNC_URL.
         OpenMusicSyncURL: $(OPENMUSIC_SYNC_URL)
-        # Plain http only to a self-hosted sync server on the local network; the app refuses http anywhere else
-        # (SyncServer.validate). Asked before the first connection to a server on the local network.
+        # Plain http only to the listener's own Songless Hub (or self-hosted sync server) on the local network; the app
+        # refuses http anywhere else (HubAddress.isAllowed, SyncServer.validate). Asked before the first connection to a
+        # local address or the first Bonjour search for hubs (_songless._tcp). Texts in OpenMusic/*.lproj/InfoPlist.strings.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
-        NSLocalNetworkUsageDescription: OpenMusic connects to your own sync server when it runs on your local network.
+        NSLocalNetworkUsageDescription: Songless finds and connects to your own Songless Hub on your local network, to show your other devices and play on them.
+        NSBonjourServices: [_songless._tcp]
+        # Scanning a hub's pairing QR code (Settings › Devices & Hub).
+        NSCameraUsageDescription: Songless scans the QR code your Songless Hub shows, to pair this iPhone with it.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.openmusic.OpenMusicMobile
