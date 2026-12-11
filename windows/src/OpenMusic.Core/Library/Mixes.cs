@@ -33,16 +33,30 @@ public sealed record Mix
 /// <summary>
 /// The listener's own playlists, saved as JSON (<c>mixes.json</c>, the iPhone's format). A null path keeps everything in
 /// memory (demo runs, tests). Single-threaded: use from the UI thread.
+/// <para>Deleted playlists are remembered for a month (<see cref="Removed"/>, in <c>mixes-removed.json</c> next to
+/// <c>mixes.json</c>) so the Songless Hub can pass the removal on. <see cref="ApplyRemote"/> and
+/// <see cref="RemoveRemote"/> take other devices' changes; the newest change of a playlist wins.</para>
 /// </summary>
 public sealed class MixStore
 {
-    private readonly string? _path;
-    private List<Mix> _mixes = [];
+    /// <summary>A month is enough for every device to hear of a removal.</summary>
+    public static readonly TimeSpan KeepRemovals = TimeSpan.FromDays(30);
 
-    public MixStore(string? path)
+    private readonly string? _path;
+    private readonly string? _removedPath;
+    private readonly Func<DateTimeOffset> _clock;
+    private List<Mix> _mixes = [];
+    private Dictionary<Guid, DateTimeOffset> _removed = [];
+
+    /// <param name="clock">Now (tests); the store keeps whole seconds of it.</param>
+    public MixStore(string? path, Func<DateTimeOffset>? clock = null)
     {
         _path = path;
-        if (path is null || !File.Exists(path)) return;
+        _clock = clock ?? (() => DateTimeOffset.UtcNow);
+        if (path is null) return;
+        _removedPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "mixes-removed.json");
+        _removed = LoadRemoved(_removedPath);
+        if (!File.Exists(path)) return;
         try
         {
             _mixes = [.. Decode(File.ReadAllText(path))];
@@ -56,10 +70,16 @@ public sealed class MixStore
     /// <summary>Why the saved file couldn't be read (the store starts empty then and doesn't overwrite it until a change).</summary>
     public string? LoadError { get; }
 
-    /// <summary>Raised after every change.</summary>
+    /// <summary>Raised after every change, here or from another device.</summary>
     public event Action? Changed;
 
+    /// <summary>Raised after a change made here (not one from another device): the hub sends it on.</summary>
+    public event Action? LocalChanged;
+
     public IReadOnlyList<Mix> All => _mixes;
+
+    /// <summary>Playlists deleted (here or elsewhere) in the last month, and when (whole seconds).</summary>
+    public IReadOnlyDictionary<Guid, DateTimeOffset> Removed => _removed;
 
     /// <summary>Newest first, as Library lists them.</summary>
     public IReadOnlyList<Mix> Sorted => [.. _mixes.OrderByDescending(m => m.Updated)];
@@ -116,10 +136,68 @@ public sealed class MixStore
         Touch(i, _mixes[i] with { Title = name });
     }
 
-    public void Delete(Guid id)
+    /// <summary>Removes the playlist; returns it and where it was, for Undo (<see cref="Reinsert"/>).</summary>
+    public (Mix Mix, int Index)? Delete(Guid id)
     {
-        _mixes.RemoveAll(m => m.Id == id);
+        var i = Index(id);
+        if (i < 0) return null;
+        var mix = _mixes[i];
+        _mixes.RemoveAt(i);
+        // After its last change, so the removal wins over it everywhere and counts as newer than the version the hub has.
+        _removed[id] = Later(mix.Updated);
+        SaveRemoved();
         Save();
+        return (mix, i);
+    }
+
+    /// <summary>Undo of <see cref="Delete"/>: the playlist back where it was, newer than its removal, so the other
+    /// devices get it back too.</summary>
+    public void Reinsert(Mix mix, int index)
+    {
+        if (Index(mix.Id) >= 0) return;
+        var updated = Later(mix.Updated);
+        if (_removed.Remove(mix.Id, out var gone) && updated <= gone) updated = gone.AddSeconds(1);
+        SaveRemoved();
+        _mixes.Insert(Math.Clamp(index, 0, _mixes.Count), mix with { Updated = updated });
+        Save();
+    }
+
+    // MARK: From another device (the hub)
+
+    /// <summary>Another device's version of a playlist: taken when it is newer than this one and than its removal here.
+    /// Not a change made here (<see cref="LocalChanged"/> isn't raised). Returns whether it was taken.</summary>
+    public bool ApplyRemote(Mix mix)
+    {
+        if (_removed.TryGetValue(mix.Id, out var gone) && gone >= mix.Updated) return false;
+        var i = Index(mix.Id);
+        if (i >= 0)
+        {
+            if (mix.Updated <= _mixes[i].Updated) return false;
+            _mixes[i] = mix;
+        }
+        else
+        {
+            _mixes.Add(mix);
+        }
+        if (_removed.Remove(mix.Id)) SaveRemoved();
+        Save(local: false);
+        return true;
+    }
+
+    /// <summary>Another device deleted the playlist at <paramref name="at"/>: it goes here too, unless it was changed
+    /// here after that. Returns whether it went (or was gone already).</summary>
+    public bool RemoveRemote(Guid id, DateTimeOffset at)
+    {
+        var i = Index(id);
+        if (i >= 0)
+        {
+            if (_mixes[i].Updated > at) return false;
+            _mixes.RemoveAt(i);
+        }
+        if (!_removed.TryGetValue(id, out var known) || known < at) _removed[id] = at;
+        SaveRemoved();
+        if (i >= 0) Save(local: false);
+        return true;
     }
 
     /// <summary>A restored backup: its playlists join these; one with the same id replaces the one here.</summary>
@@ -145,15 +223,23 @@ public sealed class MixStore
 
     private void Touch(int i, Mix updated)
     {
-        _mixes[i] = updated with { Updated = Now() };
+        _mixes[i] = updated with { Updated = Later(_mixes[i].Updated) };
         Save();
     }
 
     /// <summary>Whole seconds: Swift's ISO 8601 decoder refuses fractions.</summary>
-    private static DateTimeOffset Now()
+    private DateTimeOffset Now() => WholeSeconds(_clock());
+
+    internal static DateTimeOffset WholeSeconds(DateTimeOffset date) =>
+        DateTimeOffset.FromUnixTimeSeconds(date.ToUnixTimeSeconds());
+
+    /// <summary>Now, but at least a second after <paramref name="previous"/>: the hub compares whole seconds, and an
+    /// edit in the same second as the version it has would not count as newer.</summary>
+    private DateTimeOffset Later(DateTimeOffset previous)
     {
-        var now = DateTimeOffset.UtcNow;
-        return new DateTimeOffset(now.Year, now.Month, now.Day, now.Hour, now.Minute, now.Second, TimeSpan.Zero);
+        var now = Now();
+        var next = WholeSeconds(previous).AddSeconds(1);
+        return now >= next ? now : next;
     }
 
     private static List<Track> Unique(IEnumerable<Track> tracks)
@@ -162,9 +248,10 @@ public sealed class MixStore
         return tracks.Where(t => seen.Add(t.Id)).ToList();
     }
 
-    private void Save()
+    private void Save(bool local = true)
     {
         Changed?.Invoke();
+        if (local) LocalChanged?.Invoke();
         if (_path is null) return;
         try
         {
@@ -181,6 +268,46 @@ public sealed class MixStore
 
     /// <summary>A save failed (disk full, no access): the message, for a notice.</summary>
     public event Action<string>? SaveError;
+
+    private void SaveRemoved()
+    {
+        var cutoff = _clock() - KeepRemovals;
+        _removed = _removed.Where(p => p.Value > cutoff).ToDictionary();
+        if (_removedPath is null) return;
+        try
+        {
+            var node = new JsonObject();
+            foreach (var (id, at) in _removed.OrderBy(p => p.Value)) node[id.ToString().ToUpperInvariant()] = at.ToUnixTimeSeconds();
+            var temp = _removedPath + ".tmp";
+            Directory.CreateDirectory(Path.GetDirectoryName(_removedPath)!);
+            File.WriteAllText(temp, node.ToJsonString(Indented));
+            File.Move(temp, _removedPath, overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            SaveError?.Invoke(e.Message);
+        }
+    }
+
+    /// <summary><c>{ "UUID": unix seconds }</c>.</summary>
+    private static Dictionary<Guid, DateTimeOffset> LoadRemoved(string path)
+    {
+        var removed = new Dictionary<Guid, DateTimeOffset>();
+        try
+        {
+            if (!File.Exists(path) || JsonNode.Parse(File.ReadAllText(path)) is not JsonObject node) return removed;
+            foreach (var (key, value) in node)
+            {
+                if (Guid.TryParse(key, out var id) && value is JsonValue v && v.TryGetValue<long>(out var seconds))
+                    removed[id] = DateTimeOffset.FromUnixTimeSeconds(seconds);
+            }
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            // Lost removals only mean another device may send a deleted playlist back once.
+        }
+        return removed;
+    }
 
     // MARK: JSON (the iPhone's shape)
 

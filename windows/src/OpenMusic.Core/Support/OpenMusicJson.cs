@@ -138,6 +138,7 @@ public static class OpenMusicJson
 [JsonSerializable(typeof(int))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(List<string>))]
+[JsonSerializable(typeof(List<OpenMusic.Core.Library.PlayLog.Play>))]
 [JsonSerializable(typeof(LrcLibClient.Record))]
 [JsonSerializable(typeof(List<LrcLibClient.Record>))]
 public sealed partial class OpenMusicJsonContext : JsonSerializerContext

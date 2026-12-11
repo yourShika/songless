@@ -198,6 +198,13 @@ public sealed class PlayerController : INotifyPropertyChanged
     /// <summary>Called once each time a track counts as played (see <see cref="RecentlyPlayed"/>).</summary>
     public Action<PlayedTrack>? OnTrackPlayed { get; set; }
 
+    /// <summary>Called with the entries <see cref="RemoveFromHistory"/> and <see cref="ClearHistory"/> took out (the play
+    /// log forgets the same plays) and with the ones <see cref="MergeHistory"/> brought in (undo, a backup).</summary>
+    public Action<IReadOnlyList<PlayedTrack>>? OnHistoryRemoved { get; set; }
+
+    /// <inheritdoc cref="OnHistoryRemoved"/>
+    public Action<IReadOnlyList<PlayedTrack>>? OnHistoryMerged { get; set; }
+
     /// <summary>Asked when a track fails to load: another service's copy to play in its place, or null to skip as usual
     /// (Swift: <c>substitute</c>). The stand-in carries <c>Extra["substituteFor"]</c>, so it is never asked about again.</summary>
     public Func<Track, Exception, Task<Track?>>? Substitute { get; set; }
@@ -1538,10 +1545,12 @@ public sealed class PlayerController : INotifyPropertyChanged
     /// <summary>History from a backup: merged with what's here, newest first, one entry per song, capped as usual.</summary>
     public void MergeHistory(IEnumerable<PlayedTrack> played)
     {
-        var merged = _recentlyPlayed.Concat(played).OrderByDescending(p => p.PlayedAt)
+        var incoming = played.ToList();
+        var merged = _recentlyPlayed.Concat(incoming).OrderByDescending(p => p.PlayedAt)
             .DistinctBy(p => p.Track.Id).Take(MaxRecentlyPlayed).ToList();
         SetRecentlyPlayed(merged);
         Notify(PlayerChange.Queue);
+        if (incoming.Count > 0) OnHistoryMerged?.Invoke(incoming);
     }
 
     /// <summary>Takes songs out of the history (History › Remove from History). Windows-only for now: the iPhone app has
@@ -1551,16 +1560,20 @@ public sealed class PlayerController : INotifyPropertyChanged
         var ids = trackIds.ToHashSet(StringComparer.Ordinal);
         var kept = _recentlyPlayed.Where(p => !ids.Contains(p.Track.Id)).ToList();
         if (kept.Count == _recentlyPlayed.Count) return;
+        var removed = _recentlyPlayed.Where(p => ids.Contains(p.Track.Id)).ToList();
         SetRecentlyPlayed(kept);
         Notify(PlayerChange.Queue);
+        OnHistoryRemoved?.Invoke(removed);
     }
 
     /// <summary>Empties the history (History › Clear History). <see cref="MergeHistory"/> with the old list undoes it.</summary>
     public void ClearHistory()
     {
         if (_recentlyPlayed.Count == 0) return;
+        var removed = _recentlyPlayed;
         SetRecentlyPlayed([]);
         Notify(PlayerChange.Queue);
+        OnHistoryRemoved?.Invoke(removed);
     }
 
     private void SetRecentlyPlayed(List<PlayedTrack> list)
