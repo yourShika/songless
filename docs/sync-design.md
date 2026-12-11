@@ -105,7 +105,7 @@ C# (Windows) and Swift probes on dev, sealed: pull 81 ms tap to playing (mock en
 
 ## Backend
 
-A Convex project. The hosted beta has two deployments: dev `sensible-barracuda-214` (Debug builds and tests) and production `insightful-roadrunner-835` (Release builds). The apps read the hosted URL from the `OpenMusicSyncURL` Info.plist key and, without it, use dev in a Debug build and production in a Release build (`SyncService.deploymentURL(bundle:)`; Windows: `SyncHub.HostedUrl`); a custom server the listener entered (`SyncServer`, UserDefaults `syncServerURL`) replaces it. Every deployment needs `CLERK_JWT_ISSUER_DOMAIN` and `CLERK_PUBLISHABLE_KEY` set before the code deploys ([self-hosting](self-hosting.md)).
+A Convex project. The hosted beta has two deployments: dev `sensible-barracuda-214` (Debug builds and tests) and production `insightful-roadrunner-835` (Release builds). The apps read the hosted URL from the `OpenMusicSyncURL` Info.plist key and, without it, use dev in a Debug build and production in a Release build (`SyncService.deploymentURL(bundle:)`; only the macOS app uses it now); a custom server the listener entered (`SyncServer`, UserDefaults `syncServerURL`) replaces it. Every deployment needs `CLERK_JWT_ISSUER_DOMAIN` and `CLERK_PUBLISHABLE_KEY` set before the code deploys ([self-hosting](self-hosting.md)).
 
 Typecheck and test the backend from `sync/` on any machine with Node.js 22.12 or newer:
 
