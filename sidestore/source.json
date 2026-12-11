@@ -18,6 +18,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.2.1",
+          "buildVersion": "5",
+          "date": "2026-12-11",
+          "localizedDescription": "Fixes the app freezing on some songs with a Canvas. Canvas for many more songs (a song's own video, artist uploads, edits), and Choose Canvas with an editor for the clip. SoundCloud plays songs YouTube refuses (age-restricted, removed, blocked network). Downloads pause when YouTube blocks the network.",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/v1.2.1/Songless.ipa",
+          "size": 5005959,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.2.0",
           "buildVersion": "4",
           "date": "2026-12-10",
