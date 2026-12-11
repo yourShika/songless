@@ -408,7 +408,9 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
 
         prepareTask = Task { [weak self] in
             guard let self else { return }
-            let stream = try? await self.resolve(track)
+            // Looked up ahead, in the background: it never takes YouTube's one try during a bot-check pause (the song's
+            // own load asks when it's due).
+            let stream = try? await YouTubeBotCheck.$background.withValue(true) { try await self.resolve(track) }
             guard !Task.isCancelled, self.nextTrack?.id == track.id else { return }
             self.prepareTask = nil
             if let stream {

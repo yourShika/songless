@@ -139,6 +139,7 @@ extension AppModel {
                 self.canvasCache[track.extra["substituteFor"] ?? track.id] = nil
                 removed += 1
                 guard !self.downloads.isOffline, !YouTubeBotCheck.isPaused, let youtube = self.youtube else { continue }
+                YouTubeMusicProvider.canvasOnExpensiveNetwork = self.downloads.isExpensive
                 if case .file(let clip)? = await youtube.canvasClip(for: track) {
                     self.downloads.setCanvas(clip, for: track)
                     replaced += 1
@@ -178,6 +179,8 @@ extension AppModel {
         if let missed = canvasMisses[key], Date().timeIntervalSince(missed) < 1800 { return nil }
         // Offline, or YouTube's bot check is on (every request makes it worse): saved clips only.
         guard !downloads.isOffline, !YouTubeBotCheck.isPaused else { return nil }
+        // On cellular the clip is cut from 720p, about half the bytes of 1080p.
+        YouTubeMusicProvider.canvasOnExpensiveNetwork = downloads.isExpensive
         let clip = await youtube.canvasClip(for: track)
         if clip == nil { canvasMisses[key] = Date() }
         // A downloaded song without a Canvas (none found then, or back to automatic) keeps this one for offline.

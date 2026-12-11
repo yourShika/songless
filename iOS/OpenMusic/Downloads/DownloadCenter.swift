@@ -316,6 +316,17 @@ final class DownloadCenter {
             guard Date() >= until else { return }
             pausedUntil = nil
         }
+        // YouTube's bot-check pause, whoever met it (a played song, a Canvas lookup): downloads wait it out without
+        // asking, and go on when it ends.
+        if let until = YouTubeBotCheck.pausedUntil, jobs.contains(where: { !running.contains($0.id) && !isFailed($0.id) }) {
+            pausedUntil = until
+            diag("downloads", "YouTube's bot-check pause runs: downloads wait \(Int(until.timeIntervalSinceNow / 60) + 1) min")
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(until.timeIntervalSinceNow + 1))
+                self?.pump()
+            }
+            return
+        }
         pinCoversOnce()
         while running.count < Self.maxRunning,
               let job = jobs.first(where: { !running.contains($0.id) && !isFailed($0.id) }) {
@@ -470,7 +481,9 @@ final class DownloadCenter {
             lyricsSaved = true
         }
         var canvasFile: String?
-        if let clip = await hooks?.canvas(job.track) {
+        // The Canvas only for a song downloaded on its own: many at once would each cost a search and a player request.
+        // Theirs is looked up when they play, and kept with the download then (`AppModel.canvas(for:)`).
+        if jobs.count <= 1, let clip = await hooks?.canvas(job.track) {
             let name = (file as NSString).deletingPathExtension + "-canvas.mp4"
             let target = store.fileURL(name)
             try? FileManager.default.removeItem(at: target)

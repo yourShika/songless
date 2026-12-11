@@ -172,13 +172,19 @@ struct NowPlayingView: View {
                 handOver.cancel()
                 withAnimation(.easeInOut(duration: 0.5)) { canvases.removeAll { leaving.contains($0.id) } }
             }
-            // The next song's loop is looked up now, so a skip finds it ready.
-            if !Task.isCancelled, let next = player.upNext.first?.track {
-                Task { _ = await model.canvas(for: next) }
-            }
-            // Wait for the new loop's first frame (or the hand-over) before this task may end.
+            // Wait for the new loop's first frame (or the hand-over).
             while !Task.isCancelled, canvases.contains(where: { leaving.contains($0.id) }) {
                 try? await Task.sleep(for: .milliseconds(100))
+            }
+            // The next song's loop is looked up in this song's last 30 s, so it's ready when it starts. Not sooner: a
+            // song skipped early would have cost a search and a player request for nothing.
+            while !Task.isCancelled {
+                if let length = player.duration, length > 0, length - player.currentTime <= 30 { break }
+                try? await Task.sleep(for: .seconds(2))
+            }
+            if !Task.isCancelled, let next = player.upNext.first?.track {
+                // Its own task: a skip (which ends this one) mustn't cut the lookup short and leave the song without.
+                Task { _ = await model.canvas(for: next) }
             }
         }
         .task(id: player.current?.id) {
