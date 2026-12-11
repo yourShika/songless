@@ -15,7 +15,7 @@ extension TransitionStyle {
 
     var detail: LocalizedStringKey {
         switch self {
-        case .auto: "Picks for every pair of songs: a blend when their beats fit, an echo when they don't."
+        case .auto: "Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes."
         case .blend: "The beats line up, the next song comes in without its bass, and the bass lines swap on a bar."
         case .filter: "The song closes through a falling filter while the next one opens from thin to full."
         case .echo: "The last beat echoes away while the next song starts on the bar."
@@ -36,10 +36,18 @@ extension TransitionStyle {
     }
 }
 
-/// "Blend · 16 beats".
+/// "Blend · 16 beats"; with an automatic length "Blend · Automatic Length", and Flow (Automatic) alone.
 func transitionLine(_ choice: TransitionChoice) -> Text {
     if choice.style == .cut { return Text(choice.style.title) }
+    if choice.isAutomaticLength {
+        return choice.style == .auto ? Text(choice.style.title) : Text("\(Text(choice.style.title)) · Automatic Length")
+    }
     return Text("\(Text(choice.style.title)) · \(choice.beats) beats")
+}
+
+/// A length to pick: "Automatic" (Flow picks it for each pair of songs) or "16 beats".
+func lengthTitle(_ beats: Int) -> Text {
+    beats <= TransitionChoice.automaticBeats ? Text("Automatic") : Text("\(beats) beats")
 }
 
 /// The transition after one song: its own, or the default (Flow) / none (Flow off).
@@ -60,7 +68,9 @@ struct TransitionMenu: View {
                 }
                 ForEach(TransitionStyle.allCases, id: \.self) { style in
                     Button {
-                        settings.setTransition(TransitionChoice(style: style, beats: current.beats), after: track.id)
+                        // Flow (Automatic) picks the length too; another style keeps the length as it was.
+                        let beats = style == .auto ? TransitionChoice.automaticBeats : current.beats
+                        settings.setTransition(TransitionChoice(style: style, beats: beats), after: track.id)
                     } label: {
                         Label(style.title, systemImage: own?.style == style ? "checkmark" : style.symbol)
                     }
@@ -70,11 +80,12 @@ struct TransitionMenu: View {
             }
             if let own, own.style != .cut {
                 Section("Length") {
-                    ForEach(TransitionChoice.beatOptions, id: \.self) { beats in
+                    ForEach(TransitionChoice.lengthOptions, id: \.self) { beats in
                         Button {
                             settings.setTransition(TransitionChoice(style: own.style, beats: beats), after: track.id)
                         } label: {
-                            checked(own.beats == beats) { Text("\(beats) beats") }
+                            let on = beats == TransitionChoice.automaticBeats ? own.isAutomaticLength : own.beats == beats
+                            checked(on) { lengthTitle(beats) }
                         }
                     }
                 }
@@ -111,12 +122,19 @@ struct FlowSettingsSection: View {
                 Label("Flow", systemImage: "wand.and.stars")
             }
             if settings.flow {
-                Picker("Style", selection: $settings.flowDefault.style) {
+                Picker("Style", selection: Binding(get: { settings.flowDefault.style }, set: { style in
+                    // Flow (Automatic) picks the length too.
+                    var choice = settings.flowDefault
+                    choice.style = style
+                    if style == .auto { choice.beats = TransitionChoice.automaticBeats }
+                    settings.flowDefault = choice
+                })) {
                     ForEach(TransitionStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 if settings.flowDefault.style != .cut {
-                    Picker("Length", selection: $settings.flowDefault.beats) {
-                        ForEach(TransitionChoice.beatOptions, id: \.self) { Text("\($0) beats").tag($0) }
+                    Picker("Length", selection: Binding(get: { max(TransitionChoice.automaticBeats, settings.flowDefault.beats) },
+                                                        set: { settings.flowDefault.beats = $0 })) {
+                        ForEach(TransitionChoice.lengthOptions, id: \.self) { lengthTitle($0).tag($0) }
                     }
                 }
                 Toggle("Show Transitions on the Progress Bar", isOn: $settings.flowMarker)
@@ -125,6 +143,10 @@ struct FlowSettingsSection: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next.")
                 if settings.flow { Text(settings.flowDefault.style.detail) }
+                // Flow (Automatic)'s own text already says it picks the length.
+                if settings.flow, settings.flowDefault.isAutomaticLength, settings.flowDefault.style != .auto, settings.flowDefault.style != .cut {
+                    Text("Flow picks how many beats each transition takes, to fit the two songs.")
+                }
                 if settings.flow, settings.flowMarker { Text("The progress bar marks where the next song comes in and how long both play together.") }
             }
         }

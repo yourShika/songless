@@ -320,7 +320,14 @@ struct TransitionEditor: View {
                     }
                     ForEach(TransitionStyle.allCases, id: \.self) { style in
                         let picked = choice.style == style && choice.mix == nil
-                        Button { withAnimation(.snappy) { choice.style = style; choice.mix = nil } } label: {
+                        Button {
+                            withAnimation(.snappy) {
+                                choice.style = style
+                                choice.mix = nil
+                                // Flow (Automatic) picks the length too; another preset keeps the length as it is.
+                                if style == .auto { choice.beats = TransitionChoice.automaticBeats }
+                            }
+                        } label: {
                             HStack(spacing: 7) {
                                 if style == .auto || picked { Image(systemName: style.symbol).font(.subheadline.weight(.semibold)) }
                                 Text(style.title).font(.body.weight(.medium))
@@ -443,18 +450,15 @@ struct TransitionEditor: View {
             VStack(spacing: 0) {
                 DetailRow(color: .white, title: Text("Length")) {
                     Menu {
-                        Picker("Length", selection: $choice.beats) {
-                            ForEach(TransitionChoice.beatOptions, id: \.self) { beats in
-                                Text("\(beats) beats").tag(beats)
+                        Picker("Length", selection: Binding(get: { max(TransitionChoice.automaticBeats, choice.beats) },
+                                                            set: { choice.beats = $0 })) {
+                            ForEach(TransitionChoice.lengthOptions, id: \.self) { beats in
+                                lengthTitle(beats).tag(beats)
                             }
                         }
                     } label: {
                         HStack(spacing: 6) {
-                            if let plan, choice.style != .cut {
-                                Text("\(choice.beats) beats · \(String(format: "%.1f", plan.length)) s")
-                            } else {
-                                Text("\(choice.beats) beats")
-                            }
+                            Self.lengthLine(choice, plan: plan)
                             Image(systemName: "chevron.down").font(.caption.weight(.semibold))
                         }
                     }
@@ -473,6 +477,12 @@ struct TransitionEditor: View {
                     .font(.footnote).foregroundStyle(.secondaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 14)
+                if choice.isAutomaticLength, choice.style != .cut {
+                    Text("Flow picks how many beats each transition takes, to fit the two songs.")
+                        .font(.footnote).foregroundStyle(.secondaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 8)
+                }
             }
             .padding(.horizontal, 18)
             Spacer(minLength: 0)
@@ -591,6 +601,18 @@ private struct DetailRow<Value: View>: View {
 }
 
 extension TransitionEditor {
+    /// The length as the timing page shows it: "16 beats · 7.5 s", with an automatic length the one Flow picked
+    /// ("Automatic · 8 beats · 3.8 s"); a fade without a beat counts half seconds, as its plan does.
+    static func lengthLine(_ choice: TransitionChoice, plan: FlowPlan?) -> Text {
+        let seconds = plan.map { String(format: "%.1f", $0.length) }
+        if choice.isAutomaticLength {
+            guard let plan, let seconds, choice.style != .cut else { return Text("Automatic") }
+            return Text("Automatic · \(plan.beats) beats · \(seconds) s")
+        }
+        guard let seconds, choice.style != .cut else { return Text("\(choice.beats) beats") }
+        return Text("\(choice.beats) beats · \(seconds) s")
+    }
+
     static func time(_ t: TimeInterval) -> String {
         let s = max(0, Int(t.rounded()))
         return String(format: "%d:%02d", s / 60, s % 60)
@@ -701,6 +723,14 @@ struct TransitionDeck: View {
                 Capsule().fill(Color.white.opacity(drag?.kind == .length ? 0.9 : 0.35))
                     .frame(width: 5, height: 44)
                     .offset(x: box.maxX - 2.5, y: h / 2 - 22)
+                // Over the box: how long it is, the length Flow picked when it picks (the wand).
+                if plan.style != .cut {
+                    let labelWidth = max(box.width, 160)
+                    lengthLabel
+                        .frame(width: labelWidth)
+                        .offset(x: box.midX - labelWidth / 2, y: 4)
+                        .allowsHitTesting(false)
+                }
             }
             // Top-leading: the songs are drawn wider than the deck, and a centered frame would shift everything left by
             // their overhang, the box with it.
@@ -735,8 +765,11 @@ struct TransitionDeck: View {
                         case .length:
                             guard choice.style != .cut else { return }
                             let wanted = (drag.length + Double(dx / drag.scale)) / max(0.05, plan.beat)
-                            let best = TransitionChoice.beatOptions.min { abs(Double($0) - wanted) < abs(Double($1) - wanted) } ?? choice.beats
-                            if best != choice.beats { withAnimation(.snappy) { choice.beats = best } }
+                            // The length shown now: the one Flow picked while it picks. Dragging to another one sets
+                            // that length (Flow no longer picks it).
+                            let shown = choice.isAutomaticLength ? plan.beats : choice.beats
+                            let best = TransitionChoice.beatOptions.min { abs(Double($0) - wanted) < abs(Double($1) - wanted) } ?? shown
+                            if best != shown { withAnimation(.snappy) { choice.beats = best } }
                         }
                     }
                     .onEnded { value in
@@ -770,6 +803,21 @@ struct TransitionDeck: View {
             .accessibilityElement(children: .contain)
             .accessibilityHint(Text("Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in."))
         }
+    }
+
+    /// The length over the box: "16 beats · 7.5 s", after the wand when Flow picked it.
+    private var lengthLabel: some View {
+        let seconds = String(format: "%.1f", plan.length)
+        return HStack(spacing: 4) {
+            if choice.isAutomaticLength { Image(systemName: "wand.and.stars") }
+            Text("\(plan.beats) beats · \(seconds) s").monospacedDigit()
+        }
+        .font(.caption2.weight(.semibold))
+        .foregroundStyle(Color.white.opacity(drag?.kind == .length ? 0.9 : 0.55))
+        .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(choice.isAutomaticLength ? Text("Automatic · \(plan.beats) beats · \(seconds) s")
+                                                     : Text("\(plan.beats) beats · \(seconds) s"))
     }
 
     /// Points one beat of the dragged song takes in the deck.
