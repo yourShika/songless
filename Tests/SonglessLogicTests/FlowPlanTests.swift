@@ -102,7 +102,7 @@ import Testing
 
     @Test func shiftsMoveThePlanAndClamp() throws {
         let (a, b) = pair()
-        let plan = try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(outShift: -8, inShift: 4)))
+        let plan = try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(beats: 16, outShift: -8, inShift: 4)))
         #expect(abs(plan.outStart - 166) < 1e-6)
         #expect(abs(plan.outEnd - 174) < 1e-6)
         #expect(abs(plan.inStart - (0.1 + 4 * 60.0 / 124)) < 1e-6)
