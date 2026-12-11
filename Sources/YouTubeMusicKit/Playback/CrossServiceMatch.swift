@@ -130,20 +130,50 @@ extension YouTubeMusicProvider {
                      isExplicit: track.isExplicit, isPlayable: true, extra: extra)
     }
 
-    /// The song's official music video on YouTube, if it has one.
+    /// The song's video for its Canvas: its own when it is one, else the best search result (see `CanvasMatching`).
     public func musicVideoID(for track: Track) async -> String? {
-        if track.provider == .youtubeMusic, track.extra["musicVideoType"] == "MUSIC_VIDEO_TYPE_OMV" { return track.providerID }
-        let query = ([track.artists.first?.name, track.title].compactMap { $0 }).joined(separator: " ")
-        guard let found = try? await client.searchVideos(query) else { return nil }
-        let videos = found.filter { $0.extra["musicVideoType"] == "MUSIC_VIDEO_TYPE_OMV" }
-        // Videos run longer than the song (intros, outros), so length only weighs in loosely.
-        return SongMatcher.best(videos, for: track, lengthSlack: 90, minimum: 5)?.providerID
+        await canvasCandidates(for: track)?.first?.video.providerID
     }
 
-    /// A short loop from the song's music video, or nil when it has none. Cut clips are kept by video id.
+    /// The videos to try for a song's Canvas, best first: the song's own video when it is one (an official video or
+    /// an upload), then the search results that name the song well enough. Nil when the search failed.
+    func canvasCandidates(for track: Track) async -> [CanvasMatching.Pick]? {
+        var picks: [CanvasMatching.Pick] = []
+        switch CanvasMatching.ownVideoProblem(track) {
+        case nil: picks.append(CanvasMatching.Pick(video: track, score: 1000, why: "the song's own video"))
+        case "not a video"?, "song without video"?: break
+        case let why?: diag("canvas", "\(track.title): its own video is a \(why), looking for another")
+        }
+        // An official video of its own needs no search.
+        if !picks.isEmpty, track.extra["musicVideoType"] == "MUSIC_VIDEO_TYPE_OMV" { return picks }
+        let query = CanvasMatching.query(for: track)
+        let found: [Track]
+        do {
+            found = try await client.searchVideos(query)
+        } catch {
+            YouTubeBotCheck.note(error.localizedDescription)
+            diag("canvas", "\(track.title): video search failed (\(error.localizedDescription))")
+            return picks.isEmpty ? nil : picks
+        }
+        let (ranked, rejected) = CanvasMatching.rank(found.filter(\.isPlayable), for: track)
+        var counts: [String: Int] = [:]
+        for r in rejected { counts[r.why.components(separatedBy: " (").first ?? r.why, default: 0] += 1 }
+        let summary = counts.sorted { $0.value > $1.value }.map { "\($0.value) \($0.key)" }.joined(separator: ", ")
+        diag("canvas", "\(track.title): \"\(query)\" gave \(found.count) videos, \(ranked.count) usable\(summary.isEmpty ? "" : "; turned down: \(summary)")")
+        for pick in ranked.prefix(3) {
+            diag("canvas", "  candidate \(pick.video.providerID) \(pick.video.extra["musicVideoType"]?.replacingOccurrences(of: "MUSIC_VIDEO_TYPE_", with: "") ?? "?") \(pick.video.title) – \(pick.video.artistLine) (\(pick.why))")
+        }
+        for r in rejected.prefix(3) where !r.why.hasPrefix("title differs") && !r.why.hasPrefix("artist missing") {
+            diag("canvas", "  not \(r.video.providerID) \(r.video.title): \(r.why)")
+        }
+        return picks + ranked
+    }
+
+    /// A short loop from the song's video, or nil when it has none worth showing. Tries the best three candidates;
+    /// one whose picture doesn't move (a still with the song under it) or is black is skipped, and remembered.
+    /// A song without any is not looked up again for three days. Cut clips are kept by video id.
     public func canvasClip(for track: Track) async -> CanvasClip? {
-        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        let folder = caches.appendingPathComponent("CanvasHD", isDirectory: true)
+        let folder = Self.canvasFolder
         let key = track.extra["substituteFor"] ?? track.id
         // A song played before: its clip straight from the phone, no lookup.
         if let known = CanvasIndex.videoID(for: key) {
@@ -152,24 +182,81 @@ extension YouTubeMusicProvider {
                 diag("canvas", "\(track.title): saved clip of \(known)")
                 return .file(file)
             }
+            // The clip was cleared from the cache: cut it again, no search.
+            if !YouTubeBotCheck.isPaused, case .clip(let clip) = await cutCanvas(known, for: track, checkStill: false) { return clip }
         }
-        guard let videoID = await musicVideoID(for: track) else {
-            diag("canvas", "no music video for \(track.title)")
+        guard !YouTubeBotCheck.isPaused else {
+            diag("canvas", "\(track.title): YouTube's bot check is on, not looking now")
             return nil
         }
-        try? FileManager.default.removeItem(at: caches.appendingPathComponent("Canvas", isDirectory: true)) // the old 480p clips
+        if CanvasMisses.isResting(key) {
+            diag("canvas", "\(track.title): no video found lately, not looking again yet")
+            return nil
+        }
+        guard let candidates = await canvasCandidates(for: track) else { return nil }
+        try? FileManager.default.removeItem(at: Self.cachesFolder.appendingPathComponent("Canvas", isDirectory: true)) // the old 480p clips
+        var tried = 0
+        for pick in candidates where tried < 3 {
+            let id = pick.video.providerID
+            if CanvasStills.contains(id) {
+                diag("canvas", "\(track.title): \(id) is a still picture (found before), skipped")
+                continue
+            }
+            tried += 1
+            switch await cutCanvas(id, for: track, checkStill: true) {
+            case .clip(let clip):
+                diag("canvas", "\(track.title): Canvas from \(id) \(pick.video.title) (\(pick.why))")
+                return clip
+            case .still(let why):
+                CanvasStills.remember(id)
+                diag("canvas", "\(track.title): \(id) \(why), trying the next")
+            case .failed(let why):
+                diag("canvas", "\(track.title): \(id) failed (\(why))")
+                if YouTubeBotCheck.isPaused { return nil }
+            }
+        }
+        CanvasMisses.remember(key)
+        diag("canvas", "no music video for \(track.title) (\(candidates.count) candidates); not looking again for 3 days")
+        return nil
+    }
+
+    static var cachesFolder: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0] }
+    static var canvasFolder: URL { cachesFolder.appendingPathComponent("CanvasHD", isDirectory: true) }
+
+    enum CanvasCut {
+        case clip(CanvasClip)
+        /// The picture doesn't move, or is black.
+        case still(String)
+        case failed(String)
+    }
+
+    /// Cuts the loop out of `videoID` (from 35 % in, past most intros) into `CanvasHD/<id>.mp4` and remembers it for the
+    /// song. With `checkStill`, a video whose storyboard or clip shows a still picture (or black) is turned down.
+    func cutCanvas(_ videoID: String, for track: Track, checkStill: Bool) async -> CanvasCut {
+        let folder = Self.canvasFolder
+        let key = track.extra["substituteFor"] ?? track.id
         let file = folder.appendingPathComponent("\(videoID).mp4")
         if FileManager.default.fileExists(atPath: file.path) {
             CanvasIndex.remember(videoID, for: key)
             diag("canvas", "\(track.title): cached clip of \(videoID)")
-            return .file(file)
+            return .clip(.file(file))
         }
-        guard let info = try? await client.player(videoId: videoID, profile: .visionOS), info.status == "OK" else { return nil }
-        // H.264 at 1080p, else 720p, else the sharpest H.264 there is. The loop fills a portrait screen from a 16:9
-        // video, so only a 9:16 slice of each frame shows: from 1080p that is about 600×1080, from 480p a blurry 270×480.
-        let videos = info.formats.filter { $0.mimeType.hasPrefix("video/mp4") && $0.mimeType.contains("avc1") && $0.url != nil && !$0.isCiphered }
-        guard let format = [137, 136].lazy.compactMap({ itag in videos.first { $0.itag == itag } }).first ?? videos.max(by: { $0.bitrate < $1.bitrate }),
-              let url = format.url else { return nil }
+        let info: PlayerInfo
+        do {
+            info = try await client.player(videoId: videoID, profile: .visionOS)
+        } catch {
+            return .failed(error.localizedDescription)
+        }
+        guard info.status == "OK" else {
+            let why = info.reason ?? info.status
+            YouTubeBotCheck.note(why)
+            return .failed(why)
+        }
+        if checkStill, let spec = info.storyboardSpec, let difference = await CanvasStill.storyboardDifference(spec: spec),
+           difference < CanvasStill.stillStoryboard {
+            return .still("is a still picture (storyboard differs \(String(format: "%.1f", difference)))")
+        }
+        guard let format = Self.canvasFormat(info), let url = format.url else { return .failed("no H.264 video") }
         let length = info.lengthSeconds ?? track.duration ?? 180
         // Past the intro, where most videos are in full swing.
         let start = max(0, min(length * 0.35, length - Self.canvasLength - 5))
@@ -179,37 +266,60 @@ extension YouTubeMusicProvider {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             // Not tied to Now Playing: skipping to the next song while it cuts still leaves the clip saved for later.
             let cutting = Task.detached {
-                // iOS stops an export when OpenMusic leaves the foreground (waking Spotify does): try again.
-                var attempt = 0
-                while true {
-                    do {
-                        if let initRange = format.initRange, let indexRange = format.indexRange {
-                            // Just the few segments needed, straight from YouTube (a few MB, seconds).
-                            _ = try await CanvasSegments.save(url, userAgent: agent, initRange: initRange, indexRange: indexRange,
-                                                              start: start, length: Self.canvasLength, to: partial)
-                        } else {
-                            try await CanvasCutter.cut(url, userAgent: agent, start: start, length: Self.canvasLength, to: partial, timeout: 30)
-                        }
-                        break
-                    } catch {
-                        attempt += 1
-                        guard attempt < 3 else { throw error }
-                        try? FileManager.default.removeItem(at: partial)
-                        try await Task.sleep(for: .seconds(3))
-                    }
-                }
-                try? FileManager.default.removeItem(at: file)
-                try FileManager.default.moveItem(at: partial, to: file)
-                CanvasCutter.trim(folder)
-                CanvasIndex.remember(videoID, for: key)
+                try await Self.saveClip(format: format, url: url, userAgent: agent, start: start, length: Self.canvasLength, to: partial)
             }
             try await cutting.value
-            diag("canvas", "\(track.title): cut \(videoID) itag \(format.itag) from \(Int(start)) s")
-            return .file(file)
         } catch {
             diag("canvas", "\(track.title): cutting \(videoID) failed (\(error.localizedDescription)), streaming instead")
             try? FileManager.default.removeItem(at: partial)
-            return .stream(url, start: start, length: Self.canvasLength, userAgent: agent)
+            return .clip(.stream(url, start: start, length: Self.canvasLength, userAgent: agent))
+        }
+        if checkStill, let measure = await CanvasStill.measure(AVURLAsset(url: partial), length: Self.canvasLength) {
+            let numbers = "frames differ \(String(format: "%.1f", measure.difference)), brightness \(Int(measure.brightness))"
+            if measure.difference < CanvasStill.stillClip || measure.brightness < CanvasStill.black {
+                try? FileManager.default.removeItem(at: partial)
+                return .still(measure.brightness < CanvasStill.black ? "is black (\(numbers))" : "is a still picture (\(numbers))")
+            }
+            diag("canvas", "\(videoID): \(numbers)")
+        }
+        do {
+            try? FileManager.default.removeItem(at: file)
+            try FileManager.default.moveItem(at: partial, to: file)
+        } catch {
+            return .failed(error.localizedDescription)
+        }
+        CanvasCutter.trim(folder)
+        CanvasIndex.remember(videoID, for: key)
+        diag("canvas", "\(track.title): cut \(videoID) itag \(format.itag) from \(Int(start)) s")
+        return .clip(.file(file))
+    }
+
+    /// H.264 at 1080p, else 720p, else the sharpest H.264 there is. The loop fills a portrait screen from a 16:9
+    /// video, so only a 9:16 slice of each frame shows: from 1080p that is about 600×1080, from 480p a blurry 270×480.
+    static func canvasFormat(_ info: PlayerInfo) -> PlayerInfo.Format? {
+        let videos = info.formats.filter { $0.mimeType.hasPrefix("video/mp4") && $0.mimeType.contains("avc1") && $0.url != nil && !$0.isCiphered }
+        return [137, 299, 136, 298].lazy.compactMap { itag in videos.first { $0.itag == itag } }.first ?? videos.max { $0.bitrate < $1.bitrate }
+    }
+
+    /// Saves `length` seconds from `start` into `file`: the few DASH segments needed, else an export over the network.
+    /// iOS stops an export when the app leaves the foreground (waking Spotify does): tried three times.
+    static func saveClip(format: PlayerInfo.Format, url: URL, userAgent: String, start: TimeInterval, length: TimeInterval, to file: URL) async throws {
+        var attempt = 0
+        while true {
+            do {
+                if let initRange = format.initRange, let indexRange = format.indexRange {
+                    _ = try await CanvasSegments.save(url, userAgent: userAgent, initRange: initRange, indexRange: indexRange,
+                                                      start: start, length: length, to: file)
+                } else {
+                    try await CanvasCutter.cut(url, userAgent: userAgent, start: start, length: length, to: file, timeout: 30)
+                }
+                return
+            } catch {
+                attempt += 1
+                guard attempt < 3 else { throw error }
+                try? FileManager.default.removeItem(at: file)
+                try await Task.sleep(for: .seconds(3))
+            }
         }
     }
 }
