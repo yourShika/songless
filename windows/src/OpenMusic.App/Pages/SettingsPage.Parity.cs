@@ -1,6 +1,7 @@
 using System.Text.Json;
 using OpenMusic.App.Services;
 using OpenMusic.Core;
+using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -11,7 +12,7 @@ using static OpenMusic.App.Services.Strings;
 namespace OpenMusic.App.Pages;
 
 /// <summary>The iPhone's settings ported for parity: Shortcuts &amp; Links (the songless:// commands), Downloads, Play
-/// from SoundCloud Instead, Keep Screen On, the YouTube cookie fallback, the backup's extra keys, About's links.</summary>
+/// from SoundCloud Instead, Keep Screen On, the YouTube cookie fallback, the backup's settings, About's links.</summary>
 public sealed partial class SettingsPage
 {
     // MARK: Shortcuts & Links
@@ -207,61 +208,89 @@ public sealed partial class SettingsPage
 
     // MARK: Backup
 
-    /// <summary>Windows' Flow choices in a backup. The iPhone keeps them as data, which its backup leaves out, so they go
-    /// under a key it ignores (only <c>playback.*</c> and <c>canvas.*</c> are restored there).</summary>
-    private const string FlowBackupKey = "windows.flowSettings";
-
-    /// <summary>The backup's keys beyond the first ones, under the iPhone's names where it has them.</summary>
-    private static void AddParityBackupSettings(Dictionary<string, object> settings)
+    /// <summary>What a backup carries from this PC's stores (OpenMusic.Core's BackupSettings maps it to the keys). Flow,
+    /// the equalizer and History's forgetting are the stores' own objects: a restore changes them in place.</summary>
+    private static BackupState CurrentBackupState()
     {
         var v = S.Settings.Values;
-        settings["playback.soundCloudStandIn"] = v.SoundCloudStandIn;
-        settings["playback.keepScreenOn"] = (double)v.KeepScreenOnMinutes;
-        settings["playback.flow"] = v.Flow.Flow;
-        if (v.OutputDevice is { } device) settings["playback.outputDeviceUID"] = device;
-        settings[FlowBackupKey] = JsonSerializer.Serialize(v.Flow, AppSettingsJson.Default.FlowSettings);
-    }
-
-    private static void ApplyParityBackupSettings(IReadOnlyDictionary<string, object> settings)
-    {
-        var v = S.Settings.Values;
-        var flowChanged = false;
-        foreach (var (key, value) in settings)
+        return new BackupState
         {
-            switch (key, value)
-            {
-                case ("playback.soundCloudStandIn", bool b): v.SoundCloudStandIn = b; break;
-                case ("playback.keepScreenOn", double d): v.KeepScreenOnMinutes = (int)Math.Clamp(d, -1, 600); break;
-                case ("playback.flow", bool b):
-                    v.Flow.Flow = b;
-                    flowChanged = true;
-                    break;
-                // An iPhone's speakers mean nothing here: only a Windows device id is taken.
-                case ("playback.outputDeviceUID", string s) when s.StartsWith(@"\\?\", StringComparison.Ordinal) || s.StartsWith("{0.0.", StringComparison.Ordinal):
-                    v.OutputDevice = s;
-                    break;
-                case (FlowBackupKey, string json):
-                    try
-                    {
-                        if (JsonSerializer.Deserialize(json, AppSettingsJson.Default.FlowSettings) is { } flow)
-                        {
-                            v.Flow.Flow = flow.Flow;
-                            v.Flow.FlowDefault = flow.FlowDefault;
-                            v.Flow.Transitions = flow.Transitions;
-                            v.Flow.PairTransitions = flow.PairTransitions;
-                            v.Flow.FlowPlaylists = flow.FlowPlaylists;
-                            flowChanged = true;
-                        }
-                    }
-                    catch (JsonException e)
-                    {
-                        Log.Info($"backup: Flow choices unreadable ({e.Message})");
-                    }
-                    break;
-            }
-        }
-        if (flowChanged) v.Flow.Changed?.Invoke();
+            Autoplay = S.Player.Autoplay,
+            NormalizeVolume = S.Player.NormalizationEnabled,
+            CrossfadeSeconds = v.CrossfadeSeconds,
+            CrossfadeCurve = v.CrossfadeCurve,
+            GaplessAlbums = v.GaplessAlbums,
+            FadeOnPause = v.FadeOnPause,
+            SkipSilence = v.SkipSilence,
+            SleepTimerMinutes = v.SleepTimerMinutes,
+            Volume = S.Player.Volume,
+            OutputDevice = v.OutputDevice,
+            YouTubeStandIn = v.SpotifyFallback,
+            SoundCloudStandIn = v.SoundCloudStandIn,
+            KeepScreenOnMinutes = v.KeepScreenOnMinutes,
+            Canvas = v.Canvas,
+            FlowMarker = v.FlowMarker,
+            Flow = v.Flow,
+            SongColoredProgress = v.SongColoredProgress,
+            LyricsStyle = v.LyricsStyle,
+            Equalizer = v.Equalizer,
+            DownloadLiked = v.DownloadLiked,
+            Language = v.Language,
+            HistoryForgetting = v.HistoryForgetting,
+            RemovedMixes = S.Mixes.Removed.ToDictionary(),
+            Carried = v.BackupCarried.Select(p => (p.Key, Value: CarriedValue(p.Value)))
+                .Where(p => p.Value is not null).ToDictionary(p => p.Key, p => p.Value!, StringComparer.Ordinal),
+        };
     }
+
+    /// <summary>A restored state back into the stores, each told so it shows and plays at once.</summary>
+    private static void TakeBackupState(BackupState state)
+    {
+        var v = S.Settings.Values;
+        S.Player.Autoplay = state.Autoplay;
+        S.Player.NormalizationEnabled = state.NormalizeVolume;
+        S.Player.Volume = (float)state.Volume;
+        v.CrossfadeSeconds = state.CrossfadeSeconds;
+        v.CrossfadeCurve = state.CrossfadeCurve;
+        v.GaplessAlbums = state.GaplessAlbums;
+        v.FadeOnPause = state.FadeOnPause;
+        v.SkipSilence = state.SkipSilence;
+        v.SleepTimerMinutes = state.SleepTimerMinutes;
+        v.OutputDevice = state.OutputDevice;
+        v.SpotifyFallback = state.YouTubeStandIn;
+        v.SoundCloudStandIn = state.SoundCloudStandIn;
+        v.KeepScreenOnMinutes = state.KeepScreenOnMinutes;
+        v.Canvas = state.Canvas;
+        v.FlowMarker = state.FlowMarker;
+        v.SongColoredProgress = state.SongColoredProgress;
+        v.LyricsStyle = state.LyricsStyle;
+        v.Language = state.Language;
+        v.BackupCarried = state.Carried.Select(p => (p.Key, Value: CarriedElement(p.Value)))
+            .Where(p => p.Value is not null).ToDictionary(p => p.Key, p => p.Value!.Value, StringComparer.Ordinal);
+        // Flow, the equalizer and History's forgetting were changed in place.
+        DownloadCenter.Shared.DownloadLiked = state.DownloadLiked;
+        S.Mixes.MergeRemoved(state.RemovedMixes);
+        S.Settings.Save(); // the player's crossfade, the engine's style and speakers, the equalizer, Canvas, the tint
+        v.Flow.Changed?.Invoke();
+        Controls.LyricsView.NotifyLookChanged();
+    }
+
+    private static object? CarriedValue(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.True => true,
+        JsonValueKind.False => false,
+        JsonValueKind.Number => element.GetDouble(),
+        JsonValueKind.String => element.GetString(),
+        _ => null,
+    };
+
+    private static JsonElement? CarriedElement(object value) => value switch
+    {
+        bool b => JsonSerializer.SerializeToElement(b, AppSettingsJson.Default.Boolean),
+        double d => JsonSerializer.SerializeToElement(d, AppSettingsJson.Default.Double),
+        string s => JsonSerializer.SerializeToElement(s, AppSettingsJson.Default.String),
+        _ => null,
+    };
 
     // MARK: About
 

@@ -1,0 +1,505 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using OpenMusic.Core.Support;
+
+namespace OpenMusic.Core.Library;
+
+// Port of iOS/OpenMusic/Settings/BackupService.swift. The file is what the iPhone writes (JSONEncoder, .iso8601 dates,
+// sortedKeys), so a backup from the phone opens here and one written here opens there. The keys and their kinds are in
+// docs/backup.md; BackupTests checks that this list and the iPhone's are the same.
+
+/// <summary>
+/// One file with everything Songless keeps on the device: playlists, history, every play (Stats) and settings
+/// (SonglessBackup on the iPhone). Sign-ins are not in it. Settings are the keys of <see cref="BackupKeys"/>, each value
+/// written as Swift writes an enum with an associated value: <c>{"bool":{"_0":true}}</c>, <c>{"number":{"_0":6}}</c>,
+/// <c>{"text":{"_0":"smooth"}}</c>; a value that isn't one of those (Flow's transitions, the equalizer's gains) is JSON
+/// in a text.
+/// </summary>
+public sealed record SonglessBackup
+{
+    /// <summary>2 added the plays and the keys beyond <c>playback.*</c> and <c>canvas.*</c>; 1 still opens.</summary>
+    public const int CurrentVersion = 2;
+
+    public int Version { get; init; } = CurrentVersion;
+    public DateTimeOffset Created { get; init; } = DateTimeOffset.UtcNow;
+    public IReadOnlyList<Mix> Playlists { get; init; } = [];
+    public IReadOnlyList<PlayedTrack> History { get; init; } = [];
+    /// <summary>The play log (Stats, Recap), oldest first. Empty in a version 1 file.</summary>
+    public IReadOnlyList<PlayLog.Play> Plays { get; init; } = [];
+    /// <summary>bool, double or string values by key.</summary>
+    public IReadOnlyDictionary<string, object> Settings { get; init; } = new Dictionary<string, object>();
+
+    public string Encode()
+    {
+        var settings = new JsonObject();
+        foreach (var (key, value) in Settings.OrderBy(p => p.Key, StringComparer.Ordinal))
+        {
+            JsonNode? inner = value switch
+            {
+                bool b => new JsonObject { ["bool"] = new JsonObject { ["_0"] = b } },
+                string s => new JsonObject { ["text"] = new JsonObject { ["_0"] = s } },
+                IConvertible n => new JsonObject { ["number"] = new JsonObject { ["_0"] = Convert.ToDouble(n, CultureInfo.InvariantCulture) } },
+                _ => null,
+            };
+            if (inner is not null) settings[key] = inner;
+        }
+        var history = new JsonArray();
+        foreach (var p in History)
+        {
+            var entry = new JsonObject();
+            if (p.Context is { } context) entry["context"] = JsonNode.Parse(OpenMusicJson.Serialize(context, OpenMusicJsonContext.Default.PlaybackContext));
+            entry["playedAt"] = MixStore.Iso(p.PlayedAt);
+            entry["track"] = JsonNode.Parse(OpenMusicJson.Serialize(p.Track, OpenMusicJsonContext.Default.Track));
+            history.Add((JsonNode)entry);
+        }
+        // Whether a play is on the hub belongs to the device, so it stays out.
+        var plays = new JsonArray();
+        foreach (var p in Plays)
+        {
+            plays.Add((JsonNode)new JsonObject
+            {
+                ["at"] = MixStore.Iso(p.At),
+                ["seconds"] = p.Seconds,
+                ["track"] = JsonNode.Parse(OpenMusicJson.Serialize(p.Track, OpenMusicJsonContext.Default.Track)),
+            });
+        }
+        // Keys sorted, as the iPhone writes them (.sortedKeys).
+        var root = new JsonObject
+        {
+            ["created"] = MixStore.Iso(Created),
+            ["history"] = history,
+            ["playlists"] = MixStore.ToNode(Playlists),
+            ["plays"] = plays,
+            ["settings"] = settings,
+            ["version"] = Version,
+        };
+        return root.ToJsonString(MixStore.Indented);
+    }
+
+    public static SonglessBackup Decode(string json)
+    {
+        if (JsonNode.Parse(json) is not JsonObject root || root["playlists"] is not JsonArray playlists)
+            throw new JsonException("This file has no playlists.");
+        var history = new List<PlayedTrack>();
+        if (root["history"] is JsonArray h)
+        {
+            foreach (var entry in h.OfType<JsonObject>())
+            {
+                if (entry["track"] is not { } t || OpenMusicJson.Deserialize(t.ToJsonString(), OpenMusicJsonContext.Default.Track) is not { } track) continue;
+                var context = entry["context"] is { } c ? OpenMusicJson.Deserialize(c.ToJsonString(), OpenMusicJsonContext.Default.PlaybackContext) : null;
+                history.Add(new PlayedTrack(track, MixStore.ParseIso(entry["playedAt"]), context));
+            }
+        }
+        var plays = new List<PlayLog.Play>();
+        if (root["plays"] is JsonArray p)
+        {
+            foreach (var entry in p.OfType<JsonObject>())
+            {
+                if (entry["track"] is not { } t || entry["at"] is null
+                    || OpenMusicJson.Deserialize(t.ToJsonString(), OpenMusicJsonContext.Default.Track) is not { } track) continue;
+                var seconds = entry["seconds"] is JsonValue s && s.TryGetValue<double>(out var value) ? value : Math.Min(600, track.Duration ?? 180);
+                plays.Add(new PlayLog.Play { Track = track, At = MixStore.ParseIso(entry["at"]), Seconds = seconds });
+            }
+        }
+        var settings = new Dictionary<string, object>();
+        if (root["settings"] is JsonObject o)
+        {
+            foreach (var (key, node) in o)
+            {
+                if (node is not JsonObject value) continue;
+                if (value["bool"]?["_0"] is { } b && b.GetValueKind() is JsonValueKind.True or JsonValueKind.False) settings[key] = b.GetValue<bool>();
+                else if (value["number"]?["_0"] is { } n && n.GetValueKind() == JsonValueKind.Number) settings[key] = n.GetValue<double>();
+                else if (value["text"]?["_0"] is { } x && x.GetValueKind() == JsonValueKind.String) settings[key] = x.GetValue<string>();
+            }
+        }
+        return new SonglessBackup
+        {
+            Version = root["version"] is JsonValue v && v.TryGetValue<int>(out var version) ? version : 1,
+            Created = MixStore.ParseIso(root["created"]),
+            Playlists = MixStore.FromNode(playlists),
+            History = history,
+            Plays = [.. plays.OrderBy(play => play.At)],
+            Settings = settings,
+        };
+    }
+}
+
+/// <summary>How a setting is kept on the iPhone, and so how it travels in a backup.</summary>
+public enum BackupValueKind
+{
+    Bool,
+    Number,
+    Text,
+    /// <summary>JSON the iPhone keeps as <c>Data</c> (Flow's transitions); in the backup, that JSON as text.</summary>
+    Data,
+    /// <summary>A list of texts; in the backup, a JSON array as text.</summary>
+    Strings,
+    /// <summary>A list of numbers; in the backup, a JSON array as text.</summary>
+    Numbers,
+    /// <summary>Unix seconds by UUID (deleted playlists); in the backup, a JSON object as text.</summary>
+    SecondsById,
+}
+
+/// <summary>Which app a key means something to. The other one leaves it alone: Windows keeps an iPhone-only value as it
+/// came and writes it back in its next backup; the iPhone neither writes nor takes a Windows-only one (this PC's volume
+/// and speakers).</summary>
+public enum BackupPlatform
+{
+    Both,
+    IPhone,
+    Windows,
+}
+
+public sealed record BackupKey(string Name, BackupValueKind Kind, BackupPlatform Only = BackupPlatform.Both);
+
+/// <summary>The settings a backup carries: the same list as the iPhone's (BackupService.swift), documented in
+/// docs/backup.md.</summary>
+public static class BackupKeys
+{
+    public static readonly IReadOnlyList<BackupKey> All =
+    [
+        // backup-keys:begin
+        new("playback.autoplay", BackupValueKind.Bool),
+        new("playback.normalizeVolume", BackupValueKind.Bool),
+        new("playback.crossfadeSeconds", BackupValueKind.Number),
+        new("playback.crossfadeCurve", BackupValueKind.Text),
+        new("playback.gaplessAlbums", BackupValueKind.Bool),
+        new("playback.fadeOnPause", BackupValueKind.Bool),
+        new("playback.skipSilence", BackupValueKind.Bool),
+        new("playback.sleepTimerMinutes", BackupValueKind.Number),
+        new("playback.volume", BackupValueKind.Number, BackupPlatform.Windows),
+        new("playback.outputDeviceUID", BackupValueKind.Text, BackupPlatform.Windows),
+        new("playback.youtubeStandIn", BackupValueKind.Bool),
+        new("playback.soundCloudStandIn", BackupValueKind.Bool),
+        new("playback.keepScreenOn", BackupValueKind.Number),
+        new("playback.canvas", BackupValueKind.Bool),
+        new("playback.flow", BackupValueKind.Bool),
+        new("playback.flowMarker", BackupValueKind.Bool),
+        new("playback.flowDefault", BackupValueKind.Data),
+        new("playback.transitions", BackupValueKind.Data),
+        new("playback.pairTransitions", BackupValueKind.Data),
+        new("playback.flowPlaylists", BackupValueKind.Strings),
+        new("nowPlaying.songColoredProgress", BackupValueKind.Bool),
+        new("nowPlaying.lyricsStyle", BackupValueKind.Text),
+        new("eq.on", BackupValueKind.Bool),
+        new("eq.preset", BackupValueKind.Text),
+        new("eq.gains", BackupValueKind.Numbers),
+        new("downloads.liked", BackupValueKind.Bool),
+        new("downloads.cellular", BackupValueKind.Bool, BackupPlatform.IPhone),
+        new("app.language", BackupValueKind.Text),
+        new("history.clearedAt", BackupValueKind.Number),
+        new("history.forgotten", BackupValueKind.Strings),
+        new("mixes.removed", BackupValueKind.SecondsById),
+        // backup-keys:end
+    ];
+
+    /// <summary>Where Windows put its Flow choices in version 1 backups (FlowSettings' JSON as text); still read.</summary>
+    public const string LegacyWindowsFlow = "windows.flowSettings";
+}
+
+/// <summary>Everything the backup's settings stand for on Windows, as one object the app fills from its stores before a
+/// backup and copies back after a restore. <see cref="Flow"/>, <see cref="Equalizer"/> and <see cref="HistoryForgetting"/>
+/// may be the app's own objects: a restore changes them in place.</summary>
+public sealed class BackupState
+{
+    public bool Autoplay { get; set; } = true;
+    public bool NormalizeVolume { get; set; } = true;
+    public double CrossfadeSeconds { get; set; }
+    public string CrossfadeCurve { get; set; } = "smooth";
+    public bool GaplessAlbums { get; set; } = true;
+    public bool FadeOnPause { get; set; }
+    public bool SkipSilence { get; set; } = true;
+    public int SleepTimerMinutes { get; set; } = 30;
+    /// <summary>0…1.</summary>
+    public double Volume { get; set; } = 1;
+    /// <summary>A Windows device id, or null for Windows' default.</summary>
+    public string? OutputDevice { get; set; }
+    public bool YouTubeStandIn { get; set; } = true;
+    public bool SoundCloudStandIn { get; set; } = true;
+    /// <summary>The iPhone's minutes: 0 off, -1 always.</summary>
+    public int KeepScreenOnMinutes { get; set; }
+    public bool Canvas { get; set; } = true;
+    public bool FlowMarker { get; set; } = true;
+    public FlowSettings Flow { get; set; } = new();
+    public bool SongColoredProgress { get; set; } = true;
+    public string LyricsStyle { get; set; } = "classic";
+    public EqualizerSettings Equalizer { get; set; } = new();
+    public bool DownloadLiked { get; set; }
+    /// <summary>"" follows the system; else en, de or pl.</summary>
+    public string Language { get; set; } = "";
+    public HistoryForgetting HistoryForgetting { get; set; } = new();
+    /// <summary>Deleted playlists and when (a restore merges into these).</summary>
+    public Dictionary<Guid, DateTimeOffset> RemovedMixes { get; set; } = [];
+    /// <summary>Values of iPhone-only keys, kept as they came so the next backup carries them back.</summary>
+    public Dictionary<string, object> Carried { get; set; } = new(StringComparer.Ordinal);
+}
+
+/// <summary>The backup's settings to and from <see cref="BackupState"/>.</summary>
+public static class BackupSettings
+{
+    public static readonly string[] Languages = ["", "en", "de", "pl"];
+
+    private static readonly JsonSerializerOptions Compact = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>The settings for a backup, by key.</summary>
+    public static Dictionary<string, object> Write(BackupState state)
+    {
+        var flow = state.Flow;
+        var eq = state.Equalizer.Normalize();
+        var d = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["playback.autoplay"] = state.Autoplay,
+            ["playback.normalizeVolume"] = state.NormalizeVolume,
+            ["playback.crossfadeSeconds"] = state.CrossfadeSeconds,
+            ["playback.crossfadeCurve"] = state.CrossfadeCurve,
+            ["playback.gaplessAlbums"] = state.GaplessAlbums,
+            ["playback.fadeOnPause"] = state.FadeOnPause,
+            ["playback.skipSilence"] = state.SkipSilence,
+            ["playback.sleepTimerMinutes"] = (double)state.SleepTimerMinutes,
+            ["playback.volume"] = state.Volume,
+            ["playback.youtubeStandIn"] = state.YouTubeStandIn,
+            ["playback.soundCloudStandIn"] = state.SoundCloudStandIn,
+            ["playback.keepScreenOn"] = (double)state.KeepScreenOnMinutes,
+            ["playback.canvas"] = state.Canvas,
+            ["playback.flow"] = flow.Flow,
+            ["playback.flowMarker"] = state.FlowMarker,
+            ["playback.flowDefault"] = JsonSerializer.Serialize(flow.FlowDefault, FlowJsonContext.Relaxed.TransitionChoice),
+            ["playback.transitions"] = JsonSerializer.Serialize(flow.Transitions, FlowJsonContext.Relaxed.DictionaryStringTransitionChoice),
+            ["playback.pairTransitions"] = JsonSerializer.Serialize(flow.PairTransitions, FlowJsonContext.Relaxed.DictionaryStringTransitionChoice),
+            ["playback.flowPlaylists"] = Strings(flow.FlowPlaylists),
+            ["nowPlaying.songColoredProgress"] = state.SongColoredProgress,
+            ["nowPlaying.lyricsStyle"] = state.LyricsStyle,
+            ["eq.on"] = eq.IsOn,
+            ["eq.gains"] = Numbers(eq.Gains),
+            ["downloads.liked"] = state.DownloadLiked,
+            ["app.language"] = state.Language,
+        };
+        if (state.OutputDevice is { Length: > 0 } device) d["playback.outputDeviceUID"] = device;
+        // Left out when unset, as the iPhone has no value then.
+        if (eq.Preset is { } preset) d["eq.preset"] = preset;
+        if (state.HistoryForgetting.ClearedAt > 0) d["history.clearedAt"] = state.HistoryForgetting.ClearedAt;
+        if (state.HistoryForgetting.Forgotten.Count > 0) d["history.forgotten"] = Strings(state.HistoryForgetting.Forgotten);
+        if (state.RemovedMixes.Count > 0)
+        {
+            var removed = new JsonObject();
+            foreach (var (id, at) in state.RemovedMixes.OrderBy(p => p.Value))
+                removed[id.ToString().ToUpperInvariant()] = at.ToUnixTimeMilliseconds() / 1000.0;
+            d["mixes.removed"] = removed.ToJsonString(Compact);
+        }
+        foreach (var key in BackupKeys.All.Where(k => k.Only == BackupPlatform.IPhone))
+            if (state.Carried.TryGetValue(key.Name, out var value)) d[key.Name] = value;
+        return d;
+    }
+
+    /// <summary>Takes a backup's settings into <paramref name="state"/>: keys that aren't in it keep their values;
+    /// removed playlists and forgotten history join the ones in <paramref name="state"/>. Returns the keys whose
+    /// values couldn't be read (left as they were).</summary>
+    public static IReadOnlyList<string> Read(IReadOnlyDictionary<string, object> settings, BackupState state)
+    {
+        var skipped = new List<string>();
+        // A version 1 Windows backup's Flow choices; the keys of the list, if there too, win.
+        if (settings.TryGetValue(BackupKeys.LegacyWindowsFlow, out var legacy))
+        {
+            if (legacy is string json && TryParse(json, FlowJsonContext.Default.FlowSettings) is { } old)
+            {
+                old.Normalize();
+                state.Flow.Flow = old.Flow;
+                state.Flow.FlowDefault = old.FlowDefault;
+                state.Flow.Transitions = old.Transitions;
+                state.Flow.PairTransitions = old.PairTransitions;
+                state.Flow.FlowPlaylists = old.FlowPlaylists;
+            }
+            else skipped.Add(BackupKeys.LegacyWindowsFlow);
+        }
+
+        double[]? gains = null;
+        string? preset = null;
+        foreach (var key in BackupKeys.All)
+        {
+            if (!settings.TryGetValue(key.Name, out var value)) continue;
+            if (key.Only == BackupPlatform.IPhone)
+            {
+                if (value is bool or double or string) state.Carried[key.Name] = value;
+                continue;
+            }
+            var ok = true;
+            switch (key.Name)
+            {
+                case "playback.autoplay": ok = Bool(value, v => state.Autoplay = v); break;
+                case "playback.normalizeVolume": ok = Bool(value, v => state.NormalizeVolume = v); break;
+                case "playback.crossfadeSeconds": ok = Number(value, v => state.CrossfadeSeconds = Math.Clamp(v, 0, PlayerController.MaxCrossfade)); break;
+                case "playback.crossfadeCurve": ok = Text(value, v => state.CrossfadeCurve = CrossfadeCurves.Parse(v).RawValue()); break;
+                case "playback.gaplessAlbums": ok = Bool(value, v => state.GaplessAlbums = v); break;
+                case "playback.fadeOnPause": ok = Bool(value, v => state.FadeOnPause = v); break;
+                case "playback.skipSilence": ok = Bool(value, v => state.SkipSilence = v); break;
+                case "playback.sleepTimerMinutes": ok = Number(value, v => state.SleepTimerMinutes = (int)Math.Clamp(v, 1, 600)); break;
+                case "playback.volume": ok = Number(value, v => state.Volume = Math.Clamp(v, 0, 1)); break;
+                case "playback.outputDeviceUID":
+                    // Another device's speakers mean nothing here: only a Windows device id is taken.
+                    ok = Text(value, v =>
+                    {
+                        if (v.StartsWith(@"\\?\", StringComparison.Ordinal) || v.StartsWith("{0.0.", StringComparison.Ordinal)) state.OutputDevice = v;
+                    });
+                    break;
+                case "playback.youtubeStandIn": ok = Bool(value, v => state.YouTubeStandIn = v); break;
+                case "playback.soundCloudStandIn": ok = Bool(value, v => state.SoundCloudStandIn = v); break;
+                case "playback.keepScreenOn": ok = Number(value, v => state.KeepScreenOnMinutes = (int)Math.Clamp(v, -1, 600)); break;
+                case "playback.canvas": ok = Bool(value, v => state.Canvas = v); break;
+                case "playback.flow": ok = Bool(value, v => state.Flow.Flow = v); break;
+                case "playback.flowMarker": ok = Bool(value, v => state.FlowMarker = v); break;
+                case "playback.flowDefault":
+                    ok = value is string a && TryParse(a, FlowJsonContext.Default.TransitionChoice) is { } choice
+                        && Apply(() => state.Flow.FlowDefault = TransitionChoice.BeatOptions.Contains(choice.Beats) ? choice : choice with { Beats = 16 });
+                    break;
+                case "playback.transitions":
+                    ok = value is string t && TryParse(t, FlowJsonContext.Default.DictionaryStringTransitionChoice) is { } transitions
+                        && Apply(() => state.Flow.Transitions = transitions);
+                    break;
+                case "playback.pairTransitions":
+                    ok = value is string pt && TryParse(pt, FlowJsonContext.Default.DictionaryStringTransitionChoice) is { } pairs
+                        && Apply(() => state.Flow.PairTransitions = pairs);
+                    break;
+                case "playback.flowPlaylists": ok = ParseStrings(value) is { } lists && Apply(() => state.Flow.FlowPlaylists = lists); break;
+                case "nowPlaying.songColoredProgress": ok = Bool(value, v => state.SongColoredProgress = v); break;
+                case "nowPlaying.lyricsStyle": ok = Text(value, v => state.LyricsStyle = v.Length > 0 ? v : "classic"); break;
+                case "eq.on": ok = Bool(value, v => state.Equalizer.IsOn = v); break;
+                case "eq.preset": ok = Text(value, v => preset = v); break;
+                case "eq.gains": ok = (gains = ParseNumbers(value)) is not null; break;
+                case "downloads.liked": ok = Bool(value, v => state.DownloadLiked = v); break;
+                case "app.language": ok = Text(value, v => state.Language = Languages.Contains(v) ? v : ""); break;
+                case "history.clearedAt":
+                    ok = Number(value, v => state.HistoryForgetting.ClearedAt = Math.Max(state.HistoryForgetting.ClearedAt, v));
+                    break;
+                case "history.forgotten":
+                    ok = ParseStrings(value) is { } forgotten && Apply(() =>
+                    {
+                        var all = state.HistoryForgetting.Forgotten.Concat(forgotten).Distinct(StringComparer.Ordinal).ToList();
+                        state.HistoryForgetting.Forgotten = [.. all.Skip(Math.Max(0, all.Count - HistoryForgetting.MaxForgotten))];
+                    });
+                    break;
+                case "mixes.removed":
+                    ok = ParseSecondsById(value) is { } removed && Apply(() =>
+                    {
+                        foreach (var (id, at) in removed)
+                            if (!state.RemovedMixes.TryGetValue(id, out var known) || known < at) state.RemovedMixes[id] = at;
+                    });
+                    break;
+            }
+            if (!ok) skipped.Add(key.Name);
+        }
+
+        // The gains and the preset they came from go together: gains without a preset were set by hand.
+        if (gains is { Length: Equalizer.BandCount })
+        {
+            state.Equalizer.Gains = gains;
+            state.Equalizer.Preset = preset;
+        }
+        else if (gains is not null) skipped.Add("eq.gains");
+        else if (preset is not null && EqualizerPresets.Parse(preset) is { } named) state.Equalizer.Apply(named);
+        state.Equalizer.Normalize();
+        state.Flow.Normalize();
+        return skipped;
+    }
+
+    // MARK: Values
+
+    private static bool Apply(Action action)
+    {
+        action();
+        return true;
+    }
+
+    /// <summary>A bool; a version 1 iPhone backup may have written 0 or 1 as one, or the other way round.</summary>
+    private static bool Bool(object value, Action<bool> set)
+    {
+        switch (value)
+        {
+            case bool b: set(b); return true;
+            case double d when double.IsFinite(d): set(d != 0); return true;
+            default: return false;
+        }
+    }
+
+    private static bool Number(object value, Action<double> set)
+    {
+        switch (value)
+        {
+            case double d when double.IsFinite(d): set(d); return true;
+            case bool b: set(b ? 1 : 0); return true;
+            default: return false;
+        }
+    }
+
+    private static bool Text(object value, Action<string> set)
+    {
+        if (value is not string s) return false;
+        set(s);
+        return true;
+    }
+
+    private static T? TryParse<T>(string json, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type) where T : class
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(json, type);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static JsonNode? Node(object value)
+    {
+        if (value is not string json) return null;
+        try
+        {
+            return JsonNode.Parse(json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string Strings(IEnumerable<string> list) => new JsonArray(list.Select(s => (JsonNode?)JsonValue.Create(s)).ToArray()).ToJsonString(Compact);
+
+    private static string Numbers(IEnumerable<double> list) => new JsonArray(list.Select(n => (JsonNode?)JsonValue.Create(n)).ToArray()).ToJsonString(Compact);
+
+    private static List<string>? ParseStrings(object value)
+    {
+        if (Node(value) is not JsonArray array) return null;
+        var list = new List<string>();
+        foreach (var item in array)
+        {
+            if (item is not JsonValue v || !v.TryGetValue<string>(out var s)) return null;
+            list.Add(s);
+        }
+        return list;
+    }
+
+    private static double[]? ParseNumbers(object value)
+    {
+        if (Node(value) is not JsonArray array) return null;
+        var list = new List<double>();
+        foreach (var item in array)
+        {
+            if (item is not JsonValue v || !v.TryGetValue<double>(out var n)) return null;
+            list.Add(n);
+        }
+        return [.. list];
+    }
+
+    private static Dictionary<Guid, DateTimeOffset>? ParseSecondsById(object value)
+    {
+        if (Node(value) is not JsonObject node) return null;
+        var removed = new Dictionary<Guid, DateTimeOffset>();
+        foreach (var (key, item) in node)
+        {
+            if (!Guid.TryParse(key, out var id) || item is not JsonValue v || !v.TryGetValue<double>(out var seconds) || !double.IsFinite(seconds)) continue;
+            removed[id] = DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Round(seconds * 1000));
+        }
+        return removed;
+    }
+}

@@ -3944,10 +3944,6 @@
     <value>{0} subscribers</value>
     <comment>{0} subscribers</comment>
   </data>
-  <data name="T_E187A76D" xml:space="preserve">
-    <value>Restored {0} playlists and your history. Settings take effect the next time Songless starts.</value>
-    <comment>Restored {0} playlists and your history. Settings take effect the next time Songless starts.</comment>
-  </data>
   <data name="T_E1988592" xml:space="preserve">
     <value>{0} couldn't open what this device sent. Try again in a moment.</value>
     <comment>{0} couldn't open what this device sent. Try again in a moment.</comment>
@@ -4271,6 +4267,10 @@
   <data name="T_F77AF95F" xml:space="preserve">
     <value>Search…</value>
     <comment>Search…</comment>
+  </data>
+  <data name="T_F7D8715E" xml:space="preserve">
+    <value>Restored {0} playlists, your history and your settings.</value>
+    <comment>Restored {0} playlists, your history and your settings.</comment>
   </data>
   <data name="T_F91F074D" xml:space="preserve">
     <value>All Time</value>

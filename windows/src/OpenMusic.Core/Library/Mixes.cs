@@ -5,9 +5,8 @@ using OpenMusic.Core.Support;
 
 namespace OpenMusic.Core.Library;
 
-// Port of iOS/OpenMusic/Mixes/MixStore.swift and the backup file of iOS/OpenMusic/Settings/BackupPage.swift. The JSON is
-// what the iPhone writes (JSONEncoder, dates as ISO 8601), so a mixes.json or a backup from the phone opens here and one
-// written here opens there.
+// Port of iOS/OpenMusic/Mixes/MixStore.swift. The JSON is what the iPhone writes (JSONEncoder, dates as ISO 8601), so a
+// mixes.json from the phone opens here and one written here opens there. The backup file is in Backup.cs.
 
 /// <summary>A playlist kept by Songless itself. Unlike a service's playlist it holds songs from every service side by
 /// side; each song still plays through its own service.</summary>
@@ -253,6 +252,20 @@ public sealed class MixStore
         Save();
     }
 
+    /// <summary>A restored backup's removals: they join these (the later date wins), so the hub doesn't bring those
+    /// playlists back. A playlist that is here is left alone.</summary>
+    public void MergeRemoved(IReadOnlyDictionary<Guid, DateTimeOffset> removed)
+    {
+        var changed = false;
+        foreach (var (id, at) in removed)
+        {
+            if (Index(id) >= 0 || (_removed.TryGetValue(id, out var known) && known >= at)) continue;
+            _removed[id] = at;
+            changed = true;
+        }
+        if (changed) SaveRemoved();
+    }
+
     /// <summary>Demo runs: replace everything without touching disk.</summary>
     public void Seed(IEnumerable<Mix> list)
     {
@@ -424,93 +437,5 @@ public sealed class MixStore
         // Swift writes ISO 8601 text; an older file written with the default strategy has seconds since 2001.
         if (node.GetValueKind() == JsonValueKind.Number) return new DateTimeOffset(2001, 1, 1, 0, 0, 0, TimeSpan.Zero).AddSeconds(node.GetValue<double>());
         return DateTimeOffset.Parse(node.GetValue<string>(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
-    }
-}
-
-/// <summary>
-/// One file with everything Songless keeps on the device: playlists, history and settings (SonglessBackup on the iPhone).
-/// Sign-ins are not in it. Settings are the iPhone's keys (<c>playback.*</c>, <c>canvas.*</c>) with simple values, each
-/// written as Swift writes an enum with an associated value: <c>{"bool":{"_0":true}}</c>, <c>{"number":{"_0":6}}</c>,
-/// <c>{"text":{"_0":"smooth"}}</c>.
-/// </summary>
-public sealed record SonglessBackup
-{
-    public int Version { get; init; } = 1;
-    public DateTimeOffset Created { get; init; } = DateTimeOffset.UtcNow;
-    public IReadOnlyList<Mix> Playlists { get; init; } = [];
-    public IReadOnlyList<PlayedTrack> History { get; init; } = [];
-    /// <summary>bool, double or string values by key.</summary>
-    public IReadOnlyDictionary<string, object> Settings { get; init; } = new Dictionary<string, object>();
-
-    public static readonly string[] Prefixes = ["playback.", "canvas."];
-
-    public string Encode()
-    {
-        var settings = new JsonObject();
-        foreach (var (key, value) in Settings.OrderBy(p => p.Key, StringComparer.Ordinal))
-        {
-            JsonNode? inner = value switch
-            {
-                bool b => new JsonObject { ["bool"] = new JsonObject { ["_0"] = b } },
-                string s => new JsonObject { ["text"] = new JsonObject { ["_0"] = s } },
-                IConvertible n => new JsonObject { ["number"] = new JsonObject { ["_0"] = Convert.ToDouble(n, CultureInfo.InvariantCulture) } },
-                _ => null,
-            };
-            if (inner is not null) settings[key] = inner;
-        }
-        var history = new JsonArray();
-        foreach (var p in History)
-        {
-            var entry = new JsonObject();
-            if (p.Context is { } context) entry["context"] = JsonNode.Parse(OpenMusicJson.Serialize(context, OpenMusicJsonContext.Default.PlaybackContext));
-            entry["playedAt"] = MixStore.Iso(p.PlayedAt);
-            entry["track"] = JsonNode.Parse(OpenMusicJson.Serialize(p.Track, OpenMusicJsonContext.Default.Track));
-            history.Add((JsonNode)entry);
-        }
-        // Keys sorted, as the iPhone writes them (.sortedKeys).
-        var root = new JsonObject
-        {
-            ["created"] = MixStore.Iso(Created),
-            ["history"] = history,
-            ["playlists"] = MixStore.ToNode(Playlists),
-            ["settings"] = settings,
-            ["version"] = Version,
-        };
-        return root.ToJsonString(MixStore.Indented);
-    }
-
-    public static SonglessBackup Decode(string json)
-    {
-        if (JsonNode.Parse(json) is not JsonObject root || root["playlists"] is not JsonArray playlists)
-            throw new JsonException("This file has no playlists.");
-        var history = new List<PlayedTrack>();
-        if (root["history"] is JsonArray h)
-        {
-            foreach (var entry in h.OfType<JsonObject>())
-            {
-                if (entry["track"] is not { } t || OpenMusicJson.Deserialize(t.ToJsonString(), OpenMusicJsonContext.Default.Track) is not { } track) continue;
-                var context = entry["context"] is { } c ? OpenMusicJson.Deserialize(c.ToJsonString(), OpenMusicJsonContext.Default.PlaybackContext) : null;
-                history.Add(new PlayedTrack(track, MixStore.ParseIso(entry["playedAt"]), context));
-            }
-        }
-        var settings = new Dictionary<string, object>();
-        if (root["settings"] is JsonObject s)
-        {
-            foreach (var (key, node) in s)
-            {
-                if (node is not JsonObject value) continue;
-                if (value["bool"]?["_0"] is { } b && b.GetValueKind() is JsonValueKind.True or JsonValueKind.False) settings[key] = b.GetValue<bool>();
-                else if (value["number"]?["_0"] is { } n && n.GetValueKind() == JsonValueKind.Number) settings[key] = n.GetValue<double>();
-                else if (value["text"]?["_0"] is { } x && x.GetValueKind() == JsonValueKind.String) settings[key] = x.GetValue<string>();
-            }
-        }
-        return new SonglessBackup
-        {
-            Version = root["version"]?.GetValue<int>() ?? 1,
-            Created = MixStore.ParseIso(root["created"]),
-            Playlists = MixStore.FromNode(playlists),
-            History = history,
-            Settings = settings,
-        };
     }
 }

@@ -110,6 +110,24 @@ public sealed class PlayLog
         if (added) Save();
     }
 
+    /// <summary>Plays from a restored backup: the ones not here yet join (the same rule as <see cref="Merge"/>), as
+    /// they were, and count as not on the hub yet (it keeps one record per play, so sending one it has changes nothing).
+    /// Returns how many joined.</summary>
+    public int Restore(IEnumerable<Play> plays)
+    {
+        var added = 0;
+        foreach (var play in plays)
+        {
+            if (Has(play.Track.Id, play.At)) continue;
+            Insert(play with { Synced = null });
+            added++;
+        }
+        if (added == 0) return 0;
+        Save();
+        LocalChanged?.Invoke();
+        return added;
+    }
+
     public void MarkSynced(IEnumerable<string> ids)
     {
         var set = ids.ToHashSet(StringComparer.Ordinal);
