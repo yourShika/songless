@@ -116,7 +116,7 @@ public class FlowTests
     public void PlansABlendOnTheBar()
     {
         var (a, b) = Pair();
-        var plan = FlowPlanner.Plan(a, b, 180, new TransitionChoice());
+        var plan = FlowPlanner.Plan(a, b, 180, new TransitionChoice { Beats = 16 });
         Assert.NotNull(plan);
         Assert.Equal(TransitionStyle.Blend, plan.Style);
         // Last beat 119 (179.5 s); 16 beats before that, on a bar: beat 100 = 170 s.
@@ -181,12 +181,12 @@ public class FlowTests
     public void ShiftsMoveThePlanAndClamp()
     {
         var (a, b) = Pair();
-        var plan = FlowPlanner.Plan(a, b, 180, new TransitionChoice { OutShift = -8, InShift = 4 })!;
+        var plan = FlowPlanner.Plan(a, b, 180, new TransitionChoice { Beats = 16, OutShift = -8, InShift = 4 })!;
         Assert.Equal(166, plan.OutStart, 6);
         Assert.Equal(174, plan.OutEnd, 6);
         Assert.Equal(0.1 + 4 * 60.0 / 124, plan.InStart, 6);
         // Later than the song allows: the last place that still fits the transition (beat 119 − 16 = 103).
-        var late = FlowPlanner.Plan(a, b, 180, new TransitionChoice { OutShift = 100 })!;
+        var late = FlowPlanner.Plan(a, b, 180, new TransitionChoice { Beats = 16, OutShift = 100 })!;
         Assert.Equal(120 + 103 * 0.5, late.OutStart, 6);
         Assert.Equal(179.5, late.OutEnd, 6);
         // Earlier than what was measured: its first beat.
@@ -232,7 +232,7 @@ public class FlowTests
         for (var i = 0; i < 32; i++) energy[i] = 0.1f;
         var grid = b.Intro! with { Energy = energy };
         Assert.Equal(32, FlowPlanner.DropStart(grid, 0));
-        var plan = FlowPlanner.Plan(a, b with { Intro = grid }, 180, new TransitionChoice())!;
+        var plan = FlowPlanner.Plan(a, b with { Intro = grid }, 180, new TransitionChoice { Beats = 16 })!;
         // 16 beats before the drop: beat 16.
         Assert.Equal(grid.TimeOfBeat(16), plan.InStart, 6);
         // Full from the start: nothing to wait for.
@@ -364,7 +364,7 @@ public class FlowTests
         var json = JsonSerializer.Serialize(moved, FlowJsonContext.Default.TransitionChoice);
         Assert.Equal("""{"style":"echo","beats":32,"outShift":-4,"inShift":8}""", json);
         Assert.Equal(moved, JsonSerializer.Deserialize(json, FlowJsonContext.Default.TransitionChoice));
-        Assert.Equal("""{"style":"cut","beats":16,"inShift":2}""", JsonSerializer.Serialize(new TransitionChoice { Style = TransitionStyle.Cut, InShift = 2 }, FlowJsonContext.Default.TransitionChoice));
+        Assert.Equal("""{"style":"cut","beats":0,"inShift":2}""", JsonSerializer.Serialize(new TransitionChoice { Style = TransitionStyle.Cut, InShift = 2 }, FlowJsonContext.Default.TransitionChoice));
         Assert.Equal(["auto", "blend", "filter", "echo", "cut", "fade"], TransitionStyles.All.Select(s => s.RawValue()));
         Assert.Equal(TransitionStyle.Filter, TransitionStyles.Parse("filter"));
         Assert.Null(TransitionStyles.Parse("swirl"));
@@ -441,7 +441,7 @@ public class FlowTests
         var empty = JsonSerializer.Deserialize("{}", FlowJsonContext.Default.FlowSettings)!.Normalize();
         Assert.False(empty.Flow);
         Assert.Equal(new TransitionChoice(), empty.FlowDefault);
-        Assert.Equal(16, JsonSerializer.Deserialize("""{"flowDefault":{"style":"blend","beats":5}}""", FlowJsonContext.Default.FlowSettings)!.Normalize().FlowDefault.Beats);
+        Assert.Equal(TransitionChoice.AutomaticBeats, JsonSerializer.Deserialize("""{"flowDefault":{"style":"blend","beats":5}}""", FlowJsonContext.Default.FlowSettings)!.Normalize().FlowDefault.Beats);
     }
 
     // MARK: Analyzer
