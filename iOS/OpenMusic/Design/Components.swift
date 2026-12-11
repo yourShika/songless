@@ -10,6 +10,8 @@ extension EnvironmentValues {
     /// True on a short iPhone (SE class, under 740 points tall): headers shrink so music shows on the first screen.
     /// Set once by `RootView` from the window's height.
     @Entry var isShortScreen = false
+    /// Items shown in Library's lists are in the listener's library: their menus offer Remove from Library / Unfollow.
+    @Entry var isInLibrary = false
 }
 
 extension ShapeStyle where Self == Color {
@@ -367,6 +369,7 @@ struct ShareItems: View {
 struct ItemMenu: View {
     let item: MediaItem
     @Environment(AppModel.self) private var model
+    @Environment(\.isInLibrary) private var isInLibrary
 
     var body: some View {
         if case .track(let track) = item {
@@ -386,7 +389,12 @@ struct ItemMenu: View {
             }
             if let provider = model.provider(item.provider), provider.isSignedIn, provider.capabilities.contains(.library) {
                 Divider()
-                Button(saveTitle, systemImage: "plus") { model.setSaved(item, saved: true) }
+                // Known saved: shown in Library, or added here since. Otherwise only Add is offered.
+                if model.savedOverrides[item.id] ?? isInLibrary {
+                    Button(removeTitle, systemImage: "minus.circle", role: .destructive) { model.setSaved(item, saved: false) }
+                } else {
+                    Button(saveTitle, systemImage: "plus") { model.setSaved(item, saved: true) }
+                }
             }
             ShareItems(url: item.webURL, title: item.title)
         }
@@ -395,6 +403,11 @@ struct ItemMenu: View {
     private var saveTitle: LocalizedStringKey {
         if case .artist = item { return "Follow" }
         return "Add to Library"
+    }
+
+    private var removeTitle: LocalizedStringKey {
+        if case .artist = item { return "Unfollow" }
+        return "Remove from Library"
     }
 }
 

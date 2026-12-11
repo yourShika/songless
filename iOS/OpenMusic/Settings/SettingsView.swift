@@ -38,7 +38,7 @@ struct SettingsView: View {
                         SettingsTile(title: "Playback", symbol: "play.fill", color: .songless)
                     }
                     NavigationLink(value: SettingsRoute.crossfade) {
-                        SettingsTile(title: "Crossfade", symbol: "arrow.triangle.merge", color: .indigo,
+                        SettingsTile(title: "Transitions", symbol: "arrow.triangle.merge", color: .purple,
                                      value: Text(model.playback.settings.crossfadeSeconds >= 1
                                          ? "\(Int(model.playback.settings.crossfadeSeconds)) s" : "Off"))
                     }
@@ -64,26 +64,28 @@ struct SettingsView: View {
                         SettingsTile(title: "Devices & Hub", symbol: "hifispeaker.2.fill", color: .teal,
                                      value: Text(model.hub?.isPaired == true ? "On" : "Off"))
                     }
-                    if DiscordPresence.isAvailable {
-                        NavigationLink(value: SettingsRoute.discord) {
-                            SettingsTile(title: "Discord", symbol: "bubble.left.and.text.bubble.right.fill", color: .indigo,
-                                         value: Text(model.discord?.isLinked == true ? "On" : "Off"))
-                        }
-                    }
                 } footer: {
                     Text("Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or pair with your own Songless Hub to see and control your other devices.")
                         .foregroundStyle(.secondaryText)
                 }
+                // Its own section: unlike the rows above, it sends what you play to Discord.
+                if DiscordPresence.isAvailable {
+                    Section {
+                        NavigationLink(value: SettingsRoute.discord) {
+                            SettingsTile(title: "Discord", symbol: "bubble.left.and.text.bubble.right.fill",
+                                         color: Color(red: 0.345, green: 0.396, blue: 0.949),
+                                         value: Text(model.discord?.isLinked == true ? "On" : "Off"))
+                        }
+                    } footer: {
+                        Text("Shows the song you play on your Discord profile.")
+                            .foregroundStyle(.secondaryText)
+                    }
+                }
                 Section {
-                    NavigationLink(value: SettingsRoute.diagnostics) {
-                        SettingsTile(title: "Diagnostics Log", symbol: "list.bullet.rectangle.fill", color: .gray)
-                    }
+                    // The Diagnostics Log is under About, with the other help.
                     NavigationLink(value: SettingsRoute.about) {
-                        SettingsTile(title: "About \(ProductInfo.name)", symbol: "info", color: .blue)
+                        SettingsTile(title: "About \(ProductInfo.name)", symbol: "info", color: .gray)
                     }
-                } footer: {
-                    Text("The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play.")
-                        .foregroundStyle(.secondaryText)
                 }
             }
             .navigationTitle("Settings")

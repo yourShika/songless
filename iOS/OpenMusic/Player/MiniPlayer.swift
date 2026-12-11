@@ -25,15 +25,10 @@ struct MiniPlayer: View {
                 .clipShape(.rect(cornerRadius: 6))
                 .matchedTransitionSource(id: "nowplaying", in: namespace)
             VStack(alignment: .leading, spacing: 0) {
+                // The banner above says which device plays (with Play Here); this is its song.
                 Text(verbatim: remote.track.title)
                     .font(.subheadline.weight(.medium))
                     .lineLimit(1)
-                if placement != .inline {
-                    Label(remote.device.name, systemImage: HubDeviceRow.symbol(remote.device.kind))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.songless)
-                        .lineLimit(1)
-                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button {
@@ -78,8 +73,10 @@ struct MiniPlayer: View {
                 .clipShape(.rect(cornerRadius: 6))
                 .matchedTransitionSource(id: "nowplaying", in: namespace)
             VStack(alignment: .leading, spacing: 0) {
-                (track.map { Text(verbatim: $0.title) } ?? Text("Not Playing"))
+                // Before anything played (the first launch): a hint, without buttons that can't do anything.
+                (track.map { Text(verbatim: $0.title) } ?? Text("Pick a song to start"))
                     .font(.subheadline.weight(.medium))
+                    .foregroundStyle(track == nil ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(.primary))
                     .lineLimit(1)
                 if let track, placement != .inline {
                     // A tiny mark of the service it plays from, then the artist.
@@ -101,8 +98,9 @@ struct MiniPlayer: View {
                     .contentShape(.rect)
             }
             .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+            .opacity(track == nil ? 0 : 1)
             .disabled(track == nil)
-            if placement != .inline {
+            if placement != .inline, track != nil {
                 Button {
                     player.next()
                 } label: {

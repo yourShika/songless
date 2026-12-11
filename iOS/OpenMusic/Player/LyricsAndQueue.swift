@@ -502,23 +502,11 @@ private struct QueueToggles: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let player = model.player
         @Bindable var settings = model.playback.settings
+        // Shuffle and Repeat are in the controls right below; only Autoplay belongs to the queue alone.
         HStack(spacing: 10) {
-            toggle("Shuffle", label: "Shuffle", symbol: "shuffle", isOn: player.shuffle) { player.shuffle.toggle() }
-            toggle(repeatLabel, label: "Repeat", symbol: player.repeatMode == .one ? "repeat.1" : "repeat", isOn: player.repeatMode != .off) {
-                player.repeatMode = player.repeatMode.next
-            }
             // Like a song radio: similar music keeps playing when the queue ends.
             toggle("Autoplay", label: "Autoplay", symbol: "dot.radiowaves.left.and.right", isOn: settings.autoplay) { settings.autoplay.toggle() }
-        }
-    }
-
-    private var repeatLabel: LocalizedStringKey {
-        switch model.player.repeatMode {
-        case .off: "Repeat"
-        case .all: "Repeat All"
-        case .one: "Repeat One"
         }
     }
 

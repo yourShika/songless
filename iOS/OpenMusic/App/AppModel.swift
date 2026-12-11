@@ -624,11 +624,16 @@ final class AppModel {
         }
     }
 
+    /// What the listener added to or removed from a library in this session (`MediaItem.id`), so menus offer the
+    /// opposite at once.
+    var savedOverrides: [String: Bool] = [:]
+
     func setSaved(_ item: MediaItem, saved: Bool) {
         guard let provider = provider(item.provider) else { return }
         Task {
             do {
                 try await provider.setSaved(item, saved: saved)
+                savedOverrides[item.id] = saved
                 cache.invalidate(prefix: "library")
                 show(Toast(text: saved ? String(localized: "Added to Library", bundle: .app) : String(localized: "Removed from Library", bundle: .app), symbol: saved ? "plus.circle.fill" : "minus.circle.fill"))
             } catch { report(error) }

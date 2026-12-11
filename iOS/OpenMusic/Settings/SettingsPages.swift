@@ -44,13 +44,16 @@ struct PlaybackSettingsPage: View {
             } footer: {
                 Text("Plays songs at a similar volume.")
             }
+            // Both switches answer the same question, so they sit together and say where the song comes from.
             Section {
-                Toggle("Spotify Fallback", isOn: $model.youtubeStandIn)
+                Toggle("Play from YouTube Music Instead", isOn: $model.youtubeStandIn)
+            } header: {
+                Text("When a Song Can't Play")
             } footer: {
                 Text("When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead.")
             }
             Section {
-                Toggle("SoundCloud Fallback", isOn: $model.soundCloudStandIn)
+                Toggle("Play from SoundCloud Instead", isOn: $model.soundCloudStandIn)
             } footer: {
                 Text("When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one.")
             }
@@ -62,7 +65,7 @@ struct PlaybackSettingsPage: View {
                             player.setSleepTimer(minutes: Double(minutes))
                         }
                     }
-                    Button("End of Current Song") { player.setSleepTimerEndOfTrack() }
+                    Button("End of Song") { player.setSleepTimerEndOfTrack() }
                         .disabled(player.current == nil)
                     if player.sleepTimer != .off {
                         Divider()
@@ -139,11 +142,15 @@ struct CrossfadeSettingsPage: View {
             }
             .disabled(!on)
             Section {
-                Toggle("Gapless Albums", isOn: $settings.gaplessAlbums)
+                Toggle("Don't Crossfade Within Albums", isOn: $settings.gaplessAlbums)
                     .disabled(!on)
+            } footer: {
+                Text("Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.")
+            }
+            Section {
                 Toggle("Fade on Play & Pause", isOn: $settings.fadeOnPause)
             } footer: {
-                Text("Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play & Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.")
+                Text("Softens starting and stopping.")
             }
             Section {
                 Toggle("Skip Silence", isOn: $settings.skipSilence)
@@ -151,7 +158,7 @@ struct CrossfadeSettingsPage: View {
                 Text("Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts. Works for YouTube Music, SoundCloud and downloaded songs; songs playing in Spotify aren't affected.")
             }
         }
-        .navigationTitle("Crossfade")
+        .navigationTitle("Transitions")
     }
 }
 
@@ -283,6 +290,19 @@ struct AboutSettingsPage: View {
             }
             Section {
                 Text("YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself.")
+            }
+            Section {
+                // The person behind Songless.
+                Link(destination: URL(string: "https://github.com/yourShika")!) {
+                    SettingsTile(title: "Made by yourShika", symbol: "person.crop.circle.fill", color: .songless)
+                }
+            }
+            Section {
+                NavigationLink(value: SettingsRoute.diagnostics) {
+                    SettingsTile(title: "Diagnostics Log", symbol: "list.bullet.rectangle.fill", color: .gray)
+                }
+            } footer: {
+                Text("The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play.")
             }
             Section {
                 Link(destination: URL(string: "https://github.com/yourShika/songless")!) {

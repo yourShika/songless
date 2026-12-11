@@ -4,13 +4,14 @@ import SwiftUI
 
 // MARK: - Devices button and sheet
 
-/// Now Playing's Devices button, beside AirPlay: the devices on the hub, and where the music plays.
+/// Now Playing's Devices button, beside AirPlay: the devices on the hub, and where the music plays. Only once this
+/// iPhone is paired with a hub: before, it was a second speaker icon next to AirPlay that led nowhere useful.
 struct HubDevicesButton: View {
     @Environment(AppModel.self) private var model
     @State private var isPresented = false
 
     var body: some View {
-        if let hub = model.hub {
+        if let hub = model.hub, hub.isPaired {
             let elsewhere = hub.remote != nil
             Button { isPresented = true } label: {
                 Image(systemName: elsewhere ? "hifispeaker.and.homepod.fill" : "hifispeaker.and.homepod")

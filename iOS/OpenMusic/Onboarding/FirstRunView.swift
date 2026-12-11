@@ -244,7 +244,7 @@ private struct WelcomeStep: View {
                     .padding(.top, 28)
                     .accessibilityAddTraits(.isHeader)
                     .opacity(shown ? 1 : 0)
-                Text("YouTube Music and Spotify in one fast player, on all your devices.")
+                Text("YouTube Music, Spotify and SoundCloud in one fast player, with your own playlists across all of them.")
                     .font(.title3)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -281,8 +281,8 @@ private struct MusicStep: View {
     let flow: FirstRunFlow
 
     var body: some View {
-        FirstRunPage(symbol: "music.note.list", title: "Your music",
-                     subtitle: "Play from YouTube Music, Spotify or both. You can change this later in Settings.") {
+        FirstRunPage(symbol: "music.note.list", title: "Your Music",
+                     subtitle: "Play from YouTube Music, Spotify or both. SoundCloud works without an account. You can change this later in Settings.") {
             VStack(spacing: 14) {
                 YouTubeCard(flow: flow)
                 SpotifyCard(flow: flow)
@@ -343,7 +343,7 @@ private struct YouTubeCard: View {
                 if !status.isSignedIn {
                     PairLayout {
                         Button { flow.signIn(.youtubeMusic) } label: {
-                            Text("Sign in with Google").font(.subheadline.weight(.semibold))
+                            Text("Sign In with Google").font(.subheadline.weight(.semibold))
                                 .lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.glass)

@@ -583,7 +583,7 @@ public enum ProviderError: LocalizedError, Sendable, Equatable {
         case .notSupported(let what): String(localized: "\(what) isn't supported.", bundle: .app)
         case .notFound: String(localized: "Not found.", bundle: .app)
         case .rateLimited: String(localized: "Too many requests. Try again in a moment.", bundle: .app)
-        case .unplayable(let why): String(localized: "Can't play this track: \(why)", bundle: .app)
+        case .unplayable(let why): String(localized: "Can't play this song: \(why)", bundle: .app)
         case .network(let msg): String(localized: "Network error: \(msg)", bundle: .app)
         case .decoding(let msg): String(localized: "Unexpected response: \(msg)", bundle: .app)
         case .server(let code, let msg): String(localized: "Server error \(code): \(msg)", bundle: .app)

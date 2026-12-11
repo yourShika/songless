@@ -656,8 +656,9 @@ struct ConvertMenuButton: View {
     let source: ConvertSource
     @Environment(AppModel.self) private var model
 
+    /// Albums can be copied too, so the name says what happens, not that it's a playlist.
     var body: some View {
-        Button("Convert Playlist…", systemImage: "arrow.triangle.2.circlepath") {
+        Button("Copy to Another Service…", systemImage: "arrow.triangle.2.circlepath") {
             model.convertRequest = ConvertRequest(source: source)
         }
     }

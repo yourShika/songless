@@ -66,7 +66,7 @@ struct ServiceTag: View {
 
 // MARK: Library
 
-/// "My Playlists" in Library: a New Playlist row, then the listener's own playlists, newest first.
+/// "Songless Playlists" in Library: a New Playlist row, then the listener's own playlists, newest first.
 struct MixSection: View {
     @Environment(AppModel.self) private var model
 
@@ -86,7 +86,7 @@ struct MixSection: View {
                     .contextMenu { MixMenu(mix: mix) }
             }
         } header: {
-            Text("My Playlists")
+            Text("Songless Playlists")
         }
     }
 }
@@ -160,9 +160,11 @@ struct AddToMixMenu: View {
         Menu("Add to Playlist", systemImage: "text.badge.plus") {
             Button("New Playlist…", systemImage: "plus") { model.newMix(with: item) }
             if !model.mixes.mixes.isEmpty {
-                Divider()
-                ForEach(model.mixes.sorted) { mix in
-                    Button(mix.title) { model.add(item, toMix: mix.id) }
+                // Songless's own playlists, which can mix services.
+                Section("Songless Playlists") {
+                    ForEach(model.mixes.sorted) { mix in
+                        Button(mix.title) { model.add(item, toMix: mix.id) }
+                    }
                 }
             }
         }
@@ -303,7 +305,7 @@ struct MixPage: View {
                 .listRowBackground(Color.clear)
                 if mix.tracks.isEmpty {
                     TileUnavailableView(title: "No Songs Yet", symbol: "text.badge.plus", color: .indigo,
-                                        message: Text("Add songs from YouTube Music or Spotify with “Add to Playlist” in any song's menu."))
+                                        message: Text("Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu."))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                 } else {
@@ -350,7 +352,7 @@ struct SignedOutMixes: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: String(localized: "My Playlists", bundle: .app))
+            SectionHeader(title: String(localized: "Songless Playlists", bundle: .app))
             VStack(spacing: 0) {
                 ForEach(model.mixes.sorted) { mix in
                     NavigationLink(value: Route.mix(mix.id)) {

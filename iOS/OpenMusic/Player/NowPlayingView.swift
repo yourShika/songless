@@ -72,7 +72,7 @@ struct NowPlayingView: View {
                             // brings the cards back over it.
                             .opacity(canvasShowing && coverDrag.axis == nil ? 0 : 1)
                             // Swipes on the cover (or the Canvas in its place), like a stack of cards: left for the next
-                            // song, right for the previous one, up to close. Downward drags stay the page's and the cover's.
+                            // song, right for the previous one. Up and down stay the page's and the cover's.
                             .contentShape(.rect)
                             .gesture(CoverSwipe(changed: coverDragChanged, ended: coverDragEnded))
                             .sensoryFeedback(.impact(weight: .light), trigger: swipeCommits)
@@ -306,11 +306,11 @@ struct NowPlayingView: View {
             .buttonStyle(PressScale())
             .accessibilityLabel("Close Now Playing")
             // Same width as the Canvas mark on the right, so the middle stays centered.
-            Color.clear.frame(width: 30, height: 1)
+            Color.clear.frame(width: 44, height: 1)
             VStack(spacing: 2) {
                 let context = model.player.currentContext
                 Text(context.map { $0.kind != .autoplay } == true ? "PLAYING FROM" : "NOW PLAYING")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.caption2.weight(.bold))
                     .tracking(1.4)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -325,7 +325,8 @@ struct NowPlayingView: View {
             .accessibilityElement(children: .combine)
             Group {
                 if model.nowPlayingMode == .artwork {
-                    CanvasMark(state: !model.canvasEnabled ? .off : (canvasShowing ? .showing : canvasLookup)) {
+                    CanvasMark(state: !model.canvasEnabled ? .off : (canvasShowing ? .showing : canvasLookup), track: track,
+                               choose: { canvasChooser = track }) {
                         announceMissing = true
                     }
                         .transition(.opacity)
@@ -333,22 +334,9 @@ struct NowPlayingView: View {
                     Color.clear
                 }
             }
-            .frame(width: 30, height: 30)
+            .frame(width: 44, height: 44)
             Menu {
                 TrackMenu(track: track)
-                if model.canvasEnabled, model.canvasYouTube != nil {
-                    Divider()
-                    let choice = CanvasChoices.choice(for: YouTubeMusicProvider.canvasKey(track))
-                    Menu("Canvas", systemImage: "video") {
-                        Button("Choose Canvas…", systemImage: "film") { canvasChooser = track }
-                        if choice != .off {
-                            Button("No Canvas for This Song", systemImage: "video.slash") { model.setCanvasChoice(.off, for: track) }
-                        }
-                        if choice != nil {
-                            Button("Automatic Canvas", systemImage: "wand.and.stars") { model.setCanvasChoice(nil, for: track) }
-                        }
-                    }
-                }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 19, weight: .bold))
@@ -404,30 +392,49 @@ struct Backdrop: View {
 struct CanvasMark: View {
     enum State: Equatable { case looking, loading, showing, none, off }
     let state: State
-    /// Called after a tap turned Canvas on, so Now Playing can say when this song has none.
+    let track: Track
+    /// Choose Canvas… for this song.
+    var choose: () -> Void = {}
+    /// Called after Canvas was turned on here, so Now Playing can say when this song has none.
     var turnedOn: () -> Void = {}
     @Environment(AppModel.self) private var model
     @SwiftUI.State private var toggles = 0
 
+    /// Every Canvas control in one place: what this song shows, its choices, and Canvas on or off for all songs
+    /// (the setting in Settings › Now Playing).
     var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: 13, weight: .semibold))
-            .contentTransition(.symbolEffect(.replace))
-            .foregroundStyle(.white.opacity(state == .showing ? 0.85 : 0.4))
-            .symbolEffect(.pulse, isActive: state == .looking || state == .loading)
-            .frame(width: 30, height: 30)
-            .background(.black.opacity(state == .showing ? 0.25 : 0), in: .circle)
-            .contentShape(.circle)
-            .onTapGesture { toggle() }
-            .onLongPressGesture { model.show(AppModel.Toast(text: text, symbol: symbol)) }
-            .animation(.easeInOut(duration: 0.3), value: state)
-            .sensoryFeedback(.selection, trigger: toggles)
-            .accessibilityElement()
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel("Canvas")
-            .accessibilityValue(text)
-            .accessibilityHint(model.canvasEnabled ? "Turns Canvas off." : "Turns Canvas on.")
-            .accessibilityAction { toggle() }
+        Menu {
+            Section(text) {
+                if model.canvasEnabled, model.canvasYouTube != nil {
+                    let choice = CanvasChoices.choice(for: YouTubeMusicProvider.canvasKey(track))
+                    Button("Choose Canvas…", systemImage: "film") { choose() }
+                    if choice != .off {
+                        Button("No Canvas for This Song", systemImage: "video.slash") { model.setCanvasChoice(.off, for: track) }
+                    }
+                    if choice != nil {
+                        Button("Automatic Canvas", systemImage: "wand.and.stars") { model.setCanvasChoice(nil, for: track) }
+                    }
+                }
+            }
+            Section {
+                Button(model.canvasEnabled ? "Turn Off Canvas for All Songs" : "Turn On Canvas",
+                       systemImage: model.canvasEnabled ? "video.slash" : "video") { toggle() }
+            }
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(.white.opacity(state == .showing ? 0.9 : 0.6))
+                .symbolEffect(.pulse, isActive: state == .looking || state == .loading)
+                .frame(width: 32, height: 32)
+                .background(.black.opacity(state == .showing ? 0.25 : 0), in: .circle)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .animation(.easeInOut(duration: 0.3), value: state)
+        .sensoryFeedback(.selection, trigger: toggles)
+        .accessibilityLabel("Canvas")
+        .accessibilityValue(text)
     }
 
     private func toggle() {
@@ -595,8 +602,8 @@ struct CoverDrag: Equatable {
     }
 }
 
-/// A pan on the cover that only takes clearly sideways drags (|dx| > 1.5 |dy|) and clearly upward ones, read once
-/// the finger moved about 12 pt. Everything else fails at once and stays the page's (scrolling to the lyrics card) and
+/// A pan on the cover that only takes clearly sideways drags (|dx| > 1.5 |dy|), read once the finger moved about
+/// 12 pt. Everything else fails at once and stays the page's (scrolling to the lyrics card) and
 /// the full-screen cover's (dragging down closes).
 private struct CoverSwipe: UIGestureRecognizerRepresentable {
     let changed: (CoverDrag) -> Void
@@ -635,13 +642,9 @@ private struct CoverSwipe: UIGestureRecognizerRepresentable {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
             var t = pan.translation(in: nil)
             if abs(t.x) + abs(t.y) < 1 { t = pan.velocity(in: nil) }
-            if abs(t.x) > abs(t.y) * 1.5 {
-                axis = .horizontal
-            } else if t.y < 0, abs(t.y) > abs(t.x) * 1.5 {
-                axis = .up
-            } else {
-                axis = nil
-            }
+            // Only sideways: an upward swipe scrolls the page to the lyrics card, as it does everywhere else on the
+            // screen (it used to close Now Playing on the cover, which surprised listeners reaching for the lyrics).
+            axis = abs(t.x) > abs(t.y) * 1.5 ? .horizontal : nil
             return axis != nil
         }
 

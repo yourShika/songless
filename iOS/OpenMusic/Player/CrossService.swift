@@ -49,7 +49,7 @@ extension AppModel {
             guard let self else { return }
             // Offline every song that isn't downloaded fails: one message says why, instead of one per song.
             if self.downloads.isOffline {
-                self.show(Toast(text: String(localized: "You're offline. Only downloaded songs play.", bundle: .app), symbol: "wifi.slash"), seconds: 3)
+                self.show(Toast(text: String(localized: "You're offline. Downloaded songs still play.", bundle: .app), symbol: "wifi.slash"), seconds: 3)
                 return
             }
             if YouTubeBotCheck.note(message) {

@@ -357,7 +357,7 @@ extension SoundCloudClient {
         var query: [String: String] = [:]
         if let trackAuthorization { query["track_authorization"] = trackAuthorization }
         let answer = try await get(SCStreamURL.self, transcoding.url, query: query)
-        guard let url = URL(string: answer.url) else { throw ProviderError.decoding(String(localized: "SoundCloud sent no stream URL.", bundle: .app)) }
+        guard let url = URL(string: answer.url) else { throw ProviderError.decoding(String(localized: "SoundCloud didn't send this song's audio.", bundle: .app)) }
         return url
     }
 }

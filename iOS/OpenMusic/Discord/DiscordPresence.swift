@@ -376,9 +376,11 @@ private final class DiscordEngine {
         Discord_ActivityAssets_Init(&assets)
         if let cover = song.cover, cover.hasPrefix("https://") {
             C.with(cover) { text in var text = text; Discord_ActivityAssets_SetLargeImage(&assets, &text) }
-            // Discord wants at least two characters here.
-            let caption = C.clip(song.album ?? song.title, 128)
-            if caption.count >= 2 { C.with(caption) { text in var text = text; Discord_ActivityAssets_SetLargeText(&assets, &text) } }
+            // Shown as a third line: only an album that isn't just the song's own title (YouTube singles are), and
+            // Discord wants at least two characters.
+            if let album = song.album, album.count >= 2, album.caseInsensitiveCompare(song.title) != .orderedSame {
+                C.with(C.clip(album, 128)) { text in var text = text; Discord_ActivityAssets_SetLargeText(&assets, &text) }
+            }
         }
         Discord_Activity_SetAssets(&activity, &assets)
         Discord_ActivityAssets_Drop(&assets)

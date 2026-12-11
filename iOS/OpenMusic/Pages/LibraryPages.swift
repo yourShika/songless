@@ -139,7 +139,11 @@ private struct RecentlyPlayedShelf: View {
         let recent = recentItems
         if !recent.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: String(localized: "Recently Played", bundle: .app))
+                // The albums and playlists heard lately; every single song is in the History tab.
+                SectionHeader(title: String(localized: "Recently Played", bundle: .app)) {
+                    Button("History") { model.tab = .history }
+                        .font(.body.weight(.semibold))
+                }
                 Carousel { ForEach(recent) { MediaCard(item: $0, width: 150) } }
             }
             .padding(.top, 24)
@@ -225,6 +229,7 @@ struct LibraryListPage: View {
             }
         }
         .background { ColorWash(color: kind.tint) }
+        .environment(\.isInLibrary, true)
         .navigationTitle(kind.title)
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await reload() }

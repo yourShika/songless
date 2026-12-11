@@ -30,10 +30,8 @@
 "When the queue ends, keep playing similar music." = "Wenn die Warteliste zu Ende ist, läuft ähnliche Musik weiter.";
 "Sound Check" = "Lautstärke anpassen";
 "Plays songs at a similar volume." = "Spielt Titel mit ähnlicher Lautstärke ab.";
-"Spotify Fallback" = "Spotify-Ersatz";
 "When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead." = "Wenn Spotify einen Titel nicht abspielen kann oder SoundCloud ihn nicht ganz abspielen kann (Go+-Vorschau, geschützt oder hier gesperrt), wird derselbe Titel stattdessen von YouTube Music abgespielt.";
 "%lld Minutes" = "%lld Minuten";
-"End of Current Song" = "Ende des aktuellen Titels";
 "Turn Off" = "Ausschalten";
 "Sleep Timer" = "Schlaftimer";
 "Stops the music after a while, or at the end of the song." = "Stoppt die Musik nach einer gewissen Zeit oder am Ende des Titels.";
@@ -44,9 +42,7 @@
 "%lld seconds" = "%lld Sekunden";
 "How long the end of one song overlaps the start of the next." = "Wie lange das Ende eines Titels in den Anfang des nächsten übergeht.";
 "Style" = "Stil";
-"Gapless Albums" = "Lückenlose Alben";
 "Fade on Play & Pause" = "Weich starten & pausieren";
-"Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play & Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app." = "„Lückenlose Alben“ spielt die Titel eines Albums ohne Pause nacheinander, so wie die Platte gemacht wurde. „Weich starten & pausieren“ macht Start und Stopp sanfter. Überblenden funktioniert bei Titeln von YouTube Music; Spotify nutzt die eigene Einstellung in der Spotify-App.";
 "Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time." = "Zeigt ein paar Sekunden aus dem Musikvideo des Titels als Schleife hinter „Jetzt läuft“. Jeder Clip bleibt auf dem iPhone gespeichert und erscheint beim nächsten Mal sofort.";
 "Keep Screen On" = "Bildschirm anlassen";
 "1 Hour" = "1 Stunde";
@@ -234,7 +230,7 @@
 "Search In" = "Suchen in";
 "Recently Searched" = "Zuletzt gesucht";
 "Browse Categories" = "Kategorien durchsuchen";
-"Search YouTube Music" = "YouTube Music durchsuchen";
+"Search Your Music Services" = "Deine Musikdienste durchsuchen";
 "Find songs, albums, artists and playlists. Lyrics work too." = "Finde Titel, Alben, Künstler und Playlists. Auch nach Songtexten.";
 "See All" = "Alle anzeigen";
 "Song" = "Titel";
@@ -247,7 +243,7 @@
 
 /* MixViews.swift */
 "New Playlist" = "Neue Playlist";
-"My Playlists" = "Meine Playlists";
+"Songless Playlists" = "Songless-Playlists";
 "Rename…" = "Umbenennen …";
 "Delete Playlist" = "Playlist löschen";
 "Add to Playlist" = "Zu Playlist hinzufügen";
@@ -260,7 +256,7 @@
 "Edit" = "Bearbeiten";
 "Playlist Deleted" = "Playlist gelöscht";
 "No Songs Yet" = "Noch keine Titel";
-"Add songs from YouTube Music or Spotify with “Add to Playlist” in any song's menu." = "Füge Titel von YouTube Music oder Spotify über „Zu Playlist hinzufügen“ im Menü eines Titels hinzu.";
+"Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu." = "Füge Songs von YouTube Music, Spotify oder SoundCloud über „Zu Playlist hinzufügen“ im Menü eines Songs hinzu.";
 "Remove" = "Entfernen";
 
 /* Launch.swift */
@@ -271,15 +267,14 @@
 
 /* FirstRunView.swift */
 "Get Started" = "Los geht’s";
-"YouTube Music and Spotify in one fast player, on all your devices." = "YouTube Music und Spotify in einem schnellen Player, auf all deinen Geräten.";
-"Your music" = "Deine Musik";
-"Play from YouTube Music, Spotify or both. You can change this later in Settings." = "Spiele Musik von YouTube Music, Spotify oder beiden. Du kannst das später in den Einstellungen ändern.";
+"YouTube Music, Spotify and SoundCloud in one fast player, with your own playlists across all of them." = "YouTube Music, Spotify und SoundCloud in einem schnellen Player, mit eigenen Playlists über alle hinweg.";
+"Your Music" = "Deine Musik";
+"Play from YouTube Music, Spotify or both. SoundCloud works without an account. You can change this later in Settings." = "Spiele Musik von YouTube Music, Spotify oder beiden. SoundCloud geht ohne Account. Du kannst das später in den Einstellungen ändern.";
 "Choose how to use YouTube Music, or connect Spotify, to continue." = "Wähle, wie du YouTube Music nutzen möchtest, oder verbinde Spotify, um fortzufahren.";
 "Continue" = "Weiter";
 "Signed in as %@" = "Angemeldet als %@";
 "Using without an account" = "Nutzung ohne Account";
 "Browse and play for free, or sign in for your library and mixes." = "Kostenlos stöbern und abspielen – oder melde dich an für deine Mediathek und Mixe.";
-"Sign in with Google" = "Mit Google anmelden";
 "Use without an account" = "Ohne Account nutzen";
 "Connected as %@" = "Verbunden als %@";
 "Connecting…" = "Verbinden …";
@@ -472,7 +467,7 @@
 "%@ isn't supported." = "%@ wird nicht unterstützt.";
 "Not found." = "Nicht gefunden.";
 "Too many requests. Try again in a moment." = "Zu viele Anfragen. Versuche es gleich noch einmal.";
-"Can't play this track: %@" = "Dieser Titel kann nicht abgespielt werden: %@";
+"Can't play this song: %@" = "Dieser Song kann nicht spielen: %@";
 "Network error: %@" = "Netzwerkfehler: %@";
 "Unexpected response: %@" = "Unerwartete Antwort: %@";
 "Server error %lld: %@" = "Serverfehler %lld: %@";
@@ -538,7 +533,7 @@
 "Sign-in was cancelled." = "Die Anmeldung wurde abgebrochen.";
 "Sign-in response didn't match the request. Try again." = "Die Antwort auf die Anmeldung passte nicht zur Anfrage. Versuche es noch einmal.";
 "Spotify didn't finish the sign-in (%@). Try again." = "Spotify hat die Anmeldung nicht abgeschlossen (%@). Versuche es noch einmal.";
-"Spotify didn't issue a token: %@" = "Spotify hat kein Token ausgestellt: %@";
+"Spotify sign-in didn't work: %@" = "Die Spotify-Anmeldung hat nicht geklappt: %@";
 "Another app is using port %lld, so %@ can't hear back from your browser. Quit that app and try again, or switch the redirect to %@:// in Settings." = "Eine andere App verwendet Port %1$lld, daher erhält %2$@ keine Antwort von deinem Browser. Beende diese App und versuche es noch einmal oder stelle die Weiterleitung in den Einstellungen auf %3$@:// um.";
 
 /* SpotifyKit: SpotifyAPI.swift, SpotifyAppBridge.swift, SpotifyPlaybackEngine.swift, SpotifyPlaybackRoutes.swift, SpotifyService.swift */
@@ -548,7 +543,7 @@
 "Spotify plays on iPhone through Spotify Connect." = "Spotify spielt auf dem iPhone über Spotify Connect.";
 "The Spotify app can't be controlled on iPhone." = "Die Spotify-App lässt sich auf dem iPhone nicht steuern.";
 "Sign in with Spotify Premium to play on a Spotify Connect device." = "Melde dich mit Spotify Premium an, um auf einem Spotify-Connect-Gerät abzuspielen.";
-"Spotify didn't start the track." = "Spotify hat den Titel nicht gestartet.";
+"Spotify didn't start the song." = "Spotify hat den Song nicht gestartet.";
 "Spotify isn't playing on this iPhone. Open the Spotify app once, then try again." = "Spotify spielt nicht auf diesem iPhone. Öffne einmal die Spotify-App und versuche es dann noch einmal.";
 "No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account." = "Kein Spotify-Connect-Gerät verfügbar. Öffne Spotify auf einem Telefon, Lautsprecher oder Computer, der mit deinem Account angemeldet ist.";
 "Browse for this Spotify app" = "Das Entdecken mit dieser Spotify-App";
@@ -565,14 +560,14 @@
 "Couldn't check the Spotify sign-in from your other device with Spotify. %@ tries again shortly." = "Die Spotify-Anmeldung von deinem anderen Gerät konnte nicht bei Spotify geprüft werden. %@ versucht es gleich noch einmal.";
 
 /* SoundCloudKit: SoundCloudSignIn.swift, SoundCloudProvider.swift, SoundCloudClient.swift, SoundCloudStreamResolver.swift */
-"SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the artists you follow, and to like tracks. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Spotify Fallback is on (Settings › Playback); otherwise they're skipped." = "SoundCloud funktioniert ohne Account: Suche, Playlists, Künstler und Wiedergabe. Melde dich an, um deine Likes, Playlists und die Künstler, denen du folgst, zu sehen und Titel zu liken. Titel, von denen SoundCloud ohne Go+ nur eine Vorschau hat, kommen stattdessen von YouTube Music, wenn „Spotify-Ersatz“ aktiviert ist („Einstellungen“ › „Wiedergabe“). Sonst werden sie übersprungen.";
+"SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped." = "SoundCloud funktioniert ohne Account: Suche, Playlists, Künstler und Wiedergabe. Melde dich an, um deine Likes, Playlists und die Künstler, denen du folgst, zu sehen und Songs zu liken. Songs, von denen SoundCloud ohne Go+ nur eine Vorschau hat, kommen stattdessen von YouTube Music, wenn „Stattdessen von YouTube Music“ an ist („Einstellungen“ › „Wiedergabe“). Sonst werden sie übersprungen.";
 "SoundCloud didn't accept this sign-in. Sign in again." = "SoundCloud hat diese Anmeldung nicht akzeptiert. Melde dich erneut an.";
 "SoundCloud didn't answer." = "SoundCloud hat nicht geantwortet.";
 "Saving SoundCloud's own mixes" = "Das Sichern von SoundClouds eigenen Mixes";
 "Making SoundCloud playlists" = "Das Erstellen von SoundCloud-Playlists";
 "Editing SoundCloud playlists" = "Das Bearbeiten von SoundCloud-Playlists";
 "SoundCloud sent something unexpected." = "SoundCloud hat etwas Unerwartetes gesendet.";
-"SoundCloud sent no stream URL." = "SoundCloud hat keine Stream-URL gesendet.";
+"SoundCloud didn't send this song's audio." = "SoundCloud hat den Ton dieses Songs nicht geschickt.";
 "SoundCloud has no stream this iPhone can play." = "SoundCloud hat keinen Stream, den dieses iPhone abspielen kann.";
 "SoundCloud only has a 30-second preview of this song (Go+)." = "SoundCloud hat von diesem Titel nur eine 30-Sekunden-Vorschau (Go+).";
 
@@ -712,7 +707,6 @@
 "Downloading %lld songs" = "%lld Songs werden geladen";
 "The saved file doesn't play." = "Die gespeicherte Datei lässt sich nicht abspielen.";
 "Couldn't download %@: %@" = "„%@“ konnte nicht geladen werden: %@";
-"You're offline. Only downloaded songs play." = "Du bist offline. Nur geladene Songs spielen.";
 "No Downloads" = "Keine Downloads";
 "Choose Download in a song's menu to save it on this iPhone. Downloaded songs play without a connection." = "Wähle „Laden“ im Menü eines Songs, um ihn auf diesem iPhone zu speichern. Geladene Songs spielen auch ohne Verbindung.";
 "Downloaded from YouTube Music" = "Von YouTube Music geladen";
@@ -801,11 +795,11 @@
 "Karaoke" = "Karaoke";
 "Reduce Vocals" = "Gesang leiser";
 "Experimental" = "Experimentell";
-"Getting the song as a file the filter can reach…" = "Song wird als Datei geholt, die der Filter bearbeiten kann …";
+"Preparing the song…" = "Song wird vorbereitet …";
 "Lowers what's sung in the middle of the mix. Works best on studio recordings." = "Macht leiser, was in der Mitte des Mixes gesungen wird. Klappt am besten bei Studioaufnahmen.";
 "Spotify plays in the Spotify app, where Songless can't change the sound." = "Spotify spielt in der Spotify-App, dort kann Songless den Klang nicht ändern.";
 "SoundCloud only streams in a format the filter can't reach. Download the song to use it." = "SoundCloud streamt nur in einem Format, an das der Filter nicht herankommt. Lade den Song herunter, um ihn zu nutzen.";
-"This song's stream can't be filtered." = "Der Stream dieses Songs lässt sich nicht filtern.";
+"Reduce Vocals doesn't work with this song." = "„Gesang leiser“ funktioniert bei diesem Song nicht.";
 
 /* Songless Hub: Hub/*.swift, Settings › Devices & Hub */
 "Other devices see this iPhone while Songless is open or playing." = "Andere Geräte sehen dieses iPhone, solange Songless geöffnet ist oder spielt.";
@@ -911,19 +905,18 @@
 /* ScreenKeeper, OfflineBanner */
 "Always" = "Immer";
 "While music plays with Songless open, the screen stays on and never dims." = "Während Musik läuft und Songless offen ist, bleibt der Bildschirm an und wird nicht abgedunkelt.";
-"Only downloaded songs play." = "Nur geladene Songs spielen.";
+"Downloaded songs still play." = "Geladene Songs spielen weiter.";
 "Shows your downloads" = "Zeigt deine Downloads";
-"You're offline. Downloads still play." = "Du bist offline. Downloads spielen weiter.";
+"You're offline. Downloaded songs still play." = "Du bist offline. Geladene Songs spielen weiter.";
 "Back online" = "Wieder online";
 "YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data." = "YouTube sperrt dieses Netz gerade (zu viele Anfragen). Versuch es später noch mal oder wechsle zwischen WLAN und mobilen Daten.";
 "Age-restricted on YouTube; Songless can't play those." = "Auf YouTube altersbeschränkt; solche Songs kann Songless nicht abspielen.";
-"Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't lift YouTube's bot check or age restrictions." = "Dein Konto wird für deine Mediathek, Likes und Playlists genutzt. Songs spielen ohne es, eine Anmeldung hebt YouTubes Bot-Prüfung oder Altersbeschränkungen also nicht auf.";
+"Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't get around age limits or YouTube asking to confirm you're not a bot." = "Dein Account wird für Mediathek, Likes und Playlists genutzt. Songs spielen auch ohne ihn, deshalb umgeht die Anmeldung weder Altersgrenzen noch YouTubes Bitte, zu bestätigen, dass du kein Bot bist.";
 "Not available on YouTube." = "Auf YouTube nicht verfügbar.";
 "From SoundCloud. Age-restricted on YouTube." = "Von SoundCloud. Auf YouTube altersbeschränkt.";
 "From SoundCloud. YouTube is blocking this network right now." = "Von SoundCloud. YouTube sperrt dieses Netz gerade.";
 "From SoundCloud. Not available on YouTube." = "Von SoundCloud. Auf YouTube nicht verfügbar.";
 "Downloaded from SoundCloud" = "Von SoundCloud geladen";
-"SoundCloud Fallback" = "SoundCloud als Ersatz";
 "When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one." = "Wenn YouTube einen Song nicht abspielen kann (altersbeschränkt, gesperrt oder entfernt), spielt Songless die SoundCloud-Version, falls es eine gibt.";
 "Choose Canvas…" = "Canvas auswählen …";
 "Choose Canvas" = "Canvas auswählen";
@@ -970,3 +963,36 @@
 
 /* Song rows */
 "More for %@" = "Mehr zu „%@“";
+
+/* Settings › Playback: when a song can't play */
+"When a Song Can't Play" = "Wenn ein Song nicht spielt";
+"Play from YouTube Music Instead" = "Stattdessen von YouTube Music";
+"Play from SoundCloud Instead" = "Stattdessen von SoundCloud";
+
+/* Now Playing: Canvas menu */
+"Turn Off Canvas for All Songs" = "Canvas für alle Songs ausschalten";
+"Turn On Canvas" = "Canvas einschalten";
+
+/* Library: remove */
+"Unfollow" = "Nicht mehr folgen";
+"Remove from Library" = "Aus Mediathek entfernen";
+
+/* Search, Convert, Artist */
+"Copy to Another Service…" = "Zu anderem Dienst kopieren …";
+"All Songs" = "Alle Songs";
+"Show More" = "Mehr anzeigen";
+
+/* Canvas chooser */
+"Adds a word to the search: AMV and Edit find fan-made clips, MV the official music video, Live a concert." = "Fügt der Suche ein Wort hinzu: AMV und Edit finden Fan-Clips, MV das offizielle Musikvideo, Live einen Auftritt.";
+
+/* Settings: Transitions, Discord, About */
+"Transitions" = "Übergänge";
+"Don't Crossfade Within Albums" = "Innerhalb von Alben nicht überblenden";
+"Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app." = "Songs eines Albums gehen direkt ineinander über, so wie die Platte gemacht wurde. Überblenden funktioniert bei Songs von YouTube Music; Spotify nutzt die eigene Einstellung in der Spotify-App.";
+"Softens starting and stopping." = "Macht Starten und Anhalten weicher.";
+"Shows the song you play on your Discord profile." = "Zeigt den Song, den du hörst, in deinem Discord-Profil.";
+"Made by yourShika" = "Gemacht von yourShika";
+
+/* Mini player, Home */
+"Pick a song to start" = "Wähle einen Song zum Starten";
+"New" = "Neu";

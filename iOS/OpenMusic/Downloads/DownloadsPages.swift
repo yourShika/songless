@@ -59,7 +59,7 @@ struct DownloadsPage: View {
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 8, leading: Metrics.gutter, bottom: 14, trailing: Metrics.gutter))
             if downloads.isOffline {
-                Label("You're offline. Only downloaded songs play.", systemImage: "wifi.slash")
+                Label("You're offline. Downloaded songs still play.", systemImage: "wifi.slash")
                     .font(.subheadline)
                     .foregroundStyle(.secondaryText)
                     .listRowBackground(Color.clear)

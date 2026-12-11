@@ -45,6 +45,8 @@ struct CanvasChooser: View {
                     }
                     .scrollIndicators(.hidden)
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                } footer: {
+                    Text("Adds a word to the search: AMV and Edit find fan-made clips, MV the official music video, Live a concert.")
                 }
                 switch state {
                 case .loading:

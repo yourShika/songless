@@ -38,7 +38,7 @@ struct OpenMusicMobileApp: App {
                         try? await Task.sleep(for: .milliseconds(1500))
                         guard model.downloads.isOffline == offline else { return }
                         model.show(offline
-                                   ? AppModel.Toast(text: String(localized: "You're offline. Downloads still play.", bundle: .app), symbol: "wifi.slash")
+                                   ? AppModel.Toast(text: String(localized: "You're offline. Downloaded songs still play.", bundle: .app), symbol: "wifi.slash")
                                    : AppModel.Toast(text: String(localized: "Back online", bundle: .app), symbol: "wifi"),
                                    seconds: 2.5)
                     }

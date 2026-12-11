@@ -30,10 +30,8 @@
 "When the queue ends, keep playing similar music." = "When the queue ends, keep playing similar music.";
 "Sound Check" = "Sound Check";
 "Plays songs at a similar volume." = "Plays songs at a similar volume.";
-"Spotify Fallback" = "Spotify Fallback";
 "When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead." = "When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead.";
 "%lld Minutes" = "%lld Minutes";
-"End of Current Song" = "End of Current Song";
 "Turn Off" = "Turn Off";
 "Sleep Timer" = "Sleep Timer";
 "Stops the music after a while, or at the end of the song." = "Stops the music after a while, or at the end of the song.";
@@ -44,9 +42,7 @@
 "%lld seconds" = "%lld seconds";
 "How long the end of one song overlaps the start of the next." = "How long the end of one song overlaps the start of the next.";
 "Style" = "Style";
-"Gapless Albums" = "Gapless Albums";
 "Fade on Play & Pause" = "Fade on Play & Pause";
-"Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play & Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app." = "Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play & Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.";
 "Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time." = "Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time.";
 "Keep Screen On" = "Keep Screen On";
 "1 Hour" = "1 Hour";
@@ -234,7 +230,7 @@
 "Search In" = "Search In";
 "Recently Searched" = "Recently Searched";
 "Browse Categories" = "Browse Categories";
-"Search YouTube Music" = "Search YouTube Music";
+"Search Your Music Services" = "Search Your Music Services";
 "Find songs, albums, artists and playlists. Lyrics work too." = "Find songs, albums, artists and playlists. Lyrics work too.";
 "See All" = "See All";
 "Song" = "Song";
@@ -247,7 +243,7 @@
 
 /* MixViews.swift */
 "New Playlist" = "New Playlist";
-"My Playlists" = "My Playlists";
+"Songless Playlists" = "Songless Playlists";
 "Rename…" = "Rename…";
 "Delete Playlist" = "Delete Playlist";
 "Add to Playlist" = "Add to Playlist";
@@ -260,7 +256,7 @@
 "Edit" = "Edit";
 "Playlist Deleted" = "Playlist Deleted";
 "No Songs Yet" = "No Songs Yet";
-"Add songs from YouTube Music or Spotify with “Add to Playlist” in any song's menu." = "Add songs from YouTube Music or Spotify with “Add to Playlist” in any song's menu.";
+"Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu." = "Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu.";
 "Remove" = "Remove";
 
 /* Launch.swift */
@@ -271,15 +267,14 @@
 
 /* FirstRunView.swift */
 "Get Started" = "Get Started";
-"YouTube Music and Spotify in one fast player, on all your devices." = "YouTube Music and Spotify in one fast player, on all your devices.";
-"Your music" = "Your music";
-"Play from YouTube Music, Spotify or both. You can change this later in Settings." = "Play from YouTube Music, Spotify or both. You can change this later in Settings.";
+"YouTube Music, Spotify and SoundCloud in one fast player, with your own playlists across all of them." = "YouTube Music, Spotify and SoundCloud in one fast player, with your own playlists across all of them.";
+"Your Music" = "Your Music";
+"Play from YouTube Music, Spotify or both. SoundCloud works without an account. You can change this later in Settings." = "Play from YouTube Music, Spotify or both. SoundCloud works without an account. You can change this later in Settings.";
 "Choose how to use YouTube Music, or connect Spotify, to continue." = "Choose how to use YouTube Music, or connect Spotify, to continue.";
 "Continue" = "Continue";
 "Signed in as %@" = "Signed in as %@";
 "Using without an account" = "Using without an account";
 "Browse and play for free, or sign in for your library and mixes." = "Browse and play for free, or sign in for your library and mixes.";
-"Sign in with Google" = "Sign in with Google";
 "Use without an account" = "Use without an account";
 "Connected as %@" = "Connected as %@";
 "Connecting…" = "Connecting…";
@@ -472,7 +467,7 @@
 "%@ isn't supported." = "%@ isn't supported.";
 "Not found." = "Not found.";
 "Too many requests. Try again in a moment." = "Too many requests. Try again in a moment.";
-"Can't play this track: %@" = "Can't play this track: %@";
+"Can't play this song: %@" = "Can't play this song: %@";
 "Network error: %@" = "Network error: %@";
 "Unexpected response: %@" = "Unexpected response: %@";
 "Server error %lld: %@" = "Server error %lld: %@";
@@ -538,7 +533,7 @@
 "Sign-in was cancelled." = "Sign-in was cancelled.";
 "Sign-in response didn't match the request. Try again." = "Sign-in response didn't match the request. Try again.";
 "Spotify didn't finish the sign-in (%@). Try again." = "Spotify didn't finish the sign-in (%@). Try again.";
-"Spotify didn't issue a token: %@" = "Spotify didn't issue a token: %@";
+"Spotify sign-in didn't work: %@" = "Spotify sign-in didn't work: %@";
 "Another app is using port %lld, so %@ can't hear back from your browser. Quit that app and try again, or switch the redirect to %@:// in Settings." = "Another app is using port %lld, so %@ can't hear back from your browser. Quit that app and try again, or switch the redirect to %@:// in Settings.";
 
 /* SpotifyKit: SpotifyAPI.swift, SpotifyAppBridge.swift, SpotifyPlaybackEngine.swift, SpotifyPlaybackRoutes.swift, SpotifyService.swift */
@@ -548,7 +543,7 @@
 "Spotify plays on iPhone through Spotify Connect." = "Spotify plays on iPhone through Spotify Connect.";
 "The Spotify app can't be controlled on iPhone." = "The Spotify app can't be controlled on iPhone.";
 "Sign in with Spotify Premium to play on a Spotify Connect device." = "Sign in with Spotify Premium to play on a Spotify Connect device.";
-"Spotify didn't start the track." = "Spotify didn't start the track.";
+"Spotify didn't start the song." = "Spotify didn't start the song.";
 "Spotify isn't playing on this iPhone. Open the Spotify app once, then try again." = "Spotify isn't playing on this iPhone. Open the Spotify app once, then try again.";
 "No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account." = "No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account.";
 "Browse for this Spotify app" = "Browse for this Spotify app";
@@ -565,14 +560,14 @@
 "Couldn't check the Spotify sign-in from your other device with Spotify. %@ tries again shortly." = "Couldn't check the Spotify sign-in from your other device with Spotify. %@ tries again shortly.";
 
 /* SoundCloudKit: SoundCloudSignIn.swift, SoundCloudProvider.swift, SoundCloudClient.swift, SoundCloudStreamResolver.swift */
-"SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the artists you follow, and to like tracks. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Spotify Fallback is on (Settings › Playback); otherwise they're skipped." = "SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the artists you follow, and to like tracks. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Spotify Fallback is on (Settings › Playback); otherwise they're skipped.";
+"SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped." = "SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped.";
 "SoundCloud didn't accept this sign-in. Sign in again." = "SoundCloud didn't accept this sign-in. Sign in again.";
 "SoundCloud didn't answer." = "SoundCloud didn't answer.";
 "Saving SoundCloud's own mixes" = "Saving SoundCloud's own mixes";
 "Making SoundCloud playlists" = "Making SoundCloud playlists";
 "Editing SoundCloud playlists" = "Editing SoundCloud playlists";
 "SoundCloud sent something unexpected." = "SoundCloud sent something unexpected.";
-"SoundCloud sent no stream URL." = "SoundCloud sent no stream URL.";
+"SoundCloud didn't send this song's audio." = "SoundCloud didn't send this song's audio.";
 "SoundCloud has no stream this iPhone can play." = "SoundCloud has no stream this iPhone can play.";
 "SoundCloud only has a 30-second preview of this song (Go+)." = "SoundCloud only has a 30-second preview of this song (Go+).";
 
@@ -712,7 +707,6 @@
 "Downloading %lld songs" = "Downloading %lld songs";
 "The saved file doesn't play." = "The saved file doesn't play.";
 "Couldn't download %@: %@" = "Couldn't download %@: %@";
-"You're offline. Only downloaded songs play." = "You're offline. Only downloaded songs play.";
 "No Downloads" = "No Downloads";
 "Choose Download in a song's menu to save it on this iPhone. Downloaded songs play without a connection." = "Choose Download in a song's menu to save it on this iPhone. Downloaded songs play without a connection.";
 "Downloaded from YouTube Music" = "Downloaded from YouTube Music";
@@ -801,11 +795,11 @@
 "Karaoke" = "Karaoke";
 "Reduce Vocals" = "Reduce Vocals";
 "Experimental" = "Experimental";
-"Getting the song as a file the filter can reach…" = "Getting the song as a file the filter can reach…";
+"Preparing the song…" = "Preparing the song…";
 "Lowers what's sung in the middle of the mix. Works best on studio recordings." = "Lowers what's sung in the middle of the mix. Works best on studio recordings.";
 "Spotify plays in the Spotify app, where Songless can't change the sound." = "Spotify plays in the Spotify app, where Songless can't change the sound.";
 "SoundCloud only streams in a format the filter can't reach. Download the song to use it." = "SoundCloud only streams in a format the filter can't reach. Download the song to use it.";
-"This song's stream can't be filtered." = "This song's stream can't be filtered.";
+"Reduce Vocals doesn't work with this song." = "Reduce Vocals doesn't work with this song.";
 
 /* Songless Hub: Hub/*.swift, Settings › Devices & Hub */
 "Other devices see this iPhone while Songless is open or playing." = "Other devices see this iPhone while Songless is open or playing.";
@@ -911,19 +905,18 @@
 /* ScreenKeeper, OfflineBanner */
 "Always" = "Always";
 "While music plays with Songless open, the screen stays on and never dims." = "While music plays with Songless open, the screen stays on and never dims.";
-"Only downloaded songs play." = "Only downloaded songs play.";
+"Downloaded songs still play." = "Downloaded songs still play.";
 "Shows your downloads" = "Shows your downloads";
-"You're offline. Downloads still play." = "You're offline. Downloads still play.";
+"You're offline. Downloaded songs still play." = "You're offline. Downloaded songs still play.";
 "Back online" = "Back online";
 "YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data." = "YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data.";
 "Age-restricted on YouTube; Songless can't play those." = "Age-restricted on YouTube; Songless can't play those.";
-"Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't lift YouTube's bot check or age restrictions." = "Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't lift YouTube's bot check or age restrictions.";
+"Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't get around age limits or YouTube asking to confirm you're not a bot." = "Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't get around age limits or YouTube asking to confirm you're not a bot.";
 "Not available on YouTube." = "Not available on YouTube.";
 "From SoundCloud. Age-restricted on YouTube." = "From SoundCloud. Age-restricted on YouTube.";
 "From SoundCloud. YouTube is blocking this network right now." = "From SoundCloud. YouTube is blocking this network right now.";
 "From SoundCloud. Not available on YouTube." = "From SoundCloud. Not available on YouTube.";
 "Downloaded from SoundCloud" = "Downloaded from SoundCloud";
-"SoundCloud Fallback" = "SoundCloud Fallback";
 "When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one." = "When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one.";
 "Choose Canvas…" = "Choose Canvas…";
 "Choose Canvas" = "Choose Canvas";
@@ -970,3 +963,36 @@
 
 /* Song rows */
 "More for %@" = "More for %@";
+
+/* Settings › Playback: when a song can't play */
+"When a Song Can't Play" = "When a Song Can't Play";
+"Play from YouTube Music Instead" = "Play from YouTube Music Instead";
+"Play from SoundCloud Instead" = "Play from SoundCloud Instead";
+
+/* Now Playing: Canvas menu */
+"Turn Off Canvas for All Songs" = "Turn Off Canvas for All Songs";
+"Turn On Canvas" = "Turn On Canvas";
+
+/* Library: remove */
+"Unfollow" = "Unfollow";
+"Remove from Library" = "Remove from Library";
+
+/* Search, Convert, Artist */
+"Copy to Another Service…" = "Copy to Another Service…";
+"All Songs" = "All Songs";
+"Show More" = "Show More";
+
+/* Canvas chooser */
+"Adds a word to the search: AMV and Edit find fan-made clips, MV the official music video, Live a concert." = "Adds a word to the search: AMV and Edit find fan-made clips, MV the official music video, Live a concert.";
+
+/* Settings: Transitions, Discord, About */
+"Transitions" = "Transitions";
+"Don't Crossfade Within Albums" = "Don't Crossfade Within Albums";
+"Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app." = "Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.";
+"Softens starting and stopping." = "Softens starting and stopping.";
+"Shows the song you play on your Discord profile." = "Shows the song you play on your Discord profile.";
+"Made by yourShika" = "Made by yourShika";
+
+/* Mini player, Home */
+"Pick a song to start" = "Pick a song to start";
+"New" = "New";
