@@ -110,6 +110,14 @@ struct RootView: View {
         }
         // Another device asks for this iPhone's sign-in key.
         .modifier(KeyRequestAlert())
+        // Saved files that couldn't be read at launch: which, under what name the damaged one was kept, what was used
+        // instead (AppModel.fileProblems). Once.
+        .alert("Couldn't Read Saved Data", isPresented: Binding(get: { !model.fileProblems.isEmpty },
+                                                                 set: { if !$0 { model.fileProblems = [] } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.fileProblems.map(\.text).joined(separator: "\n\n"))
+        }
         .mixSheets()
         .overlay(alignment: .top) { ToastView() }
         .onGeometryChange(for: Bool.self) { geo in

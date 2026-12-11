@@ -22,10 +22,17 @@ public actor QueueStore {
         return base.appending(path: ProductInfo.folderName, directoryHint: .isDirectory).appending(path: "queue.json")
     }
 
+    /// What went wrong reading the file at the last `load()` (damaged and set aside, taken from queue.json.bak), for the
+    /// notice. Nil when it read fine or there was none.
+    public private(set) var loadProblem: SafeJSONFile.Problem?
+
+    /// The saved snapshot, or nil when there is none or it's from a newer version. A damaged file (it holds the queue
+    /// and History) is set aside and the last good version read instead, never written over unseen (SafeJSONFile).
     public func load() -> PlayerSnapshot? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        guard let snapshot = try? JSONDecoder().decode(PlayerSnapshot.self, from: data),
-              snapshot.version <= PlayerSnapshot.currentVersion else { return nil }
+        let read = SafeJSONFile.read(url) { data in try (value: JSONDecoder().decode(PlayerSnapshot.self, from: data), skipped: 0) }
+        loadProblem = read.problem
+        if read.problem?.savesBlocked == true { order.block() }
+        guard let snapshot = read.value, snapshot.version <= PlayerSnapshot.currentVersion else { return nil }
         return snapshot
     }
 
@@ -54,9 +61,9 @@ public actor QueueStore {
         try writeData(JSONEncoder().encode(snapshot), to: url)
     }
 
+    /// Atomic, keeping the version it replaces as queue.json.bak.
     fileprivate nonisolated static func writeData(_ data: Data, to url: URL) throws {
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: url, options: [.atomic])
+        try SafeJSONFile.write(data, to: url)
     }
 }
 
@@ -65,11 +72,20 @@ public actor QueueStore {
 private final class WriteOrder: @unchecked Sendable {
     private let lock = NSLock()
     private var newest = Int.min
+    /// The file couldn't be opened at launch: it is left as it is until the next one.
+    private var blocked = false
+
+    func block() {
+        lock.lock()
+        defer { lock.unlock() }
+        blocked = true
+    }
 
     func write(_ snapshot: PlayerSnapshot, to url: URL, generation: Int?) throws -> Bool {
         let data = try JSONEncoder().encode(snapshot)
         lock.lock()
         defer { lock.unlock() }
+        if blocked { return false }
         if let generation, generation <= newest { return false }
         try QueueStore.writeData(data, to: url)
         if let generation { newest = generation }
@@ -80,6 +96,7 @@ private final class WriteOrder: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         try? FileManager.default.removeItem(at: url)
+        try? FileManager.default.removeItem(at: SafeJSONFile.backupURL(for: url))
     }
 }
 

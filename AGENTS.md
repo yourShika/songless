@@ -54,6 +54,7 @@ The code uses the OpenMusic names: Swift modules (`OpenMusicCore`, `OpenMusicSyn
 
 - No dependencies. Apple frameworks only (Foundation, SwiftUI, AppKit, AVFoundation, MediaPlayer, WebKit, AuthenticationServices, CryptoKit, Security).
 - Network and JSON parsing stay off the main actor. Publish results on the main actor.
+- The apps' own data files (playlists, play log, queue and History, downloads index; settings.json on Windows) are read and written through `SafeJSONFile` (`Sources/OpenMusicCore/Support/`) and its C# twin `JsonFileStore`: atomic saves with a `.bak` of the last version, a file that doesn't decode is set aside as `<name>.broken-<time>.json` (never written over), and the listener is told once. Details: [windows/AGENTS.md](windows/AGENTS.md#saved-files).
 - Never log or commit tokens, cookies, or account data. Credentials live in the Keychain (`OpenMusicCore.Keychain`).
 - Every unsupported provider operation throws `ProviderError.notSupported`, and `capabilities` must say what is supported so the UI can hide it.
 - Keep the binary small and idle CPU at zero: no polling timers while paused, no hidden web views unless they are playing.

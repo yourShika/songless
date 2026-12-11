@@ -15,6 +15,13 @@ final class HubLibrarySync {
     init(model: AppModel, hubID: String) {
         self.model = model
         self.hubID = hubID
+        // mixes.json or play-log.json was damaged at launch: forget what the hub was known to have, so the catch-up
+        // fetches everything again and the hub fills in what this iPhone lost (the newest version still wins). Once.
+        if model.libraryStartOver {
+            model.libraryStartOver = false
+            UserDefaults.standard.removeObject(forKey: defaultsPrefix + "revision")
+            UserDefaults.standard.removeObject(forKey: defaultsPrefix + "mixes")
+        }
     }
 
     // MARK: State kept per hub

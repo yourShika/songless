@@ -1275,3 +1275,10 @@
 /* Flow */
 "Show Transitions on the Progress Bar" = "Show Transitions on the Progress Bar";
 "The progress bar marks where the next song comes in and how long both play together." = "The progress bar marks where the next song comes in and how long both play together.";
+
+/* Damaged saved files (SafeJSONFile, AppModel.FileProblem) */
+"Couldn't Read Saved Data" = "Couldn't Read Saved Data";
+"%@: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start." = "%@: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start.";
+"%@: some entries couldn't be read and were left out. The full file was kept as %@." = "%@: some entries couldn't be read and were left out. The full file was kept as %@.";
+"%@: the file was damaged. Songless kept it as %@ and went back to the last good copy." = "%@: the file was damaged. Songless kept it as %@ and went back to the last good copy.";
+"%@: the file was damaged. Songless kept it as %@ and started over." = "%@: the file was damaged. Songless kept it as %@ and started over.";

@@ -1275,3 +1275,10 @@
 /* Flow */
 "Show Transitions on the Progress Bar" = "Pokazuj przejścia na pasku postępu";
 "The progress bar marks where the next song comes in and how long both play together." = "Pasek postępu pokazuje, gdzie wchodzi następny utwór i jak długo oba grają razem.";
+
+/* Damaged saved files (SafeJSONFile, AppModel.FileProblem) */
+"Couldn't Read Saved Data" = "Nie można odczytać zapisanych danych";
+"%@: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start." = "%@: nie udało się odczytać pliku. Songless zostawia go bez zmian i do następnego uruchomienia nie zapisze w nim zmian.";
+"%@: some entries couldn't be read and were left out. The full file was kept as %@." = "%@: niektórych wpisów nie udało się odczytać, więc je pominięto. Pełny plik zachowano jako %@.";
+"%@: the file was damaged. Songless kept it as %@ and went back to the last good copy." = "%@: plik był uszkodzony. Songless zachował go jako %@ i wrócił do ostatniej poprawnej kopii.";
+"%@: the file was damaged. Songless kept it as %@ and started over." = "%@: plik był uszkodzony. Songless zachował go jako %@ i zaczął od nowa.";

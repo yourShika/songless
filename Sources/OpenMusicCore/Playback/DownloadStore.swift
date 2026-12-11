@@ -58,6 +58,9 @@ public final class DownloadStore: @unchecked Sendable {
     private let indexFile: URL
     private let lock = NSLock()
     private var songs: [String: DownloadedSong] = [:]
+    /// What went wrong reading the index at launch (damaged and set aside, partly read, taken from index.json.bak), for
+    /// the notice. The saved songs' files stay either way. Nil when it read fine or there was none.
+    public let loadProblem: SafeJSONFile.Problem?
 
     init(folder: URL = DownloadStore.defaultFolder) {
         self.folder = folder
@@ -68,11 +71,19 @@ public final class DownloadStore: @unchecked Sendable {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try? url.setResourceValues(values)
-        if let data = try? Data(contentsOf: indexFile), let saved = try? JSONDecoder().decode([DownloadedSong].self, from: data) {
-            for song in saved where FileManager.default.fileExists(atPath: folder.appendingPathComponent(song.file).path) {
-                songs[song.id] = song
-            }
+        // An entry that can't be read is left out and the rest kept; a damaged index is set aside and the last good
+        // version (index.json.bak) read instead. Nothing is written over unseen (SafeJSONFile).
+        let read = SafeJSONFile.read(folder.appendingPathComponent("index.json")) { data in try DownloadStore.decodeIndex(data) }
+        loadProblem = read.problem
+        for song in read.value ?? [] where FileManager.default.fileExists(atPath: folder.appendingPathComponent(song.file).path) {
+            songs[song.id] = song
         }
+    }
+
+    private static func decodeIndex(_ data: Data) throws -> (value: [DownloadedSong], skipped: Int) {
+        let entries = try JSONDecoder().decode([LenientSong].self, from: data)
+        let list = entries.compactMap(\.song)
+        return (list, entries.count - list.count)
     }
 
     public static var defaultFolder: URL {
@@ -160,7 +171,18 @@ public final class DownloadStore: @unchecked Sendable {
     }
 
     private func write(_ snapshot: [DownloadedSong]) {
-        guard let data = try? JSONEncoder().encode(snapshot) else { return }
-        try? data.write(to: indexFile, options: .atomic)
+        // An index that couldn't be opened at launch is left as it is until the next one.
+        guard loadProblem?.savesBlocked != true, let data = try? JSONEncoder().encode(snapshot) else { return }
+        // Atomic, keeping the version it replaces as index.json.bak.
+        try? SafeJSONFile.write(data, to: indexFile)
+    }
+}
+
+/// An entry of the downloads index, or nil when it can't be read (the rest still load).
+private struct LenientSong: Decodable {
+    let song: DownloadedSong?
+
+    init(from decoder: any Decoder) throws {
+        song = try? DownloadedSong(from: decoder)
     }
 }

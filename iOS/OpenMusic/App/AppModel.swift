@@ -54,6 +54,13 @@ final class AppModel {
     let playLog: PlayLog
     /// Private Session: no History, Stats or Discord status for a while.
     let privateSession = PrivateSession()
+    /// Saved files that couldn't be read at launch (the playlists, the play log, the queue and History, the downloads
+    /// index): each was set aside and its last good version used (`SafeJSONFile`). RootView's alert says so once.
+    /// Windows: ShellPage.Files.cs.
+    var fileProblems: [FileProblem] = []
+    /// mixes.json or play-log.json was damaged: the hub library fetches everything again, once (`HubLibrarySync`), so
+    /// the hub fills in what this iPhone lost.
+    @ObservationIgnored var libraryStartOver = false
     /// The last activity offered to Siri Suggestions (kept so it stays current).
     @ObservationIgnored var donatedActivity: NSUserActivity?
     /// OpenMusic Sync (the account, handoff, sign-ins, settings). Nil in sample-data runs.
@@ -167,6 +174,34 @@ final class AppModel {
     /// Called when this device's recent searches change (sync uploads them).
     @ObservationIgnored var onRecentSearchesChanged: (([String]) -> Void)?
 
+    /// A file that couldn't be read at launch, and what it holds.
+    struct FileProblem: Identifiable {
+        enum Kind { case playlists, stats, history, downloads }
+        let id = UUID()
+        let kind: Kind
+        let problem: SafeJSONFile.Problem
+
+        /// One paragraph: what the file holds, what happened, and the name the damaged file was kept under.
+        var text: String {
+            let label = switch kind {
+            case .playlists: String(localized: "Playlists", bundle: .app)
+            case .stats: String(localized: "Stats", bundle: .app)
+            case .history: String(localized: "History", bundle: .app)
+            case .downloads: String(localized: "Downloads", bundle: .app)
+            }
+            guard let copy = problem.brokenCopy else {
+                return String(localized: "\(label): the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start.", bundle: .app)
+            }
+            if problem.partlyRead {
+                return String(localized: "\(label): some entries couldn't be read and were left out. The full file was kept as \(copy).", bundle: .app)
+            }
+            if problem.fromBackup {
+                return String(localized: "\(label): the file was damaged. Songless kept it as \(copy) and went back to the last good copy.", bundle: .app)
+            }
+            return String(localized: "\(label): the file was damaged. Songless kept it as \(copy) and started over.", bundle: .app)
+        }
+    }
+
     struct Toast: Identifiable, Equatable {
         let id = UUID()
         var text: String
@@ -202,11 +237,26 @@ final class AppModel {
         recentSearches = options.demo ? ["Olivia Rodrigo", "Tate McRae", "the cure"] : options.mock
             ? ["Mara Vale", "Glass Harbor", "Night drive"]
             : UserDefaults.standard.stringArray(forKey: Keys.recentSearches) ?? []
+        libraryStartOver = mixes.loadProblem != nil || playLog.loadProblem != nil
         memoryWarning = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.dropCaches() }
         }
         installStandIns()
         installDownloads()
+    }
+
+    /// The stores' launch problems, logged and kept for RootView's alert (not in screenshot runs).
+    private func collectFileProblems() async {
+        var problems: [FileProblem] = []
+        if let problem = mixes.loadProblem { problems.append(FileProblem(kind: .playlists, problem: problem)) }
+        if let problem = playLog.loadProblem { problems.append(FileProblem(kind: .stats, problem: problem)) }
+        if let problem = await playback.persistence.store.loadProblem { problems.append(FileProblem(kind: .history, problem: problem)) }
+        if let problem = DownloadStore.shared.loadProblem { problems.append(FileProblem(kind: .downloads, problem: problem)) }
+        for item in problems {
+            let problem = item.problem
+            diag("files", "\(problem.file) couldn't be read in full (\(problem.error)); set aside: \(problem.brokenCopy ?? "nothing, left as it is"); from the .bak: \(problem.fromBackup)")
+        }
+        if !options.isSnapshot { fileProblems = problems }
     }
 
     /// Low memory: pages and lyrics reload on demand.
@@ -227,6 +277,7 @@ final class AppModel {
         if options.mock { await playback.persistence.store.clear() }
         for provider in providers { await provider.restoreSession() }
         await playback.start()
+        await collectFileProblems()
         // The lock screen and Control Center heart follow every track change, not only Now Playing.
         _ = player.addChangeHandler { [weak self] change in
             if change == .track { self?.currentTrackChanged() }

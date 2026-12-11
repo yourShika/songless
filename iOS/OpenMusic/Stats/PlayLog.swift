@@ -25,12 +25,25 @@ final class PlayLog {
     private(set) var plays: [Play] = []
     @ObservationIgnored private let file: URL?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
+    /// What went wrong reading play-log.json at launch (damaged and set aside, partly read, taken from the .bak), for
+    /// the notice. Nil when it read fine or there was none.
+    @ObservationIgnored private(set) var loadProblem: SafeJSONFile.Problem? = nil
 
     init(file: URL? = PlayLog.defaultURL) {
         self.file = file
-        if let file, let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([Play].self, from: data) {
-            plays = saved.sorted { $0.at < $1.at }
-        }
+        guard let file else { return }
+        // A play that can't be read is left out and the rest kept; a damaged file is set aside and the last good
+        // version (play-log.json.bak) read instead. Nothing is written over unseen (SafeJSONFile).
+        let read = SafeJSONFile.read(file) { data in try PlayLog.decode(data) }
+        if let saved = read.value { plays = saved.sorted { $0.at < $1.at } }
+        loadProblem = read.problem
+    }
+
+    /// The plays in play-log.json; one that can't be read is left out and counted. Throws when it isn't a list at all.
+    private static func decode(_ data: Data) throws -> (value: [Play], skipped: Int) {
+        let entries = try JSONDecoder().decode([LenientPlay].self, from: data)
+        let list = entries.compactMap(\.play)
+        return (list, entries.count - list.count)
     }
 
     static var defaultURL: URL? {
@@ -95,15 +108,25 @@ final class PlayLog {
     }
 
     private func save() {
-        guard let file else { return }
+        // A file that couldn't be opened at launch is left as it is until the next one.
+        guard let file, loadProblem?.savesBlocked != true else { return }
         saveTask?.cancel()
         let snapshot = plays
         saveTask = Task.detached(priority: .background) {
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled, let data = try? JSONEncoder().encode(snapshot) else { return }
-            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? data.write(to: file, options: .atomic)
+            // Atomic, keeping the version it replaces as play-log.json.bak.
+            try? SafeJSONFile.write(data, to: file)
         }
+    }
+}
+
+/// A play in play-log.json, or nil when that entry can't be read (the rest still load).
+private struct LenientPlay: Decodable {
+    let play: PlayLog.Play?
+
+    init(from decoder: any Decoder) throws {
+        play = try? PlayLog.Play(from: decoder)
     }
 }
 
