@@ -81,6 +81,9 @@ final class MixStore {
         let read = SafeJSONFile.read(url) { data in try MixStore.decode(data) }
         mixes = read.value ?? []
         loadProblem = read.problem
+        // Partly read: what was read is written back at once (the file as it was is kept aside), so the next launch reads
+        // a clean file instead of copying it aside and telling again.
+        if let problem = read.problem, problem.partlyRead, !problem.savesBlocked { save(notify: false) }
     }
 
     /// The playlists in mixes.json; one that can't be read is left out and counted. Throws when it isn't a list at all.

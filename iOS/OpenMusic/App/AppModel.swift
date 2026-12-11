@@ -189,6 +189,9 @@ final class AppModel {
             case .history: String(localized: "History", bundle: .app)
             case .downloads: String(localized: "Downloads", bundle: .app)
             }
+            if problem.wasMissing {
+                return String(localized: "\(label): the file was missing. Songless went back to the last good copy.", bundle: .app)
+            }
             guard let copy = problem.brokenCopy else {
                 return String(localized: "\(label): the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start.", bundle: .app)
             }
@@ -254,7 +257,7 @@ final class AppModel {
         if let problem = DownloadStore.shared.loadProblem { problems.append(FileProblem(kind: .downloads, problem: problem)) }
         for item in problems {
             let problem = item.problem
-            diag("files", "\(problem.file) couldn't be read in full (\(problem.error)); set aside: \(problem.brokenCopy ?? "nothing, left as it is"); from the .bak: \(problem.fromBackup)")
+            diag("files", "\(problem.file) couldn't be read in full (\(problem.error)); set aside: \(problem.brokenCopy ?? (problem.wasMissing ? "nothing, it was missing" : "nothing, left as it is")); from the .bak: \(problem.fromBackup)")
         }
         if !options.isSnapshot { fileProblems = problems }
     }

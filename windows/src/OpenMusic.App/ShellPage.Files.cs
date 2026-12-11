@@ -63,6 +63,7 @@ public sealed partial class ShellPage
         var copy = problem.Problem.BrokenCopy is { } path ? Path.GetFileName(path) : "";
         return problem.Problem switch
         {
+            { WasMissing: true } => Strings.F("{0}: the file was missing. Songless went back to the last good copy.", label),
             { BrokenCopy: null } => Strings.F("{0}: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start.", label),
             { PartlyRead: true } => Strings.F("{0}: some entries couldn't be read and were left out. The full file was kept as {1}.", label, copy),
             { FromBackup: true } => Strings.F("{0}: the file was damaged. Songless kept it as {1} and went back to the last good copy.", label, copy),

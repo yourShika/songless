@@ -78,6 +78,18 @@ public sealed class DownloadStore
         });
         foreach (var song in _file.Load() ?? [])
             if (System.IO.File.Exists(Path.Combine(folder, song.File))) _songs[song.Id] = song;
+        // Partly read: what was read is written back at once (the index as it was is kept aside), so the next start reads
+        // a clean file instead of copying it aside and telling again.
+        if (Problem is { PartlyRead: true, SavesBlocked: false })
+        {
+            try
+            {
+                WriteLocked();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
     }
 
     /// <summary>The id a download is kept under: a stand-in's original song, else the song itself.</summary>

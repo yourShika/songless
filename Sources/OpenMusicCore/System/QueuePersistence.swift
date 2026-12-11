@@ -56,14 +56,20 @@ public actor QueueStore {
         order.remove(url)
     }
 
+    /// History entries were removed on purpose: the first save of `generation` or later also replaces queue.json.bak, so
+    /// a damaged file later can't bring them back from there.
+    nonisolated func replaceBackup(from generation: Int) {
+        order.replaceBackup(from: generation)
+    }
+
     /// Synchronous write, for app termination where there's no time to hop actors.
     public nonisolated static func write(_ snapshot: PlayerSnapshot, to url: URL) throws {
         try writeData(JSONEncoder().encode(snapshot), to: url)
     }
 
-    /// Atomic, keeping the version it replaces as queue.json.bak.
-    fileprivate nonisolated static func writeData(_ data: Data, to url: URL) throws {
-        try SafeJSONFile.write(data, to: url)
+    /// Atomic, keeping the version it replaces as queue.json.bak (or, with `alsoAsBackup`, this one).
+    fileprivate nonisolated static func writeData(_ data: Data, to url: URL, alsoAsBackup: Bool = false) throws {
+        try SafeJSONFile.write(data, to: url, alsoAsBackup: alsoAsBackup)
     }
 }
 
@@ -74,6 +80,14 @@ private final class WriteOrder: @unchecked Sendable {
     private var newest = Int.min
     /// The file couldn't be opened at launch: it is left as it is until the next one.
     private var blocked = false
+    /// The first generation whose save also replaces the .bak (History entries were removed before it was taken).
+    private var backUpFrom = Int.max
+
+    func replaceBackup(from generation: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        backUpFrom = generation
+    }
 
     func block() {
         lock.lock()
@@ -87,7 +101,9 @@ private final class WriteOrder: @unchecked Sendable {
         defer { lock.unlock() }
         if blocked { return false }
         if let generation, generation <= newest { return false }
-        try QueueStore.writeData(data, to: url)
+        let backUp = generation.map { $0 >= backUpFrom } ?? false
+        try QueueStore.writeData(data, to: url, alsoAsBackup: backUp)
+        if backUp { backUpFrom = .max }
         if let generation { newest = generation }
         return true
     }
@@ -175,6 +191,12 @@ public final class QueuePersistence {
         saveCount += 1
         generation += 1
         try? await store.save(snapshot, generation: generation)
+    }
+
+    /// History entries were just removed on purpose (Remove, Clear History): the next snapshot's save also replaces
+    /// queue.json.bak, so the last version doesn't keep them.
+    public func historyRemoved() {
+        store.replaceBackup(from: generation + 1)
     }
 
     /// Waits for background saves already started. For tests.

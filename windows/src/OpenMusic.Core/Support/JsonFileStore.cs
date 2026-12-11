@@ -20,11 +20,15 @@ public sealed record JsonFileProblem
     /// <summary>The file was read, but some entries in it couldn't be and were left out (the rest are there).</summary>
     public bool PartlyRead { get; init; }
 
+    /// <summary>The file was gone but its <c>.bak</c> was there (a save stopped between its steps): the <c>.bak</c> was read
+    /// and put back as the file.</summary>
+    public bool WasMissing { get; init; }
+
     /// <summary>Why, for the log.</summary>
     public required string Error { get; init; }
 
     /// <summary>The file is left alone this run: saves to it are skipped.</summary>
-    public bool SavesBlocked => BrokenCopy is null;
+    public bool SavesBlocked => BrokenCopy is null && !WasMissing;
 }
 
 /// <summary>
@@ -38,9 +42,12 @@ public sealed record JsonFileProblem
 /// <item>A decoder that skips bad entries (<see cref="Lenient"/>) keeps the rest; the file as it was is copied aside.</item>
 /// <item>A file that can't be opened at all (no access, another program holds it) may be fine: it is left where it is and
 /// not written over until the next start.</item>
+/// <item>A missing file with a good <c>.bak</c> beside it (a save stopped between its steps) is put back from the
+/// <c>.bak</c>.</item>
 /// </list>
-/// <see cref="Problem"/> says what happened, for a notice. A missing file is no problem (nothing saved yet), and the
-/// <c>.bak</c> is only read when the file itself is damaged.
+/// <see cref="Problem"/> says what happened, for a notice. A missing file without a <c>.bak</c> is no problem (nothing
+/// saved yet). A store that reports a partly read file writes what it read back at once, so the next start reads a clean
+/// file and doesn't tell again.
 /// </summary>
 public sealed class JsonFileStore<T> where T : class
 {
@@ -83,7 +90,21 @@ public sealed class JsonFileStore<T> where T : class
     public T? Load()
     {
         Problem = null;
-        if (!File.Exists(FilePath)) return null;
+        if (!File.Exists(FilePath))
+        {
+            // Nothing saved yet, unless a .bak is there: then a save stopped between its steps (a crash, the power) and
+            // the last good version is put back, so it isn't written over by the next save.
+            if (!File.Exists(BackupPath) || !TryBackup(out var kept)) return null;
+            try
+            {
+                File.Copy(BackupPath, FilePath, overwrite: false);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+            Problem = new JsonFileProblem { FileName = FileName, FromBackup = true, WasMissing = true, Error = "the file was missing; its .bak was read" };
+            return kept;
+        }
         byte[] bytes;
         try
         {
@@ -136,10 +157,13 @@ public sealed class JsonFileStore<T> where T : class
     /// <summary>Writes <paramref name="bytes"/> (see <see cref="Write"/>). Returns false, writing nothing, while the file
     /// is left alone (<see cref="SavesBlocked"/>). Throws <see cref="IOException"/> or
     /// <see cref="UnauthorizedAccessException"/> when the disk refuses.</summary>
-    public bool Save(byte[] bytes)
+    /// <param name="alsoAsBackup">Write the <c>.bak</c> with the same bytes: after something was removed on purpose
+    /// (History or Stats cleared), so the last version doesn't keep it and bring it back.</param>
+    public bool Save(byte[] bytes, bool alsoAsBackup = false)
     {
         if (SavesBlocked) return false;
         Write(FilePath, bytes);
+        if (alsoAsBackup) WriteFlushed(BackupPath, bytes);
         return true;
     }
 
@@ -173,11 +197,7 @@ public sealed class JsonFileStore<T> where T : class
         var full = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         var temp = full + ".tmp";
-        using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            stream.Write(bytes);
-            stream.Flush(flushToDisk: true);
-        }
+        WriteTemp(temp, bytes);
         if (!File.Exists(full))
         {
             File.Move(temp, full, overwrite: true);
@@ -194,6 +214,21 @@ public sealed class JsonFileStore<T> where T : class
             if (File.Exists(full)) File.Copy(full, BackupPathOf(full), overwrite: true);
             File.Move(temp, full, overwrite: true);
         }
+    }
+
+    private static void WriteTemp(string temp, byte[] bytes)
+    {
+        using var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None);
+        stream.Write(bytes);
+        stream.Flush(flushToDisk: true);
+    }
+
+    /// <summary>Writes <paramref name="path"/> through a flushed temporary file, without keeping what it replaces.</summary>
+    private static void WriteFlushed(string path, byte[] bytes)
+    {
+        var temp = path + ".tmp";
+        WriteTemp(temp, bytes);
+        File.Move(temp, path, overwrite: true);
     }
 
     /// <summary>Moves (or copies) a damaged file to <c>&lt;name&gt;.broken-&lt;yyyyMMdd-HHmmss&gt;.json</c> beside it.

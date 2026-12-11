@@ -70,6 +70,9 @@ public sealed class MixStore
             return ([.. list], skipped);
         }, () => _clock().ToLocalTime());
         _mixes = _file.Load() ?? [];
+        // Partly read: what was read is written back at once (the file as it was is kept aside), so the next start reads
+        // a clean file instead of copying it aside and telling again.
+        if (Problem is { PartlyRead: true, SavesBlocked: false }) WriteFile();
     }
 
     /// <summary>What went wrong reading mixes.json at launch (damaged, partly read, set aside, taken from the .bak), for
@@ -295,6 +298,11 @@ public sealed class MixStore
     {
         Changed?.Invoke();
         if (local) LocalChanged?.Invoke();
+        WriteFile();
+    }
+
+    private void WriteFile()
+    {
         if (_file is null) return;
         try
         {

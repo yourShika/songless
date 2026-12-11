@@ -178,7 +178,10 @@ public sealed class LibrarySync
         _mixes = mixes;
         _plays = plays;
         _statePath = statePath;
-        if (!startOver) Load();
+        // Starting over is written at once: the damaged file is set aside (or replaced by its .bak) this run, so the next
+        // start sees no problem and would otherwise read the old revision back if the hub isn't reached before then.
+        if (startOver) Save();
+        else Load();
     }
 
     /// <summary>The hub revision this PC has seen (0: nothing yet).</summary>

@@ -22,10 +22,40 @@ struct SafeJSONFileTests {
 
     @Test func missingFileIsNoProblem() throws {
         let url = try file()
-        try Data("[\"old\"]".utf8).write(to: SafeJSONFile.backupURL(for: url))
         let read = SafeJSONFile.read(url, decode: Self.decode)
         #expect(read.value == nil)
         #expect(read.problem == nil)
+    }
+
+    /// A save that stopped between its steps can leave only the .bak: it is read and put back, not written over.
+    @Test func missingFileIsPutBackFromTheBak() throws {
+        let url = try file()
+        try Data("[\"old\"]".utf8).write(to: SafeJSONFile.backupURL(for: url))
+        let read = SafeJSONFile.read(url, decode: Self.decode)
+        #expect(read.value == ["old"])
+        let problem = try #require(read.problem)
+        #expect(problem.wasMissing && problem.fromBackup && !problem.savesBlocked && problem.brokenCopy == nil)
+        let again = SafeJSONFile.read(url, decode: Self.decode)
+        #expect(again.value == ["old"] && again.problem == nil)
+    }
+
+    @Test func missingFileWithADamagedBakIsNothingSaved() throws {
+        let url = try file()
+        try Data("nope".utf8).write(to: SafeJSONFile.backupURL(for: url))
+        let read = SafeJSONFile.read(url, decode: Self.decode)
+        #expect(read.value == nil && read.problem == nil)
+    }
+
+    /// After something was removed on purpose the .bak holds the same, so it can't bring it back.
+    @Test func alsoAsBackupWritesTheBakToo() throws {
+        let url = try file()
+        try SafeJSONFile.write(Data("[\"secret\"]".utf8), to: url)
+        try SafeJSONFile.write(Data("[\"other\"]".utf8), to: url)
+        try SafeJSONFile.write(Data("[]".utf8), to: url, alsoAsBackup: true)
+        #expect(try Data(contentsOf: url) == Data("[]".utf8))
+        #expect(try Data(contentsOf: SafeJSONFile.backupURL(for: url)) == Data("[]".utf8))
+        try SafeJSONFile.write(Data("[\"next\"]".utf8), to: url)
+        #expect(try Data(contentsOf: SafeJSONFile.backupURL(for: url)) == Data("[]".utf8))
     }
 
     @Test func savesKeepTheLastVersionAsBak() throws {
@@ -76,5 +106,25 @@ struct SafeJSONFileTests {
         #expect(read.problem?.partlyRead == true)
         #expect(FileManager.default.fileExists(atPath: url.path))
         #expect(try broken("list").count == 1)
+    }
+
+    /// A partly read index is written back at once: the next launch reads a clean file, tells nothing and makes no
+    /// second copy.
+    @Test func partlyReadDownloadsIndexIsWrittenBackOnce() throws {
+        let downloads = try file("Downloads")
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        try Data([1]).write(to: downloads.appending(path: "a.m4a"))
+        let song = DownloadedSong(track: Track(providerID: "a", provider: .youtubeMusic, title: "A"), source: nil, file: "a.m4a", bytes: 1)
+        let good = try String(decoding: JSONEncoder().encode(song), as: UTF8.self)
+        try Data("[\(good), {\"file\": 1}]".utf8).write(to: downloads.appending(path: "index.json"))
+
+        let first = DownloadStore(folder: downloads)
+        #expect(first.loadProblem?.partlyRead == true)
+        #expect(first.all.map(\.id) == [song.id])
+        let second = DownloadStore(folder: downloads)
+        #expect(second.loadProblem == nil)
+        #expect(second.all.map(\.id) == [song.id])
+        let copies = try FileManager.default.contentsOfDirectory(atPath: downloads.path).filter { $0.hasPrefix("index.broken-") }
+        #expect(copies.count == 1)
     }
 }

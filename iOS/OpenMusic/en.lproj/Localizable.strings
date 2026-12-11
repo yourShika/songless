@@ -1282,3 +1282,4 @@
 "%@: some entries couldn't be read and were left out. The full file was kept as %@." = "%@: some entries couldn't be read and were left out. The full file was kept as %@.";
 "%@: the file was damaged. Songless kept it as %@ and went back to the last good copy." = "%@: the file was damaged. Songless kept it as %@ and went back to the last good copy.";
 "%@: the file was damaged. Songless kept it as %@ and started over." = "%@: the file was damaged. Songless kept it as %@ and started over.";
+"%@: the file was missing. Songless went back to the last good copy." = "%@: the file was missing. Songless went back to the last good copy.";

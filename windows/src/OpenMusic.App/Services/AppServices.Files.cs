@@ -30,7 +30,7 @@ public sealed partial class AppServices
     public void ReportFileProblem(string label, JsonFileProblem? problem)
     {
         if (problem is null) return;
-        var copy = problem.BrokenCopy is { } path ? Path.GetFileName(path) : "nothing, left as it is";
+        var copy = problem.BrokenCopy is { } path ? Path.GetFileName(path) : problem.WasMissing ? "nothing, it was missing" : "nothing, left as it is";
         Log.Error($"{problem.FileName} couldn't be read in full ({problem.Error}); set aside: {copy}; from the .bak: {problem.FromBackup}");
         lock (_fileProblemsLock)
         {

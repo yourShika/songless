@@ -9,6 +9,9 @@ public sealed class QueueStore
 {
     private readonly Lock _lock = new();
     private long _newest = long.MinValue;
+    /// <summary>The first generation taken after History entries were removed on purpose: that save also replaces the
+    /// .bak, so it doesn't keep them.</summary>
+    private long _backUpFrom = long.MaxValue;
     private readonly JsonFileStore<PlayerSnapshot> _file;
 
     public string Path { get; }
@@ -66,6 +69,13 @@ public sealed class QueueStore
     /// <summary>Saves unless a snapshot with a later <paramref name="generation"/> was already written. Returns whether it wrote.</summary>
     public bool Save(PlayerSnapshot snapshot, long generation) => Write(snapshot, generation);
 
+    /// <summary>History entries were removed on purpose: the first save of <paramref name="generation"/> or later also
+    /// replaces queue.json.bak, so a damaged file later can't bring them back from there.</summary>
+    public void ReplaceBackupFrom(long generation)
+    {
+        lock (_lock) _backUpFrom = generation;
+    }
+
     public void Clear()
     {
         lock (_lock)
@@ -85,7 +95,9 @@ public sealed class QueueStore
         lock (_lock)
         {
             if (generation is { } g && g <= _newest) return false;
-            if (!_file.Save(data)) return false;
+            var backUp = generation >= _backUpFrom;
+            if (!_file.Save(data, alsoAsBackup: backUp)) return false;
+            if (backUp) _backUpFrom = long.MaxValue;
             if (generation is { } gen) _newest = gen;
             return true;
         }
@@ -166,6 +178,10 @@ public sealed class QueuePersistence
         try { Store.Save(snapshot, ++_generation); }
         catch (IOException) { }
     }
+
+    /// <summary>History entries were just removed on purpose (Remove, Clear History): the next snapshot's save also
+    /// replaces queue.json.bak, so the last version doesn't keep them. Call on the UI thread.</summary>
+    public void HistoryRemoved() => Store.ReplaceBackupFrom(_generation + 1);
 
     /// <summary>Waits for background saves already started. For tests.</summary>
     internal Task WaitForPendingSavesAsync() => _saveTask ?? Task.CompletedTask;

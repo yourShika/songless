@@ -40,6 +40,9 @@ public sealed class PlayLog
     private long _version;
     private long _written;
     private bool _saveScheduled;
+    /// <summary>The first version written after plays were taken out on purpose: that write also replaces the .bak, so
+    /// it doesn't keep them (under <see cref="_fileLock"/>).</summary>
+    private long _backUpFrom = long.MaxValue;
 
     /// <param name="path">play-log.json, or null for memory only.</param>
     /// <param name="saveDelay">Changes in a row are written together this long after the first (on the caller's
@@ -53,6 +56,9 @@ public sealed class PlayLog
         // read is left out and the rest kept. Nothing is written over unseen (JsonFileStore).
         _file = JsonFileStore<List<Play>>.Lenient(path, Decode);
         if (_file.Load() is { } saved) Reset(saved.OrderBy(p => p.At));
+        // Partly read: what was read is written back at once (the file as it was is kept aside), so the next start reads
+        // a clean file instead of copying it aside and telling again.
+        if (Problem is { PartlyRead: true, SavesBlocked: false }) Write([.. _plays], ++_version);
     }
 
     private readonly JsonFileStore<List<Play>>? _file;
@@ -166,13 +172,21 @@ public sealed class PlayLog
         var kept = _plays.Where(play => !list.Any(p => p.Track.Id == play.Track.Id && (p.PlayedAt - play.At).Duration() < SamePlay)).ToList();
         if (kept.Count == before) return;
         Reset(kept);
-        Save();
+        SaveRemoving();
     }
 
     public void ForgetAll()
     {
         if (_plays.Count == 0) return;
         Reset([]);
+        SaveRemoving();
+    }
+
+    /// <summary>Plays were taken out on purpose: the write also replaces play-log.json.bak, so a damaged file later can't
+    /// bring them back from there.</summary>
+    private void SaveRemoving()
+    {
+        lock (_fileLock) _backUpFrom = _version + 1;
         Save();
     }
 
@@ -246,7 +260,9 @@ public sealed class PlayLog
             if (version <= Interlocked.Read(ref _written)) return;
             try
             {
-                _file!.Save(OpenMusicJson.SerializeToUtf8(snapshot, OpenMusicJsonContext.Default.ListPlay));
+                var backUp = version >= _backUpFrom;
+                _file!.Save(OpenMusicJson.SerializeToUtf8(snapshot, OpenMusicJsonContext.Default.ListPlay), alsoAsBackup: backUp);
+                if (backUp) _backUpFrom = long.MaxValue;
                 Interlocked.Exchange(ref _written, version);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)

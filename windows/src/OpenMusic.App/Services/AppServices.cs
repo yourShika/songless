@@ -218,7 +218,12 @@ public sealed partial class AppServices
         PlayLog.SaveError += message => Log.Info($"couldn't save the play log: {message}");
         ReportFileProblem("Stats", PlayLog.Problem);
         Player.OnTrackPlayed = PlayLog.Record;
-        Player.OnHistoryRemoved = PlayLog.Forget;
+        Player.OnHistoryRemoved = removed =>
+        {
+            PlayLog.Forget(removed);
+            // Neither queue.json.bak nor play-log.json.bak keeps what was taken out on purpose.
+            Persistence?.HistoryRemoved();
+        };
         Player.OnHistoryMerged = PlayLog.Merge;
         AppDomain.CurrentDomain.ProcessExit += (_, _) => PlayLog.Flush();
         Private = new OpenMusic.Core.Library.PrivateSession(options.IsDemo ? null : Path.Combine(DataDirectory, "private-session.json"));

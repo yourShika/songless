@@ -29,13 +29,55 @@ public sealed class JsonFileStoreTests : IDisposable
 
     private string[] Broken(string stem) => Directory.GetFiles(_folder, stem + ".broken-*");
 
+    private static Track Song(string id) => MakeTracks(1)[0] with { ProviderID = id, Title = id };
+
     [Fact]
-    public void MissingFileIsNoProblemAndTheBackupIsNotConsulted()
+    public void MissingFileIsNoProblem()
+    {
+        var store = Store();
+        Assert.Null(store.Load());
+        Assert.Null(store.Problem);
+    }
+
+    /// <summary>A save that stopped between its steps can leave only the .bak: it is read and put back, not written over.</summary>
+    [Fact]
+    public void MissingFileIsPutBackFromTheBak()
     {
         var store = Store();
         File.WriteAllBytes(store.BackupPath, Json("old"));
+        Assert.Equal(["old"], store.Load());
+        var problem = Assert.IsType<JsonFileProblem>(store.Problem);
+        Assert.True(problem.WasMissing);
+        Assert.True(problem.FromBackup);
+        Assert.Null(problem.BrokenCopy);
+        Assert.False(store.SavesBlocked);
+        var again = Store();
+        Assert.Equal(["old"], again.Load());
+        Assert.Null(again.Problem);
+    }
+
+    [Fact]
+    public void MissingFileWithADamagedBakIsNothingSaved()
+    {
+        var store = Store();
+        File.WriteAllText(store.BackupPath, "nope");
         Assert.Null(store.Load());
         Assert.Null(store.Problem);
+    }
+
+    /// <summary>After something was removed on purpose the .bak holds the same, so it can't bring it back.</summary>
+    [Fact]
+    public void SaveAlsoAsBackupWritesTheBakToo()
+    {
+        var store = Store();
+        store.Save(Json("secret"));
+        store.Save(Json("other"));
+        store.Save(Json(), alsoAsBackup: true);
+        Assert.Equal(Json(), File.ReadAllBytes(store.FilePath));
+        Assert.Equal(Json(), File.ReadAllBytes(store.BackupPath));
+        store.Save(Json("next"));
+        Assert.Equal(Json(), File.ReadAllBytes(store.BackupPath));
+        Assert.False(File.Exists(store.BackupPath + ".tmp"));
     }
 
     [Fact]
@@ -185,6 +227,12 @@ public sealed class JsonFileStoreTests : IDisposable
         var copy = store.Problem.BrokenCopy!;
         Assert.Equal(original, File.ReadAllText(copy));
 
+        // What was read is written back at once: the next start reads a clean file and makes no second copy.
+        var reopened = new MixStore(path, () => Noon);
+        Assert.Null(reopened.Problem);
+        Assert.Equal(["First", "Last"], reopened.All.Select(m => m.Title));
+        Assert.Single(Broken("mixes"));
+
         // A change writes what was read; the copy keeps all four.
         store.Create("New");
         Assert.Equal(["First", "Last", "New"], new MixStore(path).All.Select(m => m.Title));
@@ -230,10 +278,34 @@ public sealed class JsonFileStoreTests : IDisposable
          {"track":{"artists":[{"name":"B"}],"provider":"spotify","providerID":"sp1","title":"Two"},"at":"yesterday","seconds":200},
          {"track":{"artists":[{"name":"C"}],"isExplicit":false,"isPlayable":true,"provider":"spotify","providerID":"sp2","title":"Three"},"at":786600000,"seconds":200}]
         """);
-        var log = new PlayLog(path);
+        var log = new PlayLog(path, TimeSpan.FromMinutes(5)); // written back at once, not after the delay
         Assert.Equal(["spotify:sp2", "youtubeMusic:yt1"], log.Plays.Select(p => p.Track.Id));
         Assert.True(log.Problem!.PartlyRead);
         Assert.True(File.Exists(log.Problem.BrokenCopy));
+
+        var reopened = new PlayLog(path);
+        Assert.Null(reopened.Problem);
+        Assert.Equal(["spotify:sp2", "youtubeMusic:yt1"], reopened.Plays.Select(p => p.Track.Id));
+        Assert.Single(Broken("play-log"));
+    }
+
+    [Fact]
+    public void ClearedPlaysDoNotStayInTheBak()
+    {
+        var path = FilePath("play-log.json");
+        var log = new PlayLog(path);
+        log.Record(new PlayedTrack(Song("a"), Noon));
+        log.Record(new PlayedTrack(Song("b"), Noon.AddMinutes(5)));
+        Assert.Contains("\"a\"", File.ReadAllText(path + ".bak"));
+        log.ForgetAll();
+        Assert.True(new PlayLog(path).IsEmpty);
+        Assert.Empty(JsonSerializer.Deserialize<List<JsonElement>>(File.ReadAllText(path + ".bak"))!);
+
+        log.Record(new PlayedTrack(Song("c"), Noon.AddMinutes(10)));
+        log.Record(new PlayedTrack(Song("d"), Noon.AddMinutes(15)));
+        log.Forget([new PlayedTrack(Song("d"), Noon.AddMinutes(15))]);
+        Assert.DoesNotContain("\"d\"", File.ReadAllText(path + ".bak"));
+        Assert.Equal(["youtubeMusic:c"], new PlayLog(path).Plays.Select(p => p.Track.Id));
     }
 
     [Fact]
@@ -263,12 +335,24 @@ public sealed class JsonFileStoreTests : IDisposable
         Assert.Equal(["youtubeMusic:a"], store.All.Select(s => s.Id));
         Assert.True(store.Problem!.PartlyRead);
         Assert.Contains("\"lots\"", File.ReadAllText(store.Problem.BrokenCopy!));
+        var reopened = new DownloadStore(folder);
+        Assert.Null(reopened.Problem);
+        Assert.Equal(["youtubeMusic:a"], reopened.All.Select(s => s.Id));
+        Assert.Single(Directory.GetFiles(folder, "downloads.broken-*"));
 
+        // The write-back kept the index as it was in downloads.json.bak: a damaged index now falls back to it.
         File.WriteAllText(index, "[");
         var damaged = new DownloadStore(folder);
-        Assert.Equal(0, damaged.Count);
-        Assert.False(damaged.Problem!.PartlyRead);
+        Assert.Equal(["youtubeMusic:a"], damaged.All.Select(s => s.Id));
+        Assert.True(damaged.Problem!.FromBackup);
+        Assert.False(damaged.Problem.PartlyRead);
         Assert.Equal("[", File.ReadAllText(damaged.Problem.BrokenCopy!));
+
+        File.Delete(index + ".bak");
+        File.WriteAllText(index, "[");
+        var lost = new DownloadStore(folder);
+        Assert.Equal(0, lost.Count);
+        Assert.False(lost.Problem!.FromBackup);
     }
 
     [Fact]
@@ -311,7 +395,33 @@ public sealed class JsonFileStoreTests : IDisposable
         var fresh = new LibrarySync(new MixStore(null), new PlayLog(null), state, startOver: true);
         Assert.Equal(0, fresh.Revision);
         Assert.Empty(fresh.Known);
+        // Written at once: a start that doesn't reach the hub first still fetches everything the next time.
+        var next = new LibrarySync(new MixStore(null), new PlayLog(null), state);
+        Assert.Equal(0, next.Revision);
+        Assert.Empty(next.Known);
     }
+
+    [Fact]
+    public void ClearedHistoryDoesNotStayInTheQueueBak() => OnMain(() =>
+    {
+        var path = FilePath("queue.json");
+        var store = new QueueStore(path);
+        var player = new PlayerController(new ManualScheduler());
+        player.Load(MakeTracks(3).Select(t => new QueueEntry(t)).ToList(), 0, 0, false, RepeatMode.Off, autoplay: false);
+        player.MergeHistory([new PlayedTrack(Song("heard"), Noon)]);
+        store.Save(player.Snapshot(), 1);
+        store.Save(player.Snapshot(), 2);
+        Assert.Contains("heard", File.ReadAllText(path + ".bak"));
+
+        player.ClearHistory();
+        store.ReplaceBackupFrom(3);
+        Assert.False(store.Save(player.Snapshot(), 2)); // an older snapshot is still dropped
+        store.Save(player.Snapshot(), 3);
+        Assert.DoesNotContain("heard", File.ReadAllText(path + ".bak"));
+        store.Save(player.Snapshot(), 4);
+        Assert.DoesNotContain("heard", File.ReadAllText(path + ".bak"));
+        return Task.CompletedTask;
+    });
 
     [Fact]
     public void WriteSurvivesAMissingTarget()

@@ -28,6 +28,9 @@ final class PlayLog {
     /// What went wrong reading play-log.json at launch (damaged and set aside, partly read, taken from the .bak), for
     /// the notice. Nil when it read fine or there was none.
     @ObservationIgnored private(set) var loadProblem: SafeJSONFile.Problem? = nil
+    /// Plays were taken out on purpose: the next write also replaces play-log.json.bak, so a damaged file later can't
+    /// bring them back from there. Cleared once such a write is done.
+    @ObservationIgnored private var backUpNextSave = false
 
     init(file: URL? = PlayLog.defaultURL) {
         self.file = file
@@ -37,6 +40,11 @@ final class PlayLog {
         let read = SafeJSONFile.read(file) { data in try PlayLog.decode(data) }
         if let saved = read.value { plays = saved.sorted { $0.at < $1.at } }
         loadProblem = read.problem
+        // Partly read: what was read is written back at once (the file as it was is kept aside), so the next launch reads
+        // a clean file instead of copying it aside and telling again.
+        if let problem = read.problem, problem.partlyRead, !problem.savesBlocked, let data = try? JSONEncoder().encode(plays) {
+            try? SafeJSONFile.write(data, to: file)
+        }
     }
 
     /// The plays in play-log.json; one that can't be read is left out and counted. Throws when it isn't a list at all.
@@ -99,12 +107,21 @@ final class PlayLog {
     func forget(_ played: [PlayedTrack]) {
         let before = plays.count
         plays.removeAll { play in played.contains { $0.track.id == play.track.id && abs($0.playedAt.timeIntervalSince(play.at)) < 90 } }
-        if plays.count != before { save() }
+        if plays.count != before {
+            backUpNextSave = true
+            save()
+        }
     }
 
     func forgetAll() {
         plays = []
+        backUpNextSave = true
         save()
+    }
+
+    /// A write also replaced the .bak: later ones keep the version they replace again.
+    private func backedUp() {
+        backUpNextSave = false
     }
 
     private func save() {
@@ -112,11 +129,13 @@ final class PlayLog {
         guard let file, loadProblem?.savesBlocked != true else { return }
         saveTask?.cancel()
         let snapshot = plays
-        saveTask = Task.detached(priority: .background) {
+        let alsoAsBackup = backUpNextSave
+        saveTask = Task.detached(priority: .background) { [weak self] in
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled, let data = try? JSONEncoder().encode(snapshot) else { return }
-            // Atomic, keeping the version it replaces as play-log.json.bak.
-            try? SafeJSONFile.write(data, to: file)
+            // Atomic, keeping the version it replaces as play-log.json.bak (or, after plays were taken out, this one).
+            guard (try? SafeJSONFile.write(data, to: file, alsoAsBackup: alsoAsBackup)) != nil, alsoAsBackup else { return }
+            await self?.backedUp()
         }
     }
 }

@@ -2272,6 +2272,10 @@
     <value>Play Now</value>
     <comment>Play Now</comment>
   </data>
+  <data name="T_78ECE4A4" xml:space="preserve">
+    <value>{0}: the file was missing. Songless went back to the last good copy.</value>
+    <comment>{0}: the file was missing. Songless went back to the last good copy.</comment>
+  </data>
   <data name="T_7926A24E" xml:space="preserve">
     <value>Flow's transitions take the crossfade's place while Flow is on.</value>
     <comment>Flow's transitions take the crossfade's place while Flow is on.</comment>
