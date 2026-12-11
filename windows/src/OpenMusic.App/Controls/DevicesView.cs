@@ -70,7 +70,7 @@ public sealed partial class DevicesView : UserControl
         if (!sync.Service.Playback.TryGetValue(id, out var row)) return "";
         var position = sync.Coordinator.LivePosition(id) ?? 0;
         var duration = row.Anchor.DurationMs is { } ms ? ms / 1000 : row.Track?.Duration;
-        var state = sync.Coordinator.EffectiveAnchor(row).IsPlaying ? "Playing" : "Paused";
+        var state = sync.Coordinator.EffectiveAnchor(row).IsPlaying ? Strings.T("Playing") : Strings.T("Paused");
         return duration is { } d ? $"{state} · {Format.Time(position)} / {Format.Time(d)}" : $"{state} · {Format.Time(position)}";
     }
 
@@ -89,17 +89,17 @@ public sealed partial class DevicesView : UserControl
         _shape = shape;
         _list.Children.Clear();
         _positions.Clear();
-        if (_compact) _list.Children.Add(new TextBlock { Text = "Devices", Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"], Margin = new Thickness(0, 0, 0, 4) });
+        if (_compact) _list.Children.Add(new TextBlock { Text = Strings.T("Devices"), Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"], Margin = new Thickness(0, 0, 0, 4) });
         if (sync is null)
         {
             if (App.Services.Options.DemoSync) BuildPreview();
-            else _list.Children.Add(Secondary($"{ProductInfo.Name} Sync isn't on in demo runs."));
+            else _list.Children.Add(Secondary(Strings.F("{0} Sync isn't on in demo runs.", ProductInfo.Name)));
             return;
         }
         if (!sync.Account.IsSignedIn)
         {
-            _list.Children.Add(Secondary($"Sign in to {ProductInfo.Name} to play on your Mac and iPhone, and to pick up what they play."));
-            var signIn = new Button { Content = "Sign In", Style = (Style)Application.Current.Resources["AccentButtonStyle"], Margin = new Thickness(0, 4, 0, 0) };
+            _list.Children.Add(Secondary(Strings.F("Sign in to {0} to play on your Mac and iPhone, and to pick up what they play.", ProductInfo.Name)));
+            var signIn = new Button { Content = Strings.T("Sign In"), Style = (Style)Application.Current.Resources["AccentButtonStyle"], Margin = new Thickness(0, 4, 0, 0) };
             AutomationProperties.SetAutomationId(signIn, "DevicesSignIn");
             signIn.Click += async (_, _) => await ShellPage.Current.SignInToOpenMusicAsync();
             _list.Children.Add(signIn);
@@ -107,22 +107,32 @@ public sealed partial class DevicesView : UserControl
         }
         if (!sync.Service.IsRegistered)
         {
-            _list.Children.Add(Secondary(sync.ConnectFailure is { } why ? $"Not connected: {why}" : "Connecting…"));
+            _list.Children.Add(Secondary(sync.ConnectFailure is { } why ? Strings.F("Not connected: {0}", why) : Strings.T("Connecting…")));
             return;
         }
         var player = App.Services.Player;
-        _list.Children.Add(DeviceCard(Glyph(DevicePlatform.Windows), $"{sync.Service.DeviceInfo.Name} (this PC)",
-            player.Current is { } t ? $"{(player.IsPlaying ? "Playing" : "Paused")} · {t.Title}" : "Not playing", null, []));
+        var cards = CardPanel();
+        cards.Children.Add(DeviceCard(Glyph(DevicePlatform.Windows), Strings.F("{0} (this PC)", sync.Service.DeviceInfo.Name),
+            player.Current is { } t ? $"{(player.IsPlaying ? Strings.T("Playing") : Strings.T("Paused"))} · {t.Title}" : Strings.T("Not playing"), null, []));
         var others = sync.Service.OtherDevices.OrderByDescending(d => sync.Service.IsOnline(d)).ThenByDescending(d => d.LastSeenAt).ToList();
         if (others.Count == 0)
         {
-            _list.Children.Add(Secondary($"Your other devices show up here once {ProductInfo.Name} on them is signed in to the same account."));
+            _list.Children.Add(Secondary(Strings.F("Your other devices show up here once {0} on them is signed in to the same account.", ProductInfo.Name)));
             return;
         }
-        foreach (var device in others) _list.Children.Add(Device(sync, device));
+        foreach (var device in others) cards.Children.Add(Device(sync, device));
     }
 
     private readonly Dictionary<string, TextBlock> _hubPositions = [];
+
+    /// <summary>Where the device cards go: the flyout's list, or two columns on the (wider) Devices page.</summary>
+    private Panel CardPanel()
+    {
+        if (_compact) return _list;
+        var grid = new Pages.WrapGrid { ItemWidth = 420, Spacing = 8, Stretch = true };
+        _list.Children.Add(grid);
+        return grid;
+    }
 
     private string HubPositionText(Songless.Hub.Protocol.PlaybackState state)
     {
@@ -175,14 +185,15 @@ public sealed partial class DevicesView : UserControl
         var me = HubService.ThisDevice(App.Services.Settings).Name;
         var mine = DeviceCard("\uE770", Strings.F("{0} (this PC)", me),
             player.Current is { } t ? $"{(player.IsPlaying ? Strings.T("Playing") : Strings.T("Paused"))} · {t.Title}" : Strings.T("Not playing"), null, []);
-        _list.Children.Add(mine);
+        var cards = CardPanel();
+        cards.Children.Add(mine);
         var others = hub.OtherDevices.OrderByDescending(d => d.Online).ThenByDescending(d => d.LastSeenAt).ToList();
         if (others.Count == 0)
         {
             _list.Children.Add(Secondary(Strings.T("Your other devices show up here once they're paired with the same hub.")));
             return;
         }
-        foreach (var device in others) _list.Children.Add(HubDevice(hub, device));
+        foreach (var device in others) cards.Children.Add(HubDevice(hub, device));
         if (hub.LastError is { } why) _list.Children.Add(Secondary(why));
     }
 
@@ -195,7 +206,7 @@ public sealed partial class DevicesView : UserControl
         var idPart = Id(device.Name);
         if (state?.Track is not null && device.Online)
         {
-            var here = new Button { Content = Strings.T(ContinueHereLabel), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+            var here = new Button { Content = ContinueHereLabel, Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
             AutomationProperties.SetAutomationId(here, $"PlayHere-{idPart}");
             here.Click += async (_, _) =>
             {
@@ -270,8 +281,9 @@ public sealed partial class DevicesView : UserControl
     private void BuildPreview()
     {
         var player = App.Services.Player;
-        _list.Children.Add(DeviceCard(Glyph(DevicePlatform.Windows), "Riley's PC (this PC)",
-            player.Current is { } t ? $"{(player.IsPlaying ? "Playing" : "Paused")} · {t.Title}" : "Not playing", null, []));
+        var cards = CardPanel();
+        cards.Children.Add(DeviceCard(Glyph(DevicePlatform.Windows), Strings.F("{0} (this PC)", "Riley's PC"),
+            player.Current is { } t ? $"{(player.IsPlaying ? Strings.T("Playing") : Strings.T("Paused"))} · {t.Title}" : Strings.T("Not playing"), null, []));
         foreach (var (name, platform, title, artist, playing, at, length) in new[]
         {
             ("Riley's iPhone", DevicePlatform.Ios, "One More Time", "Daft Punk", true, 83.0, 320.0),
@@ -286,22 +298,22 @@ public sealed partial class DevicesView : UserControl
             var card = DeviceCard(Glyph(platform), name, $"{title} · {artist}", controls, [here, send]);
             ((StackPanel)((Grid)card.Child).Children[1]).Children.Insert(2, new TextBlock
             {
-                Text = $"{(playing ? "Playing" : "Paused")} · {Format.Time(at)} / {Format.Time(length)}",
+                Text = $"{(playing ? Strings.T("Playing") : Strings.T("Paused"))} · {Format.Time(at)} / {Format.Time(length)}",
                 Style = Ui.Style("OpenMusicSecondaryCaptionStyle"),
             });
-            _list.Children.Add(card);
+            cards.Children.Add(card);
         }
     }
 
     /// <summary>The two handoff buttons name where the music goes: "Continue on This PC" pulls the other device's song
     /// here, "Play on iPhone" sends this PC's there.</summary>
-    public const string ContinueHereLabel = "Continue on This PC";
+    public static string ContinueHereLabel => Strings.T("Continue on This PC");
 
     public static string PlayOnLabel(DevicePlatform platform) => platform switch
     {
-        DevicePlatform.Ios => "Play on iPhone",
-        DevicePlatform.Mac => "Play on Mac",
-        _ => "Play on PC",
+        DevicePlatform.Ios => Strings.T("Play on iPhone"),
+        DevicePlatform.Mac => Strings.T("Play on Mac"),
+        _ => Strings.T("Play on PC"),
     };
 
     private FrameworkElement Device(SyncHub sync, SyncDevice device)
@@ -313,8 +325,8 @@ public sealed partial class DevicesView : UserControl
         var detail = row switch
         {
             { Track: { } t } => $"{t.Title} · {t.ArtistLine}",
-            not null => sync.Coordinator.EffectiveAnchor(row).IsPlaying ? $"Playing on {device.Name}" : $"Paused on {device.Name}",
-            null => online ? "Not playing" : "Offline",
+            not null => sync.Coordinator.EffectiveAnchor(row).IsPlaying ? Strings.F("Playing on {0}", device.Name) : Strings.F("Paused on {0}", device.Name),
+            null => online ? Strings.T("Not playing") : Strings.T("Offline"),
         };
         var buttons = new List<FrameworkElement>();
         // A finished handoff: this PC plays the song the device has paused, so there's nothing to continue.
@@ -322,12 +334,12 @@ public sealed partial class DevicesView : UserControl
         var movedHere = row is { Track: { } moved } && player.IsPlaying && player.Current?.Id == moved.Id && !sync.Coordinator.EffectiveAnchor(row).IsPlaying;
         if (movedHere)
         {
-            buttons.Add(new TextBlock { Text = "Playback moved to this PC", Style = Ui.Style("OpenMusicSecondaryTextStyle"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+            buttons.Add(new TextBlock { Text = Strings.T("Playback moved to this PC"), Style = Ui.Style("OpenMusicSecondaryTextStyle"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         }
         else if (row is not null)
         {
             var here = new Button { Content = ContinueHereLabel, Style = (Style)Application.Current.Resources["AccentButtonStyle"], IsEnabled = !busy };
-            ToolTipService.SetToolTip(here, $"Continue what {device.Name} is playing, here");
+            ToolTipService.SetToolTip(here, Strings.F("Continue what {0} is playing, here", device.Name));
             AutomationProperties.SetAutomationId(here, $"PlayHere-{Id(device.Name)}");
             here.Click += async (_, _) =>
             {
@@ -346,8 +358,8 @@ public sealed partial class DevicesView : UserControl
         if (online && App.Services.Player.Current is not null)
         {
             var send = new Button { Content = PlayOnLabel(device.Platform), IsEnabled = !busy };
-            ToolTipService.SetToolTip(send, $"Play what's playing here on {device.Name}");
-            AutomationProperties.SetName(send, $"Play on {device.Name}");
+            ToolTipService.SetToolTip(send, Strings.F("Play what's playing here on {0}", device.Name));
+            AutomationProperties.SetName(send, Strings.F("Play on {0}", device.Name));
             AutomationProperties.SetAutomationId(send, $"SendTo-{Id(device.Name)}");
             send.Click += async (_, _) =>
             {
@@ -363,7 +375,7 @@ public sealed partial class DevicesView : UserControl
             var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
             controls.Children.Add(RemoteButton(sync, device, "\uE892", "Previous", r => r.Previous(), "previous"));
             var playing = sync.Coordinator.EffectiveAnchor(row).IsPlaying;
-            controls.Children.Add(RemoteButton(sync, device, playing ? "\uE769" : "\uE768", playing ? "Pause" : "Play", r => playing ? r.Pause() : r.Play(), playing ? "pause" : "play"));
+            controls.Children.Add(RemoteButton(sync, device, playing ? "\uE769" : "\uE768", playing ? Strings.T("Pause") : Strings.T("Play"), r => playing ? r.Pause() : r.Play(), playing ? "pause" : "play"));
             controls.Children.Add(RemoteButton(sync, device, "\uE893", "Next", r => r.Next(), "next"));
             remote = controls;
         }

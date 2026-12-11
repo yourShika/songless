@@ -1544,6 +1544,25 @@ public sealed class PlayerController : INotifyPropertyChanged
         Notify(PlayerChange.Queue);
     }
 
+    /// <summary>Takes songs out of the history (History › Remove from History). Windows-only for now: the iPhone app has
+    /// no such action, so this adds to the port rather than mirroring Swift.</summary>
+    public void RemoveFromHistory(IEnumerable<string> trackIds)
+    {
+        var ids = trackIds.ToHashSet(StringComparer.Ordinal);
+        var kept = _recentlyPlayed.Where(p => !ids.Contains(p.Track.Id)).ToList();
+        if (kept.Count == _recentlyPlayed.Count) return;
+        SetRecentlyPlayed(kept);
+        Notify(PlayerChange.Queue);
+    }
+
+    /// <summary>Empties the history (History › Clear History). <see cref="MergeHistory"/> with the old list undoes it.</summary>
+    public void ClearHistory()
+    {
+        if (_recentlyPlayed.Count == 0) return;
+        SetRecentlyPlayed([]);
+        Notify(PlayerChange.Queue);
+    }
+
     private void SetRecentlyPlayed(List<PlayedTrack> list)
     {
         _recentlyPlayed = list;

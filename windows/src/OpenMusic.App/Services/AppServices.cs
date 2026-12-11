@@ -20,8 +20,7 @@ namespace OpenMusic.App.Services;
 /// </summary>
 public sealed class AppServices
 {
-    public static string DataDirectory { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProductInfo.FolderName);
+    public static string DataDirectory => AppPaths.Root;
 
     public AppOptions Options { get; }
     public DispatcherQueue Dispatcher { get; }
@@ -252,11 +251,20 @@ public sealed class AppServices
     }
 
     /// <summary>A song another service can't play (Spotify without Connect, a SoundCloud Go+ preview) from YouTube Music
-    /// instead, when Settings › Playback › Spotify Fallback is on: matched by title, artist and length (iOS
+    /// instead, as Settings › Playback › When a Song Can't Play says: matched by title, artist and length (iOS
     /// <c>substitute</c>). Null leaves the player to skip it.</summary>
     private async Task<Track?> StandInAsync(Track track, Exception error)
     {
-        if (!Settings.Values.SpotifyFallback || track.Provider == ProviderId.YouTubeMusic) return null;
+        var values = Settings.Values;
+        var allowed = track.Provider switch
+        {
+            ProviderId.YouTubeMusic => false,
+            // "Always YouTube Music" has no Connect to fall back from: every Spotify song plays its match.
+            ProviderId.Spotify => values.SpotifyPlayback == "youtube" || values.SpotifyFallback,
+            ProviderId.SoundCloud => values.SoundCloudPreviewFallback ?? values.SpotifyFallback,
+            _ => values.SpotifyFallback,
+        };
+        if (!allowed) return null;
         if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
         Track? stand;
         if (YouTube is { } youtube) stand = await youtube.MatchSongAsync(track);
@@ -287,6 +295,8 @@ public sealed class AppServices
         Player.CrossfadeDuration = Math.Clamp(values.CrossfadeSeconds, 0, PlayerController.MaxCrossfade);
         var style = new CrossfadeStyle(CrossfadeCurves.Parse(values.CrossfadeCurve), values.GaplessAlbums, values.FadeOnPause);
         if (Engine.Style != style) Engine.Style = style;
+        // The speakers picked in the volume panel or Settings › Playback (null: Windows' default).
+        if (Engine.OutputDeviceId != values.OutputDevice) Engine.OutputDeviceId = values.OutputDevice;
     }
 
     private void OnSessionMaybeChanged()

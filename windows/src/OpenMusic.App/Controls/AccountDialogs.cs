@@ -32,18 +32,18 @@ public static class OpenMusicSignInDialog
 
         var intro = new TextBlock
         { Style = Ui.Style("OpenMusicSecondaryTextStyle"),
-            Text = $"Your queue, what's playing and your YouTube Music sign-in follow you between {OpenMusic.Core.ProductInfo.Name} on this PC, your Mac and your iPhone.",
+            Text = Strings.F("Your queue, what's playing and your YouTube Music sign-in follow you between {0} on this PC, your Mac and your iPhone.", OpenMusic.Core.ProductInfo.Name),
             TextWrapping = TextWrapping.Wrap,
         };
-        var email = new TextBox { Header = "Email", PlaceholderText = "you@example.com", InputScope = Scope(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) };
+        var email = new TextBox { Header = Strings.T("Email"), PlaceholderText = "you@example.com", InputScope = Scope(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) };
         AutomationProperties.SetAutomationId(email, "SignInEmail");
-        var code = new TextBox { Header = "Code", PlaceholderText = "6 digits", MaxLength = 8, Visibility = Visibility.Collapsed, InputScope = Scope(Microsoft.UI.Xaml.Input.InputScopeNameValue.Number) };
+        var code = new TextBox { Header = Strings.T("Code"), PlaceholderText = Strings.T("6 digits"), MaxLength = 8, Visibility = Visibility.Collapsed, InputScope = Scope(Microsoft.UI.Xaml.Input.InputScopeNameValue.Number) };
         AutomationProperties.SetAutomationId(code, "SignInCode");
         var sent = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         // On the code step: fix the address, or ask for another code (Clerk sends a new one for the same address).
-        var changeEmail = new HyperlinkButton { Content = "Change email", Padding = new Thickness(0, 2, 0, 2) };
+        var changeEmail = new HyperlinkButton { Content = Strings.T("Change email"), Padding = new Thickness(0, 2, 0, 2) };
         AutomationProperties.SetAutomationId(changeEmail, "SignInChangeEmail");
-        var resend = new HyperlinkButton { Content = "Resend code", Padding = new Thickness(0, 2, 0, 2) };
+        var resend = new HyperlinkButton { Content = Strings.T("Resend code"), Padding = new Thickness(0, 2, 0, 2) };
         AutomationProperties.SetAutomationId(resend, "SignInResend");
         var codeLinks = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Visibility = Visibility.Collapsed };
         codeLinks.Children.Add(changeEmail);
@@ -53,7 +53,7 @@ public static class OpenMusicSignInDialog
         var progress = new ProgressBar { IsIndeterminate = true, Visibility = Visibility.Collapsed };
         var server = new TextBlock
         {
-            Text = account?.Server.IsCustom == true ? $"Server: {account.Server.Url.Host}" : $"Server: {OpenMusic.Core.ProductInfo.Name}",
+            Text = account?.Server.IsCustom == true ? Strings.F("Server: {0}", account.Server.Url.Host) : Strings.F("Server: {0}", OpenMusic.Core.ProductInfo.Name),
             Style = Ui.Style("OpenMusicTertiaryCaptionStyle"),
         };
         var panel = new StackPanel { Spacing = 12, Width = 380 };
@@ -71,10 +71,10 @@ public static class OpenMusicSignInDialog
             mark.VerticalAlignment = VerticalAlignment.Center;
             var content = new Grid();
             content.Children.Add(mark);
-            content.Children.Add(new TextBlock { Text = $"Continue with {provider.Name}", HorizontalAlignment = HorizontalAlignment.Center });
+            content.Children.Add(new TextBlock { Text = Strings.F("Continue with {0}", provider.Name), HorizontalAlignment = HorizontalAlignment.Center });
             var button = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = content, MinHeight = 34 };
             AutomationProperties.SetAutomationId(button, $"SignIn{provider.Name}");
-            AutomationProperties.SetName(button, $"Continue with {provider.Name}");
+            AutomationProperties.SetName(button, Strings.F("Continue with {0}", provider.Name));
             button.Click += async (_, _) =>
             {
                 if (account is null) return;
@@ -85,7 +85,7 @@ public static class OpenMusicSignInDialog
                 {
                     await BrowserSignIn.RunAsync(account, provider, opened: () =>
                     {
-                        sent.Text = $"Finish signing in with {provider.Name} in your browser. {OpenMusic.Core.ProductInfo.Name} continues when you're done.";
+                        sent.Text = Strings.F("Finish signing in with {0} in your browser. {1} continues when you're done.", provider.Name, OpenMusic.Core.ProductInfo.Name);
                         sent.Visibility = Visibility.Visible;
                     });
                     signedIn = true;
@@ -97,7 +97,7 @@ public static class OpenMusicSignInDialog
                     sent.Visibility = Visibility.Collapsed;
                     if (BrowserSignIn.Describe(e, provider) is { } message)
                     {
-                        error.Title = $"Couldn't sign in with {provider.Name}";
+                        error.Title = Strings.F("Couldn't sign in with {0}", provider.Name);
                         error.Message = message;
                         error.IsOpen = true;
                     }
@@ -121,10 +121,10 @@ public static class OpenMusicSignInDialog
 
         var dialog = new ContentDialog
         {
-            Title = $"Sign in to {OpenMusic.Core.ProductInfo.Name}",
+            Title = Strings.F("Sign in to {0}", OpenMusic.Core.ProductInfo.Name),
             Content = panel,
-            PrimaryButtonText = "Send Code",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = Strings.T("Send Code"),
+            CloseButtonText = Strings.T("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
         };
@@ -136,7 +136,7 @@ public static class OpenMusicSignInDialog
             email.IsEnabled = true;
             sent.Visibility = code.Visibility = codeLinks.Visibility = Visibility.Collapsed;
             code.Text = "";
-            dialog.PrimaryButtonText = "Send Code";
+            dialog.PrimaryButtonText = Strings.T("Send Code");
             dialog.IsPrimaryButtonEnabled = email.Text.Contains('@');
             email.Focus(FocusState.Programmatic);
         };
@@ -148,7 +148,7 @@ public static class OpenMusicSignInDialog
             try
             {
                 challenge = await account.StartEmailAsync(email.Text.Trim());
-                sent.Text = $"A new code is on its way to {challenge.Email}.";
+                sent.Text = Strings.F("A new code is on its way to {0}.", challenge.Email);
             }
             catch (Exception e)
             {
@@ -200,11 +200,11 @@ public static class OpenMusicSignInDialog
         void ShowCodeStep(string address)
         {
             email.IsEnabled = false;
-            sent.Text = $"Enter the code sent to {address}.";
+            sent.Text = Strings.F("Enter the code sent to {0}.", address);
             sent.Visibility = Visibility.Visible;
             code.Visibility = Visibility.Visible;
             codeLinks.Visibility = Visibility.Visible;
-            dialog.PrimaryButtonText = "Sign In";
+            dialog.PrimaryButtonText = Strings.T("Sign In");
             dialog.IsPrimaryButtonEnabled = code.Text.Trim().Length >= 6;
             code.Focus(FocusState.Programmatic);
         }
@@ -225,7 +225,7 @@ public static class OpenMusicSignInDialog
 
     private static void ShowError(InfoBar bar, Exception e)
     {
-        bar.Title = e is ServerException or ClerkException ? "Couldn't sign in" : "Something went wrong";
+        bar.Title = e is ServerException or ClerkException ? Strings.T("Couldn't sign in") : Strings.T("Something went wrong");
         bar.Message = e.Message;
         bar.IsOpen = true;
         Log.Error($"openmusic sign-in: {e.GetType().Name}");
@@ -237,15 +237,15 @@ public static class OpenMusicSignInDialog
         var account = sync.Account;
         var url = new TextBox
         {
-            Header = "Convex deployment URL",
-            PlaceholderText = "https://your-deployment.convex.cloud",
+            Header = Strings.T("Server Address"),
+            PlaceholderText = "https://sync.example.com",
             Text = account.Server.IsCustom ? account.Server.Url.AbsoluteUri : "",
             MinWidth = 380,
         };
         AutomationProperties.SetAutomationId(url, "ServerUrl");
         var help = new TextBlock
         { Style = Ui.Style("OpenMusicSecondaryTextStyle"),
-            Text = $"Run your own copy of {OpenMusic.Core.ProductInfo.Name}'s sync server and enter its address. Everyone who uses it signs in there; {OpenMusic.Core.ProductInfo.Name}'s server isn't used.",
+            Text = Strings.F("Run your own copy of {0}'s sync server and enter its address. Everyone who uses it signs in there; {1}'s server isn't used.", OpenMusic.Core.ProductInfo.Name, OpenMusic.Core.ProductInfo.Name),
             TextWrapping = TextWrapping.Wrap,
         };
         var error = new InfoBar { Severity = InfoBarSeverity.Error, IsClosable = false, IsOpen = false };
@@ -255,11 +255,11 @@ public static class OpenMusicSignInDialog
         panel.Children.Add(error);
         var dialog = new ContentDialog
         {
-            Title = "Use your own server",
+            Title = Strings.T("Use your own server"),
             Content = panel,
-            PrimaryButtonText = "Use This Server",
-            SecondaryButtonText = account.Server.IsCustom ? $"Use {OpenMusic.Core.ProductInfo.Name}'s Server" : "",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = Strings.T("Use This Server"),
+            SecondaryButtonText = account.Server.IsCustom ? Strings.F("Use {0}'s Server", OpenMusic.Core.ProductInfo.Name) : "",
+            CloseButtonText = Strings.T("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         Uri? chosen = null;
@@ -274,7 +274,7 @@ public static class OpenMusicSignInDialog
             catch (Exception e)
             {
                 args.Cancel = true;
-                error.Title = "That server can't be used";
+                error.Title = Strings.T("That server can't be used");
                 error.Message = e.Message;
                 error.IsOpen = true;
             }
@@ -328,7 +328,7 @@ public static class KeyDialogs
         var panel = new StackPanel { Spacing = 12, Width = 400 };
         var lead = new TextBlock
         { Style = Ui.Style("OpenMusicSecondaryTextStyle"),
-            Text = $"To use your YouTube Music and Spotify sign-ins here, {comparison.HolderName} has to allow this PC.",
+            Text = Strings.F("To use your YouTube Music and Spotify sign-ins here, {0} has to allow this PC.", comparison.HolderName),
             TextWrapping = TextWrapping.Wrap,
         };
         panel.Children.Add(lead);
@@ -338,9 +338,9 @@ public static class KeyDialogs
         {
             Title = comparison.Title(Here),
             Content = panel,
-            PrimaryButtonText = "Codes Match",
-            SecondaryButtonText = "Codes Don't Match",
-            CloseButtonText = "Later",
+            PrimaryButtonText = Strings.T("Codes Match"),
+            SecondaryButtonText = Strings.T("Codes Don't Match"),
+            CloseButtonText = Strings.T("Later"),
             DefaultButton = ContentDialogButton.Primary,
         };
         AutomationProperties.SetAutomationId(dialog, "CompareCodesDialog");
@@ -392,20 +392,20 @@ public static class KeyDialogs
     {
         var name = request.Device.Name;
         var panel = new StackPanel { Spacing = 12, Width = 400 };
-        panel.Children.Add(new TextBlock { Style = Ui.Style("OpenMusicSecondaryTextStyle"), Text = "Code", HorizontalAlignment = HorizontalAlignment.Center, });
+        panel.Children.Add(new TextBlock { Style = Ui.Style("OpenMusicSecondaryTextStyle"), Text = Strings.T("Code"), HorizontalAlignment = HorizontalAlignment.Center, });
         panel.Children.Add(CodeCard(CodeText(request.Code, "AllowCode")));
         panel.Children.Add(new TextBlock
         {
-            Text = $"Allow only if {name} shows this same code. It can then play with your accounts and sign in to them.",
+            Text = Strings.F("Allow only if {0} shows this same code. It can then play with your accounts and sign in to them.", name),
             TextWrapping = TextWrapping.Wrap,
         });
         var dialog = new ContentDialog
         {
-            Title = $"Allow {name} to use your YouTube Music and Spotify sign-ins?",
+            Title = Strings.F("Allow {0} to use your YouTube Music and Spotify sign-ins?", name),
             Content = panel,
-            PrimaryButtonText = "Allow",
-            SecondaryButtonText = "Don't Allow",
-            CloseButtonText = "Not Now",
+            PrimaryButtonText = Strings.T("Allow"),
+            SecondaryButtonText = Strings.T("Don't Allow"),
+            CloseButtonText = Strings.T("Not Now"),
             DefaultButton = ContentDialogButton.Close,
         };
         AutomationProperties.SetAutomationId(dialog, "AllowKeyDialog");

@@ -19,6 +19,7 @@ namespace OpenMusic.App.Services;
 ///   --size WxH               window client size in pixels
 ///   --mock-audio-url &lt;url&gt;  play this URL for every mock song instead of the generated tone
 ///   --no-restore             don't restore or save the queue
+///   --data-dir &lt;dir&gt;        with --demo or --snapshot: keep every file there, and leave the registry and media flyout alone
 ///   --onboarding             show the first run even when it was finished before
 ///   --test-sign-ins          Debug builds only: accept the sync probe's fake YouTube sign-ins (live sync tests)
 ///   --device-name &lt;name&gt;   the name this PC shows to your other devices, for this run
@@ -106,6 +107,7 @@ public sealed class AppOptions
                     break;
                 case "--mock-audio-url": o.MockAudioUrl = Uri.TryCreate(Next(), UriKind.Absolute, out var u) ? u : null; break;
                 case "--no-restore": o.NoRestore = true; break;
+                case "--data-dir": Next(); break; // read by AppPaths before anything starts
                 case "--demo": o.Demo = true; break;
                 case "--demo-sync": o.DemoSync = true; break;
                 case "--device-name": o.DeviceName = Next(); break;
@@ -129,7 +131,7 @@ public sealed class AppOptions
         foreach (var dir in new[]
         {
             Path.Combine(AppContext.BaseDirectory, "demo-art"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), OpenMusic.Core.ProductInfo.FolderName, "demo-art"),
+            Path.Combine(AppPaths.Root, "demo-art"),
         })
         {
             if (Directory.Exists(dir)) return dir;

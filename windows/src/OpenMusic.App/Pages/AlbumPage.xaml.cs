@@ -1,3 +1,4 @@
+using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -12,6 +13,7 @@ public sealed partial class AlbumPage : Page
     public AlbumPage()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         Songs.Numbered = true;
         Cover.Translation = new System.Numerics.Vector3(0, 0, 16);
         Cover.Shadow = new Microsoft.UI.Xaml.Media.ThemeShadow();
@@ -46,7 +48,7 @@ public sealed partial class AlbumPage : Page
         {
             Title = ViewModel.Title,
             Content = new ScrollViewer { Content = panel, MaxHeight = 480 },
-            CloseButtonText = "Close",
+            CloseButtonText = Strings.T("Close"),
             DefaultButton = ContentDialogButton.Close,
         };
         await Services.Dialogs.ShowAsync(dialog);

@@ -37,7 +37,7 @@ public abstract partial class PageViewModel : ObservableObject
         catch (ProviderException e) when (e.Kind == ProviderErrorKind.NotSignedIn)
         {
             NeedsSignIn = true;
-            ShellPage.Current?.ShowPageError("Sign in to YouTube Music", $"Sign in to see your {what}.", "Sign In",
+            ShellPage.Current?.ShowPageError(Strings.T("Sign in to YouTube Music"), Strings.F("Sign in to see {0}.", what), Strings.T("Sign In"),
                 () => { ShellPage.Current.SignInToYouTube(); return Task.CompletedTask; });
         }
         catch (OperationCanceledException)
@@ -47,7 +47,7 @@ public abstract partial class PageViewModel : ObservableObject
         {
             Error = e.Message;
             Log.Error($"page load ({what}): {e.GetType().Name}: {e.Message}");
-            ShellPage.Current?.ShowPageError($"Couldn't load {what}", Friendly(e), "Try Again", Retry);
+            ShellPage.Current?.ShowPageError(Strings.F("Couldn't load {0}", what), Friendly(e), Strings.T("Try Again"), Retry);
         }
         finally
         {
@@ -57,8 +57,8 @@ public abstract partial class PageViewModel : ObservableObject
 
     public static string Friendly(Exception e) => e switch
     {
-        ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException => "Check your internet connection.",
-        ProviderException { Kind: ProviderErrorKind.RateLimited } => $"YouTube Music asked {ProductInfo.Name} to slow down. Try again in a minute.",
+        ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException => Strings.T("Check your internet connection."),
+        ProviderException { Kind: ProviderErrorKind.RateLimited } => Strings.F("YouTube Music asked {0} to slow down. Try again in a minute.", ProductInfo.Name),
         _ => e.Message,
     };
 
@@ -115,14 +115,14 @@ public sealed partial class ShelvesViewModel : PageViewModel
         catch (Exception) when (saved is not null)
         {
             // Offline with something saved: keep showing it, and say it may be old.
-            ShellPage.Current?.ShowPageError($"Couldn't refresh {(kind == "new" ? "New" : "Home")}", "Showing what was saved. Check your internet connection.", "Try Again", Retry);
+            ShellPage.Current?.ShowPageError(Strings.F("Couldn't refresh {0}", kind == "new" ? Strings.T("New Releases") : Strings.T("Home")), Strings.T("Showing what was saved. Check your internet connection."), Strings.T("Try Again"), Retry);
             throw new OperationCanceledException();
         }
         finally
         {
             if (request == _request) IsRefreshing = false;
         }
-    }, kind == "home" ? "Home" : "New");
+    }, kind == "home" ? Strings.T("Home") : Strings.T("New Releases"));
 
     private static bool SameShelves(IReadOnlyList<Shelf> a, IReadOnlyList<Shelf> b) =>
         a.Count == b.Count && a.Zip(b).All(p => p.First.Title == p.Second.Title && p.First.Items.Count == p.Second.Items.Count
@@ -160,7 +160,7 @@ public sealed partial class AlbumViewModel : PageViewModel
         var genre = a.Extra.GetValueOrDefault("genre");
         var minutes = (int)(detail.Tracks.Sum(t => t.Duration ?? 0) / 60);
         Meta = string.Join(" · ", new[] { Format.AlbumKind(a.Kind), genre, a.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            detail.Tracks.Count > 0 ? $"{detail.Tracks.Count} song{(detail.Tracks.Count == 1 ? "" : "s")}, {minutes} min" : null }.Where(x => !string.IsNullOrEmpty(x)));
+            detail.Tracks.Count > 0 ? Format.SongCount(detail.Tracks.Count) + ", " + Strings.F("{0} min", minutes) : null }.Where(x => !string.IsNullOrEmpty(x)));
         Summary = detail.Summary ?? "";
         Footnote = detail.Footnote ?? "";
         Tracks = detail.Tracks.Select((t, i) => new TrackRow(t, i, showNumber: true) { ShowArtist = t.ArtistLine != a.ArtistLine }).ToList();
@@ -168,7 +168,7 @@ public sealed partial class AlbumViewModel : PageViewModel
             : ShelfModel.Of($"more-{id}", $"More by {a.Artists.FirstOrDefault()?.Name ?? a.ArtistLine}", ShelfStyle.Carousel, detail.MoreByArtist.Select(MediaItem.Of));
         OnPropertyChanged(nameof(Context));
         PlayState.Update();
-    }, "this album");
+    }, Strings.T("this album"));
 
     [RelayCommand]
     public void Play() => Services.Player.Play(Tracks.Select(t => t.Track).ToList(), shuffled: false, context: Context);
@@ -217,7 +217,7 @@ public sealed partial class ArtistViewModel : PageViewModel
         if (detail.Related.Count > 0) shelves.Add(ShelfModel.Of("related", "Similar Artists", ShelfStyle.Artists, detail.Related.Select(MediaItem.Of)));
         Shelves = shelves;
         OnPropertyChanged(nameof(Context));
-    }, "this artist");
+    }, Strings.T("this artist"));
 
     [RelayCommand]
     public void Play() => Services.Player.Play(TopTracks.Select(t => t.Track).ToList(), shuffled: false, context: Context);
@@ -277,7 +277,7 @@ public sealed partial class PlaylistViewModel : PageViewModel
         // Short playlists load whole (a few requests) so the header can give their length.
         while (generation == _generation && (pager.WantsEagerPage || pager.WantsEmptyPage))
             await LoadMoreCore(eager: pager.WantsEagerPage, empty: pager.WantsEmptyPage);
-    }, "this playlist");
+    }, Strings.T("this playlist"));
 
     private void Apply(Playlist p)
     {
@@ -295,7 +295,7 @@ public sealed partial class PlaylistViewModel : PageViewModel
         var seconds = pager.Tracks.Sum(t => (t.Duration ?? 0) * pager.Copies.GetValueOrDefault(t.Id, 1));
         Meta = pager.IsComplete || pager.KnownTotal is null
             ? Format.Songs(pager.EntryTotal, seconds)
-            : $"{pager.EntryTotal} songs";
+            : Format.SongCount(pager.EntryTotal);
     }
 
     /// <summary>The list scrolled near its end: the next page.</summary>
@@ -318,7 +318,7 @@ public sealed partial class PlaylistViewModel : PageViewModel
         for (var i = before; i < pager.Tracks.Count; i++) Tracks.Add(new TrackRow(pager.Tracks[i], i));
         UpdateMeta();
         if (pager.Error is { } error)
-            ShellPage.Current?.ShowPageError("Couldn't load more of this playlist", error, "Try Again", async () =>
+            ShellPage.Current?.ShowPageError(Strings.T("Couldn't load more of this playlist"), error, Strings.T("Try Again"), async () =>
             {
                 pager.ClearError();
                 await LoadMoreAsync();
@@ -397,7 +397,7 @@ public sealed partial class SearchViewModel : PageViewModel
         if (results.Playlists.Count > 0) shelves.Add(ShelfModel.Of("playlists", "Playlists", ShelfStyle.Carousel, results.Playlists.Select(MediaItem.Of)));
         Shelves = shelves;
         IsEmpty = results.IsEmpty;
-    }, "results");
+    }, Strings.T("the results"));
 }
 
 /// <summary>Library lists: songs, liked songs, albums, artists, recently added. Need a YouTube Music sign-in.</summary>
@@ -409,11 +409,11 @@ public sealed partial class LibraryViewModel : PageViewModel
 
     private static string Noun(LibraryKind kind) => kind switch
     {
-        LibraryKind.LikedSongs => "liked songs",
-        LibraryKind.Songs => "songs",
-        LibraryKind.Albums => "albums",
-        LibraryKind.Artists => "artists",
-        _ => "library",
+        LibraryKind.LikedSongs => Strings.T("liked songs"),
+        LibraryKind.Songs => Strings.T("songs"),
+        LibraryKind.Albums => Strings.T("albums"),
+        LibraryKind.Artists => Strings.T("artists"),
+        _ => Strings.T("library"),
     };
 
     public Task LoadSongsAsync(LibraryKind kind) => Run(async () =>
@@ -435,7 +435,7 @@ public sealed partial class LibraryViewModel : PageViewModel
         var items = await LoadAll(kind);
         // "Recently Added": the service lists saved albums newest first already for YouTube; the mock reverses.
         Cards = (newestFirst && Services.IsDemo ? Enumerable.Reverse(items) : items).Select(i => new CardItem(i)).ToList();
-        Summary = $"{Cards.Count} {(kind == LibraryKind.Artists ? "artists" : "albums")}";
+        Summary = kind == LibraryKind.Artists ? Strings.F("{0} artists", Cards.Count) : Strings.F("{0} albums", Cards.Count);
     }, Noun(kind));
 
     private static Task<List<MediaItem>> LoadAll(LibraryKind kind) => Services.Cache.GetAsync($"library:all:{kind}", async () =>

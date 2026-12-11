@@ -1,72 +1,116 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Windows.System;
 
 namespace OpenMusic.App.Services;
 
 /// <summary>
-/// Every keyboard shortcut, in one list: the shell registers them as KeyboardAccelerators and Help › Keyboard Shortcuts
-/// shows the same list, so the two can't disagree.
+/// Every keyboard shortcut, in one list: the shell (and the mini player, for the playback ones) registers them as
+/// KeyboardAccelerators, Help › Keyboard Shortcuts shows the same list, and tooltips name them from here, so none of
+/// them can disagree. Playback goes through <see cref="Transport"/>, so the keys control what the bar shows.
 /// </summary>
 public static class Shortcuts
 {
-    public sealed record Shortcut(string Group, string Action, VirtualKey Key, VirtualKeyModifiers Modifiers, string Keys, Action Run, bool WhileTyping = false);
+    public sealed record Shortcut(string Id, string Group, string Action, VirtualKey Key, VirtualKeyModifiers Modifiers, string Keys, Action Run, bool WhileTyping = false);
 
     public static IReadOnlyList<Shortcut> All { get; } = Build();
 
     private static IReadOnlyList<Shortcut> Build()
     {
         static ShellPage Shell() => ShellPage.Current;
-        static OpenMusic.Core.PlayerController Player() => App.Services.Player;
         const VirtualKeyModifiers Ctrl = VirtualKeyModifiers.Control;
+        const VirtualKeyModifiers Shift = VirtualKeyModifiers.Shift;
         const VirtualKeyModifiers None = VirtualKeyModifiers.None;
         return
         [
-            new("Playback", "Play or pause", VirtualKey.Space, None, "Space", () => Player().TogglePlayPause()),
-            new("Playback", "Play or pause", VirtualKey.P, Ctrl, "Ctrl+P", () => Player().TogglePlayPause()),
-            new("Playback", "Next song", VirtualKey.Right, Ctrl, "Ctrl+Right", () => Player().Next()),
-            new("Playback", "Previous song", VirtualKey.Left, Ctrl, "Ctrl+Left", () => Player().Previous()),
-            new("Playback", "Volume up", VirtualKey.Up, Ctrl, "Ctrl+Up", () => Player().Volume = Math.Min(1, Player().Volume + 0.05f)),
-            new("Playback", "Volume down", VirtualKey.Down, Ctrl, "Ctrl+Down", () => Player().Volume = Math.Max(0, Player().Volume - 0.05f)),
-            new("Playback", "Shuffle on or off", VirtualKey.S, Ctrl, "Ctrl+S", () => Player().Shuffle = !Player().Shuffle),
-            new("Playback", "Repeat: off, all, one", VirtualKey.R, Ctrl, "Ctrl+R", () => App.Services.PlayerViewModel.CycleRepeat()),
-            new("View", "Search", VirtualKey.F, Ctrl, "Ctrl+F", () => Shell().FocusSearch(), WhileTyping: true),
-            new("View", "Lyrics", VirtualKey.L, Ctrl, "Ctrl+L", () => Shell().TogglePane(Controls.SidePaneTab.Lyrics), WhileTyping: true),
-            new("View", "Up Next", VirtualKey.U, Ctrl, "Ctrl+U", () => Shell().TogglePane(Controls.SidePaneTab.UpNext), WhileTyping: true),
-            new("View", "Now Playing", VirtualKey.N, Ctrl, "Ctrl+N", () => Shell().ShowNowPlaying(!Shell().IsNowPlayingOpen), WhileTyping: true),
-            new("View", "Mini player", VirtualKey.M, Ctrl, "Ctrl+M", () => App.MainWindow?.ShowMiniPlayer(), WhileTyping: true),
-            new("View", "Devices", VirtualKey.D, Ctrl, "Ctrl+D", () => Shell().ShowDevices(), WhileTyping: true),
-            new("Go", "Back", VirtualKey.Left, VirtualKeyModifiers.Menu, "Alt+Left", () => Shell().GoBack(), WhileTyping: true),
-            new("Go", "Home", VirtualKey.Number1, Ctrl, "Ctrl+1", () => Shell().Navigate("home"), WhileTyping: true),
-            new("Go", "New", VirtualKey.Number2, Ctrl, "Ctrl+2", () => Shell().Navigate("new"), WhileTyping: true),
-            new("Go", "Radio", VirtualKey.Number3, Ctrl, "Ctrl+3", () => Shell().Navigate("radio"), WhileTyping: true),
-            new("Go", "Settings", (VirtualKey)188, Ctrl, "Ctrl+,", () => Shell().Navigate("settings"), WhileTyping: true),
-            new("Go", "Keyboard shortcuts", (VirtualKey)191, Ctrl, "Ctrl+/", () => _ = ShowDialogAsync(), WhileTyping: true),
-            new("Go", "Keyboard shortcuts", VirtualKey.F1, None, "F1", () => _ = ShowDialogAsync(), WhileTyping: true),
-            new("Go", "Close Now Playing", VirtualKey.Escape, None, "Esc", () => Shell().ShowNowPlaying(false)),
+            new("playpause", "Playback", "Play or Pause", VirtualKey.Space, None, "Space", Transport.TogglePlayPause),
+            new("next", "Playback", "Next Song", VirtualKey.Right, Ctrl, "Ctrl+Right", Transport.Next),
+            new("previous", "Playback", "Previous Song", VirtualKey.Left, Ctrl, "Ctrl+Left", Transport.Previous),
+            new("forward", "Playback", "Forward 10 Seconds", VirtualKey.Right, Shift, "Shift+Right", () => Transport.SeekBy(10)),
+            new("back", "Playback", "Back 10 Seconds", VirtualKey.Left, Shift, "Shift+Left", () => Transport.SeekBy(-10)),
+            new("volumeup", "Playback", "Volume Up", VirtualKey.Up, Ctrl, "Ctrl+Up", () => Transport.VolumeBy(0.05)),
+            new("volumedown", "Playback", "Volume Down", VirtualKey.Down, Ctrl, "Ctrl+Down", () => Transport.VolumeBy(-0.05)),
+            new("mute", "Playback", "Mute or Unmute", VirtualKey.M, None, "M", Transport.ToggleMute),
+            new("like", "Playback", "Like or Unlike", VirtualKey.L, Ctrl | Shift, "Ctrl+Shift+L", () => _ = App.Services.PlayerViewModel.ToggleLike()),
+            new("shuffle", "Playback", "Shuffle On or Off", VirtualKey.S, Ctrl, "Ctrl+S", () => App.Services.Player.Shuffle = !App.Services.Player.Shuffle),
+            new("repeat", "Playback", "Repeat: Off, All, One", VirtualKey.R, Ctrl, "Ctrl+R", () => App.Services.PlayerViewModel.CycleRepeat()),
+            new("newplaylist", "Edit", "New Playlist", VirtualKey.N, Ctrl, "Ctrl+N", () => _ = Shell().NewMixAsync(), WhileTyping: true),
+            new("undo", "Edit", "Undo", VirtualKey.Z, Ctrl, "Ctrl+Z", () => Shell().Undo()),
+            new("search", "View", "Search", VirtualKey.F, Ctrl, "Ctrl+F", () => Shell().FocusSearch(), WhileTyping: true),
+            new("nowplaying", "View", "Now Playing", VirtualKey.P, Ctrl, "Ctrl+P", () => Shell().ShowNowPlaying(!Shell().IsNowPlayingOpen), WhileTyping: true),
+            new("lyrics", "View", "Lyrics", VirtualKey.L, Ctrl, "Ctrl+L", () => Shell().TogglePane(Controls.SidePaneTab.Lyrics), WhileTyping: true),
+            new("queue", "View", "Playing Next", VirtualKey.U, Ctrl, "Ctrl+U", () => Shell().TogglePane(Controls.SidePaneTab.UpNext), WhileTyping: true),
+            new("mini", "View", "Mini Player", VirtualKey.M, Ctrl, "Ctrl+M", () => App.MainWindow?.ShowMiniPlayer(), WhileTyping: true),
+            new("devices", "View", "Devices", VirtualKey.D, Ctrl, "Ctrl+D", () => Shell().ShowDevices(), WhileTyping: true),
+            new("close", "View", "Close Now Playing or the Pane", VirtualKey.Escape, None, "Esc", () => Shell().CloseTopmost()),
+            new("goback", "Go", "Back", VirtualKey.Left, VirtualKeyModifiers.Menu, "Alt+Left", () => Shell().GoBack(), WhileTyping: true),
+            new("goforward", "Go", "Forward", VirtualKey.Right, VirtualKeyModifiers.Menu, "Alt+Right", () => Shell().GoForward(), WhileTyping: true),
+            new("home", "Go", "Home", VirtualKey.Number1, Ctrl, "Ctrl+1", () => Shell().Navigate("home"), WhileTyping: true),
+            new("browse", "Go", "Search", VirtualKey.Number2, Ctrl, "Ctrl+2", () => Shell().Navigate("search"), WhileTyping: true),
+            new("library", "Go", "Library", VirtualKey.Number3, Ctrl, "Ctrl+3", () => Shell().Navigate("library"), WhileTyping: true),
+            new("history", "Go", "History", VirtualKey.Number4, Ctrl, "Ctrl+4", () => Shell().Navigate("history"), WhileTyping: true),
+            new("settings", "Go", "Settings", (VirtualKey)188, Ctrl, "Ctrl+,", () => Shell().Navigate("settings"), WhileTyping: true),
+            new("help", "Go", "Keyboard Shortcuts", (VirtualKey)191, Ctrl, "Ctrl+/", () => _ = ShowDialogAsync(), WhileTyping: true),
+            new("help2", "Go", "Keyboard Shortcuts", VirtualKey.F1, None, "F1", () => _ = ShowDialogAsync(), WhileTyping: true),
         ];
     }
 
-    /// <summary>Adds the accelerators to <paramref name="element"/>. Space is handled by the shell's key preview (it must
-    /// not press the focused button), so it isn't an accelerator.</summary>
-    public static void Register(UIElement element, Func<bool> isTyping)
+    /// <summary>The keys of shortcut <paramref name="id"/> as people read them in this language ("Strg+L").</summary>
+    public static string KeysFor(string id) => All.FirstOrDefault(s => s.Id == id) is { } s ? KeysText(s.Keys) : "";
+
+    /// <summary>A tooltip naming the shortcut: "Lyrics (Ctrl+L)", with the label already translated.</summary>
+    public static string Tip(string label, string id) => KeysFor(id) is { Length: > 0 } keys ? $"{label} ({keys})" : label;
+
+    /// <summary>Key names in the language in use (German keyboards say Strg and Umschalt).</summary>
+    public static string KeysText(string keys) => string.Join("+", keys.Split('+').Select(k => k switch
+    {
+        "Ctrl" or "Shift" or "Alt" or "Space" or "Left" or "Right" or "Up" or "Down" => Strings.T(k),
+        _ => k,
+    }));
+
+    /// <summary>Adds the accelerators to <paramref name="element"/> (the playback ones only, for the mini player). Space
+    /// is handled by <see cref="HandleSpace"/> in a key preview (it must not take a key a focused control needs), so it
+    /// isn't an accelerator.</summary>
+    public static void Register(UIElement element, Func<bool> isTyping, bool playbackOnly = false)
     {
         element.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
-        foreach (var s in All.Where(s => s.Key != VirtualKey.Space))
+        foreach (var s in All.Where(s => s.Key != VirtualKey.Space && (!playbackOnly || s.Group == "Playback")))
         {
             var accelerator = new KeyboardAccelerator { Key = s.Key, Modifiers = s.Modifiers };
             accelerator.Invoked += (_, e) =>
             {
-                if (ShellPage.Current.IsOnboarding) return;
+                if (ShellPage.Current.IsOnboarding || Dialogs.Current is not null) return;
                 if (!s.WhileTyping && isTyping()) return;
-                if (s.Key == VirtualKey.Escape && !ShellPage.Current.IsNowPlayingOpen) return;
+                // Esc first goes to whatever is open (a flyout, a menu); it closes Now Playing or the pane otherwise.
+                if (s.Key == VirtualKey.Escape && !ShellPage.Current.CanCloseTopmost) return;
                 s.Run();
                 e.Handled = true;
             };
             element.KeyboardAccelerators.Add(accelerator);
         }
     }
+
+    /// <summary>
+    /// Space plays and pauses, except where the focused control needs it: a text field, and a button, switch, check box,
+    /// list row or combo box the listener reached with the keyboard (Tab or arrows), which Space presses as usual. A
+    /// control that only has focus because it was clicked doesn't keep Space from the player.
+    /// </summary>
+    public static void HandleSpace(XamlRoot? root, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Space || Dialogs.Current is not null) return;
+        var focused = FocusManager.GetFocusedElement(root);
+        if (IsTyping(focused)) return;
+        if (focused is Control { FocusState: FocusState.Keyboard } control && TakesSpace(control)) return;
+        Transport.TogglePlayPause();
+        e.Handled = true;
+    }
+
+    public static bool IsTyping(object? focused) => focused is TextBox or AutoSuggestBox or RichEditBox or PasswordBox or NumberBox;
+
+    private static bool TakesSpace(Control control) =>
+        control is ButtonBase or ToggleSwitch or ComboBox or SelectorItem or MenuFlyoutItemBase or NavigationViewItem or RatingControl or TreeViewItem;
 
     /// <summary>Help › Keyboard Shortcuts.</summary>
     public static async Task ShowDialogAsync()
@@ -76,7 +120,7 @@ public static class Shortcuts
         {
             list.Children.Add(new TextBlock
             {
-                Text = group.Key,
+                Text = Strings.T(group.Key),
                 Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
                 Margin = new Thickness(0, list.Children.Count == 0 ? 0 : 14, 0, 4),
             });
@@ -85,19 +129,28 @@ public static class Shortcuts
                 var row = new Grid { ColumnSpacing = 24, Padding = new Thickness(0, 3, 0, 3) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                row.Children.Add(new TextBlock { Text = byAction.Key, VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(new TextBlock { Text = Strings.T(byAction.Key), VerticalAlignment = VerticalAlignment.Center });
                 var keys = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-                foreach (var s in byAction) keys.Children.Add(KeyCap(s.Keys));
+                foreach (var s in byAction) keys.Children.Add(KeyCap(KeysText(s.Keys)));
                 Grid.SetColumn(keys, 1);
                 row.Children.Add(keys);
                 list.Children.Add(row);
             }
         }
+        // The mouse's side buttons, which aren't keys.
+        var mouse = new Grid { ColumnSpacing = 24, Padding = new Thickness(0, 3, 0, 3) };
+        mouse.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        mouse.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        mouse.Children.Add(new TextBlock { Text = Strings.T("Back and Forward"), VerticalAlignment = VerticalAlignment.Center });
+        var buttons = KeyCap(Strings.T("Mouse Side Buttons"));
+        Grid.SetColumn(buttons, 1);
+        mouse.Children.Add(buttons);
+        list.Children.Add(mouse);
         var dialog = new ContentDialog
         {
-            Title = "Keyboard shortcuts",
+            Title = Strings.T("Keyboard Shortcuts"),
             Content = new ScrollViewer { Content = list, MaxHeight = 520, Padding = new Thickness(0, 0, 16, 0) },
-            CloseButtonText = "Close",
+            CloseButtonText = Strings.T("Close"),
             DefaultButton = ContentDialogButton.Close,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(dialog, "ShortcutsDialog");

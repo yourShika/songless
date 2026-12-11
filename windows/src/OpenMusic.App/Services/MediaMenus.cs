@@ -21,6 +21,13 @@ public static class MediaMenus
 
     private static IMusicProvider P(ProviderId id) => S.ProviderFor(id);
     private static ShellPage Shell => ShellPage.Current;
+    private static string T(string english) => Strings.T(english);
+
+    // One glyph per action, the same in every menu (and none shared by two actions).
+    public const string PlayGlyph = "\uE768", ShuffleGlyph = "\uE8B1", PlayNextGlyph = "\uE8FD", AddToQueueGlyph = "\uECC8",
+        RadioGlyph = "\uEC05", AlbumGlyph = "\uE93C", ArtistGlyph = "\uE77B", AddToPlaylistGlyph = "\uE90B", NewPlaylistGlyph = "\uE710",
+        RemoveGlyph = "\uECC9", DeleteGlyph = "\uE74D", RenameGlyph = "\uE8AC", LinkGlyph = "\uE71B", LikeGlyph = "\uEB51", LikedGlyph = "\uEB52",
+        MixGlyph = "\uE8D6", PlaylistGlyph = "\uEC4F";
 
     /// <summary>The menu for a card or a search suggestion.</summary>
     public static MenuFlyout For(MediaItem item) => item switch
@@ -31,6 +38,20 @@ public static class MediaMenus
         MediaItem.PlaylistItem p => ForPlaylist(p.Playlist),
         _ => new MenuFlyout(),
     };
+
+    /// <summary>Cards with a Play button on hover: songs, albums and playlists (an artist's card opens the artist).</summary>
+    public static bool CanPlay(MediaItem item) => item is MediaItem.TrackItem or MediaItem.AlbumItem or MediaItem.PlaylistItem;
+
+    /// <summary>Plays a card's song, album or playlist from the start, as its menu's Play does.</summary>
+    public static void Play(MediaItem item)
+    {
+        switch (item)
+        {
+            case MediaItem.TrackItem t: S.Player.Play(t.Track); break;
+            case MediaItem.AlbumItem a: _ = WithTracks(a.Album, (t, c) => S.Player.Play(t, shuffled: false, context: c)); break;
+            case MediaItem.PlaylistItem p: _ = WithTracks(p.Playlist, (t, c) => S.Player.Play(t, shuffled: false, context: c)); break;
+        }
+    }
 
     /// <summary>A song's menu. <paramref name="list"/> plays the whole list from the song; <paramref name="inPlaylist"/>
     /// adds Remove from Playlist for an editable playlist.</summary>
@@ -45,38 +66,94 @@ public static class MediaMenus
             var signedIn = service.IsSignedIn;
             var caps = service.Capabilities;
             var account = WriteAccount(service);
-            menu.Items.Add(Item("Play", "\uE768", "MenuPlay", () =>
+            menu.Items.Add(Item(T("Play"), PlayGlyph, "MenuPlay", () =>
             {
                 if (list?.Invoke() is { } l) S.Player.Play(l.Tracks, startAt: l.Index, context: l.Context);
                 else S.Player.Play(track);
             }));
-            menu.Items.Add(Item("Play Next", "\uE8FD", "MenuPlayNext", () => { S.Player.PlayNext([track]); Shell.ShowNotice($"“{track.Title}” plays next", InfoBarSeverity.Informational); }));
-            menu.Items.Add(Item("Add to Queue", "\uE710", "MenuAddToQueue", () => { S.Player.AddToQueue([track]); Shell.ShowNotice($"Added “{track.Title}” to the queue", InfoBarSeverity.Informational); }));
+            menu.Items.Add(PlayNextItem([track], track.Title));
+            menu.Items.Add(AddToQueueItem([track], track.Title));
             if (caps.HasFlag(ProviderCapabilities.Radio))
-                menu.Items.Add(Item("Start Radio", "\uEC05", "MenuStartRadio", () => _ = StartTrackRadioAsync(track)));
+                menu.Items.Add(Item(T("Start Radio"), RadioGlyph, "MenuStartRadio", () => _ = StartTrackRadioAsync(track)));
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(Item("Go to Album", "\uE93C", "MenuGoToAlbum", () => _ = GoToAlbumAsync(track)));
-            menu.Items.Add(Item("Go to Artist", "\uE77B", "MenuGoToArtist", () => _ = GoToArtistAsync(track)));
+            menu.Items.Add(Item(T("Go to Album"), AlbumGlyph, "MenuGoToAlbum", () => _ = GoToAlbumAsync(track)));
+            menu.Items.Add(Item(T("Go to Artist"), ArtistGlyph, "MenuGoToArtist", () => _ = GoToArtistAsync(track)));
             menu.Items.Add(new MenuFlyoutSeparator());
-            // Songless playlists take songs from any service; the service's own only its songs, when signed in.
-            var serviceEditable = signedIn && caps.HasFlag(ProviderCapabilities.PlaylistEditing) && track.Provider == Provider.Id;
-            menu.Items.Add(AddToPlaylistMenu([track], serviceEditable ? account : null, service));
+            menu.Items.Add(AddToPlaylistMenu([track], service));
+            if (signedIn && caps.HasFlag(ProviderCapabilities.Like)) menu.Items.Add(LikeItem(track, account));
             if (inMix is { } mixId)
-                menu.Items.Add(Item(Strings.Get("RemoveFromPlaylist", "Remove from This Playlist"), "\uE74D", "MenuRemoveFromMix", () =>
-                {
-                    S.Mixes.Remove(track, mixId);
-                    removed?.Invoke();
-                }));
-            if (signedIn && (caps.HasFlag(ProviderCapabilities.PlaylistEditing) || caps.HasFlag(ProviderCapabilities.Like)))
-            {
-                if (caps.HasFlag(ProviderCapabilities.Like)) menu.Items.Add(LikeItem(track, account));
-                if (inPlaylist is { IsEditable: true } playlist && caps.HasFlag(ProviderCapabilities.PlaylistEditing))
-                    menu.Items.Add(Item("Remove from Playlist", "\uE74D", "MenuRemoveFromPlaylist", () => _ = RemoveAsync(track, playlist, account, removed)));
-            }
+                menu.Items.Add(RemoveFromPlaylistItem(() => RemoveFromMix([track], mixId, removed)));
+            else if (signedIn && inPlaylist is { IsEditable: true } playlist && caps.HasFlag(ProviderCapabilities.PlaylistEditing))
+                menu.Items.Add(RemoveFromPlaylistItem(() => _ = RemoveAsync([track], playlist, account, removed)));
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(CopyLinkItem(MediaItem.Of(track)));
         };
         return menu;
+    }
+
+    /// <summary>The menu for several selected songs: what applies to all of them at once.</summary>
+    public static MenuFlyout ForTracks(IReadOnlyList<Track> tracks, PlaybackContext? context, Playlist? inPlaylist = null, Action? removed = null, Guid? inMix = null)
+    {
+        var menu = new MenuFlyout();
+        menu.Opening += (_, _) =>
+        {
+            menu.Items.Clear();
+            var count = Strings.F("{0} songs", tracks.Count);
+            menu.Items.Add(Item(T("Play"), PlayGlyph, "MenuPlay", () => S.Player.Play(tracks, startAt: 0, context: context)));
+            menu.Items.Add(PlayNextItem(tracks, count));
+            menu.Items.Add(AddToQueueItem(tracks, count));
+            menu.Items.Add(new MenuFlyoutSeparator());
+            // A service's playlist holds only its own songs: offered when they're all from one service.
+            var services = tracks.Select(t => t.Provider).Distinct().ToList();
+            menu.Items.Add(AddToPlaylistMenu(tracks, services.Count == 1 ? P(services[0]) : null));
+            if (inMix is { } mixId)
+                menu.Items.Add(RemoveFromPlaylistItem(() => RemoveFromMix(tracks, mixId, removed)));
+            else if (inPlaylist is { IsEditable: true } playlist && P(playlist.Provider) is { IsSignedIn: true } owner
+                && owner.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing))
+                menu.Items.Add(RemoveFromPlaylistItem(() => _ = RemoveAsync(tracks, playlist, WriteAccount(owner), removed)));
+        };
+        return menu;
+    }
+
+    private static MenuFlyoutItem PlayNextItem(IReadOnlyList<Track> tracks, string what, PlaybackContext? context = null) =>
+        Item(T("Play Next"), PlayNextGlyph, "MenuPlayNext", () =>
+        {
+            S.Player.PlayNext(tracks, context);
+            Shell.ShowNotice(Strings.F("“{0}” plays next", what), InfoBarSeverity.Informational);
+        });
+
+    private static MenuFlyoutItem AddToQueueItem(IReadOnlyList<Track> tracks, string what, PlaybackContext? context = null) =>
+        Item(T("Add to Queue"), AddToQueueGlyph, "MenuAddToQueue", () =>
+        {
+            S.Player.AddToQueue(tracks, context);
+            Shell.ShowNotice(Strings.F("Added “{0}” to the queue", what), InfoBarSeverity.Informational);
+        });
+
+    private static MenuFlyoutItem RemoveFromPlaylistItem(Action run) => Item(T("Remove from Playlist"), RemoveGlyph, "MenuRemoveFromPlaylist", run);
+
+    /// <summary>Takes songs out of a Songless playlist, with Undo (Ctrl+Z, or the toast) putting them back where they were.</summary>
+    public static void RemoveFromMix(IReadOnlyList<Track> tracks, Guid mixId, Action? removed = null)
+    {
+        if (S.Mixes.Get(mixId) is not { } mix) return;
+        var before = mix.Tracks.ToList();
+        foreach (var track in tracks) S.Mixes.Remove(track, mixId);
+        removed?.Invoke();
+        S.Undo.Register(T("Remove from Playlist"), () => RestoreMix(mixId, before));
+        var what = tracks.Count == 1 ? tracks[0].Title : Strings.F("{0} songs", tracks.Count);
+        Shell.ShowNotice(Strings.F("Removed “{0}” from {1}", what, mix.Title), InfoBarSeverity.Success, T("Undo"), () => Shell.Undo());
+    }
+
+    /// <summary>Puts a Songless playlist's songs back in the order they had (the songs removed since go back in).</summary>
+    private static void RestoreMix(Guid mixId, IReadOnlyList<Track> order)
+    {
+        if (S.Mixes.Get(mixId) is null) return;
+        S.Mixes.Add(order, mixId);
+        for (var target = 0; target < order.Count; target++)
+        {
+            if (S.Mixes.Get(mixId) is not { } now) return;
+            var from = now.Tracks.ToList().FindIndex(t => t.Id == order[target].Id);
+            if (from >= 0 && from != target) S.Mixes.Move(mixId, from, target);
+        }
     }
 
     public static MenuFlyout ForAlbum(Album album)
@@ -85,21 +162,18 @@ public static class MediaMenus
         menu.Opening += (_, _) =>
         {
             menu.Items.Clear();
-            menu.Items.Add(Item("Play", "\uE768", "MenuPlay", () => _ = WithTracks(album, (t, c) => S.Player.Play(t, shuffled: false, context: c))));
-            menu.Items.Add(Item("Shuffle", "\uE8B1", "MenuShuffle", () => _ = WithTracks(album, (t, c) => S.Player.Play(t, shuffled: true, context: c))));
-            menu.Items.Add(Item("Play Next", "\uE8FD", "MenuPlayNext", () => _ = WithTracks(album, (t, c) => { S.Player.PlayNext(t, c); Shell.ShowNotice($"“{album.Title}” plays next", InfoBarSeverity.Informational); })));
-            menu.Items.Add(Item("Add to Queue", "\uE710", "MenuAddToQueue", () => _ = WithTracks(album, (t, c) => { S.Player.AddToQueue(t, c); Shell.ShowNotice($"Added “{album.Title}” to the queue", InfoBarSeverity.Informational); })));
+            menu.Items.Add(Item(T("Play"), PlayGlyph, "MenuPlay", () => _ = WithTracks(album, (t, c) => S.Player.Play(t, shuffled: false, context: c))));
+            menu.Items.Add(Item(T("Shuffle"), ShuffleGlyph, "MenuShuffle", () => _ = WithTracks(album, (t, c) => S.Player.Play(t, shuffled: true, context: c))));
+            menu.Items.Add(Item(T("Play Next"), PlayNextGlyph, "MenuPlayNext", () => _ = WithTracks(album, (t, c) => { S.Player.PlayNext(t, c); Shell.ShowNotice(Strings.F("“{0}” plays next", album.Title), InfoBarSeverity.Informational); })));
+            menu.Items.Add(Item(T("Add to Queue"), AddToQueueGlyph, "MenuAddToQueue", () => _ = WithTracks(album, (t, c) => { S.Player.AddToQueue(t, c); Shell.ShowNotice(Strings.F("Added “{0}” to the queue", album.Title), InfoBarSeverity.Informational); })));
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(Item("Go to Album", "\uE93C", "MenuGoToAlbum", () => Shell.Navigate("album", AppServices.PageId(album.Provider, album.ProviderID))));
+            menu.Items.Add(Item(T("Go to Album"), AlbumGlyph, "MenuGoToAlbum", () => Shell.Navigate("album", AppServices.PageId(album.Provider, album.ProviderID))));
             if (album.Artists.FirstOrDefault(a => a.Id is not null) is { } artist)
-                menu.Items.Add(Item("Go to Artist", "\uE77B", "MenuGoToArtist", () => Shell.Navigate("artist", AppServices.PageId(album.Provider, artist.Id!))));
-            {
-                menu.Items.Add(new MenuFlyoutSeparator());
-                var editable = album.Provider == Provider.Id && Provider.IsSignedIn && Provider.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing);
-                var sub = AddToPlaylistMenu([], editable ? WriteAccount(Provider) : null, P(album.Provider));
-                sub.Tag = album;
-                menu.Items.Add(sub);
-            }
+                menu.Items.Add(Item(T("Go to Artist"), ArtistGlyph, "MenuGoToArtist", () => Shell.Navigate("artist", AppServices.PageId(album.Provider, artist.Id!))));
+            menu.Items.Add(new MenuFlyoutSeparator());
+            var sub = AddToPlaylistMenu([], P(album.Provider));
+            sub.Tag = album;
+            menu.Items.Add(sub);
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(CopyLinkItem(MediaItem.Of(album)));
         };
@@ -112,9 +186,9 @@ public static class MediaMenus
         menu.Opening += (_, _) =>
         {
             menu.Items.Clear();
-            menu.Items.Add(Item("Go to Artist", "\uE77B", "MenuGoToArtist", () => Shell.Navigate("artist", AppServices.PageId(artist.Provider, artist.ProviderID))));
+            menu.Items.Add(Item(T("Go to Artist"), ArtistGlyph, "MenuGoToArtist", () => Shell.Navigate("artist", AppServices.PageId(artist.Provider, artist.ProviderID))));
             if (P(artist.Provider).Capabilities.HasFlag(ProviderCapabilities.Radio))
-                menu.Items.Add(Item("Start Radio", "\uEC05", "MenuStartRadio", () => _ = StartArtistRadioAsync(artist)));
+                menu.Items.Add(Item(T("Start Radio"), RadioGlyph, "MenuStartRadio", () => _ = StartArtistRadioAsync(artist)));
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(CopyLinkItem(MediaItem.Of(artist)));
         };
@@ -127,12 +201,12 @@ public static class MediaMenus
         menu.Opening += (_, _) =>
         {
             menu.Items.Clear();
-            menu.Items.Add(Item("Play", "\uE768", "MenuPlay", () => _ = WithTracks(playlist, (t, c) => S.Player.Play(t, shuffled: false, context: c))));
-            menu.Items.Add(Item("Shuffle", "\uE8B1", "MenuShuffle", () => _ = WithTracks(playlist, (t, c) => S.Player.Play(t, shuffled: true, context: c))));
-            menu.Items.Add(Item("Play Next", "\uE8FD", "MenuPlayNext", () => _ = WithTracks(playlist, (t, c) => { S.Player.PlayNext(t, c); Shell.ShowNotice($"“{playlist.Title}” plays next", InfoBarSeverity.Informational); })));
-            menu.Items.Add(Item("Add to Queue", "\uE710", "MenuAddToQueue", () => _ = WithTracks(playlist, (t, c) => { S.Player.AddToQueue(t, c); Shell.ShowNotice($"Added “{playlist.Title}” to the queue", InfoBarSeverity.Informational); })));
+            menu.Items.Add(Item(T("Play"), PlayGlyph, "MenuPlay", () => _ = WithTracks(playlist, (t, c) => S.Player.Play(t, shuffled: false, context: c))));
+            menu.Items.Add(Item(T("Shuffle"), ShuffleGlyph, "MenuShuffle", () => _ = WithTracks(playlist, (t, c) => S.Player.Play(t, shuffled: true, context: c))));
+            menu.Items.Add(Item(T("Play Next"), PlayNextGlyph, "MenuPlayNext", () => _ = WithTracks(playlist, (t, c) => { S.Player.PlayNext(t, c); Shell.ShowNotice(Strings.F("“{0}” plays next", playlist.Title), InfoBarSeverity.Informational); })));
+            menu.Items.Add(Item(T("Add to Queue"), AddToQueueGlyph, "MenuAddToQueue", () => _ = WithTracks(playlist, (t, c) => { S.Player.AddToQueue(t, c); Shell.ShowNotice(Strings.F("Added “{0}” to the queue", playlist.Title), InfoBarSeverity.Informational); })));
             if (P(playlist.Provider).Capabilities.HasFlag(ProviderCapabilities.Radio))
-                menu.Items.Add(Item("Start Radio", "\uEC05", "MenuStartRadio", () => _ = StartSeedRadioAsync(playlist.ProviderID, playlist.Title, playlist.Artwork?.Url(300), provider: playlist.Provider)));
+                menu.Items.Add(Item(T("Start Radio"), RadioGlyph, "MenuStartRadio", () => _ = StartSeedRadioAsync(playlist.ProviderID, playlist.Title, playlist.Artwork?.Url(300), provider: playlist.Provider)));
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(CopyLinkItem(MediaItem.Of(playlist)));
         };
@@ -151,14 +225,14 @@ public static class MediaMenus
 
     private static PlaylistWriteAccount WriteAccount(IMusicProvider service) => new(service.AuthStatus.Account?.Id, service.Session);
 
-    private static MenuFlyoutItem CopyLinkItem(MediaItem item) => Item("Copy Link", "\uE71B", "MenuCopyLink", () =>
+    private static MenuFlyoutItem CopyLinkItem(MediaItem item) => Item(T("Copy Link"), LinkGlyph, "MenuCopyLink", () =>
     {
         if (WebLinks.For(item) is not { } url) return;
         var data = new DataPackage();
         data.SetText(url.AbsoluteUri);
         data.SetWebLink(url);
         Clipboard.SetContent(data);
-        Shell.ShowNotice("Link copied", InfoBarSeverity.Informational);
+        Shell.ShowNotice(T("Link copied"), InfoBarSeverity.Informational);
     });
 
     /// <summary>Whether the current service can like songs for the account signed in now.</summary>
@@ -175,16 +249,16 @@ public static class MediaMenus
             // Bound to the account the action was offered for: a sign-in that changed since sends nothing.
             await P(track.Provider).SetLikedAsync(track, liked, account);
             S.Cache.RemoveWhere(k => k.StartsWith("library:all:LikedSongs", StringComparison.Ordinal));
-            Shell.ShowNotice(liked ? $"Added “{track.Title}” to Liked Songs" : $"Removed “{track.Title}” from Liked Songs", InfoBarSeverity.Success);
+            Shell.ShowNotice(liked ? Strings.F("Added “{0}” to Liked Songs", track.Title) : Strings.F("Removed “{0}” from Liked Songs", track.Title), InfoBarSeverity.Success);
             return true;
         }
         catch (PlaylistEditException e) when (e.IsAccountChanged)
         {
-            Shell.ShowNotice("Nothing changed: the YouTube Music account changed since the menu opened.", InfoBarSeverity.Warning);
+            Shell.ShowNotice(Strings.F("Nothing changed: the {0} account changed since the menu opened.", track.Provider.DisplayName()), InfoBarSeverity.Warning);
         }
         catch (Exception e)
         {
-            Shell.ShowNotice($"Couldn't change Liked Songs. {e.Message}", InfoBarSeverity.Error);
+            Shell.ShowNotice(Strings.F("Couldn't change Liked Songs. {0}", e.Message), InfoBarSeverity.Error);
         }
         return false;
     }
@@ -192,7 +266,7 @@ public static class MediaMenus
     /// <summary>Like or remove from Liked Songs; the text follows the song's state once the service says it.</summary>
     private static MenuFlyoutItem LikeItem(Track track, PlaylistWriteAccount account)
     {
-        var item = Item("Like", "\uEB51", "MenuLike", () => { });
+        var item = Item(T("Like"), LikeGlyph, "MenuLike", () => { });
         var liked = false;
         _ = Fill();
         async Task Fill()
@@ -200,8 +274,8 @@ public static class MediaMenus
             try
             {
                 liked = await P(track.Provider).IsLikedAsync(track);
-                item.Text = liked ? "Remove from Liked Songs" : "Like";
-                item.Icon = new FontIcon { Glyph = liked ? "\uEB52" : "\uEB51" };
+                item.Text = liked ? T("Remove from Liked Songs") : T("Like");
+                item.Icon = new FontIcon { Glyph = liked ? LikedGlyph : LikeGlyph };
             }
             catch (Exception)
             {
@@ -212,43 +286,48 @@ public static class MediaMenus
         return item;
     }
 
-    /// <summary>Add to Playlist ›: New Playlist… (a Songless playlist), the Songless playlists, then the service account's
-    /// own playlists when it can edit them (<paramref name="account"/> not null).</summary>
-    private static MenuFlyoutSubItem AddToPlaylistMenu(IReadOnlyList<Track> tracks, PlaylistWriteAccount? account, IMusicProvider source)
+    /// <summary>Add to Playlist ›: New Playlist… (a Songless playlist), the Songless playlists, then the listener's
+    /// editable playlists on the songs' own service (<paramref name="source"/>, when signed in and it can edit them:
+    /// a service's playlist holds only its own songs). Albums fill <c>Tag</c> and resolve their songs on a click.</summary>
+    private static MenuFlyoutSubItem AddToPlaylistMenu(IReadOnlyList<Track> tracks, IMusicProvider? source)
     {
-        var sub = new MenuFlyoutSubItem { Text = Strings.Get("AddToPlaylist", "Add to Playlist"), Icon = new FontIcon { Glyph = "\uE90B" } };
+        var sub = new MenuFlyoutSubItem { Text = T("Add to Playlist"), Icon = new FontIcon { Glyph = AddToPlaylistGlyph } };
         AutomationProperties.SetAutomationId(sub, "MenuAddToPlaylist");
         async Task<IReadOnlyList<Track>> Resolve() => tracks.Count > 0 ? tracks
-            : sub.Tag is Album album ? (await source.AlbumAsync(album.ProviderID)).Tracks : [];
-        sub.Items.Add(Item(Strings.Get("NewPlaylistEllipsis", "New Playlist…"), "\uE710", "MenuNewPlaylist", async () =>
+            : sub.Tag is Album album && source is not null ? (await source.AlbumAsync(album.ProviderID)).Tracks : [];
+        sub.Items.Add(Item(T("New Playlist…"), NewPlaylistGlyph, "MenuNewPlaylist", async () =>
         {
             var list = await Resolve();
             await Shell.NewMixAsync(list);
         }));
         var mixes = S.Mixes.Sorted;
-        if (mixes.Count > 0) sub.Items.Add(new MenuFlyoutSeparator());
+        if (mixes.Count > 0)
+        {
+            sub.Items.Add(new MenuFlyoutSeparator());
+            sub.Items.Add(new MenuFlyoutItem { Text = T("Songless Playlists"), IsEnabled = false });
+        }
         foreach (var mix in mixes.Take(30))
         {
             var m = mix;
-            sub.Items.Add(Item(m.Title, "\uE8D6", "MenuMix-" + m.Id, async () =>
+            sub.Items.Add(Item(m.Title, MixGlyph, "MenuMix-" + m.Id, async () =>
             {
                 var list = await Resolve();
                 var added = S.Mixes.Add(list, m.Id);
-                Shell.ShowNotice(added == 0 ? Strings.Format("AlreadyInPlaylist", "Already in {0}", m.Title)
-                    : Strings.Format("AddedToPlaylist", "Added to {0}", m.Title), InfoBarSeverity.Success);
+                Shell.ShowNotice(added == 0 ? Strings.F("Already in {0}", m.Title) : Strings.F("Added to {0}", m.Title), InfoBarSeverity.Success);
             }));
         }
-        if (account is null) return sub;
-        var playlists = Shell.KnownPlaylists.Where(p => p.IsEditable).ToList();
+        if (source is not { IsSignedIn: true } service || !service.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing)) return sub;
+        var account = WriteAccount(service);
+        var playlists = LibraryPlaylists.Known(service.Id).Where(p => p.IsEditable).ToList();
         if (playlists.Count > 0)
         {
             sub.Items.Add(new MenuFlyoutSeparator());
-            sub.Items.Add(new MenuFlyoutItem { Text = Strings.Format("ServicePlaylists", "On {0}", Provider.Id.DisplayName()), IsEnabled = false });
+            sub.Items.Add(new MenuFlyoutItem { Text = Strings.F("On {0}", service.Id.DisplayName()), IsEnabled = false });
         }
         foreach (var playlist in playlists.Take(30))
         {
             var p = playlist;
-            sub.Items.Add(Item(p.Title, "\uEC4F", "MenuPlaylist-" + p.ProviderID, () => _ = AddAsync(Resolve, p, account)));
+            sub.Items.Add(Item(p.Title, PlaylistGlyph, "MenuPlaylist-" + p.ProviderID, () => _ = AddAsync(Resolve, p, account)));
         }
         return sub;
     }
@@ -261,12 +340,13 @@ public static class MediaMenus
         {
             menu.Items.Clear();
             var current = S.Mixes.Get(mix.Id) ?? mix;
-            menu.Items.Add(Item(Strings.Get("Play", "Play"), "\uE768", "MenuPlay", () => S.Player.Play(current.Tracks.ToList(), shuffled: false, context: current.Context)));
-            menu.Items.Add(Item(Strings.Get("Shuffle", "Shuffle"), "\uE8B1", "MenuShuffle", () => S.Player.Play(current.Tracks.ToList(), shuffled: true, context: current.Context)));
-            menu.Items.Add(Item(Strings.Get("AddToQueue", "Add to Queue"), "\uE710", "MenuAddToQueue", () => S.Player.AddToQueue(current.Tracks.ToList(), current.Context)));
+            menu.Items.Add(Item(T("Play"), PlayGlyph, "MenuPlay", () => S.Player.Play(current.Tracks.ToList(), shuffled: false, context: current.Context)));
+            menu.Items.Add(Item(T("Shuffle"), ShuffleGlyph, "MenuShuffle", () => S.Player.Play(current.Tracks.ToList(), shuffled: true, context: current.Context)));
+            menu.Items.Add(PlayNextItem(current.Tracks.ToList(), current.Title, current.Context));
+            menu.Items.Add(AddToQueueItem(current.Tracks.ToList(), current.Title, current.Context));
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(Item(Strings.Get("RenameEllipsis", "Rename…"), "\uE8AC", "MenuRenameMix", () => _ = RenameMixAsync(current)));
-            menu.Items.Add(Item(Strings.Get("DeletePlaylistEllipsis", "Delete Playlist…"), "\uE74D", "MenuDeleteMix", () => _ = DeleteMixAsync(current)));
+            menu.Items.Add(Item(T("Rename…"), RenameGlyph, "MenuRenameMix", () => _ = RenameMixAsync(current)));
+            menu.Items.Add(Item(T("Delete Playlist…"), DeleteGlyph, "MenuDeleteMix", () => _ = DeleteMixAsync(current)));
         };
         return menu;
     }
@@ -304,80 +384,55 @@ public static class MediaMenus
             if (list.Count == 0) return;
             await P(playlist.Provider).AddAsync(list, playlist.ProviderID, account);
             S.Cache.Remove($"playlist:{AppServices.PageId(playlist.Provider, playlist.ProviderID)}");
-            Shell.ShowNotice(list.Count == 1 ? $"Added “{list[0].Title}” to {playlist.Title}" : $"Added {list.Count} songs to {playlist.Title}", InfoBarSeverity.Success);
+            Shell.ShowNotice(Strings.F("Added to {0}", playlist.Title), InfoBarSeverity.Success);
         }
         catch (PlaylistEditException e)
         {
-            Shell.ShowNotice($"Nothing was added: {e.Message}", InfoBarSeverity.Warning);
+            Shell.ShowNotice(Strings.F("Nothing was added: {0}", e.Message), InfoBarSeverity.Warning);
         }
         catch (Exception e)
         {
-            Shell.ShowNotice($"Couldn't add to {playlist.Title}. {e.Message}", InfoBarSeverity.Error);
+            Shell.ShowNotice(Strings.F("Couldn't add to {0}. {1}", playlist.Title, e.Message), InfoBarSeverity.Error);
         }
     }
 
-    /// <summary>New Playlist: a name and an optional description, then the songs go in.</summary>
-    public static async Task NewPlaylistAsync(Func<Task<IReadOnlyList<Track>>>? tracks, PlaylistWriteAccount? account = null)
+    /// <summary>Remove from Playlist on a service's playlist: asked first, since the service has no undo (the songs
+    /// could only be added back at the end).</summary>
+    private static async Task RemoveAsync(IReadOnlyList<Track> tracks, Playlist playlist, PlaylistWriteAccount account, Action? removed)
     {
-        account ??= WriteAccount(Provider);
-        var name = new TextBox { Header = "Name", PlaceholderText = "My playlist", MinWidth = 360 };
-        AutomationProperties.SetAutomationId(name, "NewPlaylistName");
-        var description = new TextBox { Header = "Description (optional)", AcceptsReturn = false, Margin = new Thickness(0, 12, 0, 0) };
-        var panel = new StackPanel();
-        panel.Children.Add(name);
-        panel.Children.Add(description);
+        var what = tracks.Count == 1 ? tracks[0].Title : Strings.F("{0} songs", tracks.Count);
         var dialog = new ContentDialog
         {
-            Title = "New Playlist",
-            Content = panel,
-            PrimaryButtonText = "Create",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-            IsPrimaryButtonEnabled = false,
+            Title = Strings.F("Remove “{0}” from {1}?", what, playlist.Title),
+            Content = Strings.F("This changes the playlist on {0} too.", playlist.Provider.DisplayName()),
+            PrimaryButtonText = T("Remove"), CloseButtonText = T("Cancel"), DefaultButton = ContentDialogButton.Close,
         };
-        name.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = name.Text.Trim().Length > 0;
         if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
         try
         {
-            var playlist = await Provider.CreatePlaylistAsync(name.Text.Trim(), description.Text.Trim() is { Length: > 0 } d ? d : null, account);
-            var list = tracks is null ? [] : await tracks();
-            if (list.Count > 0) await Provider.AddAsync(list, playlist.ProviderID, account);
-            Shell.RefreshPlaylists();
-            Shell.ShowNotice(list.Count > 0 ? $"Created {playlist.Title} with {list.Count} song{(list.Count == 1 ? "" : "s")}" : $"Created {playlist.Title}", InfoBarSeverity.Success);
-        }
-        catch (Exception e)
-        {
-            Shell.ShowNotice($"Couldn't create the playlist. {e.Message}", InfoBarSeverity.Error);
-        }
-    }
-
-    private static async Task RemoveAsync(Track track, Playlist playlist, PlaylistWriteAccount account, Action? removed)
-    {
-        try
-        {
-            await P(playlist.Provider).RemoveAsync([track], playlist.ProviderID, account);
+            await P(playlist.Provider).RemoveAsync(tracks, playlist.ProviderID, account);
             S.Cache.Remove($"playlist:{AppServices.PageId(playlist.Provider, playlist.ProviderID)}");
-            Shell.ShowNotice($"Removed “{track.Title}” from {playlist.Title}", InfoBarSeverity.Success);
+            Shell.ShowNotice(Strings.F("Removed “{0}” from {1}", what, playlist.Title), InfoBarSeverity.Success);
             removed?.Invoke();
         }
         catch (Exception e)
         {
-            Shell.ShowNotice($"Couldn't remove it. {e.Message}", InfoBarSeverity.Error);
+            Shell.ShowNotice(Strings.F("Couldn't remove it. {0}", e.Message), InfoBarSeverity.Error);
         }
     }
 
-    private static async Task GoToAlbumAsync(Track track)
+    public static async Task GoToAlbumAsync(Track track)
     {
         var t = track.Album?.Id is null ? await Linked(track) : track;
         if (t.Album?.Id is { } id) Shell.Navigate("album", AppServices.PageId(t.Provider, id));
-        else Shell.ShowNotice("This song has no album page.", InfoBarSeverity.Informational);
+        else Shell.ShowNotice(T("This song has no album page."), InfoBarSeverity.Informational);
     }
 
-    private static async Task GoToArtistAsync(Track track)
+    public static async Task GoToArtistAsync(Track track)
     {
         var t = track.Artists.Any(a => a.Id is not null) ? track : await Linked(track);
         if (t.Artists.FirstOrDefault(a => a.Id is not null)?.Id is { } id) Shell.Navigate("artist", AppServices.PageId(t.Provider, id));
-        else Shell.ShowNotice("This song has no artist page.", InfoBarSeverity.Informational);
+        else Shell.ShowNotice(T("This song has no artist page."), InfoBarSeverity.Informational);
     }
 
     private static async Task<Track> Linked(Track track)
@@ -395,7 +450,7 @@ public static class MediaMenus
         }
         catch (Exception e)
         {
-            Shell.ShowNotice($"Couldn't load {album.Title}. {e.Message}", InfoBarSeverity.Error);
+            Shell.ShowNotice(Strings.F("Couldn't load {0}. {1}", album.Title, e.Message), InfoBarSeverity.Error);
         }
     }
 
@@ -411,7 +466,7 @@ public static class MediaMenus
         }
         catch (Exception e)
         {
-            Shell.ShowNotice($"Couldn't load {playlist.Title}. {e.Message}", InfoBarSeverity.Error);
+            Shell.ShowNotice(Strings.F("Couldn't load {0}. {1}", playlist.Title, e.Message), InfoBarSeverity.Error);
         }
     }
 
@@ -426,7 +481,7 @@ public static class MediaMenus
         }
         catch (Exception e)
         {
-            Shell.ShowNotice($"Couldn't start the radio. {e.Message}", InfoBarSeverity.Error);
+            Shell.ShowNotice(Strings.F("Couldn't start the radio. {0}", e.Message), InfoBarSeverity.Error);
         }
     }
 
@@ -437,14 +492,14 @@ public static class MediaMenus
             var detail = await S.Cache.GetAsync($"artist:{AppServices.PageId(artist.Provider, artist.ProviderID)}", () => P(artist.Provider).ArtistAsync(artist.ProviderID));
             if (detail.RadioSeed is not { } seed)
             {
-                Shell.ShowNotice($"{artist.Name} has no radio.", InfoBarSeverity.Informational);
+                Shell.ShowNotice(Strings.F("{0} has no radio.", artist.Name), InfoBarSeverity.Informational);
                 return;
             }
             await StartSeedRadioAsync(seed, $"{detail.Artist.Name}", (detail.Artist.Artwork ?? artist.Artwork)?.Url(300), "artist");
         }
         catch (Exception e)
         {
-            Shell.ShowNotice($"Couldn't start the radio. {e.Message}", InfoBarSeverity.Error);
+            Shell.ShowNotice(Strings.F("Couldn't start the radio. {0}", e.Message), InfoBarSeverity.Error);
         }
     }
 
@@ -457,7 +512,7 @@ public static class MediaMenus
         }
         catch (Exception e)
         {
-            Shell.ShowNotice($"Couldn't start the radio. {e.Message}", InfoBarSeverity.Error);
+            Shell.ShowNotice(Strings.F("Couldn't start the radio. {0}", e.Message), InfoBarSeverity.Error);
         }
     }
 }

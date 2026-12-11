@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A list of songs: numbered (album) or with covers (playlist, search, library). Clicking a row plays the list from
-     there. With a Header it is the page's scroller (virtualized); without, it sizes to its rows inside a page. -->
+<!-- A list of songs: numbered (album) or with covers (playlist, search, library). Double-clicking a row (or Enter) plays
+     the list from there. With a Header it is the page's scroller (virtualized); without, it sizes to its rows inside a page. -->
 <UserControl
     x:Class="OpenMusic.App.Controls.TrackList"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -10,12 +10,13 @@
 
     <UserControl.Resources>
         <DataTemplate x:Key="NumberedTemplate" x:DataType="vm:TrackRow">
-            <Grid Height="48" ColumnSpacing="12">
+            <Grid Height="48" ColumnSpacing="12" Background="Transparent" PointerEntered="Row_PointerEntered" PointerExited="Row_PointerExited">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="28" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="56" />
+                    <ColumnDefinition Width="32" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="{x:Bind Number}" Style="{StaticResource TimeTextStyle}" HorizontalAlignment="Right"
                            Visibility="{x:Bind controls:TrackList.Not(IsCurrent), Mode=OneWay}" />
@@ -29,23 +30,28 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="1" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" MaxLines="1" ToolTipService.ToolTip="{x:Bind Title}"
                                FontWeight="{x:Bind controls:TrackList.Weight(IsCurrent), Mode=OneWay}" />
-                    <Border Visibility="{x:Bind IsExplicit}" Padding="4,0" CornerRadius="2" Background="{ThemeResource ControlStrongFillColorDefaultBrush}" VerticalAlignment="Center">
-                        <TextBlock Text="E" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                    <Border Visibility="{x:Bind IsExplicit}" Padding="4,0" CornerRadius="2" Background="{ThemeResource ControlStrongFillColorDefaultBrush}" VerticalAlignment="Center"
+                            AutomationProperties.Name="{x:Bind controls:TrackList.ExplicitName}" ToolTipService.ToolTip="{x:Bind controls:TrackList.ExplicitName}">
+                        <TextBlock Text="E" AutomationProperties.AccessibilityView="Raw" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
                     </Border>
                 </Grid>
                 <TextBlock Grid.Column="2" Text="{x:Bind Artist}" Style="{StaticResource CardSubtitleTextStyle}" VerticalAlignment="Center" MaxWidth="220"
                            Visibility="{x:Bind ShowArtist}" />
                 <TextBlock Grid.Column="3" Text="{x:Bind DurationText, Mode=OneWay}" Style="{StaticResource TimeTextStyle}" HorizontalAlignment="Right" />
+                <!-- More: the song's menu, shown while the pointer is on the row (the menu key and right-click work too). -->
+                <Button Grid.Column="4" Style="{StaticResource BarIconButtonStyle}" Content="&#xE712;" FontSize="14" Opacity="0" IsTabStop="False"
+                        Click="More_Click" AutomationProperties.Name="{x:Bind controls:TrackList.MoreName}" ToolTipService.ToolTip="{x:Bind controls:TrackList.MoreName}" />
             </Grid>
         </DataTemplate>
 
         <DataTemplate x:Key="CoverTemplate" x:DataType="vm:TrackRow">
-            <Grid Height="56" ColumnSpacing="14">
+            <Grid Height="56" ColumnSpacing="14" Background="Transparent" PointerEntered="Row_PointerEntered" PointerExited="Row_PointerExited">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="40" />
                     <ColumnDefinition Width="3*" />
                     <ColumnDefinition Width="2*" />
                     <ColumnDefinition Width="56" />
+                    <ColumnDefinition Width="32" />
                 </Grid.ColumnDefinitions>
                 <controls:ArtworkView Width="40" Height="40" Source="{x:Bind Artwork}" Pixels="64" CornerRadius="{StaticResource SmallArtworkCornerRadius}" />
                 <Border Width="40" Height="40" CornerRadius="{StaticResource SmallArtworkCornerRadius}" Background="#99000000" Visibility="{x:Bind IsCurrent, Mode=OneWay}">
@@ -60,24 +66,33 @@
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="1" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" MaxLines="1" ToolTipService.ToolTip="{x:Bind Title}"
                                    FontWeight="{x:Bind controls:TrackList.Weight(IsCurrent), Mode=OneWay}" />
-                        <Border Visibility="{x:Bind IsExplicit}" Padding="4,0" CornerRadius="2" Background="{ThemeResource ControlStrongFillColorDefaultBrush}" VerticalAlignment="Center">
-                            <TextBlock Text="E" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                        <Border Visibility="{x:Bind IsExplicit}" Padding="4,0" CornerRadius="2" Background="{ThemeResource ControlStrongFillColorDefaultBrush}" VerticalAlignment="Center"
+                                AutomationProperties.Name="{x:Bind controls:TrackList.ExplicitName}" ToolTipService.ToolTip="{x:Bind controls:TrackList.ExplicitName}">
+                            <TextBlock Text="E" AutomationProperties.AccessibilityView="Raw" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
                         </Border>
                     </Grid>
                     <TextBlock Text="{x:Bind Artist}" Style="{StaticResource CardSubtitleTextStyle}" />
                 </StackPanel>
                 <TextBlock Grid.Column="2" Text="{x:Bind Album}" Style="{StaticResource CardSubtitleTextStyle}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="3" Text="{x:Bind DurationText, Mode=OneWay}" Style="{StaticResource TimeTextStyle}" HorizontalAlignment="Right" />
+                <!-- More: the song's menu, shown while the pointer is on the row (the menu key and right-click work too). -->
+                <Button Grid.Column="4" Style="{StaticResource BarIconButtonStyle}" Content="&#xE712;" FontSize="14" Opacity="0" IsTabStop="False"
+                        Click="More_Click" AutomationProperties.Name="{x:Bind controls:TrackList.MoreName}" ToolTipService.ToolTip="{x:Bind controls:TrackList.MoreName}" />
             </Grid>
         </DataTemplate>
     </UserControl.Resources>
 
+    <!-- Click selects (Shift and Ctrl add to it, Ctrl+A takes all); double-click or Enter plays. The menu acts on the
+         selection; rows drag onto a playlist in the pane or into Playing Next. -->
     <ListView
         x:Name="List"
-        SelectionMode="None"
-        IsItemClickEnabled="True"
-        ItemClick="List_ItemClick"
+        SelectionMode="Extended"
+        IsItemClickEnabled="False"
+        DoubleTapped="List_DoubleTapped"
+        KeyDown="List_KeyDown"
+        CanDragItems="True"
+        DragItemsStarting="List_DragItemsStarting"
+        DragItemsCompleted="List_DragItemsCompleted"
         ItemTemplate="{StaticResource CoverTemplate}"
-        ItemContainerStyle="{StaticResource PlainListViewItemStyle}"
-        AutomationProperties.Name="Songs" />
+        ItemContainerStyle="{StaticResource PlainListViewItemStyle}" />
 </UserControl>

@@ -15,7 +15,7 @@ public sealed class MiniPlayerWindow : Window
 
     public MiniPlayerWindow()
     {
-        Title = $"{OpenMusic.Core.ProductInfo.Name} Mini Player";
+        Title = Services.Strings.F("{0} Mini Player", OpenMusic.Core.ProductInfo.Name);
         View = new MiniPlayerView();
         Content = View;
         SystemBackdrop = new MicaBackdrop { Kind = MicaKind.Base };
@@ -27,8 +27,8 @@ public sealed class MiniPlayerWindow : Window
         presenter.InitialSize = CompactOverlaySize.Medium;
         AppWindow.SetPresenter(presenter);
         var scale = Interop.Native.GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
-        // 320 wide; 344 high leaves room for the time under the progress line.
-        AppWindow.Resize(new SizeInt32((int)(320 * scale), (int)(344 * scale)));
+        // 320 wide; 352 high leaves room for the time under the scrubber and the row of buttons.
+        AppWindow.Resize(new SizeInt32((int)(320 * scale), (int)(352 * scale)));
         AppWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
         AppWindow.TitleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
         AppWindow.TitleBar.ButtonForegroundColor = Microsoft.UI.Colors.White;

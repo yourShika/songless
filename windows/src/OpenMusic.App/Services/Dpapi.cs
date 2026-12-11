@@ -67,8 +67,7 @@ internal static partial class Dpapi
     }
 
     /// <summary>%LOCALAPPDATA%\OpenMusic\secrets: one DPAPI blob per name.</summary>
-    public static string SecretsDirectory { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), OpenMusic.Core.ProductInfo.FolderName, "secrets");
+    public static string SecretsDirectory { get; } = Path.Combine(AppPaths.Root, "secrets");
 }
 
 /// <summary>The YouTube provider's <see cref="ISecretProtector"/>: DPAPI, CurrentUser.</summary>

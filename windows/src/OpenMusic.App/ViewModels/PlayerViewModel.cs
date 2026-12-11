@@ -43,7 +43,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         SyncAll();
     }
 
-    [ObservableProperty] public partial string Title { get; set; } = "Not Playing";
+    [ObservableProperty] public partial string Title { get; set; } = Strings.T("Not Playing");
     [ObservableProperty] public partial string Artist { get; set; } = "";
     [ObservableProperty] public partial string AlbumTitle { get; set; } = "";
     [ObservableProperty] public partial Uri? Artwork { get; set; }
@@ -53,7 +53,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     [ObservableProperty] public partial string SourceLabel { get; set; } = "";
     [ObservableProperty] public partial bool IsPlaying { get; set; }
     [ObservableProperty] public partial string PlayPauseGlyphText { get; set; } = PlayGlyph;
-    [ObservableProperty] public partial string PlayPauseLabel { get; set; } = "Play";
+    [ObservableProperty] public partial string PlayPauseLabel { get; set; } = Strings.T("Play");
     [ObservableProperty] public partial double Position { get; set; }
     [ObservableProperty] public partial double DurationSeconds { get; set; } = 1;
     [ObservableProperty] public partial string PositionText { get; set; } = "0:00";
@@ -61,16 +61,33 @@ public sealed partial class PlayerViewModel : ObservableObject
     [ObservableProperty] public partial bool IsShuffle { get; set; }
     [ObservableProperty] public partial bool IsRepeatOn { get; set; }
     [ObservableProperty] public partial string RepeatGlyph { get; set; } = "";
-    [ObservableProperty] public partial string RepeatLabel { get; set; } = "Repeat: off";
+    [ObservableProperty] public partial string RepeatLabel { get; set; } = "";
     [ObservableProperty] public partial bool HasLyrics { get; set; }
+    /// <summary>The song has no lyrics at all (looked up and none found): Now Playing drops its lyrics card.</summary>
+    [ObservableProperty] public partial bool NoLyrics { get; set; }
     [ObservableProperty] public partial string LyricsStatus { get; set; } = "";
     [ObservableProperty] public partial int CurrentLyricIndex { get; set; } = -1;
-    [ObservableProperty] public partial string UpNextHeader { get; set; } = "Playing Next";
+    [ObservableProperty] public partial string UpNextHeader { get; set; } = Strings.T("Playing Next");
     [ObservableProperty] public partial bool IsLoading { get; set; }
     /// <summary>Where the song plays from, for the service mark's tooltip: "From Spotify", or for a stand-in "Playing from
     /// YouTube Music instead of Spotify" (empty with nothing loaded). Set before <see cref="Service"/>.</summary>
     [ObservableProperty] public partial string ServiceName { get; set; } = "";
+    /// <summary>Just the service's name, for Now Playing's chip ("YouTube Music").</summary>
+    [ObservableProperty] public partial string ServiceShortName { get; set; } = "";
     [ObservableProperty] public partial ProviderId? Service { get; set; }
+
+    /// <summary>"Playing from search “taylor swift”", "Playing from Chill Mix", "Autoplay": where the queue came from, in
+    /// the language in use (the core's <see cref="PlaybackContext.Label"/> is English, for the other apps).</summary>
+    public static string ContextLabel(PlaybackContext? context) => context switch
+    {
+        null => "",
+        { Kind: PlaybackContextKind.Autoplay } => Strings.T("Autoplay"),
+        { Kind: PlaybackContextKind.Search } c => Strings.F("Playing from search “{0}”", c.Title),
+        { Kind: PlaybackContextKind.Radio } c => c.Title.EndsWith("Radio", StringComparison.Ordinal)
+            ? Strings.F("Playing from {0}", c.Title) : Strings.F("Playing from {0} Radio", c.Title),
+        { Kind: PlaybackContextKind.LikedSongs } => Strings.F("Playing from {0}", Strings.T("Liked Songs")),
+        var c => Strings.F("Playing from {0}", c.Title),
+    };
 
     /// <summary>The current cover's colors (the Songless palette when nothing plays or before the cover is sampled).</summary>
     public ArtworkPalette Palette { get; private set; } = ArtworkPalette.Songless;
@@ -135,7 +152,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     public partial bool IsLiked { get; set; }
 
     public string LikeGlyph => IsLiked ? "\uEB52" : "\uEB51";
-    public string LikeLabel => IsLiked ? "Remove from Liked Songs" : "Like";
+    public string LikeLabel => Shortcuts.Tip(IsLiked ? Strings.T("Remove from Liked Songs") : Strings.T("Like"), "like");
 
     private int _likeGeneration;
 
@@ -245,12 +262,13 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         var track = _player.Current;
         HasTrack = track is not null;
-        Title = track?.Title ?? "Not Playing";
+        Title = track?.Title ?? Strings.T("Not Playing");
         Artist = track?.ArtistLine ?? "";
         AlbumTitle = track?.Album?.Title ?? "";
         Artwork = track?.Artwork?.Url(600);
         if (track is { Artwork: null }) _ = FillArtworkAsync(track);
-        SourceLabel = _player.SourceLabel ?? "";
+        SourceLabel = ContextLabel(_player.CurrentContext);
+        ServiceShortName = track?.Provider.DisplayName() ?? "";
         // A stand-in (a Spotify or SoundCloud song playing from YouTube Music) says so: iOS PlayingService.
         ServiceName = track is null ? ""
             : track.Extra.ContainsKey("substituteFor") && track.Extra.GetValueOrDefault("substituteFrom") is { } raw && ProviderIdExtensions.Parse(raw) is { } from && from != track.Provider
@@ -278,7 +296,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         IsPlaying = _player.IsPlaying;
         IsLoading = _player.State is PlaybackState.Loading or PlaybackState.Buffering;
         PlayPauseGlyphText = IsPlaying ? PauseGlyph : PlayGlyph;
-        PlayPauseLabel = IsPlaying ? "Pause" : "Play";
+        PlayPauseLabel = Shortcuts.Tip(IsPlaying ? Strings.T("Pause") : Strings.T("Play"), "playpause");
     }
 
     private void SyncTime()
@@ -296,7 +314,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         var mode = _player.RepeatMode;
         IsRepeatOn = mode != RepeatMode.Off;
         RepeatGlyph = mode == RepeatMode.One ? "" : "";
-        RepeatLabel = mode switch { RepeatMode.All => "Repeat: all", RepeatMode.One => "Repeat: one", _ => "Repeat: off" };
+        RepeatLabel = Shortcuts.Tip(mode switch { RepeatMode.All => Strings.T("Repeat: All"), RepeatMode.One => Strings.T("Repeat: One"), _ => Strings.T("Repeat: Off") }, "repeat");
     }
 
     private bool _queueSyncPending;
@@ -318,9 +336,11 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         Replace(UpNext, _player.UpNext.Select(e => new QueueRow(e)));
         Replace(History, _player.ListeningHistory.Take(30).Select(p => new QueueRow(new QueueEntry(p.Track, context: p.Context))));
-        SourceLabel = _player.SourceLabel ?? "";
+        SourceLabel = ContextLabel(_player.CurrentContext);
         var next = _player.UpNext.FirstOrDefault();
-        UpNextHeader = next?.IsAutoplay == true ? "Autoplay" : _player.SourceLabel is { } label ? $"Playing Next · {label.Replace("Playing from ", "")}" : "Playing Next";
+        UpNextHeader = next?.IsAutoplay == true ? Strings.T("Autoplay")
+            : _player.CurrentContext is { Kind: not PlaybackContextKind.Autoplay } context ? $"{Strings.T("Playing Next")} · {context.Title}"
+            : Strings.T("Playing Next");
     }
 
     private static void Replace<T>(ObservableCollection<T> target, IEnumerable<T> items)
@@ -349,24 +369,26 @@ public sealed partial class PlayerViewModel : ObservableObject
         LyricLines.Clear();
         CurrentLyricIndex = -1;
         HasLyrics = false;
+        NoLyrics = false;
         if (track is null)
         {
             LyricsStatus = "";
             return;
         }
         var cached = _lyrics.Cached(track);
-        LyricsStatus = cached is null ? "Loading lyrics…" : "";
+        LyricsStatus = cached is null ? Strings.T("Loading lyrics…") : "";
         var lyrics = cached ?? await _lyrics.LoadAsync(track);
         if (request != _lyricsRequest) return;
         _currentLyrics = lyrics;
         if (lyrics is null || lyrics.Lines.Count == 0)
         {
-            LyricsStatus = "No lyrics for this song";
+            LyricsStatus = Strings.T("No lyrics for this song");
+            NoLyrics = true;
             return;
         }
         for (var i = 0; i < lyrics.Lines.Count; i++) LyricLines.Add(new LyricRow(lyrics.Lines[i], i));
         HasLyrics = true;
-        LyricsStatus = lyrics.IsSynced ? "" : "These lyrics aren't synced";
+        LyricsStatus = lyrics.IsSynced ? "" : Strings.T("These lyrics aren't synced");
         UpdateLyricIndex();
     }
 

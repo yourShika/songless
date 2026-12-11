@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using OpenMusic.App.Controls;
 using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
@@ -12,28 +13,42 @@ using static OpenMusic.App.Pages.PageParts;
 namespace OpenMusic.App.Pages;
 
 /// <summary>
-/// History: the songs the listener heard, newest first, from every service (iOS HistoryTab). A song counts after 30 s
-/// (or half its length). Click one to play the history from there.
+/// History: the songs the listener heard, newest first, from every service (iOS HistoryTab), by day with the time each
+/// was played. A song counts after 30 s (or half its length). Double-click one to play the history from there; Remove
+/// from History (or Delete) takes songs out, Clear History all of them, each with Undo.
 /// </summary>
 public sealed partial class HistoryPage : Page
 {
-    private readonly TrackList _list = new();
+    private readonly StackPanel _content = new() { Padding = new Thickness(36, 20, 36, 24) };
     private readonly TextBlock _summary = Secondary("");
-    private readonly StackPanel _empty = new() { Spacing = 6, Margin = new Thickness(8, 24, 8, 0), Visibility = Visibility.Collapsed };
+    private readonly Button _clear = new();
+    private readonly StackPanel _empty = new() { Spacing = 6, Margin = new Thickness(0, 24, 0, 0), Visibility = Visibility.Collapsed };
+    private readonly StackPanel _days = new() { Spacing = 4 };
+    private readonly PlaybackContext _context = new(PlaybackContextKind.Playlist, Strings.Get("Tab_History", "History"), "history");
 
     public HistoryPage()
     {
         InitializeComponent();
-        var header = new StackPanel { Padding = new Thickness(8, 20, 8, 12) };
-        header.Children.Add(Title(Strings.Get("Tab_History", "History")));
-        header.Children.Add(_summary);
+        OpenMusic.App.Services.Strings.Localize(this);
+        var header = new Grid();
+        header.ColumnDefinitions.Add(new ColumnDefinition());
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var titles = new StackPanel();
+        titles.Children.Add(Title(Strings.Get("Tab_History", "History")));
+        titles.Children.Add(_summary);
+        header.Children.Add(titles);
+        _clear.Content = Strings.T("Clear History");
+        _clear.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_clear, "ClearHistory");
+        _clear.Click += (_, _) => Clear();
+        Grid.SetColumn(_clear, 1);
+        header.Children.Add(_clear);
+        _content.Children.Add(header);
         _empty.Children.Add(new TextBlock { Text = Strings.Get("History_EmptyTitle", "No History Yet"), Style = Style("SubtitleTextBlockStyle") });
         _empty.Children.Add(Secondary(Strings.Get("History_EmptyDetail", "Songs you play show up here, from every service.")));
-        header.Children.Add(_empty);
-        _list.Header = header;
-        _list.Padding = new Thickness(28, 0, 28, 24);
-        _list.Context = new PlaybackContext(PlaybackContextKind.Playlist, Strings.Get("Tab_History", "History"), "history");
-        Content = _list;
+        _content.Children.Add(_empty);
+        _content.Children.Add(_days);
+        Content = new ScrollViewer { Content = _content };
         Loaded += (_, _) => App.Services.Player.PropertyChanged += Player_PropertyChanged;
         Unloaded += (_, _) => App.Services.Player.PropertyChanged -= Player_PropertyChanged;
     }
@@ -48,12 +63,68 @@ public sealed partial class HistoryPage : Page
     private void Draw()
     {
         var played = App.Services.Player.RecentlyPlayed;
-        var rows = new ObservableCollection<TrackRow>(played.Select((p, i) => new TrackRow(p.Track, i) { ShowArtist = true }));
-        _list.Rows = rows;
+        _days.Children.Clear();
         _empty.Visibility = played.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _clear.Visibility = played.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         var today = DateTimeOffset.Now.Date;
         var todayCount = played.Count(p => p.PlayedAt.ToLocalTime().Date == today);
         _summary.Text = played.Count == 0 ? "" : $"{Songs(played.Count)} · {Strings.Format("History_Today", "{0} today", todayCount)}";
         _summary.Visibility = played.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+        // One list per day; each plays the whole history from the row, as one list did.
+        var all = played.Select(p => p.Track).ToList();
+        var index = 0;
+        foreach (var day in played.GroupBy(p => p.PlayedAt.ToLocalTime().Date))
+        {
+            var heading = Section(DayName(day.Key));
+            heading.Margin = new Thickness(0, 20, 0, 4);
+            _days.Children.Add(heading);
+            var rows = new ObservableCollection<TrackRow>();
+            foreach (var p in day)
+            {
+                var time = p.PlayedAt.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
+                var album = p.Track.Album?.Title;
+                rows.Add(new TrackRow(p.Track, index++) { ShowArtist = true, Album = string.IsNullOrEmpty(album) ? time : $"{time} · {album}" });
+            }
+            var list = new TrackList
+            {
+                Embedded = true,
+                Context = _context,
+                PlayFrom = row => (all, row.Index),
+                RemoveRows = (Strings.T("Remove from History"), Remove),
+            };
+            list.Rows = rows;
+            _days.Children.Add(list);
+        }
+    }
+
+    /// <summary>"Today", "Yesterday", the weekday this week, else the date.</summary>
+    private static string DayName(DateTime day)
+    {
+        var today = DateTime.Today;
+        if (day == today) return Strings.T("Today");
+        if (day == today.AddDays(-1)) return Strings.T("Yesterday");
+        var culture = CultureInfo.CurrentCulture;
+        var name = day > today.AddDays(-7) ? day.ToString("dddd", culture) : day.ToString(day.Year == today.Year ? "M" : "D", culture);
+        return culture.TextInfo.ToTitleCase(name);
+    }
+
+    private void Remove(IReadOnlyList<TrackRow> rows)
+    {
+        var player = App.Services.Player;
+        var before = player.RecentlyPlayed.ToList();
+        player.RemoveFromHistory(rows.Select(r => r.Track.Id));
+        App.Services.Undo.Register(Strings.T("Remove from History"), () => player.MergeHistory(before));
+        var what = rows.Count == 1 ? rows[0].Title : Strings.F("{0} songs", rows.Count);
+        ShellPage.Current.ShowNotice(Strings.F("Removed “{0}” from History", what), InfoBarSeverity.Informational, Strings.T("Undo"), () => ShellPage.Current.Undo());
+    }
+
+    private void Clear()
+    {
+        var player = App.Services.Player;
+        var before = player.RecentlyPlayed.ToList();
+        player.ClearHistory();
+        App.Services.Undo.Register(Strings.T("Clear History"), () => player.MergeHistory(before));
+        ShellPage.Current.ShowNotice(Strings.T("Cleared History"), InfoBarSeverity.Informational, Strings.T("Undo"), () => ShellPage.Current.Undo());
     }
 }

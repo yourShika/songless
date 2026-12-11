@@ -117,7 +117,7 @@ public static class BrowserSignIn
         OperationCanceledException => null,
         ClerkException { Kind: ClerkErrorKind.Stale } => null,
         ClerkException { Kind: ClerkErrorKind.Refused, Code: { } code } when provider is not null && code.Contains("access_denied", StringComparison.Ordinal) =>
-            $"Signing in with {provider.Name} was cancelled. Try again, or use your email.",
+            Strings.F("Signing in with {0} was cancelled. Try again, or use your email.", provider.Name),
         ClerkException { Kind: ClerkErrorKind.Network } or ServerException { Kind: ServerErrorKind.Unreachable } =>
             $"{OpenMusic.Core.ProductInfo.Name} can't reach the sign-in service. Check your connection and try again.",
         _ => Log.Redact(e.Message.Split('\n', 2)[0]),
