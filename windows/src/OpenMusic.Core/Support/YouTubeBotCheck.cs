@@ -30,11 +30,11 @@ public static class YouTubeBotCheck
 
     public static bool IsBotCheck(string? message) => message?.Contains("not a bot", StringComparison.OrdinalIgnoreCase) == true;
 
-    /// <summary>Whether a failure is YouTube's bot check (or Songless's quiet one while the pause runs), or happened while
-    /// the pause runs: not the song's fault, so background work tries it again once the pause is over instead of
-    /// remembering it as failed.</summary>
+    /// <summary>Whether a failure is YouTube's bot check (or Songless's quiet one while the pause runs): not the song's
+    /// fault, so background work rests it only until the pause is over (<see cref="IsPaused"/>), not as long as a song
+    /// that failed. Any other failure, also one while the pause runs, is the song's.</summary>
     public static bool IsPauseFailure(Exception e) =>
-        e is ProviderException { Kind: ProviderErrorKind.Unplayable } p && IsBotCheck(p.Detail) || IsPaused;
+        e is ProviderException { Kind: ProviderErrorKind.Unplayable } p && IsBotCheck(p.Detail);
 
     /// <summary>Starts (or extends) the pause when <paramref name="message"/> is the bot check; returns whether it
     /// was. Songless's own quiet failures count as the bot check but don't extend the pause: nothing was asked.</summary>

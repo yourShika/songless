@@ -524,8 +524,8 @@ public class FlowTests
     }
 
     /// <summary>Measuring is background work (it never takes YouTube's one try during a bot-check pause), and a song not
-    /// measured because of the pause isn't rested for half an hour like one that failed: it's measured once the pause is
-    /// over.</summary>
+    /// measured because of the bot check is rested only until the pause is over, not for half an hour like one that
+    /// failed; meanwhile it isn't decoded again (the player asks every 250 ms near a transition).</summary>
     [Fact]
     public async Task TheBotCheckPauseIsNotTheSongsFailure()
     {
@@ -540,18 +540,24 @@ public class FlowTests
                 background = YouTubeBotCheck.InBackground;
                 return refuse ? throw ProviderException.Unplayable(YouTubeBotCheck.QuietMessage) : new FlowAudio.Whole(Drums(124, 70));
             });
+            YouTubeBotCheck.Note("Sign in to confirm you're not a bot");
             var analyzer = new FlowAnalyzer(null, decoder);
             Assert.Null(await analyzer.InfoAsync(track));
             Assert.True(background);
             Assert.False(YouTubeBotCheck.InBackground);
             refuse = false;
+            Assert.Null(await analyzer.InfoAsync(track)); // the pause still runs: not decoded again
+            Assert.Equal(1, decoder.Calls);
+            YouTubeBotCheck.NoteAnswered();
             Assert.NotNull(await analyzer.InfoAsync(track));
             Assert.Equal(2, decoder.Calls);
 
-            // Any other failure rests the song.
+            // Any other failure rests the song, also one while the pause runs.
+            YouTubeBotCheck.Note("Sign in to confirm you're not a bot");
             var failing = new FakeDecoder(_ => throw ProviderException.Unplayable("Video unavailable"));
             var other = new FlowAnalyzer(null, failing);
             Assert.Null(await other.InfoAsync(track));
+            YouTubeBotCheck.NoteAnswered();
             Assert.Null(await other.InfoAsync(track));
             Assert.Equal(1, failing.Calls);
         }

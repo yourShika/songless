@@ -268,6 +268,10 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
     public sealed record Job(Track Track)
     {
         public string Id => DownloadStore.SongId(Track);
+
+        /// <summary>Asked for on its own, with nothing else waiting or running: only such a song gets its Canvas with
+        /// the download (many at once would each cost a search and a player request).</summary>
+        public bool Single { get; init; }
     }
 
     private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);
@@ -289,6 +293,7 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
     /// (downloaded) are left out. Returns how many were added.</summary>
     public int Enqueue(IEnumerable<Track> tracks, Func<Track, bool>? skip = null)
     {
+        var idle = _waiting.Count == 0 && _running.Count == 0;
         var added = 0;
         foreach (var track in tracks)
         {
@@ -298,6 +303,8 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
             _waiting.Add(job);
             added++;
         }
+        // One song into an empty queue: downloaded on its own (decided now, so the last song of a batch isn't).
+        if (added == 1 && idle) _waiting[^1] = _waiting[^1] with { Single = true };
         return added;
     }
 

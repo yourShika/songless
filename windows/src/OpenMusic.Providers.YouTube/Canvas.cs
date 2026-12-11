@@ -142,7 +142,14 @@ public sealed partial class YouTubeMusicProvider
                                              && f.Url is not null && !f.IsCiphered).ToList();
         var format = new[] { 137, 136 }.Select(itag => videos.FirstOrDefault(v => v.Itag == itag)).FirstOrDefault(v => v is not null)
                      ?? videos.OrderByDescending(v => v.Bitrate).FirstOrDefault();
-        if (format?.Url is not { } url) return null;
+        if (format?.Url is not { } url)
+        {
+            // No H.264 video with a plain link in this answer: nothing to cut, and asking every play wouldn't change it
+            // soon. The song rests 3 days, as on the iPhone.
+            Diag($"{track.Title}: {videoId} has no H.264 video; not looking again for 3 days");
+            Missed();
+            return null;
+        }
         var length = info.LengthSeconds ?? track.Duration ?? 180;
         // Past the intro, where most videos are in full swing.
         var start = Math.Max(0, Math.Min(length * 0.35, length - CanvasLength - 5));

@@ -297,13 +297,42 @@ public class StreamResolverFallbackTests : IDisposable
             Assert.Equal(YouTubeBotCheck.QuietMessage, e.Detail);
             Assert.Same(cached, await resolver.ResolveAsync("known"));
         }
+        // Looking ahead while paused returns at once, without a lookup.
+        var fetches = resolver.FetchCount;
         resolver.Prefetch("other");
-        await Task.Delay(50);
+        Assert.Equal(fetches, resolver.FetchCount);
         Assert.Empty(fake.PlayerCalls());
         // The listener plays a song: the pause's one try, which ends the pause.
         Assert.Equal("VISIONOS", (await resolver.ResolveAsync("played")).Client);
         Assert.Equal(["VISIONOS"], fake.PlayerCalls());
         Assert.False(YouTubeBotCheck.IsPaused);
+    }
+
+    /// <summary>Prefetch's lookup runs as background work (seen from inside its player request), so a pause that starts
+    /// while it's on its way never gives it the one try; the played song's lookup isn't background work.</summary>
+    [Fact]
+    public async Task PrefetchLooksUpAsBackgroundWork()
+    {
+        var (resolver, fake, _) = Make();
+        var seen = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fake.Override = (_, answer) =>
+        {
+            seen.TrySetResult(YouTubeBotCheck.InBackground);
+            return answer;
+        };
+        resolver.Prefetch("next");
+        Assert.True(await seen.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.False(YouTubeBotCheck.InBackground);
+        Assert.Equal("VISIONOS", (await resolver.ResolveAsync("next")).Client); // joins it, or its cached result
+
+        var played = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fake.Override = (_, answer) =>
+        {
+            played.TrySetResult(YouTubeBotCheck.InBackground);
+            return answer;
+        };
+        await resolver.ResolveAsync("played");
+        Assert.False(await played.Task);
     }
 
     [Fact]

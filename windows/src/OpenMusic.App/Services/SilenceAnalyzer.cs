@@ -17,7 +17,9 @@ public sealed class SilenceAnalyzer
     private readonly Lock _lock = new();
     private readonly Dictionary<string, SilenceInfo> _results;
     private readonly Dictionary<string, Task<SilenceInfo?>> _running = [];
-    private readonly Dictionary<string, DateTimeOffset> _failed = [];
+    /// <summary>Songs not measured: rested for half an hour, or (<c>Pause</c>: YouTube's bot check) until its pause is
+    /// over.</summary>
+    private readonly Dictionary<string, (DateTimeOffset At, bool Pause)> _failed = [];
     private bool _saveScheduled;
 
     public SilenceAnalyzer(string file, IStreamResolver resolver)
@@ -46,8 +48,11 @@ public sealed class SilenceAnalyzer
         {
             if (_results.TryGetValue(track.Id, out var hit)) return Task.FromResult<SilenceInfo?>(hit);
             if (_running.TryGetValue(track.Id, out var running)) return running;
-            // Not measured last time (YouTube refused, the network was gone): not fetched again for half an hour.
-            if (_failed.TryGetValue(track.Id, out var at) && DateTimeOffset.UtcNow - at < TimeSpan.FromMinutes(30)) return Task.FromResult<SilenceInfo?>(null);
+            // Not measured last time (YouTube refused, the network was gone): not fetched again for half an hour, or
+            // until YouTube's bot-check pause is over.
+            if (_failed.TryGetValue(track.Id, out var failed)
+                && (failed.Pause ? YouTubeBotCheck.IsPaused : DateTimeOffset.UtcNow - failed.At < TimeSpan.FromMinutes(30)))
+                return Task.FromResult<SilenceInfo?>(null);
             var task = Task.Run(() => MeasureAsync(track));
             _running[track.Id] = task;
             return task;
@@ -57,7 +62,7 @@ public sealed class SilenceAnalyzer
     private async Task<SilenceInfo?> MeasureAsync(Track track)
     {
         SilenceInfo? info = null;
-        // Not the song's fault: YouTube's bot-check pause. Measured again once it's over, not rested for half an hour.
+        // Not the song's fault: YouTube's bot check. Rested until its pause is over, not for half an hour.
         var paused = false;
         try
         {
@@ -80,10 +85,10 @@ public sealed class SilenceAnalyzer
                 _results[track.Id] = info;
                 _failed.Remove(track.Id);
             }
-            else if (!paused)
+            else
             {
                 if (_failed.Count > 500) _failed.Clear();
-                _failed[track.Id] = DateTimeOffset.UtcNow;
+                _failed[track.Id] = (DateTimeOffset.UtcNow, paused);
             }
         }
         if (info is not null)

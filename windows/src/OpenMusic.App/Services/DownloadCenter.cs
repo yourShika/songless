@@ -263,9 +263,9 @@ public sealed partial class DownloadCenter
             Log.Info($"downloads: saved a {track.Provider.RawValue()} song, {bytes / 1024} KB{(source is null ? "" : $" from its {source.Provider.DisplayName()} copy")}");
             _queue.Complete(job.Id);
             // The Canvas clip goes with it (in the background: the next song needn't wait), when the song was downloaded
-            // on its own. Many songs at once would each cost a search and a player request: their Canvas is looked up
-            // when they play.
-            if (_active.Count <= 1 && _queue.Waiting.Count == 0) _ = SaveCanvasAsync(track, job.Id, CancellationToken.None);
+            // on its own (decided when it was queued, so the last song of a batch doesn't count). Many songs at once would
+            // each cost a search and a player request: their Canvas is looked up when they play.
+            if (job.Single) _ = SaveCanvasAsync(track, job.Id, CancellationToken.None);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
