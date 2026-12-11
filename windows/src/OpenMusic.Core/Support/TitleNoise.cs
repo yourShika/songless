@@ -14,17 +14,23 @@ namespace OpenMusic.Core.Support;
 /// The rules, applied in order (both platforms; every case in
 /// <c>windows/tests/OpenMusic.Core.Tests/Fixtures/title-noise-cases.json</c> must give the same result in Swift and C#):
 /// <list type="number">
-/// <item>Bracketed segments — ( ), [ ], 【 】, （ ） — innermost first, are removed when every word in them is a noise
-/// word and at least one is a strong one ("Official", "Video", "Lyrics", "HD", "MV"…; weak words such as "Music",
-/// "with", "new" or a year only count next to a strong one). A segment that held only removed segments goes too. So
-/// "(Official Remix)", "(Live Video)" and "(feat. X)" stay whole.</item>
-/// <item>Trailing tails after " - ", " – ", " — ", " | ", " ｜ " or " // " outside brackets that are all noise
-/// ("Song - Official Video") are removed, repeatedly, as long as words stay before them.</item>
+/// <item>Bracketed segments — ( ), [ ], 【 】, （ ）, ［ ］, 〔 〕 — innermost first, are removed when every word in them
+/// is a noise word and at least one is a strong one ("Official", "Video", "Lyrics", "HD", "MV"…; weak words such as
+/// "Music", "with", "new" or a year only count next to a strong one) or they hold "out now". A segment that held only
+/// removed segments goes too. So "(Official Remix)", "(Live Video)" and "(feat. X)" stay whole. 「 」 quote a song's
+/// name and are never removed.</item>
+/// <item>Trailing tails after " | ", " ｜ " or " // " outside brackets that are all noise ("Song | Official Video")
+/// are removed, repeatedly, as long as words stay before them. After " - ", " – " or " — " a tail goes only when it
+/// has two or more words with a strong one ("Song - Official Video") or another separator stays before it
+/// ("Artist - Song - Lyrics"): in "India.Arie - Video" or "Charli XCX - Official" the tail is the song.</item>
 /// <item>A trailing run of noise words outside brackets that starts with an "official" word and holds another strong
-/// word ("Song Official Music Video") is cut, when words stay before it.</item>
+/// word ("Song Official Music Video") is cut, when words stay before it. Once something went, a trailing run of
+/// quality tags ("HD", "Full HD", "4K"…) outside brackets is cut too ("Song [Official Audio] HD").</item>
 /// <item>If anything went: spaces next to brackets and double spaces are tidied, and separators left dangling at
 /// either end are trimmed. A result without a word gives back the original.</item>
 /// </list>
+/// "Outside brackets" means outside any open/close punctuation pair (Unicode Ps/Pe, so 「 」 and ［ ］ count, but not
+/// the German low quotes ‚ „ ⹂, which close with other quotes).
 /// Words are runs of letters, digits and combining marks, compared after NFKD, without nonspacing marks and with
 /// A–Z lowercased ("VIDÉO" and "ＭＶ" match). "M/V", "M V", "M.V" and "M-V" count as "mv".
 /// </remarks>
@@ -76,9 +82,19 @@ public static class TitleNoise
         "y", "et", "und", "i", "de", "the", "out", "now", "new", "full", "only", "high", "quality",
     };
 
-    private const string Openers = "([【（";
-    private const string Closers = ")]】）";
+    /// <summary>Quality tags Rule 3 cuts off the end once something else went.</summary>
+    private static readonly HashSet<string> Quality = new(StringComparer.Ordinal)
+    {
+        "hd", "hq", "uhd", "fhd", "hdr", "4k", "8k", "480p", "720p", "1080p", "1440p", "2160p",
+    };
+
+    private const string Openers = "([【（［〔";
+    private const string Closers = ")]】）］〕";
+    // Open punctuation that closes with something other than close punctuation: not a bracket for Depths.
+    private const string LowQuotes = "\u201A\u201E\u2E42";
     private static readonly string[] Separators = [" | ", " ｜ ", " // ", " - ", " – ", " — "];
+    // Separators[DashSeparators..] can also part an artist from the song ("India.Arie - Video").
+    private const int DashSeparators = 3;
     private const string Dangling = "-–—|｜/:·•,";
     private static readonly string[] MvGaps = ["/", " ", ".", "-"];
 
@@ -93,6 +109,7 @@ public static class TitleNoise
         s = RemoveTails(s, ref removed);
         s = RemoveTrailingRun(s, ref removed);
         if (!removed) return title;
+        s = RemoveQualityRun(s);
         var tidy = Tidy(s);
         return Tokenize(tidy).Count == 0 ? title : tidy;
     }
@@ -155,27 +172,33 @@ public static class TitleNoise
         while (true)
         {
             var depth = Depths(s);
-            var cut = -1;
-            var length = 0;
-            for (var p = s.Length - 1; p >= 0 && cut < 0; p--)
-            {
-                if (depth[p] != 0) continue;
-                foreach (var separator in Separators)
-                {
-                    if (string.CompareOrdinal(s, p, separator, 0, separator.Length) == 0)
-                    {
-                        cut = p;
-                        length = separator.Length;
-                        break;
-                    }
-                }
-            }
+            var (cut, length, kind) = LastSeparator(s, depth, s.Length);
             if (cut < 0) return s;
             var head = s[..cut];
-            if (!IsNoise(Tokenize(s[(cut + length)..])) || Tokenize(head).Count == 0) return s;
+            var tail = Tokenize(s[(cut + length)..]);
+            if (!IsNoise(tail) || Tokenize(head).Count == 0) return s;
+            if (kind >= DashSeparators && !(tail.Count >= 2 && tail.Exists(w => Strong.Contains(w.Word)))
+                && LastSeparator(s, depth, cut).Position < 0) return s;
             s = head;
             removed = true;
         }
+    }
+
+    /// <summary>The last separator outside brackets that ends by <paramref name="end"/>: its position (-1 when there is
+    /// none), length and index in <see cref="Separators"/>.</summary>
+    private static (int Position, int Length, int Kind) LastSeparator(string s, int[] depth, int end)
+    {
+        for (var p = end - 1; p >= 0; p--)
+        {
+            if (depth[p] != 0) continue;
+            for (var k = 0; k < Separators.Length; k++)
+            {
+                var separator = Separators[k];
+                if (p + separator.Length <= end && string.CompareOrdinal(s, p, separator, 0, separator.Length) == 0)
+                    return (p, separator.Length, k);
+            }
+        }
+        return (-1, 0, -1);
     }
 
     // MARK: Rule 3: "Song Official Music Video"
@@ -199,6 +222,17 @@ public static class TitleNoise
         if (!another || Depths(s)[words[official].Start] != 0) return s;
         removed = true;
         return s[..words[official].Start];
+    }
+
+    private static string RemoveQualityRun(string s)
+    {
+        var words = Tokenize(s);
+        var start = words.Count;
+        while (start > 0 && (Quality.Contains(words[start - 1].Word) || words[start - 1].Word == "full")) start--;
+        var quality = false;
+        for (var i = start; i < words.Count; i++) quality |= Quality.Contains(words[i].Word);
+        if (start == 0 || !quality || Depths(s)[words[start].Start] != 0) return s;
+        return s[..words[start].Start];
     }
 
     // MARK: Rule 4: tidying
@@ -243,20 +277,22 @@ public static class TitleNoise
         word.Length == 4 && (word.StartsWith("19", StringComparison.Ordinal) || word.StartsWith("20", StringComparison.Ordinal))
         && word.All(c => c is >= '0' and <= '9');
 
-    /// <summary>Every word is noise and at least one is a strong noise word.</summary>
+    /// <summary>Every word is noise and at least one is a strong noise word, or "out" "now" stand in it.</summary>
     private static bool IsNoise(List<Token> words)
     {
         if (words.Count == 0) return false;
         var strong = false;
-        foreach (var w in words)
+        for (var i = 0; i < words.Count; i++)
         {
-            if (!IsNoiseWord(w.Word)) return false;
-            if (Strong.Contains(w.Word)) strong = true;
+            var w = words[i].Word;
+            if (!IsNoiseWord(w)) return false;
+            if (Strong.Contains(w) || (w == "out" && i + 1 < words.Count && words[i + 1].Word == "now")) strong = true;
         }
         return strong;
     }
 
-    /// <summary>Bracket depth before each UTF-16 position (any opener opens, any closer closes, never below 0).</summary>
+    /// <summary>Bracket depth before each UTF-16 position: any open punctuation (Ps, but not <see cref="LowQuotes"/>)
+    /// opens, any close punctuation (Pe) closes, never below 0.</summary>
     private static int[] Depths(string s)
     {
         var depths = new int[s.Length + 1];
@@ -264,8 +300,9 @@ public static class TitleNoise
         for (var i = 0; i < s.Length; i++)
         {
             depths[i] = depth;
-            if (Openers.Contains(s[i], StringComparison.Ordinal)) depth++;
-            else if (Closers.Contains(s[i], StringComparison.Ordinal) && depth > 0) depth--;
+            var category = CharUnicodeInfo.GetUnicodeCategory(s, i);
+            if (category == UnicodeCategory.OpenPunctuation && !LowQuotes.Contains(s[i], StringComparison.Ordinal)) depth++;
+            else if (category == UnicodeCategory.ClosePunctuation && depth > 0) depth--;
         }
         depths[s.Length] = depth;
         return depths;

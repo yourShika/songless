@@ -10,17 +10,23 @@ import Synchronization
 /// The rules, applied in order (both platforms; every case in
 /// `windows/tests/OpenMusic.Core.Tests/Fixtures/title-noise-cases.json` must give the same result in Swift and C#,
 /// `TitleNoiseTests` on both sides read it):
-/// 1. Bracketed segments — ( ), [ ], 【 】, （ ） — innermost first, are removed when every word in them is a noise word
-///    and at least one is a strong one ("Official", "Video", "Lyrics", "HD", "MV"…; weak words such as "Music",
-///    "with", "new" or a year only count next to a strong one). A segment that held only removed segments goes too.
-///    So "(Official Remix)", "(Live Video)" and "(feat. X)" stay whole.
-/// 2. Trailing tails after " - ", " – ", " — ", " | ", " ｜ " or " // " outside brackets that are all noise
-///    ("Song - Official Video") are removed, repeatedly, as long as words stay before them.
+/// 1. Bracketed segments — ( ), [ ], 【 】, （ ）, ［ ］, 〔 〕 — innermost first, are removed when every word in them is a
+///    noise word and at least one is a strong one ("Official", "Video", "Lyrics", "HD", "MV"…; weak words such as
+///    "Music", "with", "new" or a year only count next to a strong one) or they hold "out now". A segment that held
+///    only removed segments goes too. So "(Official Remix)", "(Live Video)" and "(feat. X)" stay whole. 「 」 quote a
+///    song's name and are never removed.
+/// 2. Trailing tails after " | ", " ｜ " or " // " outside brackets that are all noise ("Song | Official Video") are
+///    removed, repeatedly, as long as words stay before them. After " - ", " – " or " — " a tail goes only when it has
+///    two or more words with a strong one ("Song - Official Video") or another separator stays before it
+///    ("Artist - Song - Lyrics"): in "India.Arie - Video" or "Charli XCX - Official" the tail is the song.
 /// 3. A trailing run of noise words outside brackets that starts with an "official" word and holds another strong word
-///    ("Song Official Music Video") is cut, when words stay before it.
+///    ("Song Official Music Video") is cut, when words stay before it. Once something went, a trailing run of quality
+///    tags ("HD", "Full HD", "4K"…) outside brackets is cut too ("Song [Official Audio] HD").
 /// 4. If anything went: spaces next to brackets and double spaces are tidied, and separators left dangling at either
 ///    end are trimmed. A result without a word gives back the original.
 ///
+/// "Outside brackets" means outside any open/close punctuation pair (Unicode Ps/Pe, so 「 」 and ［ ］ count, but not the
+/// German low quotes ‚ „ ⹂, which close with other quotes).
 /// Words are runs of letters, digits and combining marks (by Unicode scalar), compared after NFKD, without nonspacing
 /// marks and with A–Z lowercased ("VIDÉO" and "ＭＶ" match). "M/V", "M V", "M.V" and "M-V" count as "mv".
 public enum TitleNoise {
@@ -72,10 +78,19 @@ public enum TitleNoise {
         "y", "et", "und", "i", "de", "the", "out", "now", "new", "full", "only", "high", "quality",
     ]
 
-    private static let openers: [Unicode.Scalar] = ["(", "[", "【", "（"]
-    private static let closers: [Unicode.Scalar] = [")", "]", "】", "）"]
+    /// Quality tags rule 3 cuts off the end once something else went.
+    private static let quality: Set<String> = [
+        "hd", "hq", "uhd", "fhd", "hdr", "4k", "8k", "480p", "720p", "1080p", "1440p", "2160p",
+    ]
+
+    private static let openers: [Unicode.Scalar] = ["(", "[", "【", "（", "［", "〔"]
+    private static let closers: [Unicode.Scalar] = [")", "]", "】", "）", "］", "〕"]
+    /// Open punctuation that closes with something other than close punctuation: not a bracket for `depths`.
+    private static let lowQuotes: Set<Unicode.Scalar> = ["\u{201A}", "\u{201E}", "\u{2E42}"]
     private static let separators: [[Unicode.Scalar]] =
         [" | ", " ｜ ", " // ", " - ", " – ", " — "].map { Array($0.unicodeScalars) }
+    /// `separators[dashSeparators...]` can also part an artist from the song ("India.Arie - Video").
+    private static let dashSeparators = 3
     private static let dangling = Set("-–—|｜/:·•,".unicodeScalars)
     private static let mvGaps: Set<String> = ["/", " ", ".", "-"]
 
@@ -94,6 +109,7 @@ public enum TitleNoise {
         s = removeTails(s, removed: &removed)
         s = removeTrailingRun(s, removed: &removed)
         if !removed { return title }
+        s = removeQualityRun(s)
         let tidy = tidied(s)
         return tokenize(tidy).isEmpty ? title : string(tidy)
     }
@@ -145,26 +161,35 @@ public enum TitleNoise {
         var s = text
         while true {
             let depth = depths(s)
-            var cut = -1
-            var length = 0
-            var p = s.count - 1
-            while p >= 0, cut < 0 {
-                if depth[p] == 0 {
-                    for separator in separators where p + separator.count <= s.count
-                        && Array(s[p..<(p + separator.count)]) == separator {
-                        cut = p
-                        length = separator.count
-                        break
-                    }
-                }
-                p -= 1
-            }
+            let (cut, length, kind) = lastSeparator(s, depth, end: s.count)
             if cut < 0 { return s }
             let head = Array(s[..<cut])
-            if !isNoise(tokenize(Array(s[(cut + length)...]))) || tokenize(head).isEmpty { return s }
+            let tail = tokenize(Array(s[(cut + length)...]))
+            if !isNoise(tail) || tokenize(head).isEmpty { return s }
+            if kind >= dashSeparators, !(tail.count >= 2 && tail.contains(where: { strong.contains($0.word) })),
+               lastSeparator(s, depth, end: cut).position < 0 {
+                return s
+            }
             s = head
             removed = true
         }
+    }
+
+    /// The last separator outside brackets that ends by `end`: its position (-1 when there is none), length and index
+    /// in `separators`.
+    private static func lastSeparator(_ s: [Unicode.Scalar], _ depth: [Int], end: Int)
+        -> (position: Int, length: Int, kind: Int) {
+        var p = end - 1
+        while p >= 0 {
+            if depth[p] == 0 {
+                for (k, separator) in separators.enumerated() where p + separator.count <= end
+                    && Array(s[p..<(p + separator.count)]) == separator {
+                    return (p, separator.count, k)
+                }
+            }
+            p -= 1
+        }
+        return (-1, 0, -1)
     }
 
     // MARK: Rule 3: "Song Official Music Video"
@@ -179,6 +204,15 @@ public enum TitleNoise {
         if !another || depths(s)[words[first].start] != 0 { return s }
         removed = true
         return Array(s[..<words[first].start])
+    }
+
+    private static func removeQualityRun(_ s: [Unicode.Scalar]) -> [Unicode.Scalar] {
+        let words = tokenize(s)
+        var start = words.count
+        while start > 0, quality.contains(words[start - 1].word) || words[start - 1].word == "full" { start -= 1 }
+        let hasQuality = words[start...].contains { quality.contains($0.word) }
+        if start == 0 || !hasQuality || depths(s)[words[start].start] != 0 { return s }
+        return Array(s[..<words[start].start])
     }
 
     // MARK: Rule 4: tidying
@@ -218,20 +252,25 @@ public enum TitleNoise {
         return u.count == 4 && (word.hasPrefix("19") || word.hasPrefix("20")) && u.allSatisfy { $0.value >= 0x30 && $0.value <= 0x39 }
     }
 
-    /// Every word is noise and at least one is a strong noise word.
+    /// Every word is noise and at least one is a strong noise word, or "out" "now" stand in it.
     private static func isNoise(_ words: [Token]) -> Bool {
-        !words.isEmpty && words.allSatisfy { isNoiseWord($0.word) } && words.contains { strong.contains($0.word) }
+        guard !words.isEmpty, words.allSatisfy({ isNoiseWord($0.word) }) else { return false }
+        return words.indices.contains { i in
+            strong.contains(words[i].word) || (words[i].word == "out" && i + 1 < words.count && words[i + 1].word == "now")
+        }
     }
 
-    /// Bracket depth before each scalar offset (any opener opens, any closer closes, never below 0).
+    /// Bracket depth before each scalar offset: any open punctuation (Ps, but not `lowQuotes`) opens, any close
+    /// punctuation (Pe) closes, never below 0.
     private static func depths(_ s: [Unicode.Scalar]) -> [Int] {
         var result = [Int](repeating: 0, count: s.count + 1)
         var depth = 0
         for (i, c) in s.enumerated() {
             result[i] = depth
-            if openers.contains(c) {
+            let category = c.properties.generalCategory
+            if category == .openPunctuation, !lowQuotes.contains(c) {
                 depth += 1
-            } else if closers.contains(c), depth > 0 {
+            } else if category == .closePunctuation, depth > 0 {
                 depth -= 1
             }
         }

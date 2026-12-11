@@ -278,7 +278,8 @@ struct LibraryListPage: View {
         let words = filter.trimmingCharacters(in: .whitespaces)
         var list = items.filter { item in
             (onlyService == nil || item.provider == onlyService)
-                && (words.isEmpty || item.title.localizedStandardContains(words) || (item.subtitle ?? "").localizedStandardContains(words))
+                && (words.isEmpty || item.title.localizedStandardContains(words)
+                    || item.displayTitle.localizedStandardContains(words) || (item.subtitle ?? "").localizedStandardContains(words))
         }
         switch sort {
         case .recent: break

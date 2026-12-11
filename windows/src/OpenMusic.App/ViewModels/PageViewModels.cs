@@ -451,7 +451,7 @@ public sealed partial class LibraryViewModel : PageViewModel
     {
         var words = Filter;
         var list = _items.Where(i => (OnlyService is null || i.Provider == OnlyService)
-            && (words.Length == 0 || Contains(i.DisplayTitle, words) || Contains(i.Subtitle ?? "", words))).ToList();
+            && (words.Length == 0 || Contains(i.Title, words) || Contains(i.DisplayTitle, words) || Contains(i.Subtitle ?? "", words))).ToList();
         var compare = StringComparer.Create(System.Globalization.CultureInfo.CurrentUICulture, System.Globalization.CompareOptions.IgnoreCase);
         list = Sort switch
         {

@@ -242,11 +242,19 @@
       "clean": "Gangnam Style"
     },
     {
-      "title": "Gangnam Style — Lyrics",
-      "clean": "Gangnam Style"
+      "title": "PSY - Gangnam Style — Lyrics",
+      "clean": "PSY - Gangnam Style"
     },
     {
-      "title": "Song - Lyrics",
+      "title": "Artist - Song - Lyrics",
+      "clean": "Artist - Song"
+    },
+    {
+      "title": "Song - Lyric Video",
+      "clean": "Song"
+    },
+    {
+      "title": "Song - With Lyrics",
       "clean": "Song"
     },
     {
@@ -268,6 +276,25 @@
     {
       "title": "YOASOBI「アイドル」Official Music Video",
       "clean": "YOASOBI「アイドル」"
+    },
+    {
+      "title": "Official髭男dism - Pretender［Official Video］",
+      "clean": "Official髭男dism - Pretender"
+    },
+    {
+      "title": "King Gnu - 白日［Official Video］",
+      "clean": "King Gnu - 白日"
+    },
+    {
+      "title": "Song 〔Official Audio〕",
+      "clean": "Song"
+    },
+    {
+      "title": "Song 「Official Video」"
+    },
+    {
+      "title": "Artist „Song” Official Video",
+      "clean": "Artist „Song”"
     },
     {
       "title": "BTS (방탄소년단) 'Dynamite' Official MV",
@@ -292,6 +319,22 @@
     {
       "title": "Song (Official Video) ft. X",
       "clean": "Song ft. X"
+    },
+    {
+      "title": "Song [Official Audio] HD",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Audio) HD",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Official Video) Full HD",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Official Video) 4K 1080p",
+      "clean": "Song"
     },
     {
       "title": "Song [Official MV] (Performance Version)",
@@ -323,7 +366,19 @@
     },
     {
       "title": "Hold On (Lyrics) | Out Now",
-      "clean": "Hold On | Out Now"
+      "clean": "Hold On"
+    },
+    {
+      "title": "Song (Out Now)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song [OUT NOW]",
+      "clean": "Song"
+    },
+    {
+      "title": "Artist - Song | Out Now",
+      "clean": "Artist - Song"
     },
     {
       "title": "Out Now (Official Video)",
@@ -359,6 +414,22 @@
       "clean": "Audio"
     },
     {
+      "title": "India.Arie - Video"
+    },
+    {
+      "title": "LSD - Audio"
+    },
+    {
+      "title": "Charli XCX - Official"
+    },
+    {
+      "title": "LSD - Audio (Official Video)",
+      "clean": "LSD - Audio"
+    },
+    {
+      "title": "Artist - Out Now"
+    },
+    {
       "title": "VIDEO (Official Video)",
       "clean": "VIDEO"
     },
@@ -377,6 +448,12 @@
     },
     {
       "title": "Song Lyrics"
+    },
+    {
+      "title": "Song HD"
+    },
+    {
+      "title": "Song (Remix) HD"
     },
     {
       "title": "One More Time (Remix)"
