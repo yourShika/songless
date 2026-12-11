@@ -334,8 +334,12 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   A `since` past the hub's counter (the hub's data was reset) returns everything from the start.
 - **Live.** Every applied put goes to the other online devices as `library.changed` (not back to the sender), in
   pieces under the message limit. Its `revision` is the hub's counter after the put.
-- Collections used by Songless: `mix` (id: the playlist's UUID; data `{ title, tracks: Track[], created, updated }`,
-  dates as Unix ms) and `play` (id: `<provider>:<trackId>@<unix seconds>`, `updatedAt` the play's time; data `{ track: Track, at: unix ms,
+- Collections used by Songless: `mix` (id: the playlist's UUID; data `{ title, tracks: Track[], created, updated,
+  about?, cover?, pinned? }`, dates as Unix ms; the optional fields are left out when unset: `about` the playlist's
+  description (string), `cover` the listener's own cover as a square JPEG of at most 600 px in base64 (as Swift's
+  JSONEncoder writes `Data`), `pinned` when it was pinned to the top of Library (Unix ms; pinned playlists list first,
+  in that order). A device that doesn't know a field keeps the rest, but writing the playlist back drops it, so every
+  device that edits playlists must carry all three) and `play` (id: `<provider>:<trackId>@<unix seconds>`, `updatedAt` the play's time; data `{ track: Track, at: unix ms,
   seconds }`).
 
 ## 8. Commands
