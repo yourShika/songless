@@ -12,8 +12,8 @@ import Synchronization
 public final class Equalizer {
     public static let shared = Equalizer()
 
-    public static let frequencies: [Double] = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
-    public static let range: ClosedRange<Double> = -12...12
+    public nonisolated static let frequencies: [Double] = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+    public nonisolated static let range: ClosedRange<Double> = -12...12
 
     public enum Preset: String, CaseIterable, Identifiable, Sendable {
         case flat, bassBoost, bassReducer, trebleBoost, trebleReducer, vocal, loudness, rock, pop, electronic, hipHop,
