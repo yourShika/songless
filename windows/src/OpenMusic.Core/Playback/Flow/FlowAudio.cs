@@ -129,6 +129,37 @@ public sealed class FlowAnalyzer
         return info;
     }
 
+    private readonly List<(string Key, FlowWaveforms Waves)> _waves = [];
+
+    /// <summary>The song's start and end as waveforms for the transition editor, decoded again (the last 12 kept).</summary>
+    public async Task<FlowWaveforms?> WaveformsAsync(Track track, CancellationToken ct = default)
+    {
+        var key = Key(track);
+        lock (_lock)
+            foreach (var hit in _waves)
+                if (hit.Key == key) return hit.Waves;
+        if (_decoder is null) return null;
+        try
+        {
+            var audio = await Task.Run(() => _decoder.DecodeAsync(track, ct), ct).ConfigureAwait(false);
+            if (audio is null) return null;
+            var waves = await Task.Run(() => FlowWaveforms.From(audio), ct).ConfigureAwait(false);
+            if (waves is null) return null;
+            lock (_lock)
+            {
+                _waves.RemoveAll(w => w.Key == key);
+                _waves.Add((key, waves));
+                if (_waves.Count > 12) _waves.RemoveAt(0);
+            }
+            return waves;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _log?.Invoke($"flow: waveform of {track.Title} failed: {e.GetType().Name}: {e.Message}");
+            return null;
+        }
+    }
+
     /// <summary>"120.0 BPM (93 %)" or "no beat".</summary>
     public static string Describe(BeatGrid? grid) =>
         grid is null ? "no beat" : FormattableString.Invariant($"{grid.Bpm:F1} BPM ({grid.Confidence * 100:F0} %)");
