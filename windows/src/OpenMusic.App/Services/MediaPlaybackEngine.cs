@@ -432,6 +432,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
 
     public void Seek(double seconds)
     {
+        // A transition start missed before the seek may be on time again (seeking back); one seeked past is planned anew.
+        _flowEarliest = null;
         CurrentTime = seconds;
         _ended = false;
         _heardPlaying = false;
@@ -497,11 +499,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         if (CrossfadeDuration <= 0) return;
         if (!Style.Blends(current, next, CrossfadeDuration, duration)) return;
         // Open the next song on the other player a while before it's needed (as the iPhone: 30 s, or the fade + 10 s).
-        if (_standby is null && _standbyFor != next.Id && remaining <= Math.Max(30, CrossfadeDuration + 10))
-        {
-            _standbyFor = next.Id;
-            _ = OpenStandby(next);
-        }
+        OpenStandbyIfDue(next, remaining, Math.Max(30, CrossfadeDuration + 10));
         if (remaining <= CrossfadeDuration && _standby is { Ready: true } standby && standby.TrackId == next.Id && _fade is null)
             StartCrossfade(standby, Math.Max(0.5, remaining));
     }
@@ -536,8 +534,14 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         catch (Exception e)
         {
             // No crossfade this time: the song loads as usual when its turn comes.
-            Log.Info($"engine: crossfade: couldn't open the next song early ({e.GetType().Name})");
-            if (gen == _standbyGeneration) _standby = null;
+            Log.Info($"engine: crossfade: couldn't open the next song early ({e.GetType().Name}), trying again in {StandbyRetry.TotalSeconds:F0} s");
+            if (gen == _standbyGeneration)
+            {
+                _standby = null;
+                // Tried again in a while (it used to stay unopened: no transition, no crossfade for it).
+                _standbyFor = null;
+                _standbyRetryAt = DateTime.UtcNow + StandbyRetry;
+            }
         }
     }
 

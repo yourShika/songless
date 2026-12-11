@@ -184,7 +184,17 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
     /// Cached like `resolve` (Flow, the equalizer and Reduce Vocals ask for every song), and a song without one isn't
     /// asked again for half an hour. While YouTube's bot-check pause runs it asks nothing (the plain lookup may probe).
     public func processableStream(for track: Track) async throws -> PlayableStream? {
+        try await processableStream(for: track, forceRefresh: false)
+    }
+
+    /// `forceRefresh`: a recovery after the file URL failed (googlevideo can revoke one well before `expiresAt`, an
+    /// IP-bound one dies with a network change): the cached one is dropped and the service asked again.
+    public func processableStream(for track: Track, forceRefresh: Bool) async throws -> PlayableStream? {
         let videoId = track.providerID
+        if forceRefresh {
+            directCache.removeValue(forKey: videoId)
+            directMisses.removeValue(forKey: videoId)
+        }
         if let hit = directCache[videoId], let expiry = hit.expiresAt, expiry.timeIntervalSinceNow > 600 { return hit }
         if let miss = directMisses[videoId], Date().timeIntervalSince(miss) < 30 * 60 { return nil }
         if YouTubeBotCheck.isPaused { return nil }
@@ -259,6 +269,7 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
 
     public func invalidate(videoId: String) {
         cache.removeValue(forKey: videoId)
+        directCache.removeValue(forKey: videoId)
     }
 
     private func resolveUncached(videoId: String) async throws -> Resolution {

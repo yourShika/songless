@@ -28,6 +28,8 @@ private final class Slot {
     var flowInfo: FlowInfo?
     var fx: FlowFXControl?
     var flowTask: Task<Void, Never>?
+    /// `prepareFlow` ran for this item while Flow was wanted (otherwise it runs once Flow is: `ensureFlowPrepared`).
+    var flowPrepared = false
 
     var item: AVPlayerItem? { player.currentItem }
     var isUsable: Bool { track != nil && item != nil && item?.status != .failed }
@@ -64,6 +66,7 @@ private final class Slot {
         flowTask = nil
         flowInfo = nil
         fx = nil
+        flowPrepared = false
         player.automaticallyWaitsToMinimizeStalling = true
     }
 }
@@ -94,12 +97,36 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     }
     /// Whether the song has a transition of its own (one picked for it plays even within an album).
     public static var hasOwnTransition: (String, String?) -> Bool = { _, _ in false }
-    /// The transition being planned (for the current and the next song), started, or running.
+    /// Flow is on for the playlist (or album) that plays: its songs blend even where Gapless Albums would keep two
+    /// songs of one album together.
+    public static var flowOnForContext: () -> Bool = { false }
+    /// The transition planned for the current and the next song (made again on every tick until it starts, so it
+    /// follows what is measured, a seek and the songs), the pair it is for, and whether the next song's beat is known
+    /// (or known not to be measurable), so it may start.
     private var flowPlan: FlowPlan?
     private var flowPlanFor: String?
+    private var flowPlanFinal = false
+    /// A planned start that was missed (a seek past it, getting the next song ready took too long, the playing song
+    /// stalled): the transition starts no sooner than this, on a later bar or as a short fade.
+    private var flowEarliest: TimeInterval?
+    /// Where the standby was put for the plan (its `inStart`), so the start itself doesn't have to seek.
+    private var flowCuedAt: TimeInterval?
+    /// The next song measured ahead (as soon as its stream is resolved), and the one resolved again for Flow.
+    private var flowMeasuringNext: String?
+    private var flowReresolved: String?
+    /// Starts of this pair called off for timing (ready too late, the playing song off its clock): after two, the
+    /// transition is a plain fade (it needs no beat).
+    private var flowRetries = 0
     private var flowStarting: Task<Void, Never>?
+    /// Bumped by every start and every call-off: a start task only cleans up after itself while it is still current.
+    private var flowStartGeneration = 0
     private var flowRunning: FlowPlan?
     private var flowRamp: Task<Void, Never>?
+    /// The last song's time during a transition and since when it hasn't moved (`flowStep`).
+    private var flowLastA: TimeInterval = -1
+    private var flowAStill = Date()
+    /// The next song whose standby failed: resolved again without the cached URL.
+    private var refreshNext: String?
     /// The id transitions are kept under: the song as listed (a stand-in plays under its original's id).
     static func flowID(_ track: Track) -> String { track.extra["substituteFor"] ?? track.id }
     /// Watches the new song's sound for a while after a transition (`watchSoundAfterFlow`).
@@ -242,7 +269,10 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
             handedOffTrackID = nil
             wantsToPlay = autoplay
             if autoplay {
-                if active.player.timeControlStatus == .paused { active.player.play() }
+                if active.player.timeControlStatus == .paused {
+                    // Mid-transition the new song keeps the tempo it was bent to (play() would set 1).
+                    if let running = flowRunning { active.player.rate = Float(running.rate) } else { active.player.play() }
+                }
                 emitCurrentState()
             } else {
                 finishFade()
@@ -255,6 +285,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         handedOffTrackID = nil
         hasFailed = false
         finishFade()
+        dropFlowPlan()
         isLoading = true
         failureDuringLoad = nil
         wantsToPlay = autoplay
@@ -268,6 +299,10 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
             self.standby = old
             old.clear()
             if nextTrack?.id == track.id { nextTrack = nil }
+            // Nothing of a transition that didn't happen stays on it (`seek` below puts it back at its start).
+            active.fx?.set(.neutral)
+            active.fade = 1
+            active.player.automaticallyWaitsToMinimizeStalling = true
         } else {
             let stream: PlayableStream
             if let prepared = preparedStream, prepared.trackID == track.id, !Self.isExpired(prepared.stream) {
@@ -290,7 +325,9 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         if startAt == 0, Self.style.skipSilence, let skip = active.silence?.introSkip { start = skip }
         active.lastGoodTime = start
 
-        if start > 0 {
+        // A standby set ready for a transition waits where the next song comes in, not at its start.
+        let at = active.player.currentTime().seconds
+        if start > 0 || (at.isFinite && abs(at - start) > 0.25) {
             await active.player.seek(to: Self.cmTime(start), toleranceBefore: .zero, toleranceAfter: .zero)
             try ensureCurrent()
         }
@@ -376,6 +413,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         prepareTask = nil
         cancelStallWatch()
         finishFade()
+        dropFlowPlan()
         active.clear()
         standby?.clear()
         nextTrack = nil
@@ -387,6 +425,8 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
 
     public func seek(to seconds: TimeInterval) {
         finishFade()
+        // A start missed before the seek may be on time again (seeking back); one seeked past is re-planned.
+        flowEarliest = nil
         let target = max(0, seconds)
         active.lastGoodTime = target
         guard !isLoading, !isRecovering else { return }
@@ -398,7 +438,10 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
             guard let track else { return }
             if preparedStream?.trackID == track.id || standby?.track?.id == track.id || prepareTask != nil { return }
         }
-        if track?.id != nextTrack?.id { cancelFlowStart() }
+        if track?.id != nextTrack?.id {
+            cancelFlowStart()
+            if flowRunning == nil { dropFlowPlan() }
+        }
         nextTrack = track
         prepareTask?.cancel()
         prepareTask = nil
@@ -406,13 +449,17 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         if let standby, standby.track != nil, standby.track?.id != track?.id { standby.clear() }
         guard let track, standby?.track?.id != track.id else { return }
 
+        let refresh = refreshNext == track.id
+        if refresh { refreshNext = nil }
         prepareTask = Task { [weak self] in
             guard let self else { return }
-            let stream = try? await self.resolve(track)
+            let stream = try? await self.resolve(track, forceRefresh: refresh)
             guard !Task.isCancelled, self.nextTrack?.id == track.id else { return }
             self.prepareTask = nil
             if let stream {
                 self.preparedStream = (track.id, stream)
+                // Flow: measured now, so the transition (and its mark on the progress bar) is known long before the end.
+                self.measureAhead(track, stream: stream)
                 self.maybePreloadStandby()
             }
         }
@@ -445,8 +492,9 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         }
         resolveCount += 1
         // Reduce Vocals is on: a stream its tap can reach (YouTube Music's file instead of HLS), when there is one.
+        // A recovery asks for a fresh one: the cached file URL may be the one that just failed.
         if VocalReduction.shared.amount > 0 || Self.flowWanted || Equalizer.shared.isOn,
-           let direct = try? await resolver.processableStream(for: track) {
+           let direct = try? await resolver.processableStream(for: track, forceRefresh: forceRefresh) {
             if let seconds = direct.duration { onDurationResolved?(track.id, seconds) }
             return direct
         }
@@ -755,6 +803,9 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
                 if isNearEnd(active) { watchStuckEnd(); return }
                 if active.item?.status == .failed { return }
                 wantsToPlay = false
+                // Paused from outside (an interruption, a route change): a transition getting ready is called off, one
+                // running ends with the new song alone, as on a pause.
+                finishFade()
             }
             emit(.state(.paused))
         @unknown default:
@@ -785,6 +836,12 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         endWatchTask?.cancel()
         endWatchTask = nil
         cancelStallWatch()
+        // A transition still getting ready (the song ended before its planned start): called off, the next song
+        // takes over plainly below.
+        if flowStarting != nil {
+            diag("flow", "the song ended before the transition started: the next song follows from its start")
+            cancelFlowStart()
+        }
         if wantsToPlay, let standby, let next = nextTrack, standby.track?.id == next.id, standby.isUsable {
             // Near-gapless: the next item is already buffered in the standby player.
             let old = active
@@ -793,6 +850,11 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
             old.clear()
             active.fade = 1
             active.recoveries = 0
+            // Nothing of a planned transition stays on it: no effects, waiting for data as usual, from its start.
+            active.fx?.set(.neutral)
+            active.player.automaticallyWaitsToMinimizeStalling = true
+            rewind(active)
+            dropFlowPlan()
             applyVolumes()
             active.player.play()
             handedOffTrackID = next.id
@@ -810,8 +872,11 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
               let prepared = preparedStream, prepared.trackID == next.id, !Self.isExpired(prepared.stream),
               let d = effectiveEnd(of: active) else { return }
         let remaining = d - currentTime
-        // Flow needs the next song early enough to measure it and line its beat up.
-        guard remaining <= max(preloadLead, crossfadeSeconds + 10, Self.flowWanted ? 75 : 0) else { return }
+        // Flow needs the next song early enough to measure it and line its beat up, and ready before the transition
+        // (which a long quiet ending or the editor can put more than a minute before the end).
+        var lead = max(preloadLead, crossfadeSeconds + 10, Self.flowWanted ? 75 : 0)
+        if let plan = flowPlan, let a = active.track, flowPlanFor == a.id + ">" + next.id { lead = max(lead, d - plan.outStart + 15) }
+        guard remaining <= lead else { return }
         preparedStream = nil
         install(prepared.stream, for: next, into: standby)
         // Skip Silence: the next song waits at its first sound. (Measured later, `setSilence` moves it there.)
@@ -883,14 +948,16 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         slot.flowTask = nil
         slot.flowInfo = nil
         slot.fx = nil
+        slot.flowPrepared = false
         guard Self.flowWanted, let track = slot.track, let stream = slot.stream, let item = slot.item else { return }
+        slot.flowPrepared = true
         // Bent tempo keeps its pitch.
         item.audioTimePitchAlgorithm = .spectral
         slot.flowInfo = FlowAnalyzer.shared.cached(track)
         // The effects need a stream a tap can reach, and the Reduce Vocals tap isn't on it.
         let tappable = VocalReduction.canTap(stream) && VocalReduction.shared.amount == 0
         let asset = item.asset
-        slot.flowTask = Task { [weak self, weak slot] in
+        slot.flowTask = Task { [weak slot] in
             if tappable, let audio = try? await asset.loadTracks(withMediaType: .audio).first,
                let slot, slot.item === item, !slot.vocalTap {
                 let control = FlowFXControl()
@@ -901,90 +968,272 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
             }
             guard !Task.isCancelled, slot?.flowInfo == nil, FlowAnalyzer.canMeasure(stream) else { return }
             let info = await FlowAnalyzer.shared.info(for: track, stream: stream)
-            guard !Task.isCancelled, let self, let slot, slot.item === item else { return }
+            guard !Task.isCancelled, let slot, slot.item === item else { return }
             slot.flowInfo = info
-            self.flowPlanFor = nil
         }
     }
 
-    /// Plans the transition into the next song once both are measured, and starts it on time: the next song is set
-    /// to begin at an exact moment of the device clock, the one at which this song reaches the planned beat.
+    /// Flow came on after the slot's song was loaded (switched on in Settings or for the playlist, a song of another
+    /// playlist before it, a pair's first song just started): measured and given the effects now.
+    private func ensureFlowPrepared(_ slot: Slot) {
+        guard Self.flowWanted, !slot.flowPrepared, slot.item != nil, slot.stream != nil, let title = slot.track?.title else { return }
+        diag("flow", "\(title): measuring it now (it was loaded before Flow applied)")
+        prepareFlow(slot)
+    }
+
+    /// Measures the next song as soon as its stream is known, long before its standby is installed: the transition
+    /// (and its mark on the progress bar) is then known early instead of a minute before the end.
+    private func measureAhead(_ track: Track, stream: PlayableStream) {
+        guard Self.flowWanted, flowMeasuringNext != track.id, let a = active.track,
+              Self.transition(Self.flowID(a), Self.flowID(track)) != nil,
+              FlowAnalyzer.shared.cached(track) == nil, !FlowAnalyzer.shared.hasFailed(track),
+              FlowAnalyzer.canMeasure(stream) else { return }
+        flowMeasuringNext = track.id
+        diag("flow", "measuring the next song ahead: \(track.title)")
+        Task { _ = await FlowAnalyzer.shared.info(for: track, stream: stream) }
+    }
+
+    /// The next song was resolved as HLS before Flow applied: neither the measuring nor the effects reach it. Resolved
+    /// again (once) as a file, as Reduce Vocals does.
+    private func reresolveForFlow(_ next: Track, stream: PlayableStream) -> Bool {
+        guard flowReresolved != next.id, !FlowAnalyzer.canMeasure(stream), !VocalReduction.canTap(stream),
+              fading == nil, flowStarting == nil, nextTrack?.id == next.id,
+              // Not near the end: a ready next song isn't given up for it there.
+              let end = effectiveEnd(of: active), end - currentTime > 30 else { return false }
+        flowReresolved = next.id
+        diag("flow", "\(next.title) was resolved as HLS: resolving it again as a file Flow can measure")
+        if standby?.track?.id == next.id { standby?.clear() }
+        preparedStream = nil
+        nextTrack = nil
+        prepareNext(next)
+        return true
+    }
+
+    /// What Flow knows of a song's beat: measured, known not to be measurable (planned without it), or still coming.
+    private enum FlowBeat {
+        case known(FlowInfo)
+        case unmeasurable
+        case pending
+    }
+
+    private func flowBeat(of track: Track, slot: Slot?, stream: PlayableStream?) -> FlowBeat {
+        if let info = slot?.flowInfo ?? FlowAnalyzer.shared.cached(track) { return .known(info) }
+        if let stream, !FlowAnalyzer.canMeasure(stream) { return .unmeasurable }
+        if FlowAnalyzer.shared.hasFailed(track) { return .unmeasurable }
+        return .pending
+    }
+
+    /// The transition from the playing song into `next` as far as it can be known now, and whether it may start (the
+    /// next song's beat known, or no time left to wait for it). Nil: nothing to show yet, or no time left at all.
+    private func makeFlowPlan(into next: Track, nextSlot: Slot?, nextStream: PlayableStream?, choice: TransitionChoice,
+                              aEnd: TimeInterval, now: TimeInterval) -> (plan: FlowPlan, ready: Bool)? {
+        guard let a = active.track else { return nil }
+        let infoA: FlowInfo
+        switch flowBeat(of: a, slot: active, stream: active.stream) {
+        case .known(let info): infoA = info
+        case .unmeasurable: infoA = FlowPlanner.unmeasured
+        case .pending:
+            // Still measuring this song: nothing to show yet; near its end, planned without its beat.
+            guard aEnd - now <= 8 else { return nil }
+            infoA = FlowPlanner.unmeasured
+        }
+        let effects = active.fx != nil
+            && (nextSlot.map { $0.fx != nil } ?? nextStream.map { VocalReduction.canTap($0) && VocalReduction.shared.amount == 0 } ?? true)
+        // The next song where it starts without a beat to come in on (Skip Silence: its first sound).
+        let plainIn = Self.style.skipSilence ? (nextSlot?.silence?.introSkip ?? 0) : 0
+        let unmeasuredB = FlowInfo(intro: nil, tail: nil, lead: plainIn, length: nil)
+        let fallback = { FlowPlanner.fallbackFade(aEnd: aEnd, earliest: max(self.flowEarliest ?? 0, now + 0.3), inStart: plainIn) }
+        // Its beat couldn't be met twice: a fade.
+        if flowRetries >= 2 { return fallback().map { (plan: $0, ready: true) } }
+        switch flowBeat(of: next, slot: nextSlot, stream: nextStream) {
+        case .known(let infoB):
+            let plan = FlowPlanner.plan(a: infoA, b: infoB, aEnd: aEnd, choice: choice, effects: effects, earliest: flowEarliest) ?? fallback()
+            return plan.map { (plan: $0, ready: true) }
+        case .unmeasurable:
+            let plan = FlowPlanner.plan(a: infoA, b: unmeasuredB, aEnd: aEnd, choice: choice, effects: effects, earliest: flowEarliest) ?? fallback()
+            return plan.map { (plan: $0, ready: true) }
+        case .pending:
+            // Where the transition leaves this song is known already: the next song only decides how it comes in.
+            guard let plan = FlowPlanner.plan(a: infoA, b: unmeasuredB, aEnd: aEnd, choice: choice, effects: effects, earliest: flowEarliest) ?? fallback()
+            else { return nil }
+            // Too close to wait for its beat any longer: it goes ahead with what is known.
+            return (plan: plan, ready: plan.outStart - now <= 3.5)
+        }
+    }
+
+    /// The plan for the playing song is dropped (another next song, Flow off, a load, a skip): its mark goes too.
+    private func dropFlowPlan() {
+        flowPlan = nil
+        flowPlanFor = nil
+        flowPlanFinal = false
+        flowEarliest = nil
+        flowCuedAt = nil
+        flowRetries = 0
+        FlowMarker.shared.clear()
+    }
+
+    /// Plans the transition into the next song on every tick until it starts (so it follows what gets measured, a seek
+    /// and the queue), marks it on the progress bar, and starts it on time: the next song is set to begin at an exact
+    /// moment of the device clock, the one at which this song reaches the planned beat. A start that was missed moves
+    /// to a later bar, or becomes a short fade over what is left.
     private func maybeStartFlow() {
-        if !Self.flowWanted { FlowMarker.shared.clear() }
-        guard Self.flowWanted, fading == nil, flowStarting == nil, flowRunning == nil, wantsToPlay, !isLoading, !isRecovering,
-              let a = active.track, let standby, let next = nextTrack, let choice = Self.transition(Self.flowID(a), Self.flowID(next)), standby.track?.id == next.id, standby.item?.status == .readyToPlay,
-              let aEnd = effectiveEnd(of: active) else { return }
-        // Same album: it runs on gapless, as the record was made, unless this song was given a transition.
-        if Self.style.gaplessAlbums, let album = a.album?.id, album == next.album?.id, !Self.hasOwnTransition(Self.flowID(a), Self.flowID(next)) { return }
-        let now = currentTime
+        guard Self.flowWanted else { return dropFlowPlan() }
+        guard fading == nil, flowRunning == nil, flowStarting == nil else { return }
+        guard let a = active.track, let next = nextTrack, let choice = Self.transition(Self.flowID(a), Self.flowID(next)) else {
+            return dropFlowPlan()
+        }
+        // Same album: it runs on gapless, as the record was made, unless this song was given a transition or Flow is
+        // on for the playlist (or album) itself.
+        if Self.style.gaplessAlbums, let album = a.album?.id, album == next.album?.id,
+           !Self.hasOwnTransition(Self.flowID(a), Self.flowID(next)), !Self.flowOnForContext() {
+            if flowPlanFor != nil { diag("flow", "\(a.title) → \(next.title): same album, gapless instead") }
+            return dropFlowPlan()
+        }
+        guard !isLoading, !isRecovering, let aEnd = effectiveEnd(of: active) else { return }
         let pair = a.id + ">" + next.id
         if flowPlanFor != pair {
-            if let infoA = active.flowInfo, let infoB = standby.flowInfo {
-                flowPlan = FlowPlanner.plan(a: infoA, b: infoB, aEnd: aEnd, choice: choice, effects: active.fx != nil && standby.fx != nil)
-                flowPlanFor = pair
-                if let plan = flowPlan {
-                    diag("flow", String(format: "%@ → %@: %@ at %.2f s, %d beats, tempo ×%.3f, in at %.2f s",
-                                        a.title, next.title, plan.style.rawValue, plan.outStart, plan.beats, plan.rate, plan.inStart))
-                } else {
-                    diag("flow", "\(a.title) → \(next.title): no beat to mix on, fading")
-                }
-            } else if aEnd - now > 8 {
-                return  // still measuring
-            } else {
-                flowPlanFor = pair
-                flowPlan = nil
-                diag("flow", "\(a.title) → \(next.title): not measured in time, fading")
-            }
-            // Nothing to time it by: a plain fade over the last seconds.
-            if flowPlan == nil {
-                let length = min(6, max(1, aEnd - now - 0.5))
-                flowPlan = FlowPlan(style: .fade, outStart: max(now + 0.3, aEnd - length), outEnd: aEnd,
-                                    inStart: Self.style.skipSilence ? (standby.silence?.introSkip ?? 0) : 0,
-                                    rate: 1, beat: 0.5, beats: max(1, Int(length / 0.5)))
-            }
+            dropFlowPlan()
+            flowPlanFor = pair
         }
-        guard let plan = flowPlan else { return }
-        FlowMarker.shared.set(trackID: a.id, start: plan.outStart, end: plan.outEnd)
+        ensureFlowPrepared(active)
+        let nextSlot = standby.flatMap { $0.track?.id == next.id ? $0 : nil }
+        if let nextSlot { ensureFlowPrepared(nextSlot) }
+        if let stream = nextSlot?.stream ?? (preparedStream?.trackID == next.id ? preparedStream?.stream : nil) {
+            measureAhead(next, stream: stream)
+            if reresolveForFlow(next, stream: stream) { return }
+        }
+        let nextStream = nextSlot?.stream ?? (preparedStream?.trackID == next.id ? preparedStream?.stream : nil)
+        let now = currentTime
+        var made = makeFlowPlan(into: next, nextSlot: nextSlot, nextStream: nextStream, choice: choice, aEnd: aEnd, now: now)
+        if let missed = made?.plan, missed.outStart - now <= -0.25 {
+            // Missed (a seek past it, the next song measured or ready too late, a start called off): a later bar from
+            // here, or a short fade over what is left, never a mark the song has already passed.
+            flowEarliest = now + 1.5
+            made = makeFlowPlan(into: next, nextSlot: nextSlot, nextStream: nextStream, choice: choice, aEnd: aEnd, now: now)
+            diag("flow", String(format: "%@ → %@: the start at %.2f s was missed (now %.2f s): %@", a.title, next.title, missed.outStart, now,
+                                made.map { String(format: "%@ at %.2f s instead", $0.plan.style.rawValue, $0.plan.outStart) } ?? "no time left, no transition"))
+        }
+        guard let chosen = made else {
+            if flowPlan != nil { diag("flow", "\(a.title) → \(next.title): no transition") }
+            flowPlan = nil
+            flowPlanFinal = false
+            FlowMarker.shared.clear()
+            return
+        }
+        let plan = chosen.plan, ready = chosen.ready
+        if flowPlan.map({ $0.style != plan.style || abs($0.outStart - plan.outStart) > 0.5 || abs($0.inStart - plan.inStart) > 0.01 }) ?? true
+            || ready != flowPlanFinal {
+            diag("flow", String(format: "%@ → %@: %@ at %.2f s, %d beats, tempo ×%.3f, in at %.2f s%@", a.title, next.title,
+                                plan.style.rawValue, plan.outStart, plan.beats, plan.rate, plan.inStart,
+                                ready ? "" : " (next song still being measured)"))
+        }
+        if let cued = flowCuedAt, abs(cued - plan.inStart) > 0.01 { flowCuedAt = nil }
+        flowPlan = plan
+        flowPlanFinal = ready
+        FlowMarker.shared.set(trackID: a.id, nextID: next.id, start: plan.outStart, end: plan.outEnd)
+        guard ready, wantsToPlay, let standby = nextSlot, standby.item?.status == .readyToPlay,
+              standby.player.status == .readyToPlay else { return }
+        cue(standby, at: plan.inStart)
         let lead = plan.outStart - now
-        guard lead <= 3, lead > -0.25 else { return }
+        guard lead <= 3 else { return }
         startFlow(plan, from: active, into: standby, next: next)
     }
 
+    /// Puts the waiting next song where the transition brings it in, well before the start, so the start only has to
+    /// preroll it (a seek to a later bar there can take longer than the start's lead).
+    private func cue(_ slot: Slot, at time: TimeInterval) {
+        guard flowCuedAt == nil, slot.player.rate == 0 else { return }
+        flowCuedAt = time
+        let t = slot.player.currentTime().seconds
+        guard !(t.isFinite && abs(t - time) < 0.02) else { return }
+        slot.player.seek(to: Self.cmTime(time), toleranceBefore: .zero, toleranceAfter: .zero)
+    }
+
+    /// The standby back at its song's start (or first sound), unless it already is: after a transition that didn't
+    /// happen had put it where it would have come in.
+    private func rewind(_ slot: Slot) {
+        let start = Self.style.skipSilence ? (slot.silence?.introSkip ?? 0) : 0
+        let t = slot.player.currentTime().seconds
+        guard t.isFinite, abs(t - start) > 0.25 else { return }
+        slot.player.seek(to: Self.cmTime(start), toleranceBefore: .zero, toleranceAfter: .zero)
+    }
+
+    /// The next song as it waits, after a start that was called off: paused, at full volume, no effects, waiting for
+    /// data as usual. (Where it waits is set again by the next plan's cue, or `rewind`/`load` when it takes over.)
+    private func resetStandby(_ slot: Slot) {
+        slot.player.pause()
+        slot.player.automaticallyWaitsToMinimizeStalling = true
+        slot.fade = 1
+        slot.fx?.set(.neutral)
+        flowCuedAt = nil
+        applyVolumes()
+    }
+
     private func startFlow(_ plan: FlowPlan, from a: Slot, into b: Slot, next: Track) {
+        flowStartGeneration += 1
+        let generation = flowStartGeneration
         flowStarting = Task { [weak self] in
             guard let self else { return }
             b.fade = 0
             b.fx?.set(plan.fx(at: 0).b)
             self.applyVolumes()
             b.player.automaticallyWaitsToMinimizeStalling = false
-            await b.player.seek(to: Self.cmTime(plan.inStart), toleranceBefore: .zero, toleranceAfter: .zero)
-            _ = await b.player.preroll(atRate: Float(plan.rate))
-            guard !Task.isCancelled, self.active === a, self.standby === b, self.wantsToPlay else { return }
+            let at = b.player.currentTime().seconds
+            if !(at.isFinite && abs(at - plan.inStart) < 0.02) {
+                await b.player.seek(to: Self.cmTime(plan.inStart), toleranceBefore: .zero, toleranceAfter: .zero)
+            }
+            let prerolled = await b.player.preroll(atRate: Float(plan.rate))
+            // Cancelled: `cancelFlowStart` already put everything back.
+            guard !Task.isCancelled else { return }
+            guard self.active === a, self.standby === b, self.wantsToPlay else {
+                return self.abandonFlowStart(generation, b: b, why: "the songs changed while it got ready", retry: false)
+            }
             // Where this song is on the device clock now, and so when it reaches the planned beat.
             let aRate = Double(max(0.1, a.player.rate))
             let hostNow = CMClockGetTime(CMClockGetHostTimeClock())
-            let wait = max(0.02, (plan.outStart - a.player.currentTime().seconds) / aRate)
-            let hostStart = CMTimeAdd(hostNow, CMTime(seconds: wait, preferredTimescale: 1_000_000_000))
-            b.player.setRate(Float(plan.rate), time: Self.cmTime(plan.inStart), atHostTime: hostStart)
-            try? await Task.sleep(for: .seconds(wait))
-            guard !Task.isCancelled, self.active === a, self.standby === b, self.wantsToPlay,
-                  abs(a.player.currentTime().seconds - plan.outStart) < 0.3 else {
-                // Moved (a seek, a pause) while waiting: the next song waits again.
-                b.player.pause()
-                b.player.automaticallyWaitsToMinimizeStalling = true
-                b.fade = 1
-                self.applyVolumes()
-                self.flowStarting = nil
-                self.flowPlanFor = nil
-                return
+            let wait = (plan.outStart - a.player.currentTime().seconds) / aRate
+            // Getting the next song ready took longer than the lead: a later bar rather than the next song off its beat.
+            guard wait > 0.05 else {
+                return self.abandonFlowStart(generation, b: b, why: String(format: "the next song was ready %.2f s too late%@", -wait,
+                                                                          prerolled ? "" : " (its preroll was cut short)"), retry: true)
             }
-            self.flowStarting = nil
-            self.beginFlow(plan, from: a, into: b, next: next)
+            let hostStart = CMTimeAdd(hostNow, CMTime(seconds: wait, preferredTimescale: 1_000_000_000))
+            // Prerolled where it comes in: started from there (an item time would seek again).
+            b.player.setRate(Float(plan.rate), time: .invalid, atHostTime: hostStart)
+            try? await Task.sleep(for: .seconds(wait), tolerance: .zero)
+            guard !Task.isCancelled else { return }
+            guard self.active === a, self.standby === b, self.wantsToPlay else {
+                return self.abandonFlowStart(generation, b: b, why: "the songs changed while it waited", retry: false)
+            }
+            // The next song started by itself on the device clock. Checked against that clock, not against the wake-up
+            // (which can come late): only this song stalling or jumping calls the start off.
+            let elapsed = max(0, CMTimeGetSeconds(CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), hostStart)))
+            let drift = a.player.currentTime().seconds - (plan.outStart + elapsed * aRate)
+            guard abs(drift) < 0.3 || plan.style == .fade else {
+                return self.abandonFlowStart(generation, b: b, why: String(format: "the playing song is %.2f s off its clock (a stall?)", drift),
+                                             retry: true)
+            }
+            if self.flowStartGeneration == generation { self.flowStarting = nil }
+            self.beginFlow(plan, from: a, into: b, next: next, late: elapsed)
         }
     }
 
+    /// A start that can't go ahead: the next song waits again, untouched (only while it is still the standby: a song
+    /// that took over in the meantime plays on). `retry`: a later bar is planned on the next tick.
+    private func abandonFlowStart(_ generation: Int, b: Slot, why: String, retry: Bool) {
+        guard generation == flowStartGeneration else { return }
+        flowStarting = nil
+        flowStartGeneration += 1
+        if standby === b { resetStandby(b) }
+        if retry {
+            flowEarliest = currentTime + 1.5
+            flowRetries += 1
+        }
+        diag("flow", "start called off: \(why)\(retry ? ", planning a later bar" : "")")
+    }
+
     /// The next song is playing: it is the current one now, the last one plays out under it.
-    private func beginFlow(_ plan: FlowPlan, from a: Slot, into b: Slot, next: Track) {
+    private func beginFlow(_ plan: FlowPlan, from a: Slot, into b: Slot, next: Track, late: TimeInterval) {
         b.player.automaticallyWaitsToMinimizeStalling = true
         active = b
         standby = nil
@@ -993,6 +1242,11 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         active.recoveries = 0
         handedOffTrackID = next.id
         nextTrack = nil
+        flowLastA = -1
+        flowAStill = Date()
+        diag("flow", String(format: "began %@ into %@: last song at %.2f s (planned %.2f), next at %.2f s (planned %.2f), checked %.0f ms after",
+                            plan.style.rawValue, next.title, a.player.currentTime().seconds, plan.outStart, b.player.currentTime().seconds,
+                            plan.inStart, late * 1000))
         flowStep()
         updateTimeObserver()
         fadeTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
@@ -1003,7 +1257,16 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
 
     private func flowStep() {
         guard let plan = flowRunning, let a = fading else { return finishFlow() }
-        let t = a.player.currentTime().seconds - plan.outStart
+        let aTime = a.player.currentTime().seconds
+        // The last song stopped (its end came before the plan's, or it stalls): the transition is over.
+        if abs(aTime - flowLastA) > 0.0005 {
+            flowLastA = aTime
+            flowAStill = Date()
+        } else if Date().timeIntervalSince(flowAStill) > 0.6 {
+            diag("flow", String(format: "the last song stopped at %.2f s during the transition: finishing it", aTime))
+            return finishFlow()
+        }
+        let t = aTime - plan.outStart
         let fx = plan.fx(at: t)
         a.fade = fx.a.gain
         active.fade = fx.b.gain
@@ -1020,9 +1283,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         fadeTimer = nil
         guard let plan = flowRunning else { return }
         flowRunning = nil
-        flowPlan = nil
-        flowPlanFor = nil
-        FlowMarker.shared.clear()
+        dropFlowPlan()
         if let old = fading {
             fading = nil
             old.clear()
@@ -1087,17 +1348,14 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         }
     }
 
-    /// A planned start that hasn't begun is called off; a tempo still easing back goes straight to normal.
+    /// A planned start that hasn't begun is called off (the next song waits again, untouched); a tempo still easing back
+    /// goes straight to normal.
     private func cancelFlowStart() {
         if let flowStarting {
             flowStarting.cancel()
             self.flowStarting = nil
-            if let standby {
-                standby.player.pause()
-                standby.player.automaticallyWaitsToMinimizeStalling = true
-                standby.fade = 1
-            }
-            flowPlanFor = nil
+            flowStartGeneration += 1
+            if let standby { resetStandby(standby) }
         }
         if let flowRamp {
             flowRamp.cancel()
@@ -1110,10 +1368,17 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
 
     private func itemFailed(_ slot: Slot, message: String) {
         if slot === standby {
-            // The prepared item went bad (expired while waiting). Load fresh when it's needed.
+            // The prepared item went bad (expired or revoked while waiting): resolved again, without the cached URL
+            // (which would fail the same way and, handed over at the end, skip the song).
+            cancelFlowStart()
             slot.clear()
             preparedStream = nil
-            if let next = nextTrack { nextTrack = nil; prepareNext(next) }
+            if let next = nextTrack {
+                diag("player", "the next song's stream failed while waiting (\(message)): resolving it again")
+                refreshNext = next.id
+                nextTrack = nil
+                prepareNext(next)
+            }
             return
         }
         if slot === fading { finishFade(); return }
@@ -1131,6 +1396,8 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         }
         recoveryCount += 1
         cancelStallWatch()
+        // A transition getting ready waits for the song to play again (and is planned anew then).
+        cancelFlowStart()
         let generation = loadGeneration
         let recoveries = active.recoveries
         isRecovering = true
@@ -1169,6 +1436,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     }
 
     private func fail(_ message: String) {
+        cancelFlowStart()
         hasFailed = true
         wantsToPlay = false
         cancelStallWatch()
@@ -1216,6 +1484,15 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         cancelStallWatch()
         fadeTimer?.invalidate()
         fadeTimer = nil
+        // Nor anything of Flow: a start getting ready, a transition running, its tempo easing back.
+        flowStarting?.cancel()
+        flowStarting = nil
+        flowStartGeneration += 1
+        flowRunning = nil
+        flowRamp?.cancel()
+        flowRamp = nil
+        soundWatch?.cancel()
+        dropFlowPlan()
         if let timeObserver, let timeObserverPlayer { timeObserverPlayer.removeTimeObserver(timeObserver) }
         timeObserver = nil
         timeObserverPlayer = nil

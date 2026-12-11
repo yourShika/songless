@@ -10,7 +10,8 @@ namespace OpenMusic.App.Services;
 /// <c>flow-audio &lt;bpm&gt; &lt;bpm&gt; …</c> (drum tracks at those tempos for the first songs of the test playlist, written
 /// where the mock resolver looks), <c>flow-play [index]</c> (plays the test playlist), <c>flow-playlist on|off</c>,
 /// <c>flow-pair &lt;i&gt; &lt;style&gt; &lt;beats&gt; &lt;outShift&gt; &lt;inShift&gt;</c>, <c>flow-open</c> (the playlist's page) and
-/// <c>flow-edit &lt;i&gt;</c> (the transition editor from song i into song i + 1).
+/// <c>flow-edit &lt;i&gt;</c> (the transition editor from song i into song i + 1), <c>flow-marker</c> (logs the progress
+/// bar's transition mark).
 /// </summary>
 internal static class SelfTestFlow
 {
@@ -123,6 +124,12 @@ internal static class SelfTestFlow
                 }
                 return true;
             }
+            case "flow-marker":
+                // Where the progress bar marks the transition now (its song and the next), or that nothing is marked.
+                Log.Info(FlowMarker.TrackId is { } marked
+                    ? FormattableString.Invariant($"selftest: flow-marker {marked} > {FlowMarker.NextId}: {FlowMarker.Start:F2}–{FlowMarker.End:F2} s (now {services.Player.CurrentTime:F2} s, current {services.Player.Current?.Id})")
+                    : FormattableString.Invariant($"selftest: flow-marker none (now {services.Player.CurrentTime:F2} s, current {services.Player.Current?.Id})"));
+                return true;
             case "flow-editor":
                 // "flow-editor <style>|beats <n>|drag <a|b> <beats>|preview|save|reset": acts on the open editor.
                 if (Controls.TransitionEditor.Current is not { } editor) throw new InvalidOperationException("no transition editor open");

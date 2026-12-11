@@ -115,6 +115,12 @@ public sealed record FlowPlan(TransitionStyle Style, double OutStart, double Out
     /// <summary>What happens to the two songs over the transition (the style's, or one picked part by part).</summary>
     public TransitionMix Parts => Mix ?? TransitionMix.Of(Style);
 
+    /// <summary>The same style at the same moments and tempo (the mix itself isn't compared: plans made again for the
+    /// same songs carry equal but separate mixes).</summary>
+    public bool SameTiming(FlowPlan? other) =>
+        other is not null && other.Style == Style && Math.Abs(other.OutStart - OutStart) < 0.001 && Math.Abs(other.OutEnd - OutEnd) < 0.001
+        && Math.Abs(other.InStart - InStart) < 0.001 && Math.Abs(other.Rate - Rate) < 1e-6 && other.Beats == Beats;
+
     /// <summary>Both songs' effects <paramref name="t"/> seconds after <see cref="OutStart"/> (in A's time).</summary>
     public (FlowFX A, FlowFX B) Fx(double t)
     {
@@ -136,12 +142,17 @@ public static class FlowPlanner
     /// <summary>The most B's tempo is bent to meet A's (and eased back afterwards).</summary>
     public const double MaxBend = 0.08;
 
+    /// <summary>What is known of a song that couldn't be measured (or isn't yet): no beat, sound from its start.</summary>
+    public static readonly FlowInfo Unmeasured = new();
+
     /// <summary>
     /// The plan for A (ending, quiet from <paramref name="aEnd"/> on) into B, or null when it can't be timed (no beat at
     /// A's end for the beat-bound styles, or not enough of A analyzed). <paramref name="effects"/>: filters and echo can
-    /// be applied to both songs (otherwise only volume and tempo).
+    /// be applied to both songs (otherwise only volume and tempo). <paramref name="earliest"/>: the transition starts no
+    /// sooner (in A's time), on the first bar from there, shortened to what is left of A; for a start that was missed
+    /// (a seek past it, a start that came too late). Null when not even 4 beats are left.
     /// </summary>
-    public static FlowPlan? Plan(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects = true)
+    public static FlowPlan? Plan(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects = true, double? earliest = null)
     {
         var gridA = a.Tail is { IsTrusted: true } ta ? ta : null;
         var gridB = b.Intro is { IsTrusted: true } ib ? ib : null;
@@ -169,8 +180,14 @@ public static class FlowPlanner
             var length = choice.Beats * 0.5;
             var shift = Math.Min(0, choice.OutShift * 0.5);
             if (!(aEnd + shift > length + 1)) return null;
-            return new FlowPlan(style, aEnd + shift - length, aEnd + shift, Math.Max(0, b.Lead + choice.InShift * 0.5), 1, 0.5, choice.Beats,
-                MixFor(choice, style, effects));
+            var fadeStart = aEnd + shift - length;
+            if (earliest is { } e && fadeStart < e)
+            {
+                fadeStart = e;
+                if (aEnd + shift - fadeStart < 1) return null;
+            }
+            return new FlowPlan(style, fadeStart, aEnd + shift, Math.Max(0, b.Lead + choice.InShift * 0.5), 1, 0.5,
+                Math.Max(1, (int)Math.Round((aEnd + shift - fadeStart) / 0.5)), MixFor(choice, style, effects));
         }
 
         var n = style == TransitionStyle.Cut ? 0 : Math.Max(4, choice.Beats);
@@ -182,6 +199,13 @@ public static class FlowPlanner
         // Moved in the editor: as far as the song (and what was measured of it) allows.
         if (choice.OutShift != 0) startA = Math.Max(0, Math.Min(lastA - Math.Max(n, 1), startA + choice.OutShift));
         if (startA < 0) return null;
+        // Too late for that bar: the first bar from `earliest`, with the beats left before A's last one.
+        if (earliest is { } from && gridA.TimeOfBeat(startA) < from)
+        {
+            startA = gridA.BarStartAtOrAfter(gridA.BeatAtOrAfter(from));
+            if (n > 0) n = Math.Min(n, lastA - startA);
+            if (style == TransitionStyle.Cut ? startA > lastA : n < 4) return null;
+        }
 
         // B: its first bar with sound, or later, so that its full sound arrives as A leaves.
         var inStart = b.Lead;
@@ -201,6 +225,21 @@ public static class FlowPlanner
         var outEnd = style == TransitionStyle.Cut ? outStart + 0.03 : gridA.TimeOfBeat(startA + n);
         return new FlowPlan(style, outStart, Math.Min(outEnd, aEnd), Math.Max(0, inStart), matched, gridA.Period, Math.Max(1, n),
             MixFor(choice, style, effects));
+    }
+
+    /// <summary>Where the transition out of A will be (its start and end in A's time), known from A alone: what B is
+    /// only decides its style, tempo and where B comes in. Null when it can't be timed.</summary>
+    public static (double Start, double End)? OutWindow(FlowInfo a, double aEnd, TransitionChoice choice, bool effects = true, double? earliest = null) =>
+        Plan(a, Unmeasured, aEnd, choice, effects, earliest) is { } plan ? (plan.OutStart, plan.OutEnd) : null;
+
+    /// <summary>Nothing to time it by (or no time left for the planned one): a plain fade over A's last seconds (6 at
+    /// most), not before <paramref name="earliest"/>. Null when less than a second would be left.</summary>
+    public static FlowPlan? FallbackFade(double aEnd, double earliest, double inStart)
+    {
+        var start = Math.Max(earliest, aEnd - 6);
+        var length = aEnd - start;
+        if (length < 1) return null;
+        return new FlowPlan(TransitionStyle.Fade, start, aEnd, Math.Max(0, inStart), 1, 0.5, Math.Max(1, (int)(length / 0.5)));
     }
 
     /// <summary>The parts of the transition: picked in the editor, else the style's; without effects only its volume.</summary>

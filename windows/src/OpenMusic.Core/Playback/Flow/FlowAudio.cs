@@ -82,6 +82,13 @@ public sealed class FlowAnalyzer
         lock (_lock) return _running.ContainsKey(Key(track));
     }
 
+    /// <summary>The song couldn't be measured a little while ago (it isn't tried again for half an hour): Flow plans
+    /// without its beat instead of waiting for one.</summary>
+    public bool HasFailed(Track track)
+    {
+        lock (_lock) return _failed.TryGetValue(Key(track), out var at) && DateTimeOffset.UtcNow - at < FailedFor;
+    }
+
     /// <summary>The song's beats: cached, or measured now (one measurement per song at a time).</summary>
     public Task<FlowInfo?> InfoAsync(Track track)
     {

@@ -19,6 +19,9 @@ public final class FlowAnalyzer: @unchecked Sendable {
     private let lock = NSLock()
     private var results: [String: FlowInfo] = [:]
     private var running: [String: Task<FlowInfo?, Never>] = [:]
+    /// Songs that couldn't be measured, and when: not tried again for `failedFor`.
+    private var failed: [String: Date] = [:]
+    static let failedFor: TimeInterval = 30 * 60
     private let file: URL?
     private var saveScheduled = false
 
@@ -41,6 +44,12 @@ public final class FlowAnalyzer: @unchecked Sendable {
         lock.withLock { results[Self.key(for: track)] }
     }
 
+    /// The song couldn't be measured a little while ago (it isn't tried again for half an hour): Flow plans without its
+    /// beat instead of waiting for one.
+    public func hasFailed(_ track: Track) -> Bool {
+        lock.withLock { failed[Self.key(for: track)].map { Date().timeIntervalSince($0) < Self.failedFor } ?? false }
+    }
+
     /// Whether the song can be measured at all (a file, or a stream with pieces to fetch).
     public static func canMeasure(_ stream: PlayableStream) -> Bool { stream.url.isFileURL || stream.silenceSource != nil }
 
@@ -52,6 +61,7 @@ public final class FlowAnalyzer: @unchecked Sendable {
         let found: (hit: FlowInfo?, task: Task<FlowInfo?, Never>?) = lock.withLock {
             if let hit = results[key] { return (hit, nil) }
             if let existing = running[key] { return (nil, existing) }
+            if let at = failed[key], Date().timeIntervalSince(at) < Self.failedFor { return (nil, nil) }
             let task = Task.detached(priority: .utility) { () -> FlowInfo? in
                 do {
                     if stream.url.isFileURL { return try await Self.measureFile(stream.url) }
@@ -70,7 +80,13 @@ public final class FlowAnalyzer: @unchecked Sendable {
         let info = await task.value
         lock.withLock {
             running[key] = nil
-            if let info { results[key] = info }
+            if let info {
+                results[key] = info
+                failed[key] = nil
+            } else {
+                failed[key] = Date()
+                if failed.count > 500 { failed.removeAll() }
+            }
             if results.count > 3000 { results.removeAll() }
         }
         if let info {
