@@ -5,7 +5,7 @@
 <h1 align="center">Songless</h1>
 
 <p align="center">
-  YouTube Music, Spotify and SoundCloud in one iPhone player.<br>
+  YouTube Music, Spotify and SoundCloud in one player, for iPhone and Windows.<br>
   Your playlists across all of them. No account of ours, no server of ours.
 </p>
 
@@ -54,6 +54,13 @@ Songless isn't in the App Store. Sideload the IPA from [Releases](https://github
 
 Spotify playback needs Spotify Premium and your own Spotify app (Client ID) with the redirect URI
 `openmusic://spotify-callback`; see [docs/spotify.md](docs/spotify.md).
+
+## Windows
+
+`windows/` holds Songless for Windows (WinUI 3, .NET 10): the same services, mixed playlists, Canvas, lyrics,
+crossfade and the iPhone's backup format, plus Discord status through Overtone. With the **Songless Hub** (`hub/`, a
+small relay you run yourself) your iPhone and PC see what the other plays and can take over or remote-control it.
+See [windows/README.md](windows/README.md) and [docs/windows-screenshots](docs/windows-screenshots).
 
 ## Build
 
