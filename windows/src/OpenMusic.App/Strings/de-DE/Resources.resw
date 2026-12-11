@@ -4,6 +4,84 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <!-- win-update: updates from GitHub releases (Settings › About, the update notice) -->
+  <data name="T_4697B8FD" xml:space="preserve">
+    <value>{0} {1} ist verfügbar</value>
+    <comment>{0} {1} is available</comment>
+  </data>
+  <data name="T_6E230E94" xml:space="preserve">
+    <value>Aktualisieren</value>
+    <comment>Update</comment>
+  </data>
+  <data name="T_A6929293" xml:space="preserve">
+    <value>Neuerungen</value>
+    <comment>What's New</comment>
+  </data>
+  <data name="T_F6B124F7" xml:space="preserve">
+    <value>Neu in {0} {1}</value>
+    <comment>What's New in {0} {1}</comment>
+  </data>
+  <data name="T_1E56A46C" xml:space="preserve">
+    <value>Zu dieser Version gibt es keine Hinweise.</value>
+    <comment>This release has no notes.</comment>
+  </data>
+  <data name="T_0F5EF11E" xml:space="preserve">
+    <value>Wird geladen … {0} %</value>
+    <comment>Downloading… {0}%</comment>
+  </data>
+  <data name="T_81AA2496" xml:space="preserve">
+    <value>Wird installiert … {0} schließt sich und öffnet sich danach wieder.</value>
+    <comment>Installing… {0} closes and opens again when it's done.</comment>
+  </data>
+  <data name="T_B201A43E" xml:space="preserve">
+    <value>Das Update konnte nicht geladen werden. Versuch es später noch mal.</value>
+    <comment>Couldn't download the update. Try again later.</comment>
+  </data>
+  <data name="T_FFD2AC9C" xml:space="preserve">
+    <value>Geladen und geprüft. Demo-Läufe installieren keine Updates.</value>
+    <comment>Downloaded and checked. Demo runs don't install updates.</comment>
+  </data>
+  <data name="T_483075A5" xml:space="preserve">
+    <value>Updates</value>
+    <comment>Updates</comment>
+  </data>
+  <data name="T_0CBB10A6" xml:space="preserve">
+    <value>Nach Updates suchen</value>
+    <comment>Check for Updates</comment>
+  </data>
+  <data name="T_D8B3AEF4" xml:space="preserve">
+    <value>Suche nach Updates …</value>
+    <comment>Checking for updates…</comment>
+  </data>
+  <data name="T_FA5CF7BA" xml:space="preserve">
+    <value>Suche nach Updates fehlgeschlagen</value>
+    <comment>Couldn't check for updates</comment>
+  </data>
+  <data name="T_1CAF5257" xml:space="preserve">
+    <value>{0} ist auf dem neuesten Stand</value>
+    <comment>{0} is up to date</comment>
+  </data>
+  <data name="T_8CADC296" xml:space="preserve">
+    <value>Zuletzt geprüft: {0}</value>
+    <comment>Last checked {0}</comment>
+  </data>
+  <data name="T_BDDE7A57" xml:space="preserve">
+    <value>Automatisch nach Updates suchen</value>
+    <comment>Check for updates automatically</comment>
+  </data>
+  <data name="T_2FF75469" xml:space="preserve">
+    <value>Beim Start von {0}, höchstens alle sechs Stunden. GitHub wird dabei nur nach der Liste der Versionen gefragt.</value>
+    <comment>When {0} starts, at most every six hours. It asks GitHub for the list of releases, nothing else.</comment>
+  </data>
+  <data name="T_B2F8CE34" xml:space="preserve">
+    <value>Vorabversionen einbeziehen</value>
+    <comment>Include Prereleases</comment>
+  </data>
+  <data name="T_901E6056" xml:space="preserve">
+    <value>Auch Testversionen anbieten, die vor einer Veröffentlichung erscheinen.</value>
+    <comment>Also offer test versions published before a release.</comment>
+  </data>
+  <!-- /win-update -->
   <!-- playlist-order -->
   <data name="T_A333843F" xml:space="preserve">
     <value>Verschieben fehlgeschlagen. {0}</value>

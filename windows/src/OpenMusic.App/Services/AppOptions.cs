@@ -24,6 +24,8 @@ namespace OpenMusic.App.Services;
 ///   --test-sign-ins          Debug builds only: accept the sync probe's fake YouTube sign-ins (live sync tests)
 ///   --device-name &lt;name&gt;   the name this PC shows to your other devices, for this run
 ///   --self-test &lt;file&gt;      Debug builds only: run the steps in this file (UI automation helpers), log to the app log
+///   --update-check           look for updates on GitHub in a demo run too (they're off there otherwise)
+///   --update-feed &lt;file&gt;    Debug builds only: read the releases from this JSON file instead of GitHub (implies --update-check)
 /// </code>
 /// </summary>
 public sealed class AppOptions
@@ -67,6 +69,10 @@ public sealed class AppOptions
     public bool DemoSync { get; private set; }
     public string? DeviceName { get; private set; }
     public string? SelfTestFile { get; private set; }
+    /// <summary><c>--update-check</c>: the update check runs in a demo run too.</summary>
+    public bool UpdateCheck { get; private set; }
+    /// <summary>Debug builds: <c>--update-feed &lt;file&gt;</c>, a GitHub releases answer to read instead of GitHub's.</summary>
+    public string? UpdateFeed { get; private set; }
     /// <summary>A <c>openmusic://</c> link the app was started with (sign-in callbacks).</summary>
     public Uri? Link { get; private set; }
 
@@ -112,9 +118,11 @@ public sealed class AppOptions
                 case "--demo-sync": o.DemoSync = true; break;
                 case "--device-name": o.DeviceName = Next(); break;
                 case "--onboarding": o.Onboarding = true; break;
+                case "--update-check": o.UpdateCheck = true; break;
 #if DEBUG
                 case "--test-sign-ins": o.TestSignIns = true; break;
                 case "--self-test": o.SelfTestFile = Path.GetFullPath(Next()); break;
+                case "--update-feed": o.UpdateFeed = Path.GetFullPath(Next()); o.UpdateCheck = true; break;
 #endif
                 default:
                     if (args[i].StartsWith(OpenMusic.Core.ProductInfo.UrlScheme + ":", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(args[i], UriKind.Absolute, out var link)) o.Link = link;

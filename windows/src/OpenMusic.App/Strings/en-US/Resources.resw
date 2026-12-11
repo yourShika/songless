@@ -4,6 +4,84 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <!-- win-update: updates from GitHub releases (Settings › About, the update notice) -->
+  <data name="T_4697B8FD" xml:space="preserve">
+    <value>{0} {1} is available</value>
+    <comment>{0} {1} is available</comment>
+  </data>
+  <data name="T_6E230E94" xml:space="preserve">
+    <value>Update</value>
+    <comment>Update</comment>
+  </data>
+  <data name="T_A6929293" xml:space="preserve">
+    <value>What's New</value>
+    <comment>What's New</comment>
+  </data>
+  <data name="T_F6B124F7" xml:space="preserve">
+    <value>What's New in {0} {1}</value>
+    <comment>What's New in {0} {1}</comment>
+  </data>
+  <data name="T_1E56A46C" xml:space="preserve">
+    <value>This release has no notes.</value>
+    <comment>This release has no notes.</comment>
+  </data>
+  <data name="T_0F5EF11E" xml:space="preserve">
+    <value>Downloading… {0}%</value>
+    <comment>Downloading… {0}%</comment>
+  </data>
+  <data name="T_81AA2496" xml:space="preserve">
+    <value>Installing… {0} closes and opens again when it's done.</value>
+    <comment>Installing… {0} closes and opens again when it's done.</comment>
+  </data>
+  <data name="T_B201A43E" xml:space="preserve">
+    <value>Couldn't download the update. Try again later.</value>
+    <comment>Couldn't download the update. Try again later.</comment>
+  </data>
+  <data name="T_FFD2AC9C" xml:space="preserve">
+    <value>Downloaded and checked. Demo runs don't install updates.</value>
+    <comment>Downloaded and checked. Demo runs don't install updates.</comment>
+  </data>
+  <data name="T_483075A5" xml:space="preserve">
+    <value>Updates</value>
+    <comment>Updates</comment>
+  </data>
+  <data name="T_0CBB10A6" xml:space="preserve">
+    <value>Check for Updates</value>
+    <comment>Check for Updates</comment>
+  </data>
+  <data name="T_D8B3AEF4" xml:space="preserve">
+    <value>Checking for updates…</value>
+    <comment>Checking for updates…</comment>
+  </data>
+  <data name="T_FA5CF7BA" xml:space="preserve">
+    <value>Couldn't check for updates</value>
+    <comment>Couldn't check for updates</comment>
+  </data>
+  <data name="T_1CAF5257" xml:space="preserve">
+    <value>{0} is up to date</value>
+    <comment>{0} is up to date</comment>
+  </data>
+  <data name="T_8CADC296" xml:space="preserve">
+    <value>Last checked {0}</value>
+    <comment>Last checked {0}</comment>
+  </data>
+  <data name="T_BDDE7A57" xml:space="preserve">
+    <value>Check for updates automatically</value>
+    <comment>Check for updates automatically</comment>
+  </data>
+  <data name="T_2FF75469" xml:space="preserve">
+    <value>When {0} starts, at most every six hours. It asks GitHub for the list of releases, nothing else.</value>
+    <comment>When {0} starts, at most every six hours. It asks GitHub for the list of releases, nothing else.</comment>
+  </data>
+  <data name="T_B2F8CE34" xml:space="preserve">
+    <value>Include Prereleases</value>
+    <comment>Include Prereleases</comment>
+  </data>
+  <data name="T_901E6056" xml:space="preserve">
+    <value>Also offer test versions published before a release.</value>
+    <comment>Also offer test versions published before a release.</comment>
+  </data>
+  <!-- /win-update -->
   <!-- win-eq: Settings › Equalizer -->
   <data name="T_C5394F8F" xml:space="preserve">
     <value>Equalizer</value>

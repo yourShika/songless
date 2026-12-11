@@ -79,6 +79,9 @@ public sealed class AppServices
     /// <summary>Discord Status via Overtone.</summary>
     public OvertoneClient Overtone { get; }
 
+    /// <summary>New versions from GitHub releases (Settings › About).</summary>
+    public AppUpdater Updater { get; }
+
     /// <summary>Songless's own playlists, which mix services (mixes.json, the iPhone's format).</summary>
     public OpenMusic.Core.Library.MixStore Mixes { get; }
 
@@ -202,6 +205,7 @@ public sealed class AppServices
         NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
         Overtone = new OvertoneClient(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo || options.Overtone);
+        Updater = new AppUpdater(Settings, options);
         // Private Session (iOS AppModel: player.isPrivate, discord.privacyChanged), and its end on time.
         Player.IsPrivate = Private.IsOn;
         Overtone.IsPrivate = () => Private.IsOn;
