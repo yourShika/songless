@@ -171,8 +171,9 @@ public static class PlaylistTransfer
 
     private sealed record MatchResult(PlaylistFileEntry Entry, Track? Track);
 
-    /// <summary>Looks each song up, three at a time, under a progress dialog with Cancel. Null when cancelled.
-    /// <paramref name="originals"/>: songs already on a service; one on the service being searched is kept as it is.</summary>
+    /// <summary>Looks each song up (<see cref="PlaylistMatch"/>, a few at a time) under a progress dialog with Cancel.
+    /// Null when cancelled. <paramref name="originals"/>: songs already on a service; one on the service being searched
+    /// is kept as it is.</summary>
     private static async Task<List<MatchResult>?> MatchAsync(string title, IReadOnlyList<PlaylistFileEntry> entries,
         Func<PlaylistFileEntry, IReadOnlyList<IMusicProvider>> servicesFor, IReadOnlyList<Track>? originals = null)
     {
@@ -184,32 +185,12 @@ public static class PlaylistTransfer
         panel.Children.Add(bar);
         var dialog = new ContentDialog { Title = title, Content = panel, CloseButtonText = T("Cancel") };
         var shown = Dialogs.ShowAsync(dialog);
-        var results = new MatchResult[entries.Count];
-        var done = 0;
-        using var gate = new SemaphoreSlim(3);
-        var work = Task.WhenAll(entries.Select(async (entry, i) =>
+        // Started here, on the UI thread: the progress callback comes back to it.
+        var work = PlaylistMatch.MatchAsync(entries, servicesFor, originals, done =>
         {
-            await gate.WaitAsync(cts.Token);
-            try
-            {
-                var services = servicesFor(entry);
-                Track? found = null;
-                if (originals is not null && services.Count == 1 && originals[i].Provider == services[0].Id) found = originals[i];
-                foreach (var service in services)
-                {
-                    if (found is not null) break;
-                    found = await FindAsync(service, entry, cts.Token);
-                }
-                results[i] = new MatchResult(entry, found);
-            }
-            finally
-            {
-                gate.Release();
-                done++;
-                bar.Value = done;
-                status.Text = F("Looking up {0} of {1}…", done, entries.Count);
-            }
-        }));
+            bar.Value = done;
+            status.Text = F("Looking up {0} of {1}…", done, entries.Count);
+        }, message => Log.Info("transfer: " + Log.Redact(message)), cts.Token);
         var first = await Task.WhenAny(work, shown);
         if (first == shown)
         {
@@ -220,38 +201,16 @@ public static class PlaylistTransfer
         }
         dialog.Hide();
         await shown;
+        Track?[] found;
         try
         {
-            await work;
+            found = await work;
         }
         catch (OperationCanceledException)
         {
             return null;
         }
-        return [.. results];
-    }
-
-    /// <summary>The service's best match for a song, or null (a failed search counts as not found).</summary>
-    private static async Task<Track?> FindAsync(IMusicProvider service, PlaylistFileEntry entry, CancellationToken ct)
-    {
-        if (entry.Query.Length == 0) return null;
-        try
-        {
-            var results = await service.SearchAsync(entry.Query, SearchScope.Songs, ct);
-            var target = entry.Target(service.Id);
-            // Without an artist the best a title can score is an exact match (4) plus a close length (2).
-            var minimum = target.Artists.Count == 0 ? 4 : 6;
-            return SongMatcher.Best(results.Tracks.Where(t => t.IsPlayable), target, 10, minimum);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception e)
-        {
-            Log.Info($"transfer: a {service.Id.RawValue()} search failed: {Log.Redact(e.Message)}");
-            return null;
-        }
+        return [.. entries.Select((entry, i) => new MatchResult(entry, found[i]))];
     }
 
     /// <summary>What came of it, with the songs that weren't found listed (they can be copied as text).</summary>

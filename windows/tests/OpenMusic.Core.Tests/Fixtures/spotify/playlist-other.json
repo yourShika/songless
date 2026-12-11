@@ -1,0 +1,6 @@
+{
+  "id": "pl2", "name": "Theirs", "snapshot_id": "snapX",
+  "owner": {"id": "someone", "display_name": "Someone"},
+  "description": null,
+  "images": []
+}

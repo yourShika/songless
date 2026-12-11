@@ -19,5 +19,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Fixtures\**\*.json;Fixtures\**\*.lrc" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Swift tests' fixtures (Tests/SonglessLogicTests): both platforms read the same files. -->
+    <None Include="..\..\..\Tests\SonglessLogicTests\Fixtures\*.json" LinkBase="Fixtures\swift" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

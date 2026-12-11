@@ -1,0 +1,8 @@
+{
+  "collection": [
+    {"created_at": "2026-03-01T10:00:00Z", "kind": "like", "track": {"kind": "track", "id": 301, "title": "Liked One", "duration": 200000, "user": {"id": 9, "username": "someone"}}},
+    {"created_at": "2026-03-01T09:00:00Z", "kind": "like", "playlist": {"kind": "playlist", "id": 9, "title": "A Liked Set"}},
+    {"created_at": "2026-03-01T08:00:00Z", "kind": "like", "track": {"kind": "track", "id": 302, "title": "Liked Two", "duration": 100000, "user": {"id": 9, "username": "someone"}}}
+  ],
+  "next_href": "https://api-v2.soundcloud.com/users/42/track_likes?offset=2026-03-01T08%3A00%3A00.000Z%2C302&limit=50"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "al1", "name": "Late Hours", "album_type": "album", "total_tracks": 3, "release_date": "2021-03-05", "uri": "spotify:album:al1",
+  "artists": [{"id": "ar1", "name": "The Night Owls"}],
+  "images": [{"url": "https://i.scdn.co/image/al1-640", "width": 640, "height": 640}],
+  "copyrights": [{"text": "2021 Owl Records", "type": "C"}, {"text": "2021 Owl Records Ltd", "type": "P"}],
+  "tracks": {
+    "items": [
+      {"type": "track", "id": "t1", "name": "Night Owls", "duration_ms": 1800000, "track_number": 1, "artists": [{"id": "ar1", "name": "The Night Owls"}]},
+      {"type": "track", "id": "t3", "name": "Moonlight", "duration_ms": 1800000, "track_number": 2, "artists": [{"id": "ar1", "name": "The Night Owls"}]}
+    ],
+    "next": "https://api.spotify.com/v1/albums/al1/tracks?offset=2&limit=2"
+  }
+}
