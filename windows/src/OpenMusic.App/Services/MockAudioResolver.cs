@@ -13,7 +13,7 @@ namespace OpenMusic.App.Services;
 public sealed class MockAudioResolver(Uri? overrideUrl = null) : IStreamResolver
 {
     private const int SampleRate = 22050;
-    private static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProductInfo.FolderName, "mock-audio");
+    private static readonly string Folder = Path.Combine(AppPaths.Root, "mock-audio");
 
     public async Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct)
     {
