@@ -66,8 +66,9 @@ public sealed partial class ShellPage : Page
         ApproveBar.IsOpen = false;
         PageErrorBar.IsOpen = false;
         NoticeBar.IsOpen = false;
+        UpdateBar.IsOpen = false;
         Onboarding.Finished += FinishOnboarding;
-        foreach (var bar in new[] { ContinueBar, ApproveBar, PageErrorBar, NoticeBar })
+        foreach (var bar in new[] { ContinueBar, ApproveBar, PageErrorBar, NoticeBar, UpdateBar })
             bar.RegisterPropertyChangedCallback(InfoBar.IsOpenProperty, (_, _) => UpdateInfoBars());
         UpdateInfoBars();
         NavHome.Content = Strings.T("Home");
@@ -120,6 +121,7 @@ public sealed partial class ShellPage : Page
         if (services.Options.Pane == "lyrics") ShowPane(SidePaneTab.Lyrics);
         if (services.Options.Pane == "queue") ShowPane(SidePaneTab.UpNext);
         if (services.Options.Link is { } link) HandleLink(link);
+        InitUpdates();
     }
 
     /// <summary>Opens a screen by its command-line name (<c>--screen</c>): a tag, or <c>album:&lt;id&gt;</c>,
@@ -649,7 +651,7 @@ public sealed partial class ShellPage : Page
     }
 
     private void UpdateInfoBars() =>
-        InfoBars.Visibility = ContinueBar.IsOpen || ApproveBar.IsOpen || PageErrorBar.IsOpen || NoticeBar.IsOpen ? Visibility.Visible : Visibility.Collapsed;
+        InfoBars.Visibility = ContinueBar.IsOpen || ApproveBar.IsOpen || PageErrorBar.IsOpen || NoticeBar.IsOpen || UpdateBar.IsOpen ? Visibility.Visible : Visibility.Collapsed;
 
     // MARK: Playlists in the pane
 

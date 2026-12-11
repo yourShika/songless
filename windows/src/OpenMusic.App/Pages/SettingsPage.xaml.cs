@@ -42,6 +42,7 @@ public sealed partial class SettingsPage : Page
         {
             S.Provider.PropertyChanged -= Changed;
             if (S.Sync is { } sync) sync.PropertyChanged -= Changed;
+            DetachUpdater(); // win-update
         };
     }
 
@@ -95,6 +96,7 @@ public sealed partial class SettingsPage : Page
 
     private void Show(string page)
     {
+        DetachUpdater(); // win-update
         Body.Children.Clear();
         var home = new Crumb("", T("Settings"));
         Crumbs.ItemsSource = page.Length == 0
@@ -628,6 +630,7 @@ public sealed partial class SettingsPage : Page
         Body.Children.Add(Card(icon, ProductInfo.Name, text, null, "AboutCard"));
         Body.Children.Add(Card("", T("Open Source"),
             F("{0} is open source: a fork of {1}, under the MIT License. Not affiliated with YouTube, Google, Spotify or SoundCloud.", ProductInfo.Name, ProductInfo.UpstreamName), null));
+        BuildUpdatesSection(); // win-update
     }
 
     // MARK: Building blocks
