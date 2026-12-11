@@ -24,7 +24,7 @@ struct PlayingService: Equatable {
 
     var accessibilityLabel: Text {
         if downloaded, standInFor != nil {
-            Text("Downloaded from YouTube Music")
+            Text(provider == .soundcloud ? LocalizedStringKey("Downloaded from SoundCloud") : "Downloaded from YouTube Music")
         } else if let standInFor {
             Text("Playing from \(provider.displayName) instead of \(standInFor.displayName)")
         } else {

@@ -793,8 +793,10 @@ public final class PlayerController {
         if let track = currentEntry?.track { onLoadFailure?(track, message) }
         consecutiveFailures += 1
         // "Confirm you're not a bot": YouTube refuses this network for a while, every song would fail the same way
-        // and each try makes it worse. Stop after the second one instead of walking through the queue.
-        let botCheck = message.localizedCaseInsensitiveContains("not a bot")
+        // and each try makes it worse. Stop after the second one instead of walking through the queue. While stand-ins
+        // play in YouTube's place (`skipsPlayer`), YouTube isn't asked at all, so the usual limit applies; a stand-in
+        // that plays counts as a success like any song.
+        let botCheck = message.localizedCaseInsensitiveContains("not a bot") && !YouTubeBotCheck.skipsPlayer
         let limit = botCheck ? 2 : quick ? queue.count : min(Self.maxConsecutiveFailures, queue.count)
         if consecutiveFailures < limit, let next = nextIndex(wrapping: repeatMode == .all) {
             startEntry(at: next, autoplay: loadAutoplays)

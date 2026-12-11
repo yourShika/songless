@@ -88,8 +88,8 @@ struct DownloadsPage: View {
                     ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
                         VStack(alignment: .leading, spacing: 2) {
                             SongRow(track: song.track, subtitle: song.track.artistLine, service: song.track.provider) { play(songs, from: index) }
-                            if song.source != nil {
-                                Label("Downloaded from YouTube Music", systemImage: "arrow.triangle.swap")
+                            if let source = song.source {
+                                Label(DownloadedSong.sourceLabel(source), systemImage: "arrow.triangle.swap")
                                     .font(.caption)
                                     .foregroundStyle(.secondaryText)
                                     .padding(.leading, 58)

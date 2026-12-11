@@ -51,8 +51,21 @@ import Testing
         #expect(YouTubeRefusal(status: "LOGIN_REQUIRED", reason: "Sign in to confirm you\u{2019}re not a bot") == .botCheck)
         #expect(YouTubeRefusal(status: "LOGIN_REQUIRED", reason: "Sign in to confirm your age") == .ageRestricted)
         #expect(YouTubeRefusal(status: "AGE_VERIFICATION_REQUIRED", reason: nil) == .ageRestricted)
-        #expect(YouTubeRefusal(status: "UNPLAYABLE", reason: "Video unavailable") == nil)
-        #expect(YouTubeRefusal(status: "ERROR", reason: nil) == nil)
+        #expect(YouTubeRefusal(status: "ERROR", reason: "Video unavailable") == .unavailable)
+        #expect(YouTubeRefusal(status: "UNPLAYABLE", reason: "The uploader has not made this video available in your country") == .unavailable)
+        #expect(YouTubeRefusal(status: "LOGIN_REQUIRED", reason: "This video is private") == .unavailable)
+        #expect(YouTubeRefusal(status: "LOGIN_REQUIRED", reason: "Sign in to view this") == nil)
+        #expect(YouTubeRefusal(status: "OK", reason: nil) == nil)
+    }
+
+    /// The app reads the kind back from the failure's text, in any app language (YouTube's words stay English).
+    @Test func readsTheKindFromAMessage() {
+        #expect(YouTubeRefusal(message: "Can't play this track: VISIONOS: Sign in to confirm you\u{2019}re not a bot") == .botCheck)
+        #expect(YouTubeRefusal(message: YouTubeStreamResolver.skippedForBotCheck) == .botCheck)
+        #expect(YouTubeRefusal(message: "Dieser Titel kann nicht abgespielt werden: Auf YouTube altersbeschränkt (VISIONOS: Sign in to confirm your age)") == .ageRestricted)
+        #expect(YouTubeRefusal(message: "x (VISIONOS: Video unavailable; ANDROID_VR: Video unavailable)") == .unavailable)
+        #expect(YouTubeRefusal(message: "Server error 503: Service Unavailable") == nil)
+        #expect(YouTubeRefusal(message: "Network error: The Internet connection appears to be offline.") == nil)
     }
 
     @Test func ageGateLeadsWithAPlainSentence() {
@@ -67,6 +80,8 @@ import Testing
     @Test func botCheckAndOtherFailuresStayAsTheyAre() {
         let failures = ["VISIONOS: Sign in to confirm you\u{2019}re not a bot", "ANDROID_VR: Sign in to confirm your age"]
         #expect(YouTubeStreamResolver.failureMessage(failures, refusals: [.botCheck, .ageRestricted]) == failures.joined(separator: "; "))
-        #expect(YouTubeStreamResolver.failureMessage(["VISIONOS: Video unavailable"], refusals: []) == "VISIONOS: Video unavailable")
+        #expect(YouTubeStreamResolver.failureMessage(["VISIONOS: no playable audio"], refusals: []) == "VISIONOS: no playable audio")
+        let removed = YouTubeStreamResolver.failureMessage(["VISIONOS: Video unavailable"], refusals: [.unavailable])
+        #expect(removed.hasSuffix(" (VISIONOS: Video unavailable)") && removed != "VISIONOS: Video unavailable")
     }
 }

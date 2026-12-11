@@ -31,6 +31,28 @@ public enum YouTubeBotCheck {
         return Date() < until
     }
 
+    // MARK: Playback
+
+    /// Set by the app while another service can stand in for YouTube (Settings › Playback › SoundCloud Fallback): then,
+    /// for `playerSkip` after YouTube refused a song's stream with the bot check, songs don't ask YouTube at all and
+    /// go straight to their stand-in.
+    nonisolated(unsafe) public static var standInsPlay = false
+    public static let playerSkip: TimeInterval = 5 * 60
+    nonisolated(unsafe) private static var playerRefused: Date?
+
+    /// YouTube refused a song's stream with the bot check (the player's own request, not an echo of its message).
+    public static func notePlayerRefusal() {
+        lock.lock(); defer { lock.unlock() }
+        playerRefused = Date()
+    }
+
+    /// Whether the player should leave YouTube alone for now and play stand-ins.
+    public static var skipsPlayer: Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard standInsPlay, let playerRefused else { return false }
+        return Date().timeIntervalSince(playerRefused) < playerSkip
+    }
+
     /// When the pause ends, if one is running.
     public static var pausedUntil: Date? {
         lock.lock(); defer { lock.unlock() }

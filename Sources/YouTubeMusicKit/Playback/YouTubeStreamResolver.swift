@@ -76,20 +76,44 @@ struct PlayerInfo: Sendable {
     }
 }
 
-/// Why a client's `/player` answer refused the song, when it's one the listener should hear about in plain words.
-enum YouTubeRefusal: Sendable, Hashable {
+/// Why YouTube refused a song, when it's one the listener should hear about in plain words (and the app may play
+/// another service's copy for: `SoundCloudStandIn`).
+public enum YouTubeRefusal: String, Sendable, Hashable {
     /// "Sign in to confirm you're not a bot": YouTube distrusts this network (or visitor id) for a while.
     case botCheck
     /// "Sign in to confirm your age" and the age-verification statuses.
     case ageRestricted
+    /// Removed, private, blocked in this country, or the channel is gone.
+    case unavailable
 
+    /// From one client's `playabilityStatus`.
     init?(status: String, reason: String?) {
-        let text = (reason ?? "").lowercased()
+        if let kind = Self(text: (reason ?? "") + " " + status) {
+            self = kind
+        } else if status == "ERROR" || status == "UNPLAYABLE" {
+            self = .unavailable
+        } else {
+            return nil
+        }
+    }
+
+    /// From a failure's message (the resolver's, or the player's copy of it). YouTube's own words stay in it, in
+    /// English (requests ask for `hl=en`), so this reads the same whatever language the app shows.
+    public init?(message: String) {
+        guard let kind = Self(text: message) else { return nil }
+        self = kind
+    }
+
+    private init?(text: String) {
+        let text = text.lowercased()
         if text.contains("not a bot") {
             self = .botCheck
-        } else if status == "AGE_CHECK_REQUIRED" || status == "AGE_VERIFICATION_REQUIRED"
-                    || text.contains("confirm your age") || text.contains("age-restricted") || text.contains("inappropriate for some users") {
+        } else if ["confirm your age", "age-restricted", "inappropriate for some users", "age_check_required", "age_verification_required"]
+                    .contains(where: text.contains) {
             self = .ageRestricted
+        } else if ["video unavailable", "video is unavailable", "not available", "no longer available", "has been removed",
+                   "video is private", "private video", "has been terminated"].contains(where: text.contains) {
+            self = .unavailable
         } else {
             return nil
         }
@@ -191,6 +215,10 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
     private func resolveUncached(videoId: String) async throws -> Resolution {
         fetchCount += 1
         if let fetchOverride { return try await fetchOverride(videoId) }
+        // YouTube refused this network a few minutes ago and stand-ins can play: don't ask it again yet.
+        if YouTubeBotCheck.skipsPlayer {
+            throw ProviderError.unplayable(Self.skippedForBotCheck)
+        }
         do {
             return try await resolveOnce(videoId: videoId)
         } catch let ProviderError.unplayable(why) where why.contains("not a bot") {
@@ -200,11 +228,17 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
                 return try await resolveOnce(videoId: videoId)
             } catch {
                 // Still refused with a fresh visitor id: this network is flagged for a while.
-                YouTubeBotCheck.note(error.localizedDescription)
+                if YouTubeBotCheck.note(error.localizedDescription) {
+                    YouTubeBotCheck.notePlayerRefusal()
+                    diag("youtube", "bot check for \(videoId): songs go to their stand-ins for \(Int(YouTubeBotCheck.playerSkip / 60)) min if allowed")
+                }
                 throw error
             }
         }
     }
+
+    /// The failure while YouTube is left alone (`YouTubeBotCheck.skipsPlayer`): reads as the bot check it follows.
+    static let skippedForBotCheck = "YouTube: Sign in to confirm you\u{2019}re not a bot (not asked again for a few minutes)"
 
     private func resolveOnce(videoId: String) async throws -> Resolution {
         var clients = Self.order
@@ -237,15 +271,21 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
         throw ProviderError.unplayable(Self.failureMessage(failures, refusals: refusals, videoId: videoId))
     }
 
-    /// The clients' answers, joined. An age gate (and no bot check) leads with a plain sentence for the listener; the
-    /// clients' own words follow in parentheses, so the log keeps them and "confirm your age" / "not a bot" still match.
-    /// Playback never uses the signed-in account: no client that takes cookies plays without YouTube's player
-    /// JavaScript (see docs/youtube-playback.md).
+    /// The clients' answers, joined. An age gate or a removed song (and no bot check) leads with a plain sentence for
+    /// the listener; the clients' own words follow in parentheses, so the log keeps them and `YouTubeRefusal(message:)`
+    /// still reads them. Playback never uses the signed-in account: no client that takes cookies plays without
+    /// YouTube's player JavaScript (see docs/youtube-playback.md).
     static func failureMessage(_ failures: [String], refusals: Set<YouTubeRefusal>, videoId: String? = nil) -> String {
         let raw = failures.joined(separator: "; ")
-        guard !refusals.contains(.botCheck), refusals.contains(.ageRestricted) else { return raw }
-        if let videoId { diag("youtube", "\(videoId) is age-restricted (\(raw)); playback doesn't use the account") }
-        return String(localized: "Age-restricted on YouTube; Songless can't play those.", bundle: .app) + " (\(raw))"
+        guard !refusals.contains(.botCheck) else { return raw }
+        if refusals.contains(.ageRestricted) {
+            if let videoId { diag("youtube", "\(videoId) is age-restricted (\(raw)); playback doesn't use the account") }
+            return String(localized: "Age-restricted on YouTube; Songless can't play those.", bundle: .app) + " (\(raw))"
+        }
+        if refusals.contains(.unavailable) {
+            return String(localized: "Not available on YouTube.", bundle: .app) + " (\(raw))"
+        }
+        return raw
     }
 
     private func usable(_ info: PlayerInfo, client name: String, profile: InnerTubeProfile, directOnly: Bool = false) async throws -> Resolution? {

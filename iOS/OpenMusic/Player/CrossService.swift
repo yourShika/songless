@@ -29,12 +29,15 @@ extension AppModel {
             extensions.urlHandlers.insert({ [weak waker] url in waker?.handle(url) ?? false }, at: 0)
             spotify.engine.wakeSpotify = { uri in await waker.wake(playing: uri) }
         }
+        YouTubeBotCheck.standInsPlay = soundCloudStandIn
         player.substitute = { [weak self] track, error in
             // A downloaded YouTube Music copy plays at once, without a search (and offline).
-            if let song = self?.downloads.song(track), song.source != nil, track.extra["substituteFor"] == nil {
-                self?.show(Toast(text: String(localized: "Downloaded from YouTube Music", bundle: .app), symbol: "arrow.down.circle.fill"), seconds: 3)
+            if let song = self?.downloads.song(track), let source = song.source, track.extra["substituteFor"] == nil {
+                self?.show(Toast(text: DownloadedSong.sourceLabel(source), symbol: "arrow.down.circle.fill"), seconds: 3)
                 return song.playableTrack
             }
+            // A YouTube Music song YouTube refused: its SoundCloud copy (SoundCloudFallback.swift).
+            if track.provider == .youtubeMusic { return await self?.soundCloudCopy(of: track, error: error) }
             guard let self, self.youtubeStandIn, track.provider == .spotify || Self.soundCloudNeedsStandIn(track, error),
                   let youtube = self.youtube, let stand = await youtube.matchSong(track) else { return nil }
             // Why the service couldn't, in its first sentence: the listener can tell "Spotify is closed" from a sign-in problem.

@@ -269,7 +269,7 @@ final class DownloadCenter {
                 job.token = UUID().uuidString
                 job.done = []
                 diag("downloads", "plan for \(job.track.title): \(plan.label), \(plan.parts.count) part(s)"
-                     + (job.source.map { " from YouTube Music \($0.providerID)" } ?? ""))
+                     + (job.source.map { " from \($0.provider.displayName) \($0.providerID)" } ?? ""))
             } catch {
                 fail(id, error.localizedDescription)
                 return

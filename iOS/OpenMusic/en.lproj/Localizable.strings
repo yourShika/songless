@@ -919,3 +919,10 @@
 "YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data." = "YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data.";
 "Age-restricted on YouTube; Songless can't play those." = "Age-restricted on YouTube; Songless can't play those.";
 "Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't lift YouTube's bot check or age restrictions." = "Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't lift YouTube's bot check or age restrictions.";
+"Not available on YouTube." = "Not available on YouTube.";
+"From SoundCloud. Age-restricted on YouTube." = "From SoundCloud. Age-restricted on YouTube.";
+"From SoundCloud. YouTube is blocking this network right now." = "From SoundCloud. YouTube is blocking this network right now.";
+"From SoundCloud. Not available on YouTube." = "From SoundCloud. Not available on YouTube.";
+"Downloaded from SoundCloud" = "Downloaded from SoundCloud";
+"SoundCloud Fallback" = "SoundCloud Fallback";
+"When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one." = "When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one.";

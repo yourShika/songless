@@ -50,6 +50,11 @@ struct PlaybackSettingsPage: View {
                 Text("When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead.")
             }
             Section {
+                Toggle("SoundCloud Fallback", isOn: $model.soundCloudStandIn)
+            } footer: {
+                Text("When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one.")
+            }
+            Section {
                 Menu {
                     ForEach(PlaybackSettings.sleepTimerPresets, id: \.self) { minutes in
                         Button("\(minutes) Minutes") {

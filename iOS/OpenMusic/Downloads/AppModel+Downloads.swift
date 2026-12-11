@@ -49,13 +49,20 @@ extension AppModel {
     }
 
     /// The audio to save for a song: its own (YouTube Music, SoundCloud), or its YouTube Music copy (Spotify, whose
-    /// audio is protected, and SoundCloud songs it only previews, only has protected, or can't play here).
+    /// audio is protected, and SoundCloud songs it only previews, only has protected, or can't play here), or its
+    /// SoundCloud copy (YouTube Music songs YouTube refuses for good: age-restricted, removed).
     private func downloadPlan(for track: Track) async throws -> (DownloadPlan, Track?) {
         let youtube = providers.first { $0.id == .youtubeMusic } as? YouTubeMusicProvider
         switch track.provider {
         case .youtubeMusic:
             guard let youtube else { throw ProviderError.notSupported("YouTube Music") }
-            return (try await youtube.streamResolver.downloadPlan(for: track), nil)
+            do {
+                return (try await youtube.streamResolver.downloadPlan(for: track), nil)
+            } catch {
+                // Age-restricted or removed on YouTube: the SoundCloud copy, if there is one.
+                guard let copy = try await soundCloudDownload(of: track, error: error) else { throw error }
+                return (copy.0, copy.1)
+            }
         case .soundcloud:
             if let soundcloud = providers.first(where: { $0.id == .soundcloud }) as? SoundCloudProvider {
                 do {

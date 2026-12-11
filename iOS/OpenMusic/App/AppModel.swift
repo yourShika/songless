@@ -83,6 +83,13 @@ final class AppModel {
     var youtubeStandIn = UserDefaults.standard.object(forKey: "playback.youtubeStandIn") as? Bool ?? true {
         didSet { UserDefaults.standard.set(youtubeStandIn, forKey: "playback.youtubeStandIn") }
     }
+    /// A YouTube Music song YouTube refuses (age-restricted, removed, the bot check) plays from SoundCloud instead.
+    var soundCloudStandIn = UserDefaults.standard.object(forKey: "playback.soundCloudStandIn") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(soundCloudStandIn, forKey: "playback.soundCloudStandIn")
+            YouTubeBotCheck.standInsPlay = soundCloudStandIn
+        }
+    }
     /// A short muted loop of the song's music video behind Now Playing, like Spotify's Canvas.
     /// Minutes the screen stays on while playing (then dims, then Auto-Lock); 0 is off. See `ScreenKeeper`.
     var keepScreenOnMinutes = UserDefaults.standard.integer(forKey: "playback.keepScreenOn") {

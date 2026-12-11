@@ -919,3 +919,10 @@
 "YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data." = "YouTube na chwilę blokuje tę sieć (za dużo zapytań). Spróbuj później albo przełącz się między Wi-Fi a danymi komórkowymi.";
 "Age-restricted on YouTube; Songless can't play those." = "Ograniczenie wiekowe na YouTube; Songless nie może odtwarzać takich utworów.";
 "Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't lift YouTube's bot check or age restrictions." = "Twoje konto służy do biblioteki, polubień i playlist. Utwory grają bez niego, więc zalogowanie nie znosi weryfikacji botów YouTube ani ograniczeń wiekowych.";
+"Not available on YouTube." = "Niedostępne na YouTube.";
+"From SoundCloud. Age-restricted on YouTube." = "Z SoundCloud. Ograniczenie wiekowe na YouTube.";
+"From SoundCloud. YouTube is blocking this network right now." = "Z SoundCloud. YouTube blokuje teraz tę sieć.";
+"From SoundCloud. Not available on YouTube." = "Z SoundCloud. Niedostępne na YouTube.";
+"Downloaded from SoundCloud" = "Pobrano z SoundCloud";
+"SoundCloud Fallback" = "SoundCloud jako zamiennik";
+"When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one." = "Gdy YouTube nie może odtworzyć utworu (ograniczenie wiekowe, blokada lub usunięcie), Songless odtwarza wersję z SoundCloud, jeśli istnieje.";
