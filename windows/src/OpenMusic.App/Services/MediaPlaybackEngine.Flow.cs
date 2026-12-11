@@ -38,6 +38,8 @@ public sealed partial class MediaPlaybackEngine
     /// <summary>The transition planned for the current and the next song.</summary>
     private FlowPlan? _flowPlan;
     private string? _flowPlanFor;
+    /// <summary>The pair whose transition failed to start (it isn't tried again).</summary>
+    private string? _flowFailedFor;
     /// <summary>The transition starting (the next song running up silently) or running.</summary>
     private FlowRun? _flowRun;
     private CancellationTokenSource? _soundWatch;
@@ -117,7 +119,7 @@ public sealed partial class MediaPlaybackEngine
     /// both are measured, and the start set off when the planned beat is near.</summary>
     private void FlowTick(Track current, Track next, TransitionChoice choice, double duration, double remaining)
     {
-        if (_flowRun is not null) return;
+        if (_flowRun is not null || _flowFailedFor == FlowSettings.PairKey(current.Id, next.Id)) return;
         // Flow needs the next song early enough to measure it and line its beat up.
         if (_standby is null && _standbyFor != next.Id && remaining <= Math.Max(75, CrossfadeDuration + 10))
         {
@@ -210,6 +212,8 @@ public sealed partial class MediaPlaybackEngine
         {
             Log.Error("flow: couldn't start the transition", e);
             if (ReferenceEquals(_flowRun, run)) CancelFlowStart();
+            // Not again for these two songs: the song plays out and the next one follows as without Flow.
+            _flowFailedFor = FlowSettings.PairKey(from.Id, standby.TrackId);
         }
     }
 
