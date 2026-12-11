@@ -326,18 +326,35 @@ public sealed class AppServices
     /// <summary>Finds Canvas clips in the demo (--live-canvas): the real YouTube Music, anonymous and saving no sign-in.</summary>
     private YouTubeMusicProvider? _canvasSource;
 
+    /// <summary>Where Canvas clips come from (null in the demo unless --live-canvas): YouTube Music, with the listener's
+    /// choices and Windows' own video trimming for chosen stretches.</summary>
+    internal ICanvasVideos? CanvasVideos
+    {
+        get
+        {
+#if DEBUG
+            if (Services.CanvasVideos.Mock is { } mock) return mock;
+#endif
+            var source = YouTube ?? (Options.LiveCanvas ? _canvasSource ??= new YouTubeMusicProvider(new YouTubeMusicProviderOptions()) : null);
+            if (source is null) return null;
+            source.CanvasLog ??= text => Log.Info(text);
+            source.CanvasCheck ??= CanvasText.LyricsAsync;
+            source.CanvasChoices ??= Services.CanvasVideos.Choices;
+            source.CanvasTrim ??= Services.CanvasVideos.TrimAsync;
+            return _canvasVideos is { } known && known.Source == source ? known.Videos : (_canvasVideos = (source, new YouTubeCanvasVideos(source))).Value.Videos;
+        }
+    }
+
+    private (YouTubeMusicProvider Source, ICanvasVideos Videos)? _canvasVideos;
+
     /// <summary>The Canvas for a song from any service: a short loop of its music video on YouTube, or null (none, or
     /// off). The demo has none unless run with --live-canvas.</summary>
     public async Task<CanvasClip?> CanvasAsync(Track track, CancellationToken ct)
     {
-        if (!Settings.Values.Canvas) return null;
-        var source = YouTube ?? (Options.LiveCanvas ? _canvasSource ??= new YouTubeMusicProvider(new YouTubeMusicProviderOptions()) : null);
-        if (source is null) return null;
-        source.CanvasLog ??= text => Log.Info(text);
-        source.CanvasCheck ??= CanvasText.LyricsAsync;
+        if (!Settings.Values.Canvas || CanvasVideos is not { } videos) return null;
         try
         {
-            return await source.CanvasClipAsync(track, CanvasDirectory, ct);
+            return await videos.ClipAsync(track, ct);
         }
         catch (OperationCanceledException)
         {

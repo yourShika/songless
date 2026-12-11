@@ -16,7 +16,7 @@ namespace OpenMusic.App.Controls;
 internal sealed partial class FullscreenLyrics : Grid
 {
     private readonly PaletteBackdrop _backdrop = new() { Dim = 0.35 };
-    private readonly LyricsView _lyrics = new() { Anchor = 0.42 };
+    private readonly LyricsView _lyrics = new() { Anchor = 0.42, IdPrefix = "Fullscreen" };
     private readonly TextBlock _title = new() { FontSize = 34, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White), TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _artist = new() { FontSize = 20, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xC8, 0xFF, 0xFF, 0xFF)), TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _album = new() { FontSize = 15, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0x8C, 0xFF, 0xFF, 0xFF)), TextTrimming = TextTrimming.CharacterEllipsis };
@@ -47,7 +47,11 @@ internal sealed partial class FullscreenLyrics : Grid
         var canvasHost = new Grid { Opacity = 0, IsHitTestVisible = false };
         var scrim = new Border { Opacity = 0, IsHitTestVisible = false, Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x99, 0, 0, 0)) };
         var markText = new TextBlock { FontSize = 12, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)) };
-        var mark = new Border { Padding = new Thickness(10, 4, 10, 4), CornerRadius = new CornerRadius(12), Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x33, 0, 0, 0)), Visibility = Visibility.Collapsed, Child = markText };
+        var markContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        markContent.Children.Add(markText);
+        markContent.Children.Add(new FontIcon { Glyph = "\uE70D", FontSize = 9, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF)) });
+        var mark = new Button { Padding = new Thickness(10, 4, 10, 4), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(0), Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x33, 0, 0, 0)), Visibility = Visibility.Collapsed, Content = markContent };
+        AutomationProperties.SetAutomationId(mark, "FullscreenCanvasMark");
         Children.Add(canvasHost);
         Children.Add(scrim);
         _canvas = new CanvasLayer(canvasHost, scrim, mark, markText);
