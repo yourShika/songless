@@ -49,7 +49,7 @@ extension AppModel {
                 self.show(Toast(text: String(localized: "You're offline. Only downloaded songs play.", bundle: .app), symbol: "wifi.slash"), seconds: 3)
                 return
             }
-            if message.localizedCaseInsensitiveContains("not a bot") {
+            if YouTubeBotCheck.note(message) {
                 self.show(Toast(text: String(localized: "YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data.", bundle: .app), symbol: "exclamationmark.triangle.fill"), seconds: 6)
                 return
             }
@@ -86,8 +86,11 @@ extension AppModel {
         guard let youtube else { return nil }
         let key = track.extra["substituteFor"] ?? track.id
         if let known = canvasCache[key], case .file(let url)? = known, FileManager.default.fileExists(atPath: url.path) { return known }
-        // No music video found a little while ago: don't search again for every open of Now Playing.
+        // No music video found a little while ago (or the lookup failed): don't search again for every open of Now
+        // Playing. A song without one rests three days in `canvasClip` itself.
         if let missed = canvasMisses[key], Date().timeIntervalSince(missed) < 1800 { return nil }
+        // Offline, or YouTube's bot check is on (every request makes it worse): saved clips only.
+        guard !downloads.isOffline, !YouTubeBotCheck.isPaused else { return nil }
         let clip = await youtube.canvasClip(for: track)
         if clip == nil { canvasMisses[key] = Date() }
         // Only a clip saved on the phone is remembered: a streamed one (its link expires) or none at all (no network,

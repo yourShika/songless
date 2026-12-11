@@ -423,6 +423,7 @@ final class DownloadCenter {
             running.remove(id)
             phases[id] = .queued
             cancelTasks(token: job.token)
+            YouTubeBotCheck.note(message) // Canvas lookups wait too
             guard pausedUntil == nil else { return }
             pausedUntil = Date().addingTimeInterval(Self.botPause)
             diag("downloads", "YouTube asks to confirm this isn't a bot: downloads pause for \(Int(Self.botPause / 60)) min")

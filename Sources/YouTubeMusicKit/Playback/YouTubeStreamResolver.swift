@@ -31,6 +31,8 @@ struct PlayerInfo: Sendable {
     /// `videoDetails.lengthSeconds`: the length of what this video plays, which can differ from the
     /// catalog's for the song (an album track mapped to its official video).
     var lengthSeconds: TimeInterval?
+    /// The scrub-preview thumbnails' sprite sheets (`storyboards.playerStoryboardSpecRenderer.spec`).
+    var storyboardSpec: String?
 
     init(_ root: JSONObject) {
         status = root.s("playabilityStatus", "status") ?? "ERROR"
@@ -56,6 +58,7 @@ struct PlayerInfo: Sendable {
         expiresIn = (streaming["expiresInSeconds"] as? String).flatMap(Double.init)
         loudnessDb = root.any(["playerConfig", "audioConfig", "loudnessDb"]) as? Double
         title = root.s("videoDetails", "title")
+        storyboardSpec = root.s("storyboards", "playerStoryboardSpecRenderer", "spec")
         lengthSeconds = root.s("videoDetails", "lengthSeconds").flatMap(TimeInterval.init).flatMap { $0 > 0 ? $0 : nil }
     }
 
@@ -193,7 +196,13 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
         } catch let ProviderError.unplayable(why) where why.contains("not a bot") {
             // The visitor id got flagged; a fresh one usually clears it.
             await client.refreshVisitor()
-            return try await resolveOnce(videoId: videoId)
+            do {
+                return try await resolveOnce(videoId: videoId)
+            } catch {
+                // Still refused with a fresh visitor id: this network is flagged for a while.
+                YouTubeBotCheck.note(error.localizedDescription)
+                throw error
+            }
         }
     }
 
