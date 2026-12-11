@@ -124,8 +124,10 @@ struct CanvasVideo: UIViewRepresentable {
 }
 
 final class CanvasPlayerView: UIView {
-    override static var layerClass: AnyClass { AVPlayerLayer.self }
-    private var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    /// A sublayer, not the view's own layer: the letterbox zoom transforms it, and a transform on the view's own
+    /// layer changes the view's frame, which SwiftUI then sets back, which changes the bounds the zoom is computed
+    /// from — a layout loop that froze the whole app on songs whose clip had black bars.
+    private let playerLayer = AVPlayerLayer()
     private let player = AVQueuePlayer()
     private var looper: AVPlayerLooper?
     private var readyObservation: NSKeyValueObservation?
@@ -149,6 +151,8 @@ final class CanvasPlayerView: UIView {
         player.audiovisualBackgroundPlaybackPolicy = .pauses
         playerLayer.player = player
         playerLayer.videoGravity = .resizeAspectFill
+        layer.addSublayer(playerLayer)
+        clipsToBounds = true
         isUserInteractionEnabled = false
         backgroundColor = .clear
         foreground = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -163,7 +167,8 @@ final class CanvasPlayerView: UIView {
     /// Back from the background or from another screen: play again, and rebuild the loop if it stopped for good.
     private func resume() {
         guard let clip, wantsPlaying else { return }
-        if looper?.status == .failed || player.items().isEmpty || player.currentItem?.status == .failed {
+        // Only a loop that really stopped: right after `load` the looper hasn't queued its items yet.
+        if looper == nil || looper?.status == .failed || player.currentItem?.status == .failed {
             guard reloads < 3 else { return }
             reloads += 1
             diag("canvas", "loop stopped, rebuilding it")
@@ -177,19 +182,34 @@ final class CanvasPlayerView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        applyLetterbox()
+        applyLetterbox(animated: false)
     }
 
-    private func applyLetterbox() {
-        let t = letterbox.map { CanvasLetterbox.transform(box: $0, video: videoSize, view: bounds.size) } ?? .identity
-        if playerLayer.affineTransform() != t { playerLayer.setAffineTransform(t) }
+    /// Sizes the player layer to the view (bounds and position, never `frame`, which a transform makes undefined)
+    /// and zooms it. Never touches the view itself, so it can't start another layout pass.
+    private func applyLetterbox(animated: Bool) {
+        let size = bounds.size
+        let t = letterbox.map { CanvasLetterbox.transform(box: $0, video: videoSize, view: size) } ?? .identity
+        let target = CGRect(origin: .zero, size: size)
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        guard playerLayer.bounds != target || playerLayer.position != center || playerLayer.affineTransform() != t else { return }
+        CATransaction.begin()
+        if animated {
+            CATransaction.setAnimationDuration(0.3)
+        } else {
+            CATransaction.setDisableActions(true)
+        }
+        playerLayer.bounds = target
+        playerLayer.position = center
+        playerLayer.setAffineTransform(t)
+        CATransaction.commit()
     }
 
     /// Finds black bars once per clip (remembered), then zooms them away.
     private func findLetterbox(_ asset: AVAsset, key: String, times: [Double]) {
         letterboxTask?.cancel()
         letterbox = nil
-        applyLetterbox()
+        applyLetterbox(animated: false)
         letterboxTask = Task { [weak self] in
             let size: CGSize
             if let track = try? await asset.loadTracks(withMediaType: .video).first,
@@ -209,7 +229,7 @@ final class CanvasPlayerView: UIView {
             guard let self, !Task.isCancelled else { return }
             self.videoSize = size
             self.letterbox = box
-            UIView.animate(withDuration: 0.3) { self.applyLetterbox() }
+            self.applyLetterbox(animated: true)
         }
     }
 
@@ -248,9 +268,15 @@ final class CanvasPlayerView: UIView {
         if wantsPlaying { player.play() }
     }
 
+    /// Called on every SwiftUI update of the screen: acts only when the wish changes or the loop really stopped.
     func setPlaying(_ playing: Bool) {
+        let changed = playing != wantsPlaying
         wantsPlaying = playing
-        if playing { resume() } else if player.rate != 0 { player.pause() }
+        if playing {
+            if changed || player.rate == 0 { resume() }
+        } else if player.rate != 0 {
+            player.pause()
+        }
     }
 
     func unload() {
