@@ -313,6 +313,7 @@ public sealed class AppServices
         var source = YouTube ?? (Options.LiveCanvas ? _canvasSource ??= new YouTubeMusicProvider(new YouTubeMusicProviderOptions()) : null);
         if (source is null) return null;
         source.CanvasLog ??= text => Log.Info(text);
+        source.CanvasCheck ??= CanvasText.LyricsAsync;
         try
         {
             return await source.CanvasClipAsync(track, CanvasDirectory, ct);

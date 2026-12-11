@@ -15,7 +15,7 @@ enum CanvasText {
     /// Frames read, spread over the clip.
     static let frames = 6
     /// Frames with big text, out of `frames`, that make a lyric video…
-    static let textFrames = 4
+    static let textFrames = 3
     /// …with at least this many different lines among them.
     static let differentLines = 3
     /// Text lower than this share of the frame's height is a caption, a logo or credits, not lyrics.

@@ -24,10 +24,22 @@ public sealed partial class YouTubeMusicProvider
 {
     public const double CanvasLength = 8;
 
-    /// <summary>The song's official music video on YouTube, if it has one.</summary>
-    public async Task<string?> MusicVideoIdAsync(Track track, CancellationToken ct = default)
+    /// <summary>Reads a cut clip (its path) and says why it makes no Canvas (a lyric video: the words burnt into the
+    /// picture), or null. Set by the app, which can read text in pictures; without it clips aren't checked.</summary>
+    public Func<string, CancellationToken, Task<string?>>? CanvasCheck { get; set; }
+
+    /// <summary>A title that says it's a lyric video (the picture is the words).</summary>
+    public static bool IsLyricTitle(string title) =>
+        System.Text.RegularExpressions.Regex.IsMatch(title, @"\b(lyrics?|lyric video|letra|paroles|songtext|tekst)\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>The song's official music video on YouTube, if it has one (not a lyric video, nor one turned down before).</summary>
+    public async Task<string?> MusicVideoIdAsync(Track track, CancellationToken ct = default) => await MusicVideoIdAsync(track, null, ct).ConfigureAwait(false);
+
+    private async Task<string?> MusicVideoIdAsync(Track track, CanvasIndex? turnedDown, CancellationToken ct)
     {
-        if (track.Provider == ProviderId.YouTubeMusic && track.Extra.GetValueOrDefault("musicVideoType") == "MUSIC_VIDEO_TYPE_OMV") return track.ProviderID;
+        if (track.Provider == ProviderId.YouTubeMusic && track.Extra.GetValueOrDefault("musicVideoType") == "MUSIC_VIDEO_TYPE_OMV"
+            && !IsLyricTitle(track.Title) && turnedDown?.VideoId(track.ProviderID) != "lyrics") return track.ProviderID;
         var query = string.Join(' ', new[] { track.Artists.FirstOrDefault()?.Name, track.Title }.Where(s => !string.IsNullOrEmpty(s)));
         IReadOnlyList<Track> found;
         try
@@ -38,7 +50,8 @@ public sealed partial class YouTubeMusicProvider
         {
             return null;
         }
-        var videos = found.Where(t => t.Extra.GetValueOrDefault("musicVideoType") == "MUSIC_VIDEO_TYPE_OMV");
+        var videos = found.Where(t => t.Extra.GetValueOrDefault("musicVideoType") == "MUSIC_VIDEO_TYPE_OMV" && !IsLyricTitle(t.Title)
+                                      && turnedDown?.VideoId(t.ProviderID) != "lyrics");
         // Videos run longer than the song (intros, outros), so length only weighs in loosely.
         return SongMatcher.Best(videos, track, 90, minimum: 5)?.ProviderID;
     }
@@ -53,18 +66,26 @@ public sealed partial class YouTubeMusicProvider
     {
         var key = track.Extra.GetValueOrDefault("substituteFor") ?? track.Id;
         var index = new CanvasIndex(Path.Combine(folder, "index.json"));
+        // Video id → "ok" or "lyrics": clips read for burnt-in lyrics.
+        var checkedText = new CanvasIndex(Path.Combine(folder, "text-checked.json"));
         if (index.VideoId(key) is { } known && System.IO.File.Exists(Path.Combine(folder, known + ".mp4")))
         {
-            Diag($"{track.Title}: saved clip of {known}");
-            return new CanvasClip.File(Path.Combine(folder, known + ".mp4"));
+            // Saved before lyric videos were told by their picture: read once.
+            if (await TurnedDownAsync(known, Path.Combine(folder, known + ".mp4"), track, checkedText, ct).ConfigureAwait(false))
+                index.Forget(key);
+            else
+            {
+                Diag($"{track.Title}: saved clip of {known}");
+                return new CanvasClip.File(Path.Combine(folder, known + ".mp4"));
+            }
         }
-        if (await MusicVideoIdAsync(track, ct).ConfigureAwait(false) is not { } videoId)
+        if (await MusicVideoIdAsync(track, checkedText, ct).ConfigureAwait(false) is not { } videoId)
         {
             Diag($"no music video for {track.Title}");
             return null;
         }
         var file = Path.Combine(folder, videoId + ".mp4");
-        if (System.IO.File.Exists(file))
+        if (System.IO.File.Exists(file) && !await TurnedDownAsync(videoId, file, track, checkedText, ct).ConfigureAwait(false))
         {
             index.Remember(videoId, key);
             return new CanvasClip.File(file);
@@ -113,6 +134,11 @@ public sealed partial class YouTubeMusicProvider
                 index.Remember(videoId, key);
             }, CancellationToken.None).WaitAsync(ct).ConfigureAwait(false);
             Diag($"{track.Title}: cut {videoId} itag {format.Itag} from {(int)start} s");
+            if (await TurnedDownAsync(videoId, file, track, checkedText, ct).ConfigureAwait(false))
+            {
+                index.Forget(key);
+                return null;
+            }
             return new CanvasClip.File(file);
         }
         catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException or TaskCanceledException && !ct.IsCancellationRequested)
@@ -121,6 +147,24 @@ public sealed partial class YouTubeMusicProvider
             try { System.IO.File.Delete(partial); } catch (IOException) { }
             return new CanvasClip.Stream(url, start, CanvasLength);
         }
+    }
+
+    /// <summary>Whether the clip at <paramref name="file"/> makes no Canvas (<see cref="CanvasCheck"/>), read once per
+    /// video; a turned-down clip is deleted and its video never picked again.</summary>
+    private async Task<bool> TurnedDownAsync(string videoId, string file, Track track, CanvasIndex checkedText, CancellationToken ct)
+    {
+        var known = checkedText.VideoId(videoId);
+        if (known == "ok" || CanvasCheck is not { } check) return false;
+        var why = known == "lyrics" ? "is a lyric video (found before)" : await check(file, ct).ConfigureAwait(false);
+        if (why is null)
+        {
+            checkedText.Remember("ok", videoId);
+            return false;
+        }
+        checkedText.Remember("lyrics", videoId);
+        Diag($"{track.Title}: {videoId} {why}, not used");
+        try { System.IO.File.Delete(file); } catch (IOException) { }
+        return true;
     }
 
     /// <summary>Keeps the newest 60 clips (8 s of 1080p is about 4 MB, so about 250 MB).</summary>
@@ -162,6 +206,15 @@ internal sealed class CanvasIndex(string path)
         lock (Gate) return Read().GetValueOrDefault(song);
     }
 
+    public void Forget(string song)
+    {
+        lock (Gate)
+        {
+            var all = Read();
+            if (all.Remove(song)) Write(all);
+        }
+    }
+
     public void Remember(string videoId, string song)
     {
         lock (Gate)
@@ -170,6 +223,13 @@ internal sealed class CanvasIndex(string path)
             all[song] = videoId;
             // Plenty for the 60 clips kept; old songs drop out, which is fine (their lookup just runs again).
             foreach (var extra in all.Keys.Take(Math.Max(0, all.Count - 400)).ToList()) all.Remove(extra);
+            Write(all);
+        }
+    }
+
+    private void Write(Dictionary<string, string> all)
+    {
+        {
             using var stream = new MemoryStream();
             using (var w = new Utf8JsonWriter(stream))
             {
