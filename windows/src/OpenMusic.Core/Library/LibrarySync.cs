@@ -170,12 +170,18 @@ public sealed class LibrarySync
     private readonly Dictionary<string, long> _known = new(StringComparer.Ordinal);
 
     /// <param name="statePath">This hub's state file, or null to keep it in memory.</param>
-    public LibrarySync(MixStore mixes, PlayLog plays, string? statePath)
+    /// <param name="startOver">Forget what the hub was known to have (revision 0, no versions), so the next catch-up
+    /// fetches everything again: after mixes.json or play-log.json was damaged, the hub fills in what this PC lost
+    /// (the newest version of each playlist still wins).</param>
+    public LibrarySync(MixStore mixes, PlayLog plays, string? statePath, bool startOver = false)
     {
         _mixes = mixes;
         _plays = plays;
         _statePath = statePath;
-        Load();
+        // Starting over is written at once: the damaged file is set aside (or replaced by its .bak) this run, so the next
+        // start sees no problem and would otherwise read the old revision back if the hub isn't reached before then.
+        if (startOver) Save();
+        else Load();
     }
 
     /// <summary>The hub revision this PC has seen (0: nothing yet).</summary>

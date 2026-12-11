@@ -32,6 +32,8 @@ public sealed class HubService
     private readonly PlayLog _playLog;
     private readonly DispatcherQueueTimer _libraryTimer;
     private LibrarySync? _library;
+    /// <summary>The library was fetched from the hub again after a damaged file (once per run).</summary>
+    private bool _libraryStartedOver;
     private bool _catchingUp;
     private bool _catchUpAgain;
     private bool _pushing;
@@ -209,10 +211,18 @@ public sealed class HubService
             Log.Info($"hub: {state.ToString().ToLowerInvariant()}");
             RaiseChanged();
         };
-        var library = _mixes.LoadError is null
-            ? new LibrarySync(_mixes, _playLog, Path.Combine(AppServices.DataDirectory, _demo ? "hub-library-demo" : "hub-library", LibrarySync.StateFileName(credentials.HubId)))
-            : null;
-        if (library is null) Log.Info("hub: playlists aren't shared: mixes.json couldn't be read");
+        // mixes.json that couldn't be opened at all is left alone this run, and so are the playlists on the hub. One that
+        // was damaged (set aside, the .bak or nothing read instead) fetches everything from the hub again, once, so the
+        // hub fills in what this PC lost.
+        LibrarySync? library = null;
+        if (_mixes.Problem is { SavesBlocked: true }) Log.Info("hub: playlists aren't shared: mixes.json couldn't be read");
+        else
+        {
+            var startOver = !_libraryStartedOver && (_mixes.Problem is not null || _playLog.Problem is not null);
+            _libraryStartedOver |= startOver;
+            if (startOver) Log.Info("hub: fetching the whole library again: mixes.json or play-log.json was damaged");
+            library = new LibrarySync(_mixes, _playLog, Path.Combine(AppServices.DataDirectory, _demo ? "hub-library-demo" : "hub-library", LibrarySync.StateFileName(credentials.HubId)), startOver);
+        }
         _library = library;
         client.Welcomed += _ =>
         {

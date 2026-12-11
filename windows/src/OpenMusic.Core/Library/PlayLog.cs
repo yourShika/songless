@@ -41,6 +41,9 @@ public sealed class PlayLog
     private long _version;
     private long _written;
     private bool _saveScheduled;
+    /// <summary>The first version written after plays were taken out on purpose: that write also replaces the .bak, so
+    /// it doesn't keep them (under <see cref="_fileLock"/>).</summary>
+    private long _backUpFrom = long.MaxValue;
 
     /// <param name="path">play-log.json, or null for memory only.</param>
     /// <param name="saveDelay">Changes in a row are written together this long after the first (on the caller's
@@ -49,20 +52,57 @@ public sealed class PlayLog
     {
         _path = path;
         _saveDelay = saveDelay;
-        if (path is null || !File.Exists(path)) return;
-        try
-        {
-            var saved = OpenMusicJson.Deserialize(File.ReadAllBytes(path), OpenMusicJsonContext.Default.ListPlay) ?? [];
-            Reset(saved.OrderBy(p => p.At));
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
-        {
-            LoadError = e.Message;
-        }
+        if (path is null) return;
+        // A damaged file is set aside and the last good version (play-log.json.bak) read instead; a play that can't be
+        // read is left out and the rest kept. Nothing is written over unseen (JsonFileStore).
+        _file = JsonFileStore<List<Play>>.Lenient(path, Decode);
+        if (_file.Load() is { } saved) Reset(saved.OrderBy(p => p.At));
+        // Partly read: what was read is written back at once (the file as it was is kept aside), so the next start reads
+        // a clean file instead of copying it aside and telling again.
+        if (Problem is { PartlyRead: true, SavesBlocked: false }) Write([.. _plays], ++_version);
     }
 
-    /// <summary>Why the saved file couldn't be read (the log starts empty then).</summary>
-    public string? LoadError { get; }
+    private readonly JsonFileStore<List<Play>>? _file;
+
+    /// <summary>What went wrong reading play-log.json at launch, for a notice. Null when it read fine or there was none.</summary>
+    public JsonFileProblem? Problem => _file?.Problem;
+
+    /// <summary>Why the saved file couldn't be read in full, for the log.</summary>
+    public string? LoadError => Problem?.Error;
+
+    /// <summary>The file's plays; one that can't be read (or has no song) is left out and counted. Throws when the file
+    /// isn't a list of plays at all.</summary>
+    internal static (List<Play> Plays, int Skipped) Decode(byte[] bytes)
+    {
+        try
+        {
+            var all = OpenMusicJson.Deserialize(bytes, OpenMusicJsonContext.Default.ListPlay) ?? throw new JsonException("no plays");
+            var good = all.Where(p => p is not null && QueueStore.IsWellFormed(p.Track)).ToList();
+            return (good, all.Count - good.Count);
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or NotSupportedException)
+        {
+            // One bad play fails the whole list: read them one by one instead.
+        }
+        using var document = JsonDocument.Parse(bytes);
+        if (document.RootElement.ValueKind != JsonValueKind.Array) throw new JsonException("not a list of plays");
+        var info = (System.Text.Json.Serialization.Metadata.JsonTypeInfo<Play>)OpenMusicJsonContext.Default.GetTypeInfo(typeof(Play))!;
+        var plays = new List<Play>();
+        var skipped = 0;
+        foreach (var element in document.RootElement.EnumerateArray())
+        {
+            try
+            {
+                if (element.Deserialize(info) is { } play && QueueStore.IsWellFormed(play.Track)) plays.Add(play);
+                else skipped++;
+            }
+            catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException or NotSupportedException)
+            {
+                skipped++;
+            }
+        }
+        return (plays, skipped);
+    }
 
     /// <summary>Oldest first.</summary>
     public IReadOnlyList<Play> Plays => _plays;
@@ -151,13 +191,21 @@ public sealed class PlayLog
         var kept = _plays.Where(play => !list.Any(p => p.Track.Id == play.Track.Id && (p.PlayedAt - play.At).Duration() < SamePlay)).ToList();
         if (kept.Count == before) return;
         Reset(kept);
-        Save();
+        SaveRemoving();
     }
 
     public void ForgetAll()
     {
         if (_plays.Count == 0) return;
         Reset([]);
+        SaveRemoving();
+    }
+
+    /// <summary>Plays were taken out on purpose: the write also replaces play-log.json.bak, so a damaged file later can't
+    /// bring them back from there.</summary>
+    private void SaveRemoving()
+    {
+        lock (_fileLock) _backUpFrom = _version + 1;
         Save();
     }
 
@@ -231,10 +279,9 @@ public sealed class PlayLog
             if (version <= Interlocked.Read(ref _written)) return;
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_path!))!);
-                var temp = _path + ".tmp";
-                File.WriteAllBytes(temp, OpenMusicJson.SerializeToUtf8(snapshot, OpenMusicJsonContext.Default.ListPlay));
-                File.Move(temp, _path!, overwrite: true);
+                var backUp = version >= _backUpFrom;
+                _file!.Save(OpenMusicJson.SerializeToUtf8(snapshot, OpenMusicJsonContext.Default.ListPlay), alsoAsBackup: backUp);
+                if (backUp) _backUpFrom = long.MaxValue;
                 Interlocked.Exchange(ref _written, version);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)

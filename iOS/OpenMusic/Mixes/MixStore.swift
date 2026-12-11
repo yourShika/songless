@@ -38,6 +38,9 @@ final class MixStore {
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
     /// After every change, also ones from the hub (Keep Downloaded fetches new songs).
     @ObservationIgnored var onSaved: (@MainActor () -> Void)?
+    /// What went wrong reading mixes.json at launch (damaged and set aside, partly read, taken from mixes.json.bak), for
+    /// the notice. Nil when it read fine or there was none.
+    @ObservationIgnored private(set) var loadProblem: SafeJSONFile.Problem? = nil
     private static let removedKey = "mixes.removed"
 
     static var defaultURL: URL {
@@ -51,8 +54,24 @@ final class MixStore {
         if url != nil, let saved = UserDefaults.standard.dictionary(forKey: Self.removedKey) as? [String: Double] {
             removed = Dictionary(uniqueKeysWithValues: saved.compactMap { key, value in UUID(uuidString: key).map { ($0, Date(timeIntervalSince1970: value)) } })
         }
-        guard let url, let data = try? Data(contentsOf: url) else { return }
-        mixes = (try? Mix.decoder.decode([Mix].self, from: data)) ?? []
+        guard let url else { return }
+        // A playlist that can't be read is left out and the others load; a file that can't be read at all is set aside
+        // and the last good version (mixes.json.bak) used instead. Nothing is written over unseen (SafeJSONFile).
+        let read = SafeJSONFile.read(url) { data in try MixStore.decode(data) }
+        mixes = read.value ?? []
+        loadProblem = read.problem
+        // Partly read: what was read is written back at once (the file as it was is kept aside), so the next launch reads
+        // a clean file instead of copying it aside and telling again.
+        if let problem = read.problem, problem.partlyRead, !problem.savesBlocked { save(notify: false) }
+    }
+
+    /// The playlists in mixes.json; one that can't be read is left out and counted. Throws when it isn't a list at all.
+    private static func decode(_ data: Data) throws -> (value: [Mix], skipped: Int) {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let entries = try decoder.decode([LenientMix].self, from: data)
+        let list = entries.compactMap(\.mix)
+        return (list, entries.count - list.count)
     }
 
     func mix(_ id: UUID) -> Mix? { mixes.first { $0.id == id } }
@@ -220,12 +239,24 @@ final class MixStore {
     private func save(notify: Bool = true) {
         if notify { onChange?() }
         onSaved?()
-        guard let url else { return }
+        // A file that couldn't be opened at launch is left as it is until the next one.
+        guard let url, loadProblem?.savesBlocked != true else { return }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
         do {
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Mix.encoder.encode(mixes).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            // Atomic, keeping the version it replaces as mixes.json.bak.
+            try SafeJSONFile.write(encoder.encode(mixes), to: url, options: [.completeFileProtectionUntilFirstUserAuthentication])
         } catch {
             NSLog("OpenMusic: couldn't save playlists: \(error.localizedDescription)")
         }
+    }
+}
+
+/// A playlist in mixes.json, or nil when that entry can't be read (the others still load).
+private struct LenientMix: Decodable {
+    let mix: Mix?
+
+    init(from decoder: any Decoder) throws {
+        mix = try? Mix(from: decoder)
     }
 }

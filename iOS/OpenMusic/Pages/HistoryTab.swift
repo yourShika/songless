@@ -56,6 +56,8 @@ struct HistoryTab: View {
                 Button("Clear History", role: .destructive) {
                     HistoryForgetting.forgetAll()
                     model.playLog.forget(model.player.recentlyPlayed)
+                    // Neither queue.json.bak nor play-log.json.bak keeps what was taken out on purpose.
+                    model.playback.persistence.historyRemoved()
                     model.player.removeFromHistory(Set(model.player.recentlyPlayed.map(\.id)))
                 }
             } message: {
@@ -92,6 +94,7 @@ struct HistoryTab: View {
     private func remove(_ entries: [PlayedTrack]) {
         HistoryForgetting.forget(entries)
         model.playLog.forget(entries)
+        model.playback.persistence.historyRemoved()
         model.player.removeFromHistory(Set(entries.map(\.id)))
     }
 

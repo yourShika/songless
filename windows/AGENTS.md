@@ -11,7 +11,7 @@ Goals, in order: feels native (a first-party Windows 11 app, not a Mac port), fa
 | `OpenMusic.sln`, `Directory.Build.props`, `OpenMusic.Core.slnf` | Solution, shared build settings, the Linux-buildable subset. |
 | `src/OpenMusic.Core/Contracts/` | Models, `IMusicProvider`, `IPlaybackEngine`, capabilities, errors. The shared contract, mirroring `Sources/OpenMusicCore/Contracts/`; changes to it are additive. |
 | `src/OpenMusic.Core/Playback/` | `PlayerController`, `KnownLengths`, `QueueStore`/`QueuePersistence`, scheduler. A port of the Swift player; keep the semantics identical (see "Porting rules"). |
-| `src/OpenMusic.Core/Support/` | JSON (`OpenMusicJson`, Swift-compatible), `LrcLibClient`, `UndoStack`. |
+| `src/OpenMusic.Core/Support/` | JSON (`OpenMusicJson`, Swift-compatible), `JsonFileStore` (the app's own files, see "Saved files"), `LrcLibClient`, `UndoStack`. |
 | `src/OpenMusic.Core/Mock/` | `MockProvider`, the sample and demo catalogs, procedural artwork. |
 | `src/OpenMusic.Core/Threading/` | `MainThreadContext`, the main actor for tests and console tools. |
 | `src/OpenMusic.Providers.YouTube/` | `YouTubeMusicProvider`: InnerTube, sign-in, stream resolution (`IStreamResolver`). `net10.0`, no Windows dependency, so it tests on Linux. See its README. |
@@ -40,6 +40,11 @@ Goals, in order: feels native (a first-party Windows 11 app, not a Mac port), fa
 - `PlayerController` is single-threaded like Swift's main actor: drive it from the UI thread (or `MainThreadContext.Run` in tests and tools). Loads and radio fetches start on a later turn (`Task.Yield`), as Swift's `Task { }` does; tests depend on that ordering.
 - Wire types: no `[JsonPropertyName]` drift, nil optionals omitted, UUIDs uppercase, URLs as strings, `Date` as seconds since 2001. After changing a Swift model, rerun `scripts/windows-fixtures/generate.sh` (Linux `swiftc`) and fix the C# side until `WireFormatTests` pass. The same script regenerates `DemoCatalogData.json` from the Swift demo catalog; `MockCatalogParityTests` check the C# catalogs against Swift bit for bit.
 - Types that XAML sees must have a public parameterless constructor without `required` members (the XAML compiler generates `new T()`); keep such properties `internal` or wrap them, as `TrackList.Context` does.
+
+## Saved files
+
+- The app's own JSON files (settings.json, mixes.json, play-log.json, queue.json with the queue and History, Downloads\downloads.json) go through `JsonFileStore<T>` (`OpenMusic.Core/Support/JsonFileStore.cs`; the iPhone's twin is `Sources/OpenMusicCore/Support/SafeJSONFile.swift`, same rules). Saves write `<name>.tmp`, flush it and swap it in with `File.Replace`, keeping the replaced version as `<name>.bak` (the iPhone copies the file to the `.bak` first, then writes atomically). A file that doesn't decode is renamed to `<name>.broken-<yyyyMMdd-HHmmss>.json` and kept, and the store starts from the `.bak` (put back as the file) or from nothing; never write over a file that didn't read. A missing file with a good `.bak` (a save that stopped between its steps) is put back from the `.bak` (`WasMissing`). Lenient decoders (playlists, plays, downloads) leave out entries that don't read and copy the file aside; the store then writes what it read back at once, so the next start doesn't copy and tell again. A file that can't be opened at all is left alone and not saved for the rest of the run (`SavesBlocked`). After History or Stats entries are removed on purpose, the next save also writes the `.bak` (`Save(bytes, alsoAsBackup: true)`; `PlayLog.Forget`, `QueuePersistence.HistoryRemoved`), so the `.bak` can't bring them back.
+- Each store's `Problem` goes to `AppServices.ReportFileProblem(label, problem)`; `ShellPage.Files.cs` shows one warning InfoBar ("Couldn't Read Saved Data", Show Files). After a damaged mixes.json or play-log.json the hub library fetches everything again once (`LibrarySync(..., startOver: true)`, which writes revision 0 at once so a run that doesn't reach the hub still starts over next time). Caches that can be rebuilt (flow-beats.json, silence.json, the browse cache) don't need this.
 
 ## Live app notes
 

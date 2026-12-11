@@ -58,7 +58,7 @@ public sealed partial class DownloadCenter
     {
         _services = services;
         Store = new DownloadStore(Path.Combine(AppPaths.Root, services.IsDemo ? "Downloads-demo" : "Downloads"));
-        if (Store.LoadError is { } error) Log.Info($"downloads: couldn't read the index ({error})");
+        services.ReportFileProblem("Downloads", Store.Problem);
         Store.Changed += () => services.Dispatcher.TryEnqueue(Raise);
         WatchNetwork();
     }

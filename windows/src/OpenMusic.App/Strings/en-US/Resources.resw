@@ -852,6 +852,10 @@
     <value>Play</value>
     <comment>Play</comment>
   </data>
+  <data name="T_29C19654" xml:space="preserve">
+    <value>{0}: the file was damaged. Songless kept it as {1} and started over.</value>
+    <comment>{0}: the file was damaged. Songless kept it as {1} and started over.</comment>
+  </data>
   <data name="T_29C25B8B" xml:space="preserve">
     <value>Disconnect Discord</value>
     <comment>Disconnect Discord</comment>
@@ -1003,6 +1007,10 @@
   <data name="T_3094D354" xml:space="preserve">
     <value>Restore this backup?</value>
     <comment>Restore this backup?</comment>
+  </data>
+  <data name="T_30ADF4E2" xml:space="preserve">
+    <value>Couldn't Read Saved Data</value>
+    <comment>Couldn't Read Saved Data</comment>
   </data>
   <data name="T_30D070B6" xml:space="preserve">
     <value>{0} songs, {1}</value>
@@ -2276,6 +2284,10 @@
     <value>Play Now</value>
     <comment>Play Now</comment>
   </data>
+  <data name="T_78ECE4A4" xml:space="preserve">
+    <value>{0}: the file was missing. Songless went back to the last good copy.</value>
+    <comment>{0}: the file was missing. Songless went back to the last good copy.</comment>
+  </data>
   <data name="T_7926A24E" xml:space="preserve">
     <value>Flow's transitions take the crossfade's place while Flow is on.</value>
     <comment>Flow's transitions take the crossfade's place while Flow is on.</comment>
@@ -2967,6 +2979,10 @@
   <data name="T_A39D7184" xml:space="preserve">
     <value>The playlist changed in the meantime. Open it again and retry.</value>
     <comment>The playlist changed in the meantime. Open it again and retry.</comment>
+  </data>
+  <data name="T_A3A723A7" xml:space="preserve">
+    <value>{0}: some entries couldn't be read and were left out. The full file was kept as {1}.</value>
+    <comment>{0}: some entries couldn't be read and were left out. The full file was kept as {1}.</comment>
   </data>
   <data name="T_A3A83B25" xml:space="preserve">
     <value>{0} plays · {1} different songs</value>
@@ -3728,6 +3744,10 @@
     <value>Reset Positions</value>
     <comment>Reset Positions</comment>
   </data>
+  <data name="T_D2B6C6C1" xml:space="preserve">
+    <value>{0}: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start.</value>
+    <comment>{0}: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start.</comment>
+  </data>
   <data name="T_D36716D8" xml:space="preserve">
     <value>This device allows plain http:// only on your local network. Use the server's https:// address.</value>
     <comment>This device allows plain http:// only on your local network. Use the server's https:// address.</comment>
@@ -4007,6 +4027,10 @@
   <data name="T_E3ED8BB8" xml:space="preserve">
     <value>Recap</value>
     <comment>Recap</comment>
+  </data>
+  <data name="T_E40DDB4E" xml:space="preserve">
+    <value>{0}: the file was damaged. Songless kept it as {1} and went back to the last good copy.</value>
+    <comment>{0}: the file was damaged. Songless kept it as {1} and went back to the last good copy.</comment>
   </data>
   <data name="T_E4308559" xml:space="preserve">
     <value>Discord signed Songless out. Connect again.</value>

@@ -107,6 +107,14 @@ struct RootView: View {
         .fullScreenCover(isPresented: Binding(get: { model.firstRun != nil }, set: { if !$0, model.firstRun != nil { model.finishFirstRun() } })) {
             if let flow = model.firstRun { FirstRunView(flow: flow).environment(\.locale, model.locale) }
         }
+        // Saved files that couldn't be read at launch: which, under what name the damaged one was kept, what was used
+        // instead (AppModel.fileProblems). Once.
+        .alert("Couldn't Read Saved Data", isPresented: Binding(get: { !model.fileProblems.isEmpty },
+                                                                 set: { if !$0 { model.fileProblems = [] } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.fileProblems.map(\.text).joined(separator: "\n\n"))
+        }
         .mixSheets()
         .overlay(alignment: .top) { ToastView() }
         .onGeometryChange(for: Bool.self) { geo in

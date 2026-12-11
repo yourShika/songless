@@ -1292,3 +1292,10 @@
 "A QR code from the hub or from a paired device fills in everything, without typing." = "Ein QR-Code vom Hub oder von einem gekoppelten Gerät füllt alles aus, ohne Tippen.";
 /* Library lists */
 "Loading the whole list…" = "Die ganze Liste wird geladen …";
+/* Damaged saved files (SafeJSONFile, AppModel.FileProblem) */
+"Couldn't Read Saved Data" = "Gespeicherte Daten nicht lesbar";
+"%@: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start." = "%@: Die Datei konnte nicht gelesen werden. Songless lässt sie unverändert und speichert bis zum nächsten Start nichts hinein.";
+"%@: some entries couldn't be read and were left out. The full file was kept as %@." = "%@: Einige Einträge konnten nicht gelesen werden und wurden ausgelassen. Die vollständige Datei wurde als %@ aufbewahrt.";
+"%@: the file was damaged. Songless kept it as %@ and went back to the last good copy." = "%@: Die Datei war beschädigt. Songless hat sie als %@ aufbewahrt und die letzte intakte Kopie verwendet.";
+"%@: the file was damaged. Songless kept it as %@ and started over." = "%@: Die Datei war beschädigt. Songless hat sie als %@ aufbewahrt und neu angefangen.";
+"%@: the file was missing. Songless went back to the last good copy." = "%@: Die Datei fehlte. Songless hat die letzte intakte Kopie verwendet.";

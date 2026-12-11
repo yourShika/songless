@@ -137,6 +137,7 @@ public sealed partial class ShellPage : Page
         if (services.Options.Link is { } link) HandleLink(link);
         InitUpdates();
         InitOfflineBar();
+        InitFileProblemBar();
     }
 
     /// <summary>Opens a screen by its command-line name (<c>--screen</c>): a tag, or <c>album:&lt;id&gt;</c>,
@@ -505,7 +506,8 @@ public sealed partial class ShellPage : Page
     }
 
     private void UpdateInfoBars() =>
-        InfoBars.Visibility = PageErrorBar.IsOpen || NoticeBar.IsOpen || UpdateBar.IsOpen || _offlineBar?.IsOpen == true ? Visibility.Visible : Visibility.Collapsed;
+        InfoBars.Visibility = PageErrorBar.IsOpen || NoticeBar.IsOpen || UpdateBar.IsOpen || _offlineBar?.IsOpen == true
+            || _fileProblemBar?.IsOpen == true ? Visibility.Visible : Visibility.Collapsed;
 
     // MARK: Playlists in the pane
 

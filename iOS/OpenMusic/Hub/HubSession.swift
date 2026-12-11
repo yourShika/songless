@@ -141,7 +141,10 @@ final class HubSession {
             return await self.run(incoming)
         }
         client.onRevoked = { [weak self] reason in self?.revoked(reason) }
-        let library = model.map { HubLibrarySync(model: $0, hubID: credentials.hubId) }
+        // A mixes.json that couldn't be opened at launch is left alone this run, and so is the hub's library.
+        let library: HubLibrarySync? = model.flatMap { model in
+            model.mixes.loadProblem?.savesBlocked == true ? nil : HubLibrarySync(model: model, hubID: credentials.hubId)
+        }
         self.library = library
         sharesLibrary = library?.isSharing ?? false
         client.onWelcome = { [weak self, weak client] _ in

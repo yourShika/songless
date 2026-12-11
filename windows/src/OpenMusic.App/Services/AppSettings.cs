@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using OpenMusic.Core.Support;
 
 namespace OpenMusic.App.Services;
 
@@ -107,7 +108,6 @@ public sealed partial class AppSettings
     }
 
     public const int MaxRecentSearches = 20;
-    private readonly string _path;
     private bool _savePending;
 
     public Data Values { get; }
@@ -123,10 +123,18 @@ public sealed partial class AppSettings
 
     public AppSettings(string path)
     {
-        _path = path;
+
         IsNew = !File.Exists(path) && !HasOtherData(Path.GetDirectoryName(path));
-        Values = Load(path);
+        // A damaged settings.json is set aside (settings.broken-<time>.json) and the last good version
+        // (settings.json.bak) read instead, else the defaults; it is never written over unseen (JsonFileStore).
+        _file = new JsonFileStore<Data>(path, bytes => JsonSerializer.Deserialize(bytes, AppSettingsJson.Default.Data) ?? new Data());
+        Values = _file.Load() ?? new Data();
     }
+
+    private readonly JsonFileStore<Data> _file;
+
+    /// <summary>What went wrong reading settings.json at launch, for a notice. Null when it read fine or there was none.</summary>
+    public JsonFileProblem? Problem => _file.Problem;
 
     private static bool HasOtherData(string? directory)
     {
@@ -139,19 +147,6 @@ public sealed partial class AppSettings
         {
             return true;
         }
-    }
-
-    private static Data Load(string path)
-    {
-        try
-        {
-            if (File.Exists(path)) return JsonSerializer.Deserialize(File.ReadAllText(path), AppSettingsJson.Default.Data) ?? new Data();
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
-        {
-            Log.Error($"settings: couldn't read, using defaults ({e.GetType().Name})");
-        }
-        return new Data();
     }
 
     /// <summary>Saves on the next idle turn, once per burst of changes.</summary>
@@ -168,10 +163,7 @@ public sealed partial class AppSettings
         _savePending = false;
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            var temp = _path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(Values, AppSettingsJson.Default.Data));
-            File.Move(temp, _path, overwrite: true);
+            _file.Save(JsonSerializer.SerializeToUtf8Bytes(Values, AppSettingsJson.Default.Data));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
