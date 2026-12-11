@@ -961,11 +961,12 @@ public sealed partial class ShellPage : Page
     }
 
     /// <summary>Esc has something to close: Now Playing, else the right pane.</summary>
-    public bool CanCloseTopmost => IsNowPlayingOpen || OpenPane is not null;
+    public bool CanCloseTopmost => IsFullscreenLyricsOpen || IsNowPlayingOpen || OpenPane is not null;
 
     public void CloseTopmost()
     {
-        if (IsNowPlayingOpen) ShowNowPlaying(false);
+        if (IsFullscreenLyricsOpen) ShowFullscreenLyrics(false);
+        else if (IsNowPlayingOpen) ShowNowPlaying(false);
         else if (OpenPane is not null) ShowPane(null);
     }
 

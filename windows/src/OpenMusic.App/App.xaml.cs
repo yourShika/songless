@@ -76,6 +76,7 @@ public partial class App : Application
             Pending.Clear();
         }
         foreach (var link in early) _window.Shell.HandleLink(link);
+        if (OpenMusic.Core.Support.JumpCommand.Find(Environment.GetCommandLineArgs()) is { } jump) _window.Shell.HandleJump(jump);
         if (options.IsSnapshot) await new Snapshotter(_window, options.SnapshotDirectory!).RunAsync();
 #if DEBUG
         if (options.SelfTestFile is { } file) _ = SelfTest.RunAsync(file);
@@ -87,6 +88,13 @@ public partial class App : Application
     public static void OnRedirected(AppActivationArguments activation)
     {
         Uri? link = null;
+        // A taskbar jump list entry (--jump next): handled by the running app, mostly without coming to the front.
+        if (activation.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs { Arguments: var jumpArgs }
+            && OpenMusic.Core.Support.JumpCommand.FindIn(jumpArgs) is { } jump)
+        {
+            _dispatcher?.TryEnqueue(() => MainWindow?.Shell.HandleJump(jump));
+            return;
+        }
         if (activation.Kind == ExtendedActivationKind.Protocol && activation.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protocol)
             link = protocol.Uri;
         else if (activation.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs launch)

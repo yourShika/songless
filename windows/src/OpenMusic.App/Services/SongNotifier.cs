@@ -1,0 +1,126 @@
+using OpenMusic.Core;
+using Microsoft.Windows.AppNotifications;
+using Microsoft.Windows.AppNotifications.Builder;
+
+namespace OpenMusic.App.Services;
+
+/// <summary>
+/// A Windows notification with the new song (cover, title, artist) when the song changes while Songless is minimized or
+/// in the tray (Settings › General › Song Notifications, on by default). Uses the Windows App SDK's AppNotification,
+/// registered the first time one is shown. Registering an unpackaged app writes its notification sender to the
+/// registry, so isolated, demo and snapshot runs never do it. If Windows refuses, notifications stay off for the run.
+/// </summary>
+internal sealed class SongNotifier
+{
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
+
+    private readonly PlayerController _player;
+    private readonly AppSettings _settings;
+    private readonly Func<bool> _inBackground;
+    private readonly bool _allowed;
+    private bool? _registered;
+    private string? _shownId;
+    private int _generation;
+
+    public SongNotifier(PlayerController player, AppSettings settings, Func<bool> inBackground, bool allowed)
+    {
+        _player = player;
+        _settings = settings;
+        _inBackground = inBackground;
+        _allowed = allowed;
+        player.AddChangeHandler(change =>
+        {
+            if (change is PlayerChange.Track or PlayerChange.State) Changed();
+        });
+    }
+
+    private void Changed()
+    {
+        if (_player.Current is not { } track || !_player.IsPlaying) return;
+        if (track.Id == _shownId) return;
+        _shownId = track.Id;
+        if (!_settings.Values.SongNotifications || !_inBackground()) return;
+        _ = ShowAsync(track, ++_generation);
+    }
+
+    private bool Register()
+    {
+        if (_registered is { } known) return known;
+        if (!_allowed)
+        {
+            Log.Info("notifications: not in an isolated or demo run");
+            return (_registered = false).Value;
+        }
+        try
+        {
+            if (!AppNotificationManager.IsSupported())
+            {
+                Log.Info("notifications: not supported on this PC");
+                return (_registered = false).Value;
+            }
+            var manager = AppNotificationManager.Default;
+            manager.NotificationInvoked += (_, _) => App.Services.Dispatcher.TryEnqueue(() => App.MainWindow?.BringToFront());
+            manager.Register();
+            _registered = true;
+            Log.Info("notifications: registered");
+        }
+        catch (Exception e)
+        {
+            Log.Error($"notifications: couldn't register ({e.GetType().Name}: {e.Message})");
+            _registered = false;
+        }
+        return _registered.Value;
+    }
+
+    private async Task ShowAsync(Track track, int generation)
+    {
+        if (!Register()) return;
+        var cover = await CoverFileAsync(track);
+        // Another song started while the cover loaded: this one is stale.
+        if (generation != _generation) return;
+        try
+        {
+            var builder = new AppNotificationBuilder()
+                .AddText(track.Title, new AppNotificationTextProperties().SetMaxLines(1))
+                .AddText(track.ArtistLine.Length > 0 ? track.ArtistLine : track.Provider.DisplayName())
+                .MuteAudio();
+            if (cover is not null) builder.SetAppLogoOverride(cover, AppNotificationImageCrop.Default);
+            if (track.Album?.Title is { Length: > 0 } album) builder.SetAttributionText(album);
+            var notification = builder.BuildNotification();
+            // One at a time: the next song replaces this one in Notification Center.
+            notification.Tag = "now-playing";
+            notification.Group = "songless";
+            notification.ExpiresOnReboot = true;
+            notification.Expiration = DateTimeOffset.Now.AddHours(1);
+            AppNotificationManager.Default.Show(notification);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"notifications: couldn't show ({e.GetType().Name}: {e.Message})");
+        }
+    }
+
+    /// <summary>The cover as a local file (notifications of unpackaged apps can't load web images), the newest 8 kept.</summary>
+    private static async Task<Uri?> CoverFileAsync(Track track)
+    {
+        if (track.Artwork?.Url(256) is not { } url) return null;
+        if (url.IsFile) return url;
+        try
+        {
+            var folder = Path.Combine(AppPaths.Root, "cache", "notifications");
+            Directory.CreateDirectory(folder);
+            var path = Path.Combine(folder, $"{OpenMusic.Core.Mock.SeededRandom.Fnv1a(url.AbsoluteUri):x16}.img");
+            if (!File.Exists(path))
+            {
+                var bytes = await Http.GetByteArrayAsync(url).ConfigureAwait(false);
+                await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(false);
+                foreach (var old in new DirectoryInfo(folder).GetFiles("*.img").OrderByDescending(f => f.LastWriteTimeUtc).Skip(8)) old.Delete();
+            }
+            return new Uri(path);
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or TaskCanceledException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+}

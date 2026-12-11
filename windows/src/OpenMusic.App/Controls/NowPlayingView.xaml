@@ -113,6 +113,13 @@
                 </StackPanel>
             </Border>
             <Button
+                x:Name="FullscreenButton"
+                Style="{StaticResource BarIconButtonStyle}"
+                Content="&#xE740;"
+                Foreground="{ThemeResource NowPlayingTextBrush}"
+                AutomationProperties.AutomationId="FullscreenLyricsButton"
+                Click="Fullscreen_Click" />
+            <Button
                 x:Name="CloseButton"
                 Style="{StaticResource BarIconButtonStyle}"
                 Content="&#xE70D;"

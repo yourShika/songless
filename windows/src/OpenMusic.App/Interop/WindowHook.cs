@@ -13,6 +13,9 @@ internal sealed class WindowHook
     public event Action? TaskbarButtonCreated;
     public event Action<int>? ThumbButtonClicked;
 
+    /// <summary>Any other message (the tray icon's callbacks, WM_HOTKEY): return true when it was handled.</summary>
+    public event Func<uint, IntPtr, IntPtr, bool>? Message;
+
     /// <summary>Allow the window to be sized past the screen (snapshots at 1440x900 on a smaller screen).</summary>
     public bool AllowOversize { get; set; }
 
@@ -28,6 +31,7 @@ internal sealed class WindowHook
 
     private IntPtr Proc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, UIntPtr id, UIntPtr refData)
     {
+        if (Message is { } message && message(msg, wParam, lParam)) return IntPtr.Zero;
         if (msg == _taskbarCreated)
         {
             TaskbarButtonCreated?.Invoke();

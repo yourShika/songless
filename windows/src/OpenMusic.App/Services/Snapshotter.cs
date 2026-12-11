@@ -18,6 +18,9 @@ public sealed class Snapshotter(MainWindow window, string directory)
 {
     private static readonly string[] Screens = ["home", "browse", "search", "library", "history", "mix", "album", "artist", "playlist", "songs", "lyrics", "queue", "nowplaying", "settings", "settings:crossfade", "settings:playback", "settings:backup", "settings:devices", "devices"];
 
+    /// <summary>The Windows shell's screens (win-n-shell): Settings › General, Downloads, full-screen lyrics.</summary>
+    private static readonly string[] ShellScreens = ["settings:general", "fullscreenlyrics"];
+
     public async Task RunAsync()
     {
         var written = 0;
@@ -34,7 +37,7 @@ public sealed class Snapshotter(MainWindow window, string directory)
             {
                 window.SetTheme(theme);
                 var name = theme == ElementTheme.Dark ? "dark" : "light";
-                foreach (var screen in Screens)
+                foreach (var screen in Screens.Concat(ShellScreens))
                 {
                     await Show(screen);
                     await Save(window.Shell, Path.Combine(directory, $"{name}-{screen.Replace(':', '-')}.png"), 1440, 900, theme);
@@ -68,8 +71,13 @@ public sealed class Snapshotter(MainWindow window, string directory)
         shell.ShowPane(null);
         shell.ShowNowPlaying(false);
         shell.ClearSearch();
+        shell.ShowFullscreenLyrics(false);
         switch (screen)
         {
+            case "fullscreenlyrics":
+                await shell.OpenScreenAsync("album");
+                shell.ShowFullscreenLyrics(true);
+                break;
             case "lyrics":
                 await shell.OpenScreenAsync("album");
                 shell.ShowPane(SidePaneTab.Lyrics);

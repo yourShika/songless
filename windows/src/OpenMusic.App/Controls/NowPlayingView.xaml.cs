@@ -42,9 +42,14 @@ public sealed partial class NowPlayingView : UserControl
         var close = Strings.T("Close Now Playing");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CloseButton, close);
         ToolTipService.SetToolTip(CloseButton, Shortcuts.Tip(close, "close"));
+        var fullscreen = Strings.T("Full-Screen Lyrics");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FullscreenButton, fullscreen);
+        ToolTipService.SetToolTip(FullscreenButton, Shortcuts.Tip(fullscreen, "fullscreenlyrics"));
         ToolTipService.SetToolTip(TitleLink, Strings.T("Go to Album"));
         ToolTipService.SetToolTip(ArtistLink, Strings.T("Go to Artist"));
     }
+
+    private void Fullscreen_Click(object sender, RoutedEventArgs e) => ShellPage.Current.ShowFullscreenLyrics(true);
 
     private void TitleLink_Click(object sender, RoutedEventArgs e)
     {
