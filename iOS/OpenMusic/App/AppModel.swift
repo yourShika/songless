@@ -540,6 +540,42 @@ final class AppModel {
         }
     }
 
+    /// Starts the loaded part of a Library list (Liked Songs, Songs) at once and appends each service's later pages as
+    /// they arrive, while it is still what plays. Its progress is its own (tokens and page counts here, not the page's
+    /// state), so it ends even when the page is gone: at the last page, a token handed out twice, or `maxPages`. A
+    /// service whose page fails is left there and the next one goes on. `pagesDone` is how many pages each service has
+    /// loaded already (1 when missing); `only` keeps to the one service the list shows.
+    func playLibrary(_ loaded: [Track], startAt index: Int = 0, kind: LibraryKind, context: PlaybackContext,
+                     continuations: [ProviderID: String], pagesDone: [ProviderID: Int], only: ProviderID?, maxPages: Int) async {
+        play(loaded, startAt: index, from: context)
+        let generation = playGeneration
+        var seen = Set(loaded.map(\.id))
+        let order = ProviderID.allCases.filter { id in continuations[id] != nil && (only == nil || only == id) }
+        for id in order {
+            guard let provider = provider(id) else { continue }
+            var token = continuations[id]
+            var pages = pagesDone[id] ?? 1
+            while let t = token, pages < maxPages {
+                let page: Page<MediaItem>
+                do {
+                    page = try await provider.library(kind, continuation: t)
+                } catch {
+                    if !(error is CancellationError) { diag("library", "\(kind) page of \(id.displayName) for the queue: \(error.localizedDescription)") }
+                    break
+                }
+                guard generation == playGeneration, player.currentIndex != nil else { return }
+                let fresh = page.items.compactMap { item -> Track? in
+                    guard case .track(let track) = item else { return nil }
+                    return seen.insert(track.id).inserted ? track : nil
+                }
+                if !fresh.isEmpty { player.addToQueue(fresh, from: context) }
+                // A token handed out twice ends this service's list.
+                token = page.continuation == t ? nil : page.continuation
+                pages += 1
+            }
+        }
+    }
+
     private func remainingPlaylistTracks(after loaded: [Track], continuation: String?, provider: any MusicProvider) async -> [Track] {
         var seen = Set(loaded.map(\.id))
         var out: [Track] = []
