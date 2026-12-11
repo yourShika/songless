@@ -104,6 +104,17 @@ public struct FlowPlan: Sendable, Equatable {
 
     public var length: TimeInterval { outEnd - outStart }
 
+    public init(style: TransitionStyle, outStart: TimeInterval, outEnd: TimeInterval, inStart: TimeInterval, rate: Double,
+                beat: TimeInterval, beats: Int) {
+        self.style = style
+        self.outStart = outStart
+        self.outEnd = outEnd
+        self.inStart = inStart
+        self.rate = rate
+        self.beat = beat
+        self.beats = beats
+    }
+
     /// Both songs' effects `t` seconds after `outStart` (in A's time).
     public func fx(at t: TimeInterval) -> (a: FlowFX, b: FlowFX) {
         var a = FlowFX(), b = FlowFX()
