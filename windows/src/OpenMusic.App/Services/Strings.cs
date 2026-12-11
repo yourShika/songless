@@ -94,4 +94,93 @@ public static class Strings
     }
 
     public static string Format(string key, string english, params object?[] args) => F(english, args);
+
+    /// <summary>
+    /// Translates the fixed English text a XAML file sets (Text, Content, headers, placeholders, tooltips, automation
+    /// names) by walking its elements, so the XAML can keep plain English. Call right after InitializeComponent, before
+    /// x:Bind fills in data (a song called "Home" must stay "Home"). Text without a translation stays as it is.
+    /// </summary>
+    public static void Localize(object? node)
+    {
+        if (Current == "en" || node is null) return;
+        if (node is Microsoft.UI.Xaml.DependencyObject d)
+        {
+            if (Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(d) is { Length: > 0 } name)
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(d, T(name));
+            if (Microsoft.UI.Xaml.Controls.ToolTipService.GetToolTip(d) is string tip)
+                Microsoft.UI.Xaml.Controls.ToolTipService.SetToolTip(d, T(tip));
+        }
+        switch (node)
+        {
+            case Microsoft.UI.Xaml.Controls.TextBlock text:
+                LocalizeInlines(text.Inlines);
+                break;
+            case Microsoft.UI.Xaml.Controls.TextBox box:
+                if (box.Header is string header) box.Header = T(header);
+                if (!string.IsNullOrEmpty(box.PlaceholderText)) box.PlaceholderText = T(box.PlaceholderText);
+                break;
+            case Microsoft.UI.Xaml.Controls.AutoSuggestBox suggest:
+                if (!string.IsNullOrEmpty(suggest.PlaceholderText)) suggest.PlaceholderText = T(suggest.PlaceholderText);
+                break;
+            case Microsoft.UI.Xaml.Controls.SelectorBar bar:
+                foreach (var item in bar.Items) item.Text = T(item.Text);
+                break;
+            case Microsoft.UI.Xaml.Controls.InfoBar info:
+                if (!string.IsNullOrEmpty(info.Title)) info.Title = T(info.Title);
+                if (!string.IsNullOrEmpty(info.Message)) info.Message = T(info.Message);
+                Localize(info.ActionButton);
+                Localize(info.Content);
+                break;
+            case Microsoft.UI.Xaml.Controls.NavigationView nav:
+                foreach (var item in nav.MenuItems) Localize(item);
+                foreach (var item in nav.FooterMenuItems) Localize(item);
+                Localize(nav.PaneHeader);
+                Localize(nav.PaneFooter);
+                Localize(nav.Content);
+                break;
+            case Microsoft.UI.Xaml.Controls.NavigationViewItem item:
+                if (item.Content is string label) item.Content = T(label);
+                foreach (var child in item.MenuItems) Localize(child);
+                break;
+            case Microsoft.UI.Xaml.Controls.NavigationViewItemHeader itemHeader:
+                if (itemHeader.Content is string label2) itemHeader.Content = T(label2);
+                break;
+            case Microsoft.UI.Xaml.Controls.ToggleSwitch toggle:
+                if (toggle.Header is string toggleHeader) toggle.Header = T(toggleHeader);
+                break;
+            case Microsoft.UI.Xaml.Controls.ContentControl content:
+                if (content.Content is string value) content.Content = T(value);
+                else Localize(content.Content);
+                if (content is Microsoft.UI.Xaml.Controls.Button { Flyout: Microsoft.UI.Xaml.Controls.Flyout flyout }) Localize(flyout.Content);
+                break;
+            case Microsoft.UI.Xaml.Controls.UserControl user:
+                Localize(user.Content);
+                break;
+            case Microsoft.UI.Xaml.Controls.Panel panel:
+                foreach (var child in panel.Children) Localize(child);
+                break;
+            case Microsoft.UI.Xaml.Controls.Border border:
+                Localize(border.Child);
+                break;
+            case Microsoft.UI.Xaml.Controls.Viewbox viewbox:
+                Localize(viewbox.Child);
+                break;
+            case Microsoft.UI.Xaml.Controls.ListViewBase list:
+                Localize(list.Header);
+                Localize(list.Footer);
+                break;
+            case Microsoft.UI.Xaml.Controls.ItemsControl items:
+                foreach (var item in items.Items) Localize(item);
+                break;
+        }
+    }
+
+    private static void LocalizeInlines(Microsoft.UI.Xaml.Documents.InlineCollection inlines)
+    {
+        foreach (var inline in inlines)
+        {
+            if (inline is Microsoft.UI.Xaml.Documents.Run run) run.Text = T(run.Text);
+            else if (inline is Microsoft.UI.Xaml.Documents.Span span) LocalizeInlines(span.Inlines);
+        }
+    }
 }
