@@ -1132,3 +1132,7 @@
 "Until Tomorrow" = "Do jutra";
 "Until I Turn It Off" = "Dopóki jej nie wyłączę";
 "While it's on, songs you play don't go to History, Stats or your Discord status." = "Gdy jest włączona, odtwarzane utwory nie trafiają do historii, statystyk ani statusu Discord.";
+
+/* Downloads */
+"Keep Downloaded" = "Pobieraj nowe utwory automatycznie";
+"Stop Keeping Downloaded" = "Nie pobieraj już nowych utworów";

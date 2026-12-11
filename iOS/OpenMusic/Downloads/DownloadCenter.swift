@@ -31,6 +31,8 @@ final class DownloadCenter {
         var canvas: @MainActor (Track) async -> URL?
         /// Every liked song of every signed-in service.
         var likedSongs: @MainActor () async -> [Track]
+        /// Every song of a kept album or playlist, freshly loaded (Keep Downloaded).
+        var keptTracks: @MainActor (KeptCollection) async -> [Track]?
         var report: @MainActor (String) -> Void
     }
 
@@ -70,6 +72,47 @@ final class DownloadCenter {
         didSet {
             UserDefaults.standard.set(downloadLiked, forKey: "downloads.liked")
             if downloadLiked { syncLiked() }
+        }
+    }
+
+    /// Albums, playlists and Songless playlists whose new songs download by themselves (Keep Downloaded).
+    private(set) var kept: [KeptCollection] = KeptCollection.load()
+    @ObservationIgnored private var keptSync: Task<Void, Never>?
+    @ObservationIgnored private var keptSyncedAt: Date?
+
+    func isKept(_ collection: KeptCollection) -> Bool { kept.contains { $0.id == collection.id } }
+
+    /// Keep Downloaded on: downloads what's missing now and whatever is added later.
+    func keep(_ collection: KeptCollection, tracks: [Track]) {
+        if !isKept(collection) { kept.append(collection) }
+        KeptCollection.save(kept)
+        download(tracks.filter(\.isPlayable))
+    }
+
+    /// Keep Downloaded off: new songs aren't fetched any more; what is saved stays.
+    func stopKeeping(_ collection: KeptCollection) {
+        kept.removeAll { $0.id == collection.id }
+        KeptCollection.save(kept)
+    }
+
+    /// Loads every kept collection again and queues its new songs. `force`: also within ten minutes of the last time.
+    func syncKept(force: Bool = false) {
+        guard restored, let hooks, !kept.isEmpty, isOnline else { return }
+        if !force, let last = keptSyncedAt, Date().timeIntervalSince(last) < 600 { return }
+        keptSyncedAt = Date()
+        keptSync?.cancel()
+        let collections = kept
+        keptSync = Task { [weak self] in
+            for collection in collections {
+                guard !Task.isCancelled, let tracks = await hooks.keptTracks(collection) else { continue }
+                guard let self, self.isKept(collection) else { continue }
+                let missing = tracks.filter { $0.isPlayable && !self.isDownloaded($0) && self.phase($0) == nil }
+                if !missing.isEmpty {
+                    diag("downloads", "kept \(collection.id): \(missing.count) new songs")
+                    // Like Download Liked Songs: automatic, so on cellular it waits for Wi-Fi.
+                    self.download(missing, liked: true)
+                }
+            }
         }
     }
 
@@ -130,6 +173,7 @@ final class DownloadCenter {
         restored = true
         pump()
         syncLiked()
+        syncKept(force: true)
     }
 
     // MARK: Questions
@@ -491,9 +535,11 @@ final class DownloadCenter {
         if online != isOnline || expensive != isExpensive {
             diag("downloads", "network: \(online ? (expensive ? "cellular" : "wi-fi") : "offline")")
         }
+        let cameOnline = online && !isOnline
         isOnline = online
         isExpensive = expensive
         pump()
+        if cameOnline { syncKept() }
     }
 
     // MARK: Helpers
@@ -707,5 +753,27 @@ struct DownloadFailureMemory {
 
     private func save() {
         if let data = try? JSONEncoder().encode(entries) { UserDefaults.standard.set(data, forKey: Self.key) }
+    }
+}
+
+/// An album, playlist or Songless playlist kept on this iPhone: songs added to it later download too.
+nonisolated struct KeptCollection: Codable, Hashable, Sendable {
+    var item: MediaItem?
+    var mix: UUID?
+
+    var id: String { mix.map { "mix:\($0.uuidString)" } ?? item?.id ?? "" }
+
+    static func item(_ item: MediaItem) -> KeptCollection { KeptCollection(item: item, mix: nil) }
+    static func mix(_ id: UUID) -> KeptCollection { KeptCollection(item: nil, mix: id) }
+
+    private static let key = "downloads.kept"
+
+    static func load() -> [KeptCollection] {
+        guard let data = UserDefaults.standard.data(forKey: key) else { return [] }
+        return (try? JSONDecoder().decode([KeptCollection].self, from: data)) ?? []
+    }
+
+    static func save(_ kept: [KeptCollection]) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(kept), forKey: key)
     }
 }

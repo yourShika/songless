@@ -131,6 +131,12 @@ struct MixMenu: View {
                                               symbol: "arrow.down.circle"))
                 }
             }
+            let kept = KeptCollection.mix(mix.id)
+            if model.downloads.isKept(kept) {
+                Button("Stop Keeping Downloaded", systemImage: "arrow.down.circle.dotted") { model.downloads.stopKeeping(kept) }
+            } else {
+                Button("Keep Downloaded", systemImage: "arrow.down.circle.dotted") { model.downloads.keep(kept, tracks: mix.tracks) }
+            }
         }
         // Songless's own playlists have no page on the web: they share as a list of their songs with links.
         if !mix.tracks.isEmpty {

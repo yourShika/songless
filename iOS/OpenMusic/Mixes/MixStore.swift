@@ -51,6 +51,8 @@ final class MixStore {
     @ObservationIgnored private(set) var removed: [UUID: Date] = [:]
     /// After every change made here (the hub sends it on).
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
+    /// After every change, also ones from the hub (Keep Downloaded fetches new songs).
+    @ObservationIgnored var onSaved: (@MainActor () -> Void)?
     private static let removedKey = "mixes.removed"
 
     static var defaultURL: URL {
@@ -220,6 +222,7 @@ final class MixStore {
 
     private func save(notify: Bool = true) {
         if notify { onChange?() }
+        onSaved?()
         guard let url else { return }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
