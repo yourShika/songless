@@ -49,6 +49,20 @@ internal static class SelfTestData
             case "recap-close":
                 shell.CloseRecap();
                 return true;
+            case "eq":
+            {
+                // win-eq: "eq on|off|<preset raw value>|band <0-9> <dB>", as Settings › Equalizer does it.
+                var eq = services.Settings.Values.Equalizer;
+                var w = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (w is ["on"] or ["off"]) eq.IsOn = w[0] == "on";
+                else if (w is ["band", var band, var db])
+                    eq.Set(int.Parse(band, System.Globalization.CultureInfo.InvariantCulture), double.Parse(db, System.Globalization.CultureInfo.InvariantCulture));
+                else if (w is [var raw] && OpenMusic.Core.EqualizerPresets.Parse(raw) is { } preset) eq.Apply(preset);
+                else return false;
+                services.Settings.Save();
+                Log.Info($"selftest: eq {(eq.IsOn ? "on" : "off")} {eq.Preset ?? "custom"} [{string.Join(" ", eq.Gains)}]");
+                return true;
+            }
             case "search-yours":
                 // "search-yours <query>": Search with the Your Music chip.
                 Pages.SearchPage.LastScope = "Yours";

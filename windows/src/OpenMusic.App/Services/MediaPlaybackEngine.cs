@@ -135,6 +135,9 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
             IsLoopingEnabled = false,
         };
         player.CommandManager.IsEnabled = false;
+        // Settings › Equalizer: attached for good (MediaPlayer binds effects when it opens a source); off, it passes the
+        // audio through untouched.
+        EqualizerHost.Attach(player);
         player.MediaEnded += (p, _) =>
         {
             var from = p.Source;
