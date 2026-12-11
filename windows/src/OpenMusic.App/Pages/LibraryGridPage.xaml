@@ -13,10 +13,11 @@
                 <controls:ArtworkView Width="{StaticResource CardArtworkSize}" Height="{StaticResource CardArtworkSize}" Source="{x:Bind Artwork}" Pixels="200"
                                       CornerRadius="{x:Bind controls:ShelfView.CardCorner(IsArtist)}" />
                 <TextBlock Text="{x:Bind Title}" Style="{StaticResource CardTwoLineTitleTextStyle}" ToolTipService.ToolTip="{x:Bind Title}" Margin="0,8,0,0" HorizontalAlignment="{x:Bind controls:ShelfView.CardAlignment(IsArtist)}" />
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="{x:Bind controls:ShelfView.CardAlignment(IsArtist)}">
-                    <ContentPresenter Content="{x:Bind controls:TrackList.ServiceMark(ShownService)}" VerticalAlignment="Center" />
-                    <TextBlock Text="{x:Bind Subtitle}" Style="{StaticResource CardSubtitleTextStyle}" />
-                </StackPanel>
+                <Grid HorizontalAlignment="{x:Bind controls:ShelfView.CardAlignment(IsArtist)}">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <ContentPresenter Content="{x:Bind controls:TrackList.ServiceMarks(Marks)}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{x:Bind Subtitle}" Style="{StaticResource CardSubtitleTextStyle}" />
+                </Grid>
             </StackPanel>
         </DataTemplate>
     </Page.Resources>

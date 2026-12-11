@@ -71,10 +71,11 @@
                             <TextBlock Text="E" AutomationProperties.AccessibilityView="Raw" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
                         </Border>
                     </Grid>
-                    <StackPanel Orientation="Horizontal">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <ContentPresenter Content="{x:Bind controls:TrackList.ServiceMark(Service)}" VerticalAlignment="Center" />
-                        <TextBlock Text="{x:Bind Artist}" Style="{StaticResource CardSubtitleTextStyle}" />
-                    </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{x:Bind Artist}" Style="{StaticResource CardSubtitleTextStyle}" />
+                    </Grid>
                 </StackPanel>
                 <TextBlock Grid.Column="2" Text="{x:Bind Album}" Style="{StaticResource CardSubtitleTextStyle}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="3" Text="{x:Bind DurationText, Mode=OneWay}" Style="{StaticResource TimeTextStyle}" HorizontalAlignment="Right" />

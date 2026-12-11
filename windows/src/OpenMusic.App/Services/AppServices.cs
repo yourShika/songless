@@ -149,6 +149,12 @@ public sealed class AppServices
             }
             else _providers.Add(new MockProvider(ProviderId.Spotify, dataset: options.Dataset, engine: Engine));
             if (options.NoSpotifyConnect) Streams.With(ProviderId.Spotify, new UnplayableResolver("No active Spotify device. Open Spotify on this PC."));
+            // win-parity-browse: a few artists on both services, so the artist and album pages have services to merge.
+            if (_providers.OfType<MockProvider>().FirstOrDefault(p => p.Id == ProviderId.Spotify) is { } spotifyMock)
+            {
+                spotifyMock.MirrorArtists(Mock, "Olivia Rodrigo", "Taylor Swift");
+                Mock.MirrorArtists(spotifyMock, "Kendrick Lamar");
+            }
         }
         else
         {

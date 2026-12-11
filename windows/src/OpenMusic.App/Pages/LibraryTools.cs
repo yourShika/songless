@@ -17,7 +17,7 @@ internal sealed class LibraryTools : Grid
     private readonly StackPanel _marks = new() { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBox _find = new() { Width = 240 };
     private readonly DropDownButton _menuButton = new();
-    private readonly FontIcon _menuIcon = new() { Glyph = "", FontSize = 14 };
+    private readonly FontIcon _menuIcon = new() { Glyph = "\uE71C", FontSize = 14 };
 
     public LibraryTools(LibraryViewModel vm)
     {
@@ -69,8 +69,9 @@ internal sealed class LibraryTools : Grid
             AutomationProperties.SetName(mark, service.DisplayName());
             _marks.Children.Add(mark);
         }
-        // Filled while something other than the default is chosen, as the iPhone's button.
-        _menuIcon.Glyph = _vm.IsNarrowed ? "" : "";
+        // In the accent color while something other than the default is chosen (the iPhone fills its button).
+        if (_vm.IsNarrowed) _menuIcon.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AccentTextFillColorPrimaryBrush"];
+        else _menuIcon.ClearValue(IconElement.ForegroundProperty);
     }
 
     private void Fill(MenuFlyout menu)

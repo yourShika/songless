@@ -52,11 +52,13 @@ public static partial class MediaMenus
         var artist = item is MediaItem.ArtistItem;
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(saved
-            ? Item(artist ? T("Unfollow") : T("Remove from Library"), artist ? UnfollowGlyph : RemoveGlyph, artist ? "MenuUnfollow" : "MenuRemoveFromLibrary", () => _ = SetSavedAsync(item, false))
-            : Item(artist ? T("Follow") : T("Add to Library"), artist ? FollowGlyph : NewPlaylistGlyph, artist ? "MenuFollow" : "MenuAddToLibrary", () => _ = SetSavedAsync(item, true)));
+            ? Item(artist ? T("Unfollow") : T("Remove from Library"), artist ? UnfollowGlyph : RemoveFromLibraryGlyph, artist ? "MenuUnfollow" : "MenuRemoveFromLibrary", () => _ = SetSavedAsync(item, false))
+            : Item(artist ? T("Follow") : T("Add to Library"), artist ? FollowGlyph : AddToLibraryGlyph, artist ? "MenuFollow" : "MenuAddToLibrary", () => _ = SetSavedAsync(item, true)));
     }
 
-    public const string FollowGlyph = "", UnfollowGlyph = "";
+    // Their own glyphs (none shared with another action): a person with a plus, a person blocked, the library, a minus.
+    public const string FollowGlyph = "\uE8FA", UnfollowGlyph = "\uE8F8", AddToLibraryGlyph = "\uE8F1", RemoveFromLibraryGlyph = "\uE738",
+        FollowingGlyph = "\uE8FB";
 
     /// <summary>Adds the item to its service's library or takes it out, and says so. Returns whether it worked.</summary>
     public static async Task<bool> SetSavedAsync(MediaItem item, bool saved)

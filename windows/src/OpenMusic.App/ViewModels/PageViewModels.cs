@@ -222,53 +222,6 @@ public sealed partial class AlbumViewModel : PageViewModel
     }
 }
 
-public sealed partial class ArtistViewModel : PageViewModel
-{
-    [ObservableProperty] public partial Artist? Artist { get; set; }
-    [ObservableProperty] public partial string Name { get; set; } = "";
-    [ObservableProperty] public partial string Subtitle { get; set; } = "";
-    [ObservableProperty] public partial Uri? Artwork { get; set; }
-    [ObservableProperty] public partial string Bio { get; set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<TrackRow> TopTracks { get; set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<ShelfModel> Shelves { get; set; } = [];
-    [ObservableProperty] public partial bool HasRadio { get; set; }
-    private string? _radioSeed;
-
-    public PlaybackContext? Context => Artist is { } a ? PlaybackContext.ForArtist(a) : null;
-
-    public Task LoadAsync(string id) => Run(async () =>
-    {
-        var (service, raw) = Services.Resolve(id);
-        var detail = await Services.Cache.GetAsync($"artist:{id}", () => service.ArtistAsync(raw));
-        Artist = detail.Artist;
-        Name = detail.Artist.Name;
-        // The header already says "Artist" above the name: the line under it is for real details only.
-        Subtitle = detail.Artist.Subtitle is { } sub && !sub.Equals("Artist", StringComparison.OrdinalIgnoreCase) ? sub : "";
-        Artwork = detail.Artist.Artwork?.Url(900);
-        Bio = detail.Bio ?? "";
-        _radioSeed = detail.RadioSeed;
-        HasRadio = _radioSeed is not null;
-        TopTracks = detail.TopTracks.Take(10).Select((t, i) => new TrackRow(t, i)).ToList();
-        var shelves = new List<ShelfModel>();
-        if (detail.Albums.Count > 0) shelves.Add(ShelfModel.Of("albums", "Albums", ShelfStyle.Carousel, detail.Albums.Select(MediaItem.Of)));
-        if (detail.Singles.Count > 0) shelves.Add(ShelfModel.Of("singles", "Singles & EPs", ShelfStyle.Carousel, detail.Singles.Select(MediaItem.Of)));
-        if (detail.AppearsOn.Count > 0) shelves.Add(ShelfModel.Of("appears", "Appears On", ShelfStyle.Carousel, detail.AppearsOn.Select(MediaItem.Of)));
-        if (detail.Playlists.Count > 0) shelves.Add(ShelfModel.Of("playlists", "Featured On", ShelfStyle.Carousel, detail.Playlists.Select(MediaItem.Of)));
-        if (detail.Related.Count > 0) shelves.Add(ShelfModel.Of("related", "Similar Artists", ShelfStyle.Artists, detail.Related.Select(MediaItem.Of)));
-        Shelves = shelves;
-        OnPropertyChanged(nameof(Context));
-    }, Strings.T("this artist"));
-
-    [RelayCommand]
-    public void Play() => Services.Player.Play(TopTracks.Select(t => t.Track).ToList(), shuffled: false, context: Context);
-
-    [RelayCommand]
-    public async Task Radio()
-    {
-        if (_radioSeed is { } seed && Artist is { } a) await MediaMenus.StartSeedRadioAsync(seed, a.Name, a.Artwork?.Url(300), "artist", a.Provider);
-    }
-}
-
 /// <summary>A playlist: the first page at once, the rest through <see cref="PlaylistPager"/> (each song once).</summary>
 public sealed partial class PlaylistViewModel : PageViewModel
 {
@@ -564,7 +517,7 @@ public sealed partial class LibraryViewModel : PageViewModel
         ShownServices = services;
         if (_cards)
         {
-            Cards = list.Select(i => new CardItem(i) { ShowsService = tags }).ToList();
+            Cards = list.Select(i => new CardItem(i) { Marks = tags ? [i.Provider] : [] }).ToList();
             Summary = _kind == LibraryKind.Artists ? Strings.F("{0} artists", Cards.Count) : Strings.F("{0} albums", Cards.Count);
         }
         else

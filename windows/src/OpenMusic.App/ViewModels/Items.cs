@@ -77,10 +77,9 @@ public sealed class CardItem
     public override string ToString() => Subtitle.Length > 0 ? $"{Title}, {Subtitle}" : Title;
     public Uri? Artwork { get; }
     public bool IsArtist { get; }
-    /// <summary>A list mixing services: the card names its service (a small mark).</summary>
-    public bool ShowsService { get; init; }
-    /// <summary>The service the card's mark names (null: none).</summary>
-    public ProviderId? ShownService => ShowsService ? Item.Provider : null;
+    /// <summary>A list mixing services: the services the card names with small marks (its own, and the others that
+    /// have the same release); empty: none.</summary>
+    public IReadOnlyList<ProviderId> Marks { get; init; } = [];
     public bool IsCategory { get; }
     public string CategoryColor { get; } = "#808080";
 }
@@ -151,13 +150,14 @@ public sealed partial class TrackRow : ObservableObject
 /// <summary>One shelf on Home, New, an artist page or search results.</summary>
 public sealed class ShelfModel
 {
-    public ShelfModel(Shelf shelf)
+    /// <param name="card">Makes each card (a release with its services' marks); a plain card by default.</param>
+    public ShelfModel(Shelf shelf, Func<MediaItem, CardItem>? card = null)
     {
         Shelf = shelf;
         Title = shelf.Title;
         Subtitle = shelf.Subtitle;
         Style = shelf.Style;
-        Cards = shelf.Style == ShelfStyle.TrackList ? [] : shelf.Items.Select(i => new CardItem(i)).ToList();
+        Cards = shelf.Style == ShelfStyle.TrackList ? [] : shelf.Items.Select(card ?? (i => new CardItem(i))).ToList();
         Tracks = shelf.Style == ShelfStyle.TrackList
             ? shelf.Items.OfType<MediaItem.TrackItem>().Select((t, i) => new TrackRow(t.Track, i)).ToList()
             : [];

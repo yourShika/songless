@@ -28,8 +28,11 @@
                 </Grid>
                 <TextBlock Text="{x:Bind Title}" Style="{StaticResource CardTwoLineTitleTextStyle}" ToolTipService.ToolTip="{x:Bind Title}" Margin="0,8,0,0"
                            Visibility="{x:Bind controls:ShelfView.Not(IsCategory)}" />
-                <TextBlock Text="{x:Bind Subtitle}" Style="{StaticResource CardSubtitleTextStyle}"
-                           Visibility="{x:Bind controls:ShelfView.Not(IsCategory)}" />
+                <Grid Visibility="{x:Bind controls:ShelfView.Not(IsCategory)}">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <ContentPresenter Content="{x:Bind controls:TrackList.ServiceMarks(Marks)}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{x:Bind Subtitle}" Style="{StaticResource CardSubtitleTextStyle}" />
+                </Grid>
             </StackPanel>
         </DataTemplate>
 
