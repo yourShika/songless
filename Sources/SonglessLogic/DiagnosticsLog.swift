@@ -17,8 +17,10 @@ public final class DiagnosticsLog: @unchecked Sendable {
     private var lines: [Line] = []
     private var nextID = 0
     private let limit = 600
-    private let file: URL? = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-        .appendingPathComponent("OpenMusic-diagnostics.log")
+    /// Nil in a test run: the file is the app's own (on a Mac `~/Library/Caches`, shared with the unsandboxed app's
+    /// Settings › Diagnostics), so tests keep their lines in memory only.
+    private let file: URL? = DiagnosticsLog.isTestRun ? nil
+        : FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("OpenMusic-diagnostics.log")
     private let formatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "HH:mm:ss.SSS"
@@ -35,6 +37,14 @@ public final class DiagnosticsLog: @unchecked Sendable {
             }
         }
     }
+
+    /// `swift test` (XCTest or Swift Testing, macOS or Linux) runs a `….xctest` bundle or executable; Xcode sets
+    /// `XCTestConfigurationFilePath` in the process it tests.
+    static let isTestRun: Bool = {
+        let process = ProcessInfo.processInfo
+        if process.environment["XCTestConfigurationFilePath"] != nil || process.environment["XCTestBundlePath"] != nil { return true }
+        return process.arguments.contains { $0.hasSuffix(".xctest") || $0.contains(".xctest/") }
+    }()
 
     public func add(_ area: String, _ text: String) {
         let line: Line
