@@ -77,5 +77,8 @@ let package = Package(
         .testTarget(name: "YouTubeMusicKitTests", dependencies: ["YouTubeMusicKit"], resources: [.copy("Fixtures")]),
         .testTarget(name: "OpenMusicSyncTests", dependencies: ["OpenMusicSync", "OpenMusicCore"]),
         .testTarget(name: "SpotifyKitTests", dependencies: ["SpotifyKit"], resources: [.copy("Fixtures")]),
+        // api-v2 parsing and the client_id handling, through a stub URLProtocol. Its Fixtures are also the Windows
+        // SoundCloud tests' (windows/tests/OpenMusic.Core.Tests links them as Fixtures/soundcloud).
+        .testTarget(name: "SoundCloudKitTests", dependencies: ["SoundCloudKit"], resources: [.copy("Fixtures")]),
     ]
 )

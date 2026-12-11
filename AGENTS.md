@@ -30,7 +30,7 @@ The code uses the OpenMusic names: Swift modules (`OpenMusicCore`, `OpenMusicSyn
 | `iOS/` | The iOS app: XcodeGen `project.yml` plus app sources, linking the package libraries. |
 | `windows/` | The Windows app (WinUI 3, .NET 10) and the C# port of the shared logic. |
 | `Sources/OpenMusicProbe/` | `openmusic-probe` CLI to exercise providers and sync from a terminal. One file per provider. |
-| `Tests/*` | Swift Testing. Provider tests run against saved JSON fixtures. |
+| `Tests/*` | Swift Testing. Provider tests run against saved JSON fixtures (`SoundCloudKitTests` serves them through a stub `URLProtocol`; its fixtures are also the Windows SoundCloud tests'). In a test run `DiagnosticsLog` keeps its lines in memory and never writes the app's `OpenMusic-diagnostics.log`. |
 
 ## Building and checking
 

@@ -28,7 +28,7 @@ Goals, in order: feels native (a first-party Windows 11 app, not a Mac port), fa
 | `src/OpenMusic.App/Interop/` | Win32: taskbar thumbnail buttons, window subclass. |
 | `src/OpenMusic.App/ShellPage.xaml`, `MainWindow.cs`, `MiniPlayerWindow.cs`, `YouTubeSignInWindow.cs`, `Program.cs` | The shell, its InfoBars and account menu; the windows; the WebView2 sign-in; the single-instance entry point. |
 | `tests/OpenMusic.Providers.YouTube.Tests/` | xunit on Swift-recorded and live fixtures. |
-| `tests/OpenMusic.Core.Tests/` | xunit; `Fixtures/` are written by `scripts/windows-fixtures/generate.sh`, except `Fixtures/spotify` and `Fixtures/soundcloud` (saved API answers the provider tests serve through `FakeHttp`, a fake `HttpMessageHandler`; nothing goes on the network). The Swift tests' fixtures (`Tests/SonglessLogicTests/Fixtures`) are linked in as `Fixtures/swift`, so both platforms read the same play log, playlists and downloads index. |
+| `tests/OpenMusic.Core.Tests/` | xunit; `Fixtures/` are written by `scripts/windows-fixtures/generate.sh`, except `Fixtures/spotify` and `Fixtures/soundcloud` (saved API answers the provider tests serve through `FakeHttp`, a fake `HttpMessageHandler`; nothing goes on the network). The Swift tests' fixtures are linked in: `Tests/SonglessLogicTests/Fixtures` as `Fixtures/swift` (the same play log, playlists and downloads index on both platforms) and `Tests/SoundCloudKitTests/Fixtures` as `Fixtures/soundcloud` (the same api-v2 answers; change them there). |
 | `../scripts/windows-*.{sh,py}` | VM helper, fixture generator, icon generator. |
 
 ## What each part builds against
