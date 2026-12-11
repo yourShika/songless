@@ -66,6 +66,11 @@ public final class PlaybackSettings {
         didSet { defaults.set(flow, forKey: Key.flow); changed() }
     }
 
+    /// Marks on the progress bar where Flow's transition into the next song starts and ends.
+    public var flowMarker: Bool {
+        didSet { defaults.set(flowMarker, forKey: Key.flowMarker); changed() }
+    }
+
     /// The transition Flow uses unless a song has its own.
     public var flowDefault: TransitionChoice {
         didSet { defaults.set(try? JSONEncoder().encode(flowDefault), forKey: Key.flowDefault); changed() }
@@ -161,6 +166,7 @@ public final class PlaybackSettings {
         static let gaplessAlbums = "playback.gaplessAlbums"
         static let fadeOnPause = "playback.fadeOnPause"
         static let skipSilence = "playback.skipSilence"
+        static let flowMarker = "playback.flowMarker"
         static let flow = "playback.flow"
         static let flowDefault = "playback.flowDefault"
         static let transitions = "playback.transitions"
@@ -180,6 +186,7 @@ public final class PlaybackSettings {
         gaplessAlbums = defaults.object(forKey: Key.gaplessAlbums) as? Bool ?? true
         fadeOnPause = defaults.object(forKey: Key.fadeOnPause) as? Bool ?? false
         skipSilence = defaults.object(forKey: Key.skipSilence) as? Bool ?? false
+        flowMarker = defaults.object(forKey: Key.flowMarker) as? Bool ?? true
         flow = defaults.object(forKey: Key.flow) as? Bool ?? false
         flowDefault = defaults.data(forKey: Key.flowDefault).flatMap { try? JSONDecoder().decode(TransitionChoice.self, from: $0) } ?? TransitionChoice()
         transitions = defaults.data(forKey: Key.transitions).flatMap { try? JSONDecoder().decode([String: TransitionChoice].self, from: $0) } ?? [:]

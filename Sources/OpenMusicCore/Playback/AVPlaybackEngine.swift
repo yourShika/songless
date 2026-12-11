@@ -910,6 +910,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     /// Plans the transition into the next song once both are measured, and starts it on time: the next song is set
     /// to begin at an exact moment of the device clock, the one at which this song reaches the planned beat.
     private func maybeStartFlow() {
+        if !Self.flowWanted { FlowMarker.shared.clear() }
         guard Self.flowWanted, fading == nil, flowStarting == nil, flowRunning == nil, wantsToPlay, !isLoading, !isRecovering,
               let a = active.track, let standby, let next = nextTrack, let choice = Self.transition(Self.flowID(a), Self.flowID(next)), standby.track?.id == next.id, standby.item?.status == .readyToPlay,
               let aEnd = effectiveEnd(of: active) else { return }
@@ -943,6 +944,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
             }
         }
         guard let plan = flowPlan else { return }
+        FlowMarker.shared.set(trackID: a.id, start: plan.outStart, end: plan.outEnd)
         let lead = plan.outStart - now
         guard lead <= 3, lead > -0.25 else { return }
         startFlow(plan, from: active, into: standby, next: next)
@@ -1020,6 +1022,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         flowRunning = nil
         flowPlan = nil
         flowPlanFor = nil
+        FlowMarker.shared.clear()
         if let old = fading {
             fading = nil
             old.clear()

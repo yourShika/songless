@@ -880,6 +880,19 @@ struct Scrubber: View {
                     Capsule().fill(.white.opacity(0.25))
                     Capsule().fill(accent)
                         .frame(width: max(0, geo.size.width * fraction))
+                    // Where Flow blends into the next song: a band over the overlap, a tick where it starts.
+                    if model.playback.settings.flowMarker, duration > 0,
+                       let overlap = FlowMarker.shared.range(for: player.current?.id) {
+                        let x0 = geo.size.width * min(1, max(0, overlap.lowerBound / duration))
+                        let x1 = geo.size.width * min(1, max(0, overlap.upperBound / duration))
+                        Capsule().fill(Color.white.opacity(0.45))
+                            .frame(width: max(3, x1 - x0))
+                            .offset(x: x0)
+                        Capsule().fill(Color.white)
+                            .frame(width: 2.5, height: 12)
+                            .offset(x: x0 - 1.25)
+                            .accessibilityHidden(true)
+                    }
                     // The knob, a little larger while dragging.
                     Circle().fill(accent)
                         .frame(width: dragging ? 16 : 12, height: dragging ? 16 : 12)

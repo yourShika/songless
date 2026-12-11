@@ -119,11 +119,13 @@ struct FlowSettingsSection: View {
                         ForEach(TransitionChoice.beatOptions, id: \.self) { Text("\($0) beats").tag($0) }
                     }
                 }
+                Toggle("Show Transitions on the Progress Bar", isOn: $settings.flowMarker)
             }
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next.")
                 if settings.flow { Text(settings.flowDefault.style.detail) }
+                if settings.flow, settings.flowMarker { Text("The progress bar marks where the next song comes in and how long both play together.") }
             }
         }
     }
