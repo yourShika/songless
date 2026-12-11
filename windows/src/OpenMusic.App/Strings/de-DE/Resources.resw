@@ -3744,6 +3744,10 @@
     <value>Spotify ist auf diesem iPhone nicht angemeldet.</value>
     <comment>Spotify isn't signed in on this iPhone.</comment>
   </data>
+  <data name="T_88897465" xml:space="preserve">
+    <value>Songs beginnen dort, wo ihr Ton beginnt, und der nächste Song (oder die Überblendung) startet dort, wo ein langes leises Ende beginnt.</value>
+    <comment>Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts.</comment>
+  </data>
   <data name="T_88D39BEE" xml:space="preserve">
     <value>Unter dieser Adresse läuft nicht der Sync-Server von {0}.</value>
     <comment>That address doesn't run the {0} sync server.</comment>

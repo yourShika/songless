@@ -347,6 +347,8 @@ public sealed partial class SettingsPage : Page
             Toggle(values.GaplessAlbums, on => { values.GaplessAlbums = on; S.Settings.Save(); }, "GaplessSwitch")));
         Body.Children.Add(Card("", T("Fade on Play & Pause"), T("Play and pause fade in and out over a moment instead of cutting."),
             Toggle(values.FadeOnPause, on => { values.FadeOnPause = on; S.Settings.Save(); }, "FadeOnPauseSwitch")));
+        Body.Children.Add(Card("\uE74F", T("Skip Silence"), T("Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts."),
+            Toggle(values.SkipSilence, on => { values.SkipSilence = on; S.Settings.Save(); }, "SkipSilenceSwitch")));
     }
 
     /// <summary>The curve as two lines over the overlap: the next song rising (accent) and this one falling.</summary>
@@ -483,6 +485,7 @@ public sealed partial class SettingsPage : Page
             ["playback.crossfadeCurve"] = v.CrossfadeCurve,
             ["playback.gaplessAlbums"] = v.GaplessAlbums,
             ["playback.fadeOnPause"] = v.FadeOnPause,
+            ["playback.skipSilence"] = v.SkipSilence,
             ["playback.sleepTimerMinutes"] = (double)v.SleepTimerMinutes,
             ["playback.volume"] = (double)S.Player.Volume,
             ["playback.youtubeStandIn"] = v.SpotifyFallback,
@@ -503,6 +506,7 @@ public sealed partial class SettingsPage : Page
                 case ("playback.crossfadeCurve", string s): v.CrossfadeCurve = CrossfadeCurves.Parse(s).RawValue(); break;
                 case ("playback.gaplessAlbums", bool b): v.GaplessAlbums = b; break;
                 case ("playback.fadeOnPause", bool b): v.FadeOnPause = b; break;
+                case ("playback.skipSilence", bool b): v.SkipSilence = b; break;
                 case ("playback.sleepTimerMinutes", double d): v.SleepTimerMinutes = (int)Math.Clamp(d, 1, 600); break;
                 case ("playback.volume", double d): S.Player.Volume = (float)Math.Clamp(d, 0, 1); break;
                 case ("playback.youtubeStandIn", bool b): v.SpotifyFallback = b; break;

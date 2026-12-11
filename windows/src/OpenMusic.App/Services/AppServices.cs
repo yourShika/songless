@@ -193,6 +193,7 @@ public sealed class AppServices
         Settings.Values.Flow.Changed = Settings.Save;
         FlowAnalyzer = new FlowAnalyzer(Path.Combine(DataDirectory, options.IsDemo ? "flow-beats-demo.json" : "flow-beats.json"), new FlowDecoder(Streams), Log.Info);
         Engine.FlowAnalyzer = FlowAnalyzer;
+        Engine.Silence = new SilenceAnalyzer(Path.Combine(DataDirectory, options.IsDemo ? "silence-demo.json" : "silence.json"), Streams);
         Engine.Transition = (a, b) => Flow.ResolvedTransition(a, b, Player.CurrentContext);
         Engine.FlowWanted = () => Flow.FlowWanted(Player.Current?.Id, Player.CurrentContext);
         Engine.HasOwnTransition = Flow.HasOwnTransition;
@@ -392,7 +393,7 @@ public sealed class AppServices
     {
         var values = Settings.Values;
         Player.CrossfadeDuration = Math.Clamp(values.CrossfadeSeconds, 0, PlayerController.MaxCrossfade);
-        var style = new CrossfadeStyle(CrossfadeCurves.Parse(values.CrossfadeCurve), values.GaplessAlbums, values.FadeOnPause);
+        var style = new CrossfadeStyle(CrossfadeCurves.Parse(values.CrossfadeCurve), values.GaplessAlbums, values.FadeOnPause, values.SkipSilence);
         if (Engine.Style != style) Engine.Style = style;
         // The speakers picked in the volume panel or Settings › Playback (null: Windows' default).
         if (Engine.OutputDeviceId != values.OutputDevice) Engine.OutputDeviceId = values.OutputDevice;

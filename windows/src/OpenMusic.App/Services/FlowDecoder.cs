@@ -40,7 +40,7 @@ public sealed class FlowDecoder(IStreamResolver resolver) : IFlowDecoder
 
     /// <summary>The stream (from <paramref name="start"/> to <paramref name="stop"/>) as mono float samples at
     /// <see cref="FlowAnalyzer.Rate"/>.</summary>
-    private static async Task<float[]> TranscodeAsync(IRandomAccessStream input, TimeSpan? start, TimeSpan? stop, CancellationToken ct)
+    internal static async Task<float[]> TranscodeAsync(IRandomAccessStream input, TimeSpan? start, TimeSpan? stop, CancellationToken ct)
     {
         var profile = MediaEncodingProfile.CreateWav(AudioEncodingQuality.Low);
         profile.Audio = AudioEncodingProperties.CreatePcm((uint)FlowAnalyzer.Rate, 1, 16);

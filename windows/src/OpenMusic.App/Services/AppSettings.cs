@@ -48,6 +48,8 @@ public sealed partial class AppSettings
         [JsonPropertyName("crossfadeCurve")] public string CrossfadeCurve { get; set; } = "smooth";
         [JsonPropertyName("gaplessAlbums")] public bool GaplessAlbums { get; set; } = true;
         [JsonPropertyName("fadeOnPause")] public bool FadeOnPause { get; set; }
+        /// <summary>Songs start where their sound starts and end where a long quiet ending starts.</summary>
+        [JsonPropertyName("skipSilence")] public bool SkipSilence { get; set; } = true;
         [JsonPropertyName("sleepTimerMinutes")] public int SleepTimerMinutes { get; set; } = 30;
         /// <summary>A song a service can't play (Spotify without a device, a SoundCloud Go+ preview) plays its YouTube
         /// Music match instead (iOS "playback.youtubeStandIn").</summary>

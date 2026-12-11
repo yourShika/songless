@@ -40,6 +40,11 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     private bool _ended;
     /// <summary>What the controller last asked for: play or pause. A load in progress follows it when the item opens.</summary>
     private bool _wantsToPlay;
+    /// <summary>The item reported Playing since the last Play, Seek or open: only then is a Paused from the player a pause
+    /// from outside. Before it, a stream still filling its buffer (a quick skip) reports Paused too.</summary>
+    private bool _heardPlaying;
+    /// <summary>Where the song playing now is silent (Skip Silence), once known.</summary>
+    private SilenceInfo? _silence;
     private string? _outputDeviceId;
     private float _volume = 1;
     private Track? _track;
@@ -76,6 +81,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     }
 
     public Action<PlaybackEvent>? OnEvent { get; set; }
+    /// <summary>Measures silent starts and quiet endings (Skip Silence).</summary>
+    public SilenceAnalyzer? Silence { get; set; }
     public Action<string, double>? OnDurationResolved { get; set; }
 
     /// <summary>The player the system media controls belong to (it doesn't change; which player sounds does).</summary>
@@ -252,7 +259,12 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         var session = Active.PlaybackSession;
         session.PlaybackRate = 1;
         FlowHost.Control(_active).Set(FlowFX.Neutral);
-        if (_track is { } playing) MeasureForFlow(playing);
+        if (_track is { } playing)
+        {
+            MeasureForFlow(playing);
+            startAt = ApplySilence(playing, startAt);
+        }
+        _heardPlaying = false;
         if (startAt > 0) session.Position = TimeSpan.FromSeconds(startAt);
         CurrentTime = startAt;
         Active.Volume = _volume;
@@ -353,6 +365,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         // While loading, only the intent changes: the load starts playback when the item opens.
         if (!_opened) return;
         _ended = false;
+        if (resuming) _heardPlaying = false;
         if (_fade is { Outgoing: null } ramp)
         {
             // Play during a pause's fade-out: back up from where the volume is.
@@ -420,6 +433,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     {
         CurrentTime = seconds;
         _ended = false;
+        _heardPlaying = false;
         if (_fade?.Outgoing is not null) EndFade();
         StopFlowForTransport();
         if (Active.Source is not null) Active.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(0, seconds));
@@ -436,6 +450,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             DropStandby();
         }
         _next = track;
+        // Skip Silence: the next song measured ahead, so it starts at its first sound.
+        if (track is not null && Style.SkipSilence) _ = Silence?.InfoAsync(track);
         if (track is null || OnDurationResolved is null) return;
         _ = Prepare(track);
     }
@@ -458,8 +474,17 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     private void Tick()
     {
         EmitTime();
-        if (!_opened || !_wantsToPlay || _next is not { } next || _track is not { } current) return;
-        if (Duration is not { } duration) return;
+        if (!_opened || !_wantsToPlay || Duration is not { } length) return;
+        // Skip Silence: the song ends where its long quiet ending starts.
+        var duration = EndOf(length);
+        if (duration < length - 0.5 && CurrentTime >= duration && !_ended && _fade?.Outgoing is null && _flowRun is null)
+        {
+            Log.Info(FormattableString.Invariant($"engine: quiet ending from {duration:F1}s, next song"));
+            Active.Pause();
+            Ended(_item);
+            return;
+        }
+        if (_next is not { } next || _track is not { } current) return;
         var remaining = duration - CurrentTime;
         // A Flow transition into the next song (instead of the crossfade, which then doesn't run).
         if (FlowTransition(current, next) is { } choice)
@@ -540,6 +565,14 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         Duration = standby.Duration;
         CurrentTime = 0;
         _ended = false;
+        _heardPlaying = false;
+        // Skip Silence: the new song comes in at its first sound.
+        _silence = Style.SkipSilence && _track is { } incoming ? Silence?.Cached(incoming) : null;
+        if (_silence?.IntroSkip is { } skip)
+        {
+            Active.PlaybackSession.Position = TimeSpan.FromSeconds(skip);
+            CurrentTime = skip;
+        }
         Active.Volume = 0;
         Active.Play();
         Log.Info($"engine: crossfade {seconds:F1}s ({Style.Curve.RawValue()}) from {finishedTrack?.Title} to {_track?.Title}");
@@ -662,6 +695,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
                 OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Buffering));
                 break;
             case MediaPlaybackState.Playing when _wantsToPlay:
+                _heardPlaying = true;
                 _ticker.Start();
                 OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Playing));
                 break;
@@ -671,7 +705,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
                 // stream also reports a short Paused right after its first Buffering and then plays on, so only a pause
                 // that lasts counts.
                 var item = _item;
-                _ = ConfirmOutsidePause(item);
+                _ = _heardPlaying ? ConfirmOutsidePause(item) : NudgeStalledStart(item);
                 break;
         }
     }
@@ -685,6 +719,52 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         _wantsToPlay = false;
         _ticker.Stop();
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Paused));
+    }
+
+    /// <summary>A song that was told to play but sits paused before it ever played (a stream still loading after quick
+    /// skips): asked to play again, instead of being taken for a pause from outside.</summary>
+    private async Task NudgeStalledStart(MediaPlaybackItem? item)
+    {
+        await Task.Delay(900);
+        if (!ReferenceEquals(item, _item) || !_wantsToPlay || _ended || _heardPlaying) return;
+        if (Active.PlaybackSession.PlaybackState != MediaPlaybackState.Paused) return;
+        Log.Info("engine: start stalled paused, playing again");
+        Active.Play();
+    }
+
+    // MARK: Skip Silence
+
+    /// <summary>Where the song playing now ends: its length, or earlier where a long quiet ending starts.</summary>
+    private double EndOf(double length) =>
+        Style.SkipSilence && _silence?.EndTime(length) is { } end ? Math.Min(length, end) : length;
+
+    /// <summary>The song's silence, known or measured now: a song played from its start begins at its first sound (the
+    /// returned start). Measured after it started, it jumps over the silence it is still in.</summary>
+    private double ApplySilence(Track track, double startAt)
+    {
+        _silence = null;
+        if (!Style.SkipSilence || Silence is not { } analyzer) return startAt;
+        if (analyzer.Cached(track) is { } known)
+        {
+            _silence = known;
+            return startAt <= 0 && known.IntroSkip is { } skip ? skip : startAt;
+        }
+        _ = LateSilence(analyzer, track, _item);
+        return startAt;
+    }
+
+    private async Task LateSilence(SilenceAnalyzer analyzer, Track track, MediaPlaybackItem? item)
+    {
+        var info = await analyzer.InfoAsync(track);
+        if (info is null || !_opened || !ReferenceEquals(item, _item)) return;
+        _silence = info;
+        if (info.IntroSkip is { } skip && CurrentTime < skip - 0.3 && _fade?.Outgoing is null && _flowRun is null)
+        {
+            Log.Info(FormattableString.Invariant($"engine: silent start, from {skip:F2}s"));
+            Active.PlaybackSession.Position = TimeSpan.FromSeconds(skip);
+            CurrentTime = skip;
+            EmitTime();
+        }
     }
 
     private static async Task ApplyOutputDevice(MediaPlayer player, string? id)
