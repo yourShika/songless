@@ -66,8 +66,15 @@ enum CanvasText {
     /// The big text in the picture, lowercased, letters and spaces only.
     private nonisolated static func recognize(_ image: CGImage) -> String {
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .fast
+        // The accurate reader: the fast one knows Latin letters only, and Russian, Ukrainian, Japanese or Korean lines
+        // went through as "no text".
+        request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
+        request.automaticallyDetectsLanguage = true
+        let wanted = ["en-US", "ru-RU", "uk-UA", "de-DE", "pl-PL", "es-ES", "fr-FR", "pt-BR", "it-IT", "ja-JP", "ko-KR", "zh-Hans"]
+        if let known = try? request.supportedRecognitionLanguages() {
+            request.recognitionLanguages = wanted.filter(known.contains)
+        }
         request.minimumTextHeight = minimumHeight
         do {
             try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])

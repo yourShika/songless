@@ -79,7 +79,8 @@ public enum CanvasMatching {
 
     /// Videos that are not the song's video.
     private static let rejections: [Rule] = [
-        Rule(reason: "lyric video", words: ["lyric", "lyrics", "letra", "paroles", "lirik"], parts: ["歌詞", "가사"]),
+        Rule(reason: "lyric video", words: ["lyric", "lyrics", "letra", "paroles", "lirik", "songtext", "tekst", "текст", "lyricvideo"],
+             parts: ["歌詞", "가사"]),
         Rule(reason: "audio upload", words: ["audio"], phrases: [["full", "album"]]),
         Rule(reason: "long upload", words: ["hour", "hours", "loop", "playlist", "megamix", "medley", "mashup"],
              parts: ["時間", "耐久", "作業用", "メドレー"]),

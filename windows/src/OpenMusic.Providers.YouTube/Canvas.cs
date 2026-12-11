@@ -30,7 +30,7 @@ public sealed partial class YouTubeMusicProvider
 
     /// <summary>A title that says it's a lyric video (the picture is the words).</summary>
     public static bool IsLyricTitle(string title) =>
-        System.Text.RegularExpressions.Regex.IsMatch(title, @"\b(lyrics?|lyric video|letra|paroles|songtext|tekst)\b",
+        System.Text.RegularExpressions.Regex.IsMatch(title, @"\b(lyrics?|lyric video|lyricvideo|letra|paroles|songtext|tekst|текст|lirik)\b",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>The song's official music video on YouTube, if it has one (not a lyric video, nor one turned down before).</summary>

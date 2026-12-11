@@ -24,8 +24,11 @@ public static class CanvasText
     {
         try
         {
-            var engine = OcrEngine.TryCreateFromUserProfileLanguages() ?? OcrEngine.TryCreateFromLanguage(new Windows.Globalization.Language("en-US"));
-            if (engine is null) return null;
+            // Every installed text-recognition language (Russian lyrics need the Russian one): each frame is read by all
+            // of them and the reading with the most letters counts.
+            var engines = OcrEngine.AvailableRecognizerLanguages.Select(OcrEngine.TryCreateFromLanguage).Where(e => e is not null).ToList();
+            if (engines.Count == 0 && OcrEngine.TryCreateFromUserProfileLanguages() is { } fallback) engines.Add(fallback);
+            if (engines.Count == 0) return null;
             var file = await StorageFile.GetFileFromPathAsync(path);
             var clip = await MediaClip.CreateFromFileAsync(file);
             var composition = new MediaComposition();
@@ -43,7 +46,12 @@ public static class CanvasText
                 var decoder = await BitmapDecoder.CreateAsync(stream);
                 using var bitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
                 read++;
-                var text = Big(await engine.RecognizeAsync(bitmap), bitmap.PixelHeight);
+                var text = "";
+                foreach (var engine in engines)
+                {
+                    var reading = Big(await engine!.RecognizeAsync(bitmap), bitmap.PixelHeight);
+                    if (reading.Count(char.IsLetter) > text.Count(char.IsLetter)) text = reading;
+                }
                 if (text.Count(char.IsLetter) >= MinimumLetters)
                 {
                     withText++;
