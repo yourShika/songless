@@ -30,6 +30,8 @@ public partial class App : Application
         UnhandledException += (_, e) =>
         {
             Log.Error("unhandled", e.Exception);
+            // Handled keeps a running app up after a stray failure. OnLaunched catches its own failures before the window
+            // shows (StartupFailed), so none of them lands here and gets handled into a process without a window.
             e.Handled = Services?.Options.IsSnapshot != true;
         };
         TaskScheduler.UnobservedTaskException += (_, e) =>
@@ -57,17 +59,32 @@ public partial class App : Application
 
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
-        var options = AppOptions.Parse(Environment.GetCommandLineArgs().Skip(1).ToList());
-        Log.Info($"launch {(options.IsDemo ? "demo" : "live")} {string.Join(' ', Environment.GetCommandLineArgs().Skip(1).Where(a => !a.StartsWith(OpenMusic.Core.ProductInfo.UrlScheme + ":", StringComparison.OrdinalIgnoreCase)))}");
-        _dispatcher = DispatcherQueue.GetForCurrentThread();
-        Services = new AppServices(options, _dispatcher);
-        // The language from Settings › Language (or --lang for snapshots), before any page is made.
-        Strings.Apply(options.Language ?? Services.Settings.Values.Language);
-        if (!options.IsDemo) Program.RegisterUrlScheme();
-        await Services.StartAsync();
-        Log.Info($"timing: services ready at {SinceLaunch:F0} ms");
-        _window = new MainWindow();
-        _window.Activate();
+        AppOptions? options = null;
+        // Until the window is up, a failure ends the process: a Songless without a window would hold the single-instance
+        // key and swallow every later start (Program.Main hands them to it).
+        try
+        {
+            options = AppOptions.Parse(Environment.GetCommandLineArgs().Skip(1).ToList());
+            Log.Info($"launch {(options.IsDemo ? "demo" : "live")} {string.Join(' ', Environment.GetCommandLineArgs().Skip(1).Where(a => !a.StartsWith(OpenMusic.Core.ProductInfo.UrlScheme + ":", StringComparison.OrdinalIgnoreCase)))}");
+            _dispatcher = DispatcherQueue.GetForCurrentThread();
+            Services = new AppServices(options, _dispatcher);
+            // The language from Settings › Language (or --lang for snapshots), before any page is made.
+            Strings.Apply(options.Language ?? Services.Settings.Values.Language);
+            if (!options.IsDemo) Program.RegisterUrlScheme();
+            await Services.StartAsync();
+            Log.Info($"timing: services ready at {SinceLaunch:F0} ms");
+#if DEBUG
+            // OPENMUSIC_TEST_LAUNCH_FAILURE=1: fail here, to check that a failed launch ends the process.
+            if (OpenMusic.Core.LaunchEnvironment.Get("OPENMUSIC_TEST_LAUNCH_FAILURE") == "1") throw new InvalidOperationException("test launch failure (OPENMUSIC_TEST_LAUNCH_FAILURE)");
+#endif
+            _window = new MainWindow();
+            _window.Activate();
+        }
+        catch (Exception e)
+        {
+            StartupFailed(e, options);
+            return;
+        }
         Log.Info($"timing: window shown at {SinceLaunch:F0} ms");
         List<Uri> early;
         lock (Pending)
@@ -83,6 +100,27 @@ public partial class App : Application
 #if DEBUG
         if (options.SelfTestFile is { } file) _ = SelfTest.RunAsync(file);
 #endif
+    }
+
+    /// <summary>
+    /// The launch failed before the window showed: logs it, tells the listener where the log is (a plain message box, as
+    /// XAML may be what failed; not in snapshot and self-test runs, which nobody watches) and ends the process with exit
+    /// code 1, which also lets go of the single-instance key so the next start is a fresh one.
+    /// </summary>
+    private static void StartupFailed(Exception e, AppOptions? options)
+    {
+        try { Log.Error("launch failed", e); } catch (Exception) { }
+        if (options is not { IsSnapshot: true } && options?.SelfTestFile is null)
+        {
+            try
+            {
+                var name = OpenMusic.Core.ProductInfo.Name;
+                var text = Strings.F("{0} couldn't start.", name) + "\n\n" + Strings.F("What went wrong is in its log: {0}", Log.Path);
+                Interop.Native.MessageBox(IntPtr.Zero, text, name, Interop.Native.MB_OK | Interop.Native.MB_ICONERROR | Interop.Native.MB_SETFOREGROUND);
+            }
+            catch (Exception) { }
+        }
+        Environment.Exit(1);
     }
 
     /// <summary>A second launch or an <c>openmusic://</c> link went to this instance: bring the window up and handle the link.

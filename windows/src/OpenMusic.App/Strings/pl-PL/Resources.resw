@@ -2596,6 +2596,10 @@
     <value>Nie pobrano</value>
     <comment>Couldn't Download</comment>
   </data>
+  <data name="T_5ABC0D05" xml:space="preserve">
+    <value>Nie udało się uruchomić aplikacji {0}.</value>
+    <comment>{0} couldn't start.</comment>
+  </data>
   <data name="T_5AC070F6" xml:space="preserve">
     <value>Zapisz kopię zapasową…</value>
     <comment>Save Backup…</comment>
@@ -4843,6 +4847,10 @@
   <data name="T_AEEA17C4" xml:space="preserve">
     <value>Spotify Connect odtwarza je w aplikacji Spotify na tym komputerze (Premium, Spotify otwarte). YouTube Music odtwarza zamiast tego odpowiednik utworu, dopasowany po tytule, wykonawcy i długości.</value>
     <comment>Spotify Connect plays them in the Spotify app on this PC (Premium, Spotify open). YouTube Music plays each song's match there instead, matched by title, artist and length.</comment>
+  </data>
+  <data name="T_AF3A3E17" xml:space="preserve">
+    <value>Szczegóły błędu są w dzienniku: {0}</value>
+    <comment>What went wrong is in its log: {0}</comment>
   </data>
   <data name="T_AFFCF2A5" xml:space="preserve">
     <value>i {0} więcej</value>

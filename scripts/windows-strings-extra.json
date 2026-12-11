@@ -653,7 +653,9 @@
     "songless:// links for desktop shortcuts, hotkeys and the Stream Deck": "songless://-Links für Desktop-Verknüpfungen, Hotkeys und das Stream Deck",
     "{0} of {1} on this PC": "{0} von {1} auf diesem PC",
     "Shorter": "Kürzer",
-    "Longer": "Länger"
+    "Longer": "Länger",
+    "{0} couldn't start.": "{0} konnte nicht starten.",
+    "What went wrong is in its log: {0}": "Was schiefging, steht im Protokoll: {0}"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1309,6 +1311,8 @@
     "songless:// links for desktop shortcuts, hotkeys and the Stream Deck": "Linki songless:// do skrótów na pulpicie, klawiszy i Stream Decka",
     "{0} of {1} on this PC": "{0} z {1} na tym komputerze",
     "Shorter": "Krócej",
-    "Longer": "Dłużej"
+    "Longer": "Dłużej",
+    "{0} couldn't start.": "Nie udało się uruchomić aplikacji {0}.",
+    "What went wrong is in its log: {0}": "Szczegóły błędu są w dzienniku: {0}"
   }
 }

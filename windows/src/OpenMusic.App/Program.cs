@@ -25,8 +25,13 @@ public static class Program
             if (!main.IsCurrent)
             {
                 var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
-                // Off the STA thread: redirecting waits on a cross-process call.
-                Task.Run(() => main.RedirectActivationToAsync(activation).AsTask()).Wait(TimeSpan.FromSeconds(10));
+                // Off the STA thread: redirecting waits on a cross-process call. A running Songless that doesn't answer
+                // within 10 s is hung (a launch that fails before its window shows ends its process, App.StartupFailed).
+                if (!Task.Run(() => main.RedirectActivationToAsync(activation).AsTask()).Wait(TimeSpan.FromSeconds(10)))
+                {
+                    Log.Error($"the running {OpenMusic.Core.ProductInfo.Name} didn't take this start within 10 s");
+                    return 1;
+                }
                 return 0;
             }
             main.Activated += (_, e) => App.OnRedirected(e);
