@@ -21,7 +21,7 @@ public static class ProductInfo
     /// <summary>Folder name under %LOCALAPPDATA% (settings, secrets, logs, caches, playlists).</summary>
     public const string FolderName = "Songless";
 
-    /// <summary>The app's version as shown in About and compared by the updater: major.minor.build of the assembly
-    /// version, which windows/Directory.Build.props sets (and build-msi.ps1 passes to the installer).</summary>
-    public static string Version { get; } = typeof(ProductInfo).Assembly.GetName().Version is { } v ? v.ToString(3) : "0.0.0";
+    /// <summary>The app's version as shown in About and compared by the updater, x.xx.xx (major . features . fixes, see
+    /// CHANGELOG.md): the assembly version, which windows/Directory.Build.props sets (scripts/version.py writes it).</summary>
+    public static string Version { get; } = typeof(ProductInfo).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor:00}.{Math.Max(0, v.Build):00}" : "0.00.00";
 }

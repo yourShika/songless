@@ -486,6 +486,7 @@ public sealed partial class SettingsPage : Page
             ["playback.gaplessAlbums"] = v.GaplessAlbums,
             ["playback.fadeOnPause"] = v.FadeOnPause,
             ["playback.skipSilence"] = v.SkipSilence,
+            ["playback.flowMarker"] = v.FlowMarker,
             ["playback.sleepTimerMinutes"] = (double)v.SleepTimerMinutes,
             ["playback.volume"] = (double)S.Player.Volume,
             ["playback.youtubeStandIn"] = v.SpotifyFallback,
@@ -507,6 +508,7 @@ public sealed partial class SettingsPage : Page
                 case ("playback.gaplessAlbums", bool b): v.GaplessAlbums = b; break;
                 case ("playback.fadeOnPause", bool b): v.FadeOnPause = b; break;
                 case ("playback.skipSilence", bool b): v.SkipSilence = b; break;
+                case ("playback.flowMarker", bool b): v.FlowMarker = b; break;
                 case ("playback.sleepTimerMinutes", double d): v.SleepTimerMinutes = (int)Math.Clamp(d, 1, 600); break;
                 case ("playback.volume", double d): S.Player.Volume = (float)Math.Clamp(d, 0, 1); break;
                 case ("playback.youtubeStandIn", bool b): v.SpotifyFallback = b; break;

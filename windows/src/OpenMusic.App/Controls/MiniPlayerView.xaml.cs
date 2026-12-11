@@ -41,6 +41,7 @@ public sealed partial class MiniPlayerView : UserControl
         Scrubber.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => EndScrub()), true);
         Scrubber.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => EndScrub()), true);
         Scrubber.ValueChanged += Scrubber_ValueChanged;
+        _ = new FlowMarkerOverlay(Scrubber, () => App.Services.Player.Current?.Id);
         Player.PropertyChanged += Player_PropertyChanged;
         Unloaded += (_, _) => Player.PropertyChanged -= Player_PropertyChanged;
         SetScrubber();

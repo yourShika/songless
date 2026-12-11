@@ -161,6 +161,7 @@ public sealed partial class MediaPlaybackEngine
             }
         }
         if (_flowPlan is not { } plan) return;
+        FlowMarker.Set(current.Id, plan.OutStart, plan.OutEnd);
         var lead = plan.OutStart - now;
         if (lead > 3 + MaxRunUp || lead <= -0.25) return;
         StartFlow(plan, standby, current);
@@ -333,6 +334,7 @@ public sealed partial class MediaPlaybackEngine
         _flowRun = null;
         _flowPlan = null;
         _flowPlanFor = null;
+        FlowMarker.Clear();
         run.A.Pause();
         run.A.Source = null;
         run.A.Volume = 0;

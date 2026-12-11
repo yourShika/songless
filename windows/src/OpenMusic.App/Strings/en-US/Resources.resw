@@ -2476,6 +2476,10 @@
     <value>Couldn't sign in</value>
     <comment>Couldn't sign in</comment>
   </data>
+  <data name="T_85F71D8E" xml:space="preserve">
+    <value>The progress bar marks where the next song comes in and how long both play together.</value>
+    <comment>The progress bar marks where the next song comes in and how long both play together.</comment>
+  </data>
   <data name="T_8628AF0D" xml:space="preserve">
     <value>Rename…</value>
     <comment>Rename…</comment>
@@ -2635,6 +2639,10 @@
   <data name="T_8FDADF79" xml:space="preserve">
     <value>Keeps every song on its own service.</value>
     <comment>Keeps every song on its own service.</comment>
+  </data>
+  <data name="T_907B227C" xml:space="preserve">
+    <value>Show Transitions on the Progress Bar</value>
+    <comment>Show Transitions on the Progress Bar</comment>
   </data>
   <data name="T_90A470B2" xml:space="preserve">
     <value>Songless on iPhone can't play songs from there.</value>

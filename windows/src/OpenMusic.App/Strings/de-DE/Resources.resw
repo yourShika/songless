@@ -3736,6 +3736,10 @@
     <value>OK</value>
     <comment>OK</comment>
   </data>
+  <data name="T_85F71D8E" xml:space="preserve">
+    <value>Die Fortschrittsleiste zeigt, wo der nächste Song einsetzt und wie lange beide zusammen spielen.</value>
+    <comment>The progress bar marks where the next song comes in and how long both play together.</comment>
+  </data>
   <data name="T_8628AF0D" xml:space="preserve">
     <value>Umbenennen …</value>
     <comment>Rename…</comment>
@@ -3979,6 +3983,10 @@
   <data name="T_9058B8C1" xml:space="preserve">
     <value>Zertifikat {0}. Es passt zum Kopplungslink.</value>
     <comment>Certificate {0}. It matches the pairing link.</comment>
+  </data>
+  <data name="T_907B227C" xml:space="preserve">
+    <value>Übergänge auf der Fortschrittsleiste zeigen</value>
+    <comment>Show Transitions on the Progress Bar</comment>
   </data>
   <data name="T_90A470B2" xml:space="preserve">
     <value>Songless auf dem iPhone kann Songs von dort nicht abspielen.</value>

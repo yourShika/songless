@@ -145,6 +145,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             AutoPlay = false,
             AudioCategory = MediaPlayerAudioCategory.Media,
             IsLoopingEnabled = false,
+            IsMuted = AppOptions.Silent,
         };
         player.CommandManager.IsEnabled = false;
         // Settings › Equalizer (and Flow's effects): attached for good (MediaPlayer binds effects when it opens a
@@ -492,6 +493,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             FlowTick(current, next, choice, duration, remaining);
             return;
         }
+        if (_flowRun is null) FlowMarker.Clear();
         if (CrossfadeDuration <= 0) return;
         if (!Style.Blends(current, next, CrossfadeDuration, duration)) return;
         // Open the next song on the other player a while before it's needed (as the iPhone: 30 s, or the fade + 10 s).

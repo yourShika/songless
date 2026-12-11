@@ -112,7 +112,7 @@ public sealed class HubService
         Name = string.IsNullOrWhiteSpace(settings.Values.DeviceName) ? Environment.MachineName : settings.Values.DeviceName!,
         Kind = H.DeviceKinds.Pc,
         Model = "Windows",
-        AppVersion = typeof(HubService).Assembly.GetName().Version?.ToString(3),
+        AppVersion = ProductInfo.Version,
     };
 
     // ---------------------------------------------------------------------------------------------------------

@@ -69,6 +69,9 @@ public sealed class AppOptions
     public bool DemoSync { get; private set; }
     public string? DeviceName { get; private set; }
     public string? SelfTestFile { get; private set; }
+    /// <summary>Demo and self-test runs play without sound (they run beside the listener's own music);
+    /// OPENMUSIC_TEST_SOUND=1 lets them be heard.</summary>
+    public static bool Silent { get; private set; }
     /// <summary><c>--update-check</c>: the update check runs in a demo run too.</summary>
     public bool UpdateCheck { get; private set; }
     /// <summary>Debug builds: <c>--update-feed &lt;file&gt;</c>, a GitHub releases answer to read instead of GitHub's.</summary>
@@ -131,6 +134,7 @@ public sealed class AppOptions
         }
         o.DemoArtDirectory ??= OpenMusic.Core.LaunchEnvironment.Get("OPENMUSIC_DEMO_ART") is { Length: > 0 } env ? env : DefaultDemoArt();
         if (o.IsSnapshot) o.NoRestore = true;
+        Silent = (o.Demo || o.SelfTestFile is not null) && Environment.GetEnvironmentVariable("OPENMUSIC_TEST_SOUND") != "1";
         return o;
     }
 

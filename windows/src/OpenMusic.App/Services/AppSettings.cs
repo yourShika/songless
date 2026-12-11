@@ -50,6 +50,8 @@ public sealed partial class AppSettings
         [JsonPropertyName("fadeOnPause")] public bool FadeOnPause { get; set; }
         /// <summary>Songs start where their sound starts and end where a long quiet ending starts.</summary>
         [JsonPropertyName("skipSilence")] public bool SkipSilence { get; set; } = true;
+        /// <summary>The progress bar marks where Flow's transition into the next song starts and how long it lasts.</summary>
+        [JsonPropertyName("flowMarker")] public bool FlowMarker { get; set; } = true;
         [JsonPropertyName("sleepTimerMinutes")] public int SleepTimerMinutes { get; set; } = 30;
         /// <summary>A song a service can't play (Spotify without a device, a SoundCloud Go+ preview) plays its YouTube
         /// Music match instead (iOS "playback.youtubeStandIn").</summary>

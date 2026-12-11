@@ -38,6 +38,10 @@ public sealed partial class SettingsPage
             }, "FlowSwitch")));
         Body.Children.Add(styleCard);
         Body.Children.Add(lengthCard);
+        var values = S.Settings.Values;
+        Body.Children.Add(Card("\uE9D2", T("Show Transitions on the Progress Bar"),
+            T("The progress bar marks where the next song comes in and how long both play together."),
+            Toggle(values.FlowMarker, on => { values.FlowMarker = on; S.Settings.Save(); }, "FlowMarkerSwitch")));
         if (!FlowHost.EffectsAvailable)
             Body.Children.Add(new TextBlock
             {

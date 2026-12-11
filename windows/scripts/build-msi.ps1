@@ -17,6 +17,8 @@ if (-not $Version) {
     $props = [xml](Get-Content (Join-Path $windows "Directory.Build.props"))
     $Version = $props.Project.PropertyGroup.Version
 }
+# x.xx.xx in names; the installer wants the plain numbers (1.32.0).
+$ProductVersion = ([version]$Version).ToString(3)
 
 if (-not $SkipPublish) {
     if (Test-Path $publish) { Remove-Item -Recurse -Force $publish }
@@ -39,7 +41,7 @@ Get-ChildItem $publish -Recurse -Filter *.pdb | Remove-Item -Force
 New-Item -ItemType Directory -Force $out | Out-Null
 $msi = Join-Path $out "Songless-$Version-x64.msi"
 & wix build (Join-Path $installer "Songless.wxs") -arch x64 -ext WixToolset.UI.wixext `
-    -d "Version=$Version" -d "PublishDir=$publish" `
+    -d "Version=$ProductVersion" -d "PublishDir=$publish" `
     -d "LicenseRtf=$(Join-Path $installer 'license.rtf')" `
     -d "DialogBmp=$(Join-Path $installer 'dialog.bmp')" -d "BannerBmp=$(Join-Path $installer 'banner.bmp')" `
     -o $msi

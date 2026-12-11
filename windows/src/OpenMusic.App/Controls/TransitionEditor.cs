@@ -1121,7 +1121,7 @@ public sealed class TransitionEditor
 
     private static MediaPlayer MakePlayer(int slot)
     {
-        var player = new MediaPlayer { AutoPlay = false, AudioCategory = MediaPlayerAudioCategory.Media, IsLoopingEnabled = false, Volume = 0 };
+        var player = new MediaPlayer { AutoPlay = false, AudioCategory = MediaPlayerAudioCategory.Media, IsLoopingEnabled = false, Volume = 0, IsMuted = AppOptions.Silent };
         player.CommandManager.IsEnabled = false;
         EqualizerHost.Attach(player, slot);
         return player;
