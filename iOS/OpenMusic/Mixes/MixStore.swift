@@ -216,6 +216,17 @@ final class MixStore {
         return true
     }
 
+    /// A restored backup's removals: they join these (the later date wins), so the hub doesn't bring those playlists
+    /// back. A playlist that is here is left alone.
+    func mergeRemoved(_ list: [UUID: Date]) {
+        var changed = false
+        for (id, date) in list where index(id) == nil && (removed[id] ?? .distantPast) < date {
+            removed[id] = date
+            changed = true
+        }
+        if changed { saveRemoved() }
+    }
+
     private func saveRemoved() {
         guard url != nil else { return }
         // A month is enough for every device to hear of a removal.

@@ -66,6 +66,16 @@ public final class Equalizer {
         EQTap.publish(on: isOn, gains: gains)
     }
 
+    /// Reads the settings again from UserDefaults (a restored backup wrote them there) and applies them at once.
+    public func reload() {
+        let stored = defaults.array(forKey: "eq.gains") as? [Double] ?? []
+        gains = stored.count == Self.frequencies.count ? stored : Preset.flat.gains
+        preset = defaults.string(forKey: "eq.preset").flatMap(Preset.init(rawValue:))
+        // Turning it on or off saves and refreshes the taps; either way the render thread gets the new word.
+        isOn = defaults.bool(forKey: "eq.on")
+        EQTap.publish(on: isOn, gains: gains)
+    }
+
     public func apply(_ preset: Preset) {
         gains = preset.gains
         self.preset = preset

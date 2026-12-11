@@ -50,6 +50,10 @@ The code uses the OpenMusic names: Swift modules (`OpenMusicCore`, `OpenMusicSyn
 
 `windows/` holds OpenMusic for Windows (WinUI 3, .NET 10) and `OpenMusic.Core`, a cross-platform C# port of `OpenMusicCore` that builds and tests on Linux (`dotnet test windows/OpenMusic.Core.slnf`). Layout and porting rules: [windows/AGENTS.md](windows/AGENTS.md); build, run and snapshots: [windows/README.md](windows/README.md). The app builds on Windows (from Linux: a Windows VM, [docs/maintainers.md](docs/maintainers.md#windows-vm)). When a Swift model or `PlayerController` changes, port it to `windows/src/OpenMusic.Core` and update the wire fixtures in `windows/tests/OpenMusic.Core.Tests/Fixtures` so they stay in step.
 
+## Backup
+
+Settings › Backup writes one file on both apps ([docs/backup.md](docs/backup.md)): `BackupService` (iOS, `iOS/OpenMusic/Settings/`) and `SonglessBackup`/`BackupSettings` (`windows/src/OpenMusic.Core/Library/Backup.cs`). A setting that should survive a backup goes into both key lists (same key, same kind, same place), the table in docs/backup.md and both mappings; `BackupTests` fails when the lists differ and round-trips `Fixtures/backup-iphone-v2.json`. A restore applies at once: the iPhone writes UserDefaults and calls `AppModel.reloadSettings()` (which reloads `PlaybackSettings` and `Equalizer`), Windows copies a `BackupState` back into its stores.
+
 ## Rules
 
 - No dependencies. Apple frameworks only (Foundation, SwiftUI, AppKit, AVFoundation, MediaPlayer, WebKit, AuthenticationServices, CryptoKit, Security).

@@ -63,6 +63,25 @@ final class PlayLog {
         if added { save() }
     }
 
+    /// Plays from a restored backup: the ones not here yet join (the same rule as `merge`), as they were, and count as
+    /// not on the hub yet (it keeps one record per play, so sending one it has changes nothing). Returns how many joined.
+    @discardableResult
+    func restore(_ restored: [Play]) -> Int {
+        var added = 0
+        for var play in restored {
+            if plays.contains(where: { $0.track.id == play.track.id && abs($0.at.timeIntervalSince(play.at)) < 90 }) { continue }
+            play.synced = nil
+            let index = plays.lastIndex { $0.at <= play.at }.map { $0 + 1 } ?? 0
+            plays.insert(play, at: index)
+            added += 1
+        }
+        if added > 0 {
+            save()
+            onChange?()
+        }
+        return added
+    }
+
     /// Adds plays not in the log yet (the same song within 90 s of one already there is the same play).
     func merge(_ played: [PlayedTrack]) {
         var added = false

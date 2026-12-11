@@ -22,4 +22,5 @@ Start with the [README](../README.md) for what OpenMusic is and how to get it.
 - [Sync design](sync-design.md): the sync contract between the backend, the clients and the apps; what the server can see; tables, functions and client internals.
 - [Accounts design](accounts-design.md): accounts, device registration, the sign-in key and its six-digit verification exchange, rotation, and the threat model.
 - [First run](onboarding.md): the first-run flow every app shows.
+- [Backup file](backup.md): the backup both apps write and read, and the settings it carries.
 - [History](history.md): migrations, removed features and dated verification runs.
