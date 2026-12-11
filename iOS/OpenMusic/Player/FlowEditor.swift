@@ -98,7 +98,7 @@ struct FlowPlaylistToggle: View {
         let settings = model.playback.settings
         let on = settings.isFlowOn(context)
         Button {
-            withAnimation(.snappy) { settings.setFlow(!on, for: context) }
+            settings.setFlow(!on, for: context)
         } label: {
             Label {
                 on ? Text("Flow On") : Text("Flow")

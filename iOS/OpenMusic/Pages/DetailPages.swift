@@ -380,19 +380,23 @@ private struct PlaylistContent: View {
                     ExpandableText(text: summary).padding(.horizontal, Metrics.gutter).padding(.bottom, 16)
                 }
                 ForEach(Array(tracks.enumerated()), id: \.element.id) { i, track in
-                    SongRow(track: track, subtitle: track.artistLine, showsDuration: true,
-                            remove: own ? { remove(track, from: playlist) } : nil) {
-                        Task { await model.playPlaylist(tracks, continuation: continuation, playlist: playlist, startAt: i) }
+                    // One view per song: a lazy stack mixes up two views under one id when Flow adds or removes the
+                    // line under each song.
+                    VStack(alignment: .leading, spacing: 0) {
+                        SongRow(track: track, subtitle: track.artistLine, showsDuration: true,
+                                remove: own ? { remove(track, from: playlist) } : nil) {
+                            Task { await model.playPlaylist(tracks, continuation: continuation, playlist: playlist, startAt: i) }
+                        }
+                        .padding(.vertical, 5)
+                        .padding(.horizontal, Metrics.gutter)
+                        if flowOn {
+                            FlowSongLine(track: track, next: i + 1 < tracks.count ? tracks[i + 1] : nil)
+                                .padding(.leading, Metrics.gutter + 60)
+                                .padding(.trailing, Metrics.gutter)
+                                .padding(.bottom, 6)
+                        }
                     }
-                    .padding(.vertical, 5)
-                    .padding(.horizontal, Metrics.gutter)
                     .onAppear { if i == tracks.count - 1 { loadMore() } }
-                    if flowOn {
-                        FlowSongLine(track: track, next: i + 1 < tracks.count ? tracks[i + 1] : nil)
-                            .padding(.leading, Metrics.gutter + 60)
-                            .padding(.trailing, Metrics.gutter)
-                            .padding(.bottom, 6)
-                    }
                 }
                 if loadingMore { ProgressView().frame(maxWidth: .infinity).padding() }
             }

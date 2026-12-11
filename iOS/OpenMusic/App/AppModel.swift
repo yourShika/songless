@@ -221,6 +221,7 @@ final class AppModel {
 
     /// Restores sessions and the saved queue, then starts Now Playing, the audio session and persistence.
     func launch() async {
+        CrashReports.shared.start()
         // iOS volume is the system volume (buttons, Control Center, MPVolumeView); the player stays at full.
         playback.settings.volume = 1
         if options.mock { await playback.persistence.store.clear() }
