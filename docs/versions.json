@@ -1422,5 +1422,13 @@
   "kind": "feature",
   "commit": "",
   "text": "Parity with the iPhone: Home, New and Library merge every service (find, sort, one service), artist across services, album chips, Follow and Add to Library; songless:// commands and pasted links, Play from SoundCloud Instead, Spotify history, Keep Screen On, Spotify wake, Download Liked, Keep Downloaded, offline banner, Save Queue as Playlist, Share"
+ },
+ {
+  "app": "windows",
+  "version": "1.35.00",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "commit": "",
+  "text": "Parity with the iPhone: lyrics styles (Classic, Focus, Glow, Wave, Bounce), karaoke, Reduce Vocals, Share Lyrics card, Canvas menu, Choose Canvas editor and black-bar zoom"
  }
 ]
