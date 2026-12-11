@@ -4,6 +4,308 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <!-- win-n-data: Stats, Recap, Private Session, Your Music, playlist details -->
+  <data name="T_037AF176" xml:space="preserve">
+    <value>Dieses Jahr hast du gehört:</value>
+    <comment>This year you listened for</comment>
+  </data>
+  <data name="T_071CAEDA" xml:space="preserve">
+    <value>„Deine Musik“ durchsucht deine Playlists, Downloads, Lieblingssongs und alles, was du gehört hast.</value>
+    <comment>Your Music looks through your playlists, downloads, liked songs and everything you played.</comment>
+  </data>
+  <data name="T_0AEE0422" xml:space="preserve">
+    <value>{0} war dein stärkster Monat.</value>
+    <comment>{0} was your biggest month.</comment>
+  </data>
+  <data name="T_0CCB8AB7" xml:space="preserve">
+    <value>Das sind {0} Tage Musik.</value>
+    <comment>That's {0} days of music.</comment>
+  </data>
+  <data name="T_0D84E7FE" xml:space="preserve">
+    <value>Du hast ihn {0}-mal gehört.</value>
+    <comment>You played it {0} times.</comment>
+  </data>
+  <data name="T_0FEC8E8C" xml:space="preserve">
+    <value>Statistik</value>
+    <comment>Stats</comment>
+  </data>
+  <data name="T_155EE43C" xml:space="preserve">
+    <value>Jahr</value>
+    <comment>Year</comment>
+  </data>
+  <data name="T_24DC0233" xml:space="preserve">
+    <value>Details bearbeiten</value>
+    <comment>Edit Details</comment>
+  </data>
+  <data name="T_2A2BD37F" xml:space="preserve">
+    <value>„{0}“ gelöscht</value>
+    <comment>Deleted “{0}”</comment>
+  </data>
+  <data name="T_2ADFB964" xml:space="preserve">
+    <value>Dein Top-Künstler</value>
+    <comment>Your top artist</comment>
+  </data>
+  <data name="T_2EEF7CE0" xml:space="preserve">
+    <value>Dein Song des Jahres</value>
+    <comment>Your song of the year</comment>
+  </data>
+  <data name="T_2F70CB4D" xml:space="preserve">
+    <value>Details bearbeiten …</value>
+    <comment>Edit Details…</comment>
+  </data>
+  <data name="T_36D9968E" xml:space="preserve">
+    <value>Minuten</value>
+    <comment>Minutes</comment>
+  </data>
+  <data name="T_3A90A80A" xml:space="preserve">
+    <value>dein stärkster Tag: {0} Minuten</value>
+    <comment>your biggest day: {0} minutes</comment>
+  </data>
+  <data name="T_3C1C6FF3" xml:space="preserve">
+    <value>Für 1 Stunde</value>
+    <comment>For 1 Hour</comment>
+  </data>
+  <data name="T_3D15F13E" xml:space="preserve">
+    <value>{0} Wiedergaben · {1} Min.</value>
+    <comment>{0} plays · {1} min</comment>
+  </data>
+  <data name="T_3E5F2765" xml:space="preserve">
+    <value>Die meiste Musik kam von {0}.</value>
+    <comment>Most of your music came from {0}.</comment>
+  </data>
+  <data name="T_3F5D9B2F" xml:space="preserve">
+    <value>Deine Top-Songs abspielen</value>
+    <comment>Play Your Top Songs</comment>
+  </data>
+  <data name="T_42DD4A2C" xml:space="preserve">
+    <value>Am meisten gehört um {0}</value>
+    <comment>Most played at {0}</comment>
+  </data>
+  <data name="T_47B8717E" xml:space="preserve">
+    <value>Bild kopieren</value>
+    <comment>Copy Picture</comment>
+  </data>
+  <data name="T_47CB0DCE" xml:space="preserve">
+    <value>Oben anheften</value>
+    <comment>Pin to Top</comment>
+  </data>
+  <data name="T_4E935226" xml:space="preserve">
+    <value>{0} Wiedergaben</value>
+    <comment>{0} plays</comment>
+  </data>
+  <data name="T_509452A0" xml:space="preserve">
+    <value>Private Sitzung</value>
+    <comment>Private Session</comment>
+  </data>
+  <data name="T_5375E0CF" xml:space="preserve">
+    <value>Nachteule</value>
+    <comment>Night Owl</comment>
+  </data>
+  <data name="T_55F2E27D" xml:space="preserve">
+    <value>Woche</value>
+    <comment>Week</comment>
+  </data>
+  <data name="T_5F9270B8" xml:space="preserve">
+    <value>Das Foto lässt sich nicht lesen.</value>
+    <comment>Couldn't read that photo.</comment>
+  </data>
+  <data name="T_63681C5C" xml:space="preserve">
+    <value>Top-Künstler</value>
+    <comment>Top Artists</comment>
+  </data>
+  <data name="T_640A5A65" xml:space="preserve">
+    <value>Playlists, Alben und Künstler</value>
+    <comment>Playlists, Albums and Artists</comment>
+  </data>
+  <data name="T_6427A18E" xml:space="preserve">
+    <value>Tage am Stück</value>
+    <comment>Days in a Row</comment>
+  </data>
+  <data name="T_66DE7A09" xml:space="preserve">
+    <value>Beschreibung</value>
+    <comment>Description</comment>
+  </data>
+  <data name="T_676A0CC4" xml:space="preserve">
+    <value>Tageshörer</value>
+    <comment>Daytime Listener</comment>
+  </data>
+  <data name="T_67D07DCA" xml:space="preserve">
+    <value>Dein</value>
+    <comment>Your</comment>
+  </data>
+  <data name="T_67D5D0B1" xml:space="preserve">
+    <value>Foto entfernen</value>
+    <comment>Remove Photo</comment>
+  </data>
+  <data name="T_6D0BA1AF" xml:space="preserve">
+    <value>Angeheftet</value>
+    <comment>Pinned</comment>
+  </data>
+  <data name="T_710E7D39" xml:space="preserve">
+    <value>Wann du hörst</value>
+    <comment>When You Listen</comment>
+  </data>
+  <data name="T_7721A8F3" xml:space="preserve">
+    <value>Bild kopiert</value>
+    <comment>Picture copied</comment>
+  </data>
+  <data name="T_7B26CC11" xml:space="preserve">
+    <value>Private Sitzung beenden</value>
+    <comment>End Private Session</comment>
+  </data>
+  <data name="T_7BAE16C7" xml:space="preserve">
+    <value>Frühaufsteher</value>
+    <comment>Early Bird</comment>
+  </data>
+  <data name="T_86930A41" xml:space="preserve">
+    <value>Solange sie läuft, landen gespielte Songs nicht im Verlauf, in der Statistik oder in deinem Discord-Status.</value>
+    <comment>While it's on, songs you play don't go to History, Stats or your Discord status.</comment>
+  </data>
+  <data name="T_87248424" xml:space="preserve">
+    <value>Zeitraum</value>
+    <comment>Period</comment>
+  </data>
+  <data name="T_95206E05" xml:space="preserve">
+    <value>Neu für dich</value>
+    <comment>New to you</comment>
+  </data>
+  <data name="T_95305F35" xml:space="preserve">
+    <value>Deine Top-Künstler</value>
+    <comment>Your top artists</comment>
+  </data>
+  <data name="T_9544FEFC" xml:space="preserve">
+    <value>Frühaufsteher: Deine Musik läuft vor allem morgens.</value>
+    <comment>Early Bird: most of your music plays in the morning.</comment>
+  </data>
+  <data name="T_96C2AADA" xml:space="preserve">
+    <value>Bild sichern …</value>
+    <comment>Save Picture…</comment>
+  </data>
+  <data name="T_98CA3372" xml:space="preserve">
+    <value>Rückblick {0}</value>
+    <comment>Recap {0}</comment>
+  </data>
+  <data name="T_A3A83B25" xml:space="preserve">
+    <value>{0} Wiedergaben · {1} verschiedene Songs</value>
+    <comment>{0} plays · {1} different songs</comment>
+  </data>
+  <data name="T_A8761BA5" xml:space="preserve">
+    <value>Monat</value>
+    <comment>Month</comment>
+  </data>
+  <data name="T_A87C4D69" xml:space="preserve">
+    <value>Nachteule: Deine Musik läuft vor allem spät in der Nacht.</value>
+    <comment>Night Owl: most of your music plays late at night.</comment>
+  </data>
+  <data name="T_A9070428" xml:space="preserve">
+    <value>Alles, was du in Songless gehört hast – YouTube Music, Spotify und SoundCloud zusammen.</value>
+    <comment>Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together.</comment>
+  </data>
+  <data name="T_A9A73159" xml:space="preserve">
+    <value>in Musik</value>
+    <comment>in music</comment>
+  </data>
+  <data name="T_ADBCC5EE" xml:space="preserve">
+    <value>Minuten</value>
+    <comment>minutes</comment>
+  </data>
+  <data name="T_B0B13F81" xml:space="preserve">
+    <value>Lösen</value>
+    <comment>Unpin</comment>
+  </data>
+  <data name="T_B17284A7" xml:space="preserve">
+    <value>{0} Wiedergaben · {1} Minuten</value>
+    <comment>{0} plays · {1} minutes</comment>
+  </data>
+  <data name="T_B220CBD2" xml:space="preserve">
+    <value>Für 3 Stunden</value>
+    <comment>For 3 Hours</comment>
+  </data>
+  <data name="T_B568A370" xml:space="preserve">
+    <value>Eine App, alle Dienste</value>
+    <comment>One app, every service</comment>
+  </data>
+  <data name="T_B7F9064A" xml:space="preserve">
+    <value>Tage am Stück mit Musik, deine längste Serie</value>
+    <comment>days in a row with music, your longest streak</comment>
+  </data>
+  <data name="T_BB2DED47" xml:space="preserve">
+    <value>Nichts von deiner Musik passt zu „{0}“</value>
+    <comment>Nothing of Yours Matches “{0}”</comment>
+  </data>
+  <data name="T_BC103089" xml:space="preserve">
+    <value>DEIN RÜCKBLICK</value>
+    <comment>YOUR RECAP</comment>
+  </data>
+  <data name="T_BDA1AF41" xml:space="preserve">
+    <value>Bis ich sie beende</value>
+    <comment>Until I Turn It Off</comment>
+  </data>
+  <data name="T_C214A513" xml:space="preserve">
+    <value>Das sind {0} Stunden Musik.</value>
+    <comment>That's {0} hours of music.</comment>
+  </data>
+  <data name="T_CA0E5B5E" xml:space="preserve">
+    <value>Bis morgen</value>
+    <comment>Until Tomorrow</comment>
+  </data>
+  <data name="T_CBD53EC5" xml:space="preserve">
+    <value>Deine Musik</value>
+    <comment>Your Music</comment>
+  </data>
+  <data name="T_D212C597" xml:space="preserve">
+    <value>Hier zählt alles, was du hörst – von allen Diensten und deinen anderen Geräten.</value>
+    <comment>Songs you play are counted here, from every service and your other devices.</comment>
+  </data>
+  <data name="T_D27DFEE3" xml:space="preserve">
+    <value>Deine Top-Songs</value>
+    <comment>Your top songs</comment>
+  </data>
+  <data name="T_D6A7A951" xml:space="preserve">
+    <value>Dein Musikjahr, von allen Diensten</value>
+    <comment>Your year in music, from every service</comment>
+  </data>
+  <data name="T_D8D135B2" xml:space="preserve">
+    <value>Abendhörer: Deine Musik läuft, wenn der Tag geschafft ist.</value>
+    <comment>Evening Listener: your music comes on after the day is done.</comment>
+  </data>
+  <data name="T_DB27F0B9" xml:space="preserve">
+    <value>Abendhörer</value>
+    <comment>Evening Listener</comment>
+  </data>
+  <data name="T_DE17C0A1" xml:space="preserve">
+    <value>Songs, die du zum ersten Mal gehört hast</value>
+    <comment>songs you heard for the first time</comment>
+  </data>
+  <data name="T_DE9FF584" xml:space="preserve">
+    <value>Foto wählen</value>
+    <comment>Choose Photo</comment>
+  </data>
+  <data name="T_DECD5916" xml:space="preserve">
+    <value>Tageshörer: Deine Musik begleitet dich durch den Tag.</value>
+    <comment>Daytime Listener: your music keeps you company through the day.</comment>
+  </data>
+  <data name="T_E30E0DC6" xml:space="preserve">
+    <value>Dein Jahr, Monat für Monat</value>
+    <comment>Your year, month by month</comment>
+  </data>
+  <data name="T_E3ED8BB8" xml:space="preserve">
+    <value>Rückblick</value>
+    <comment>Recap</comment>
+  </data>
+  <data name="T_EC5F7A31" xml:space="preserve">
+    <value>Wofür ist sie? (Optional)</value>
+    <comment>What's it for? (Optional)</comment>
+  </data>
+  <data name="T_F91F074D" xml:space="preserve">
+    <value>Gesamt</value>
+    <comment>All Time</comment>
+  </data>
+  <data name="T_FBD2FD09" xml:space="preserve">
+    <value>Songs, die du ab jetzt hörst, werden hier gezählt – von allen Diensten.</value>
+    <comment>Songs you play from now on are counted here, from every service.</comment>
+  </data>
+  <!-- /win-n-data -->
   <data name="T_0010E6E5" xml:space="preserve">
     <value>„Lieblingssongs laden“ speichert jeden Song, den du likest, und die, die du schon gelikt hast, aus allen angemeldeten Diensten, ein paar auf einmal. Ohne „Über Mobilfunk laden“ warten sie auf WLAN; Songs, die du selbst lädst, starten immer. Spotify-Songs werden von YouTube Music gespeichert, da sich Spotifys eigener Ton nicht speichern lässt.</value>
     <comment>Download Liked Songs saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Without Download over Cellular they wait for Wi-Fi; songs you download yourself always start. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved.</comment>
