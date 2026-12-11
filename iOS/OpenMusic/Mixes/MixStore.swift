@@ -47,6 +47,11 @@ struct Mix: Identifiable, Hashable, Codable, Sendable {
 final class MixStore {
     private(set) var mixes: [Mix] = []
     @ObservationIgnored private let url: URL?
+    /// Playlists deleted here, and when: the hub passes the removal on to the other devices.
+    @ObservationIgnored private(set) var removed: [UUID: Date] = [:]
+    /// After every change made here (the hub sends it on).
+    @ObservationIgnored var onChange: (@MainActor () -> Void)?
+    private static let removedKey = "mixes.removed"
 
     static var defaultURL: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -56,6 +61,9 @@ final class MixStore {
     /// `url` nil keeps everything in memory (sample data, tests).
     init(url: URL?) {
         self.url = url
+        if url != nil, let saved = UserDefaults.standard.dictionary(forKey: Self.removedKey) as? [String: Double] {
+            removed = Dictionary(uniqueKeysWithValues: saved.compactMap { key, value in UUID(uuidString: key).map { ($0, Date(timeIntervalSince1970: value)) } })
+        }
         guard let url, let data = try? Data(contentsOf: url) else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -125,15 +133,62 @@ final class MixStore {
     func delete(_ id: UUID) -> (mix: Mix, index: Int)? {
         guard let i = index(id) else { return nil }
         let mix = mixes.remove(at: i)
+        removed[id] = Date()
+        saveRemoved()
         save()
         return (mix, i)
     }
 
-    /// Undo of `delete`: the playlist back where it was.
+    /// Undo of `delete`: the playlist back where it was (newer than its removal, so the other devices get it back).
     func reinsert(_ mix: Mix, at index: Int) {
         guard self.index(mix.id) == nil else { return }
+        var mix = mix
+        mix.updated = Date()
+        removed[mix.id] = nil
+        saveRemoved()
         mixes.insert(mix, at: min(index, mixes.count))
         save()
+    }
+
+    // MARK: From the hub
+
+    /// Another device's version of a playlist: taken when it is newer than this one (and than its removal here).
+    /// Returns whether it was.
+    @discardableResult
+    func applyRemote(_ mix: Mix) -> Bool {
+        if let gone = removed[mix.id], gone >= mix.updated { return false }
+        if let i = index(mix.id) {
+            guard mix.updated > mixes[i].updated else { return false }
+            mixes[i] = mix
+        } else {
+            mixes.append(mix)
+        }
+        removed[mix.id] = nil
+        saveRemoved()
+        save(notify: false)
+        return true
+    }
+
+    /// Another device deleted the playlist: it goes here too unless it was changed here after that.
+    @discardableResult
+    func removeRemote(_ id: UUID, at date: Date) -> Bool {
+        if let i = index(id) {
+            guard mixes[i].updated <= date else { return false }
+            mixes.remove(at: i)
+        }
+        if (removed[id] ?? .distantPast) < date { removed[id] = date }
+        saveRemoved()
+        save(notify: false)
+        return true
+    }
+
+    private func saveRemoved() {
+        guard url != nil else { return }
+        // A month is enough for every device to hear of a removal.
+        let cutoff = Date().addingTimeInterval(-30 * 86_400)
+        removed = removed.filter { $0.value > cutoff }
+        UserDefaults.standard.set(Dictionary(uniqueKeysWithValues: removed.map { ($0.key.uuidString, $0.value.timeIntervalSince1970) }),
+                                  forKey: Self.removedKey)
     }
 
     /// A restored backup: its playlists join these; one with the same id replaces the one here.
@@ -163,7 +218,8 @@ final class MixStore {
         return tracks.filter { seen.insert($0.id).inserted }
     }
 
-    private func save() {
+    private func save(notify: Bool = true) {
+        if notify { onChange?() }
         guard let url else { return }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601

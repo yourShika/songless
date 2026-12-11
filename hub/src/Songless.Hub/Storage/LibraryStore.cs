@@ -1,0 +1,140 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Songless.Hub.Protocol;
+
+namespace Songless.Hub.Storage;
+
+internal sealed class LibraryFile
+{
+    public int Version { get; set; } = 1;
+    public long Revision { get; set; }
+    public List<LibraryRecord> Records { get; set; } = [];
+}
+
+/// <summary>
+/// <c>library.json</c>: the records every device shares, newest change wins. Not thread-safe: the engine calls it
+/// under its lock. Saved at most every few seconds by the engine (and on shutdown).
+/// </summary>
+internal sealed class LibraryStore
+{
+    public const string FileName = "library.json";
+    /// <summary>Records kept at most (removals included); past it the oldest removals go first, then the oldest records.</summary>
+    public const int MaxRecords = 200_000;
+    /// <summary>One record's data, serialised.</summary>
+    public const int MaxRecordBytes = 512 * 1024;
+    public const int MaxCollectionLength = 32;
+    public const int MaxIdLength = 256;
+    public const int MaxPerPut = 500;
+    public const int DefaultSyncLimit = 500;
+
+    private readonly string _path;
+    private readonly Dictionary<(string, string), LibraryRecord> _records = [];
+
+    public long Revision { get; private set; }
+    public bool Dirty { get; private set; }
+
+    private LibraryStore(string path) => _path = path;
+
+    public static LibraryStore Open(string directory)
+    {
+        var store = new LibraryStore(Path.Combine(directory, FileName));
+        if (File.Exists(store._path))
+        {
+            var file = JsonSerializer.Deserialize(File.ReadAllText(store._path), LibraryJsonContext.Default.LibraryFile) ?? new LibraryFile();
+            store.Revision = file.Revision;
+            foreach (var record in file.Records) store._records[(record.Collection, record.Id)] = record;
+        }
+        return store;
+    }
+
+    public int Count => _records.Count;
+
+    /// <summary>Takes the records that are newer than what the hub has; returns them as stored (with revisions).</summary>
+    public List<LibraryRecord> Apply(IEnumerable<LibraryRecord> records, string deviceId)
+    {
+        var applied = new List<LibraryRecord>();
+        foreach (var record in records)
+        {
+            var key = (record.Collection, record.Id);
+            if (_records.TryGetValue(key, out var existing))
+            {
+                // Newest wins; on a tie only a removal replaces a record (the same change sent again by another device,
+                // a play both heard of, changes nothing and goes out to nobody).
+                var newer = record.UpdatedAt > existing.UpdatedAt
+                            || (record.UpdatedAt == existing.UpdatedAt && record.Deleted && !existing.Deleted);
+                if (!newer) continue;
+            }
+            Revision++;
+            var stored = record with
+            {
+                Revision = Revision,
+                DeviceId = deviceId,
+                Data = record.Deleted ? null : record.Data,
+            };
+            _records[key] = stored;
+            applied.Add(stored);
+        }
+        if (applied.Count > 0)
+        {
+            Dirty = true;
+            Trim();
+        }
+        return applied;
+    }
+
+    /// <summary>Records changed after <paramref name="since"/>, oldest change first.</summary>
+    public LibrarySyncResult Since(long since, int limit)
+    {
+        // Past the hub's counter: the hub's library was started again, so the device gets everything.
+        if (since > Revision || since < 0) since = 0;
+        var newer = _records.Values.Where(r => r.Revision > since).OrderBy(r => r.Revision).ToList();
+        var page = Pages(newer, limit).FirstOrDefault() ?? [];
+        return new LibrarySyncResult
+        {
+            Records = page,
+            Revision = page.Count > 0 ? page[^1].Revision : since,
+            More = newer.Count > page.Count,
+        };
+    }
+
+    /// <summary>Bytes a page of records may take in one message (under the 1 MiB limit, with room for the envelope).</summary>
+    public const int PageBytes = 768 * 1024;
+
+    /// <summary>Splits records into pages of at most <paramref name="limit"/> records and about <see cref="PageBytes"/>.</summary>
+    public static IEnumerable<List<LibraryRecord>> Pages(IEnumerable<LibraryRecord> records, int limit)
+    {
+        var page = new List<LibraryRecord>();
+        var bytes = 0;
+        foreach (var record in records)
+        {
+            var size = 200 + record.Collection.Length + record.Id.Length + (record.Data?.GetRawText().Length ?? 0);
+            if (page.Count > 0 && (page.Count >= limit || bytes + size > PageBytes))
+            {
+                yield return page;
+                page = [];
+                bytes = 0;
+            }
+            page.Add(record);
+            bytes += size;
+        }
+        if (page.Count > 0) yield return page;
+    }
+
+    private void Trim()
+    {
+        if (_records.Count <= MaxRecords) return;
+        var drop = _records.Values.OrderBy(r => r.Deleted ? 0 : 1).ThenBy(r => r.Revision).Take(_records.Count - MaxRecords).ToList();
+        foreach (var record in drop) _records.Remove((record.Collection, record.Id));
+    }
+
+    public void Save()
+    {
+        var file = new LibraryFile { Revision = Revision, Records = _records.Values.OrderBy(r => r.Revision).ToList() };
+        HubStore.WritePrivateFile(_path, JsonSerializer.SerializeToUtf8Bytes(file, LibraryJsonContext.Default.LibraryFile));
+        Dirty = false;
+    }
+}
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(LibraryFile))]
+internal sealed partial class LibraryJsonContext : JsonSerializerContext;

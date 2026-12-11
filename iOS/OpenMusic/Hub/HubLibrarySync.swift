@@ -1,0 +1,184 @@
+import Foundation
+import OpenMusicCore
+import SonglessHubKit
+
+/// Keeps the Songless playlists and the plays (for Stats and Recap) the same on every device paired with the hub:
+/// on connecting it takes what changed elsewhere, then sends what changed here; while connected, changes go both ways
+/// as they happen. The newest change of a playlist wins; plays only add up.
+@MainActor
+final class HubLibrarySync {
+    private weak var model: AppModel?
+    private let hubID: String
+    private var pushTask: Task<Void, Never>?
+    private var catchingUp = false
+
+    init(model: AppModel, hubID: String) {
+        self.model = model
+        self.hubID = hubID
+    }
+
+    // MARK: State kept per hub
+
+    private var defaultsPrefix: String { "hub.library.\(hubID)." }
+
+    /// The hub revision this iPhone has seen.
+    private var revision: Int64 {
+        get { (UserDefaults.standard.object(forKey: defaultsPrefix + "revision") as? NSNumber)?.int64Value ?? 0 }
+        set { UserDefaults.standard.set(NSNumber(value: newValue), forKey: defaultsPrefix + "revision") }
+    }
+
+    /// The version (seconds) of each playlist the hub has from here or sent here: a playlist newer than that is sent.
+    private var known: [String: Int64] {
+        get { (UserDefaults.standard.dictionary(forKey: defaultsPrefix + "mixes") as? [String: NSNumber])?.mapValues(\.int64Value) ?? [:] }
+        set { UserDefaults.standard.set(newValue.mapValues { NSNumber(value: $0) }, forKey: defaultsPrefix + "mixes") }
+    }
+
+    // MARK: Connecting
+
+    /// After every welcome from a hub that keeps a library.
+    func connected(_ client: HubClient) {
+        guard client.hasLibrary, !catchingUp else { return }
+        catchingUp = true
+        Task {
+            defer { catchingUp = false }
+            do {
+                var since = revision
+                while true {
+                    let page = try await client.librarySync(since: since)
+                    apply(page.records)
+                    since = page.revision
+                    revision = since
+                    guard page.more == true else { break }
+                }
+                try await push(client)
+            } catch {
+                diag("hub", "library sync: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// Another device changed something.
+    func changed(_ change: HubLibraryChanged) {
+        apply(change.records)
+        revision = max(revision, change.revision)
+    }
+
+    /// A playlist or a play changed here: sent a moment later (changes in a row go together).
+    func localChange(_ client: HubClient?) {
+        guard let client, client.hasLibrary, client.connectionState == .connected else { return }
+        pushTask?.cancel()
+        pushTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled, let self, !self.catchingUp else { return }
+            do { try await self.push(client) } catch { diag("hub", "library send: \(error.localizedDescription)") }
+        }
+    }
+
+    // MARK: Records
+
+    private func apply(_ records: [HubLibraryRecord]) {
+        guard let model else { return }
+        var plays: [PlayLog.Play] = []
+        var known = self.known
+        for record in records {
+            switch record.collection {
+            case "mix":
+                guard let id = UUID(uuidString: record.id) else { continue }
+                let at = Date(timeIntervalSince1970: TimeInterval(record.updatedAt) / 1000)
+                if record.isDeleted {
+                    model.mixes.removeRemote(id, at: at)
+                } else if let data = record.data, let shared = try? data.decode(SharedMix.self) {
+                    model.mixes.applyRemote(shared.mix(id: id))
+                }
+                known[record.id] = max(known[record.id] ?? 0, record.updatedAt / 1000)
+            case "play":
+                guard !record.isDeleted, let data = record.data, let shared = try? data.decode(SharedPlay.self),
+                      let track = Track(hub: shared.track) else { continue }
+                plays.append(PlayLog.Play(track: track, at: Date(timeIntervalSince1970: TimeInterval(shared.at) / 1000),
+                                          seconds: shared.seconds, synced: true))
+            default:
+                continue  // a kind this version doesn't know
+            }
+        }
+        self.known = known
+        if !plays.isEmpty { model.playLog.mergeRemote(plays) }
+    }
+
+    /// Sends the playlists changed or deleted here since the hub last had them, and the plays it hasn't got.
+    private func push(_ client: HubClient) async throws {
+        guard let model else { return }
+        var known = self.known
+        var records: [HubLibraryRecord] = []
+        for mix in model.mixes.mixes {
+            let version = Int64(mix.updated.timeIntervalSince1970)
+            guard version > (known[mix.id.uuidString] ?? 0) else { continue }
+            records.append(HubLibraryRecord(collection: "mix", id: mix.id.uuidString, updatedAt: version * 1000,
+                                            data: try HubJSON.from(SharedMix(mix))))
+            known[mix.id.uuidString] = version
+        }
+        for (id, date) in model.mixes.removed {
+            let version = Int64(date.timeIntervalSince1970)
+            guard version > (known[id.uuidString] ?? 0) else { continue }
+            records.append(HubLibraryRecord(collection: "mix", id: id.uuidString, updatedAt: version * 1000, deleted: true, data: nil))
+            known[id.uuidString] = version
+        }
+        // Playlists one at a time when they are big (a message holds 1 MiB).
+        for batch in records.pieces(of: 20) { try await client.libraryPut(batch) }
+        self.known = known
+
+        let plays = model.playLog.unsynced
+        for batch in plays.pieces(of: 400) {
+            let records = try batch.map { play in
+                HubLibraryRecord(collection: "play", id: play.id, updatedAt: Int64(play.at.timeIntervalSince1970) * 1000,
+                                 data: try HubJSON.from(SharedPlay(play)))
+            }
+            try await client.libraryPut(records)
+            model.playLog.markSynced(Set(batch.map(\.id)))
+        }
+        if !records.isEmpty || !plays.isEmpty {
+            diag("hub", "library: sent \(records.count) playlist change(s) and \(plays.count) play(s)")
+        }
+    }
+}
+
+/// A Songless playlist as the hub carries it (the same shape the PC reads).
+private struct SharedMix: Codable {
+    var title: String
+    var tracks: [HubTrack]
+    /// Unix ms.
+    var created: Int64
+    var updated: Int64
+
+    init(_ mix: Mix) {
+        title = mix.title
+        tracks = mix.tracks.map(HubTrack.init)
+        created = Int64(mix.created.timeIntervalSince1970 * 1000)
+        updated = Int64(mix.updated.timeIntervalSince1970) * 1000
+    }
+
+    func mix(id: UUID) -> Mix {
+        var mix = Mix(id: id, title: title, tracks: tracks.compactMap(Track.init(hub:)),
+                      created: Date(timeIntervalSince1970: TimeInterval(created) / 1000))
+        mix.updated = Date(timeIntervalSince1970: TimeInterval(updated) / 1000)
+        return mix
+    }
+}
+
+private struct SharedPlay: Codable {
+    var track: HubTrack
+    /// Unix ms.
+    var at: Int64
+    var seconds: Double
+
+    init(_ play: PlayLog.Play) {
+        track = HubTrack(play.track)
+        at = Int64(play.at.timeIntervalSince1970) * 1000
+        seconds = play.seconds
+    }
+}
+
+private extension Array {
+    func pieces(of size: Int) -> [[Element]] {
+        stride(from: 0, to: count, by: size).map { Array(self[$0..<Swift.min($0 + size, count)]) }
+    }
+}

@@ -801,7 +801,6 @@
 "Reduce Vocals doesn't work with this song." = "„Ścisz wokal” nie działa z tym utworem.";
 
 /* Songless Hub: Hub/*.swift, Settings › Devices & Hub */
-"Other devices see this iPhone while Songless is open or playing." = "Inne urządzenia widzą tego iPhone’a, gdy Songless jest otwarty lub odtwarza muzykę.";
 "No Hub" = "Brak huba";
 "Pair this iPhone with your Songless Hub to see your other devices and play on them." = "Sparuj tego iPhone’a z Twoim Songless Hub, aby widzieć Twoje inne urządzenia i odtwarzać na nich muzykę.";
 "Set Up Devices & Hub" = "Skonfiguruj urządzenia i hub";
@@ -1094,3 +1093,9 @@
 "days in a row with music, your longest streak" = "dni z rzędu z muzyką, twoja najdłuższa seria";
 "That's %@ days of music." = "To %@ dni muzyki.";
 "That's %lld hours of music." = "To %lld godzin muzyki.";
+
+/* Hub library */
+"Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay the same on every device paired with this hub." = "Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless i historia słuchania do statystyk są takie same na wszystkich urządzeniach połączonych z tym hubem.";
+
+/* Hub */
+"Other devices see this iPhone while Songless is open or playing." = "Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra.";

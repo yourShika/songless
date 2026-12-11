@@ -60,6 +60,8 @@ final class HubSession {
     @ObservationIgnored private var wasPlaying = false
     /// Commands from other devices under way: playback they start doesn't pause the others.
     @ObservationIgnored private var runningCommands = 0
+    /// Songless playlists and plays shared with the other devices.
+    @ObservationIgnored private var library: HubLibrarySync?
 
     init(model: AppModel) {
         self.model = model
@@ -135,7 +137,15 @@ final class HubSession {
             return await self.run(incoming)
         }
         client.onRevoked = { [weak self] reason in self?.revoked(reason) }
-        client.onWelcome = { [weak self] _ in self?.publishNow() }
+        let library = model.map { HubLibrarySync(model: $0, hubID: credentials.hubId) }
+        self.library = library
+        client.onWelcome = { [weak self, weak client] _ in
+            self?.publishNow()
+            if let client { library?.connected(client) }
+        }
+        client.onLibraryChanged = { change in library?.changed(change) }
+        model?.mixes.onChange = { [weak self] in self?.library?.localChange(self?.client) }
+        model?.playLog.onChange = { [weak self] in self?.library?.localChange(self?.client) }
         client.onDiagnostic = { message in diag("hub", message) }
         self.client = client
         endedReason = nil

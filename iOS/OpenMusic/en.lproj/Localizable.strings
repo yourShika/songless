@@ -801,7 +801,6 @@
 "Reduce Vocals doesn't work with this song." = "Reduce Vocals doesn't work with this song.";
 
 /* Songless Hub: Hub/*.swift, Settings › Devices & Hub */
-"Other devices see this iPhone while Songless is open or playing." = "Other devices see this iPhone while Songless is open or playing.";
 "No Hub" = "No Hub";
 "Pair this iPhone with your Songless Hub to see your other devices and play on them." = "Pair this iPhone with your Songless Hub to see your other devices and play on them.";
 "Set Up Devices & Hub" = "Set Up Devices & Hub";
@@ -1094,3 +1093,9 @@
 "days in a row with music, your longest streak" = "days in a row with music, your longest streak";
 "That's %@ days of music." = "That's %@ days of music.";
 "That's %lld hours of music." = "That's %lld hours of music.";
+
+/* Hub library */
+"Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay the same on every device paired with this hub." = "Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.";
+
+/* Hub */
+"Other devices see this iPhone while Songless is open or playing." = "Other devices see this iPhone while Songless is open or playing.";

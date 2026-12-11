@@ -315,6 +315,99 @@ public struct HubWelcome: Decodable, Sendable, Hashable {
     public var heartbeatSeconds: Int
     public var presenceTimeoutSeconds: Int
     public var snapshot: HubSnapshot
+    /// Older hubs send none.
+    public var features: [String]?
+}
+
+// MARK: Library (section 7a)
+
+/// Any JSON value: a library record's `data`, which only the app reads.
+public enum HubJSON: Codable, Sendable, Hashable {
+    case null
+    case bool(Bool)
+    case number(Double)
+    case string(String)
+    case array([HubJSON])
+    case object([String: HubJSON])
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() { self = .null }
+        else if let value = try? container.decode(Bool.self) { self = .bool(value) }
+        else if let value = try? container.decode(Double.self) { self = .number(value) }
+        else if let value = try? container.decode(String.self) { self = .string(value) }
+        else if let value = try? container.decode([HubJSON].self) { self = .array(value) }
+        else { self = .object(try container.decode([String: HubJSON].self)) }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .null: try container.encodeNil()
+        case .bool(let value): try container.encode(value)
+        case .number(let value): try container.encode(value)
+        case .string(let value): try container.encode(value)
+        case .array(let value): try container.encode(value)
+        case .object(let value): try container.encode(value)
+        }
+    }
+
+    /// Any Encodable as JSON.
+    public static func from<T: Encodable>(_ value: T) throws -> HubJSON {
+        try JSONDecoder().decode(HubJSON.self, from: JSONEncoder().encode(value))
+    }
+
+    /// The JSON read as `T`.
+    public func decode<T: Decodable>(_ type: T.Type) throws -> T {
+        try JSONDecoder().decode(type, from: JSONEncoder().encode(self))
+    }
+}
+
+public struct HubLibraryRecord: Codable, Sendable, Hashable {
+    public var collection: String
+    public var id: String
+    /// Unix ms.
+    public var updatedAt: Int64
+    public var deleted: Bool?
+    public var data: HubJSON?
+    /// Set by the hub.
+    public var revision: Int64?
+    public var deviceId: String?
+
+    public init(collection: String, id: String, updatedAt: Int64, deleted: Bool = false, data: HubJSON?) {
+        self.collection = collection
+        self.id = id
+        self.updatedAt = updatedAt
+        self.deleted = deleted ? true : nil
+        self.data = deleted ? nil : data
+    }
+
+    public var isDeleted: Bool { deleted == true }
+}
+
+public struct HubLibraryPage: Decodable, Sendable {
+    public var records: [HubLibraryRecord]
+    public var revision: Int64
+    public var more: Bool?
+}
+
+public struct HubLibraryPutResult: Decodable, Sendable {
+    public var revision: Int64
+    public var applied: Int
+}
+
+struct LibrarySyncData: Encodable {
+    var since: Int64
+    var limit: Int?
+}
+
+struct LibraryPutData: Encodable {
+    var records: [HubLibraryRecord]
+}
+
+public struct HubLibraryChanged: Decodable, Sendable {
+    public var records: [HubLibraryRecord]
+    public var revision: Int64
 }
 
 struct ErrorData: Codable {

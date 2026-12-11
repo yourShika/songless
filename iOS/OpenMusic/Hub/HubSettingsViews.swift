@@ -44,7 +44,7 @@ struct HubSettingsPage: View {
                 } header: {
                     Text("This iPhone").foregroundStyle(.secondaryText)
                 } footer: {
-                    Text("Other devices see this iPhone while Songless is open or playing.")
+                    Text("Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.")
                         .foregroundStyle(.secondaryText)
                 }
                 Section {

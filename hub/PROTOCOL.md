@@ -309,6 +309,35 @@ Examples:
 ← {"type":"error","re":"r8","data":{"code":"commandFailed","reason":"providerUnavailable","message":"Spotify isn't signed in on Desktop"}}
 ```
 
+## 7a. Library (shared records)
+
+Hubs that send `"features":["library"]` in `welcome` keep records every device shares: the Songless playlists
+(`collection: "mix"`), plays for Stats and Recap (`"play"`) and whatever later needs to be the same everywhere. The hub
+doesn't look inside `data`; it only keeps the newest version of each `collection`/`id`.
+
+```
+LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: unix ms, deleted?: bool,
+                  data?: object|array (≤ 512 KiB, required unless deleted), revision: long (hub), deviceId: string (hub) }
+```
+
+| Type | `data` | Reply `ok` data |
+| --- | --- | --- |
+| `library.sync` | `{ since: revision, limit?: 1–500 }` | `{ records, revision, more }` |
+| `library.put` | `{ records: LibraryRecord[] (≤ 500) }` | `{ revision, applied }` |
+| `library.changed` (hub to client) | `{ records, revision }` | |
+
+- **Newest wins.** A put record replaces the hub's only if its `updatedAt` is later (on a tie only a removal replaces
+  it). Older and equal records are dropped silently (`applied` counts the rest), so sending a record again is harmless.
+- **Removals stay** as `deleted: true` without data, so devices that were away learn of them.
+- **Catching up.** After `welcome`, a device sends `library.sync` with the last `revision` it saw (0 the first time)
+  and repeats from the reply's `revision` while `more` is true; then it puts what changed on it while it was away.
+  A `since` past the hub's counter (the hub's data was reset) returns everything from the start.
+- **Live.** Every applied put goes to the other online devices as `library.changed` (not back to the sender), in
+  pieces under the message limit. Its `revision` is the hub's counter after the put.
+- Collections used by Songless: `mix` (id: the playlist's UUID; data `{ title, tracks: Track[], created, updated }`,
+  dates as Unix ms) and `play` (id: `<provider>:<trackId>@<unix seconds>`, `updatedAt` the play's time; data `{ track: Track, at: unix ms,
+  seconds }`).
+
 ## 8. Commands
 
 | `kind` | Fields | The target should |

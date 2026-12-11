@@ -13,8 +13,14 @@ final class PlayLog {
         var at: Date
         /// About how long it played (the song's length, at most 10 minutes; 3 minutes when unknown).
         var seconds: Double
+        /// On the hub already (sent from here, or heard from there).
+        var synced: Bool?
+        /// The same for every device: `<provider>:<id>@<unix seconds>`.
         var id: String { "\(track.id)@\(Int(at.timeIntervalSince1970))" }
     }
+
+    /// After plays were added here (the hub sends them on).
+    @ObservationIgnored var onChange: (@MainActor () -> Void)?
 
     private(set) var plays: [Play] = []
     @ObservationIgnored private let file: URL?
@@ -35,6 +41,28 @@ final class PlayLog {
 
     func record(_ played: PlayedTrack) { merge([played]) }
 
+    /// Plays not on the hub yet, oldest first.
+    var unsynced: [Play] { plays.filter { $0.synced != true } }
+
+    func markSynced(_ ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        for i in plays.indices where ids.contains(plays[i].id) { plays[i].synced = true }
+        save()
+    }
+
+    /// Plays from another device (already on the hub).
+    func mergeRemote(_ remote: [Play]) {
+        var added = false
+        for var play in remote {
+            if plays.contains(where: { $0.track.id == play.track.id && abs($0.at.timeIntervalSince(play.at)) < 90 }) { continue }
+            play.synced = true
+            let index = plays.lastIndex { $0.at <= play.at }.map { $0 + 1 } ?? 0
+            plays.insert(play, at: index)
+            added = true
+        }
+        if added { save() }
+    }
+
     /// Adds plays not in the log yet (the same song within 90 s of one already there is the same play).
     func merge(_ played: [PlayedTrack]) {
         var added = false
@@ -48,7 +76,10 @@ final class PlayLog {
             plays.insert(play, at: index)
             added = true
         }
-        if added { save() }
+        if added {
+            save()
+            onChange?()
+        }
     }
 
     /// History's Clear and Remove: the same plays leave the statistics.
