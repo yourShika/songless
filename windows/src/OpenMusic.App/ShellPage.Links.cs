@@ -128,6 +128,9 @@ public sealed partial class ShellPage
 
     /// <summary>Search: a pasted Spotify, YouTube or SoundCloud link opens what it points at (iOS SearchPage). True when
     /// the text was one.</summary>
+    /// <summary>Self-test: as if <paramref name="text"/> was pasted into Search.</summary>
+    internal bool PasteIntoSearch(string text) => OpenPastedLink(SearchBox, text);
+
     private bool OpenPastedLink(AutoSuggestBox box, string text)
     {
         if (!(text.Contains('/') || text.StartsWith("spotify:", StringComparison.Ordinal)) || ServiceLink.Find(text) is not { } link) return false;

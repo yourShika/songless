@@ -633,7 +633,22 @@
     "Spotify didn't issue a token: {0}": "Spotify hat kein Token ausgestellt: {0}",
     "Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play & Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.": "„Lückenlose Alben“ spielt die Titel eines Albums ohne Pause nacheinander, so wie die Platte gemacht wurde. „Weich starten & pausieren“ macht Start und Stopp sanfter. Überblenden funktioniert bei Titeln von YouTube Music; Spotify nutzt die eigene Einstellung in der Spotify-App.",
     "YouTube Music and Spotify in one fast player, on all your devices.": "YouTube Music und Spotify in einem schnellen Player, auf all deinen Geräten.",
-    "Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts.": "Songs beginnen dort, wo ihr Ton beginnt, und der nächste Song (oder die Überblendung) startet dort, wo ein langes leises Ende beginnt."
+    "Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts.": "Songs beginnen dort, wo ihr Ton beginnt, und der nächste Song (oder die Überblendung) startet dort, wo ein langes leises Ende beginnt.",
+    "Cookie": "Cookie",
+    "In a browser signed in to music.youtube.com, open the developer tools, copy the Cookie request header from any request to music.youtube.com, and paste it here. It's stored only on this PC, encrypted for your Windows account.": "Öffne in einem Browser, der bei music.youtube.com angemeldet ist, die Entwicklertools, kopiere den Cookie-Header einer beliebigen Anfrage an music.youtube.com und füge ihn hier ein. Er wird nur auf diesem PC gespeichert, verschlüsselt für dein Windows-Konto.",
+    "New songs added to these albums and playlists download by themselves.": "Neue Songs in diesen Alben und Playlists werden automatisch geladen.",
+    "New songs download by themselves.": "Neue Songs werden automatisch geladen.",
+    "None of these songs are downloaded.": "Keiner dieser Songs ist geladen.",
+    "Nothing is playing.": "Gerade läuft nichts.",
+    "Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Play, pause, next, previous and Like leave the window where it is. Click a link to copy it.": "Leg einen dieser Links in eine Desktop-Verknüpfung, ein Hotkey-Tool, eine Stream-Deck-Taste oder ein Browser-Lesezeichen: Beim Öffnen führt Songless den Befehl aus. Wiedergabe, Pause, Weiter, Zurück und „Gefällt mir“ lassen das Fenster, wo es ist. Klick auf einen Link, um ihn zu kopieren.",
+    "Removed the downloads of “{0}”": "Downloads von „{0}“ entfernt",
+    "Saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved.": "Lädt jeden Song, den du likest, und die, die du schon gelikt hast, aus allen angemeldeten Diensten, ein paar auf einmal. Spotify-Songs werden von YouTube Music geladen, da sich Spotifys eigener Ton nicht speichern lässt.",
+    "Shortcuts & Links": "Kurzbefehle & Links",
+    "Stop Keeping": "Nicht mehr laden",
+    "The saved songs, their lyrics and Canvas clips are deleted from this PC. Your liked songs and playlists stay.": "Die geladenen Songs, ihre Songtexte und Canvas-Clips werden von diesem PC gelöscht. Deine Lieblingssongs und Playlists bleiben.",
+    "While Now Playing or full-screen lyrics is open and music plays, the screen doesn't turn off.": "Solange „Jetzt läuft“ oder der Songtext im Vollbild offen ist und Musik läuft, bleibt der Bildschirm an.",
+    "songless:// links for desktop shortcuts, hotkeys and the Stream Deck": "songless://-Links für Desktop-Verknüpfungen, Hotkeys und das Stream Deck",
+    "{0} of {1} on this PC": "{0} von {1} auf diesem PC"
   },
   "pl": {
     "Couldn't move it. {0}": "Nie udało się przenieść. {0}",
@@ -1269,6 +1284,21 @@
     "Spotify didn't issue a token: {0}": "Spotify nie wydał tokenu: {0}",
     "Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play & Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.": "„Albumy bez przerw” odtwarza utwory z jednego albumu jeden po drugim, tak jak powstała płyta. „Płynny start i pauza” łagodzi rozpoczynanie i zatrzymywanie. Płynne przejście działa dla utworów z YouTube Music; Spotify używa własnego ustawienia w aplikacji Spotify.",
     "YouTube Music and Spotify in one fast player, on all your devices.": "YouTube Music i Spotify w jednym szybkim odtwarzaczu, na wszystkich Twoich urządzeniach.",
-    "Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts.": "Utwory zaczynają się tam, gdzie zaczyna się dźwięk, a następny utwór (lub przenikanie) startuje tam, gdzie zaczyna się długie ciche zakończenie."
+    "Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts.": "Utwory zaczynają się tam, gdzie zaczyna się dźwięk, a następny utwór (lub przenikanie) startuje tam, gdzie zaczyna się długie ciche zakończenie.",
+    "Cookie": "Cookie",
+    "In a browser signed in to music.youtube.com, open the developer tools, copy the Cookie request header from any request to music.youtube.com, and paste it here. It's stored only on this PC, encrypted for your Windows account.": "W przeglądarce zalogowanej do music.youtube.com otwórz narzędzia deweloperskie, skopiuj nagłówek Cookie z dowolnego żądania do music.youtube.com i wklej go tutaj. Jest przechowywany tylko na tym komputerze, zaszyfrowany dla Twojego konta Windows.",
+    "New songs added to these albums and playlists download by themselves.": "Nowe utwory dodane do tych albumów i playlist pobierają się same.",
+    "New songs download by themselves.": "Nowe utwory pobierają się same.",
+    "None of these songs are downloaded.": "Żaden z tych utworów nie jest pobrany.",
+    "Nothing is playing.": "Nic nie jest odtwarzane.",
+    "Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Play, pause, next, previous and Like leave the window where it is. Click a link to copy it.": "Umieść jeden z tych linków w skrócie na pulpicie, narzędziu do skrótów klawiszowych, przycisku Stream Deck lub zakładce przeglądarki: otwarcie go wykonuje polecenie w Songless. Odtwarzanie, pauza, następny, poprzedni i „Lubię to” nie ruszają okna. Kliknij link, aby go skopiować.",
+    "Removed the downloads of “{0}”": "Usunięto pobrane z „{0}”",
+    "Saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved.": "Pobiera każdy polubiony utwór, także te polubione wcześniej, ze wszystkich zalogowanych serwisów, po kilka naraz. Utwory ze Spotify są pobierane z YouTube Music, bo dźwięku Spotify nie da się zapisać.",
+    "Shortcuts & Links": "Skróty i linki",
+    "Stop Keeping": "Przestań pobierać",
+    "The saved songs, their lyrics and Canvas clips are deleted from this PC. Your liked songs and playlists stay.": "Pobrane utwory, ich teksty i klipy Canvas zostaną usunięte z tego komputera. Polubione utwory i playlisty zostają.",
+    "While Now Playing or full-screen lyrics is open and music plays, the screen doesn't turn off.": "Gdy otwarty jest ekran „Teraz odtwarzane” lub tekst na pełnym ekranie i gra muzyka, ekran się nie wyłącza.",
+    "songless:// links for desktop shortcuts, hotkeys and the Stream Deck": "Linki songless:// do skrótów na pulpicie, klawiszy i Stream Decka",
+    "{0} of {1} on this PC": "{0} z {1} na tym komputerze"
   }
 }
