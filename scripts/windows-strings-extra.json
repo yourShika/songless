@@ -512,7 +512,9 @@
     "Couldn't read that photo.": "Das Foto lässt sich nicht lesen.",
     "Picture copied": "Bild kopiert",
     "Save Picture…": "Bild sichern …",
-    "Songs you play are counted here, from every service and your other devices.": "Hier zählt alles, was du hörst – von allen Diensten und deinen anderen Geräten."
+    "Songs you play are counted here, from every service and your other devices.": "Hier zählt alles, was du hörst – von allen Diensten und deinen anderen Geräten.",
+    "Works for YouTube Music, SoundCloud and downloaded songs. Spotify songs play in the Spotify app, which has an equalizer of its own.": "Wirkt bei YouTube Music, SoundCloud und geladenen Songs. Spotify-Songs laufen in der Spotify-App, die einen eigenen Equalizer hat.",
+    "The equalizer couldn't start on this PC.": "Der Equalizer konnte auf diesem PC nicht starten."
   },
   "pl": {
     "Exit Full Screen": "Zamknij pełny ekran",
@@ -1027,6 +1029,8 @@
     "Couldn't read that photo.": "Nie udało się odczytać tego zdjęcia.",
     "Picture copied": "Skopiowano obraz",
     "Save Picture…": "Zapisz obraz…",
-    "Songs you play are counted here, from every service and your other devices.": "Tu liczy się wszystko, czego słuchasz – ze wszystkich serwisów i innych urządzeń."
+    "Songs you play are counted here, from every service and your other devices.": "Tu liczy się wszystko, czego słuchasz – ze wszystkich serwisów i innych urządzeń.",
+    "Works for YouTube Music, SoundCloud and downloaded songs. Spotify songs play in the Spotify app, which has an equalizer of its own.": "Działa dla YouTube Music, SoundCloud i pobranych utworów. Utwory ze Spotify grają w aplikacji Spotify, która ma własny korektor.",
+    "The equalizer couldn't start on this PC.": "Nie udało się uruchomić korektora na tym komputerze."
   }
 }

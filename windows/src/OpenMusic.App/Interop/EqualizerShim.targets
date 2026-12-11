@@ -1,0 +1,26 @@
+<Project>
+  <!-- The equalizer's activation shim, SonglessEq.dll (see EqualizerShimTask.cs and Services/EqualizerEffect.cs):
+       written into obj at build time for the target architecture, copied next to Songless.exe in builds and publishes
+       (so the MSI, which harvests the publish folder, carries it). app.manifest names it for the class
+       Songless.Equalizer. -->
+  <UsingTask TaskName="WriteEqualizerShim" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <Task>
+      <Code Type="Class" Language="cs" Source="$(MSBuildThisFileDirectory)EqualizerShimTask.cs" />
+    </Task>
+  </UsingTask>
+
+  <PropertyGroup>
+    <EqualizerShimArchitecture Condition="'$(RuntimeIdentifier)' == 'win-arm64'">arm64</EqualizerShimArchitecture>
+    <EqualizerShimArchitecture Condition="'$(EqualizerShimArchitecture)' == ''">x64</EqualizerShimArchitecture>
+    <EqualizerShimFile>$(BaseIntermediateOutputPath)songless-eq\$(EqualizerShimArchitecture)\SonglessEq.dll</EqualizerShimFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="Interop\EqualizerShimTask.cs" />
+    <None Include="$(EqualizerShimFile)" Link="SonglessEq.dll" Visible="false" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="WriteEqualizerShim" BeforeTargets="AssignTargetPaths" Inputs="$(MSBuildThisFileDirectory)EqualizerShimTask.cs" Outputs="$(EqualizerShimFile)">
+    <WriteEqualizerShim OutputFile="$(EqualizerShimFile)" Architecture="$(EqualizerShimArchitecture)" />
+  </Target>
+</Project>

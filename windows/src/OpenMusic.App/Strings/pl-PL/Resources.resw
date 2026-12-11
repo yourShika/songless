@@ -4,6 +4,96 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <!-- win-eq: Settings › Equalizer -->
+  <data name="T_C5394F8F" xml:space="preserve">
+    <value>Korektor</value>
+    <comment>Equalizer</comment>
+  </data>
+  <data name="T_C91EB13E" xml:space="preserve">
+    <value>Ustawienie</value>
+    <comment>Preset</comment>
+  </data>
+  <data name="T_9525B78E" xml:space="preserve">
+    <value>Własne</value>
+    <comment>Custom</comment>
+  </data>
+  <data name="T_4F170FBA" xml:space="preserve">
+    <value>Płasko</value>
+    <comment>Flat</comment>
+  </data>
+  <data name="T_82C1599E" xml:space="preserve">
+    <value>Wzmocnienie basów</value>
+    <comment>Bass Booster</comment>
+  </data>
+  <data name="T_6E7C6702" xml:space="preserve">
+    <value>Redukcja basów</value>
+    <comment>Bass Reducer</comment>
+  </data>
+  <data name="T_17B0F007" xml:space="preserve">
+    <value>Wzmocnienie sopranów</value>
+    <comment>Treble Booster</comment>
+  </data>
+  <data name="T_00FE04DB" xml:space="preserve">
+    <value>Redukcja sopranów</value>
+    <comment>Treble Reducer</comment>
+  </data>
+  <data name="T_28BA2112" xml:space="preserve">
+    <value>Wzmocnienie wokalu</value>
+    <comment>Vocal Booster</comment>
+  </data>
+  <data name="T_D1060082" xml:space="preserve">
+    <value>Loudness</value>
+    <comment>Loudness</comment>
+  </data>
+  <data name="T_BA4796D4" xml:space="preserve">
+    <value>Rock</value>
+    <comment>Rock</comment>
+  </data>
+  <data name="T_B6386070" xml:space="preserve">
+    <value>Pop</value>
+    <comment>Pop</comment>
+  </data>
+  <data name="T_0BBC1BD7" xml:space="preserve">
+    <value>Elektronika</value>
+    <comment>Electronic</comment>
+  </data>
+  <data name="T_B57D5BAC" xml:space="preserve">
+    <value>Hip-hop</value>
+    <comment>Hip-Hop</comment>
+  </data>
+  <data name="T_1C3AB782" xml:space="preserve">
+    <value>Akustyczny</value>
+    <comment>Acoustic</comment>
+  </data>
+  <data name="T_AE2B3CCE" xml:space="preserve">
+    <value>Klasyka</value>
+    <comment>Classical</comment>
+  </data>
+  <data name="T_7C1D7610" xml:space="preserve">
+    <value>Jazz</value>
+    <comment>Jazz</comment>
+  </data>
+  <data name="T_49F5063B" xml:space="preserve">
+    <value>Późny wieczór</value>
+    <comment>Late Night</comment>
+  </data>
+  <data name="T_41A68F32" xml:space="preserve">
+    <value>Małe głośniki</value>
+    <comment>Small Speakers</comment>
+  </data>
+  <data name="T_7BED0390" xml:space="preserve">
+    <value>Przy podbiciach cały utwór jest najpierw nieco ściszany, żeby nie przesterował.</value>
+    <comment>Boosts lower the whole song a little first, so it doesn't distort.</comment>
+  </data>
+  <data name="T_0FE7333A" xml:space="preserve">
+    <value>Działa dla YouTube Music, SoundCloud i pobranych utworów. Utwory ze Spotify grają w aplikacji Spotify, która ma własny korektor.</value>
+    <comment>Works for YouTube Music, SoundCloud and downloaded songs. Spotify songs play in the Spotify app, which has an equalizer of its own.</comment>
+  </data>
+  <data name="T_176A3128" xml:space="preserve">
+    <value>Nie udało się uruchomić korektora na tym komputerze.</value>
+    <comment>The equalizer couldn't start on this PC.</comment>
+  </data>
+  <!-- /win-eq -->
   <!-- win-n-shell -->
   <data name="T_05767C2C" xml:space="preserve">
     <value>Inna aplikacja używa tych klawiszy.</value>

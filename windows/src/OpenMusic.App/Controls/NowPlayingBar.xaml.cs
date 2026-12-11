@@ -298,12 +298,23 @@ public sealed partial class NowPlayingBar : UserControl
         _outputBox = new ComboBox { Header = Strings.T("Play On"), HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetAutomationId(_outputBox, "OutputDevice");
         panel.Children.Add(_outputBox);
+        // win-eq: the equalizer, a click away from the volume (Settings › Equalizer).
+        var equalizer = new HyperlinkButton { Padding = new Thickness(0, 2, 0, 2) };
+        AutomationProperties.SetAutomationId(equalizer, "VolumeEqualizer");
         var flyout = new Flyout { Content = panel, Placement = FlyoutPlacementMode.Top };
+        equalizer.Click += (_, _) =>
+        {
+            flyout.Hide();
+            ShellPage.Current.Navigate("settings", "equalizer");
+        };
+        panel.Children.Add(equalizer);
         flyout.Opening += async (_, _) =>
         {
             SyncVolume();
             // The speakers are this PC's: a remote device's output isn't ours to pick.
             _outputBox.Visibility = RemoteDevice is null ? Visibility.Visible : Visibility.Collapsed;
+            equalizer.Visibility = _outputBox.Visibility;
+            equalizer.Content = $"{Strings.T("Equalizer")}: {Pages.SettingsPage.EqualizerSummary()}";
             if (RemoteDevice is null) await OutputDevices.FillAsync(_outputBox);
         };
         return flyout;

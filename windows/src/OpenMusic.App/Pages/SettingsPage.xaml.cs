@@ -76,6 +76,7 @@ public sealed partial class SettingsPage : Page
         yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs."));
         yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}");
         yield return new("crossfade", "", T("Crossfade"), CrossfadeSummary());
+        yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()); // win-eq
         yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}");
         yield return new("devices", "", T("Devices"), DevicesSummary());
         yield return new("discord", "", T("Discord Status"), S.Overtone.StatusText);
@@ -106,6 +107,7 @@ public sealed partial class SettingsPage : Page
             case "services": BuildServicesPage(); break;
             case "playback": BuildPlaybackPage(); break;
             case "crossfade": BuildCrossfadePage(); break;
+            case "equalizer": BuildEqualizerPage(); break; // win-eq
             case "nowplaying": BuildNowPlayingPage(); break;
             case "devices":
                 BuildDevicesPage();

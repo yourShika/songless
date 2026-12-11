@@ -77,4 +77,6 @@
         or '%(Filename)' == 'Microsoft.DiaSymReader.Native.amd64' or '%(Filename)' == 'Microsoft.DiaSymReader.Native.arm64' or '%(Extension)' == '.pdb'" />
     </ItemGroup>
   </Target>
+  <!-- Settings › Equalizer: the native shim that lets MediaPlayer activate the app's own audio effect. -->
+  <Import Project="Interop\EqualizerShim.targets" />
 </Project>

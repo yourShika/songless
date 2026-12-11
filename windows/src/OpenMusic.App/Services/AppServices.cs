@@ -106,6 +106,8 @@ public sealed class AppServices
         Options = options;
         Dispatcher = dispatcher;
         Settings = new AppSettings(Path.Combine(DataDirectory, options.IsDemo ? "settings-demo.json" : "settings.json"));
+        // Before the engine's players exist: they attach the equalizer as they're made.
+        EqualizerHost.Publish(Settings.Values.Equalizer.Normalize());
         Player = new PlayerController();
         if (options.IsDemo)
         {
@@ -366,7 +368,7 @@ public sealed class AppServices
     }
 
     /// <summary>Crossfade length, curve, Gapless Albums and Fade on Play &amp; Pause from Settings, to the player and the
-    /// engine (applied at once, also mid-song).</summary>
+    /// engine, and the equalizer to the audio (applied at once, also mid-song).</summary>
     private void ApplyPlaybackSettings()
     {
         var values = Settings.Values;
@@ -375,6 +377,7 @@ public sealed class AppServices
         if (Engine.Style != style) Engine.Style = style;
         // The speakers picked in the volume panel or Settings › Playback (null: Windows' default).
         if (Engine.OutputDeviceId != values.OutputDevice) Engine.OutputDeviceId = values.OutputDevice;
+        EqualizerHost.Publish(values.Equalizer);
     }
 
     private void OnSessionMaybeChanged()

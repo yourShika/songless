@@ -13,4 +13,10 @@
       <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
     </windowsSettings>
   </application>
+  <!-- Settings › Equalizer: the audio effect MediaPlayer activates by this class name (registration-free WinRT, Windows 10
+       1903 and later). SonglessEq.dll hands out the app's own factory (Services/EqualizerEffect.cs,
+       Interop/EqualizerShimTask.cs). -->
+  <file name="SonglessEq.dll" xmlns="urn:schemas-microsoft-com:asm.v3">
+    <activatableClass name="Songless.Equalizer" threadingModel="both" xmlns="urn:schemas-microsoft-com:winrt.v1" />
+  </file>
 </assembly>
