@@ -1,29 +1,8 @@
 import Foundation
 import OpenMusicCore
 
-/// A playlist kept by OpenMusic itself on this iPhone. Unlike a YouTube Music or Spotify playlist it can hold songs
-/// from both services side by side; each song still plays through its own service.
-struct Mix: Identifiable, Hashable, Codable, Sendable {
-    var id: UUID
-    var title: String
-    var tracks: [Track]
-    var created: Date
-    var updated: Date
-    /// The listener's own words about it, under the title.
-    var about: String?
-    /// A cover the listener picked: a square JPEG of at most 600 px (shared with the other devices).
-    var cover: Data?
-    /// Pinned to the top of Library, in the order pinned. Nil: not pinned.
-    var pinned: Date?
-
-    init(id: UUID = UUID(), title: String, tracks: [Track] = [], created: Date = Date()) {
-        self.id = id
-        self.title = title
-        self.tracks = tracks
-        self.created = created
-        self.updated = created
-    }
-
+/// What the app adds to a Songless playlist (`Mix`, in SonglessLogic): playing it, sharing it, its summary line.
+extension Mix {
     /// What "Playing from …" shows and what marks the mix as the one playing.
     var context: PlaybackContext { PlaybackContext(kind: .playlist, id: "mix:\(id.uuidString)", title: title) }
 
@@ -73,29 +52,18 @@ final class MixStore {
             removed = Dictionary(uniqueKeysWithValues: saved.compactMap { key, value in UUID(uuidString: key).map { ($0, Date(timeIntervalSince1970: value)) } })
         }
         guard let url, let data = try? Data(contentsOf: url) else { return }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        mixes = (try? decoder.decode([Mix].self, from: data)) ?? []
+        mixes = (try? Mix.decoder.decode([Mix].self, from: data)) ?? []
     }
 
     func mix(_ id: UUID) -> Mix? { mixes.first { $0.id == id } }
 
     /// Pinned first (in the order pinned), then newest first, in Library.
-    var sorted: [Mix] {
-        mixes.sorted { a, b in
-            switch (a.pinned, b.pinned) {
-            case let (x?, y?): x < y
-            case (.some, nil): true
-            case (nil, .some): false
-            case (nil, nil): a.updated > b.updated
-            }
-        }
-    }
+    var sorted: [Mix] { Mix.libraryOrder(mixes) }
 
     @discardableResult
     func create(title: String, tracks: [Track] = []) -> Mix {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let mix = Mix(title: name.isEmpty ? "New Playlist" : name, tracks: Self.unique(tracks))
+        let mix = Mix(title: name.isEmpty ? "New Playlist" : name, tracks: Mix.unique(tracks))
         mixes.append(mix)
         save()
         return mix
@@ -129,12 +97,7 @@ final class MixStore {
 
     func move(from source: IndexSet, to destination: Int, in id: UUID) {
         guard let i = index(id) else { return }
-        var tracks = mixes[i].tracks
-        let moving = source.sorted().map { tracks[$0] }
-        let before = source.filter { $0 < destination }.count
-        for offset in source.sorted(by: >) { tracks.remove(at: offset) }
-        tracks.insert(contentsOf: moving, at: max(0, min(tracks.count, destination - before)))
-        mixes[i].tracks = tracks
+        mixes[i].tracks = Mix.moving(mixes[i].tracks, from: source, to: destination)
         touch(i)
     }
 
@@ -190,13 +153,9 @@ final class MixStore {
     /// Returns whether it was.
     @discardableResult
     func applyRemote(_ mix: Mix) -> Bool {
-        if let gone = removed[mix.id], gone >= mix.updated { return false }
-        if let i = index(mix.id) {
-            guard mix.updated > mixes[i].updated else { return false }
-            mixes[i] = mix
-        } else {
-            mixes.append(mix)
-        }
+        let i = index(mix.id)
+        guard Mix.takes(mix, over: i.map { mixes[$0] }, removedAt: removed[mix.id]) else { return false }
+        if let i { mixes[i] = mix } else { mixes.append(mix) }
         removed[mix.id] = nil
         saveRemoved()
         save(notify: false)
@@ -207,7 +166,7 @@ final class MixStore {
     @discardableResult
     func removeRemote(_ id: UUID, at date: Date) -> Bool {
         if let i = index(id) {
-            guard mixes[i].updated <= date else { return false }
+            guard Mix.removal(at: date, removes: mixes[i]) else { return false }
             mixes.remove(at: i)
         }
         if (removed[id] ?? .distantPast) < date { removed[id] = date }
@@ -247,20 +206,13 @@ final class MixStore {
         save()
     }
 
-    private static func unique(_ tracks: [Track]) -> [Track] {
-        var seen = Set<String>()
-        return tracks.filter { seen.insert($0.id).inserted }
-    }
-
     private func save(notify: Bool = true) {
         if notify { onChange?() }
         onSaved?()
         guard let url else { return }
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try encoder.encode(mixes).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            try Mix.encoder.encode(mixes).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         } catch {
             NSLog("OpenMusic: couldn't save playlists: \(error.localizedDescription)")
         }

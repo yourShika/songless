@@ -1,0 +1,9 @@
+{
+  "items": [
+    {"played_at": "2026-03-14T20:00:00.123Z", "track": {"type": "track", "id": "t1", "name": "Night Owls", "duration_ms": 201500, "artists": [{"id": "ar1", "name": "The Night Owls"}], "album": {"id": "al1", "name": "Late Hours", "images": []}}},
+    {"played_at": "not a date", "track": {"type": "track", "id": "t2", "name": "Morning Larks", "duration_ms": 180000, "artists": []}},
+    {"played_at": "2026-03-14T19:55:00Z", "track": {"type": "track", "id": "t2", "name": "Morning Larks", "duration_ms": 180000, "artists": []}},
+    {"played_at": "2026-03-14T19:50:00Z"}
+  ],
+  "next": null
+}

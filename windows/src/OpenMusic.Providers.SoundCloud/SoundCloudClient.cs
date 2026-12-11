@@ -170,6 +170,9 @@ public sealed partial class SoundCloudClient
         }
         catch (ProviderException)
         {
+            // soundcloud.com couldn't be read: keep the old id (unless a request meanwhile put another), so the
+            // signed-out retry of a refused sign-in still has one to send.
+            lock (_lock) _clientId ??= rejected;
             return false;
         }
     }

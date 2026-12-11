@@ -1,6 +1,6 @@
 namespace OpenMusic.Core.Library;
 
-// Port of ListeningStats in iOS/OpenMusic/Stats/PlayLog.swift and the period and Recap rules of StatsPage.swift. The
+// Port of ListeningStats in Sources/SonglessLogic/PlayRecord.swift and the period and Recap rules of StatsPage.swift. The
 // numbers must come out the same as on the iPhone for the same play log (both read the plays the hub shares).
 
 /// <summary>The stretch History › Stats shows.</summary>

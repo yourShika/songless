@@ -3,7 +3,7 @@ using OpenMusic.Core.Support;
 
 namespace OpenMusic.Core;
 
-// Port of Sources/OpenMusicCore/Contracts/Models.swift. Types the sync server stores or relays serialize to exactly the
+// Port of Sources/SonglessLogic/Models.swift (and Sources/OpenMusicCore/Contracts/Errors.swift). Types the sync server stores or relays serialize to exactly the
 // JSON Swift's JSONEncoder writes (OpenMusicJson): field names as in Swift, nil optionals left out, URLs as strings.
 
 /// <summary>The streaming services OpenMusic talks to.</summary>

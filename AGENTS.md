@@ -20,6 +20,7 @@ The code uses the OpenMusic names: Swift modules (`OpenMusicCore`, `OpenMusicSyn
 | `Sources/OpenMusicCore/System/` | Now Playing, media keys, queue persistence, audio device. |
 | `Sources/OpenMusicCore/Support/` | HTTP, JSON walking, Keychain, `ProductInfo`. |
 | `Sources/OpenMusicCore/Mock/` | `MockProvider` with sample data for UI work, tests and screenshots. |
+| `Sources/SonglessLogic/` | Foundation-only logic with no Apple frameworks: the models (`Track`, `QueueEntry`, …), song and upload matching, Flow plan and mix math, `YouTubeBotCheck`, the play log record, `Mix` and the downloads index. `OpenMusicCore` re-exports it (`@_exported import`), so app code imports only `OpenMusicCore`. It builds and tests on Linux (see below). |
 | `Sources/YouTubeMusicKit/` | `YouTubeMusicProvider`: InnerTube API, Google sign-in, stream resolution. |
 | `Sources/SpotifyKit/` | `SpotifyProvider`: Web API, OAuth PKCE, playback via Spotify.app / Connect ([docs/spotify.md](docs/spotify.md)). |
 | `Sources/SoundCloudKit/` | `SoundCloudProvider`: api-v2 (the web app's API) with a `client_id` read from soundcloud.com's scripts at runtime, sign-in through soundcloud.com in a web view (its `oauth_token` cookie), HLS/MP3 streams for `AVPlaybackEngine`. iPhone only. |
@@ -30,11 +31,13 @@ The code uses the OpenMusic names: Swift modules (`OpenMusicCore`, `OpenMusicSyn
 | `iOS/` | The iOS app: XcodeGen `project.yml` plus app sources, linking the package libraries. |
 | `windows/` | The Windows app (WinUI 3, .NET 10) and the C# port of the shared logic. |
 | `Sources/OpenMusicProbe/` | `openmusic-probe` CLI to exercise providers and sync from a terminal. One file per provider. |
-| `Tests/*` | Swift Testing. Provider tests run against saved JSON fixtures. |
+| `Tests/*` | Swift Testing. Provider tests run against saved JSON fixtures (`SoundCloudKitTests` serves them through a stub `URLProtocol`; its fixtures are also the Windows SoundCloud tests'). In a test run `DiagnosticsLog` keeps its lines in memory and never writes the app's `OpenMusic-diagnostics.log`. |
 
 ## Building and checking
 
 `swift build`, `swift test` and `scripts/bundle.sh` (build/OpenMusic.app) on a Mac with Xcode 27 ([CONTRIBUTING.md](CONTRIBUTING.md)). From a Linux checkout, `scripts/mac.sh <slot> '<command>'` runs the same commands on a Mac over SSH ([docs/maintainers.md](docs/maintainers.md#build-mac)).
+
+On Linux (Swift 6.2 or later), `SONGLESS_FOUNDATION_ONLY=1 swift test` builds and tests only the targets that need nothing but Foundation (`SonglessLogic`, `SonglessHubKit` and their tests); CI runs it on every pull request. Code that should be testable there goes into `SonglessLogic`: no Apple-only frameworks, no `String(localized:)` with interpolation (Linux Foundation lacks it), and nothing called per audio sample (a cross-module call costs in the realtime filters, so `BeatAnalyzer` and `Biquad` stay in `OpenMusicCore`).
 
 - Verify audio playback through player state and time advancing, not by listening: a build machine's speakers may be muted.
 - Shared targets (`OpenMusicCore`, `YouTubeMusicKit`, `SpotifyKit`, `SonglessHubKit`) build for macOS and iOS. Put AppKit-only code behind `#if os(macOS)` and give iOS its own path.

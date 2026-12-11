@@ -1,0 +1,9 @@
+[
+  {"track":{"providerID":"sp1","provider":"spotify","title":"Saved From Spotify","artists":[{"name":"Artist"}],"duration":201,"isExplicit":false,"isPlayable":true,"extra":{}},
+   "source":{"providerID":"yt1","provider":"youtubeMusic","title":"Saved From Spotify (Official Audio)","artists":[{"name":"ArtistVEVO"}],"duration":203,"isExplicit":false,"isPlayable":true,"extra":{}},
+   "file":"spotify-sp1.m4a","bytes":4200000,"date":795211200,"loudnessDB":-9.5,"duration":203,"lyricsSaved":false},
+  {"track":{"providerID":"yt2","provider":"youtubeMusic","title":"Own Audio","artists":[{"name":"Band"}],"isExplicit":false,"isPlayable":true,"extra":{}},
+   "file":"youtubeMusic-yt2.m4a","bytes":3100000,"date":795258000,"lyricsSaved":true,"canvasFile":"youtubeMusic-yt2.mp4"},
+  {"track":{"providerID":"gone","provider":"youtubeMusic","title":"File Deleted","artists":[],"isExplicit":false,"isPlayable":true,"extra":{}},
+   "file":"youtubeMusic-gone.m4a","bytes":1,"date":795258000,"lyricsSaved":false}
+]

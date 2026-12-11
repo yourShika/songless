@@ -1,0 +1,67 @@
+import Foundation
+
+/// A song saved for offline listening.
+public struct DownloadedSong: Codable, Sendable, Hashable, Identifiable {
+    /// The song as the listener chose it (a Spotify, YouTube Music or SoundCloud track).
+    public var track: Track
+    /// The YouTube Music copy whose audio was saved, when the song's own service can't be saved (Spotify) or only
+    /// previews it (SoundCloud Go+). Nil when the audio is the song's own.
+    public var source: Track?
+    /// File name in the Downloads folder.
+    public var file: String
+    public var bytes: Int64
+    public var date: Date
+    public var loudnessDB: Double?
+    public var duration: TimeInterval?
+    /// The lyrics saved with it; `lyricsSaved` tells "no lyrics" from "not looked up".
+    public var lyrics: Lyrics?
+    public var lyricsSaved: Bool
+    /// The Canvas clip saved with it (a file in the Downloads folder).
+    public var canvasFile: String?
+
+    public var id: String { track.id }
+
+    public init(track: Track, source: Track?, file: String, bytes: Int64, date: Date = Date(), loudnessDB: Double? = nil,
+                duration: TimeInterval? = nil, lyrics: Lyrics? = nil, lyricsSaved: Bool = false, canvasFile: String? = nil) {
+        self.track = track
+        self.source = source
+        self.file = file
+        self.bytes = bytes
+        self.date = date
+        self.loudnessDB = loudnessDB
+        self.duration = duration
+        self.lyrics = lyrics
+        self.lyricsSaved = lyricsSaved
+        self.canvasFile = canvasFile
+    }
+
+    /// The track that plays it: the song itself, or its YouTube Music copy marked as standing in for it.
+    public var playableTrack: Track {
+        guard var stand = source else { return track }
+        stand.extra["substituteFor"] = track.id
+        stand.extra["substituteFrom"] = track.provider.rawValue
+        stand.extra["downloaded"] = "1"
+        stand.extra[WebLink.key] = track.webURL?.absoluteString
+        stand.title = track.title
+        stand.artwork = track.artwork ?? stand.artwork
+        return stand
+    }
+
+    /// The download a playing track belongs to, from `songs` (by the id of the song as chosen): the track's own, or the
+    /// song it stands in for when the track is the saved copy (another match for the same song may differ).
+    public static func lookup(playing track: Track, in songs: [String: DownloadedSong]) -> DownloadedSong? {
+        if let own = songs[track.id] { return own }
+        if let original = track.extra["substituteFor"], let song = songs[original] {
+            if song.source == nil || song.source?.providerID == track.providerID || track.extra["downloaded"] == "1" { return song }
+        }
+        return nil
+    }
+
+    /// The saved index (`index.json` in the Downloads folder): every entry that decodes and whose file `exists`.
+    public static func index(from data: Data, exists: (String) -> Bool) -> [String: DownloadedSong] {
+        guard let saved = try? JSONDecoder().decode([DownloadedSong].self, from: data) else { return [:] }
+        var songs: [String: DownloadedSong] = [:]
+        for song in saved where exists(song.file) { songs[song.id] = song }
+        return songs
+    }
+}

@@ -21,7 +21,7 @@ actor SoundCloudClient {
         case required
     }
 
-    private var clientID: String? = UserDefaults.standard.string(forKey: SoundCloudClient.clientIDKey)
+    private var clientID: String?
     private var scrape: Task<String, any Error>?
     private var lastScrape: Date?
     private(set) var token: String?
@@ -34,8 +34,16 @@ actor SoundCloudClient {
         return decoder
     }()
 
-    init(token: String? = nil) {
+    /// Where the client_id is kept between launches.
+    private let defaults: UserDefaults
+    /// Tests only (a stub `URLProtocol`): every request goes through this session. The app uses `HTTP`'s sessions.
+    private let session: URLSession?
+
+    init(token: String? = nil, defaults: UserDefaults = .standard, session: URLSession? = nil) {
         self.token = token
+        self.defaults = defaults
+        self.session = session
+        clientID = defaults.string(forKey: Self.clientIDKey)
     }
 
     func setToken(_ token: String?) { self.token = token }
@@ -106,7 +114,7 @@ actor SoundCloudClient {
     private func send(_ request: URLRequest, uncached: Bool) async throws -> (Data, Int) {
         do {
             // Requests with the token never touch the URL cache, so nothing read as one account is served to another.
-            let (data, response) = try await (uncached ? HTTP.uncachedSession : HTTP.session).data(for: request)
+            let (data, response) = try await (session ?? (uncached ? HTTP.uncachedSession : HTTP.session)).data(for: request)
             return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
         } catch {
             diag("soundcloud", "\(request.httpMethod ?? "GET") \(Self.logPath(request)) failed: \(error.localizedDescription)")
@@ -161,14 +169,15 @@ actor SoundCloudClient {
     /// One read at a time; callers arriving meanwhile wait for it.
     private func scrapeClientID() async throws -> String {
         if let scrape { return try await scrape.value }
-        let task = Task { try await Self.findClientID() }
+        let session = self.session ?? HTTP.uncachedSession
+        let task = Task { try await Self.findClientID(session: session) }
         scrape = task
         defer { scrape = nil }
         do {
             let id = try await task.value
             lastScrape = Date()
             clientID = id
-            UserDefaults.standard.set(id, forKey: Self.clientIDKey)
+            defaults.set(id, forKey: Self.clientIDKey)
             return id
         } catch {
             lastScrape = Date()
@@ -179,12 +188,12 @@ actor SoundCloudClient {
 
     /// soundcloud.com lists its app bundles as `<script src="https://a-v2.sndcdn.com/assets/….js">`; one of the last
     /// sets `client_id:"…"`.
-    nonisolated static func findClientID() async throws -> String {
-        let home = try await text(at: URL(string: "https://soundcloud.com/")!)
+    nonisolated static func findClientID(session: URLSession = HTTP.uncachedSession) async throws -> String {
+        let home = try await text(at: URL(string: "https://soundcloud.com/")!, session: session)
         let scripts = matches(#"<script[^>]+src="(https://a-v2\.sndcdn\.com/assets/[^"]+\.js)""#, in: home)
         guard !scripts.isEmpty else { throw ProviderError.decoding("soundcloud.com lists no app scripts") }
         for script in scripts.reversed() {
-            guard let url = URL(string: script), let js = try? await text(at: url) else { continue }
+            guard let url = URL(string: script), let js = try? await text(at: url, session: session) else { continue }
             if let id = matches(#"client_id\s*[:=]\s*"?([0-9A-Za-z]{20,40})"#, in: js).first {
                 diag("soundcloud", "read a new client_id from \(url.lastPathComponent)")
                 return id
@@ -193,10 +202,10 @@ actor SoundCloudClient {
         throw ProviderError.decoding("no client_id in soundcloud.com's scripts")
     }
 
-    private nonisolated static func text(at url: URL) async throws -> String {
+    private nonisolated static func text(at url: URL, session: URLSession) async throws -> String {
         var request = URLRequest(url: url)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        let data = try await HTTP.data(for: request, session: HTTP.uncachedSession)
+        let data = try await HTTP.data(for: request, session: session)
         return String(decoding: data, as: UTF8.self)
     }
 

@@ -1,0 +1,23 @@
+[
+  {
+    "id": "5B3C9A40-1F7E-4C1A-9D2B-0A6E2F1C7D11",
+    "title": "Gym Mix",
+    "tracks": [
+      {"providerID":"dQw4w9WgXcQ","provider":"youtubeMusic","title":"Never Gonna Give You Up","artists":[{"name":"Rick Astley"}],"duration":213.5,"isExplicit":false,"isPlayable":true,"extra":{}},
+      {"providerID":"4uLU6hMCjMI75M1A2tKUQC","provider":"spotify","title":"Minimal","artists":[],"isExplicit":false,"isPlayable":true,"extra":{}},
+      {"providerID":"21559550","provider":"soundcloud","title":"Aruarian Dance","artists":[{"name":"Nujabes"}],"isExplicit":false,"isPlayable":true,"extra":{"webURL":"https://soundcloud.com/x/aruarian-dance"}}
+    ],
+    "created": "2026-03-01T10:00:00Z",
+    "updated": "2026-03-10T08:30:00Z",
+    "about": "Made on the phone",
+    "cover": "/9j/4AAQSkZJRg==",
+    "pinned": "2026-03-02T12:00:00Z"
+  },
+  {
+    "id": "0D1E2F30-4A5B-6C7D-8E9F-A0B1C2D3E4F5",
+    "title": "Late Night",
+    "tracks": [],
+    "created": "2026-02-01T22:00:00Z",
+    "updated": "2026-03-12T23:00:00Z"
+  }
+]

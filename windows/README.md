@@ -29,7 +29,7 @@ A native YouTube Music player for Windows 10 (2004 or later) and Windows 11, bui
 | Project | What |
 | --- | --- |
 | `src/OpenMusic.Core` | `net10.0`, no Windows dependency, no packages. Models, `IMusicProvider`, `IPlaybackEngine`, `PlayerController` (a port of the Swift one), queue persistence, LRCLIB, `MockProvider` with the demo catalog. |
-| `tests/OpenMusic.Core.Tests` | xunit. PlayerController, history, durations, sleep timer, persistence, LRCLIB, wire fixtures written by the Swift encoder, mock catalog parity with Swift. |
+| `tests/OpenMusic.Core.Tests` | xunit. PlayerController, history, durations, sleep timer, persistence, LRCLIB, wire fixtures written by the Swift encoder, mock catalog parity with Swift, Spotify and SoundCloud against saved answers, Convert/Import matching, the downloads queue, hub library records. |
 | `src/OpenMusic.Providers.YouTube` | `net10.0`. YouTube Music over InnerTube: browse, search, library, likes, playlists, lyrics, stream resolution, Google sign-in pieces for WebView2. |
 | `tests/OpenMusic.Providers.YouTube.Tests` | xunit on recorded fixtures. |
 | `src/OpenMusic.Probe` | `openmusic-probe ytm …` CLI. |
