@@ -177,6 +177,7 @@ public static class SelfTest
                 return false;
             default:
                 if (await SelfTestData.Run(parts[0], arg)) break; // win-n-data
+                if (await SelfTestFlow.Run(parts[0], arg)) break; // win-flow
                 Log.Error($"selftest: unknown command {line}");
                 break;
         }

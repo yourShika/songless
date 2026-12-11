@@ -117,6 +117,18 @@ public sealed partial class TrackRow : ObservableObject
     /// <summary>On album pages: the song's artists differ from the album's (a feature), so the row names them.</summary>
     public bool ShowArtist { get; init; }
 
+    /// <summary>win-flow: the song's tempo, on a playlist with Flow on ("124 BPM"; empty until measured).</summary>
+    [ObservableProperty]
+    public partial string FlowLine { get; set; } = "";
+
+    /// <summary>win-flow: the transition picked for this song into the next one in the list ("Echo Out · 8 beats").</summary>
+    [ObservableProperty]
+    public partial string PairLine { get; set; } = "";
+
+    /// <summary>win-flow: a song follows this one in the list (it has a transition to edit).</summary>
+    [ObservableProperty]
+    public partial bool HasNext { get; set; }
+
     /// <summary>True while this row's song is the current one (the row's title is semibold, with an indicator).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IndicatorGlyph))]

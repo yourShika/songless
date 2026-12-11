@@ -24,12 +24,16 @@ public sealed partial class PlaylistPage : Page
         Songs.NearEnd += () => _ = ViewModel.LoadMoreAsync();
         Songs.Removed += () => _ = ViewModel.ReloadAsync();
         Songs.Rows = ViewModel.Tracks;
+        // win-flow: the playlist's Flow switch, after Shuffle.
+        var flow = Controls.FlowToggle.Make(Songs, () => ViewModel.Context);
+        Buttons.Children.Insert(2, flow);
         ViewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(PlaylistViewModel.Playlist))
             {
                 Songs.Context = ViewModel.Context;
                 Songs.Playlist = ViewModel.Playlist;
+                Controls.FlowToggle.Sync(flow, Songs, ViewModel.Context);
             }
         };
     }
