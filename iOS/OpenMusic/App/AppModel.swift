@@ -451,19 +451,27 @@ final class AppModel {
     func playNext(_ item: MediaItem) {
         Task {
             guard let (tracks, context) = await tracks(for: item) else { return }
-            let added = player.playNext(tracks, from: context)
-            show(Toast(text: String(localized: "Playing Next", bundle: .app), symbol: "text.line.first.and.arrowtriangle.forward",
-                       undo: added.isEmpty ? nil : { [player] in player.unqueue(added) }))
+            let added: [UUID] = player.playNext(tracks, from: context)
+            var toast = Toast(text: String(localized: "Playing Next", bundle: .app), symbol: "text.line.first.and.arrowtriangle.forward")
+            if !added.isEmpty { toast.undo = unqueueAction(added) }
+            show(toast)
         }
     }
 
     func addToQueue(_ item: MediaItem) {
         Task {
             guard let (tracks, context) = await tracks(for: item) else { return }
-            let added = player.addToQueue(tracks, from: context)
-            show(Toast(text: String(localized: "Added to Queue", bundle: .app), symbol: "text.line.last.and.arrowtriangle.forward",
-                       undo: added.isEmpty ? nil : { [player] in player.unqueue(added) }))
+            let added: [UUID] = player.addToQueue(tracks, from: context)
+            var toast = Toast(text: String(localized: "Added to Queue", bundle: .app), symbol: "text.line.last.and.arrowtriangle.forward")
+            if !added.isEmpty { toast.undo = unqueueAction(added) }
+            show(toast)
         }
+    }
+
+    /// Undo for Play Next / Add to Queue.
+    private func unqueueAction(_ uids: [UUID]) -> @MainActor () -> Void {
+        let player = player
+        return { player.unqueue(uids) }
     }
 
     func startRadio(_ track: Track) {
