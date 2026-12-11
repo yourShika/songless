@@ -152,6 +152,8 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     private var timeObserver: Any?
     private var timeObserverPlayer: AVPlayer?
     private var stallTask: Task<Void, Never>?
+    /// Checks a song that stopped at its end without AVPlayer saying so (see `watchStuckEnd`).
+    private var endWatchTask: Task<Void, Never>?
     private var fadeTimer: Timer?
     private var fadeStart = Date()
     private var fadeLength: TimeInterval = 0
@@ -599,6 +601,35 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         }
     }
 
+    /// AVFoundation can report twice the real length for YouTube's fragmented MP4 (streamed or downloaded), and
+    /// then never reaches what it thinks is the end: the song stopped at its real end without an end notification,
+    /// so repeat and the next song never came. The item ends at the real length instead.
+    private func clampEnd(of slot: Slot) {
+        guard let item = slot.item, let real = duration(of: slot) else { return }
+        let reported = item.duration.seconds
+        guard reported.isFinite, reported > real + 1 else { return }
+        let current = item.forwardPlaybackEndTime
+        if current.isValid, current.seconds.isFinite, current.seconds > 0, current.seconds <= real { return }
+        item.forwardPlaybackEndTime = Self.cmTime(real)
+        diag("player", "item claims \(Int(reported)) s, ends it at \(Int(real)) s")
+    }
+
+    /// A song that stopped (or waits for data that never comes) at its end without the end notification:
+    /// after a moment, treat it as ended.
+    private func watchStuckEnd() {
+        guard endWatchTask == nil, wantsToPlay, let item = active.item else { return }
+        let slot = active
+        endWatchTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard let self, !Task.isCancelled else { return }
+            self.endWatchTask = nil
+            guard slot === self.active, slot.item === item, self.wantsToPlay, !self.isLoading, !self.isRecovering,
+                  slot.player.timeControlStatus != .playing, self.isNearEnd(slot) else { return }
+            diag("player", "stopped at the end without an end notice, moving on")
+            self.itemEnded(slot)
+        }
+    }
+
     /// Where the slot's song ends: its length, or earlier where a long quiet ending starts (Skip Silence).
     private func effectiveEnd(of slot: Slot) -> TimeInterval? {
         guard let d = duration(of: slot) else { return nil }
@@ -639,6 +670,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
                 MainActor.assumeIsolated {
                     guard let self, let slot, let current = slot.item, ObjectIdentifier(current) == itemID else { return }
                     if status == .failed { self.itemFailed(slot, message: message) }
+                    if status == .readyToPlay { self.clampEnd(of: slot) }
                     if status == .readyToPlay, slot === self.standby { self.applyVolumes() }
                 }
             }
@@ -669,6 +701,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
             emit(.state(.playing))
         case .waitingToPlayAtSpecifiedRate:
             guard active.item != nil else { return }
+            if isNearEnd(active) { watchStuckEnd() }
             emit(.state(.buffering))
             startStallWatch()
         case .paused:
@@ -676,7 +709,8 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
             guard active.item != nil else { return }
             if wantsToPlay {
                 // AVPlayer pauses itself at the end of an item; the end notification handles that.
-                if isNearEnd(active) || active.item?.status == .failed { return }
+                if isNearEnd(active) { watchStuckEnd(); return }
+                if active.item?.status == .failed { return }
                 wantsToPlay = false
             }
             emit(.state(.paused))
@@ -705,6 +739,8 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     private func itemEnded(_ slot: Slot) {
         if slot === fading { finishFade(); return }
         guard slot === active else { return }
+        endWatchTask?.cancel()
+        endWatchTask = nil
         cancelStallWatch()
         if wantsToPlay, let standby, let next = nextTrack, standby.track?.id == next.id, standby.isUsable {
             // Near-gapless: the next item is already buffered in the standby player.
@@ -873,6 +909,8 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
             guard let self, !Task.isCancelled, generation == self.loadGeneration else { return }
             self.stallTask = nil
             guard self.wantsToPlay, self.active.player.timeControlStatus == .waitingToPlayAtSpecifiedRate else { return }
+            // Waiting at the very end is a song that's over, not a stall: re-loading it would only wait again.
+            if self.isNearEnd(self.active) { return self.itemEnded(self.active) }
             self.recover(reason: "Playback stalled")
         }
     }
