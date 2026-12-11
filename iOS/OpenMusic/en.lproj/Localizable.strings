@@ -917,3 +917,5 @@
 "You're offline. Downloads still play." = "You're offline. Downloads still play.";
 "Back online" = "Back online";
 "YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data." = "YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data.";
+"Age-restricted on YouTube; Songless can't play those." = "Age-restricted on YouTube; Songless can't play those.";
+"Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't lift YouTube's bot check or age restrictions." = "Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't lift YouTube's bot check or age restrictions.";

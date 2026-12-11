@@ -36,6 +36,10 @@ struct YTMSettingsView: View {
             }
         } header: {
             ProviderSettingsHeader()
+        } footer: {
+            // Playback deliberately goes without the account (docs/youtube-playback.md): say so, so nobody signs in
+            // hoping it lifts a bot check or an age gate.
+            Text("Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't lift YouTube's bot check or age restrictions.")
         }
     }
 

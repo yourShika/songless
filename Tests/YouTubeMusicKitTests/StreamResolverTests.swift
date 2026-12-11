@@ -43,3 +43,30 @@ import Testing
         #expect(await resolver.fetchCount == 2)
     }
 }
+
+/// How a refused song is reported: an age gate leads with a plain sentence, a bot check stays as YouTube said it (the
+/// player and downloads look for "not a bot"), and the clients' own words are always kept.
+@Suite struct StreamRefusalMessages {
+    @Test func classifiesRefusals() {
+        #expect(YouTubeRefusal(status: "LOGIN_REQUIRED", reason: "Sign in to confirm you\u{2019}re not a bot") == .botCheck)
+        #expect(YouTubeRefusal(status: "LOGIN_REQUIRED", reason: "Sign in to confirm your age") == .ageRestricted)
+        #expect(YouTubeRefusal(status: "AGE_VERIFICATION_REQUIRED", reason: nil) == .ageRestricted)
+        #expect(YouTubeRefusal(status: "UNPLAYABLE", reason: "Video unavailable") == nil)
+        #expect(YouTubeRefusal(status: "ERROR", reason: nil) == nil)
+    }
+
+    @Test func ageGateLeadsWithAPlainSentence() {
+        let failures = ["VISIONOS: Sign in to confirm your age", "ANDROID_VR: Sign in to confirm your age", "IOS: no playable audio"]
+        let message = YouTubeStreamResolver.failureMessage(failures, refusals: [.ageRestricted])
+        let raw = failures.joined(separator: "; ")
+        #expect(message != raw)
+        #expect(message.hasSuffix(" (\(raw))"))
+        #expect(message.contains("confirm your age"))
+    }
+
+    @Test func botCheckAndOtherFailuresStayAsTheyAre() {
+        let failures = ["VISIONOS: Sign in to confirm you\u{2019}re not a bot", "ANDROID_VR: Sign in to confirm your age"]
+        #expect(YouTubeStreamResolver.failureMessage(failures, refusals: [.botCheck, .ageRestricted]) == failures.joined(separator: "; "))
+        #expect(YouTubeStreamResolver.failureMessage(["VISIONOS: Video unavailable"], refusals: []) == "VISIONOS: Video unavailable")
+    }
+}

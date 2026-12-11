@@ -73,6 +73,26 @@ struct PlayerInfo: Sendable {
     }
 }
 
+/// Why a client's `/player` answer refused the song, when it's one the listener should hear about in plain words.
+enum YouTubeRefusal: Sendable, Hashable {
+    /// "Sign in to confirm you're not a bot": YouTube distrusts this network (or visitor id) for a while.
+    case botCheck
+    /// "Sign in to confirm your age" and the age-verification statuses.
+    case ageRestricted
+
+    init?(status: String, reason: String?) {
+        let text = (reason ?? "").lowercased()
+        if text.contains("not a bot") {
+            self = .botCheck
+        } else if status == "AGE_CHECK_REQUIRED" || status == "AGE_VERIFICATION_REQUIRED"
+                    || text.contains("confirm your age") || text.contains("age-restricted") || text.contains("inappropriate for some users") {
+            self = .ageRestricted
+        } else {
+            return nil
+        }
+    }
+}
+
 /// Resolves a YouTube Music track to an AVPlayer-playable audio stream.
 ///
 /// Strategy (late 2026): ask InnerTube clients that still return playable googlevideo URLs without a
@@ -186,12 +206,14 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
             clients.insert(clients.remove(at: i), at: 0)
         }
         var failures: [String] = []
+        var refusals: Set<YouTubeRefusal> = []
         for (name, profile) in clients {
             do {
                 let info = try await client.player(videoId: videoId, profile: profile)
                 guard info.status == "OK" else {
                     // LOGIN_REQUIRED ("confirm you're not a bot"), age gates and "made for kids" differ per client.
                     failures.append("\(name): \(info.reason ?? info.status)")
+                    if let refusal = YouTubeRefusal(status: info.status, reason: info.reason) { refusals.insert(refusal) }
                     continue
                 }
                 if let resolution = try await usable(info, client: name, profile: profile) {
@@ -203,7 +225,18 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
                 failures.append("\(name): \(error.localizedDescription)")
             }
         }
-        throw ProviderError.unplayable(failures.joined(separator: "; "))
+        throw ProviderError.unplayable(Self.failureMessage(failures, refusals: refusals, videoId: videoId))
+    }
+
+    /// The clients' answers, joined. An age gate (and no bot check) leads with a plain sentence for the listener; the
+    /// clients' own words follow in parentheses, so the log keeps them and "confirm your age" / "not a bot" still match.
+    /// Playback never uses the signed-in account: no client that takes cookies plays without YouTube's player
+    /// JavaScript (see docs/youtube-playback.md).
+    static func failureMessage(_ failures: [String], refusals: Set<YouTubeRefusal>, videoId: String? = nil) -> String {
+        let raw = failures.joined(separator: "; ")
+        guard !refusals.contains(.botCheck), refusals.contains(.ageRestricted) else { return raw }
+        if let videoId { diag("youtube", "\(videoId) is age-restricted (\(raw)); playback doesn't use the account") }
+        return String(localized: "Age-restricted on YouTube; Songless can't play those.", bundle: .app) + " (\(raw))"
     }
 
     private func usable(_ info: PlayerInfo, client name: String, profile: InnerTubeProfile, directOnly: Bool = false) async throws -> Resolution? {
@@ -243,11 +276,13 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
     /// ranges: googlevideo sends a whole file at about playback speed, ranges at full speed.
     public func downloadPlan(videoId: String) async throws -> DownloadPlan {
         var failures: [String] = []
+        var refusals: Set<YouTubeRefusal> = []
         for (name, profile) in Self.order where name != "IOS" {
             do {
                 let info = try await client.player(videoId: videoId, profile: profile)
                 guard info.status == "OK" else {
                     failures.append("\(name): \(info.reason ?? info.status)")
+                    if let refusal = YouTubeRefusal(status: info.status, reason: info.reason) { refusals.insert(refusal) }
                     continue
                 }
                 let headers = ["User-Agent": profile.userAgent]
@@ -266,7 +301,7 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
                 failures.append("\(name): \(error.localizedDescription)")
             }
         }
-        throw ProviderError.unplayable(failures.joined(separator: "; "))
+        throw ProviderError.unplayable(Self.failureMessage(failures, refusals: refusals, videoId: videoId))
     }
 
     /// A 2-byte range request: googlevideo answers 403 when a URL needs a PO token or is bound elsewhere.

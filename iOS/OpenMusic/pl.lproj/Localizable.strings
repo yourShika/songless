@@ -917,3 +917,5 @@
 "You're offline. Downloads still play." = "Jesteś offline. Pobrane utwory nadal grają.";
 "Back online" = "Znowu online";
 "YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data." = "YouTube na chwilę blokuje tę sieć (za dużo zapytań). Spróbuj później albo przełącz się między Wi-Fi a danymi komórkowymi.";
+"Age-restricted on YouTube; Songless can't play those." = "Ograniczenie wiekowe na YouTube; Songless nie może odtwarzać takich utworów.";
+"Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't lift YouTube's bot check or age restrictions." = "Twoje konto służy do biblioteki, polubień i playlist. Utwory grają bez niego, więc zalogowanie nie znosi weryfikacji botów YouTube ani ograniczeń wiekowych.";

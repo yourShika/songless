@@ -1,0 +1,56 @@
+# YouTube playback and your account
+
+Why Songless plays YouTube Music songs without your Google account, what that means for "Sign in to confirm you're not a bot" and "Sign in to confirm your age", and what playing with the account would take. State of December 2026.
+
+## How playback works today
+
+`YouTubeStreamResolver` (Sources/YouTubeMusicKit/Playback) asks three InnerTube clients for a song, in order: `VISIONOS`, `ANDROID_VR` 1.60.19 and `IOS`. They are the clients that still hand out audio AVPlayer can play as it is: unciphered googlevideo URLs or an HLS manifest, with no PO token and no YouTube player JavaScript. The `/player` requests go out **without** your cookies (`player(videoId:profile:)`, `authenticated: false`), and to `www.youtube.com`, where `InnerTubeClient.post` never attaches them anyway.
+
+Your sign-in (the Google pages in the in-app web view, saved as cookies in the Keychain, `YTMCredentials`) is used for music.youtube.com's own web client, `WEB_REMIX`: home, library, likes, playlists, history, the account switcher. Those requests carry the cookies and a `SAPISIDHASH` authorization header.
+
+## Can playback use the account?
+
+Not cleanly. Every InnerTube client that accepts cookies needs YouTube's player JavaScript to produce a playable URL, and none of the clients that work without it accept cookies.
+
+From yt-dlp's client table (`yt_dlp/extractor/youtube/_base.py`, `INNERTUBE_CLIENTS`, master as of 2026-12-06):
+
+| Client | Takes cookies | Needs player JS | PO token for direct (HTTPS/DASH) audio |
+| --- | --- | --- | --- |
+| `VISIONOS` | no | no | no |
+| `ANDROID_VR` | no | no | listed as required, enforced only intermittently since 2026-07; yt-dlp's 1.65.10 is refused entirely since 2026-08-17 |
+| `IOS`, `ANDROID` | no | no | required (HLS works without for VOD) |
+| `WEB`, `WEB_SAFARI`, `MWEB` | yes | yes | required unless YouTube Premium |
+| `WEB_REMIX` (music.youtube.com) | yes | yes | required unless YouTube Premium |
+| `WEB_EMBEDDED_PLAYER` | yes | yes | required unless YouTube Premium |
+| `WEB_CREATOR` | yes, sign-in required | yes | required unless YouTube Premium |
+| `TVHTML5` (tv, tv_downgraded) | yes | yes | not listed as required |
+
+"Needs player JS" means the formats come back with a `signatureCipher` and/or an `n` parameter that must be transformed by functions inside YouTube's `base.js`; without the transform the URL is refused or throttled. Even the web clients' HLS manifests (which `WEB_SAFARI` only returns to some signed-in sessions since 2026-07) carry an `n` challenge in their path (`_video.py`, `get_manifest_n_challenge`).
+
+What yt-dlp itself does when it has cookies (`_video.py`, `_get_requested_clients`): it uses `_DEFAULT_AUTHED_CLIENTS = ('tv_downgraded', 'web')` (the same for Premium), adds `web_music` for music.youtube.com links, and drops every client that doesn't support cookies ("Skipping client … since it does not support cookies"). It solves the signature and `n` challenges by running YouTube's player JS in an external runtime (Deno by default, through its EJS solver scripts); "YouTube extraction without a JS runtime has been deprecated". Without a runtime and without cookies it falls back to `visionos` alone, which is what Songless does.
+
+So the only signed-in route would be `TVHTML5` with cookies plus a player-JS challenge solver: download `base.js`, find the signature and `n` functions in it and run them (yt-dlp parses the script with a JavaScript parser to find them), for example in JavaScriptCore. Songless doesn't run any JavaScript today. Such a solver would be a large, fragile piece (YouTube changes `base.js` every few days and has repeatedly reshaped it to break solvers), and the TV client has had an experiment that puts DRM on every video for some accounts (yt-dlp issue #12563). It is not a bot-check bypass, since it does what the official player does, but it is not a small fallback either. That is why the "Use My YouTube Account for Playback" setting was not built. If it ever is, it belongs behind an off-by-default switch, only after the account-less clients refused, and never for bulk downloads.
+
+## Would a signed-in request help?
+
+- **"Sign in to confirm you're not a bot"**: usually yes. This refusal is given to guest sessions from networks YouTube distrusts, and the standard advice (yt-dlp, MeTube, Pinchflat) is to pass a signed-in session's cookies. A signed-in account has its own, higher limits (the yt-dlp wiki estimates about 300 videos or 1000 player requests an hour for a guest, about 2000 videos or 4000 requests an hour for an account). It is not a guarantee: the account then carries the reputation instead of the network.
+- **"Sign in to confirm your age"**: only for an adult account whose age Google has verified. In the EU (and so in Germany), YouTube requires account age verification for age-restricted videos; for an unverified account the signed-in clients still answer with an age gate (yt-dlp: "This video is age-restricted and YouTube is requiring account age-verification", and it then tries `web_creator`, which needs a PO token).
+
+## Risk to the Google account
+
+yt-dlp's wiki warns that using your account with it means "you run the risk of it being banned", and recommends keeping the request rate and volume low (5 to 10 seconds between downloads) or using a throwaway account. Requests from an app that isn't an official client, carrying your cookies, are exactly what that warning is about: the account, not only the network, can be flagged, rate-limited or suspended, and that would hit YouTube, YouTube Music and possibly other Google services. Signed-in playback would at least be one request per song you actually listen to; bulk downloads of liked songs with the account are the case to avoid.
+
+## What Songless does instead
+
+- A song YouTube refuses with an age gate is reported as "Age-restricted on YouTube; Songless can't play those." (the clients' own answers follow in parentheses in the diagnostics log), instead of the raw client list.
+- Settings › Services › YouTube Music says that the account is used for the library, likes and playlists, and that signing in doesn't lift the bot check or age restrictions.
+- A bot check stops the player after two refusals and pauses downloads for 30 minutes (52fe2c2); the toast suggests waiting or switching between Wi-Fi and mobile data.
+
+## Sources
+
+- yt-dlp client table: https://github.com/yt-dlp/yt-dlp/blob/master/yt_dlp/extractor/youtube/_base.py
+- yt-dlp client selection, age verification, manifest `n` challenge: https://github.com/yt-dlp/yt-dlp/blob/master/yt_dlp/extractor/youtube/_video.py
+- yt-dlp wiki, YouTube (cookies, ban risk, rate limits, PO tokens): https://github.com/yt-dlp/yt-dlp/wiki/Extractors#youtube
+- yt-dlp EJS (JavaScript runtime requirement): https://github.com/yt-dlp/yt-dlp/wiki/EJS
+- TV client DRM experiment: https://github.com/yt-dlp/yt-dlp/issues/12563
+- Cookies against the bot check, with the same account caution: https://github.com/alexta69/metube/issues/595, https://github.com/kieraneglin/pinchflat/wiki/YouTube-Cookies
