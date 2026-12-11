@@ -41,8 +41,17 @@ public sealed partial class HistoryPage : Page
         _clear.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_clear, "ClearHistory");
         _clear.Click += (_, _) => Clear();
-        Grid.SetColumn(_clear, 1);
-        header.Children.Add(_clear);
+        // win-n-data: Stats (and the Recap) open from here, as on the iPhone.
+        var stats = new Button
+        {
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new FontIcon { Glyph = "\uE9D2", FontSize = 14 }, new TextBlock { Text = Strings.T("Stats") } } },
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(stats, "HistoryStats");
+        stats.Click += (_, _) => ShellPage.Current.Navigate("stats");
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { stats, _clear } };
+        Grid.SetColumn(actions, 1);
+        header.Children.Add(actions);
         _content.Children.Add(header);
         _empty.Children.Add(new TextBlock { Text = Strings.Get("History_EmptyTitle", "No History Yet"), Style = Style("SubtitleTextBlockStyle") });
         _empty.Children.Add(Secondary(Strings.Get("History_EmptyDetail", "Songs you play show up here, from every service.")));

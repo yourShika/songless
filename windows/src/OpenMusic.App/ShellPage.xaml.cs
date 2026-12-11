@@ -49,7 +49,7 @@ public sealed partial class ShellPage : Page
         // The mouse's side buttons go back and forward, as in a browser.
         AddHandler(PointerPressedEvent, new PointerEventHandler(Root_PointerPressed), true);
         // No player shortcuts during the first run (its buttons and fields take the keys).
-        Shortcuts.Register(this, () => IsTyping(XamlRoot) || IsOnboarding);
+        Shortcuts.Register(this, () => IsTyping(XamlRoot) || IsOnboarding || IsRecapOpen);
         Loaded += OnLoaded;
         SizeChanged += (_, e) => LayoutForWidth(e.NewSize.Width);
         ActualThemeChanged += (_, _) => _window.UpdateCaptionColors();
@@ -864,6 +864,7 @@ public sealed partial class ShellPage : Page
             "search" when parameter is null => (typeof(ShelvesPage), ShelvesPage.Browse),
             "library" => (typeof(LibraryPage), null),
             "history" => (typeof(HistoryPage), null),
+            "stats" => (typeof(StatsPage), null),
             "mix" => (typeof(MixPage), parameter),
             _ when tag.StartsWith("mix:", StringComparison.Ordinal) => (typeof(MixPage), tag["mix:".Length..]),
             "radio" => (typeof(RadioPage), null),
@@ -920,7 +921,7 @@ public sealed partial class ShellPage : Page
             nameof(ShelvesPage) => e.Parameter as string switch { ShelvesPage.New or ShelvesPage.Browse => "search", _ => "home" },
             // Library's own pages; an album or artist can be opened from anywhere, so they mark no item.
             nameof(LibraryPage) or nameof(LibraryGridPage) or nameof(SongsPage) => "library",
-            nameof(HistoryPage) => "history",
+            nameof(HistoryPage) or nameof(StatsPage) => "history",
             nameof(MixPage) => "mix:" + e.Parameter,
             nameof(SearchPage) => "search",
             nameof(RadioPage) => "search",
