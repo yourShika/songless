@@ -178,7 +178,7 @@ public enum BiquadShape { Peak, LowShelf, HighShelf }
 /// One second-order filter (transposed direct form II), with the RBJ cookbook's peaking and shelving shapes (shelves
 /// with slope 1), as the iPhone's <c>Biquad</c>.
 /// </summary>
-public struct Biquad
+public partial struct Biquad
 {
     public double B0, B1, B2, A1, A2;
     public double Z1, Z2;
