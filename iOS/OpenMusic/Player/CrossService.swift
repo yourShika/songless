@@ -75,9 +75,34 @@ extension AppModel {
         isSoundCloudPreview(track, error) || (track.provider == .soundcloud && (error is SoundCloudUnavailable || SoundCloudUnavailable.known(for: track) != nil))
     }
 
+    /// YouTube Music, for the Canvas chooser.
+    var canvasYouTube: YouTubeMusicProvider? { youtube }
+
+    /// The listener's Canvas for a song: `.off`, a stretch of a video (`clip` is its cut file), or nil for automatic.
+    /// A downloaded song's saved Canvas follows.
+    func setCanvasChoice(_ choice: CanvasChoice?, for track: Track, clip: URL? = nil) {
+        let key = YouTubeMusicProvider.canvasKey(track)
+        CanvasChoices.set(choice, for: key)
+        canvasCache[key] = nil
+        canvasMisses[key] = nil
+        switch choice {
+        case .video?: if let clip { downloads.setCanvas(clip, for: track) }
+        // Off, or automatic (found and saved again on the next play).
+        case .off?, nil: downloads.setCanvas(nil, for: track)
+        }
+        canvasRevision += 1
+        switch choice {
+        case .video?: show(Toast(text: String(localized: "Canvas set", bundle: .app), symbol: "video.fill"))
+        case .off?: show(Toast(text: String(localized: "No Canvas for this song", bundle: .app), symbol: "video.slash"))
+        case nil: show(Toast(text: String(localized: "Automatic Canvas", bundle: .app), symbol: "wand.and.stars"))
+        }
+    }
+
     /// A short muted loop of the song's music video, or nil (no video, turned off, Low Power Mode, sample data).
     func canvas(for track: Track) async -> CanvasClip? {
         guard canvasEnabled, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return nil }
+        // Turned off for this song by the listener.
+        if CanvasChoices.choice(for: YouTubeMusicProvider.canvasKey(track)) == .off { return nil }
         // Saved with a download: kept with it, offline too.
         if let file = downloads.song(track)?.canvasFile {
             let url = DownloadStore.shared.fileURL(file)
@@ -93,6 +118,8 @@ extension AppModel {
         guard !downloads.isOffline, !YouTubeBotCheck.isPaused else { return nil }
         let clip = await youtube.canvasClip(for: track)
         if clip == nil { canvasMisses[key] = Date() }
+        // A downloaded song without a Canvas (none found then, or back to automatic) keeps this one for offline.
+        if case .file(let url)? = clip, let song = downloads.song(track), song.canvasFile == nil { downloads.setCanvas(url, for: track) }
         // Only a clip saved on the phone is remembered: a streamed one (its link expires) or none at all (no network,
         // a cut that timed out) is looked up again the next time Now Playing opens.
         if case .file? = clip { canvasCache[key] = .some(clip) }
@@ -145,6 +172,7 @@ final class CanvasPlayerView: UIView {
     private var letterbox: CanvasLetterbox.Box?
     private var videoSize: CGSize = .zero
     private var letterboxTask: Task<Void, Never>?
+    private var lengthTask: Task<Void, Never>?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -236,7 +264,18 @@ final class CanvasPlayerView: UIView {
         }
     }
 
-    func load(_ clip: CanvasClip) {
+    /// Loops a chosen clip of another length than the usual 8 s whole, once its length is known.
+    private func readLength(_ asset: AVAsset, of clip: CanvasClip) {
+        lengthTask?.cancel()
+        lengthTask = Task { [weak self] in
+            guard let seconds = try? await asset.load(.duration).seconds, seconds.isFinite,
+                  seconds > 1, seconds < 15.5, abs(seconds - YouTubeMusicProvider.canvasLength) > 0.3 else { return }
+            guard let self, !Task.isCancelled, self.clip == clip else { return }
+            self.load(clip, fileLength: seconds)
+        }
+    }
+
+    func load(_ clip: CanvasClip, fileLength: TimeInterval? = nil) {
         self.clip = clip
         looper?.disableLooping()
         player.removeAllItems()
@@ -245,8 +284,10 @@ final class CanvasPlayerView: UIView {
         switch clip {
         case .file(let url):
             item = AVPlayerItem(url: url)
-            // A saved clip holds at least the Canvas length; its header may claim the whole video's length.
-            range = CMTimeRange(start: .zero, duration: CMTime(seconds: YouTubeMusicProvider.canvasLength - 0.1, preferredTimescale: 600))
+            // A saved clip holds at least the Canvas length; its header may claim the whole video's length. A chosen
+            // stretch is cut exactly (5 to 15 s) and its header says how long: looped whole once that is read.
+            range = CMTimeRange(start: .zero, duration: CMTime(seconds: (fileLength ?? YouTubeMusicProvider.canvasLength) - 0.1, preferredTimescale: 600))
+            if fileLength == nil { readLength(item.asset, of: clip) }
             findLetterbox(item.asset, key: url.lastPathComponent, times: [0.5, 3.5, 6.5])
         case .stream(let url, let start, let length, let agent):
             let asset = AVURLAsset(url: url, options: [AVURLAssetHTTPUserAgentKey: agent])
@@ -284,6 +325,7 @@ final class CanvasPlayerView: UIView {
 
     func unload() {
         letterboxTask?.cancel()
+        lengthTask?.cancel()
         readyObservation = nil
         statusObservation = nil
         looper?.disableLooping()

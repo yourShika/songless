@@ -63,6 +63,8 @@ final class AppModel {
     @ObservationIgnored var spotifyWaker: SpotifyWaker?
     @ObservationIgnored var canvasMisses: [String: Date] = [:]
     @ObservationIgnored var canvasCache: [String: CanvasClip?] = [:]
+    /// Bumped when the listener chooses a song's Canvas (or turns it off, or back to automatic): Now Playing loads it again.
+    var canvasRevision = 0
     #if DEBUG
     /// Snapshot runs: a real YouTube Music provider for the Canvas check, beside the sample-data ones.
     @ObservationIgnored var debugYouTube: YouTubeMusicProvider?

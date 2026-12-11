@@ -175,6 +175,23 @@ extension YouTubeMusicProvider {
     public func canvasClip(for track: Track) async -> CanvasClip? {
         let folder = Self.canvasFolder
         let key = track.extra["substituteFor"] ?? track.id
+        // The listener's own choice: none at all, or their stretch of a video (cut again when the cache lost it).
+        switch CanvasChoices.choice(for: key) {
+        case .off?:
+            return nil
+        case .video(let id, let start, let length, let pan)?:
+            let file = Self.chosenFile(id: id, start: start, length: length, pan: pan)
+            if FileManager.default.fileExists(atPath: file.path) { return .file(file) }
+            guard !YouTubeBotCheck.isPaused else { return nil }
+            do {
+                return .file(try await cutChosenCanvas(id: id, start: start, length: length, pan: pan))
+            } catch {
+                diag("canvas", "\(track.title): cutting the chosen Canvas \(id) again failed (\(error.localizedDescription))")
+                return nil
+            }
+        case nil:
+            break
+        }
         // A song played before: its clip straight from the phone, no lookup.
         if let known = CanvasIndex.videoID(for: key) {
             let file = folder.appendingPathComponent("\(known).mp4")

@@ -229,6 +229,22 @@ final class DownloadCenter {
         }
     }
 
+    /// Gives a downloaded song another Canvas (a copy of `clip`), or none.
+    func setCanvas(_ clip: URL?, for track: Track) {
+        guard var song = song(track) else { return }
+        if let old = song.canvasFile { try? FileManager.default.removeItem(at: store.fileURL(old)) }
+        // A new name: black bars found in the old clip are remembered by its file name.
+        let name = (song.file as NSString).deletingPathExtension + "-canvas-\(Int(Date().timeIntervalSince1970)).mp4"
+        let target = store.fileURL(name)
+        if let clip, (try? FileManager.default.copyItem(at: clip, to: target)) != nil {
+            song.canvasFile = name
+        } else {
+            song.canvasFile = nil
+        }
+        store.save(song)
+        diag("downloads", "\(song.track.title): Canvas \(song.canvasFile == nil ? "removed" : "replaced")")
+    }
+
     /// YouTube asked to confirm we're not a bot: too many requests from this network. Everything waits a while,
     /// since every further request makes it worse and the player needs YouTube too.
     @ObservationIgnored private var pausedUntil: Date?
