@@ -1,0 +1,142 @@
+#if DEBUG
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.WindowsRuntime;
+using OpenMusic.App.Controls;
+using OpenMusic.Core;
+using Windows.Graphics.Imaging;
+
+namespace OpenMusic.App.Services;
+
+/// <summary>
+/// win-par-lyrics: the self-test's lyrics and Canvas commands. <c>lyrics-style &lt;id&gt;</c>, <c>karaoke on|off</c>,
+/// <c>vocals &lt;0…1&gt;</c>, <c>lyrics-state</c> (logs the karaoke switch and amount), <c>wait &lt;ms&gt;</c>, <c>fullscreen-lyrics on|off</c>, <c>menu-items</c> (logs an open menu, which <c>grab</c> can't see: it's its own window), <c>toggle &lt;AutomationId&gt;</c>, and <c>grab &lt;png&gt;</c>: the window
+/// as Windows draws it (PrintWindow with the full content), so composition effects, shadows, video and open dialogs show,
+/// which <c>snap</c>'s RenderTargetBitmap leaves out.
+/// </summary>
+internal static class SelfTestLyrics
+{
+    public static async Task<bool> Run(string command, string arg)
+    {
+        switch (command)
+        {
+            case "lyrics-style":
+                App.Services.Settings.Values.LyricsStyle = arg;
+                App.Services.Settings.Save();
+                LyricsView.NotifyLookChanged();
+                return true;
+            case "karaoke":
+                Karaoke.IsOn = arg != "off";
+                return true;
+            case "vocals":
+                VocalReduction.Amount = float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture);
+                return true;
+            case "lyrics-state":
+                Log.Info($"selftest: karaoke {(Karaoke.IsOn ? "on" : "off")}, vocals {VocalReduction.Amount:0.00}, style {Karaoke.Style}");
+                return true;
+            case "wait":
+                await Task.Delay(int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture));
+                return true;
+            case "fullscreen-lyrics":
+                ShellPage.Current.ShowFullscreenLyrics(arg != "off");
+                return true;
+            case "lyrics-debug":
+                foreach (var line in All<LyricLineView>(ShellPage.Current.XamlRoot.Content).Take(int.TryParse(arg, out var n) ? n : 12))
+                    Log.Info($"selftest: line {line.DebugState}");
+                return true;
+            case "menu-items":
+                foreach (var popup in Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(ShellPage.Current.XamlRoot))
+                    foreach (var item in All<Microsoft.UI.Xaml.Controls.MenuFlyoutItem>(popup.Child))
+                        Log.Info($"selftest: menu item {Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(item)} \"{item.Text}\" {(item.IsEnabled ? "" : "(disabled)")}");
+                return true;
+            case "toggle":
+                var target = All<Microsoft.UI.Xaml.FrameworkElement>(ShellPage.Current.XamlRoot.Content)
+                    .Concat(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(ShellPage.Current.XamlRoot).SelectMany(p => All<Microsoft.UI.Xaml.FrameworkElement>(p.Child)))
+                    .First(e => Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(e) == arg);
+                switch (target)
+                {
+                    case Microsoft.UI.Xaml.Controls.RadioButton radio: radio.IsChecked = true; break;
+                    case Microsoft.UI.Xaml.Controls.Primitives.ToggleButton toggle:
+                        var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(toggle);
+                        ((Microsoft.UI.Xaml.Automation.Provider.IToggleProvider)peer.GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Toggle)).Toggle();
+                        break;
+                }
+                return true;
+            case "grab":
+                await GrabAsync(App.MainWindow!.Hwnd, Path.GetFullPath(arg));
+                return true;
+            default:
+                return await SelfTestCanvas.Run(command, arg);
+        }
+    }
+
+    private static IEnumerable<T> All<T>(Microsoft.UI.Xaml.DependencyObject root) where T : Microsoft.UI.Xaml.DependencyObject
+    {
+        var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is T match) yield return match;
+            foreach (var deeper in All<T>(child)) yield return deeper;
+        }
+    }
+
+    private static async Task GrabAsync(IntPtr hwnd, string path)
+    {
+        GetClientRect(hwnd, out var rect);
+        int w = rect.Right - rect.Left, h = rect.Bottom - rect.Top;
+        var screen = GetDC(hwnd);
+        var dc = CreateCompatibleDC(screen);
+        var bitmap = CreateCompatibleBitmap(screen, w, h);
+        var old = SelectObject(dc, bitmap);
+        var pixels = new byte[w * h * 4];
+        try
+        {
+            if (!PrintWindow(hwnd, dc, 3)) Log.Info("selftest: PrintWindow failed");
+            var info = new BitmapInfoHeader { Size = 40, Width = w, Height = -h, Planes = 1, BitCount = 32 };
+            SelectObject(dc, old);
+            GetDIBits(dc, bitmap, 0, (uint)h, pixels, ref info, 0);
+        }
+        finally
+        {
+            DeleteObject(bitmap);
+            DeleteDC(dc);
+            ReleaseDC(hwnd, screen);
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)w, (uint)h, 96, 96, pixels);
+        await encoder.FlushAsync();
+        var bytes = new byte[stream.Size];
+        stream.Seek(0);
+        await stream.ReadAsync(bytes.AsBuffer(), (uint)bytes.Length, Windows.Storage.Streams.InputStreamOptions.None);
+        await File.WriteAllBytesAsync(path, bytes);
+        Log.Info($"selftest: grabbed {w}×{h} to {path}");
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BitmapInfoHeader
+    {
+        public uint Size;
+        public int Width, Height;
+        public ushort Planes, BitCount;
+        public uint Compression, SizeImage;
+        public int XPelsPerMeter, YPelsPerMeter;
+        public uint ClrUsed, ClrImportant;
+    }
+
+    [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
+    [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int w, int h);
+    [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr obj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr hdc);
+    [DllImport("gdi32.dll")] private static extern int GetDIBits(IntPtr hdc, IntPtr bitmap, uint start, uint lines, byte[] bits, ref BitmapInfoHeader info, uint usage);
+}
+#endif
