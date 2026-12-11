@@ -239,6 +239,24 @@ extension SoundCloudClient {
         try await get(SCTrack.self, "/tracks/\(id)")
     }
 
+    /// A soundcloud.com page (song, set or profile) as what it shows.
+    func resolve(_ link: URL) async throws -> MediaItem {
+        let data = try await data("GET", "/resolve", query: ["url": link.absoluteString])
+        struct Kind: Decodable { var kind: String? }
+        let decoder = JSONDecoder()
+        switch try decoder.decode(Kind.self, from: data).kind {
+        case "track":
+            guard let track = SCMap.track(try decoder.decode(SCTrack.self, from: data)) else { throw ProviderError.notFound }
+            return .track(track)
+        case "playlist":
+            return SCMap.item(try decoder.decode(SCPlaylist.self, from: data))
+        case "user":
+            return .artist(SCMap.artist(try decoder.decode(SCUser.self, from: data)))
+        default:
+            throw ProviderError.notFound
+        }
+    }
+
     /// Full tracks for `ids`, in the order asked, 50 a request. Ids SoundCloud doesn't return (removed, blocked
     /// here) are left out.
     func tracks(ids: [String]) async throws -> [SCTrack] {

@@ -237,6 +237,12 @@ public struct SpotifyService: Sendable {
     // MARK: Entities
 
     @concurrent
+    public func track(id: String) async throws -> Track {
+        let raw: SP.Track = try await api.get("tracks/\(id)", query: ["market": "from_token"], ttl: 600)
+        guard let track = SpotifyMapping.track(raw) else { throw ProviderError.notFound }
+        return track
+    }
+
     public func album(id: String) async throws -> AlbumDetail {
         let album: SP.Album = try await api.get("albums/\(id)", query: ["market": "from_token"], ttl: 600)
         let simplified = album.simplified

@@ -79,6 +79,8 @@ public final class PlayerController {
 
     /// Called once each time a track counts as played (see `recentlyPlayed`). Providers can report history here.
     @ObservationIgnored public var onTrackPlayed: (@MainActor (PlayedTrack) -> Void)?
+    /// Private Session: plays aren't added to History (nor passed to `onTrackPlayed`).
+    @ObservationIgnored public var isPrivate = false
 
     // MARK: Derived state
 
@@ -1242,6 +1244,7 @@ public final class PlayerController {
         let threshold = min(30, (length ?? .infinity) / 2)
         guard listenedSeconds >= max(1, threshold) else { return }
         playRecorded = true
+        if isPrivate { return }
         let played = PlayedTrack(track: entry.track, playedAt: scheduler.now, context: entry.context)
         recentlyPlayed.removeAll { $0.track.id == entry.track.id }
         recentlyPlayed.insert(played, at: 0)

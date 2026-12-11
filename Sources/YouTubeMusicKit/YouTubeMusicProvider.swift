@@ -490,6 +490,11 @@ public final class YouTubeMusicProvider: MusicProvider {
 
     // MARK: Entities
 
+    public func track(id: String) async throws -> Track {
+        guard let track = try await client.linkedTrack(videoId: id) else { throw ProviderError.notFound }
+        return track
+    }
+
     public func album(id: String) async throws -> AlbumDetail { try await client.album(id: id) }
     public func artist(id: String) async throws -> ArtistDetail { try await client.artist(id: id) }
     public func playlist(id: String) async throws -> PlaylistDetail { try await client.playlist(id: id) }

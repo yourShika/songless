@@ -26,11 +26,15 @@ struct OpenMusicMobileApp: App {
                 }
                 .overlay { LaunchCurtain(ready: model.homeShown) }
                 .onOpenURL { model.handle(url: $0) }
+                .onContinueUserActivity(AppModel.playPlaylistActivity) { model.continueActivity($0) }
                 // Sync heartbeats only while in the foreground or playing; coming back reconnects at once.
                 .onChange(of: scenePhase) { _, phase in
                     model.sync?.setForeground(phase == .active)
                     model.hub?.setForeground(phase == .active)
-                    if phase == .active { model.backfillSpotifyHistory() }
+                    if phase == .active {
+                        model.backfillSpotifyHistory()
+                        model.downloads.syncKept()
+                    }
                 }
                 // A short note when the connection goes or comes back; a flicker under 1.5 s says nothing.
                 .onChange(of: model.downloads.isOffline) { _, offline in

@@ -1102,3 +1102,42 @@
 
 /* Service playlists */
 "Remove from This Playlist" = "Aus dieser Playlist entfernen";
+
+/* Links */
+"This link doesn't lead to music Songless can open." = "Dieser Link führt zu keiner Musik, die Songless öffnen kann.";
+"%@ isn't set up." = "%@ ist nicht eingerichtet.";
+"Opening songs by link" = "Songs per Link öffnen";
+
+/* Shortcuts */
+"No Songless playlist called “%@”" = "Keine Songless-Playlist namens „%@“";
+
+/* Shortcuts */
+"Play %@" = "%@ abspielen";
+
+/* Shortcuts */
+"Shortcuts & Action Button" = "Kurzbefehle & Aktionstaste";
+"Play or pause" = "Abspielen oder pausieren";
+"Next song" = "Nächster Song";
+"Previous song" = "Vorheriger Song";
+"Like the song that's playing" = "Den laufenden Song liken";
+"Play a Songless playlist by name (add &shuffle=1 to shuffle)" = "Eine Songless-Playlist nach Namen abspielen (&shuffle=1 für Zufall)";
+"Open a Spotify, YouTube or SoundCloud link (put the link after url=)" = "Einen Spotify-, YouTube- oder SoundCloud-Link öffnen (Link hinter url= setzen)";
+"In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions." = "Lege in der Kurzbefehle-App einen Kurzbefehl mit der Aktion „URL öffnen“ und einem dieser Links an – dann kannst du ihn auf die Aktionstaste oder den Home-Bildschirm legen oder Siri über seinen Namen bitten. Songless-Playlists, die du abspielst, erscheinen auch als Siri-Vorschläge.";
+
+/* Private Session */
+"Private Session" = "Private Sitzung";
+"End Private Session" = "Private Sitzung beenden";
+"For 1 Hour" = "Für 1 Stunde";
+"For 3 Hours" = "Für 3 Stunden";
+"Until Tomorrow" = "Bis morgen";
+"Until I Turn It Off" = "Bis ich sie beende";
+"While it's on, songs you play don't go to History, Stats or your Discord status." = "Solange sie läuft, landen gespielte Songs nicht im Verlauf, in der Statistik oder in deinem Discord-Status.";
+
+/* Downloads */
+"Keep Downloaded" = "Neue Songs automatisch laden";
+"Stop Keeping Downloaded" = "Neue Songs nicht mehr laden";
+
+/* Search */
+"Nothing of Yours Matches “%@”" = "Nichts von deiner Musik passt zu „%@“";
+"Your Music looks through your playlists, downloads, liked songs and everything you played." = "„Deine Musik“ durchsucht deine Playlists, Downloads, Lieblingssongs und alles, was du gehört hast.";
+"Playlists, Albums and Artists" = "Playlists, Alben und Künstler";

@@ -185,7 +185,7 @@ private struct AlbumContent: View {
                 )
                 .padding(.horizontal, Metrics.gutter)
                 .padding(.bottom, 12)
-                CollectionDownloadRow(tracks: detail.tracks)
+                CollectionDownloadRow(tracks: detail.tracks, collection: .item(.album(album)))
                     .padding(.horizontal, Metrics.gutter)
                     .padding(.bottom, isShortScreen ? 12 : 22)
                 if let summary = detail.summary, !summary.isEmpty {
@@ -357,7 +357,7 @@ private struct PlaylistContent: View {
                 .padding(.horizontal, Metrics.gutter)
                 .padding(.bottom, 12)
                 // The songs loaded so far; Download in the ⋯ menu fetches every page.
-                CollectionDownloadRow(tracks: tracks)
+                CollectionDownloadRow(tracks: tracks, collection: .item(.playlist(playlist)))
                     .padding(.horizontal, Metrics.gutter)
                     .padding(.bottom, isShortScreen ? 12 : 22)
                 if let summary = playlist.summary, !summary.isEmpty {

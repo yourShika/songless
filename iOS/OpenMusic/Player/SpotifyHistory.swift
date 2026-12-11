@@ -45,7 +45,7 @@ extension AppModel {
         Task {
             do {
                 let plays = try await spotify.service.recentPlays(limit: 50)
-                let kept = plays.filter { !HistoryForgetting.isForgotten($0) }
+                let kept = plays.filter { !HistoryForgetting.isForgotten($0) && !privateSession.covers($0.playedAt) }
                 player.mergePlays(kept)
                 playLog.merge(kept)
             } catch {

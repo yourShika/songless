@@ -450,7 +450,19 @@ struct AccountButton: View {
         Button {
             model.isSettingsPresented = true
         } label: {
-            Label("Account and Settings", systemImage: "person.crop.circle")
+            // A Private Session shows here, on every tab.
+            Label("Account and Settings", systemImage: model.privateSession.isOn ? "eye.slash.circle" : "person.crop.circle")
+        }
+        .contextMenu {
+            if model.privateSession.isOn {
+                Button("End Private Session", systemImage: "eye") { model.privateSession.stop() }
+            } else {
+                Menu("Private Session", systemImage: "eye.slash") {
+                    ForEach(PrivateSession.Length.allCases) { length in
+                        Button(length.title) { model.privateSession.start(length) }
+                    }
+                }
+            }
         }
     }
 }
