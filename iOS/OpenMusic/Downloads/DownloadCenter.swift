@@ -720,6 +720,11 @@ final class SonglessAppDelegate: NSObject, UIApplicationDelegate {
         guard identifier == DownloadCenter.sessionIdentifier else { return completionHandler() }
         DownloadCenter.backgroundCompletion = completionHandler
     }
+
+    /// Portrait, except while Now Playing lets the phone turn (`PlayerOrientation`).
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        PlayerOrientation.allowed
+    }
 }
 
 /// Liked songs that couldn't be downloaded, so the next liked-songs sync doesn't try them again at once (each try

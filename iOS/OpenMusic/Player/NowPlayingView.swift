@@ -11,6 +11,8 @@ struct NowPlayingView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Compact height: the phone turned sideways, where the lyrics sit beside the song.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Namespace private var art
     /// The colors sampled for the song on show. Nil until the first sample of this presentation.
     @State private var palette: ArtworkPalette?
@@ -34,32 +36,42 @@ struct NowPlayingView: View {
 
     var body: some View {
         // Another device plays (Songless Hub): its song, with controls that send it commands.
-        if let remote = model.hub?.remote {
-            RemoteNowPlayingView(remote: remote)
-        } else {
-            localBody
-                // Swiping up on the cover takes the whole player up and away with the finger.
-                .offset(y: coverDrag.axis == .up ? min(0, coverDrag.offset.height) : 0)
-                .opacity(coverDrag.axis == .up ? 1 - Double(coverDrag.progress) * 0.35 : 1)
+        Group {
+            if let remote = model.hub?.remote {
+                RemoteNowPlayingView(remote: remote)
+            } else {
+                localBody
+                    // Swiping up on the cover takes the whole player up and away with the finger.
+                    .offset(y: coverDrag.axis == .up ? min(0, coverDrag.offset.height) : 0)
+                    .opacity(coverDrag.axis == .up ? 1 - Double(coverDrag.progress) * 0.35 : 1)
+            }
         }
+        // The phone may turn while this song plays here: sideways shows its lyrics beside it.
+        .onChange(of: model.hub?.remote == nil, initial: true) { _, local in PlayerOrientation.allowLandscape(local) }
+        .onDisappear { PlayerOrientation.allowLandscape(false) }
     }
+
+    private var landscape: Bool { verticalSizeClass == .compact }
 
     private var localBody: some View {
         let player = model.player
         return ZStack {
             // Reopening for a song already sampled starts on its colors, not a fade from gray over the zoom.
             Backdrop(palette: palette ?? ArtworkPalette.cached(player.current?.artwork) ?? .neutral,
-                     dimmed: model.nowPlayingMode == .lyrics)
+                     dimmed: model.nowPlayingMode == .lyrics || landscape)
             // Stays in place under Lyrics and Playing Next, hidden and paused, so it is back at once (and not a
             // black screen waiting for a new player) when the artwork returns.
-            let shown = model.nowPlayingMode == .artwork
+            let shown = model.nowPlayingMode == .artwork && !landscape
             ForEach(canvases) { slot in
                 CanvasLayer(clip: slot.clip, isPlaying: player.isPlaying && shown, isReady: slot.ready && shown) {
                     canvasFrameReady(slot.id)
                 }
                 .transition(.opacity)
             }
-            if let track = player.current {
+            if let track = player.current, landscape {
+                LandscapePlayer(track: track, accent: songAccent, progress: progressAccent)
+                    .transition(.opacity)
+            } else if let track = player.current {
                 // The player fills the screen; in the artwork view the lyrics card waits below it.
                 ScrollViewReader { pageProxy in
                 ScrollView {
@@ -1205,4 +1217,65 @@ struct RoutePicker: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
+}
+
+/// Now Playing with the phone turned sideways: the song on the left (cover, title, progress, controls), its lyrics on
+/// the right, over the song's colors.
+private struct LandscapePlayer: View {
+    let track: Track
+    var accent: Color
+    var progress: Color
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        GeometryReader { geo in
+            let column = min(380, geo.size.width * 0.4)
+            let side = max(72, min(column, geo.size.height - 200))
+            HStack(alignment: .center, spacing: 32) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ArtworkView(artwork: track.artwork, points: side)
+                        .frame(width: side, height: side)
+                        .clipShape(.rect(cornerRadius: 10))
+                        .shadow(color: .black.opacity(0.35), radius: 16, y: 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .overlay(alignment: .topTrailing) {
+                            Button { model.isNowPlayingPresented = false } label: {
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .frame(width: 36, height: 36)
+                                    .background(.ultraThinMaterial, in: .circle)
+                            }
+                            .buttonStyle(PressScale())
+                            .accessibilityLabel("Close")
+                        }
+                    TitleRow(track: track, large: false)
+                    Scrubber(accent: progress)
+                    Transport(accent: progress)
+                }
+                .frame(width: column)
+                LyricsPane(track: track, accent: accent)
+                    .id(track.id)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .padding(.vertical, 8)
+    }
+}
+
+/// Which ways the phone may turn: portrait, and sideways while Now Playing plays a song here.
+@MainActor
+enum PlayerOrientation {
+    static private(set) var allowed: UIInterfaceOrientationMask = .portrait
+
+    static func allowLandscape(_ on: Bool) {
+        let mask: UIInterfaceOrientationMask = on ? .allButUpsideDown : .portrait
+        guard mask != allowed else { return }
+        allowed = mask
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            for window in scene.windows { window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
+            // Leaving it sideways: back upright at once.
+            if !on { scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) { _ in } }
+        }
+    }
 }
