@@ -1207,18 +1207,13 @@
 "%lld BPM" = "%lld BPM";
 "No steady beat" = "No steady beat";
 "– BPM" = "– BPM";
-"Edit Transition" = "Edit Transition";
 "Measuring the beat…" = "Measuring the beat…";
 "These two songs can't be measured right now (offline, or the service didn't give the audio)." = "These two songs can't be measured right now (offline, or the service didn't give the audio).";
 "Back to Automatic" = "Back to Automatic";
-"Starts at %@ in “%@”" = "Starts at %@ in “%@”";
-"“%@” comes in at %@" = "“%@” comes in at %@";
 "Reset" = "Reset";
 "Stop Preview" = "Stop Preview";
 "Preview Transition" = "Preview Transition";
 "Couldn't load the songs for the preview." = "Couldn't load the songs for the preview.";
-"Plays from a few seconds before the transition to a few seconds after it." = "Plays from a few seconds before the transition to a few seconds after it.";
-"Transition timeline" = "Transition timeline";
 "Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in." = "Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in.";
 
 /* Flow playlists and the transition editor (2) */
@@ -1229,3 +1224,27 @@
 "Songless %@ is available" = "Songless %@ is available";
 "Download the Update" = "Download the Update";
 "Install it with SideStore (or the app you installed Songless with). Your library and settings stay." = "Install it with SideStore (or the app you installed Songless with). Your library and settings stay.";
+
+/* Transition editor (deck) */
+"Drag a song sideways to move it, the right edge of the box to change how long they play together." = "Drag a song sideways to move it, the right edge of the box to change how long they play together.";
+"Reset Positions" = "Reset Positions";
+"Presets" = "Presets";
+"%lld beats · %@ s" = "%lld beats · %@ s";
+"Volume" = "Volume";
+"EQ" = "EQ";
+"Tempo" = "Tempo";
+"Matched, next song %@" = "Matched, next song %@";
+"Too far apart to match" = "Too far apart to match";
+"Same tempo" = "Same tempo";
+"Smooth crossfade" = "Smooth crossfade";
+"Next song early, this one late" = "Next song early, this one late";
+"This one echoes away" = "This one echoes away";
+"Straight cut" = "Straight cut";
+"Even crossfade" = "Even crossfade";
+"Bass swap in the middle" = "Bass swap in the middle";
+"Filter sweep down and up" = "Filter sweep down and up";
+"Bass out under the echo" = "Bass out under the echo";
+"None" = "None";
+
+/* Transition editor (deck) 2 */
+"Edit Transition" = "Edit Transition";

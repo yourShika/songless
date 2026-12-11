@@ -1207,18 +1207,13 @@
 "%lld BPM" = "%lld BPM";
 "No steady beat" = "Kein fester Takt";
 "– BPM" = "– BPM";
-"Edit Transition" = "Übergang bearbeiten";
 "Measuring the beat…" = "Takt wird gemessen …";
 "These two songs can't be measured right now (offline, or the service didn't give the audio)." = "Diese beiden Lieder lassen sich gerade nicht messen (offline, oder der Dienst hat den Ton nicht geliefert).";
 "Back to Automatic" = "Zurück auf automatisch";
-"Starts at %@ in “%@”" = "Beginnt bei %@ in „%@“";
-"“%@” comes in at %@" = "„%@“ setzt bei %@ ein";
 "Reset" = "Zurücksetzen";
 "Stop Preview" = "Vorhören stoppen";
 "Preview Transition" = "Übergang vorhören";
 "Couldn't load the songs for the preview." = "Die Lieder für das Vorhören konnten nicht geladen werden.";
-"Plays from a few seconds before the transition to a few seconds after it." = "Spielt von ein paar Sekunden vor dem Übergang bis ein paar Sekunden danach.";
-"Transition timeline" = "Zeitleiste des Übergangs";
 "Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in." = "Zieh das obere Lied, um zu verschieben, wo der Übergang darin beginnt, das untere, um zu verschieben, wo das nächste Lied einsetzt.";
 
 /* Flow playlists and the transition editor (2) */
@@ -1229,3 +1224,27 @@
 "Songless %@ is available" = "Songless %@ ist da";
 "Download the Update" = "Update laden";
 "Install it with SideStore (or the app you installed Songless with). Your library and settings stay." = "Installier es mit SideStore (oder der App, mit der du Songless installiert hast). Bibliothek und Einstellungen bleiben erhalten.";
+
+/* Transition editor (deck) */
+"Drag a song sideways to move it, the right edge of the box to change how long they play together." = "Zieh ein Lied zur Seite, um es zu verschieben, und den rechten Rand des Felds, um zu ändern, wie lange beide zusammen laufen.";
+"Reset Positions" = "Positionen zurücksetzen";
+"Presets" = "Voreinstellungen";
+"%lld beats · %@ s" = "%lld Beats · %@ s";
+"Volume" = "Lautstärke";
+"EQ" = "EQ";
+"Tempo" = "Tempo";
+"Matched, next song %@" = "Angeglichen, nächstes Lied %@";
+"Too far apart to match" = "Zu weit auseinander zum Angleichen";
+"Same tempo" = "Gleiches Tempo";
+"Smooth crossfade" = "Weiche Überblendung";
+"Next song early, this one late" = "Nächstes Lied früh, dieses spät";
+"This one echoes away" = "Dieses hallt aus";
+"Straight cut" = "Harter Schnitt";
+"Even crossfade" = "Gleichmäßige Überblendung";
+"Bass swap in the middle" = "Basswechsel in der Mitte";
+"Filter sweep down and up" = "Filter runter und rauf";
+"Bass out under the echo" = "Bass raus unter dem Echo";
+"None" = "Keiner";
+
+/* Transition editor (deck) 2 */
+"Edit Transition" = "Übergang bearbeiten";

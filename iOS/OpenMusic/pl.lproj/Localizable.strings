@@ -1207,18 +1207,13 @@
 "%lld BPM" = "%lld BPM";
 "No steady beat" = "Brak stałego rytmu";
 "– BPM" = "– BPM";
-"Edit Transition" = "Edytuj przejście";
 "Measuring the beat…" = "Mierzenie rytmu…";
 "These two songs can't be measured right now (offline, or the service didn't give the audio)." = "Tych dwóch utworów nie da się teraz zmierzyć (brak sieci albo serwis nie udostępnił dźwięku).";
 "Back to Automatic" = "Wróć do automatycznego";
-"Starts at %@ in “%@”" = "Zaczyna się w %@ w „%@”";
-"“%@” comes in at %@" = "„%@” wchodzi od %@";
 "Reset" = "Resetuj";
 "Stop Preview" = "Zatrzymaj odsłuch";
 "Preview Transition" = "Odsłuchaj przejście";
 "Couldn't load the songs for the preview." = "Nie udało się wczytać utworów do odsłuchu.";
-"Plays from a few seconds before the transition to a few seconds after it." = "Gra od kilku sekund przed przejściem do kilku sekund po nim.";
-"Transition timeline" = "Oś czasu przejścia";
 "Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in." = "Przeciągnij górny utwór, aby przesunąć początek przejścia, a dolny, aby przesunąć wejście następnego utworu.";
 
 /* Flow playlists and the transition editor (2) */
@@ -1229,3 +1224,27 @@
 "Songless %@ is available" = "Songless %@ jest dostępny";
 "Download the Update" = "Pobierz aktualizację";
 "Install it with SideStore (or the app you installed Songless with). Your library and settings stay." = "Zainstaluj ją przez SideStore (lub aplikację, którą zainstalowano Songless). Biblioteka i ustawienia pozostają.";
+
+/* Transition editor (deck) */
+"Drag a song sideways to move it, the right edge of the box to change how long they play together." = "Przeciągnij utwór w bok, aby go przesunąć, a prawą krawędź pola, aby zmienić, jak długo grają razem.";
+"Reset Positions" = "Resetuj pozycje";
+"Presets" = "Ustawienia wstępne";
+"%lld beats · %@ s" = "%lld uderzeń · %@ s";
+"Volume" = "Głośność";
+"EQ" = "EQ";
+"Tempo" = "Tempo";
+"Matched, next song %@" = "Dopasowane, następny utwór %@";
+"Too far apart to match" = "Zbyt różne, by je dopasować";
+"Same tempo" = "To samo tempo";
+"Smooth crossfade" = "Płynne przenikanie";
+"Next song early, this one late" = "Następny utwór wcześnie, ten późno";
+"This one echoes away" = "Ten wybrzmiewa echem";
+"Straight cut" = "Ostre cięcie";
+"Even crossfade" = "Równe przenikanie";
+"Bass swap in the middle" = "Zamiana basu w połowie";
+"Filter sweep down and up" = "Filtr w dół i w górę";
+"Bass out under the echo" = "Bez basu pod echem";
+"None" = "Brak";
+
+/* Transition editor (deck) 2 */
+"Edit Transition" = "Edytuj przejście";
