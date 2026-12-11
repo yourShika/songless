@@ -52,12 +52,6 @@ public sealed partial class MainWindow : Window
         var theme = services.Options.Theme ?? services.Settings.Values.Theme;
         if (theme is "dark" or "light") SetTheme(theme == "dark" ? ElementTheme.Dark : ElementTheme.Light);
         Shell.Loaded += (_, _) => Appearance.Apply();
-        // OpenMusic Sync heartbeats run while the window is in use (or playing): minimized or hidden, it goes quiet.
-        AppWindow.Changed += (_, e) =>
-        {
-            if (e.DidPresenterChange || e.DidVisibilityChange) UpdateForeground();
-        };
-        VisibilityChanged += (_, _) => UpdateForeground();
         Closed += (_, _) =>
         {
             services.Persistence?.FlushSynchronously();
@@ -67,24 +61,12 @@ public sealed partial class MainWindow : Window
         Activated += (_, e) =>
         {
             UpdateCaptionColors();
-            if (e.WindowActivationState != WindowActivationState.Deactivated) UpdateForeground();
         };
         if (services.Options.Mini) services.Dispatcher.TryEnqueue(ShowMiniPlayer);
         StartShellFeatures();
     }
 
-    private bool? _foreground;
-
-    private void UpdateForeground()
-    {
-        var minimized = AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
-        var inUse = AppWindow.IsVisible && !minimized;
-        if (inUse == _foreground || App.Services.Sync is not { } sync) return;
-        _foreground = inUse;
-        _ = sync.Service.SetForegroundAsync(inUse);
-    }
-
-    /// <summary>Brings the window to the front (a second launch, the sign-in link coming back).</summary>
+    /// <summary>Brings the window to the front (a second launch, a link handed over from another launch).</summary>
     public void BringToFront()
     {
         ShowFromTray();

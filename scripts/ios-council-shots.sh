@@ -11,7 +11,9 @@
 #   COUNCIL_DEVICES="pro se"        which devices (default both)
 #   COUNCIL_SCREENS="home album"    only these simctl screens
 #   COUNCIL_TESTS="testContextMenu" only these UI tests ("none" for none; "AppleMusic/testAppleMusic" captures
-#                                   Apple's Music app as the reference, applemusic-*.png)
+#                                   Apple's Music app as the reference, applemusic-*.png; "Onboarding" is the
+#                                   first-run VoiceOver and AX5 check, OnboardingAccessibility, light only, which
+#                                   writes onboarding-ax-light.txt and "ui onboarding-ax-light: exit 0" when it passes)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 slot=council-ios
@@ -42,7 +44,7 @@ bundle=dev.openmusic.OpenMusicMobile
 app="$derived/Build/Products/Debug-iphonesimulator/OpenMusic.app"
 pro_screens="home new library library-songs library-albums library-artists library-playlist search-recent search search-empty album artist nowplaying lyrics queue settings"
 se_screens="home library-songs search album artist nowplaying lyrics queue"
-tests="testHomeScrolled testContextMenu testSearchSuggestions testQueueDrag"
+tests="testHomeScrolled testContextMenu testSearchSuggestions testQueueDrag Onboarding"
 
 if [[ "$1" == --remote ]]; then
   start=$(date +%s)
@@ -92,9 +94,11 @@ device_type() {
 }
 
 ui_test() { # <test name> <file suffix>
-  local name="$1" suffix="$2" status=0 marker="$shots/.dragging" id="CouncilShots/$1"
+  local name="$1" suffix="$2" status=0 marker="$shots/.dragging" id="CouncilShots/$1" limit=240
   # AppleMusic/<test> names a test in AppleMusicReference (the reference captures).
   [[ "$name" == AppleMusic/* ]] && id="AppleMusicReference/${name#AppleMusic/}" && name="${name#AppleMusic/}"
+  # Onboarding: the first-run flow's VoiceOver and AX5 walk (the real app, not the demo; two launches).
+  [[ "$name" == Onboarding ]] && id="OnboardingAccessibility/testEveryStepIsLabeled" && name="onboarding-ax" && limit=600
   rm -f "${marker:?}"
   if [[ "$name" == testQueueDrag ]]; then
     (
@@ -103,7 +107,7 @@ ui_test() { # <test name> <file suffix>
       xcrun simctl io "$udid" screenshot --type=png "$shots/queue-drag$suffix.png" >/dev/null 2>&1
     ) &
   fi
-  timeout 240 env TEST_RUNNER_COUNCIL_OUT="$shots" TEST_RUNNER_COUNCIL_SUFFIX="$suffix" TEST_RUNNER_COUNCIL_ART="$art" \
+  timeout "$limit" env TEST_RUNNER_COUNCIL_OUT="$shots" TEST_RUNNER_COUNCIL_SUFFIX="$suffix" TEST_RUNNER_COUNCIL_ART="$art" \
     xcodebuild test-without-building -project iOS/OpenMusic.xcodeproj -scheme OpenMusic -destination "id=$udid" \
     -derivedDataPath "$derived" -only-testing:"ScreenshotUITests/$id" > "$out/test-$name$suffix.log" 2>&1 || status=$?
   wait 2>/dev/null || true
@@ -143,7 +147,10 @@ for dev in ${COUNCIL_DEVICES:-pro se}; do
     done
     xcrun simctl terminate "$udid" "$bundle" >/dev/null 2>&1 || true
     if [[ "$dev" == pro && "${COUNCIL_TESTS:-}" != none ]]; then
-      for t in ${COUNCIL_TESTS:-$tests}; do ui_test "$t" "-$appearance"; done
+      for t in ${COUNCIL_TESTS:-$tests}; do
+        [[ "$t" == Onboarding && "$appearance" != light ]] && continue
+        ui_test "$t" "-$appearance"
+      done
     fi
   done
   cleanup

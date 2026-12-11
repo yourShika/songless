@@ -6,7 +6,7 @@
 #   uia focused                     print the focused element's AutomationId, control type and Narrator name
 #   uia names                       list every control with a Narrator name: AutomationId, type, name (unnamed ones flagged)
 #   uia dump                        list the AutomationIds on screen
-# Searches only OpenMusic's own windows (a search from the desktop root can hang on other apps' trees).
+# Searches only Songless's own windows (a search from the desktop root can hang on other apps' trees).
 # Results go to C:\medley\<slot>\uia-out.txt (the desktop session has no console the caller can read).
 # -ArgsFile <path>: the op, id and text on three lines (windows-vm.sh uses it: quotes don't survive the scheduled task).
 param([string]$Op, [string]$Id, [string]$Text, [string]$Out = "$PSScriptRoot\uia-out.txt", [int]$Wait = 8, [string]$ArgsFile)
@@ -15,7 +15,7 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $A = [System.Windows.Automation.AutomationElement]
 $Scope = [System.Windows.Automation.TreeScope]
 function AppWindows {
-  $ids = @(Get-Process OpenMusic -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+  $ids = @(Get-Process Songless -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
   if ($ids.Count -eq 0) { return @() }
   $A::RootElement.FindAll($Scope::Children, [System.Windows.Automation.Condition]::TrueCondition) |
     Where-Object { $ids -contains $_.Current.ProcessId }

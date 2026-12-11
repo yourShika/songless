@@ -2,8 +2,10 @@ import XCTest
 
 /// The first-run flow as VoiceOver reads it, on a fresh install: every button, link and text field on each step has
 /// a label, and at the largest accessibility text size nothing runs off the screen's sides. XCUITest reads the same
-/// accessibility tree VoiceOver does. Run by `scripts/onboarding-shots-apple.sh` (fresh simulator); writes what it
-/// found to `$COUNCIL_OUT/onboarding-ax<COUNCIL_SUFFIX>.txt`.
+/// accessibility tree VoiceOver does. Steps: Welcome, Your Music (Use without an account, Continue), Your Other
+/// Devices (Set Up the Hub, Not Now, which closes the flow). Run by `scripts/ios-council-shots.sh` (fresh simulator,
+/// `COUNCIL_TESTS=Onboarding` for this alone); writes what it found to `$COUNCIL_OUT/onboarding-ax<COUNCIL_SUFFIX>.txt`.
+/// It launches the real app, not the demo: the demo's signed-in listener would mark the flow finished.
 final class OnboardingAccessibility: XCTestCase {
     private var env: [String: String] { ProcessInfo.processInfo.environment }
     private var report: [String] = []
@@ -45,25 +47,17 @@ final class OnboardingAccessibility: XCTestCase {
         XCTAssertTrue(next.isEnabled, "\(name): Continue is enabled after Use without an account")
         next.tap()
 
-        let server = app.buttons["Use your own server"]
-        XCTAssertTrue(server.waitForExistence(timeout: 8), "\(name): Sync shows Use your own server")
-        audit(app, step: "\(name) Sync")
-        scrollTo(server, in: app)
-        server.tap()
-        let guide = app.buttons["Set up an OpenMusic server"]
-        XCTAssertTrue(guide.waitForExistence(timeout: 8), "\(name): the server step shows its guide link")
-        audit(app, step: "\(name) Use your own server")
-        scrollTo(guide, in: app)
-        guide.tap()
-        sleep(1)
-        audit(app, step: "\(name) Server guide")
-        app.buttons["Done"].firstMatch.tap()
-        sleep(1)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let setUp = app.buttons["Set Up the Hub"]
+        XCTAssertTrue(setUp.waitForExistence(timeout: 8), "\(name): Your other devices shows Set Up the Hub")
+        audit(app, step: "\(name) Your other devices")
+        scrollTo(setUp, in: app)
+        XCTAssertTrue(setUp.isHittable, "\(name): Set Up the Hub can be reached")
         let notNow = app.buttons["Not Now"]
-        XCTAssertTrue(notNow.waitForExistence(timeout: 8), "\(name): Sync shows Not Now")
+        XCTAssertTrue(notNow.waitForExistence(timeout: 8), "\(name): Your other devices shows Not Now")
         notNow.tap()
-        XCTAssertFalse(getStarted.waitForExistence(timeout: 3), "\(name): Not Now closes the flow")
+        // The full-screen cover slides away: wait for the step to leave the tree rather than checking at once.
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: setUp)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "\(name): Not Now closes the flow")
         app.terminate()
     }
 

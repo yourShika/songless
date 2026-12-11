@@ -269,7 +269,7 @@
 "YouTube Music, Spotify and SoundCloud in one fast player, with your own playlists across all of them." = "YouTube Music, Spotify i SoundCloud w jednym szybkim odtwarzaczu, z własnymi playlistami ze wszystkich serwisów.";
 "Your Music" = "Twoja muzyka";
 "Play from YouTube Music, Spotify or both. SoundCloud works without an account. You can change this later in Settings." = "Słuchaj z YouTube Music, Spotify albo obu. SoundCloud działa bez konta. Możesz to później zmienić w Ustawieniach.";
-"Choose how to use YouTube Music, or connect Spotify, to continue." = "Wybierz, jak chcesz korzystać z YouTube Music, albo połącz Spotify, aby kontynuować.";
+"Choose how to use YouTube Music, or connect Spotify or SoundCloud, to continue." = "Wybierz, jak chcesz korzystać z YouTube Music, albo połącz Spotify lub SoundCloud, aby kontynuować.";
 "Continue" = "Dalej";
 "Signed in as %@" = "Zalogowano jako %@";
 "Using without an account" = "Korzystasz bez konta";
@@ -1275,3 +1275,12 @@
 /* Flow */
 "Show Transitions on the Progress Bar" = "Pokazuj przejścia na pasku postępu";
 "The progress bar marks where the next song comes in and how long both play together." = "Pasek postępu pokazuje, gdzie wchodzi następny utwór i jak długo oba grają razem.";
+/* First run: Your Music, Your other devices */
+"Search and play without an account. Sign in for your likes, playlists and the artists you follow." = "Szukaj i słuchaj bez konta. Zaloguj się, by mieć polubienia, playlisty i obserwowanych wykonawców.";
+"Sign in to SoundCloud" = "Zaloguj się do SoundCloud";
+"Paired" = "Sparowano";
+"Your Other Devices" = "Twoje inne urządzenia";
+"With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them." = "Dzięki Songless Hub ten iPhone i Twój komputer widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.";
+"A small relay you run yourself, on a computer at home. Nothing goes through a cloud." = "Mały przekaźnik, który uruchamiasz sam, na komputerze w domu. Nic nie przechodzi przez chmurę.";
+"Optional. Songless works fully without it; you can set it up any time in Settings › Devices & Hub." = "Opcjonalnie. Songless działa w pełni bez niego; możesz go skonfigurować w dowolnym momencie w Ustawienia › Urządzenia i hub.";
+"Set Up the Hub" = "Skonfiguruj hub";

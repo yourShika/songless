@@ -107,9 +107,13 @@ public sealed class HubService
             _ => Strings.F("Connecting to {0}…", HubName),
         };
 
+    /// <summary><c>--device-name</c>: the name this PC shows on the hub, for this run only.</summary>
+    public static string? NameOverride { get; set; }
+
     public static H.DeviceInfo ThisDevice(AppSettings settings) => new()
     {
-        Name = string.IsNullOrWhiteSpace(settings.Values.DeviceName) ? Environment.MachineName : settings.Values.DeviceName!,
+        Name = !string.IsNullOrWhiteSpace(NameOverride) ? NameOverride!.Trim()
+            : string.IsNullOrWhiteSpace(settings.Values.DeviceName) ? Environment.MachineName : settings.Values.DeviceName!,
         Kind = H.DeviceKinds.Pc,
         Model = "Windows",
         AppVersion = ProductInfo.Version,

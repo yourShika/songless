@@ -207,10 +207,8 @@
     "Not available": "Nicht verfügbar",
     "Paste your Spotify app's Client ID first.": "Füge zuerst die Client ID deiner Spotify-App ein.",
     "Play Spotify Songs With": "Spotify-Titel abspielen mit",
-    "Search and play without an account. Sign in for your likes, playlists and the artists you follow.": "Suchen und abspielen ohne Konto. Melde dich an für deine Likes, Playlists und die Künstler, denen du folgst.",
     "Sign Out…": "Abmelden …",
     "Sign in on soundcloud.com. {0} keeps only the session, protected by Windows, never your password.": "Melde dich auf soundcloud.com an. {0} behält nur die Sitzung, von Windows geschützt, nie dein Passwort.",
-    "Sign in to SoundCloud": "Bei SoundCloud anmelden",
     "Sign out of SoundCloud?": "Von SoundCloud abmelden?",
     "Sign out of Spotify?": "Von Spotify abmelden?",
     "Signed in to Spotify": "Bei Spotify angemeldet",
@@ -653,7 +651,11 @@
     "songless:// links for desktop shortcuts, hotkeys and the Stream Deck": "songless://-Links für Desktop-Verknüpfungen, Hotkeys und das Stream Deck",
     "{0} of {1} on this PC": "{0} von {1} auf diesem PC",
     "Shorter": "Kürzer",
-    "Longer": "Länger"
+    "Longer": "Länger",
+    "Connect to your iPhone": "Mit deinem iPhone verbinden",
+    "With a Songless Hub, this PC and your iPhone see what the other plays, control it, and move playback between them.": "Mit einem Songless Hub sehen dieser PC und dein iPhone, was auf dem anderen läuft, steuern es und geben die Wiedergabe hin und her.",
+    "A small relay you run yourself, on this PC or another computer at home. Nothing goes through a cloud.": "Ein kleiner Vermittler, den du selbst betreibst, auf diesem PC oder einem anderen Computer zu Hause. Nichts läuft über eine Cloud.",
+    "Optional. Songless works fully without it; you can set it up any time in Settings › Devices.": "Optional. Songless funktioniert auch ohne ihn vollständig; du kannst ihn jederzeit unter Einstellungen › Geräte einrichten."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -863,10 +865,8 @@
     "Not available": "Niedostępne",
     "Paste your Spotify app's Client ID first.": "Najpierw wklej Client ID swojej aplikacji Spotify.",
     "Play Spotify Songs With": "Odtwarzaj utwory Spotify przez",
-    "Search and play without an account. Sign in for your likes, playlists and the artists you follow.": "Szukaj i słuchaj bez konta. Zaloguj się, by mieć polubienia, playlisty i obserwowanych wykonawców.",
     "Sign Out…": "Wyloguj…",
     "Sign in on soundcloud.com. {0} keeps only the session, protected by Windows, never your password.": "Zaloguj się na soundcloud.com. {0} zachowuje tylko sesję, chronioną przez Windows, nigdy hasła.",
-    "Sign in to SoundCloud": "Zaloguj się do SoundCloud",
     "Sign out of SoundCloud?": "Wylogować z SoundCloud?",
     "Sign out of Spotify?": "Wylogować ze Spotify?",
     "Signed in to Spotify": "Zalogowano do Spotify",
@@ -1309,6 +1309,10 @@
     "songless:// links for desktop shortcuts, hotkeys and the Stream Deck": "Linki songless:// do skrótów na pulpicie, klawiszy i Stream Decka",
     "{0} of {1} on this PC": "{0} z {1} na tym komputerze",
     "Shorter": "Krócej",
-    "Longer": "Dłużej"
+    "Longer": "Dłużej",
+    "Connect to your iPhone": "Połącz z iPhonem",
+    "With a Songless Hub, this PC and your iPhone see what the other plays, control it, and move playback between them.": "Dzięki Songless Hub ten komputer i Twój iPhone widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.",
+    "A small relay you run yourself, on this PC or another computer at home. Nothing goes through a cloud.": "Mały przekaźnik, który uruchamiasz sam, na tym komputerze lub innym komputerze w domu. Nic nie przechodzi przez chmurę.",
+    "Optional. Songless works fully without it; you can set it up any time in Settings › Devices.": "Opcjonalnie. Songless działa w pełni bez niego; możesz go skonfigurować w dowolnym momencie w Ustawienia › Urządzenia."
   }
 }

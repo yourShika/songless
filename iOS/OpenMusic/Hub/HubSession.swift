@@ -2,7 +2,6 @@ import AVFoundation
 import Network
 import Observation
 import OpenMusicCore
-import OpenMusicSync
 import SonglessHubKit
 import SwiftUI
 import UIKit
@@ -22,8 +21,11 @@ import UIKit
 @Observable
 final class HubSession {
     /// In the Keychain family the Mac's Keychain service already serves (`sync.credentials.state.<name>`), so no
-    /// allow-list changes; the old sync never reads this name.
+    /// allow-list changes; the Mac's old hosted sync never reads this name.
     static let credentialsKey = "sync.credentials.state.hub"
+    /// UserDefaults: a device name an earlier build saved (the hosted sync's, before the rename). Read only, for the
+    /// name a new pairing suggests; the key must stay so that name is kept.
+    static let legacyDeviceNameKey = "MedleySyncDeviceName"
 
     /// The connection, while this iPhone is paired with a hub.
     private(set) var client: HubClient?
@@ -128,10 +130,9 @@ final class HubSession {
     }
 
     private func attach(_ credentials: HubCredentials) {
-        let info = DeviceInfo.current()
         // The hub keeps the name; hello only tells it what this device is.
         let client = HubClient(credentials: credentials,
-                               device: HubDeviceInfo(kind: HubDeviceKind.iPhone, model: info.model, appVersion: info.appVersion))
+                               device: HubDeviceInfo(kind: HubDeviceKind.iPhone, model: ThisDevice.model, appVersion: ThisDevice.appVersion))
         client.commandHandler = { [weak self] incoming in
             guard let self else { return .failure(HubCommandFailure.failed) }
             return await self.run(incoming)
@@ -511,5 +512,26 @@ extension Track {
                   duration: hub.durationMs.map { Double($0) / 1000 },
                   artwork: hub.artwork,
                   extra: hub.extra ?? [:])
+    }
+}
+
+/// What this iPhone tells a hub about itself when it pairs and says hello: its model identifier and the app's version.
+enum ThisDevice {
+    static var appVersion: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "dev"
+    }
+
+    /// "iPhone17,1"; the simulated model in the simulator.
+    static var model: String {
+        ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machineIdentifier() ?? UIDevice.current.model
+    }
+
+    private static func machineIdentifier() -> String? {
+        var info = utsname()
+        uname(&info)
+        let machine = withUnsafeBytes(of: &info.machine) { raw in
+            String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+        }
+        return machine.isEmpty ? nil : machine
     }
 }

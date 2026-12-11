@@ -31,7 +31,7 @@ Create it on the UI thread: `PropertyChanged` (AuthStatus, Session, Capabilities
 
 ## Sign-in sync
 
-`YouTubeMusicSignInTransfer` exports and imports the payload OpenMusic Sync seals: byte-for-byte the Swift encoder's (`Fixtures/transfer_swift_*.json`, from macOS 27), so a Mac's sign-in works here and back. Give it an `IYouTubeMusicTransferStore` (DPAPI-protected file on Windows).
+`YouTubeMusicSignInTransfer` exports and imports the payload the macOS app's OpenMusic Sync seals (the Windows app has no hosted sync any more and never attaches it; it stays because the provider's `AttachTransfer` hook, its tests and `openmusic-probe` use it, and a Mac's sign-in payload must keep decoding): byte-for-byte the Swift encoder's (`Fixtures/transfer_swift_*.json`, from macOS 27), so a Mac's sign-in works here and back. Give it an `IYouTubeMusicTransferStore` (DPAPI-protected file on Windows).
 
 ## Account operations
 

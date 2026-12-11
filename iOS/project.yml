@@ -36,8 +36,6 @@ targets:
       - package: OpenMusic
         product: SoundCloudKit
       - package: OpenMusic
-        product: OpenMusicSync
-      - package: OpenMusic
         product: SonglessHubKit
     info:
       path: OpenMusic/Info.plist
@@ -56,8 +54,8 @@ targets:
         UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
-        # openmusic:// carries the Clerk social sign-in callback (openmusic://oauth-callback), the Spotify custom-scheme
-        # redirect and Debug self-test links.
+        # songless:// and openmusic:// carry hub pairing links (songless://pair), the Spotify custom-scheme redirect and
+        # Debug self-test links.
         CFBundleURLTypes:
           - CFBundleURLName: dev.openmusic.OpenMusicMobile
             CFBundleURLSchemes: [songless, openmusic]
@@ -68,11 +66,9 @@ targets:
         LSApplicationQueriesSchemes: [discord]
         # Songless playlists offered to Siri Suggestions and Shortcuts (App/SiriSuggestions.swift).
         NSUserActivityTypes: [dev.songless.play-playlist]
-        # Convex deployment for cross-device sync (docs/sync-design.md). Override per build with OPENMUSIC_SYNC_URL.
-        OpenMusicSyncURL: $(OPENMUSIC_SYNC_URL)
-        # Plain http only to the listener's own Songless Hub (or self-hosted sync server) on the local network; the app
-        # refuses http anywhere else (HubAddress.isAllowed, SyncServer.validate). Asked before the first connection to a
-        # local address or the first Bonjour search for hubs (_songless._tcp). Texts in OpenMusic/*.lproj/InfoPlist.strings.
+        # Plain http only to the listener's own Songless Hub on the local network; the app refuses http anywhere else
+        # (HubAddress.isAllowed). Asked before the first connection to a local address or the first Bonjour search for
+        # hubs (_songless._tcp). Texts in OpenMusic/*.lproj/InfoPlist.strings.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: Songless finds and connects to your own Songless Hub on your local network, to show your other devices and play on them.
@@ -93,12 +89,6 @@ targets:
         CODE_SIGN_IDENTITY: "-"
         DEVELOPMENT_TEAM: ""
         ENABLE_PREVIEWS: YES
-      # Release talks to the production deployment; Debug (tests, self-tests, the live scripts) to dev.
-      configs:
-        Debug:
-          OPENMUSIC_SYNC_URL: https://sensible-barracuda-214.convex.cloud
-        Release:
-          OPENMUSIC_SYNC_URL: https://insightful-roadrunner-835.convex.cloud
   # Touch-driven screenshots for the design council (scripts/ios-council-shots.sh): a long press, typing, a drag.
   # Debug only and never shipped; it drives the app through the same -OpenMusicScreen states as the snapshots.
   ScreenshotUITests:

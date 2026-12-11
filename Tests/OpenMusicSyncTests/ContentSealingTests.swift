@@ -79,10 +79,10 @@ import Testing
         #expect(aad != ContentSealing.associatedData(kind: .setting, library: LibraryID(rawValue: "L"), writer: DeviceID("D"), keyId: "Ka", context: "b"))
     }
 
-    // MARK: Cross-language vectors (windows/OpenMusic.Sync)
+    // MARK: Cross-language vectors (the C# client, since removed from the Windows app)
 
     /// One vector per kind, sealed with a fixed nonce so the output is stable. `OPENMUSIC_CONTENT_VECTORS_OUT=<path>` writes
-    /// them for the C# tests (`windows/OpenMusic.Sync.Tests/Vectors/swift-content-vectors.json`); C#'s own output
+    /// them for a C# client (the Windows app had one until it dropped the hosted sync); C#'s own output
     /// (`OPENMUSIC_CSHARP_CONTENT_VECTORS=<path>`) is opened here.
     static func vectors() throws -> [[String: String]] {
         let key = LibraryKey(SymmetricKey(data: bytes("vector-K1")))
@@ -138,7 +138,7 @@ import Testing
         }
     }
 
-    /// What the C# side sealed (`windows/OpenMusic.Sync.Tests`, `WriteCSharpContentVectors`) opens here.
+    /// What a C# client sealed opens here (only with `OPENMUSIC_CSHARP_CONTENT_VECTORS` set).
     @Test func csharpVectorsOpen() throws {
         guard let path = LaunchEnvironment.current["OPENMUSIC_CSHARP_CONTENT_VECTORS"] else { return }
         let object = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path))) as? [String: Any]

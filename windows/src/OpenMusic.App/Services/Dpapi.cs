@@ -1,7 +1,5 @@
 using System.Runtime.InteropServices;
 using OpenMusic.Providers.YouTube.Auth;
-using OpenMusic.Providers.YouTube.Sync;
-using OpenMusic.Sync.Keys;
 
 namespace OpenMusic.App.Services;
 
@@ -78,11 +76,11 @@ public sealed class DpapiProtector : ISecretProtector
 }
 
 /// <summary>
-/// OpenMusic.Sync's <see cref="ISecretStore"/>: each name is a DPAPI-sealed file in <see cref="Dpapi.SecretsDirectory"/>,
-/// written to a temp file first and moved over the old one. A blob that can't be opened (another user, another machine)
-/// reads as missing.
+/// The app's secrets (the Spotify and SoundCloud sign-ins, the hub pairing): each name is a DPAPI-sealed file in
+/// <see cref="Dpapi.SecretsDirectory"/>, written to a temp file first and moved over the old one. A blob that can't be
+/// opened (another user, another machine) reads as missing.
 /// </summary>
-public sealed class DpapiSecretStore(string directory) : ISecretStore
+public sealed class DpapiSecretStore(string directory)
 {
     private readonly Lock _lock = new();
 
@@ -134,26 +132,5 @@ public sealed class DpapiSecretStore(string directory) : ISecretStore
                 return false;
             }
         }
-    }
-}
-
-/// <summary>The YouTube sign-in transfer's snapshot (the payload sync seals), DPAPI-sealed like the sign-in itself.</summary>
-public sealed class DpapiTransferStore(ISecretStore store) : IYouTubeMusicTransferStore
-{
-    private const string Name = "ytm.transfer";
-
-    public YouTubeMusicTransferSnapshot? Load()
-    {
-        if (store.Read(Name) is not { Length: > 8 } bytes) return null;
-        var ticks = BitConverter.ToInt64(bytes, 0);
-        return new YouTubeMusicTransferSnapshot(bytes[8..], new DateTimeOffset(ticks, TimeSpan.Zero));
-    }
-
-    public void Save(YouTubeMusicTransferSnapshot? snapshot)
-    {
-        var ok = snapshot is null
-            ? store.Write(Name, null)
-            : store.Write(Name, [.. BitConverter.GetBytes(snapshot.TakenAt.UtcTicks), .. snapshot.Payload]);
-        if (!ok) throw new IOException("The YouTube Music sign-in snapshot couldn't be saved.");
     }
 }

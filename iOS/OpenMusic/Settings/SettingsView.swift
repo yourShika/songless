@@ -1,6 +1,17 @@
 import OpenMusicCore
 import SwiftUI
 
+/// The pages Settings opens (`AppModel.settingsPath`).
+enum SettingsRoute: Hashable {
+    case provider(ProviderID)
+    case diagnostics
+    case playback, crossfade, nowPlaying, about, backup, language, downloads, lyricsStyle, shortcuts, equalizer
+    /// Settings › Devices & Hub (Songless Hub).
+    case hub
+    /// Settings › Discord (status on the listener's Discord profile).
+    case discord
+}
+
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -11,14 +22,6 @@ struct SettingsView: View {
         NavigationStack(path: $model.settingsPath) {
             Form {
                 if let update = model.availableUpdate { UpdateSection(update: update) }
-                if model.sync != nil, AppModel.hasOwnServer {
-                    Section {
-                        AccountSettingsRow()
-                    } footer: {
-                        Text("Continue what's playing on your other devices, and keep sign-ins and settings the same.")
-                            .foregroundStyle(.secondaryText)
-                    }
-                }
                 Section {
                     ForEach(model.providers, id: \.id) { provider in
                         NavigationLink(value: SettingsRoute.provider(provider.id)) {
@@ -108,8 +111,6 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: SettingsRoute.self) { route in
                 switch route {
-                case .sync: AccountSettingsPage()
-                case .server: ServerSettingsPage()
                 case .hub: HubSettingsPage()
                 case .discord: DiscordSettingsPage()
                 case .provider(let id): ProviderSettingsPage(id: id, signIn: { signingIn = id })
@@ -205,14 +206,13 @@ private struct ProviderSettingsPage: View {
                     }
                     .padding(.vertical, 4)
                     if provider.isSignedIn {
-                        SyncAwareSignOutButton(id: id)
+                        Button("Sign Out", role: .destructive) { model.signOut(id) }
                     } else {
                         Button(signInTitle, action: signIn)
                     }
                     if case .failed(let message) = provider.authStatus {
                         Text(message).font(.footnote).foregroundStyle(.secondaryText)
                     }
-                    SignInSyncFooter(id: id)
                 }
                 provider.makeSettingsView()
             }

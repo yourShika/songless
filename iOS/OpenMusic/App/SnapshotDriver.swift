@@ -1,6 +1,5 @@
 import MediaPlayer
 import OpenMusicCore
-import OpenMusicSync
 import SwiftUI
 import YouTubeMusicKit
 import UIKit
@@ -14,7 +13,8 @@ import UIKit
 /// Screens: home, new, library, library-liked, library-songs, library-albums, library-artists, library-playlists,
 /// library-playlist, library-signedout (with `-OpenMusicSignedOut YES`), search,
 /// search-recent, search-empty, album, artist, playlist, shelf, error, nowplaying, nowplaying-long (a title too long
-/// for one line, which scrolls), lyrics, queue, settings, signin.
+/// for one line, which scrolls), lyrics, queue, settings, signin, welcome, welcome-music, welcome-devices (the first-run
+/// flow), mix, mix-new.
 @MainActor
 struct SnapshotDriver {
     let model: AppModel
@@ -22,7 +22,7 @@ struct SnapshotDriver {
     static let screens = ["home", "new", "library", "library-liked", "library-songs", "library-albums", "library-artists",
                           "library-playlists", "library-playlist", "library-signedout", "search", "search-recent", "search-empty",
                           "album", "artist", "playlist", "shelf", "error", "nowplaying", "nowplaying-long", "lyrics", "queue", "settings", "signin",
-                          "welcome", "welcome-signin", "account-signedout", "account-comparing", "account-allowed", "account-outdated", "account", "allow-device", "mix", "mix-new"]
+                          "welcome", "welcome-music", "welcome-devices", "mix", "mix-new"]
 
     func run(_ screen: String) async {
         let catalog = (model.providers.first as? MockProvider)?.catalog
@@ -97,11 +97,9 @@ struct SnapshotDriver {
             model.presentNowPlaying(.lyrics)
         case "queue":
             model.presentNowPlaying(.queue)
-        case "welcome", "welcome-signin", "account-signedout", "account-comparing", "account-allowed", "account-outdated", "account", "allow-device":
-            await account(screen)
+        case "welcome", "welcome-music", "welcome-devices":
+            firstRun(screen)
         case "settings":
-            // Signed in to an OpenMusic account too, as a listener who set it up would see Settings.
-            await account(screen)
             model.isSettingsPresented = true
         case "signin": model.signInProvider = .youtubeMusic
         case "mix":
@@ -139,65 +137,14 @@ struct SnapshotDriver {
         }
     }
 
-    /// The OpenMusic account screens with a hub that never connects and made-up devices.
-    private func account(_ screen: String) async {
-        #if DEBUG
-        let hub = SyncHub.preview(model: model)
-        model.usePreviewSync(hub)
-        let now = Date().timeIntervalSince1970 * 1000
-        let phone = SyncDevice(id: DeviceID("phone"), name: "Riley's iPhone", platform: .ios, model: "iPhone18,1", appVersion: "1.0",
-                               createdAt: now, lastSeenAt: now, keyState: .holder)
-        let mac = SyncDevice(id: DeviceID("mac"), name: "Studio Mac", platform: .mac, model: "Mac16,10", appVersion: "1.0",
-                             createdAt: now, lastSeenAt: now, keyState: .holder)
-        let ipad = SyncDevice(id: DeviceID("ipad"), name: "Riley's iPad", platform: .ios, model: "iPad16,3", appVersion: "1.0",
-                              createdAt: now, lastSeenAt: now, keyState: .requested, publicKey: DeviceKeyPair.generate().publicKey)
-        // The iPad asks this iPhone (a holder); this iPhone, asking, compares with the Mac.
-        let request = SyncService.KeyRequest(device: ipad, code: "305 118", commitment: "preview")
-        let comparing = SyncService.KeyComparison(code: "482 913", holderID: mac.id, holderName: mac.name, allowed: false, confirmed: false)
-        let previewUser = ClerkUser(id: "user_preview", firstName: "Riley", lastName: "Calder", email: "riley@example.com")
-        switch screen {
-        case "welcome", "welcome-signin":
-            hub.account.preview(user: nil)
-            model.firstRun = FirstRunFlow(model: model, path: screen == "welcome" ? [] : [.music, .sync])
-        case "account-signedout":
-            hub.account.preview(user: nil)
-            model.settingsPath = [.sync]
-            model.isSettingsPresented = true
-        case "account-comparing", "account-allowed":
-            hub.account.preview(user: previewUser)
-            var state = comparing
-            state.allowed = screen == "account-allowed"
-            hub.service.preview(selfID: phone.id, devices: [phone, mac], keyStatus: .comparing(state))
-            model.settingsPath = [.sync]
-            model.isSettingsPresented = true
-        case "account-outdated":
-            // Back after missing two rotations: this iPhone keeps its old key until the listener asks again.
-            hub.account.preview(user: previewUser)
-            var behind = phone
-            behind.keyState = .requested
-            hub.service.preview(selfID: phone.id, devices: [behind, mac], keyStatus: .outdated)
-            model.settingsPath = [.sync]
-            model.isSettingsPresented = true
-        case "account", "settings":
-            hub.account.preview(user: previewUser)
-            hub.service.preview(selfID: phone.id, devices: [phone, mac], keyStatus: .available)
-            if screen == "account" {
-                model.settingsPath = [.sync]
-                model.isSettingsPresented = true
-            }
-        default:
-            hub.account.preview(user: previewUser)
-            hub.service.preview(selfID: phone.id, devices: [phone, mac, ipad], keyStatus: .available, requests: [request])
+    /// The first-run flow at one of its steps: Welcome, Your Music, Your other devices.
+    private func firstRun(_ screen: String) {
+        let path: [FirstRunStep] = switch screen {
+        case "welcome-music": [.music]
+        case "welcome-devices": [.music, .devices]
+        default: []
         }
-        if screen == "welcome-signin-sheet" {
-            // The Sign In sheet from Settings › Account.
-            try? await Task.sleep(for: .milliseconds(600))
-            model.settingsPath = [.sync]
-            model.isSettingsPresented = true
-            try? await Task.sleep(for: .milliseconds(700))
-            hub.isSignInPresented = true
-        }
-        #endif
+        model.firstRun = FirstRunFlow(model: model, path: path)
     }
 }
 

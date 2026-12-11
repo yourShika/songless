@@ -652,6 +652,10 @@
     <value>Skieruj aparat na kod QR.</value>
     <comment>Point the camera at the QR code.</comment>
   </data>
+  <data name="T_15D0C057" xml:space="preserve">
+    <value>Twoje inne urządzenia</value>
+    <comment>Your Other Devices</comment>
+  </data>
   <data name="T_16080CC5" xml:space="preserve">
     <value>Sprawdź pisownię lub spróbuj wyszukać coś innego.</value>
     <comment>Check the spelling or try a new search.</comment>
@@ -1452,10 +1456,6 @@
     <value>Przekazanie w trzech pasmach</value>
     <comment>Three-Band Handover</comment>
   </data>
-  <data name="T_30EE90D7" xml:space="preserve">
-    <value>Wybierz, jak chcesz korzystać z YouTube Music, albo połącz Spotify, aby kontynuować.</value>
-    <comment>Choose how to use YouTube Music, or connect Spotify, to continue.</comment>
-  </data>
   <data name="T_31018B9F" xml:space="preserve">
     <value>Wygląd</value>
     <comment>Appearance</comment>
@@ -1540,6 +1540,10 @@
     <value>Poprzednia strona</value>
     <comment>Previous Page</comment>
   </data>
+  <data name="T_33966FCD" xml:space="preserve">
+    <value>Opcjonalnie. Songless działa w pełni bez niego; możesz go skonfigurować w dowolnym momencie w Ustawienia › Urządzenia i hub.</value>
+    <comment>Optional. Songless works fully without it; you can set it up any time in Settings › Devices &amp; Hub.</comment>
+  </data>
   <data name="T_33A5CB9D" xml:space="preserve">
     <value>Szukaj utworów, albumów, wykonawców</value>
     <comment>Search songs, albums, artists</comment>
@@ -1575,6 +1579,10 @@
   <data name="T_34DC23A3" xml:space="preserve">
     <value>Ta wersja Songless nie zawiera Discorda.</value>
     <comment>Discord isn't part of this build of Songless.</comment>
+  </data>
+  <data name="T_34ECA435" xml:space="preserve">
+    <value>Dzięki Songless Hub ten iPhone i Twój komputer widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.</value>
+    <comment>With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them.</comment>
   </data>
   <data name="T_34FEE8A4" xml:space="preserve">
     <value>Gdy YouTube nie może odtworzyć utworu (ograniczenie wiekowe, blokada lub usunięcie), Songless odtwarza wersję z SoundCloud, jeśli istnieje.</value>
@@ -1919,6 +1927,10 @@
   <data name="T_419A380C" xml:space="preserve">
     <value>Umieść jeden z tych linków w skrócie na pulpicie, narzędziu do skrótów klawiszowych, przycisku Stream Deck lub zakładce przeglądarki: otwarcie go wykonuje polecenie w Songless. Odtwarzanie, pauza, następny, poprzedni i „Lubię to” nie ruszają okna. Kliknij link, aby go skopiować.</value>
     <comment>Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Play, pause, next, previous and Like leave the window where it is. Click a link to copy it.</comment>
+  </data>
+  <data name="T_419E9C59" xml:space="preserve">
+    <value>Dzięki Songless Hub ten komputer i Twój iPhone widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.</value>
+    <comment>With a Songless Hub, this PC and your iPhone see what the other plays, control it, and move playback between them.</comment>
   </data>
   <data name="T_41A68F32" xml:space="preserve">
     <value>Małe głośniki</value>
@@ -4660,6 +4672,10 @@
     <value>Własny</value>
     <comment>Your Own</comment>
   </data>
+  <data name="T_A8DCF830" xml:space="preserve">
+    <value>Mały przekaźnik, który uruchamiasz sam, na tym komputerze lub innym komputerze w domu. Nic nie przechodzi przez chmurę.</value>
+    <comment>A small relay you run yourself, on this PC or another computer at home. Nothing goes through a cloud.</comment>
+  </data>
   <data name="T_A8DDFB4A" xml:space="preserve">
     <value>Sparuj ten komputer z Songless Hub, aby odtwarzać na iPhonie i przejmować to, co gra. Hub może działać na tym komputerze.</value>
     <comment>Pair this PC with a Songless Hub to play on your iPhone and pick up what it plays. The hub can run on this PC.</comment>
@@ -5168,6 +5184,10 @@
     <value>Nic z Twojej muzyki nie pasuje do „{0}”</value>
     <comment>Nothing of Yours Matches “{0}”</comment>
   </data>
+  <data name="T_BB35FFB0" xml:space="preserve">
+    <value>Wybierz, jak chcesz korzystać z YouTube Music, albo połącz Spotify lub SoundCloud, aby kontynuować.</value>
+    <comment>Choose how to use YouTube Music, or connect Spotify or SoundCloud, to continue.</comment>
+  </data>
   <data name="T_BB6972BB" xml:space="preserve">
     <value>Wyłącz wyciszenie</value>
     <comment>Unmute</comment>
@@ -5367,6 +5387,10 @@
   <data name="T_C214A513" xml:space="preserve">
     <value>To {0} godzin muzyki.</value>
     <comment>That's {0} hours of music.</comment>
+  </data>
+  <data name="T_C255B228" xml:space="preserve">
+    <value>Sparowano</value>
+    <comment>Paired</comment>
   </data>
   <data name="T_C26730FB" xml:space="preserve">
     <value>Anuluj pobieranie (w kolejce)</value>
@@ -6340,6 +6364,10 @@
     <value>Logowanie zmieniło się, zanim wysłano żądanie.</value>
     <comment>The sign-in changed before the request went out.</comment>
   </data>
+  <data name="T_E944958C" xml:space="preserve">
+    <value>Skonfiguruj hub</value>
+    <comment>Set Up the Hub</comment>
+  </data>
   <data name="T_E9780F27" xml:space="preserve">
     <value>To logowanie synchronizuje się z Twoimi innymi urządzeniami.</value>
     <comment>This sign-in syncs to your other devices.</comment>
@@ -6519,6 +6547,10 @@
   <data name="T_F1328E01" xml:space="preserve">
     <value>Zezwól Songless w przeglądarce. Ta strona odświeży się, gdy wrócisz.</value>
     <comment>Allow Songless in your browser. This page updates when you're back.</comment>
+  </data>
+  <data name="T_F175CB1E" xml:space="preserve">
+    <value>Mały przekaźnik, który uruchamiasz sam, na komputerze w domu. Nic nie przechodzi przez chmurę.</value>
+    <comment>A small relay you run yourself, on a computer at home. Nothing goes through a cloud.</comment>
   </data>
   <data name="T_F1776509" xml:space="preserve">
     <value>Singiel</value>
@@ -6728,6 +6760,10 @@
     <value>Single i EP</value>
     <comment>Singles &amp; EPs</comment>
   </data>
+  <data name="T_FB466E0E" xml:space="preserve">
+    <value>Opcjonalnie. Songless działa w pełni bez niego; możesz go skonfigurować w dowolnym momencie w Ustawienia › Urządzenia.</value>
+    <comment>Optional. Songless works fully without it; you can set it up any time in Settings › Devices.</comment>
+  </data>
   <data name="T_FB8B0AE1" xml:space="preserve">
     <value>Błąd sieci: {0}</value>
     <comment>Network error: {0}</comment>
@@ -6763,6 +6799,10 @@
   <data name="T_FCFA8CF4" xml:space="preserve">
     <value>Kontynuuj z Apple</value>
     <comment>Continue with Apple</comment>
+  </data>
+  <data name="T_FD15B0BA" xml:space="preserve">
+    <value>Połącz z iPhonem</value>
+    <comment>Connect to your iPhone</comment>
   </data>
   <data name="T_FDA31335" xml:space="preserve">
     <value>Zezwolić urządzeniu {0}?</value>

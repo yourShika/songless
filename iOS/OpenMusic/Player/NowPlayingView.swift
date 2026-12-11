@@ -1131,10 +1131,6 @@ private struct BottomBar: View {
                 .frame(width: 44, height: 44)
                 .accessibilityLabel("AirPlay")
             HubDevicesButton()
-            // The old sync's Devices, only for someone who still runs their own sync server.
-            if AppModel.hasOwnServer, model.hub?.isPaired != true, let accessory = model.extensions.nowPlayingAccessory {
-                accessory
-            }
             Spacer()
             lyricsButton
             modeButton(.queue, symbol: "list.bullet", activeSymbol: "list.bullet", label: "Playing Next")

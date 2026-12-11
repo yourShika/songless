@@ -337,3 +337,32 @@ public class DownloadTests : IDisposable
         Assert.Empty(queue.Failed);
     }
 }
+
+public class FirstRunGateTests
+{
+    [Fact]
+    public void NewInstallShowsTheSetup() =>
+        Assert.Equal(FirstRunGate.Decision.Show, FirstRunGate.Decide(welcomeDone: false, pending: false, isNewInstall: true, signedIn: false));
+
+    [Fact]
+    public void ClosedDuringTheSetupShowsItAgain() =>
+        // The first launch wrote settings.json, so the next one isn't new; the pending marker keeps the setup.
+        Assert.Equal(FirstRunGate.Decision.Show, FirstRunGate.Decide(welcomeDone: false, pending: true, isNewInstall: false, signedIn: false));
+
+    [Fact]
+    public void ExistingInstallWithoutTheMarkerIsMarkedDone() =>
+        Assert.Equal(FirstRunGate.Decision.MarkDone, FirstRunGate.Decide(welcomeDone: false, pending: false, isNewInstall: false, signedIn: false));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASignInMarksItDone(bool pending) =>
+        Assert.Equal(FirstRunGate.Decision.MarkDone, FirstRunGate.Decide(welcomeDone: false, pending: pending, isNewInstall: true, signedIn: true));
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    public void FinishedNeverShowsAgain(bool pending, bool isNewInstall, bool signedIn) =>
+        Assert.Equal(FirstRunGate.Decision.Hidden, FirstRunGate.Decide(welcomeDone: true, pending, isNewInstall, signedIn));
+}

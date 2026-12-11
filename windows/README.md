@@ -1,6 +1,6 @@
 # Songless for Windows
 
-Songless for Windows is this app (`Songless.exe`), rebranded from OpenMusic for Windows and brought closer to the iPhone app. It is local first: there's no hosted server and no Clerk sign-in. Hosted OpenMusic Sync stays in the code, off unless `SONGLESS_HOSTED_SYNC=1`.
+Songless for Windows is this app (`Songless.exe`), rebranded from OpenMusic for Windows and brought closer to the iPhone app. It is local first: there's no Songless account and no hosted server. Devices see each other only through your own Songless Hub (Settings › Devices; the app can run the hub itself). The hosted OpenMusic Sync the upstream app had is gone from Windows.
 
 - **Look.** The sidebar has Home, Search, Library, History and Songless playlists. The bottom bar shows the service mark and a scrubber in the song's color. Now Playing has a mesh backdrop, a skip slide and a lyrics card. The pages have a color glow, and the app opens with a launch splash.
 - **Playlists, history and backup.** Songless playlists can mix services. They are saved to `%LOCALAPPDATA%\Songless\mixes.json` in the iPhone's MixStore format. Settings › Backup writes and reads the iPhone's backup file.
@@ -22,25 +22,22 @@ Songless for Windows is this app (`Songless.exe`), rebranded from OpenMusic for 
 
 ## Background (from OpenMusic for Windows)
 
-A native YouTube Music player for Windows 10 (2004 or later) and Windows 11, built with WinUI 3 (Windows App SDK 1.8) on .NET 10. It plays YouTube Music signed out, or signed in with Google in a WebView2 window, and syncs with the Mac and iPhone apps through an OpenMusic account. Spotify isn't in the Windows app yet. It shares its logic with a cross-platform C# core, `OpenMusic.Core`, which builds and tests on Linux. `--demo` runs on the mock catalog for screenshots.
+A native YouTube Music player for Windows 10 (2004 or later) and Windows 11, built with WinUI 3 (Windows App SDK 1.8) on .NET 10. It plays YouTube Music signed out, or signed in with Google in a WebView2 window, and pairs with the iPhone app through a Songless Hub. Spotify isn't in the Windows app yet. It shares its logic with a cross-platform C# core, `OpenMusic.Core`, which builds and tests on Linux. `--demo` runs on the mock catalog for screenshots.
 
 ## What's here
 
 | Project | What |
 | --- | --- |
-| `src/OpenMusic.Core` | `net10.0`, no Windows dependency, no packages. Models, `IMusicProvider`, `IPlaybackEngine`, `PlayerController` (a port of the Swift one), queue persistence, LRCLIB, the sync wire shapes, `MockProvider` with the demo catalog. |
+| `src/OpenMusic.Core` | `net10.0`, no Windows dependency, no packages. Models, `IMusicProvider`, `IPlaybackEngine`, `PlayerController` (a port of the Swift one), queue persistence, LRCLIB, `MockProvider` with the demo catalog. |
 | `tests/OpenMusic.Core.Tests` | xunit. PlayerController, history, durations, sleep timer, persistence, LRCLIB, wire fixtures written by the Swift encoder, mock catalog parity with Swift. |
 | `src/OpenMusic.Providers.YouTube` | `net10.0`. YouTube Music over InnerTube: browse, search, library, likes, playlists, lyrics, stream resolution, Google sign-in pieces for WebView2. |
 | `tests/OpenMusic.Providers.YouTube.Tests` | xunit on recorded fixtures. |
 | `src/OpenMusic.Probe` | `openmusic-probe ytm …` CLI. |
-| `src/OpenMusic.Sync` | `net10.0`. The sync client: Convex WebSocket client, Clerk sign-in, `SyncService`, `SyncCoordinator`, sign-in vault, settings sync. A port of `Sources/OpenMusicSync/` ([docs/sync-design.md](../docs/sync-design.md)). |
-| `src/OpenMusic.SyncProbe` | A fake sync device for live tests. |
-| `tests/OpenMusic.Sync.Tests` | xunit: protocol, races, sealing, and test vectors shared with the Swift client. |
 | `src/OpenMusic.App` | The WinUI 3 app: unpackaged, self-contained, x64 and arm64. |
 
 ## Build and test
 
-On any OS with the .NET 10 SDK (Linux and macOS included), the core, the YouTube provider, the sync client and their tests, from the repository root:
+On any OS with the .NET 10 SDK (Linux and macOS included), the core, the YouTube provider and their tests, from the repository root:
 
 ```bash
 dotnet test windows/OpenMusic.Core.slnf
@@ -67,15 +64,15 @@ The maintainers build and package the app from Linux in a Windows VM (`scripts/w
 ## Run
 
 ```text
-OpenMusic.exe [--demo [--demo-sync]] [--test-sign-ins] [--self-test <file>] [--device-name <name>]
+OpenMusic.exe [--demo [--demo-sync]] [--onboarding] [--self-test <file>] [--device-name <name>]
            [--screen album:<id>|artist:<id>|playlist:<id>|search:<query>| home|new|radio|album|artist|playlist|search|songs|albums|artists|liked|recent|nowplaying|devices|settings]
            [--pane lyrics|queue] [--mini] [--play] [--position <seconds>] [--theme light|dark] [--size 1280x800]
            [--dataset demo|sample] [--demo-art <dir>] [--mock-audio-url <url>] [--no-restore]
            [--snapshot <dir>] [--update-check] [--update-feed <releases.json>]
 ```
 
-- Without `--demo` (and outside `--snapshot`) the app is live: YouTube Music, its sign-in sealed with DPAPI in `%LOCALAPPDATA%\OpenMusic\secrets`, Home and New cached per account in `%LOCALAPPDATA%\OpenMusic\cache\browse`, OpenMusic Sync against the dev deployment in Debug builds and production in Release (`OPENMUSIC_SYNC_URL` overrides). `--demo-sync` adds made-up devices to the Devices flyout and a Continue InfoBar, for screenshots.
-- Debug builds only: `--test-sign-ins` accepts the sync probe's fake YouTube sign-ins (`openmusic-sync-probe` step `signin-ytm`); `--self-test <file>` runs commands appended to the file (`screen`, `theme`, `pane`, `nowplaying`, `mini`, `devices`, `menu track`, `play-search q | title`, `state`, `memory`, …; see `Services/SelfTest.cs`; Stats, Recap, Private Session, Your Music and playlist details have `recap [year] [page]`, `private hour|off`, `search-yours q`, `edit-mix`, `snap-popup <png>`, … in `Services/SelfTestData.cs`). `scripts/windows-uia.ps1` clicks and types by AutomationId in the VM's desktop session.
+- Without `--demo` (and outside `--snapshot`) the app is live: YouTube Music, its sign-in sealed with DPAPI in `%LOCALAPPDATA%\OpenMusic\secrets`, Home and New cached per account in `%LOCALAPPDATA%\OpenMusic\cache\browse`. `--demo-sync` adds made-up hub devices to the Devices flyout, for screenshots. `--onboarding` shows the first-run setup (Welcome, Your music, Connect to your iPhone) even when it was finished; it otherwise shows once, on a new install only (no settings file and no app data besides `logs`).
+- Debug builds only: `--self-test <file>` runs commands appended to the file (`screen`, `theme`, `pane`, `nowplaying`, `mini`, `devices`, `menu track`, `play-search q | title`, `state`, `memory`, …; see `Services/SelfTest.cs`; Stats, Recap, Private Session, Your Music and playlist details have `recap [year] [page]`, `private hour|off`, `search-yours q`, `edit-mix`, `snap-popup <png>`, … in `Services/SelfTestData.cs`). `scripts/windows-uia.ps1` clicks and types by AutomationId in the VM's desktop session.
 - Demo runs don't look for updates unless `--update-check` asks (against GitHub, read only; they never install one). Debug builds: `--update-feed <file>` reads a saved GitHub releases answer instead, to show the update notice.
 - `--dataset sample` is the invented catalog with procedural covers; use it for anything published. The demo dataset (default with `--demo`) is real chart albums with a made-up listener. Its covers come from `scripts/demo-art.sh <dir>` (Apple's artwork CDN; never committed). Put them in `%LOCALAPPDATA%\OpenMusic\demo-art`, next to `OpenMusic.exe` in `demo-art\`, or pass `--demo-art`. Without them every cover is drawn procedurally.
 - Mock songs play as a generated arpeggio as long as the song (a WAV written once to `%LOCALAPPDATA%\OpenMusic\mock-audio`), so playback, the scrubber, synced lyrics, the media keys and the Windows media flyout all work with no network. `--mock-audio-url` plays a URL instead.
