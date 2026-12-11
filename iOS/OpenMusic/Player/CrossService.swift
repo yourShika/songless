@@ -112,7 +112,9 @@ extension AppModel {
             if FileManager.default.fileExists(atPath: url.path) {
                 // One chosen by the listener stays; an automatic one that turns out a lyric video goes.
                 let chosen = CanvasChoices.choice(for: YouTubeMusicProvider.canvasKey(track)) != nil
-                if chosen || !(await YouTubeMusicProvider.savedClipIsLyricVideo(url)) { return .file(url) }
+                if chosen { return .file(url) }
+                let lyrics = await YouTubeMusicProvider.savedClipIsLyricVideo(url)
+                if !lyrics { return .file(url) }
                 downloads.setCanvas(nil, for: track)
             }
         }
