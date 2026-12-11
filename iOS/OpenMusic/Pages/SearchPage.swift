@@ -113,7 +113,7 @@ private struct SuggestedItemRow: View {
                     .frame(width: 44, height: 44)
                     .clipShape(isArtist ? AnyShape(Circle()) : AnyShape(.rect(cornerRadius: 5)))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(item.title).foregroundStyle(Color.primary).lineLimit(1)
+                    Text(item.displayTitle).foregroundStyle(Color.primary).lineLimit(1)
                     Text(kind + (item.subtitle.map { " · \($0)" } ?? "")).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                 }
             }
@@ -384,7 +384,7 @@ private struct TopResultCard: View {
                     .frame(width: side, height: side)
                     .clipShape(isArtist ? AnyShape(Circle()) : AnyShape(.rect(cornerRadius: 8)))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(item.title).font(.title3.bold()).foregroundStyle(.primary).lineLimit(2)
+                    Text(item.displayTitle).font(.title3.bold()).foregroundStyle(.primary).lineLimit(2)
                     Text(kind + (item.subtitle.map { " · \($0)" } ?? "")).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                 }
                 Spacer(minLength: 0)

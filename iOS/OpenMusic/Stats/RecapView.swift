@@ -258,7 +258,7 @@ struct RecapView: View {
             Vinyl(artwork: song.track.artwork, delay: 0.2)
             Rise(0.8) {
                 VStack(spacing: 6) {
-                    Text(song.track.title)
+                    Text(song.track.displayTitle)
                         .font(.system(size: 34, weight: .black, design: .rounded))
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
@@ -294,7 +294,7 @@ struct RecapView: View {
                             .frame(width: 58, height: 58)
                             .clipShape(.rect(cornerRadius: 8))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(song.track.title).font(.title3.weight(.bold)).lineLimit(1)
+                            Text(song.track.displayTitle).font(.title3.weight(.bold)).lineLimit(1)
                             Text(song.track.artistLine).font(.subheadline).opacity(0.75).lineLimit(1)
                         }
                     }
@@ -448,7 +448,7 @@ struct RecapCard: View {
             }
             HStack(alignment: .top, spacing: 16) {
                 column("Top Artists", stats.topArtists.prefix(5).map(\.name))
-                column("Top Songs", stats.topSongs.prefix(5).map(\.track.title))
+                column("Top Songs", stats.topSongs.prefix(5).map(\.track.displayTitle))
             }
             HStack(spacing: 22) {
                 fact(stats.minutes, "Minutes")

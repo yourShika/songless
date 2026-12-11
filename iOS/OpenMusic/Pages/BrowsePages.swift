@@ -106,7 +106,7 @@ private struct HeroRow: View {
             .containerRelativeFrame(.horizontal) { width, _ in width - Metrics.gutter * 2 - 24 }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title).font(.title3.bold()).lineLimit(2)
+                    Text(item.displayTitle).font(.title3.bold()).lineLimit(2)
                     if let subtitle = item.subtitle { Text(subtitle).font(.subheadline).lineLimit(1).opacity(0.85) }
                 }
                 .foregroundStyle(.white)

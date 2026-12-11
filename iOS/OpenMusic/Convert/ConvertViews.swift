@@ -306,7 +306,7 @@ private struct SourceLine: View {
     var body: some View {
         HStack(spacing: 6) {
             ServiceTag(provider: track.provider)
-            Text(verbatim: [track.title, track.artistLine].filter { !$0.isEmpty }.joined(separator: " — "))
+            Text(verbatim: [track.displayTitle, track.artistLine].filter { !$0.isEmpty }.joined(separator: " — "))
                 .lineLimit(1)
             if let d = track.duration { Text(verbatim: clock(d)).monospacedDigit() }
         }
@@ -437,7 +437,7 @@ private struct CandidateLine: View {
                 .clipShape(.rect(cornerRadius: 5))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
-                    Text(verbatim: track.title).lineLimit(1)
+                    Text(verbatim: track.displayTitle).lineLimit(1)
                     if track.isExplicit { ExplicitBadge() }
                 }
                 HStack(spacing: 4) {
@@ -607,7 +607,7 @@ private struct ConvertSearchPage: View {
                     }
                 }
             }
-            .navigationTitle(row.source.title)
+            .navigationTitle(row.source.displayTitle)
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 guard !prepared else { return }

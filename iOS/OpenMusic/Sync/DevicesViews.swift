@@ -26,7 +26,7 @@ struct ContinueBanner: View {
                         .lineLimit(1)
                     // Without the key: where the other device is, never what it plays ("Playing on Riley's Mac · 2:13").
                     Group {
-                        if let title = row.track?.title {
+                        if let title = row.track?.displayTitle {
                             Text(title)
                         } else if suggestion.isPlaying {
                             Text("Playing on \(device.name)")
@@ -71,7 +71,7 @@ struct ContinueBanner: View {
             .onTapGesture { if !pulling { hub.playHere(from: device.id) } }
             .sensoryFeedback(.impact(weight: .light), trigger: pulling) { _, new in new }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(row.track.map { Text("Continue \($0.title) from \(device.name)") } ?? Text("Continue from \(device.name)"))
+            .accessibilityLabel(row.track.map { Text("Continue \($0.displayTitle) from \(device.name)") } ?? Text("Continue from \(device.name)"))
             .accessibilityAction(named: "Play Here") { hub.playHere(from: device.id) }
             .accessibilityAction(named: "Dismiss") { hub.dismissBanner() }
         }
@@ -236,7 +236,7 @@ private struct ThisDeviceRow: View {
 
     private var status: Text {
         guard let track = player.current else { return Text("Not playing") }
-        return player.isPlaying ? Text("Playing · \(track.title)") : Text("Paused · \(track.title)")
+        return player.isPlaying ? Text("Playing · \(track.displayTitle)") : Text("Paused · \(track.displayTitle)")
     }
 }
 
@@ -351,7 +351,7 @@ private struct RemoteControls: View {
                     .clipShape(.rect(cornerRadius: 8))
                 VStack(alignment: .leading, spacing: 1) {
                     if let track = row.track {
-                        Text(track.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Text(track.displayTitle).font(.subheadline.weight(.semibold)).lineLimit(1)
                         Text(track.artistLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     } else {
                         (anchor.isPlaying ? Text("Playing on \(device.name)") : Text("Paused on \(device.name)"))

@@ -118,7 +118,7 @@ struct StatsPage: View {
                                     .frame(width: 44, height: 44)
                                     .clipShape(.rect(cornerRadius: 6))
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(song.track.title).font(.body.weight(.semibold)).lineLimit(1)
+                                    Text(song.track.displayTitle).font(.body.weight(.semibold)).lineLimit(1)
                                     Text(song.track.artistLine).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                                 }
                                 Spacer(minLength: 8)

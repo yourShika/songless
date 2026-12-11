@@ -208,7 +208,7 @@ struct HubDeviceRow: View {
     private var detail: Text {
         guard device.online else { return Text("Offline") }
         guard let track = state?.track else { return Text("Online") }
-        let line = track.artistLine.isEmpty ? track.title : "\(track.title) · \(track.artistLine)"
+        let line = track.artistLine.isEmpty ? track.displayTitle : "\(track.displayTitle) · \(track.artistLine)"
         return state?.isPlaying == true ? Text(verbatim: line) : Text("Paused: \(line)")
     }
 

@@ -250,7 +250,7 @@ struct SelfTest {
             let title = info[MPMediaItemPropertyTitle] as? String
             let rate = info[MPNowPlayingInfoPropertyPlaybackRate] as? Double
             let hasArtwork = info[MPMediaItemPropertyArtwork] != nil
-            log.check("nowplaying-info", title == player.current?.title && rate == 1,
+            log.check("nowplaying-info", title == player.current?.displayTitle && rate == 1,
                       "title=\(title ?? "-") artist=\(info[MPMediaItemPropertyArtist] as? String ?? "-") rate=\(rate ?? -1) duration=\(info[MPMediaItemPropertyPlaybackDuration] as? Double ?? -1) artwork=\(hasArtwork)")
             let session = model.playback.audioSession
             log.check("audio-session", session.category == .playback && session.isActive, "category=\(session.category.rawValue) active=\(session.isActive)")

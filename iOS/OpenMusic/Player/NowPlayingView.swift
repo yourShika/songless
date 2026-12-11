@@ -421,7 +421,7 @@ struct NowPlayingView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)
             }
-            .accessibilityLabel(String(localized: "More for \(track.title)", bundle: .app))
+            .accessibilityLabel(String(localized: "More for \(track.displayTitle)", bundle: .app))
         }
         .padding(.top, 4)
         // The two outer buttons sit closer to the screen edges than the content.
@@ -632,7 +632,7 @@ private struct BigArtwork: View {
                 .animation(.spring(response: 0.45, dampingFraction: 0.72), value: isPlaying)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityElement()
-                .accessibilityLabel("Artwork for \(track.title)")
+                .accessibilityLabel("Artwork for \(track.displayTitle)")
         }
         .padding(.vertical, 24)
     }
@@ -775,7 +775,7 @@ private struct TitleRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 4) {
             VStack(alignment: .leading, spacing: 2) {
-                MarqueeText(text: track.title, font: large ? .title2.weight(.heavy) : .headline)
+                MarqueeText(text: track.displayTitle, font: large ? .title2.weight(.heavy) : .headline)
                 // The service it plays from leads the artist line, in the same quiet white.
                 HStack(alignment: .firstTextBaseline, spacing: large ? 7 : 5) {
                     PlayingServiceMark(track: track, showsName: large)

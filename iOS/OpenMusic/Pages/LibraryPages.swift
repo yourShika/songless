@@ -282,7 +282,7 @@ struct LibraryListPage: View {
         }
         switch sort {
         case .recent: break
-        case .title: list.sort { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        case .title: list.sort { $0.displayTitle.localizedStandardCompare($1.displayTitle) == .orderedAscending }
         case .artist: list.sort { ($0.subtitle ?? "").localizedStandardCompare($1.subtitle ?? "") == .orderedAscending }
         }
         return list

@@ -35,7 +35,24 @@ public enum TitleNoise {
     }
 
     /// The title as shown: cleaned when `isEnabled`, else as it is.
-    public static func display(_ title: String) -> String { isEnabled ? clean(title) : title }
+    public static func display(_ title: String) -> String { isEnabled ? cleaned(title) : title }
+
+    /// `clean` remembered by title: list rows draw again on every player change, and cleaning tokenizes the title.
+    private static let memo = Memo()
+
+    private final class Memo: Sendable {
+        let map = Mutex<[String: String]>([:])
+    }
+
+    private static func cleaned(_ title: String) -> String {
+        if let known = memo.map.withLock({ $0[title] }) { return known }
+        let result = clean(title)
+        memo.map.withLock { map in
+            if map.count >= 4096 { map.removeAll(keepingCapacity: true) }
+            map[title] = result
+        }
+        return result
+    }
 
     // Words compare folded (see `fold`). Keep these lists identical to TitleNoise.cs.
     private static let official: Set<String> = [
@@ -310,4 +327,12 @@ extension Track {
     /// Clean Up Song Titles is on (`TitleNoise`). Display only: matching, Canvas, search, downloads and everything
     /// stored keep `title`.
     public var displayTitle: String { TitleNoise.display(title) }
+}
+
+extension MediaItem {
+    /// `title` as the listener reads it: a song's `Track.displayTitle`; albums, artists and playlists as they are.
+    public var displayTitle: String {
+        if case .track(let track) = self { return track.displayTitle }
+        return title
+    }
 }

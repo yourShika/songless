@@ -62,7 +62,7 @@ extension AppModel {
                 text = self.youtubeStandIn ? known.noCopyDescription : known.localizedDescription
             }
             let reason = text.count > 90 ? String(text.prefix(87)) + "…" : text
-            self.show(Toast(text: String(localized: "Skipped \(track.title): \(reason)", bundle: .app), symbol: "exclamationmark.triangle.fill"))
+            self.show(Toast(text: String(localized: "Skipped \(track.displayTitle): \(reason)", bundle: .app), symbol: "exclamationmark.triangle.fill"))
         }
     }
 

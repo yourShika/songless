@@ -184,7 +184,7 @@ struct SongRow: View {
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 4) {
-                        Text(track.title)
+                        Text(track.displayTitle)
                             .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                             .lineLimit(1)
                         if track.isExplicit { ExplicitBadge() }
@@ -224,7 +224,7 @@ struct SongRow: View {
                         .frame(width: 30, height: 44)
                         .contentShape(.rect)
                 }
-                .accessibilityLabel(Text("More for \(track.title)"))
+                .accessibilityLabel(Text("More for \(track.displayTitle)"))
             }
             .opacity(track.isPlayable ? 1 : 0.45)
             .contentShape(.rect)
@@ -249,7 +249,7 @@ struct SongRow: View {
         if track.isPlayable {
             play()
         } else {
-            model.show(AppModel.Toast(text: String(localized: "\(track.title) isn't available.", bundle: .app), symbol: "nosign"))
+            model.show(AppModel.Toast(text: String(localized: "\(track.displayTitle) isn't available.", bundle: .app), symbol: "nosign"))
         }
     }
 

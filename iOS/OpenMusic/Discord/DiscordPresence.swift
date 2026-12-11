@@ -218,7 +218,7 @@ final class DiscordPresence {
         let signature = "\(track.id)|\(Int((start / 3).rounded()))"
         guard signature != lastSent else { return }
         let song = DiscordSong(
-            title: track.title,
+            title: track.displayTitle,
             artist: track.artistLine,
             album: track.album?.title,
             cover: track.artwork?.url(minPixels: 512)?.absoluteString,

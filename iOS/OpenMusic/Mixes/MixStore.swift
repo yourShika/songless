@@ -30,7 +30,7 @@ struct Mix: Identifiable, Hashable, Codable, Sendable {
     /// The playlist as text to share: its name, then one line per song, "Title — Artist" and the song's link.
     var shareText: String {
         let lines = tracks.map { track in
-            let name = track.artists.isEmpty ? track.title : "\(track.title) — \(track.artistLine)"
+            let name = track.artists.isEmpty ? track.displayTitle : "\(track.displayTitle) — \(track.artistLine)"
             return track.webURL.map { "\(name) \($0.absoluteString)" } ?? name
         }
         return ([title, ""] + lines).joined(separator: "\n")

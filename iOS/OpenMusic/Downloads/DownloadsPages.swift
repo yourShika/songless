@@ -184,7 +184,7 @@ private struct WaitingRow: View {
                 .frame(width: 48, height: 48)
                 .clipShape(.rect(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 4) {
-                Text(track.title).lineLimit(1)
+                Text(track.displayTitle).lineLimit(1)
                 switch model.downloads.phase(track) {
                 case .downloading(let fraction)?:
                     ProgressView(value: fraction).tint(.green)
@@ -221,7 +221,7 @@ private struct FailedRow: View {
                 .frame(width: 48, height: 48)
                 .clipShape(.rect(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 4) {
-                Text(track.title).lineLimit(1)
+                Text(track.displayTitle).lineLimit(1)
                 Text(message).font(.caption).foregroundStyle(.red).lineLimit(2)
             }
         }

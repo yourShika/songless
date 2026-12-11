@@ -26,7 +26,7 @@ struct MiniPlayer: View {
                 .matchedTransitionSource(id: "nowplaying", in: namespace)
             VStack(alignment: .leading, spacing: 0) {
                 // The banner above says which device plays (with Play Here); this is its song.
-                Text(verbatim: remote.track.title)
+                Text(verbatim: remote.track.displayTitle)
                     .font(.subheadline.weight(.medium))
                     .lineLimit(1)
             }
@@ -74,7 +74,7 @@ struct MiniPlayer: View {
                 .matchedTransitionSource(id: "nowplaying", in: namespace)
             VStack(alignment: .leading, spacing: 0) {
                 // Before anything played (the first launch): a hint, without buttons that can't do anything.
-                (track.map { Text(verbatim: $0.title) } ?? Text("Pick a song to start"))
+                (track.map { Text(verbatim: $0.displayTitle) } ?? Text("Pick a song to start"))
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(track == nil ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(.primary))
                     .lineLimit(1)
@@ -130,7 +130,7 @@ struct MiniPlayer: View {
                 Divider()
                 Button("Go to Album", systemImage: "square.stack") { model.goToAlbum(track) }
                 Button("Go to Artist", systemImage: "music.mic") { model.goToArtist(track) }
-                ShareItems(url: track.webURL, title: track.title + (track.artists.isEmpty ? "" : " – " + track.artistLine))
+                ShareItems(url: track.webURL, title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine))
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: player.isPlaying)

@@ -212,7 +212,7 @@ struct MediaCard: View {
                 .clipShape(.rect(cornerRadius: Metrics.artworkRadius))
                 .overlay { RoundedRectangle(cornerRadius: Metrics.artworkRadius).strokeBorder(.separator.opacity(0.4), lineWidth: 0.5) }
             VStack(alignment: .leading, spacing: 1) {
-                Text(item.title).font(.subheadline).foregroundStyle(.primary).lineLimit(2)
+                Text(item.displayTitle).font(.subheadline).foregroundStyle(.primary).lineLimit(2)
                 if let subtitle = item.subtitle, !subtitle.isEmpty {
                     Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                 }
@@ -345,7 +345,7 @@ struct TrackMenu: View {
         }
         Button("Go to Album", systemImage: "square.stack") { model.goToAlbum(track) }
         Button("Go to Artist", systemImage: "music.mic") { model.goToArtist(track) }
-        ShareItems(url: track.webURL, title: track.title + (track.artists.isEmpty ? "" : " – " + track.artistLine))
+        ShareItems(url: track.webURL, title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine))
     }
 }
 

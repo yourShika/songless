@@ -121,6 +121,7 @@ final class AppModel {
         didSet {
             UserDefaults.standard.set(cleanTitles, forKey: TitleNoise.defaultsKey)
             TitleNoise.isEnabled = cleanTitles
+            playback.nowPlaying.republish()
         }
     }
     /// Settings › Now Playing › Lyrics Style.
@@ -393,7 +394,7 @@ final class AppModel {
                 case .track(_, let id):
                     let track = try await provider.track(id: id)
                     play([track], from: nil)
-                    show(Toast(text: String(localized: "Playing \(track.title)", bundle: .app), symbol: "play.fill"))
+                    show(Toast(text: String(localized: "Playing \(track.displayTitle)", bundle: .app), symbol: "play.fill"))
                 case .album(let service, let id):
                     open(.album(Album(providerID: id, provider: service, title: "")))
                 case .playlist(let service, let id):
@@ -405,7 +406,7 @@ final class AppModel {
                     let item = try await soundcloud.resolve(link: url)
                     if case .track(let track) = item {
                         play([track], from: nil)
-                        show(Toast(text: String(localized: "Playing \(track.title)", bundle: .app), symbol: "play.fill"))
+                        show(Toast(text: String(localized: "Playing \(track.displayTitle)", bundle: .app), symbol: "play.fill"))
                     } else {
                         open(item: item)
                     }

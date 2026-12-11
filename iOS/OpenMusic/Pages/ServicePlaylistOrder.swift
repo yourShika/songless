@@ -34,7 +34,7 @@ struct ServicePlaylistOrderSheet: View {
                                         .frame(width: 40, height: 40)
                                         .clipShape(.rect(cornerRadius: 5))
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(verbatim: track.title).font(.body).lineLimit(1)
+                                        Text(verbatim: track.displayTitle).font(.body).lineLimit(1)
                                         Text(verbatim: track.artistLine).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                                     }
                                 }
