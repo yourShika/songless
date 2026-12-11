@@ -9,7 +9,7 @@ struct SonglessBackup: Codable {
     var created = Date()
     var playlists: [Mix]
     var history: [PlayedTrack]
-    /// Settings as stored (`playback.*`, `canvas.*`), with simple values only.
+    /// Settings as stored (`playback.*`, `canvas.*`, `nowPlaying.cleanTitles`), with simple values only.
     var settings: [String: SettingValue]
 
     enum SettingValue: Codable {
@@ -33,7 +33,8 @@ struct SonglessBackup: Codable {
         }
     }
 
-    static let prefixes = ["playback.", "canvas."]
+    /// Key prefixes a backup carries; a whole key matches itself.
+    static let prefixes = ["playback.", "canvas.", TitleNoise.defaultsKey]
 }
 
 struct BackupFile: FileDocument {

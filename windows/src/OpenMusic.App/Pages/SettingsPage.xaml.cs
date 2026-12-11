@@ -399,6 +399,8 @@ public sealed partial class SettingsPage : Page
             Toggle(values.Canvas, on => { values.Canvas = on; S.Settings.Save(); }, "CanvasSwitch")));
         Body.Children.Add(Card("", T("Song-Colored Progress Bar"), T("The progress bar takes the color of the song's artwork."),
             Toggle(values.SongColoredProgress, on => { values.SongColoredProgress = on; S.Settings.Save(); }, "SongColoredSwitch")));
+        Body.Children.Add(Card("", T("Clean Up Song Titles"), T("Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same."),
+            Toggle(values.CleanTitles, on => { values.CleanTitles = on; S.Settings.Save(); }, "CleanTitlesSwitch")));
         Body.Children.Add(KeepScreenOnCard());
     }
 

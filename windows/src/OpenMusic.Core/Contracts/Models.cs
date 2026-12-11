@@ -160,6 +160,11 @@ public sealed record Track
 
     [JsonIgnore] public string ArtistLine => string.Join(", ", Artists.Select(a => a.Name));
 
+    /// <summary>The title as the listener reads it: without upload noise such as "(Official Video)" while Settings ›
+    /// Now Playing › Clean Up Song Titles is on (<see cref="TitleNoise"/>). Display only: matching, search, downloads
+    /// and everything stored keep <see cref="Title"/>.</summary>
+    [JsonIgnore] public string DisplayTitle => TitleNoise.Display(Title);
+
     public bool Equals(Track? o) =>
         o is not null && ProviderID == o.ProviderID && Provider == o.Provider && Title == o.Title && Artists.SequenceEqual(o.Artists)
         && Album == o.Album && Nullable.Equals(Duration, o.Duration) && Artwork == o.Artwork && IsExplicit == o.IsExplicit

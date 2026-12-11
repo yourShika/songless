@@ -61,6 +61,9 @@ public sealed partial class AppSettings
         /// <summary>The looping music-video clip behind Now Playing.</summary>
         [JsonPropertyName("canvas")] public bool Canvas { get; set; } = true;
         [JsonPropertyName("songColoredProgress")] public bool SongColoredProgress { get; set; } = true;
+        /// <summary>Shown song titles drop upload noise such as "(Official Video)" (<c>TitleNoise</c>, iOS
+        /// "nowPlaying.cleanTitles"). Display only; AppServices keeps <c>TitleNoise.Enabled</c> in step.</summary>
+        [JsonPropertyName("cleanTitles")] public bool CleanTitles { get; set; } = true;
         /// <summary>"" follows Windows; else en, de or pl.</summary>
         [JsonPropertyName("language")] public string Language { get; set; } = "";
         /// <summary>Discord status through Overtone: null until the user chooses (on whenever the agent answers).</summary>

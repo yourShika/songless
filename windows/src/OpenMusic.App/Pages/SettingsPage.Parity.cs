@@ -208,7 +208,7 @@ public sealed partial class SettingsPage
     // MARK: Backup
 
     /// <summary>Windows' Flow choices in a backup. The iPhone keeps them as data, which its backup leaves out, so they go
-    /// under a key it ignores (only <c>playback.*</c> and <c>canvas.*</c> are restored there).</summary>
+    /// under a key it ignores (only <c>playback.*</c>, <c>canvas.*</c> and <c>nowPlaying.cleanTitles</c> are restored there).</summary>
     private const string FlowBackupKey = "windows.flowSettings";
 
     /// <summary>The backup's keys beyond the first ones, under the iPhone's names where it has them.</summary>
@@ -218,6 +218,7 @@ public sealed partial class SettingsPage
         settings["playback.soundCloudStandIn"] = v.SoundCloudStandIn;
         settings["playback.keepScreenOn"] = (double)v.KeepScreenOnMinutes;
         settings["playback.flow"] = v.Flow.Flow;
+        settings[TitleNoise.SettingKey] = v.CleanTitles;
         if (v.OutputDevice is { } device) settings["playback.outputDeviceUID"] = device;
         settings[FlowBackupKey] = JsonSerializer.Serialize(v.Flow, AppSettingsJson.Default.FlowSettings);
     }
@@ -232,6 +233,7 @@ public sealed partial class SettingsPage
             {
                 case ("playback.soundCloudStandIn", bool b): v.SoundCloudStandIn = b; break;
                 case ("playback.keepScreenOn", double d): v.KeepScreenOnMinutes = (int)Math.Clamp(d, -1, 600); break;
+                case (TitleNoise.SettingKey, bool b): v.CleanTitles = b; break;
                 case ("playback.flow", bool b):
                     v.Flow.Flow = b;
                     flowChanged = true;

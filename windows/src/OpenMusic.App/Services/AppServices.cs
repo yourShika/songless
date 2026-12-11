@@ -116,6 +116,10 @@ public sealed partial class AppServices
         Dispatcher = dispatcher;
         YouTubeBotCheck.Log = text => Log.Info(text);
         Settings = new AppSettings(Path.Combine(DataDirectory, options.IsDemo ? "settings-demo.json" : "settings.json"));
+        // Shown titles (Track.DisplayTitle) follow Settings › Now Playing › Clean Up Song Titles; Save raises Changed for the
+        // switch and for a restored backup alike.
+        TitleNoise.Enabled = Settings.Values.CleanTitles;
+        Settings.Changed += () => TitleNoise.Enabled = Settings.Values.CleanTitles;
         // Before the engine's players exist: they attach the equalizer as they're made.
         EqualizerHost.Publish(Settings.Values.Equalizer.Normalize());
         Player = new PlayerController();

@@ -564,6 +564,10 @@
     <value>You chose to use your own Client ID. Paste it in Settings › Spotify › Advanced, or turn that option off.</value>
     <comment>You chose to use your own Client ID. Paste it in Settings › Spotify › Advanced, or turn that option off.</comment>
   </data>
+  <data name="T_1B8882C0" xml:space="preserve">
+    <value>Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same.</value>
+    <comment>Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same.</comment>
+  </data>
   <data name="T_1B8A97A1" xml:space="preserve">
     <value>Songless Playlist</value>
     <comment>Songless Playlist</comment>
@@ -2523,6 +2527,10 @@
   <data name="T_87DDF419" xml:space="preserve">
     <value>This device stopped syncing.</value>
     <comment>This device stopped syncing.</comment>
+  </data>
+  <data name="T_87E1DCDB" xml:space="preserve">
+    <value>Clean Up Song Titles</value>
+    <comment>Clean Up Song Titles</comment>
   </data>
   <data name="T_87F62CB7" xml:space="preserve">
     <value>Checking…</value>

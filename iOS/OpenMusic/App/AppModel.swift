@@ -114,6 +114,15 @@ final class AppModel {
     var songColoredProgress = UserDefaults.standard.object(forKey: "nowPlaying.songColoredProgress") as? Bool ?? true {
         didSet { UserDefaults.standard.set(songColoredProgress, forKey: "nowPlaying.songColoredProgress") }
     }
+    /// Settings › Now Playing › Clean Up Song Titles: shown titles drop upload noise such as "(Official Video)"
+    /// (`Track.displayTitle`, `TitleNoise`). `TitleNoise.isEnabled` is observable itself, so views showing
+    /// `displayTitle` redraw when this changes.
+    var cleanTitles = TitleNoise.isEnabled {
+        didSet {
+            UserDefaults.standard.set(cleanTitles, forKey: TitleNoise.defaultsKey)
+            TitleNoise.isEnabled = cleanTitles
+        }
+    }
     /// Settings › Now Playing › Lyrics Style.
     var lyricsStyle = LyricsStyle(rawValue: UserDefaults.standard.string(forKey: "nowPlaying.lyricsStyle") ?? "") ?? .classic {
         didSet { UserDefaults.standard.set(lyricsStyle.rawValue, forKey: "nowPlaying.lyricsStyle") }
