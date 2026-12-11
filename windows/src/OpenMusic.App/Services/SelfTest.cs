@@ -149,7 +149,7 @@ public static class SelfTest
             case "scroll": await ScrollAsync(arg); break;
             case "suggest": await shell.ShowSuggestionsAsync(arg); break;
             case "onboarding-state":
-                Log.Info($"selftest: onboarding {(shell.IsOnboarding ? "showing" : "hidden")}, welcomeDone {services.Settings.Values.WelcomeDone}, step {(shell.IsOnboarding ? shell.OnboardingStep.ToString() : "-")}");
+                Log.Info($"selftest: onboarding {(shell.IsOnboarding ? "showing" : "hidden")}, welcomeDone {services.Settings.Values.WelcomeDone}, step {(shell.IsOnboarding ? shell.OnboardingStep.ToString() : "-")}, pending {services.Settings.Values.FirstRunPending}");
                 break;
             case "memory":
                 GC.Collect();

@@ -138,7 +138,6 @@ public sealed partial class OnboardingView : UserControl
         PrimaryButton.Content = text;
         PrimaryButton.Style = (Style)Resources[accent ? "FooterAccentButtonStyle" : "FooterButtonStyle"];
         PrimaryButton.IsEnabled = true;
-        SecondaryButton.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>Where you are: Your music, then Your iPhone. Welcome shows none.</summary>
@@ -184,7 +183,7 @@ public sealed partial class OnboardingView : UserControl
     private void StepScroller_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e) =>
         HeaderDivider.Visibility = Visible(Current != Step.Welcome && StepScroller.VerticalOffset > 1);
 
-    // MARK: Footer, Back, Esc
+    // MARK: Footer, Back (the title bar's), Esc
 
     private void Primary_Click(object sender, RoutedEventArgs e)
     {
@@ -196,8 +195,6 @@ public sealed partial class OnboardingView : UserControl
             case Step.Devices: Finish(App.Services.Hub.IsPaired ? "done" : "not now"); break;
         }
     }
-
-    private void Secondary_Click(object sender, RoutedEventArgs e) => GoBack();
 
     public void GoBack()
     {
@@ -219,6 +216,7 @@ public sealed partial class OnboardingView : UserControl
         Watch(false);
         var settings = App.Services.Settings;
         settings.Values.WelcomeDone = true;
+        settings.Values.FirstRunPending = false;
         settings.SaveNow();
         Log.Info($"onboarding: finished at {Current} ({how})");
         Finished?.Invoke();

@@ -12,7 +12,9 @@
 # narrow: Home and an album at 1024x700 (demo), light.
 # onboarding: the first-run setup from a fresh install (the VM's app data moved aside for the passes and put back
 #       afterwards), driven through UI Automation (scripts/windows-uia.ps1, by AutomationId): every step in
-#       docs/onboarding.md, light and dark at 1440x900, plus 1024x700, then a relaunch that must not show it again.
+#       docs/onboarding.md, light and dark at 1440x900, plus 1024x700. Each pass must open on Welcome by itself (the
+#       new-install path, AppSettings.IsNew), then a relaunch must not show it again, and an install closed during the
+#       setup must show it again (firstRunPending). Prints PASS/FAIL lines; any FAIL makes the run exit 1.
 # OPENMUSIC_VM_SLOT picks the VM slot (default council-win). OPENMUSIC_LIVE_ALBUM is the album id for the live album page.
 set -euo pipefail
 . "$(dirname "$0")/env.sh"
@@ -102,24 +104,35 @@ if [[ "$ONLY" == onboarding ]]; then
   export OPENMUSIC_UIA_PUSHED=0
   ui() { "$ROOT/scripts/windows-vm.sh" uia "$@" >/dev/null || { echo "  uia failed: $*" >&2; SELFTEST_FAILURES=$((SELFTEST_FAILURES + 1)); }; export OPENMUSIC_UIA_PUSHED=1; }
   # A fresh install for every pass: the VM's own app data waits in Songless.keep and comes back at the end.
-  "$W" kill OpenMusic >/dev/null
+  "$W" kill Songless >/dev/null
   "$W" ps '$d="$env:LOCALAPPDATA\Songless"; if ((Test-Path $d) -and -not (Test-Path "$d.keep")) { Rename-Item $d "Songless.keep" }; exit 0' >/dev/null
   fresh_install() {
-    "$W" kill OpenMusic >/dev/null
+    "$W" kill Songless >/dev/null
     "$W" ps '$d="$env:LOCALAPPDATA\Songless"; Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue; exit 0' >/dev/null
+  }
+  # expect <text> <check>: the run's last "selftest: onboarding" line (onboarding-state) must contain <text>.
+  expect() {
+    local line
+    st "onboarding-state"
+    line="$(runlog "selftest: onboarding" | tail -1)"
+    if [[ "$line" == *"$1"* ]]; then echo "  PASS $2"; else
+      echo "  FAIL $2 (wanted \"$1\", got \"${line##*selftest: }\")" >&2
+      SELFTEST_FAILURES=$((SELFTEST_FAILURES + 1))
+    fi
   }
   # One pass: <theme> <WxH> <prefix>
   onboarding_pass() {
     local theme="$1" size="$2" p="$3"
     fresh_install
     SETTLE_LAUNCH=5 launch "--size $size --theme $theme"
+    expect "onboarding showing, welcomeDone False, step Welcome, pending True" "$p: a fresh install opens on Welcome"
     st "place 20 20"
     shoot "$p-1-welcome" 1.5
     ui click OnboardingPrimary; shoot "$p-2-music" 1.5
     # The footer's "Use without an account" goes straight on to Your iPhone.
     ui click OnboardingPrimary; shoot "$p-3-devices" 1.5
     ui click OnboardingPrimary; shoot "$p-4-home" 3
-    st "onboarding-state"; runlog "selftest: onboarding" | tail -1
+    expect "onboarding hidden, welcomeDone True, step -, pending False" "$p: Not Now finishes the setup"
     st quit
   }
   # OPENMUSIC_ONBOARDING_PASSES picks passes (default all three: light dark narrow).
@@ -132,7 +145,19 @@ if [[ "$ONLY" == onboarding ]]; then
     esac
   done
   # Relaunch: the first run doesn't come back (the pass above finished it).
-  launch "--size 1440x900 --theme light"; st "onboarding-state"; runlog "selftest: onboarding" | tail -1; st quit
+  launch "--size 1440x900 --theme light"
+  expect "onboarding hidden, welcomeDone True" "a relaunch after finishing doesn't show the setup"
+  st quit
+  # Closed during the setup: the next launch isn't a new install any more, but the setup comes back.
+  echo "onboarding closed midway"
+  fresh_install
+  SETTLE_LAUNCH=5 launch "--size 1440x900 --theme light"
+  ui click OnboardingPrimary
+  expect "step Services, pending True" "the setup is on Your music before closing"
+  st quit
+  SETTLE_LAUNCH=5 launch "--size 1440x900 --theme light"
+  expect "onboarding showing, welcomeDone False, step Welcome, pending True" "a relaunch after closing midway shows the setup again"
+  st quit
   fresh_install
   "$W" ps '$d="$env:LOCALAPPDATA\Songless"; if (Test-Path "$d.keep") { Rename-Item "$d.keep" "Songless" }; exit 0' >/dev/null
 fi
@@ -153,6 +178,6 @@ if [[ -z "$ONLY" || "$ONLY" == live ]]; then
     st quit
   done
 fi
-"$W" kill OpenMusic >/dev/null
+"$W" kill Songless >/dev/null
 echo "$OUT"
 if ((SELFTEST_FAILURES > 0)); then echo "$SELFTEST_FAILURES self-test step(s) failed or timed out: check the shots" >&2; exit 1; fi

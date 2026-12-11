@@ -250,16 +250,14 @@
                     </Grid>
                 </ScrollViewer>
 
-                <!-- The step's buttons, bottom right, as in Windows setup; where you are, bottom left. -->
+                <!-- The step's button, bottom right, as in Windows setup; where you are, bottom left. Back is the title bar's. -->
                 <Grid x:Name="Footer" Grid.Row="2" Padding="44,12,44,28" ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel x:Name="Pips" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" AutomationProperties.AutomationId="OnboardingProgress" />
-                    <Button x:Name="SecondaryButton" Grid.Column="1" Style="{StaticResource FooterButtonStyle}" Click="Secondary_Click" AutomationProperties.AutomationId="OnboardingSecondary" />
-                    <Button x:Name="PrimaryButton" Grid.Column="2" Style="{StaticResource FooterAccentButtonStyle}" Click="Primary_Click" AutomationProperties.AutomationId="OnboardingPrimary" />
+                    <Button x:Name="PrimaryButton" Grid.Column="1" Style="{StaticResource FooterAccentButtonStyle}" Click="Primary_Click" AutomationProperties.AutomationId="OnboardingPrimary" />
                 </Grid>
             </Grid>
         </Grid>

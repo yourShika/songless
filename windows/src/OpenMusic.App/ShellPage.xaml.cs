@@ -330,9 +330,11 @@ public sealed partial class ShellPage : Page
     /// <summary>The first-run setup's step on screen (for self-tests).</summary>
     public OnboardingView.Step OnboardingStep => Onboarding.Current;
 
-    /// <summary>Whether the first-run setup shows at launch: <c>--onboarding</c> always; otherwise only on a new install
-    /// (no settings file yet) that has no saved sign-in, and never again once finished or skipped. An install that was in
-    /// use before the setup existed is marked done without seeing it. Demo and snapshot runs don't show it.</summary>
+    /// <summary>Whether the first-run setup shows at launch: <c>--onboarding</c> always; otherwise on a new install (no
+    /// settings file yet), and again at later launches until it is finished or skipped (<c>firstRunPending</c>, set when
+    /// it first shows, so closing the app during it doesn't lose it), never with a saved sign-in. An install that was in
+    /// use before the setup existed, or that has a sign-in, is marked done without seeing it (the iPhone does the same,
+    /// <c>FirstRun.showAtLaunch</c>). Demo and snapshot runs don't show it.</summary>
     private static bool ShowsOnboardingAtLaunch()
     {
         var services = App.Services;
@@ -343,13 +345,25 @@ public sealed partial class ShellPage : Page
         var secrets = Dpapi.SecretsDirectory;
         var signedIn = services.Providers.Any(p => p.AuthStatus.IsSignedIn)
                        || (Directory.Exists(secrets) && Directory.EnumerateFiles(secrets).Any());
-        if (!settings.IsNew || signedIn)
+        switch (OpenMusic.Core.Support.FirstRunGate.Decide(settings.Values.WelcomeDone, settings.Values.FirstRunPending, settings.IsNew, signedIn))
         {
-            settings.Values.WelcomeDone = true;
-            settings.Save();
-            return false;
+            case OpenMusic.Core.Support.FirstRunGate.Decision.Show:
+                if (!settings.Values.FirstRunPending)
+                {
+                    // Written at once: a listener who closes the app during the setup sees it again next time.
+                    settings.Values.FirstRunPending = true;
+                    settings.SaveNow();
+                }
+                return true;
+            case OpenMusic.Core.Support.FirstRunGate.Decision.MarkDone:
+                settings.Values.WelcomeDone = true;
+                settings.Values.FirstRunPending = false;
+                settings.Save();
+                Log.Info($"onboarding: not shown, marked done ({(signedIn ? "signed in" : "existing install")})");
+                return false;
+            default:
+                return false;
         }
-        return true;
     }
 
     /// <summary>Shows the first run over the window: the shell's own controls hide (and leave the tab order) until it's done.</summary>

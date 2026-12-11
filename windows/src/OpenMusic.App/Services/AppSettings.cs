@@ -33,6 +33,10 @@ public sealed partial class AppSettings
         /// <summary>The first-run setup was finished or skipped, or this install was in use before it existed; it never
         /// shows again by itself (an update doesn't reset it).</summary>
         [JsonPropertyName("welcomeDone")] public bool WelcomeDone { get; set; }
+        /// <summary>The first-run setup was shown on a new install and isn't finished yet (the app was closed during
+        /// it): it shows again at the next launch, as on the iPhone, instead of that launch taking the install for an
+        /// existing one.</summary>
+        [JsonPropertyName("firstRunPending")] public bool FirstRunPending { get; set; }
         [JsonPropertyName("streamPreference")] public string StreamPreference { get; set; } = "direct";
         [JsonPropertyName("autoplay")] public bool Autoplay { get; set; } = true;
         [JsonPropertyName("normalize")] public bool Normalize { get; set; } = true;
