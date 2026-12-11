@@ -74,45 +74,81 @@ public sealed partial class ShelvesViewModel : PageViewModel
 
     private int _request;
 
+    /// <summary>The services Home (or New) merges: every one that browses for the listener, signed in or working signed out.</summary>
+    public static IReadOnlyList<IMusicProvider> ServicesFor(string kind) =>
+        ServiceSets.Browse(kind == "home" ? ProviderCapabilities.Home : ProviderCapabilities.Explore);
+
+    /// <summary>Changes when the merged services or any of their accounts do: the page loads again then.</summary>
+    public static string Signature(string kind) => ServiceSets.Accounts(ServicesFor(kind == "browse" ? "new" : kind));
+
+    /// <summary>Shelves from every service that browses, asked side by side and shown in the services' order, as the
+    /// iPhone's Home and New &amp; Charts. Each service's are saved on disk under its own account and drawn from there
+    /// first; one service failing leaves the others (and its saved shelves) showing.</summary>
     public Task LoadAsync(string kind) => Run(async () =>
     {
-        // Search's browse view shows what New shows (the provider's explore shelves).
+        // Search's browse view shows what New shows (the providers' explore shelves).
         if (kind == "browse") kind = "new";
         var request = ++_request;
-        var key = $"shelves:{kind}";
+        var services = ServicesFor(kind);
+        var key = $"shelves:{kind}:{ServiceSets.Accounts(services)}";
         if (Services.Cache.TryGet<List<ShelfModel>>(key, out var memory))
         {
             Shelves = memory;
             return;
         }
-        var session = Provider.Session;
+        var sessions = services.Select(p => p.Session).ToList();
         var page = kind == "new" ? "new" : "home";
-        // From disk at once (off the UI thread: it's a few hundred kB of JSON).
-        var saved = await Task.Run(() => Services.DiskCache.Load(page, Provider.Id, session));
+        // From disk at once (off the UI thread: it's a few hundred kB of JSON per service).
+        var cache = Services.DiskCache;
+        var saved = await Task.Run(() => services.Select((p, i) => cache.Load(page, p.Id, sessions[i])).ToList());
         if (request != _request) return;
-        if (saved is not null && Provider.Session == session)
+        var stillCurrent = services.Select((p, i) => p.Session == sessions[i]).ToList();
+        if (saved.Where((s, i) => s is not null && stillCurrent[i]).Any())
         {
-            Shelves = saved.Select(s => new ShelfModel(s)).ToList();
+            Shelves = Merge(saved.Select((s, i) => stillCurrent[i] ? s : null));
             IsRefreshing = true;
         }
         try
         {
-            var fresh = kind == "new" ? await Provider.ExploreAsync() : await Provider.HomeAsync();
-            if (request != _request) return;
-            // Keep only what came back for the account that is still current.
-            if (Provider.Session != session || session.Identity.Kind == SessionIdentityKind.Changing) return;
-            var models = fresh.Select(s => new ShelfModel(s)).ToList();
-            Services.Cache.Set(key, models);
-            if (saved is null || !SameShelves(saved, fresh)) Shelves = models;
-            // Saved under the session it came back for; a session that ended meanwhile writes nothing (its files are gone).
-            var provider = Provider;
-            var cache = Services.DiskCache;
-            _ = Task.Run(() =>
+            // Side by side: each service's answer (or failure) on its own.
+            var asks = services.Select(p => kind == "new" ? p.ExploreAsync() : p.HomeAsync()).ToList();
+            var fresh = new IReadOnlyList<Shelf>?[services.Count];
+            Exception? failure = null;
+            for (var i = 0; i < asks.Count; i++)
             {
-                if (provider.Session == session) cache.Save(page, provider.Id, session, fresh);
-            });
+                try { fresh[i] = await asks[i]; }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    failure ??= e;
+                    Log.Error($"shelves ({kind}, {services[i].Id.DisplayName()}): {e.GetType().Name}: {e.Message}");
+                }
+            }
+            if (request != _request) return;
+            if (failure is not null && fresh.All(f => f is null)) throw failure;
+            // Keep only what came back for accounts that are still current; a service that failed shows what was saved.
+            var shown = new List<IReadOnlyList<Shelf>?>();
+            var complete = failure is null;
+            for (var i = 0; i < services.Count; i++)
+            {
+                var current = services[i].Session == sessions[i] && sessions[i].Identity.Kind != SessionIdentityKind.Changing;
+                if (!current) complete = false;
+                shown.Add(current ? fresh[i] ?? saved[i] : null);
+            }
+            var models = Merge(shown);
+            if (complete) Services.Cache.Set(key, models);
+            if (!SameShelves(Shelves.Select(s => s.Shelf).ToList(), models.Select(s => s.Shelf).ToList())) Shelves = models;
+            // Saved under the session each came back for; a session that ended meanwhile writes nothing (its files are gone).
+            for (var i = 0; i < services.Count; i++)
+            {
+                if (fresh[i] is not { } list) continue;
+                var (provider, session) = (services[i], sessions[i]);
+                _ = Task.Run(() =>
+                {
+                    if (provider.Session == session) cache.Save(page, provider.Id, session, list);
+                });
+            }
         }
-        catch (Exception) when (saved is not null)
+        catch (Exception) when (saved.Any(s => s is not null))
         {
             // Offline with something saved: keep showing it, and say it may be old.
             ShellPage.Current?.ShowPageError(Strings.F("Couldn't refresh {0}", kind == "new" ? Strings.T("New Releases") : Strings.T("Home")), Strings.T("Showing what was saved. Check your internet connection."), Strings.T("Try Again"), Retry);
@@ -123,6 +159,10 @@ public sealed partial class ShelvesViewModel : PageViewModel
             if (request == _request) IsRefreshing = false;
         }
     }, kind == "home" ? Strings.T("Home") : Strings.T("New Releases"));
+
+    /// <summary>The services' shelves one after another, without empty ones.</summary>
+    private static List<ShelfModel> Merge(IEnumerable<IReadOnlyList<Shelf>?> lists) =>
+        lists.SelectMany(l => l ?? []).Where(s => s.Items.Count > 0).Select(s => new ShelfModel(s)).ToList();
 
     private static bool SameShelves(IReadOnlyList<Shelf> a, IReadOnlyList<Shelf> b) =>
         a.Count == b.Count && a.Zip(b).All(p => p.First.Title == p.Second.Title && p.First.Items.Count == p.Second.Items.Count
@@ -366,8 +406,8 @@ public sealed partial class SearchViewModel : PageViewModel
         // "shelf:<token>": a shelf's See All, or a mood's playlists.
         if (query.StartsWith("shelf:", StringComparison.Ordinal))
         {
-            var token = query["shelf:".Length..];
-            var shelf = await Services.Cache.GetAsync(query, () => Provider.ShelfAsync(token));
+            var (owner, token) = Services.Resolve(query["shelf:".Length..]);
+            var shelf = await Services.Cache.GetAsync(query, () => owner.ShelfAsync(token));
             if (request != _request) return;
             Query = shelf.Title;
             Top = null;
@@ -400,12 +440,40 @@ public sealed partial class SearchViewModel : PageViewModel
     }, Strings.T("the results"));
 }
 
-/// <summary>Library lists: songs, liked songs, albums, artists, recently added. Need a YouTube Music sign-in.</summary>
+/// <summary>How a library list is ordered (the iPhone's Sort By).</summary>
+public enum LibrarySort { Recent, Title, Artist }
+
+/// <summary>
+/// Library lists: songs, liked songs, albums, artists, recently added, merged across every signed-in service with a
+/// library (LibraryPages.swift's <c>LibraryListPage</c>). Find, sort and the one service to show apply here; the list
+/// itself stays as the services sent it.
+/// </summary>
 public sealed partial class LibraryViewModel : PageViewModel
 {
     [ObservableProperty] public partial IReadOnlyList<TrackRow> Songs { get; set; } = [];
     [ObservableProperty] public partial IReadOnlyList<CardItem> Cards { get; set; } = [];
     [ObservableProperty] public partial string Summary { get; set; } = "";
+    /// <summary>The services the shown items come from, for the header's marks.</summary>
+    [ObservableProperty] public partial IReadOnlyList<ProviderId> ShownServices { get; set; } = [];
+
+    /// <summary>Every item, from every service, in the services' own order.</summary>
+    private List<MediaItem> _items = [];
+    private LibraryKind _kind;
+    private bool _cards;
+
+    /// <summary>Find: title or the line under it.</summary>
+    public string Filter { get; private set; } = "";
+    public LibrarySort Sort { get; private set; } = LibrarySort.Recent;
+    /// <summary>Only this service's items; null: every service's.</summary>
+    public ProviderId? OnlyService { get; private set; }
+
+    /// <summary>The services that have items here (the Service choice is offered when there are two or more).</summary>
+    public IReadOnlyList<ProviderId> AllServices =>
+        Enum.GetValues<ProviderId>().Where(id => _items.Any(i => i.Provider == id)).ToList();
+
+    public LibraryKind Kind => _kind;
+    /// <summary>Find, sort or a service is chosen (the button shows it).</summary>
+    public bool IsNarrowed => Sort != LibrarySort.Recent || OnlyService is not null;
 
     private static string Noun(LibraryKind kind) => kind switch
     {
@@ -416,29 +484,103 @@ public sealed partial class LibraryViewModel : PageViewModel
         _ => Strings.T("library"),
     };
 
-    public Task LoadSongsAsync(LibraryKind kind) => Run(async () =>
-    {
-        Songs = [];
-        Summary = "";
-        if (SignedOutLibrary) throw ProviderException.NotSignedIn();
-        var items = await LoadAll(kind);
-        var tracks = items.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList();
-        Songs = tracks.Select((t, i) => new TrackRow(t, i)).ToList();
-        Summary = Format.Songs(tracks.Count, tracks.Sum(t => t.Duration ?? 0));
-    }, Noun(kind));
+    /// <summary>Changes when the library services or any of their accounts do: the page loads again then.</summary>
+    public static string Signature => ServiceSets.Accounts(ServiceSets.Library);
 
-    public Task LoadCardsAsync(LibraryKind kind, bool newestFirst = false) => Run(async () =>
+    public Task LoadSongsAsync(LibraryKind kind) => Load(kind, cards: false, newestFirst: false);
+
+    public Task LoadCardsAsync(LibraryKind kind, bool newestFirst = false) => Load(kind, cards: true, newestFirst);
+
+    private Task Load(LibraryKind kind, bool cards, bool newestFirst) => Run(async () =>
     {
+        _kind = kind;
+        _cards = cards;
+        _items = [];
+        Songs = [];
         Cards = [];
         Summary = "";
-        if (SignedOutLibrary) throw ProviderException.NotSignedIn();
-        var items = await LoadAll(kind);
-        // "Recently Added": the service lists saved albums newest first already for YouTube; the mock reverses.
-        Cards = (newestFirst && Services.IsDemo ? Enumerable.Reverse(items) : items).Select(i => new CardItem(i)).ToList();
-        Summary = kind == LibraryKind.Artists ? Strings.F("{0} artists", Cards.Count) : Strings.F("{0} albums", Cards.Count);
+        ShownServices = [];
+        var services = ServiceSets.Library;
+        if (services.Count == 0) throw ProviderException.NotSignedIn();
+        // Side by side; one service failing leaves the others' items showing.
+        var asks = services.Select(p => LoadAll(p, kind)).ToList();
+        var merged = new List<MediaItem>();
+        Exception? failure = null;
+        var answered = false;
+        for (var i = 0; i < asks.Count; i++)
+        {
+            try
+            {
+                var items = await asks[i];
+                // "Recently Added": the service lists saved albums newest first already for YouTube; the mock reverses.
+                merged.AddRange(newestFirst && Services.IsDemo ? Enumerable.Reverse(items) : items);
+                answered = true;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                failure ??= e;
+                Log.Error($"library ({kind}, {services[i].Id.DisplayName()}): {e.GetType().Name}: {e.Message}");
+            }
+        }
+        if (!answered && failure is not null) throw failure;
+        _items = merged;
+        if (OnlyService is { } only && !_items.Any(i => i.Provider == only)) OnlyService = null;
+        Apply();
     }, Noun(kind));
 
-    private static Task<List<MediaItem>> LoadAll(LibraryKind kind) => Services.Cache.GetAsync($"library:all:{kind}", async () =>
+    public void SetFilter(string text)
+    {
+        Filter = text.Trim();
+        Apply();
+    }
+
+    public void SetSort(LibrarySort sort)
+    {
+        Sort = sort;
+        Apply();
+    }
+
+    public void SetService(ProviderId? service)
+    {
+        OnlyService = service;
+        Apply();
+    }
+
+    /// <summary>The items as shown: found, from the chosen service, in the chosen order.</summary>
+    private void Apply()
+    {
+        var words = Filter;
+        var list = _items.Where(i => (OnlyService is null || i.Provider == OnlyService)
+            && (words.Length == 0 || Contains(i.Title, words) || Contains(i.Subtitle ?? "", words))).ToList();
+        var compare = StringComparer.Create(System.Globalization.CultureInfo.CurrentUICulture, System.Globalization.CompareOptions.IgnoreCase);
+        list = Sort switch
+        {
+            LibrarySort.Title => list.OrderBy(i => i.Title, compare).ToList(),
+            LibrarySort.Artist => list.OrderBy(i => i.Subtitle ?? "", compare).ToList(),
+            _ => list,
+        };
+        var services = OnlyService is { } one ? [one] : AllServices;
+        var tags = services.Count > 1;
+        ShownServices = services;
+        if (_cards)
+        {
+            Cards = list.Select(i => new CardItem(i) { ShowsService = tags }).ToList();
+            Summary = _kind == LibraryKind.Artists ? Strings.F("{0} artists", Cards.Count) : Strings.F("{0} albums", Cards.Count);
+        }
+        else
+        {
+            var tracks = list.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList();
+            Songs = tracks.Select((t, i) => new TrackRow(t, i) { Service = tags ? t.Provider : null }).ToList();
+            Summary = Format.Songs(tracks.Count, tracks.Sum(t => t.Duration ?? 0));
+        }
+        OnPropertyChanged(nameof(IsNarrowed));
+    }
+
+    private static bool Contains(string text, string words) =>
+        System.Globalization.CultureInfo.CurrentUICulture.CompareInfo.IndexOf(text, words, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0;
+
+    /// <summary>A service's whole list (up to 5000), through the page cache (keyed by service, so its sign-out drops it).</summary>
+    private static Task<List<MediaItem>> LoadAll(IMusicProvider service, LibraryKind kind) => Services.Cache.GetAsync($"library:all:{kind}:{service.Id.RawValue()}", async () =>
     {
         var all = new List<MediaItem>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -446,10 +588,13 @@ public sealed partial class LibraryViewModel : PageViewModel
         var used = new HashSet<string>(StringComparer.Ordinal);
         do
         {
-            var page = await Provider.LibraryAsync(kind, next);
+            var page = await service.LibraryAsync(kind, next);
             foreach (var item in page.Items) if (seen.Add(item.Id)) all.Add(item);
             next = page.Continuation is { } c && used.Add(c) ? c : null;
         } while (next is not null && all.Count < 5000);
         return all;
     });
+
+    /// <summary>After Add to / Remove from Library: every library list asks again.</summary>
+    public static void Forget() => App.Services.Cache.RemoveWhere(k => k.StartsWith("library:all:", StringComparison.Ordinal));
 }

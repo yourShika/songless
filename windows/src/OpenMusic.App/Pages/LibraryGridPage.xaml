@@ -13,7 +13,10 @@
                 <controls:ArtworkView Width="{StaticResource CardArtworkSize}" Height="{StaticResource CardArtworkSize}" Source="{x:Bind Artwork}" Pixels="200"
                                       CornerRadius="{x:Bind controls:ShelfView.CardCorner(IsArtist)}" />
                 <TextBlock Text="{x:Bind Title}" Style="{StaticResource CardTwoLineTitleTextStyle}" ToolTipService.ToolTip="{x:Bind Title}" Margin="0,8,0,0" HorizontalAlignment="{x:Bind controls:ShelfView.CardAlignment(IsArtist)}" />
-                <TextBlock Text="{x:Bind Subtitle}" Style="{StaticResource CardSubtitleTextStyle}" HorizontalAlignment="{x:Bind controls:ShelfView.CardAlignment(IsArtist)}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="{x:Bind controls:ShelfView.CardAlignment(IsArtist)}">
+                    <ContentPresenter Content="{x:Bind controls:TrackList.ServiceMark(ShownService)}" VerticalAlignment="Center" />
+                    <TextBlock Text="{x:Bind Subtitle}" Style="{StaticResource CardSubtitleTextStyle}" />
+                </StackPanel>
             </StackPanel>
         </DataTemplate>
     </Page.Resources>
@@ -34,7 +37,7 @@
             </ItemsPanelTemplate>
         </GridView.ItemsPanel>
         <GridView.Header>
-            <StackPanel Padding="0,20,0,16" Spacing="4">
+            <StackPanel x:Name="HeaderPanel" Padding="0,20,0,16" Spacing="4">
                 <TextBlock x:Name="Heading" Style="{StaticResource PageTitleTextStyle}" />
                 <TextBlock Text="{x:Bind ViewModel.Summary, Mode=OneWay}" Style="{StaticResource SecondaryBodyTextStyle}" />
             </StackPanel>

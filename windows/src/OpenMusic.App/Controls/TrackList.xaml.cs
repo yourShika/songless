@@ -203,6 +203,16 @@ public sealed partial class TrackList : UserControl
     /// <summary>No gap before a title without the explicit mark (its column is empty then).</summary>
     public static double BadgeGap(bool explicitMark) => explicitMark ? 6 : 0;
 
+    /// <summary>The small mark of the service a row plays from, in lists that mix services (null: none).</summary>
+    public static object? ServiceMark(ProviderId? service)
+    {
+        if (service is not { } id) return null;
+        var mark = BrandMarks.For(id, 11);
+        mark.Margin = new Thickness(0, 0, 5, 0);
+        ToolTipService.SetToolTip(mark, id.DisplayName());
+        return mark;
+    }
+
     public static Visibility VisibleIfText(string text) => string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
 
     public static int TitleSpan(string album) => string.IsNullOrEmpty(album) ? 2 : 1;

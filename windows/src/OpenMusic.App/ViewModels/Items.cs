@@ -77,6 +77,10 @@ public sealed class CardItem
     public override string ToString() => Subtitle.Length > 0 ? $"{Title}, {Subtitle}" : Title;
     public Uri? Artwork { get; }
     public bool IsArtist { get; }
+    /// <summary>A list mixing services: the card names its service (a small mark).</summary>
+    public bool ShowsService { get; init; }
+    /// <summary>The service the card's mark names (null: none).</summary>
+    public ProviderId? ShownService => ShowsService ? Item.Provider : null;
     public bool IsCategory { get; }
     public string CategoryColor { get; } = "#808080";
 }
@@ -116,6 +120,8 @@ public sealed partial class TrackRow : ObservableObject
     public bool IsExplicit { get; }
     /// <summary>On album pages: the song's artists differ from the album's (a feature), so the row names them.</summary>
     public bool ShowArtist { get; init; }
+    /// <summary>A list mixing services: the service the song plays from, a small mark before the artist.</summary>
+    public ProviderId? Service { get; init; }
 
     /// <summary>win-flow: the song's tempo, on a playlist with Flow on ("124 BPM"; empty until measured).</summary>
     [ObservableProperty]

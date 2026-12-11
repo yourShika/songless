@@ -926,7 +926,7 @@ public sealed partial class ShellPage : Page
             case MediaItem.AlbumItem a: Navigate("album", AppServices.PageId(a.Album.Provider, a.Album.ProviderID)); break;
             case MediaItem.ArtistItem a: Navigate("artist", AppServices.PageId(a.Artist.Provider, a.Artist.ProviderID)); break;
             case MediaItem.PlaylistItem p when p.Playlist.Extra.GetValueOrDefault("moreToken") is { } token:
-                Navigate("search", "shelf:" + token); // a mood or genre ("mood:Chill"): its playlists
+                Navigate("search", "shelf:" + AppServices.PageId(p.Playlist.Provider, token)); // a mood or genre ("mood:Chill"): its playlists, from its service
                 break;
             case MediaItem.PlaylistItem p: Navigate("playlist", AppServices.PageId(p.Playlist.Provider, p.Playlist.ProviderID)); break;
             case MediaItem.TrackItem t: App.Services.Player.Play(t.Track); break;

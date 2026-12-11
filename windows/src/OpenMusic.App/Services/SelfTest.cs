@@ -293,6 +293,8 @@ public static class SelfTest
         var target = Find(id);
         var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(target);
         if (peer?.GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Invoke) is Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider invoke) invoke.Invoke();
+        // A radio or toggle menu item (Sort By, a service) picks itself as a click does.
+        else if (target is RadioMenuFlyoutItem radio) radio.IsChecked = true;
         else throw new InvalidOperationException($"{id} can't be invoked");
     }
 

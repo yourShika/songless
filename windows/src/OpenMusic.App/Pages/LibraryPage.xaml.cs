@@ -26,19 +26,32 @@ public sealed partial class LibraryPage : Page
         OpenMusic.App.Services.Strings.Localize(this);
         NavigationCacheMode = NavigationCacheMode.Disabled;
         Content = new ScrollViewer { Content = _content };
-        Unloaded += (_, _) => App.Services.Mixes.Changed -= Redraw;
-        Loaded += (_, _) => App.Services.Mixes.Changed += Redraw;
+        Unloaded += (_, _) =>
+        {
+            App.Services.Mixes.Changed -= Redraw;
+            MediaMenus.SavedChanged -= OnSavedChanged;
+        };
+        Loaded += (_, _) =>
+        {
+            App.Services.Mixes.Changed += Redraw;
+            MediaMenus.SavedChanged += OnSavedChanged;
+        };
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e) => Redraw();
 
     private void Redraw() => _ = DrawAsync();
 
+    /// <summary>A playlist added to or removed from a library: the lists as they are now.</summary>
+    private void OnSavedChanged(MediaItem item, bool saved)
+    {
+        if (item is MediaItem.PlaylistItem) Redraw();
+    }
+
     private async Task DrawAsync()
     {
         var generation = ++_generation;
         var services = App.Services;
-        var provider = services.Provider;
         _content.Children.Clear();
         _content.Children.Add(Title(Strings.Get("Tab_Library", "Library")));
 
@@ -46,7 +59,8 @@ public sealed partial class LibraryPage : Page
         var sea = Color.FromArgb(255, 0x2F, 0x8C, 0x88);
         void Tile(string glyph, string key, string english, Color tint, string tag) =>
             tiles.Children.Add(PageParts.Tile(glyph, Strings.Get(key, english), tint, () => ShellPage.Current.Navigate(tag)));
-        if (provider.IsSignedIn)
+        // Liked Songs, Songs, Albums and Artists merge every signed-in service's library.
+        if (ServiceSets.Library.Count > 0)
         {
             Tile("", "LikedSongs", "Liked Songs", Color.FromArgb(255, 0x6B, 0x4E, 0xE6), "liked");
             Tile("", "Songs", "Songs", sea, "songs");
@@ -102,7 +116,7 @@ public sealed partial class LibraryPage : Page
                     var p = item.Playlist;
                     var art = new Controls.ArtworkView { Source = p.Artwork?.Url(300), Pixels = 172, Width = 172, Height = 172, CornerRadius = new CornerRadius(8) };
                     var card = Card(art, p.Title, p.Owner ?? service.Id.DisplayName(), () => ShellPage.Current.Navigate("playlist", AppServices.PageId(p.Provider, p.ProviderID)), BrandMarks.For(service.Id, 11));
-                    card.ContextFlyout = MediaMenus.For(item);
+                    card.ContextFlyout = MediaMenus.For(item, inLibrary: true);
                     _playlists.Children.Add(card);
                 }
             }
