@@ -122,8 +122,20 @@ final class HubLibrarySync {
             records.append(HubLibraryRecord(collection: "mix", id: id.uuidString, updatedAt: version * 1000, deleted: true, data: nil))
             known[id.uuidString] = version
         }
-        // Playlists one at a time when they are big (a message holds 1 MiB).
-        for batch in records.pieces(of: 20) { try await client.libraryPut(batch) }
+        // At most 20 playlists and about 700 KB a message (one holds 1 MiB; covers make playlists big).
+        var batch: [HubLibraryRecord] = []
+        var bytes = 0
+        for record in records {
+            let size = (try? JSONEncoder().encode(record).count) ?? 0
+            if !batch.isEmpty, batch.count >= 20 || bytes + size > 700_000 {
+                try await client.libraryPut(batch)
+                batch = []
+                bytes = 0
+            }
+            batch.append(record)
+            bytes += size
+        }
+        if !batch.isEmpty { try await client.libraryPut(batch) }
         self.known = known
 
         let plays = model.playLog.unsynced
