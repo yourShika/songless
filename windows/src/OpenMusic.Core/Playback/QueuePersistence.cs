@@ -9,27 +9,39 @@ public sealed class QueueStore
 {
     private readonly Lock _lock = new();
     private long _newest = long.MinValue;
+    private readonly JsonFileStore<PlayerSnapshot> _file;
 
     public string Path { get; }
 
-    public QueueStore(string path) => Path = path;
+    public QueueStore(string path)
+    {
+        Path = path;
+        // A damaged queue.json (the queue and History) is set aside and the last good version (queue.json.bak) read
+        // instead, never written over unseen (JsonFileStore).
+        _file = new JsonFileStore<PlayerSnapshot>(path, bytes =>
+        {
+            var snapshot = OpenMusicJson.Deserialize(bytes, OpenMusicJsonContext.Default.PlayerSnapshot) ?? throw new System.Text.Json.JsonException("no queue");
+            // A newer version's file isn't damaged: it is read, then refused by Load.
+            if (snapshot.Version <= PlayerSnapshot.CurrentVersion && !IsWellFormed(snapshot)) throw new System.Text.Json.JsonException("a song in the queue or History is damaged");
+            return snapshot;
+        });
+    }
+
+    /// <summary>What went wrong reading the file at the last <see cref="Load"/>, for a notice.</summary>
+    public JsonFileProblem? Problem => _file.Problem;
 
     /// <summary><c>%LOCALAPPDATA%\OpenMusic\queue.json</c> (<c>~/.local/share/OpenMusic/queue.json</c> on Linux).</summary>
     public static string DefaultPath =>
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProductInfo.FolderName, "queue.json");
 
-    /// <summary>The saved snapshot, or null when there is none, it's corrupt, or it's from a newer version.</summary>
+    /// <summary>The saved snapshot, or null when there is none or it's from a newer version. A corrupt file is set aside
+    /// (<see cref="Problem"/>) and the last good version returned, if there is one.</summary>
     public PlayerSnapshot? Load()
     {
-        try
+        lock (_lock)
         {
-            if (!File.Exists(Path)) return null;
-            var snapshot = OpenMusicJson.Deserialize(File.ReadAllBytes(Path), OpenMusicJsonContext.Default.PlayerSnapshot);
+            var snapshot = _file.Load();
             return snapshot is not null && snapshot.Version <= PlayerSnapshot.CurrentVersion && IsWellFormed(snapshot) ? snapshot : null;
-        }
-        catch (Exception)
-        {
-            return null;
         }
     }
 
@@ -58,7 +70,11 @@ public sealed class QueueStore
     {
         lock (_lock)
         {
-            try { File.Delete(Path); }
+            try
+            {
+                File.Delete(Path);
+                File.Delete(JsonFileStore<PlayerSnapshot>.BackupPathOf(System.IO.Path.GetFullPath(Path)));
+            }
             catch (IOException) { }
         }
     }
@@ -69,11 +85,7 @@ public sealed class QueueStore
         lock (_lock)
         {
             if (generation is { } g && g <= _newest) return false;
-            var dir = System.IO.Path.GetDirectoryName(Path);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            var tmp = Path + ".tmp";
-            File.WriteAllBytes(tmp, data);
-            File.Move(tmp, Path, overwrite: true);
+            if (!_file.Save(data)) return false;
             if (generation is { } gen) _newest = gen;
             return true;
         }

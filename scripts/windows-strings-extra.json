@@ -653,7 +653,8 @@
     "songless:// links for desktop shortcuts, hotkeys and the Stream Deck": "songless://-Links für Desktop-Verknüpfungen, Hotkeys und das Stream Deck",
     "{0} of {1} on this PC": "{0} von {1} auf diesem PC",
     "Shorter": "Kürzer",
-    "Longer": "Länger"
+    "Longer": "Länger",
+    "Show Files": "Dateien zeigen"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1309,6 +1310,7 @@
     "songless:// links for desktop shortcuts, hotkeys and the Stream Deck": "Linki songless:// do skrótów na pulpicie, klawiszy i Stream Decka",
     "{0} of {1} on this PC": "{0} z {1} na tym komputerze",
     "Shorter": "Krócej",
-    "Longer": "Dłużej"
+    "Longer": "Dłużej",
+    "Show Files": "Pokaż pliki"
   }
 }

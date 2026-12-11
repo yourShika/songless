@@ -58,25 +58,26 @@ public sealed class DownloadStore
     /// <summary>Any song was saved or removed.</summary>
     public event Action? Changed;
 
-    /// <summary>Why the index couldn't be read, if it couldn't (it starts empty then, and the files stay).</summary>
-    public string? LoadError { get; }
+    /// <summary>What went wrong reading the index at launch (damaged and set aside, partly read, taken from the
+    /// <c>.bak</c>), for a notice. The files stay either way. Null when it read fine or there was none.</summary>
+    public JsonFileProblem? Problem => _file.Problem;
+
+    /// <summary>Why the index couldn't be read in full, for the log.</summary>
+    public string? LoadError => Problem?.Error;
+
+    private readonly JsonFileStore<List<DownloadedSong>> _file;
 
     public DownloadStore(string folder)
     {
         Folder = folder;
         _index = Path.Combine(folder, IndexFileName);
-        try
+        _file = JsonFileStore<List<DownloadedSong>>.Lenient(_index, bytes =>
         {
-            if (System.IO.File.Exists(_index))
-            {
-                foreach (var song in Decode(System.IO.File.ReadAllText(_index)))
-                    if (System.IO.File.Exists(Path.Combine(folder, song.File))) _songs[song.Id] = song;
-            }
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or FormatException or InvalidOperationException)
-        {
-            LoadError = e.Message;
-        }
+            var songs = DecodeLenient(System.Text.Encoding.UTF8.GetString(bytes), out var skipped);
+            return ([.. songs], skipped);
+        });
+        foreach (var song in _file.Load() ?? [])
+            if (System.IO.File.Exists(Path.Combine(folder, song.File))) _songs[song.Id] = song;
     }
 
     /// <summary>The id a download is kept under: a stand-in's original song, else the song itself.</summary>
@@ -193,13 +194,7 @@ public sealed class DownloadStore
         }
     }
 
-    private void WriteLocked()
-    {
-        Directory.CreateDirectory(Folder);
-        var temp = _index + ".tmp";
-        System.IO.File.WriteAllText(temp, Encode(_songs.Values.OrderBy(s => s.Date)));
-        System.IO.File.Move(temp, _index, overwrite: true);
-    }
+    private void WriteLocked() => _file.Save(System.Text.Encoding.UTF8.GetBytes(Encode(_songs.Values.OrderBy(s => s.Date))));
 
     public static string Encode(IEnumerable<DownloadedSong> songs)
     {
@@ -226,23 +221,48 @@ public sealed class DownloadStore
         var list = new List<DownloadedSong>();
         if (JsonNode.Parse(json) is not JsonArray array) return list;
         foreach (var node in array.OfType<JsonObject>())
+            if (SongFrom(node) is { } song) list.Add(song);
+        return list;
+    }
+
+    /// <summary><see cref="Decode"/>, but an entry that can't be read is left out and counted instead of failing the
+    /// whole index. Throws when the file isn't a list at all.</summary>
+    public static IReadOnlyList<DownloadedSong> DecodeLenient(string json, out int skipped)
+    {
+        if (JsonNode.Parse(json) is not JsonArray array) throw new JsonException("not a list of downloads");
+        var list = new List<DownloadedSong>();
+        skipped = 0;
+        foreach (var entry in array)
         {
-            if (node["track"] is not JsonObject t || node["file"]?.GetValue<string>() is not { Length: > 0 } file) continue;
-            var track = OpenMusicJson.Deserialize(t.ToJsonString(), OpenMusicJsonContext.Default.Track);
-            if (track is null) continue;
-            var source = node["source"] is JsonObject s ? OpenMusicJson.Deserialize(s.ToJsonString(), OpenMusicJsonContext.Default.Track) : null;
-            list.Add(new DownloadedSong
+            try
             {
-                Track = track,
-                Source = source,
-                File = file,
-                Bytes = node["bytes"]?.GetValue<long>() ?? 0,
-                Date = MixStore.ParseIso(node["date"]),
-                Duration = node["duration"]?.GetValue<double>(),
-                CanvasFile = node["canvasFile"]?.GetValue<string>(),
-            });
+                if (entry is JsonObject node && SongFrom(node) is { } song && QueueStore.IsWellFormed(song.Track)) list.Add(song);
+                else skipped++;
+            }
+            catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException or NotSupportedException)
+            {
+                skipped++;
+            }
         }
         return list;
+    }
+
+    private static DownloadedSong? SongFrom(JsonObject node)
+    {
+        if (node["track"] is not JsonObject t || node["file"]?.GetValue<string>() is not { Length: > 0 } file) return null;
+        var track = OpenMusicJson.Deserialize(t.ToJsonString(), OpenMusicJsonContext.Default.Track);
+        if (track is null) return null;
+        var source = node["source"] is JsonObject s ? OpenMusicJson.Deserialize(s.ToJsonString(), OpenMusicJsonContext.Default.Track) : null;
+        return new DownloadedSong
+        {
+            Track = track,
+            Source = source,
+            File = file,
+            Bytes = node["bytes"]?.GetValue<long>() ?? 0,
+            Date = MixStore.ParseIso(node["date"]),
+            Duration = node["duration"]?.GetValue<double>(),
+            CanvasFile = node["canvasFile"]?.GetValue<string>(),
+        };
     }
 }
 

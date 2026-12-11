@@ -1196,6 +1196,10 @@
     <value>Odtwórz</value>
     <comment>Play</comment>
   </data>
+  <data name="T_29C19654" xml:space="preserve">
+    <value>{0}: plik był uszkodzony. Songless zachował go jako {1} i zaczął od nowa.</value>
+    <comment>{0}: the file was damaged. Songless kept it as {1} and started over.</comment>
+  </data>
   <data name="T_29C25B8B" xml:space="preserve">
     <value>Odłącz Discorda</value>
     <comment>Disconnect Discord</comment>
@@ -1443,6 +1447,10 @@
   <data name="T_30A9A41B" xml:space="preserve">
     <value>Zapytaj ponownie, a potem zezwól na drugim urządzeniu.</value>
     <comment>Ask again, then allow it on the other device.</comment>
+  </data>
+  <data name="T_30ADF4E2" xml:space="preserve">
+    <value>Nie można odczytać zapisanych danych</value>
+    <comment>Couldn't Read Saved Data</comment>
   </data>
   <data name="T_30D070B6" xml:space="preserve">
     <value>{0} utworów, {1}</value>
@@ -2535,6 +2543,10 @@
   <data name="T_57EAB338" xml:space="preserve">
     <value>Muzyka zatrzyma się za {0}.</value>
     <comment>Music stops in {0}.</comment>
+  </data>
+  <data name="T_57F3CE03" xml:space="preserve">
+    <value>Pokaż pliki</value>
+    <comment>Show Files</comment>
   </data>
   <data name="T_584CED17" xml:space="preserve">
     <value>Błąd serwera {0}: {1}</value>
@@ -4560,6 +4572,10 @@
     <value>Playlista w międzyczasie się zmieniła. Otwórz ją ponownie i spróbuj jeszcze raz.</value>
     <comment>The playlist changed in the meantime. Open it again and retry.</comment>
   </data>
+  <data name="T_A3A723A7" xml:space="preserve">
+    <value>{0}: niektórych wpisów nie udało się odczytać, więc je pominięto. Pełny plik zachowano jako {1}.</value>
+    <comment>{0}: some entries couldn't be read and were left out. The full file was kept as {1}.</comment>
+  </data>
   <data name="T_A3A83B25" xml:space="preserve">
     <value>{0} odtworzeń · {1} różnych utworów</value>
     <comment>{0} plays · {1} different songs</comment>
@@ -5740,6 +5756,10 @@
     <value>Resetuj pozycje</value>
     <comment>Reset Positions</comment>
   </data>
+  <data name="T_D2B6C6C1" xml:space="preserve">
+    <value>{0}: nie udało się odczytać pliku. Songless zostawia go bez zmian i do następnego uruchomienia nie zapisze w nim zmian.</value>
+    <comment>{0}: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start.</comment>
+  </data>
   <data name="T_D2C95DE4" xml:space="preserve">
     <value>Żar</value>
     <comment>Ember</comment>
@@ -6203,6 +6223,10 @@
   <data name="T_E3ED8BB8" xml:space="preserve">
     <value>Podsumowanie</value>
     <comment>Recap</comment>
+  </data>
+  <data name="T_E40DDB4E" xml:space="preserve">
+    <value>{0}: plik był uszkodzony. Songless zachował go jako {1} i wrócił do ostatniej poprawnej kopii.</value>
+    <comment>{0}: the file was damaged. Songless kept it as {1} and went back to the last good copy.</comment>
   </data>
   <data name="T_E4308559" xml:space="preserve">
     <value>Discord wylogował Songless. Połącz ponownie.</value>

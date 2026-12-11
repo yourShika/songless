@@ -116,6 +116,7 @@ public sealed partial class AppServices
         Dispatcher = dispatcher;
         YouTubeBotCheck.Log = text => Log.Info(text);
         Settings = new AppSettings(Path.Combine(DataDirectory, options.IsDemo ? "settings-demo.json" : "settings.json"));
+        ReportFileProblem("Settings", Settings.Problem);
         // Before the engine's players exist: they attach the equalizer as they're made.
         EqualizerHost.Publish(Settings.Values.Equalizer.Normalize());
         Player = new PlayerController();
@@ -209,12 +210,13 @@ public sealed partial class AppServices
         Settings.Changed += ApplyPlaybackSettings;
         Lyrics = new LyricsService(Player);
         Mixes = new OpenMusic.Core.Library.MixStore(options.IsDemo ? null : Path.Combine(DataDirectory, "mixes.json"));
+        ReportFileProblem("Playlists", Mixes.Problem);
         if (Mock is { } demoProvider) Mixes.Seed(DemoMixes(demoProvider, _providers.OfType<MockProvider>().ToList()));
         // Stats count every play (iOS AppModel: player.onTrackPlayed = log.record); History's Remove and Clear take the
         // same plays out, its Undo (and a restored backup) brings them back.
         PlayLog = new OpenMusic.Core.Library.PlayLog(options.IsDemo ? null : Path.Combine(DataDirectory, "play-log.json"), TimeSpan.FromSeconds(2));
         PlayLog.SaveError += message => Log.Info($"couldn't save the play log: {message}");
-        if (PlayLog.LoadError is { } playLogError) Log.Info($"couldn't read the play log: {playLogError}");
+        ReportFileProblem("Stats", PlayLog.Problem);
         Player.OnTrackPlayed = PlayLog.Record;
         Player.OnHistoryRemoved = PlayLog.Forget;
         Player.OnHistoryMerged = PlayLog.Merge;
@@ -523,6 +525,8 @@ public sealed partial class AppServices
             // A queue that can't be put back must never keep the window from opening.
             Log.Error("restore", e);
         }
+        // queue.json holds the queue and History.
+        ReportFileProblem("History", Persistence?.Store.Problem);
         // The play log starts with what History already holds (once: the same play isn't added twice).
         PlayLog.Merge(Player.RecentlyPlayed);
         if (Mock is { } mock)

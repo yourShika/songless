@@ -49,7 +49,7 @@ public sealed class MixStore
     /// <summary>A month is enough for every device to hear of a removal.</summary>
     public static readonly TimeSpan KeepRemovals = TimeSpan.FromDays(30);
 
-    private readonly string? _path;
+    private readonly JsonFileStore<List<Mix>>? _file;
     private readonly string? _removedPath;
     private readonly Func<DateTimeOffset> _clock;
     private List<Mix> _mixes = [];
@@ -58,24 +58,26 @@ public sealed class MixStore
     /// <param name="clock">Now (tests); the store keeps whole seconds of it.</param>
     public MixStore(string? path, Func<DateTimeOffset>? clock = null)
     {
-        _path = path;
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         if (path is null) return;
         _removedPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "mixes-removed.json");
         _removed = LoadRemoved(_removedPath);
-        if (!File.Exists(path)) return;
-        try
+        // A playlist that can't be read is left out and the others load; a file that can't be read at all is set aside
+        // and the last good version (mixes.json.bak) used instead. Nothing is written over unseen (JsonFileStore).
+        _file = JsonFileStore<List<Mix>>.Lenient(path, bytes =>
         {
-            _mixes = [.. Decode(File.ReadAllText(path))];
-        }
-        catch (Exception e) when (e is IOException or JsonException or FormatException or UnauthorizedAccessException)
-        {
-            LoadError = e.Message;
-        }
+            var list = DecodeLenient(System.Text.Encoding.UTF8.GetString(bytes), out var skipped);
+            return ([.. list], skipped);
+        }, () => _clock().ToLocalTime());
+        _mixes = _file.Load() ?? [];
     }
 
-    /// <summary>Why the saved file couldn't be read (the store starts empty then and doesn't overwrite it until a change).</summary>
-    public string? LoadError { get; }
+    /// <summary>What went wrong reading mixes.json at launch (damaged, partly read, set aside, taken from the .bak), for
+    /// a notice. Null when it read fine or there was none.</summary>
+    public JsonFileProblem? Problem => _file?.Problem;
+
+    /// <summary>Why the saved file couldn't be read in full, for the log.</summary>
+    public string? LoadError => Problem?.Error;
 
     /// <summary>Raised after every change, here or from another device.</summary>
     public event Action? Changed;
@@ -293,13 +295,10 @@ public sealed class MixStore
     {
         Changed?.Invoke();
         if (local) LocalChanged?.Invoke();
-        if (_path is null) return;
+        if (_file is null) return;
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            var temp = _path + ".tmp";
-            File.WriteAllText(temp, Encode(_mixes));
-            File.Move(temp, _path, overwrite: true);
+            _file.Save(System.Text.Encoding.UTF8.GetBytes(Encode(_mixes)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -319,10 +318,7 @@ public sealed class MixStore
         {
             var node = new JsonObject();
             foreach (var (id, at) in _removed.OrderBy(p => p.Value)) node[id.ToString().ToUpperInvariant()] = at.ToUnixTimeSeconds();
-            var temp = _removedPath + ".tmp";
-            Directory.CreateDirectory(Path.GetDirectoryName(_removedPath)!);
-            File.WriteAllText(temp, node.ToJsonString(Indented));
-            File.Move(temp, _removedPath, overwrite: true);
+            JsonFileStore<JsonObject>.Write(_removedPath, System.Text.Encoding.UTF8.GetBytes(node.ToJsonString(Indented)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -356,6 +352,11 @@ public sealed class MixStore
 
     public static IReadOnlyList<Mix> Decode(string json) => FromNode(JsonNode.Parse(json) as JsonArray ?? throw new JsonException("not a list of playlists"));
 
+    /// <summary><see cref="Decode"/>, but a playlist that can't be read is left out (<paramref name="skipped"/> counts
+    /// them) instead of failing the whole file. Throws only when the file isn't a list at all.</summary>
+    public static IReadOnlyList<Mix> DecodeLenient(string json, out int skipped) =>
+        FromNodeLenient(JsonNode.Parse(json) as JsonArray ?? throw new JsonException("not a list of playlists"), out skipped);
+
     internal static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public static JsonArray ToNode(IEnumerable<Mix> mixes)
@@ -378,27 +379,48 @@ public sealed class MixStore
         return array;
     }
 
-    public static IReadOnlyList<Mix> FromNode(JsonArray array)
+    public static IReadOnlyList<Mix> FromNode(JsonArray array) => [.. array.OfType<JsonObject>().Select(MixFrom)];
+
+    /// <summary><see cref="FromNode"/>, leaving out (and counting) entries that aren't a readable playlist.</summary>
+    public static IReadOnlyList<Mix> FromNodeLenient(JsonArray array, out int skipped)
     {
         var list = new List<Mix>();
-        foreach (var node in array.OfType<JsonObject>())
+        skipped = 0;
+        foreach (var entry in array)
         {
-            var tracks = node["tracks"] is JsonArray t
-                ? OpenMusicJson.Deserialize(t.ToJsonString(), OpenMusicJsonContext.Default.ListTrack) ?? []
-                : [];
-            list.Add(new Mix
+            try
             {
-                Id = Guid.Parse(node["id"]!.GetValue<string>()),
-                Title = node["title"]?.GetValue<string>() ?? "Playlist",
-                Tracks = tracks,
-                Created = ParseIso(node["created"]),
-                Updated = ParseIso(node["updated"] ?? node["created"]),
-                About = node["about"] is JsonValue a && a.TryGetValue<string>(out var about) && about.Length > 0 ? about : null,
-                Cover = Base64(node["cover"]),
-                Pinned = node["pinned"] is { } pinned && pinned.GetValueKind() is JsonValueKind.String or JsonValueKind.Number ? ParseIso(pinned) : null,
-            });
+                if (entry is not JsonObject node) throw new JsonException("not a playlist");
+                var mix = MixFrom(node);
+                // Swift refuses a song with a null where it needs a value; so does this, instead of failing later.
+                if (!mix.Tracks.All(t => QueueStore.IsWellFormed(t))) throw new JsonException("a song in the playlist is damaged");
+                list.Add(mix);
+            }
+            catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException or NullReferenceException
+                                          or ArgumentException or OverflowException or KeyNotFoundException or NotSupportedException)
+            {
+                skipped++;
+            }
         }
         return list;
+    }
+
+    private static Mix MixFrom(JsonObject node)
+    {
+        var tracks = node["tracks"] is JsonArray t
+            ? OpenMusicJson.Deserialize(t.ToJsonString(), OpenMusicJsonContext.Default.ListTrack) ?? []
+            : [];
+        return new Mix
+        {
+            Id = Guid.Parse(node["id"]!.GetValue<string>()),
+            Title = node["title"]?.GetValue<string>() ?? "Playlist",
+            Tracks = tracks,
+            Created = ParseIso(node["created"]),
+            Updated = ParseIso(node["updated"] ?? node["created"]),
+            About = node["about"] is JsonValue a && a.TryGetValue<string>(out var about) && about.Length > 0 ? about : null,
+            Cover = Base64(node["cover"]),
+            Pinned = node["pinned"] is { } pinned && pinned.GetValueKind() is JsonValueKind.String or JsonValueKind.Number ? ParseIso(pinned) : null,
+        };
     }
 
     /// <summary>Swift's <c>Data</c> in JSON: base64 text. Null when missing, empty or not base64.</summary>

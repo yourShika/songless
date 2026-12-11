@@ -85,6 +85,7 @@ public class MixStoreTests
         finally
         {
             File.Delete(path);
+            File.Delete(path + ".bak");
         }
     }
 
@@ -153,6 +154,7 @@ public class MixStoreTests
         finally
         {
             File.Delete(path);
+            File.Delete(path + ".bak");
             File.Delete(Path.Combine(Path.GetDirectoryName(path)!, "mixes-removed.json"));
         }
     }

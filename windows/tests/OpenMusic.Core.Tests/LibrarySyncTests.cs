@@ -241,6 +241,7 @@ public class LibrarySyncTests
         finally
         {
             File.Delete(path);
+            File.Delete(path + ".bak");
         }
     }
 
