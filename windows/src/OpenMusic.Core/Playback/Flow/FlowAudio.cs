@@ -69,6 +69,9 @@ public sealed class FlowAnalyzer
     /// <summary>Raised (on the thread pool) when a song was measured.</summary>
     public event Action<string, FlowInfo>? Measured;
 
+    private readonly Dictionary<string, DateTimeOffset> _failed = new(StringComparer.Ordinal);
+    private static readonly TimeSpan FailedFor = TimeSpan.FromMinutes(30);
+
     public FlowInfo? Cached(Track track)
     {
         lock (_lock) return _results.GetValueOrDefault(Key(track));
@@ -88,6 +91,8 @@ public sealed class FlowAnalyzer
             if (_results.TryGetValue(key, out var hit)) return Task.FromResult<FlowInfo?>(hit);
             if (_running.TryGetValue(key, out var existing)) return existing;
             if (_decoder is null) return Task.FromResult<FlowInfo?>(null);
+            // A song that couldn't be measured isn't fetched again for a while (playlist pages ask every time they open).
+            if (_failed.TryGetValue(key, out var failedAt) && DateTimeOffset.UtcNow - failedAt < FailedFor) return Task.FromResult<FlowInfo?>(null);
             var task = Task.Run(() => MeasureAsync(track));
             _running[key] = task;
             return task;
@@ -118,7 +123,8 @@ public sealed class FlowAnalyzer
         lock (_lock)
         {
             _running.Remove(key);
-            if (info is not null) _results[key] = info;
+            if (info is not null) { _results[key] = info; _failed.Remove(key); }
+            else { _failed[key] = DateTimeOffset.UtcNow; if (_failed.Count > 500) _failed.Clear(); }
             if (_results.Count > 3000) _results.Clear();
         }
         if (info is not null)

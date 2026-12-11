@@ -36,8 +36,15 @@ final class FlowLab {
         pump(model)
     }
 
+    /// The row went off screen before its turn: it isn't measured (scrolling through a long playlist asks nothing for
+    /// the songs passed by).
+    func cancel(_ track: Track) {
+        queue.removeAll { $0.id == track.id }
+    }
+
     private func pump(_ model: AppModel) {
-        while running < 2, !queue.isEmpty {
+        // YouTube refused this network for a while: measuring waits (the rows ask again when they show up).
+        while running < 2, !queue.isEmpty, !YouTubeBotCheck.isPaused {
             let track = queue.removeFirst()
             running += 1
             measuring.insert(track.id)
@@ -159,6 +166,7 @@ struct FlowSongLine: View {
         .font(.caption.weight(.medium))
         .lineLimit(1)
         .onAppear { lab.request(track, model: model) }
+        .onDisappear { lab.cancel(track) }
         .sheet(isPresented: $editing) {
             if let next { TransitionEditor(a: track, b: next) }
         }

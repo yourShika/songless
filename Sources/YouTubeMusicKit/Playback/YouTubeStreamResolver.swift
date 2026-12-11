@@ -142,6 +142,12 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
     let client: InnerTubeClient
     private var cache: [String: Resolution] = [:]
     private var inFlight: [String: Task<Resolution, any Error>] = [:]
+    private var directCache: [String: PlayableStream] = [:]
+    private var directMisses: [String: Date] = [:]
+    private var directInFlight: [String: Task<PlayableStream?, Never>] = [:]
+    /// Songs YouTube refused for good (age gate, removed, no audio): not asked again for `refusedFor`.
+    private var refused: [String: (at: Date, message: String)] = [:]
+    static let refusedFor: TimeInterval = 30 * 60
     /// The client that worked last; tried first next time.
     private var preferred: String?
 
@@ -175,14 +181,42 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
 
     /// The song's direct audio file (itag 140) instead of the HLS rendition, for Reduce Vocals: audio taps don't see
     /// HLS. Not cached, so the next normal play still gets HLS.
+    /// Cached like `resolve` (Flow, the equalizer and Reduce Vocals ask for every song), and a song without one isn't
+    /// asked again for half an hour. While YouTube's bot-check pause runs it asks nothing (the plain lookup may probe).
     public func processableStream(for track: Track) async throws -> PlayableStream? {
-        for (name, profile) in Self.order where name != "IOS" {
-            guard let info = try? await client.player(videoId: track.providerID, profile: profile), info.status == "OK",
-                  let resolution = try? await usable(info, client: name, profile: profile, directOnly: true) else { continue }
-            diag("youtube", "direct audio for the vocal filter from \(name), itag \(resolution.itag.map(String.init) ?? "?")")
-            return resolution.stream
+        let videoId = track.providerID
+        if let hit = directCache[videoId], let expiry = hit.expiresAt, expiry.timeIntervalSinceNow > 600 { return hit }
+        if let miss = directMisses[videoId], Date().timeIntervalSince(miss) < 30 * 60 { return nil }
+        if YouTubeBotCheck.isPaused { return nil }
+        if let task = directInFlight[videoId] { return await task.value }
+        let task = Task<PlayableStream?, Never> {
+            for (name, profile) in Self.order where name != "IOS" {
+                guard let info = try? await self.client.player(videoId: videoId, profile: profile) else { continue }
+                guard info.status == "OK" else {
+                    // The bot check for one client is the bot check for all: stop asking.
+                    if YouTubeRefusal(status: info.status, reason: info.reason) == .botCheck { return nil }
+                    continue
+                }
+                guard let resolution = try? await self.usable(info, client: name, profile: profile, directOnly: true) else { continue }
+                diag("youtube", "direct audio for the vocal filter from \(name), itag \(resolution.itag.map(String.init) ?? "?")")
+                return resolution.stream
+            }
+            return nil
         }
-        return nil
+        directInFlight[videoId] = task
+        defer { directInFlight[videoId] = nil }
+        let stream = await task.value
+        if let stream {
+            YouTubeBotCheck.noteAnswered()
+            directCache[videoId] = stream
+            directMisses[videoId] = nil
+            if directCache.count > 64, let oldest = directCache.min(by: { ($0.value.expiresAt ?? .distantPast) < ($1.value.expiresAt ?? .distantPast) })?.key {
+                directCache.removeValue(forKey: oldest)
+            }
+        } else {
+            directMisses[videoId] = Date()
+        }
+        return stream
     }
 
     /// Resolve (or reuse a cached, unexpired resolution) and report which client produced it.
@@ -194,11 +228,23 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
             return hit
         }
         // An in-flight lookup is a new request to InnerTube, not the cached URL, so joining it is fine.
+        if !forceRefresh, let known = refused[videoId], Date().timeIntervalSince(known.at) < Self.refusedFor {
+            throw ProviderError.unplayable(known.message)
+        }
         if let task = inFlight[videoId] { return try await task.value }
         let task = Task { try await self.resolveUncached(videoId: videoId) }
         inFlight[videoId] = task
         defer { inFlight[videoId] = nil }
-        let result = try await task.value
+        let result: Resolution
+        do {
+            result = try await task.value
+        } catch let ProviderError.unplayable(why) where fetchOverride == nil
+                    && YouTubeRefusal(message: why).map({ $0 == .ageRestricted || $0 == .unavailable }) == true {
+            // An answer about the song itself, not the network: asking again soon gets the same one.
+            refused[videoId] = (Date(), why)
+            if refused.count > 200, let oldest = refused.min(by: { $0.value.at < $1.value.at })?.key { refused.removeValue(forKey: oldest) }
+            throw ProviderError.unplayable(why)
+        }
         cache[videoId] = result
         if cache.count > 64, let oldest = cache.min(by: { ($0.value.stream.expiresAt ?? .distantPast) < ($1.value.stream.expiresAt ?? .distantPast) })?.key {
             cache.removeValue(forKey: oldest)
@@ -218,12 +264,21 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
     private func resolveUncached(videoId: String) async throws -> Resolution {
         fetchCount += 1
         if let fetchOverride { return try await fetchOverride(videoId) }
-        // YouTube refused this network a few minutes ago and stand-ins can play: don't ask it again yet.
-        if YouTubeBotCheck.skipsPlayer {
+        // YouTube refused this network a few minutes ago and stand-ins can play, or it refused it and this isn't the
+        // one try per few minutes: don't ask it again yet.
+        if YouTubeBotCheck.skipsPlayer || !YouTubeBotCheck.mayAskPlayer() {
             throw ProviderError.unplayable(Self.skippedForBotCheck)
         }
+        let probing = YouTubeBotCheck.isPaused
         do {
-            return try await resolveOnce(videoId: videoId)
+            let resolution = try await resolveOnce(videoId: videoId)
+            YouTubeBotCheck.noteAnswered()
+            return resolution
+        } catch let ProviderError.unplayable(why) where why.contains("not a bot") && probing {
+            // The one try while paused: still refused. No fresh visitor id now, that's another round of requests.
+            YouTubeBotCheck.note(why)
+            YouTubeBotCheck.notePlayerRefusal()
+            throw ProviderError.unplayable(why)
         } catch let ProviderError.unplayable(why) where why.contains("not a bot") {
             // The visitor id got flagged; a fresh one usually clears it.
             await client.refreshVisitor()
@@ -327,6 +382,8 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
     /// The song's AAC file (itag 140, m4a) for offline listening, from a client that hands out direct URLs, in 4 MB
     /// ranges: googlevideo sends a whole file at about playback speed, ranges at full speed.
     public func downloadPlan(videoId: String) async throws -> DownloadPlan {
+        // Downloads wait out YouTube's bot-check pause without asking.
+        if YouTubeBotCheck.isPaused { throw ProviderError.unplayable(Self.skippedForBotCheck) }
         var failures: [String] = []
         var refusals: Set<YouTubeRefusal> = []
         for (name, profile) in Self.order where name != "IOS" {

@@ -13,10 +13,12 @@ public enum YouTubeBotCheck {
         message.localizedCaseInsensitiveContains("not a bot")
     }
 
-    /// Starts (or extends) the pause when `message` is the bot check. Returns whether it was.
+    /// Starts (or extends) the pause when `message` is the bot check. Returns whether it was. Songless's own
+    /// "not asked" failures (`quietMarker`) count as the bot check but don't extend the pause: no request went out.
     @discardableResult
     public static func note(_ message: String) -> Bool {
         guard isBotCheck(message) else { return false }
+        if message.contains(quietMarker) { return true }
         lock.lock()
         let started = until.map { $0 < Date() } ?? true
         until = Date().addingTimeInterval(pause)
@@ -51,6 +53,35 @@ public enum YouTubeBotCheck {
         lock.lock(); defer { lock.unlock() }
         guard standInsPlay, let playerRefused else { return false }
         return Date().timeIntervalSince(playerRefused) < playerSkip
+    }
+
+    // MARK: One try at a time while paused
+
+    /// Marks a failure Songless made up without asking YouTube (the pause is running).
+    public static let quietMarker = "not asked again"
+    /// While the pause runs, YouTube's player is asked for one song at most every `probeInterval`; every other lookup
+    /// fails at once without a request. The first answer ends the pause.
+    public static let probeInterval: TimeInterval = 3 * 60
+    nonisolated(unsafe) private static var lastProbe: Date?
+
+    /// Whether a lookup may ask YouTube's player now: always outside the pause, once per `probeInterval` in it.
+    public static func mayAskPlayer() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let until, Date() < until else { return true }
+        if let lastProbe, Date().timeIntervalSince(lastProbe) < probeInterval { return false }
+        lastProbe = Date()
+        return true
+    }
+
+    /// YouTube's player answered: the pause (if any) is over.
+    public static func noteAnswered() {
+        lock.lock()
+        let wasPaused = until.map { $0 > Date() } ?? false
+        until = nil
+        playerRefused = nil
+        lastProbe = nil
+        lock.unlock()
+        if wasPaused { diag("youtube", "YouTube answers again: the bot-check pause is over") }
     }
 
     /// When the pause ends, if one is running.

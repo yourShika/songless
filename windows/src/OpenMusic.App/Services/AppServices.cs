@@ -114,6 +114,7 @@ public sealed class AppServices
     {
         Options = options;
         Dispatcher = dispatcher;
+        YouTubeBotCheck.Log = text => Log.Info(text);
         Settings = new AppSettings(Path.Combine(DataDirectory, options.IsDemo ? "settings-demo.json" : "settings.json"));
         // Before the engine's players exist: they attach the equalizer as they're made.
         EqualizerHost.Publish(Settings.Values.Equalizer.Normalize());

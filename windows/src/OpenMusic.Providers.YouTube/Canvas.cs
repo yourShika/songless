@@ -34,7 +34,10 @@ public sealed partial class YouTubeMusicProvider
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>The song's official music video on YouTube, if it has one (not a lyric video, nor one turned down before).</summary>
-    public async Task<string?> MusicVideoIdAsync(Track track, CancellationToken ct = default) => await MusicVideoIdAsync(track, null, ct).ConfigureAwait(false);
+    public async Task<string?> MusicVideoIdAsync(Track track, CancellationToken ct = default) =>
+        await MusicVideoIdAsync(track, null, ct).ConfigureAwait(false) is { Length: > 0 } id ? id : null;
+
+    /// <summary>The music video's id; null when the search found none, "" when the search itself failed.</summary>
 
     private async Task<string?> MusicVideoIdAsync(Track track, CanvasIndex? turnedDown, CancellationToken ct)
     {
@@ -46,9 +49,10 @@ public sealed partial class YouTubeMusicProvider
         {
             found = await Client.SearchVideosAsync(query, ct).ConfigureAwait(false);
         }
-        catch (ProviderException)
+        catch (ProviderException e)
         {
-            return null;
+            YouTubeBotCheck.Note(e.Detail);
+            return "";
         }
         var videos = found.Where(t => t.Extra.GetValueOrDefault("musicVideoType") == "MUSIC_VIDEO_TYPE_OMV" && !IsLyricTitle(t.Title)
                                       && turnedDown?.VideoId(t.ProviderID) != "lyrics");
@@ -79,9 +83,19 @@ public sealed partial class YouTubeMusicProvider
                 return new CanvasClip.File(Path.Combine(folder, known + ".mp4"));
             }
         }
-        if (await MusicVideoIdAsync(track, checkedText, ct).ConfigureAwait(false) is not { } videoId)
+        // A song found to have no Canvas isn't searched again for 3 days (as on the iPhone), and nothing is asked
+        // while YouTube's bot-check pause runs.
+        var misses = new CanvasIndex(Path.Combine(folder, "misses.json"));
+        if (misses.VideoId(key) is { } missed && DateTimeOffset.TryParse(missed, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind, out var at) && DateTimeOffset.UtcNow - at < TimeSpan.FromDays(3))
+            return null;
+        if (YouTubeBotCheck.IsPaused) return null;
+        void Missed() => misses.Remember(DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture), key);
+        var found = await MusicVideoIdAsync(track, checkedText, ct).ConfigureAwait(false);
+        if (found is not { Length: > 0 } videoId)
         {
             Diag($"no music video for {track.Title}");
+            if (found is null && !ct.IsCancellationRequested) Missed();
             return null;
         }
         var file = Path.Combine(folder, videoId + ".mp4");
@@ -99,7 +113,11 @@ public sealed partial class YouTubeMusicProvider
         {
             return null;
         }
-        if (info.Status != "OK") return null;
+        if (info.Status != "OK")
+        {
+            if (!YouTubeBotCheck.Note(info.Reason)) Missed();
+            return null;
+        }
         // H.264 at 1080p, else 720p, else the sharpest H.264 there is.
         var videos = info.Formats.Where(f => f.MimeType.StartsWith("video/mp4", StringComparison.Ordinal) && f.MimeType.Contains("avc1", StringComparison.Ordinal)
                                              && f.Url is not null && !f.IsCiphered).ToList();

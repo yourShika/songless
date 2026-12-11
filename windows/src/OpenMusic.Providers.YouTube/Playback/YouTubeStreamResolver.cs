@@ -142,15 +142,36 @@ public sealed class YouTubeStreamResolver : IStreamResolver
     {
         lock (_lock) _fetchCount++;
         if (_fetchOverride != null) return await _fetchOverride(videoId, ct).ConfigureAwait(false);
+        // YouTube refused this network a little while ago and this isn't the one try per few minutes: don't ask.
+        if (!YouTubeBotCheck.MayAskPlayer()) throw ProviderException.Unplayable(YouTubeBotCheck.QuietMessage);
+        var probing = YouTubeBotCheck.IsPaused;
         try
         {
-            return await ResolveOnceAsync(videoId, ct).ConfigureAwait(false);
+            var resolution = await ResolveOnceAsync(videoId, ct).ConfigureAwait(false);
+            YouTubeBotCheck.NoteAnswered();
+            return resolution;
         }
-        catch (ProviderException e) when (e.Kind == ProviderErrorKind.Unplayable && e.Detail?.Contains("not a bot", StringComparison.Ordinal) == true)
+        catch (ProviderException e) when (e.Kind == ProviderErrorKind.Unplayable && YouTubeBotCheck.IsBotCheck(e.Detail) && probing)
+        {
+            // The one try while paused: still refused. No fresh visitor id now, that's another round of requests.
+            YouTubeBotCheck.Note(e.Detail);
+            throw;
+        }
+        catch (ProviderException e) when (e.Kind == ProviderErrorKind.Unplayable && YouTubeBotCheck.IsBotCheck(e.Detail))
         {
             // The visitor id got flagged; a fresh one usually clears it.
             await _client.RefreshVisitorAsync().ConfigureAwait(false);
-            return await ResolveOnceAsync(videoId, ct).ConfigureAwait(false);
+            try
+            {
+                var resolution = await ResolveOnceAsync(videoId, ct).ConfigureAwait(false);
+                YouTubeBotCheck.NoteAnswered();
+                return resolution;
+            }
+            catch (ProviderException again) when (YouTubeBotCheck.Note(again.Detail))
+            {
+                // Still refused with a fresh visitor id: this network is flagged for a while.
+                throw;
+            }
         }
     }
 

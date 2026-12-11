@@ -17,6 +17,7 @@ public sealed class SilenceAnalyzer
     private readonly Lock _lock = new();
     private readonly Dictionary<string, SilenceInfo> _results;
     private readonly Dictionary<string, Task<SilenceInfo?>> _running = [];
+    private readonly Dictionary<string, DateTimeOffset> _failed = [];
     private bool _saveScheduled;
 
     public SilenceAnalyzer(string file, IStreamResolver resolver)
@@ -45,6 +46,8 @@ public sealed class SilenceAnalyzer
         {
             if (_results.TryGetValue(track.Id, out var hit)) return Task.FromResult<SilenceInfo?>(hit);
             if (_running.TryGetValue(track.Id, out var running)) return running;
+            // Not measured last time (YouTube refused, the network was gone): not fetched again for half an hour.
+            if (_failed.TryGetValue(track.Id, out var at) && DateTimeOffset.UtcNow - at < TimeSpan.FromMinutes(30)) return Task.FromResult<SilenceInfo?>(null);
             var task = Task.Run(() => MeasureAsync(track));
             _running[track.Id] = task;
             return task;
@@ -70,6 +73,12 @@ public sealed class SilenceAnalyzer
             {
                 if (_results.Count > 4000) _results.Clear();
                 _results[track.Id] = info;
+                _failed.Remove(track.Id);
+            }
+            else
+            {
+                if (_failed.Count > 500) _failed.Clear();
+                _failed[track.Id] = DateTimeOffset.UtcNow;
             }
         }
         if (info is not null)

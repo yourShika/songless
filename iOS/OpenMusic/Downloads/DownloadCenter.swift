@@ -71,7 +71,7 @@ final class DownloadCenter {
     var downloadLiked = UserDefaults.standard.bool(forKey: "downloads.liked") {
         didSet {
             UserDefaults.standard.set(downloadLiked, forKey: "downloads.liked")
-            if downloadLiked { syncLiked() }
+            if downloadLiked { syncLiked(force: true) }
         }
     }
 
@@ -259,9 +259,14 @@ final class DownloadCenter {
         diag("downloads", "removed all downloads")
     }
 
-    /// Download Liked Songs: queues every liked song that isn't saved yet.
-    func syncLiked() {
+    /// Download Liked Songs: queues every liked song that isn't saved yet. At launch at most every 6 hours (reading
+    /// the liked list is up to 50 pages from the services), and not while YouTube's bot-check pause runs.
+    func syncLiked(force: Bool = false) {
         guard downloadLiked, restored, let hooks else { return }
+        let key = "downloads.likedSyncedAt"
+        if !force, let last = UserDefaults.standard.object(forKey: key) as? Date, Date().timeIntervalSince(last) < 6 * 3600 { return }
+        if YouTubeBotCheck.isPaused { return }
+        UserDefaults.standard.set(Date(), forKey: key)
         likedSync?.cancel()
         likedSync = Task { [weak self] in
             let liked = await hooks.likedSongs()

@@ -1390,5 +1390,29 @@
   "kind": "feature",
   "commit": "",
   "text": "The progress bar marks where Flow's transition into the next song starts and how long it lasts (Settings › Flow, on by default)"
+ },
+ {
+  "app": "ios",
+  "version": "1.67.00",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "commit": "",
+  "text": "Fewer YouTube requests: after its bot check YouTube is asked for one song every 3 min (the first answer ends the pause), downloads, Canvas and Flow wait; Flow's streams are cached, songs YouTube refused and failed measurements aren't asked again for 30 min"
+ },
+ {
+  "app": "windows",
+  "version": "1.33.00",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "commit": "",
+  "text": "Fewer YouTube requests: after its bot check YouTube is asked for one song every 3 min (the first answer ends the pause), downloads, Canvas and Flow wait; Flow's streams are cached, songs YouTube refused and failed measurements aren't asked again for 30 min"
+ },
+ {
+  "app": "windows",
+  "version": "1.33.01",
+  "date": "2026-12-11",
+  "kind": "fix",
+  "commit": "",
+  "text": "Canvas: songs without a music video aren't searched again for 3 days"
  }
 ]

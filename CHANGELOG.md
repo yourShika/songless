@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.67.00** · 2026-12-11 · New: Fewer YouTube requests: after its bot check YouTube is asked for one song every 3 min (the first answer ends the pause), downloads, Canvas and Flow wait; Flow's streams are cached, songs YouTube refused and failed measurements aren't asked again for 30 min
 - **1.66.00** · 2026-12-11 · New: iPhone: the progress bar marks where Flow's transition into the next song starts and how long it lasts (Settings › Flow, on by default) (e723559)
 - **1.65.00** · 2026-12-11 · New: Transition editor (iPhone): tap the box to add a curve point, tap a point to remove it (870674c)
 - **1.64.00** · 2026-12-11 · New: Transition editor: beat lines behind both songs, dragging glides from beat to beat, the preview button sits in the top bar, the preview plays only what the deck shows and starts over after a change (c960fc0)
@@ -135,6 +136,8 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.33.01** · 2026-12-11 · Fix: Canvas: songs without a music video aren't searched again for 3 days
+- **1.33.00** · 2026-12-11 · New: Fewer YouTube requests: after its bot check YouTube is asked for one song every 3 min (the first answer ends the pause), downloads, Canvas and Flow wait; Flow's streams are cached, songs YouTube refused and failed measurements aren't asked again for 30 min
 - **1.32.00** · 2026-12-11 · New: The progress bar marks where Flow's transition into the next song starts and how long it lasts (Settings › Flow, on by default)
 - **1.31.00** · 2026-12-11 · New: Transition editor (Windows): click the box to add a curve point, click or right-click a point to remove it (2a02f1a)
 - **1.30.00** · 2026-12-11 · New: Windows transition editor as on the iPhone: waveforms with beat lines, dragging glides from beat to beat, presets plus Volume/EQ/Filter/Effect/Timing pages with Customize (draggable curve points), preview button by the title, preview plays only what the deck shows and starts over after a change (1e7dc86)

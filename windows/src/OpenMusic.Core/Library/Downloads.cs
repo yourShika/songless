@@ -318,6 +318,7 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         if (!_running.Remove(songId, out var job)) job = null;
         if (IsBotCheck(message))
         {
+            YouTubeBotCheck.Note(message);
             if (job is not null) _waiting.Insert(0, job);
             PausedUntil ??= _clock() + BotPause;
             return Outcome.Paused;
