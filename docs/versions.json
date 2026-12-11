@@ -1414,5 +1414,13 @@
   "kind": "fix",
   "commit": "",
   "text": "Canvas: songs without a music video aren't searched again for 3 days"
+ },
+ {
+  "app": "windows",
+  "version": "1.34.00",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "commit": "",
+  "text": "Parity with the iPhone: Home, New and Library merge every service (find, sort, one service), artist across services, album chips, Follow and Add to Library; songless:// commands and pasted links, Play from SoundCloud Instead, Spotify history, Keep Screen On, Spotify wake, Download Liked, Keep Downloaded, offline banner, Save Queue as Playlist, Share"
  }
 ]

@@ -136,6 +136,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.34.00** · 2026-12-11 · New: Parity with the iPhone: Home, New and Library merge every service (find, sort, one service), artist across services, album chips, Follow and Add to Library; songless:// commands and pasted links, Play from SoundCloud Instead, Spotify history, Keep Screen On, Spotify wake, Download Liked, Keep Downloaded, offline banner, Save Queue as Playlist, Share
 - **1.33.01** · 2026-12-11 · Fix: Canvas: songs without a music video aren't searched again for 3 days
 - **1.33.00** · 2026-12-11 · New: Fewer YouTube requests: after its bot check YouTube is asked for one song every 3 min (the first answer ends the pause), downloads, Canvas and Flow wait; Flow's streams are cached, songs YouTube refused and failed measurements aren't asked again for 30 min
 - **1.32.00** · 2026-12-11 · New: The progress bar marks where Flow's transition into the next song starts and how long it lasts (Settings › Flow, on by default)
