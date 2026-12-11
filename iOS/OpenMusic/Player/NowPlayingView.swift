@@ -38,6 +38,9 @@ struct NowPlayingView: View {
             RemoteNowPlayingView(remote: remote)
         } else {
             localBody
+                // Swiping up on the cover takes the whole player up and away with the finger.
+                .offset(y: coverDrag.axis == .up ? min(0, coverDrag.offset.height) : 0)
+                .opacity(coverDrag.axis == .up ? 1 - Double(coverDrag.progress) * 0.35 : 1)
         }
     }
 
@@ -72,7 +75,7 @@ struct NowPlayingView: View {
                             // brings the cards back over it.
                             .opacity(canvasShowing && coverDrag.axis == nil ? 0 : 1)
                             // Swipes on the cover (or the Canvas in its place), like a stack of cards: left for the next
-                            // song, right for the previous one. Up and down stay the page's and the cover's.
+                            // song, right for the previous one, up to send the whole player away. Down stays the cover's.
                             .contentShape(.rect)
                             .gesture(CoverSwipe(changed: coverDragChanged, ended: coverDragEnded))
                             .sensoryFeedback(.impact(weight: .light), trigger: swipeCommits)
@@ -255,7 +258,17 @@ struct NowPlayingView: View {
             let commit = -drag.offset.height > drag.space.height * 0.25 || velocity.height < -900
             guard commit else { return springBack() }
             swipeCommits += 1
-            model.isNowPlayingPresented = false
+            // The player leaves upward, then closes without the zoom back (it is already off screen).
+            var gone = drag
+            gone.offset.height = -drag.space.height * 1.1
+            withAnimation(.easeOut(duration: 0.22)) {
+                coverDrag = gone
+            } completion: {
+                var t = Transaction()
+                t.disablesAnimations = true
+                withTransaction(t) { model.isNowPlayingPresented = false }
+                coverDrag = CoverDrag()
+            }
         case nil:
             springBack()
         }
@@ -548,8 +561,6 @@ private struct BigArtwork: View {
             }
             .animation(.spring(response: 0.55, dampingFraction: 0.86), value: cards.first?.id)
                 .frame(width: side, height: side)
-                .scaleEffect(1 - (drag.axis == .up ? drag.progress * 0.25 : 0))
-                .offset(y: drag.axis == .up ? min(0, drag.offset.height) : 0)
                 .matchedGeometryEffect(id: "art", in: namespace)
                 .shadow(color: .black.opacity(0.45), radius: isPlaying ? 28 : 12, y: isPlaying ? 18 : 8)
                 .scaleEffect(isPlaying ? 1 : 0.9)
@@ -642,9 +653,14 @@ private struct CoverSwipe: UIGestureRecognizerRepresentable {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
             var t = pan.translation(in: nil)
             if abs(t.x) + abs(t.y) < 1 { t = pan.velocity(in: nil) }
-            // Only sideways: an upward swipe scrolls the page to the lyrics card, as it does everywhere else on the
-            // screen (it used to close Now Playing on the cover, which surprised listeners reaching for the lyrics).
-            axis = abs(t.x) > abs(t.y) * 1.5 ? .horizontal : nil
+            // Sideways skips; straight up on the cover sends the player away (elsewhere up scrolls to the lyrics).
+            if abs(t.x) > abs(t.y) * 1.5 {
+                axis = .horizontal
+            } else if t.y < 0, abs(t.y) > abs(t.x) * 1.5 {
+                axis = .up
+            } else {
+                axis = nil
+            }
             return axis != nil
         }
 
