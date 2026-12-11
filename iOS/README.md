@@ -56,7 +56,6 @@ Convex/Clerk sync (`OpenMusicSync`) is only in the macOS app now.
 The hooks it plugs into, without editing the core screens:
 
 - `model.player` is the one `PlayerController`.
-- `model.extensions.miniPlayerBanner` (an `AnyView?`) shows just above the mini player on every tab.
 - `model.extensions.urlHandlers` get `openmusic://` links first (for example a hub pairing link). Return true to claim one.
 
 ## System integration

@@ -49,7 +49,7 @@ find "$app" -depth \( -name '*.framework' -o -name '*.dylib' -o -name '*.appex' 
   while IFS= read -r -d '' f; do codesign --force --sign "$id" --timestamp=none "$f"; done
 codesign --force --sign "$id" --timestamp=none --entitlements build/device.entitlements --generate-entitlement-der "$app"
 codesign --verify --deep --strict "$app"
-/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' -c 'Print :CFBundleVersion' -c 'Print :OpenMusicSyncURL' \
+/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' -c 'Print :CFBundleVersion' \
   "$app/Info.plist"
 xcrun devicectl device install app --device "$OPENMUSIC_IPHONE_UDID" "$app" > build/device-install.log 2>&1 ||
   { tail -20 build/device-install.log >&2; exit 1; }

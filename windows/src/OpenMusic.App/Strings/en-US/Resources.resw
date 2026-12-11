@@ -1012,10 +1012,6 @@
     <value>Three-Band Handover</value>
     <comment>Three-Band Handover</comment>
   </data>
-  <data name="T_30EE90D7" xml:space="preserve">
-    <value>Choose how to use YouTube Music, or connect Spotify, to continue.</value>
-    <comment>Choose how to use YouTube Music, or connect Spotify, to continue.</comment>
-  </data>
   <data name="T_3131BA31" xml:space="preserve">
     <value>{0} of {1}</value>
     <comment>{0} of {1}</comment>
@@ -3371,6 +3367,10 @@
   <data name="T_BB2DED47" xml:space="preserve">
     <value>Nothing of Yours Matches “{0}”</value>
     <comment>Nothing of Yours Matches “{0}”</comment>
+  </data>
+  <data name="T_BB35FFB0" xml:space="preserve">
+    <value>Choose how to use YouTube Music, or connect Spotify or SoundCloud, to continue.</value>
+    <comment>Choose how to use YouTube Music, or connect Spotify or SoundCloud, to continue.</comment>
   </data>
   <data name="T_BBA8983D" xml:space="preserve">
     <value>Lyrics aren't available for this song.</value>

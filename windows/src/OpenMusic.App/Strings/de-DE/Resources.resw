@@ -1456,10 +1456,6 @@
     <value>3-Band-Übergabe</value>
     <comment>Three-Band Handover</comment>
   </data>
-  <data name="T_30EE90D7" xml:space="preserve">
-    <value>Wähle, wie du YouTube Music nutzen möchtest, oder verbinde Spotify, um fortzufahren.</value>
-    <comment>Choose how to use YouTube Music, or connect Spotify, to continue.</comment>
-  </data>
   <data name="T_31018B9F" xml:space="preserve">
     <value>Darstellung</value>
     <comment>Appearance</comment>
@@ -5187,6 +5183,10 @@
   <data name="T_BB2DED47" xml:space="preserve">
     <value>Nichts von deiner Musik passt zu „{0}“</value>
     <comment>Nothing of Yours Matches “{0}”</comment>
+  </data>
+  <data name="T_BB35FFB0" xml:space="preserve">
+    <value>Wähle, wie du YouTube Music nutzen möchtest, oder verbinde Spotify oder SoundCloud, um fortzufahren.</value>
+    <comment>Choose how to use YouTube Music, or connect Spotify or SoundCloud, to continue.</comment>
   </data>
   <data name="T_BB6972BB" xml:space="preserve">
     <value>Ton an</value>

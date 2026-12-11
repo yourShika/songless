@@ -161,8 +161,6 @@ final class AppModel {
     /// The query whose results are showing; set on submit, not on every keystroke.
     var submittedQuery = ""
     private(set) var recentSearches: [String]
-    /// Called when this device's recent searches change (sync uploads them).
-    @ObservationIgnored var onRecentSearchesChanged: (([String]) -> Void)?
 
     struct Toast: Identifiable, Equatable {
         let id = UUID()
@@ -830,25 +828,16 @@ final class AppModel {
         recentSearches.insert(q, at: 0)
         if recentSearches.count > 12 { recentSearches.removeLast(recentSearches.count - 12) }
         if !options.mock { UserDefaults.standard.set(recentSearches, forKey: Keys.recentSearches) }
-        onRecentSearchesChanged?(recentSearches)
     }
 
     func forgetRecentSearch(_ query: String) {
         recentSearches.removeAll { $0 == query }
         if !options.mock { UserDefaults.standard.set(recentSearches, forKey: Keys.recentSearches) }
-        onRecentSearchesChanged?(recentSearches)
     }
 
     func clearRecentSearches() {
         recentSearches = []
         if !options.mock { UserDefaults.standard.removeObject(forKey: Keys.recentSearches) }
-        onRecentSearchesChanged?(recentSearches)
-    }
-
-    /// Recent searches from another device (sync). Not sent back.
-    func replaceRecentSearches(_ list: [String]) {
-        recentSearches = Array(list.prefix(12))
-        if !options.mock { UserDefaults.standard.set(recentSearches, forKey: Keys.recentSearches) }
     }
 
     /// Search results merged across services, in provider order. Cancelling the caller (a newer query replaced
@@ -1068,12 +1057,10 @@ struct LRUCache<Key: Hashable, Value> {
 
 /// Places other features plug into without editing the core screens.
 ///
-/// - `miniPlayerBanner`: shown just above the mini player on every tab.
 /// - `urlHandlers`: tried in order for `openmusic://` links; return true to claim the link.
 @MainActor
 @Observable
 final class AppExtensions {
-    var miniPlayerBanner: AnyView?
     @ObservationIgnored var urlHandlers: [@MainActor (URL) -> Bool] = []
 }
 

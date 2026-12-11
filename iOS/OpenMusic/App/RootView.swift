@@ -160,12 +160,7 @@ private struct MiniPlayerBanner: ViewModifier {
             // through their labels.
             .scrollEdgeEffectStyle(.hard, for: .bottom)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let banner = model.extensions.miniPlayerBanner {
-                    banner
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 8)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                } else if model.hub?.remote != nil {
+                if model.hub?.remote != nil {
                     // Another device on the hub plays: where, and Play Here.
                     HubRemoteBanner()
                         .padding(.horizontal, 16)
@@ -177,6 +172,6 @@ private struct MiniPlayerBanner: ViewModifier {
 }
 
 extension View {
-    /// The slot above the mini player that extensions fill (`AppExtensions.miniPlayerBanner`).
+    /// The slot above the mini player: the hub's banner while another device plays (`HubRemoteBanner`).
     func miniPlayerBanner() -> some View { modifier(MiniPlayerBanner()) }
 }

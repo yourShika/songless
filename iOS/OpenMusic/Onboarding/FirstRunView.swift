@@ -34,12 +34,8 @@ private struct FirstRunPage<Content: View, Actions: View>: View {
     let symbol: String
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey?
-    /// False while the page is about one field: the symbol and the line go, so the field stays above the keyboard.
-    var showsHeader = true
-    /// The step's way past it (Not Now): always in the bottom bar, at every text size.
+    /// The step's way past it (Not Now): in the bottom bar, or the navigation bar at accessibility sizes.
     var escape: (title: LocalizedStringKey, action: () -> Void)? = nil
-    /// The way past is shown but waits.
-    var escapeDisabled = false
     /// Explanation that, at accessibility sizes, comes after the actions instead of before them.
     var explanation: LocalizedStringKey? = nil
     @ViewBuilder var content: Content
@@ -51,7 +47,7 @@ private struct FirstRunPage<Content: View, Actions: View>: View {
         let large = typeSize.isAccessibilitySize
         // At accessibility sizes and on short screens (iPhone SE) the decorative symbol gives its room to the task;
         // at accessibility sizes the title leads, the controls come next and the longer explanation after them.
-        let showsSymbol = showsHeader && !large && !short
+        let showsSymbol = !large && !short
         let alignment: HorizontalAlignment = large ? .leading : .center
         let textAlignment: TextAlignment = large ? .leading : .center
         ScrollView {
@@ -63,15 +59,15 @@ private struct FirstRunPage<Content: View, Actions: View>: View {
                         .accessibilityHidden(true)
                 }
                 Text(title)
-                    .font(showsHeader && !large ? .largeTitle.bold() : .title2.bold())
+                    .font(large ? .title2.bold() : .largeTitle.bold())
                     .multilineTextAlignment(textAlignment)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                if let subtitle, showsHeader, !large {
+                if let subtitle, !large {
                     subtitleText(subtitle, alignment: textAlignment).padding(.top, 10)
                 }
                 content
-                    .padding(.top, large || short || !showsHeader ? 20 : 28)
+                    .padding(.top, large || short ? 20 : 28)
                 if let explanation, !large {
                     explanationText(explanation).padding(.top, 16)
                 }
@@ -80,7 +76,7 @@ private struct FirstRunPage<Content: View, Actions: View>: View {
                     ActionBar { actions }
                         .padding(.top, 24)
                     if let explanation { explanationText(explanation).padding(.top, 20) }
-                    if let subtitle, showsHeader {
+                    if let subtitle {
                         subtitleText(subtitle, alignment: textAlignment).padding(.top, 24)
                     }
                 }
@@ -98,7 +94,7 @@ private struct FirstRunPage<Content: View, Actions: View>: View {
             if !large {
                 ActionBar {
                     actions
-                    if let escape { SecondaryButton(title: escape.title, action: escape.action).disabled(escapeDisabled) }
+                    if let escape { SecondaryButton(title: escape.title, action: escape.action) }
                 }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 8)
@@ -110,7 +106,7 @@ private struct FirstRunPage<Content: View, Actions: View>: View {
         .toolbar {
             if large, let escape {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(escape.title, action: escape.action).disabled(escapeDisabled)
+                    Button(escape.title, action: escape.action)
                 }
             }
         }
@@ -145,17 +141,13 @@ private struct ActionBar<Content: View>: View {
 /// The step's one prominent action, full width.
 private struct PrimaryButton: View {
     let title: LocalizedStringKey
-    var busy = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            ZStack {
-                Text(title).opacity(busy ? 0 : 1)
-                if busy { ProgressView() }
-            }
-            .font(.headline)
-            .frame(maxWidth: .infinity, minHeight: 30)
+            Text(title)
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 30)
         }
         .buttonStyle(.glassProminent)
         .tint(Color.songless)
@@ -282,7 +274,7 @@ private struct MusicStep: View {
             }
         } actions: {
             if !flow.canContinueFromMusic {
-                Text("Choose how to use YouTube Music, or connect Spotify, to continue.")
+                Text("Choose how to use YouTube Music, or connect Spotify or SoundCloud, to continue.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

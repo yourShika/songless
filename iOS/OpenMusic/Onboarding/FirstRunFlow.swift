@@ -85,7 +85,9 @@ final class FirstRunFlow {
 
     var isYouTubeReady: Bool { youTubeWithoutAccount || status(.youtubeMusic).isSignedIn }
     var isSpotifyReady: Bool { status(.spotify).isSignedIn }
-    var canContinueFromMusic: Bool { isYouTubeReady || isSpotifyReady }
+    var isSoundCloudReady: Bool { status(.soundcloud).isSignedIn }
+    /// At least one service is ready (docs/onboarding.md); signed-out YouTube Music counts once chosen.
+    var canContinueFromMusic: Bool { isYouTubeReady || isSpotifyReady || isSoundCloudReady }
 
     /// The service's own sign-in (YouTube's Google sign-in, Spotify's Connect, SoundCloud's), as a sheet over the flow.
     func signIn(_ id: ProviderID) {
