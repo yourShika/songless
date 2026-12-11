@@ -85,6 +85,9 @@ public enum CanvasMatching {
              parts: ["時間", "耐久", "作業用", "メドレー"]),
         Rule(reason: "game play", words: ["osu", "beatsaber", "pp", "fc", "taiko"], phrases: [["beat", "saber"], ["full", "combo"]],
              parts: ["譜面", "音ゲー", "太鼓"]),
+        // One picture with a ring or a spectrum that jumps to the bass.
+        Rule(reason: "visualizer", words: ["visualizer", "visualiser", "visualization", "visualisation", "spectrum"],
+             phrases: [["audio", "visual"]]),
         Rule(reason: "tutorial or reaction", words: ["reaction", "tutorial", "react"],
              parts: ["弾き方", "練習", "解説", "歌い方", "楽譜", "耳コピ"]),
     ]
@@ -206,11 +209,35 @@ public enum CanvasMatching {
     // MARK: Scoring
 
     /// How well `video` stands for `song` as its Canvas, or why it doesn't.
+    /// Channels that put songs up over one picture with a ring or bars jumping to the bass (promotion channels and
+    /// labels), not music videos. An artist's own upload there (the channel is the song's artist) still counts.
+    static let visualizerChannels: Set<String> = [
+        "trap nation", "bass nation", "chill nation", "rap nation", "house nation", "trap city", "chillnation",
+        "mrsuicidesheep", "proximity", "selected", "nocopyrightsounds", "ncs", "monstercat", "monstercat uncaged",
+        "monstercat instinct", "monstercat silk", "xkito music", "magic music", "cloudkid", "the vibe guide", "7clouds",
+        "taz network", "fluidified", "eton messy", "majestic casual", "nightblue music", "lowly palace", "airwaves",
+        "dubstep uk", "trap music now", "bass boosted", "wavemusic", "mrrevillz", "audio library", "gaming music",
+        "future house music", "musiccollective", "pandoras box", "elite music", "sensual musique",
+        "bass boost", "trapcity", "electro posé", "electro pose", "suicide sheep", "mr suicide sheep",
+    ].reduce(into: Set<String>()) { $0.insert(fold($1)) }
+
+    /// Whether the video comes from a visualizer channel that isn't the song's own artist.
+    static func isVisualizerChannel(_ video: Track, for song: Track) -> Bool {
+        video.artists.contains { isVisualizerChannel($0.name, for: song) }
+    }
+
+    public static func isVisualizerChannel(_ channel: String, for song: Track) -> Bool {
+        let name = fold(channel)
+        guard visualizerChannels.contains(name) else { return false }
+        return !song.artists.contains { fold($0.name) == name }
+    }
+
     public static func score(_ video: Track, for song: Track) -> Result<Pick, Rejection> {
         func no(_ why: String) -> Result<Pick, Rejection> { .failure(Rejection(video: video, why: why)) }
         let kind = video.extra["musicVideoType"]
         if kind == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" { return no("podcast") }
         if let why = unusable(title: video.title, duration: video.duration) { return no(why) }
+        if isVisualizerChannel(video, for: song) { return no("visualizer") }
         let channelLine = video.artists.map(\.name).joined(separator: " ")
         if unusable(title: channelLine, duration: nil) == "game play" { return no("game play") }
         let wanted = versions(song.title), have = versions(video.title)

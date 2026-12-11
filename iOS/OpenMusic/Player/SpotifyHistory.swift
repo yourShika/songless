@@ -45,7 +45,9 @@ extension AppModel {
         Task {
             do {
                 let plays = try await spotify.service.recentPlays(limit: 50)
-                player.mergePlays(plays.filter { !HistoryForgetting.isForgotten($0) })
+                let kept = plays.filter { !HistoryForgetting.isForgotten($0) }
+                player.mergePlays(kept)
+                playLog.merge(kept)
             } catch {
                 diag("spotify", "recently played for History: \(error.localizedDescription)")
             }

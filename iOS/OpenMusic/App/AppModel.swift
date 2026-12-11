@@ -50,6 +50,8 @@ final class AppModel {
     let mixes: MixStore
     /// Songs saved for offline listening.
     let downloads = DownloadCenter()
+    /// Every play, for Stats and the yearly Recap (sample-data runs keep none).
+    let playLog: PlayLog
     /// OpenMusic Sync (the account, handoff, sign-ins, settings). Nil in sample-data runs.
     private(set) var sync: SyncHub?
     /// The listener's own Songless Hub (Settings › Devices & Hub): other devices, remote control, transfer. Nil in
@@ -180,6 +182,7 @@ final class AppModel {
             providers = [YouTubeMusicProvider(), SpotifyProvider(), SoundCloudProvider()]
         }
         for provider in providers { player.register(provider) }
+        playLog = PlayLog(file: options.mock || options.demo ? nil : PlayLog.defaultURL)
         // Sample-data runs keep their queue and settings apart, so a real launch never restores a mock song.
         let store = options.mock
             ? QueueStore(url: FileManager.default.temporaryDirectory.appendingPathComponent("openmusic-mock-queue.json"))
@@ -219,6 +222,10 @@ final class AppModel {
             if change == .track { self?.currentTrackChanged() }
         }
         currentTrackChanged()
+        // Stats count every play from now on, starting with what History already holds.
+        let log = playLog
+        player.onTrackPlayed = { log.record($0) }
+        log.merge(player.recentlyPlayed)
         // The first-run flow, decided from what is on this iPhone before any network: a fresh install shows it, one
         // that answered it (or the welcome before it) or restored a service sign-in doesn't. Snapshot runs choose
         // their own screen.

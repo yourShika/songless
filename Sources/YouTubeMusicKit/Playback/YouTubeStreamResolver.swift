@@ -28,6 +28,8 @@ struct PlayerInfo: Sendable {
     var expiresIn: TimeInterval?
     var loudnessDb: Double?
     var title: String?
+    /// `videoDetails.author`: the uploading channel.
+    var author: String?
     /// `videoDetails.lengthSeconds`: the length of what this video plays, which can differ from the
     /// catalog's for the song (an album track mapped to its official video).
     var lengthSeconds: TimeInterval?
@@ -58,6 +60,7 @@ struct PlayerInfo: Sendable {
         expiresIn = (streaming["expiresInSeconds"] as? String).flatMap(Double.init)
         loudnessDb = root.any(["playerConfig", "audioConfig", "loudnessDb"]) as? Double
         title = root.s("videoDetails", "title")
+        author = root.s("videoDetails", "author")
         storyboardSpec = root.s("storyboards", "playerStoryboardSpecRenderer", "spec")
         lengthSeconds = root.s("videoDetails", "lengthSeconds").flatMap(TimeInterval.init).flatMap { $0 > 0 ? $0 : nil }
     }

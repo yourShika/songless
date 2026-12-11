@@ -192,7 +192,19 @@ extension YouTubeMusicProvider {
         case nil:
             break
         }
-        // A song played before: its clip straight from the phone, no lookup.
+        // A song played before: its clip straight from the phone, no lookup. Clips saved before visualizers were
+        // turned down are checked once more (one request), and a visualizer goes.
+        if let known = CanvasIndex.videoID(for: key), !CanvasIndex.isChecked(known), !YouTubeBotCheck.isPaused,
+           let info = try? await client.player(videoId: known, profile: .visionOS), info.status == "OK" {
+            if let why = await Self.notACanvas(info, videoID: known, for: track) {
+                diag("canvas", "\(track.title): the saved clip of \(known) \(why), looking for another")
+                CanvasStills.remember(known)
+                CanvasIndex.forget(song: key)
+                try? FileManager.default.removeItem(at: folder.appendingPathComponent("\(known).mp4"))
+            } else {
+                CanvasIndex.markChecked(known)
+            }
+        }
         if let known = CanvasIndex.videoID(for: key) {
             let file = folder.appendingPathComponent("\(known).mp4")
             if FileManager.default.fileExists(atPath: file.path) {
@@ -237,6 +249,21 @@ extension YouTubeMusicProvider {
         return nil
     }
 
+    /// Why the video (from its player answer) makes no Canvas: a visualizer by its title or channel, a still picture or
+    /// one picture with a ring or bars jumping to the bass by its storyboard. Nil when it looks like a real video.
+    static func notACanvas(_ info: PlayerInfo, videoID: String, for track: Track) async -> String? {
+        if let title = info.title, CanvasMatching.unusable(title: title, duration: nil) == "visualizer" { return "is a visualizer (\(title))" }
+        if let author = info.author, CanvasMatching.isVisualizerChannel(author, for: track) { return "is a visualizer channel's upload (\(author))" }
+        guard let spec = info.storyboardSpec, let board = await CanvasStill.storyboard(spec: spec) else { return nil }
+        let numbers = String(format: "storyboard differs %.1f, %.0f %% one picture", board.difference, board.sameness * 100)
+        if board.difference < CanvasStill.stillStoryboard { return "is a still picture (\(numbers))" }
+        if board.sameness >= CanvasStill.visualizerSameness, board.difference < CanvasStill.visualizerDifference {
+            return "is one picture with a visualizer (\(numbers))"
+        }
+        diag("canvas", "\(videoID): \(numbers)")
+        return nil
+    }
+
     static var cachesFolder: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0] }
     static var canvasFolder: URL { cachesFolder.appendingPathComponent("CanvasHD", isDirectory: true) }
 
@@ -269,10 +296,7 @@ extension YouTubeMusicProvider {
             YouTubeBotCheck.note(why)
             return .failed(why)
         }
-        if checkStill, let spec = info.storyboardSpec, let difference = await CanvasStill.storyboardDifference(spec: spec),
-           difference < CanvasStill.stillStoryboard {
-            return .still("is a still picture (storyboard differs \(String(format: "%.1f", difference)))")
-        }
+        if checkStill, let why = await Self.notACanvas(info, videoID: videoID, for: track) { return .still(why) }
         guard let format = Self.canvasFormat(info), let url = format.url else { return .failed("no H.264 video") }
         let length = info.lengthSeconds ?? track.duration ?? 180
         // Past the intro, where most videos are in full swing.
@@ -359,5 +383,36 @@ enum CanvasIndex {
         // Plenty for the 60 clips kept; old songs drop out at random, which is fine (their lookup just runs again).
         while all.count > 400, let any = all.keys.first { all.removeValue(forKey: any) }
         UserDefaults.standard.set(all, forKey: key)
+        // Kept only after the checks (or chosen by hand): no need to look at it again.
+        var checked = UserDefaults.standard.stringArray(forKey: checkedKey) ?? []
+        if !checked.contains(videoID) {
+            checked.append(videoID)
+            if checked.count > 800 { checked.removeFirst(checked.count - 800) }
+            UserDefaults.standard.set(checked, forKey: checkedKey)
+        }
+    }
+
+    static func forget(song: String) {
+        lock.lock(); defer { lock.unlock() }
+        var all = (UserDefaults.standard.dictionary(forKey: key) as? [String: String]) ?? [:]
+        all.removeValue(forKey: song)
+        UserDefaults.standard.set(all, forKey: key)
+    }
+
+    /// Videos checked for visualizers (newly found ones are checked as they are cut).
+    private static let checkedKey = "canvas.checkedVisualizer"
+
+    static func isChecked(_ videoID: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return (UserDefaults.standard.stringArray(forKey: checkedKey) ?? []).contains(videoID)
+    }
+
+    static func markChecked(_ videoID: String) {
+        lock.lock(); defer { lock.unlock() }
+        var all = UserDefaults.standard.stringArray(forKey: checkedKey) ?? []
+        guard !all.contains(videoID) else { return }
+        all.append(videoID)
+        if all.count > 800 { all.removeFirst(all.count - 800) }
+        UserDefaults.standard.set(all, forKey: checkedKey)
     }
 }

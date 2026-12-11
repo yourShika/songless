@@ -17,6 +17,21 @@ enum CanvasStill {
     static let stillStoryboard = 10.0
     /// Below this mean brightness the clip is (nearly) black.
     static let black = 15.0
+    /// A visualizer: this share of the storyboard's thumbnails, coarsely, is the same picture (a ring or bars jumping
+    /// to the bass over one image moves enough between frames not to count as a still, but the picture stays).
+    static let visualizerSameness = 0.85
+    /// …and with less than this between neighbouring thumbnails (one-take music videos, the same room all along,
+    /// differ by more: 12 and up).
+    static let visualizerDifference = 12.0
+    /// Thumbnails this alike (correlation of their 16×9 outlines) are the same picture.
+    static let samePicture = 0.9
+
+    struct Storyboard {
+        /// The median difference between neighbouring thumbnails.
+        var difference: Double
+        /// The share of thumbnails that show the video's usual picture.
+        var sameness: Double
+    }
 
     struct Measure {
         /// Mean absolute difference between neighbouring sampled frames.
@@ -47,7 +62,7 @@ enum CanvasStill {
 
     /// The median difference between neighbouring thumbnails of the video's storyboard (one sprite sheet, tens of
     /// KB), or nil when there is none or it doesn't load.
-    nonisolated static func storyboardDifference(spec: String) async -> Double? {
+    nonisolated static func storyboard(spec: String) async -> Storyboard? {
         let parts = spec.components(separatedBy: "|")
         guard parts.count >= 2 else { return nil }
         // Level 1 (80×45, up to 100 per sheet) when there is one: enough thumbnails, small sheet.
@@ -81,7 +96,44 @@ enum CanvasStill {
         }
         guard tiles.count >= 3 else { return nil }
         let differences = zip(tiles, tiles.dropFirst()).map { difference($0, $1) }.sorted()
-        return differences[differences.count / 2]
+        return Storyboard(difference: differences[differences.count / 2], sameness: sameness(tiles, width: w, height: h))
+    }
+
+    /// How many thumbnails show the same picture as the usual one (the per-pixel median), compared as 16×9 outlines
+    /// with brightness and contrast taken out: flashes to the beat and a little zoom don't change them, a cut does.
+    private nonisolated static func sameness(_ tiles: [[UInt8]], width: Int, height: Int) -> Double {
+        guard tiles.count >= 8 else { return 0 }
+        let cw = 16, ch = 9
+        let coarse: [[Double]] = tiles.map { tile in
+            var out = [Double](repeating: 0, count: cw * ch)
+            for cy in 0..<ch {
+                for cx in 0..<cw {
+                    let x0 = cx * width / cw, x1 = max(x0 + 1, (cx + 1) * width / cw)
+                    let y0 = cy * height / ch, y1 = max(y0 + 1, (cy + 1) * height / ch)
+                    var sum = 0
+                    for y in y0..<y1 { for x in x0..<x1 { sum += Int(tile[y * width + x]) } }
+                    out[cy * cw + cx] = Double(sum) / Double((x1 - x0) * (y1 - y0))
+                }
+            }
+            return normalized(out)
+        }
+        var median = [Double](repeating: 0, count: cw * ch)
+        for i in median.indices {
+            let values = coarse.map { $0[i] }.sorted()
+            median[i] = values[values.count / 2]
+        }
+        median = normalized(median, floor: 1e-9)
+        let n = Double(cw * ch)
+        let same = coarse.filter { tile in zip(tile, median).reduce(0) { $0 + $1.0 * $1.1 } / n >= samePicture }.count
+        return Double(same) / Double(coarse.count)
+    }
+
+    private nonisolated static func normalized(_ values: [Double], floor: Double = 2) -> [Double] {
+        let mean = values.reduce(0, +) / Double(values.count)
+        let deviation = (values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(values.count)).squareRoot()
+        // A flat picture (black between scenes) is like nothing else.
+        guard deviation > floor else { return values.map { _ in 0 } }
+        return values.map { ($0 - mean) / deviation }
     }
 
     private nonisolated static func gray(_ image: CGImage, width: Int, height: Int) -> [UInt8]? {

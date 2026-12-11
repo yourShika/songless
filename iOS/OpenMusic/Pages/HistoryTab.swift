@@ -46,11 +46,16 @@ struct HistoryTab: View {
                         Button("Clear", role: .destructive) { confirmClear = true }
                     }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink { StatsPage() } label: { Image(systemName: "chart.bar.xaxis") }
+                        .accessibilityLabel("Stats")
+                }
                 ToolbarItem(placement: .topBarTrailing) { AccountButton() }
             }
             .confirmationDialog("Clear your listening history?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Clear History", role: .destructive) {
                     HistoryForgetting.forgetAll()
+                    model.playLog.forget(model.player.recentlyPlayed)
                     model.player.removeFromHistory(Set(model.player.recentlyPlayed.map(\.id)))
                 }
             } message: {
@@ -86,6 +91,7 @@ struct HistoryTab: View {
 
     private func remove(_ entries: [PlayedTrack]) {
         HistoryForgetting.forget(entries)
+        model.playLog.forget(entries)
         model.player.removeFromHistory(Set(entries.map(\.id)))
     }
 
