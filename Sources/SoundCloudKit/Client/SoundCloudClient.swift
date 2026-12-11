@@ -246,12 +246,12 @@ extension SoundCloudClient {
         let decoder = JSONDecoder()
         switch try decoder.decode(Kind.self, from: data).kind {
         case "track":
-            guard let track = SoundCloudMapping.track(try decoder.decode(SCTrack.self, from: data)) else { throw ProviderError.notFound }
+            guard let track = SCMap.track(try decoder.decode(SCTrack.self, from: data)) else { throw ProviderError.notFound }
             return .track(track)
         case "playlist":
-            return SoundCloudMapping.item(try decoder.decode(SCPlaylist.self, from: data))
+            return SCMap.item(try decoder.decode(SCPlaylist.self, from: data))
         case "user":
-            return .artist(SoundCloudMapping.artist(try decoder.decode(SCUser.self, from: data)))
+            return .artist(SCMap.artist(try decoder.decode(SCUser.self, from: data)))
         default:
             throw ProviderError.notFound
         }

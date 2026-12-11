@@ -270,7 +270,7 @@ public final class SoundCloudProvider: MusicProvider {
     // MARK: Entities
 
     public func track(id: String) async throws -> Track {
-        guard let track = SoundCloudMapping.track(try await client.track(id: id)) else { throw ProviderError.notFound }
+        guard let track = SCMap.track(try await client.track(id: id)) else { throw ProviderError.notFound }
         return track
     }
 
