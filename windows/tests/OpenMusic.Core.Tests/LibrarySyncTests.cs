@@ -395,4 +395,75 @@ public class LibrarySyncTests
         Assert.Equal("library-hub_1-A.json", LibrarySync.StateFileName("hub_1-A"));
         Assert.Matches("^library-[0-9a-f]{24}\\.json$", LibrarySync.StateFileName("../x:y"));
     }
+
+    // MARK: Cover, description, pin (N11)
+
+    private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0xFF, 0xD9];
+
+    [Fact]
+    public void AMixRecordCarriesCoverAboutAndPinAndBack()
+    {
+        var mix = MixAt(Guid.Parse("6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162"), T0) with
+        {
+            About = "For the long drive home",
+            Cover = Jpeg,
+            Pinned = T0.AddSeconds(-60),
+        };
+        var record = SharedRecords.ForMix(mix);
+        var data = (JsonObject)record.Data!;
+        Assert.Equal("For the long drive home", data["about"]!.GetValue<string>());
+        // Swift's JSONEncoder writes Data as base64 text; the pin as Unix ms.
+        Assert.Equal(Convert.ToBase64String(Jpeg), data["cover"]!.GetValue<string>());
+        Assert.Equal(T0.AddSeconds(-60).ToUnixTimeMilliseconds(), data["pinned"]!.GetValue<long>());
+
+        // Through the wire as text, the way the hub hands it to the other device.
+        var back = SharedRecords.MixFrom(mix.Id, JsonNode.Parse(data.ToJsonString()), record.UpdatedAt);
+        Assert.NotNull(back);
+        Assert.Equal(mix.About, back.About);
+        Assert.Equal(Jpeg, back.Cover);
+        Assert.Equal(mix.Pinned, back.Pinned);
+        Assert.Equal(mix.Updated, back.Updated);
+    }
+
+    [Fact]
+    public void AMixRecordWithoutTheNewFieldsStillParsesAndLeavesThemOut()
+    {
+        var plain = MixAt(Guid.NewGuid(), T0);
+        var data = (JsonObject)SharedRecords.ForMix(plain).Data!;
+        Assert.False(data.ContainsKey("about"));
+        Assert.False(data.ContainsKey("cover"));
+        Assert.False(data.ContainsKey("pinned"));
+
+        // An older iPhone's record: just title, tracks and dates.
+        var old = SharedRecords.MixFrom(Guid.NewGuid(), JsonNode.Parse($$"""
+            {"created":1765000000250,"title":"Road Trip","updated":1765396795000,"tracks":[{{BrightsideJson}}]}
+            """));
+        Assert.NotNull(old);
+        Assert.Null(old.About);
+        Assert.Null(old.Cover);
+        Assert.Null(old.Pinned);
+        // A broken cover is dropped, not an error.
+        var broken = SharedRecords.MixFrom(Guid.NewGuid(), JsonNode.Parse("""{"title":"X","tracks":[],"cover":"not base64!","about":""}"""));
+        Assert.NotNull(broken);
+        Assert.Null(broken.Cover);
+        Assert.Null(broken.About);
+    }
+
+    [Fact]
+    public void ACoverMadeOnThePhoneSurvivesARoundTripThroughThePc()
+    {
+        // The phone's version arrives, the PC renames it and sends it back: cover, words and pin go with it.
+        var store = new MixStore(null, () => T0.AddSeconds(30));
+        var id = Guid.NewGuid();
+        var fromPhone = SharedRecords.MixFrom(id, JsonNode.Parse($$"""
+            {"created":1765000000000,"title":"Phone","updated":1765396795000,"tracks":[],"about":"Made on the phone","cover":"{{Convert.ToBase64String(Jpeg)}}","pinned":1765396700000}
+            """))!;
+        Assert.True(store.ApplyRemote(fromPhone));
+        store.Rename(id, "Renamed on the PC");
+        var data = (JsonObject)SharedRecords.ForMix(store.Get(id)!).Data!;
+        Assert.Equal("Renamed on the PC", data["title"]!.GetValue<string>());
+        Assert.Equal("Made on the phone", data["about"]!.GetValue<string>());
+        Assert.Equal(Convert.ToBase64String(Jpeg), data["cover"]!.GetValue<string>());
+        Assert.Equal(1_765_396_700_000, data["pinned"]!.GetValue<long>());
+    }
 }

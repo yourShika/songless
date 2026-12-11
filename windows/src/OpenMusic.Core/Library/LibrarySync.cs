@@ -24,14 +24,22 @@ public static class SharedRecords
     /// <summary>The version the hub compares: whole Unix seconds of the playlist's last change.</summary>
     public static long Version(Mix mix) => mix.Updated.ToUnixTimeSeconds();
 
-    /// <summary><c>{ title, tracks, created, updated }</c>, dates as Unix ms (<c>updated</c> whole seconds × 1000).</summary>
-    public static SharedRecord ForMix(Mix mix) => new(MixCollection, MixId(mix.Id), Version(mix) * 1000, Data: new JsonObject
+    /// <summary><c>{ title, tracks, created, updated, about?, cover?, pinned? }</c>, dates as Unix ms (<c>updated</c> whole
+    /// seconds × 1000); <c>cover</c> is the JPEG as base64 (Swift's <c>Data</c>). The optional ones are left out when unset.</summary>
+    public static SharedRecord ForMix(Mix mix)
     {
-        ["title"] = mix.Title,
-        ["tracks"] = new JsonArray([.. mix.Tracks.Select(t => (JsonNode)TrackNode(t))]),
-        ["created"] = mix.Created.ToUnixTimeMilliseconds(),
-        ["updated"] = Version(mix) * 1000,
-    });
+        var data = new JsonObject
+        {
+            ["title"] = mix.Title,
+            ["tracks"] = new JsonArray([.. mix.Tracks.Select(t => (JsonNode)TrackNode(t))]),
+            ["created"] = mix.Created.ToUnixTimeMilliseconds(),
+            ["updated"] = Version(mix) * 1000,
+        };
+        if (mix.About is { } about) data["about"] = about;
+        if (mix.Cover is { Length: > 0 } cover) data["cover"] = Convert.ToBase64String(cover);
+        if (mix.Pinned is { } pinned) data["pinned"] = pinned.ToUnixTimeMilliseconds();
+        return new(MixCollection, MixId(mix.Id), Version(mix) * 1000, Data: data);
+    }
 
     /// <summary>A deleted playlist: <c>deleted: true</c>, no data, the removal's time.</summary>
     public static SharedRecord Removal(Guid id, DateTimeOffset at) => new(MixCollection, MixId(id), at.ToUnixTimeSeconds() * 1000, Deleted: true);
@@ -59,6 +67,9 @@ public static class SharedRecords
             Created = DateTimeOffset.FromUnixTimeMilliseconds(created),
             // Whole seconds, as the store keeps them (mixes.json has no fractions).
             Updated = DateTimeOffset.FromUnixTimeSeconds(Math.Max(0, updated) / 1000),
+            About = String(node["about"]) is { Length: > 0 } about ? about : null,
+            Cover = MixStore.Base64(node["cover"]),
+            Pinned = Long(node["pinned"]) is { } pinned ? DateTimeOffset.FromUnixTimeSeconds(Math.Max(0, pinned) / 1000) : null,
         };
     }
 

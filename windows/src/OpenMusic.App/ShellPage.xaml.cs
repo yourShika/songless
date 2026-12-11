@@ -50,7 +50,7 @@ public sealed partial class ShellPage : Page
         // The mouse's side buttons go back and forward, as in a browser.
         AddHandler(PointerPressedEvent, new PointerEventHandler(Root_PointerPressed), true);
         // No player shortcuts during the first run (its buttons and fields take the keys).
-        Shortcuts.Register(this, () => IsTyping(XamlRoot) || IsOnboarding);
+        Shortcuts.Register(this, () => IsTyping(XamlRoot) || IsOnboarding || IsRecapOpen);
         Loaded += OnLoaded;
         SizeChanged += (_, e) => LayoutForWidth(e.NewSize.Width);
         ActualThemeChanged += (_, _) => _window.UpdateCaptionColors();
@@ -83,6 +83,7 @@ public sealed partial class ShellPage : Page
         ActualThemeChanged += (_, _) => UpdateGlowStrength();
         ShelvesPage.Drawn += () => Splash.Ready();
         App.Services.Mixes.Changed += () => _ = LoadPlaylistsAsync();
+        InitPrivateSession();
     }
 
     /// <summary>Home glows fully with the song's colors; other pages faintly; light theme gently.</summary>
@@ -230,6 +231,7 @@ public sealed partial class ShellPage : Page
                 ? new MenuFlyoutItem { Text = Strings.F("{0}: {1}", ProductInfo.Name, user.DisplayName), IsEnabled = false, Icon = new FontIcon { Glyph = "\uE77B" } }
                 : Item(Strings.F("Sign In to {0}…", ProductInfo.Name), "\uE8AF", () => _ = SignInToOpenMusicAsync(), "MenuSignInOpenMusic"));
         }
+        AddPrivateSessionItems(menu);
         menu.Items.Add(new MenuFlyoutSeparator());
         AddShellMenuItems(menu);
         menu.Items.Add(Item(Strings.T("Settings"), "\uE713", () => Navigate("settings"), "MenuSettings"));
@@ -694,7 +696,8 @@ public sealed partial class ShellPage : Page
                 ShowNotice(added == 0 ? Strings.F("Already in {0}", mix.Title) : Strings.F("Added to {0}", mix.Title), InfoBarSeverity.Success);
             });
             nav.ContextFlyout = MediaMenus.ForMix(mix);
-            if (mix.Covers(120).FirstOrDefault() is { } art) _ = SetPlaylistIconAsync(nav, art);
+            if (Controls.MixCoverImage.For(mix, 64) is { } photo) nav.Icon = new ImageIcon { Source = photo, Width = 20, Height = 20 }; // win-n-data
+            else if (mix.Covers(120).FirstOrDefault() is { } art) _ = SetPlaylistIconAsync(nav, art);
             _playlistItems[key] = nav;
             _playlistOrder.Add(nav);
             Nav.MenuItems.Insert(index++, nav);
@@ -864,6 +867,7 @@ public sealed partial class ShellPage : Page
             "search" when parameter is null => (typeof(ShelvesPage), ShelvesPage.Browse),
             "library" => (typeof(LibraryPage), null),
             "history" => (typeof(HistoryPage), null),
+            "stats" => (typeof(StatsPage), null),
             "mix" => (typeof(MixPage), parameter),
             _ when tag.StartsWith("mix:", StringComparison.Ordinal) => (typeof(MixPage), tag["mix:".Length..]),
             "radio" => (typeof(RadioPage), null),
@@ -921,7 +925,7 @@ public sealed partial class ShellPage : Page
             nameof(ShelvesPage) => e.Parameter as string switch { ShelvesPage.New or ShelvesPage.Browse => "search", _ => "home" },
             // Library's own pages; an album or artist can be opened from anywhere, so they mark no item.
             nameof(LibraryPage) or nameof(LibraryGridPage) or nameof(SongsPage) => "library",
-            nameof(HistoryPage) => "history",
+            nameof(HistoryPage) or nameof(StatsPage) => "history",
             nameof(MixPage) => "mix:" + e.Parameter,
             nameof(SearchPage) => "search",
             nameof(RadioPage) => "search",

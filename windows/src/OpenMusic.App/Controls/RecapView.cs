@@ -1,0 +1,721 @@
+using System.Globalization;
+using System.Runtime.InteropServices.WindowsRuntime;
+using OpenMusic.App.Services;
+using OpenMusic.Core;
+using OpenMusic.Core.Library;
+using Microsoft.UI.Text;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.System;
+using Color = Windows.UI.Color;
+
+namespace OpenMusic.App.Controls;
+
+/// <summary>
+/// The yearly Recap (iOS RecapView.swift): the year's listening from every service as a story of pages over the whole
+/// window that play on their own (7 s each). Click the right side (or →) for the next page, the left third (or ←) for
+/// the last one, hold the mouse (or Space) to pause, Esc closes. The last page is a card to copy or save as a picture.
+/// </summary>
+public sealed partial class RecapView : Grid
+{
+    private enum Page { Intro, Minutes, Services, TopArtist, Artists, TopSong, Songs, Clock, Discoveries, Months, Summary }
+
+    private const double PageSeconds = 7;
+    private readonly int _year;
+    private readonly ListeningStats _stats;
+    private readonly List<Page> _pages = [];
+    private readonly RecapBackdrop _backdrop = new();
+    private readonly Grid _host = new() { MaxWidth = 820, Padding = new Thickness(56, 96, 56, 44) };
+    private readonly Grid _bars = new() { ColumnSpacing = 4, Height = 3 };
+    private readonly List<ScaleTransform> _fills = [];
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _timer;
+    private readonly Button _pauseButton;
+    private int _index;
+    private double _progress;
+    private bool _paused, _held, _closing;
+    private DateTime _pressedAt;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _holdTimer;
+    private FrameworkElement? _summaryCard;
+
+    /// <summary>Raised once it closed (the shell takes it away).</summary>
+    public event Action? Closed;
+
+    public RecapView(int year, ListeningStats stats)
+    {
+        _year = year;
+        _stats = stats;
+        _pages.AddRange([Page.Intro, Page.Minutes]);
+        if (stats.Services.Count > 0) _pages.Add(Page.Services);
+        if (stats.TopArtists.Count > 0) _pages.AddRange([Page.TopArtist, Page.Artists]);
+        if (stats.TopSongs.Count > 0) _pages.AddRange([Page.TopSong, Page.Songs]);
+        _pages.AddRange([Page.Clock, Page.Discoveries]);
+        if (stats.Months.Count(m => m > 0) >= 2) _pages.Add(Page.Months);
+        _pages.Add(Page.Summary);
+
+        RequestedTheme = ElementTheme.Dark;
+        IsTabStop = true;
+        TabFocusNavigation = KeyboardNavigationMode.Cycle;
+        Background = new SolidColorBrush(Microsoft.UI.Colors.Black);
+        AutomationProperties.SetName(this, Strings.F("Recap {0}", YearText));
+        AutomationProperties.SetAutomationId(this, "Recap");
+        Children.Add(_backdrop);
+        Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(46, 0, 0, 0)) });
+        Children.Add(_host);
+
+        // Top: the pages' progress, the name and year, pause and close.
+        var top = new StackPanel { Spacing = 12, Padding = new Thickness(20, 14, 20, 0), VerticalAlignment = VerticalAlignment.Top };
+        for (var i = 0; i < _pages.Count; i++)
+        {
+            _bars.ColumnDefinitions.Add(new ColumnDefinition());
+            var track = new Grid { CornerRadius = new CornerRadius(1.5), Background = new SolidColorBrush(Color.FromArgb(77, 255, 255, 255)) };
+            var scale = new ScaleTransform { ScaleX = 0 };
+            track.Children.Add(new Border { Background = RecapBackdrop.White, RenderTransform = scale });
+            _fills.Add(scale);
+            Grid.SetColumn(track, i);
+            _bars.Children.Add(track);
+        }
+        AutomationProperties.SetAccessibilityView(_bars, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        top.Children.Add(_bars);
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(new TextBlock { Text = $"Songless · {YearText}", FontWeight = FontWeights.Bold, Opacity = 0.85, VerticalAlignment = VerticalAlignment.Center, Foreground = RecapBackdrop.White });
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        _pauseButton = RoundButton("", Strings.T("Pause"), TogglePause, "RecapPause");
+        buttons.Children.Add(_pauseButton);
+        buttons.Children.Add(RoundButton("", Strings.T("Close"), Close, "RecapClose"));
+        Grid.SetColumn(buttons, 1);
+        row.Children.Add(buttons);
+        top.Children.Add(row);
+        Children.Add(top);
+
+        _timer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _timer.Interval = TimeSpan.FromMilliseconds(50);
+        _timer.Tick += (_, _) => Tick();
+        PointerPressed += OnPointerPressed;
+        PointerReleased += OnPointerReleased;
+        KeyDown += OnKeyDown;
+        Loaded += (_, _) =>
+        {
+            Show(0, animate: false);
+            _timer.Start();
+            Focus(FocusState.Programmatic);
+        };
+        Unloaded += (_, _) => _timer.Stop();
+    }
+
+    private string YearText => _year.ToString(CultureInfo.InvariantCulture);
+
+    // MARK: Paging
+
+    private void Tick()
+    {
+        if (_paused || _held) return;
+        _progress = Math.Min(1, _progress + _timer.Interval.TotalSeconds / PageSeconds);
+        _fills[_index].ScaleX = _progress;
+        if (_progress >= 1 && _index < _pages.Count - 1) Go(1);
+    }
+
+    private void Go(int step)
+    {
+        var next = _index + step;
+        if (next < 0)
+        {
+            _progress = 0;
+            return;
+        }
+        if (next >= _pages.Count) return;
+        Show(next, animate: true);
+    }
+
+    /// <summary>The page at <paramref name="index"/>: the old one shrinks and fades, the new one grows in, the colors
+    /// ease into its palette.</summary>
+    private void Show(int index, bool animate)
+    {
+        _index = index;
+        _progress = 0;
+        for (var i = 0; i < _fills.Count; i++) _fills[i].ScaleX = i < index ? 1 : 0;
+        _backdrop.SetPalette(RecapBackdrop.Palettes[index % RecapBackdrop.Palettes.Length], animate);
+        var old = _host.Children.OfType<FrameworkElement>().ToList();
+        foreach (var page in old)
+        {
+            if (!animate || !Motion.Enabled)
+            {
+                _host.Children.Remove(page);
+                continue;
+            }
+            page.IsHitTestVisible = false;
+            var leave = new Storyboard();
+            var scale = new ScaleTransform();
+            page.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+            page.RenderTransform = scale;
+            AddAnimation(leave, new DoubleAnimation { To = 0, Duration = new(TimeSpan.FromSeconds(0.3)) }, page, "Opacity");
+            AddAnimation(leave, new DoubleAnimation { To = 0.94, Duration = new(TimeSpan.FromSeconds(0.3)) }, scale, "ScaleX");
+            AddAnimation(leave, new DoubleAnimation { To = 0.94, Duration = new(TimeSpan.FromSeconds(0.3)) }, scale, "ScaleY");
+            leave.Completed += (_, _) => _host.Children.Remove(page);
+            leave.Begin();
+        }
+        var content = Build(_pages[index]);
+        if (animate && Motion.Enabled)
+        {
+            var grow = new ScaleTransform { ScaleX = 1.06, ScaleY = 1.06 };
+            content.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+            content.RenderTransform = grow;
+            var enter = new Storyboard();
+            AddAnimation(enter, new DoubleAnimation { To = 1, Duration = new(TimeSpan.FromSeconds(0.5)), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }, grow, "ScaleX");
+            AddAnimation(enter, new DoubleAnimation { To = 1, Duration = new(TimeSpan.FromSeconds(0.5)), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }, grow, "ScaleY");
+            enter.Begin();
+        }
+        _host.Children.Add(content);
+        AutomationProperties.SetName(content, $"{index + 1} / {_pages.Count}");
+    }
+
+    private static void AddAnimation(Storyboard board, Timeline animation, DependencyObject target, string property)
+    {
+        Storyboard.SetTarget(animation, target);
+        Storyboard.SetTargetProperty(animation, property);
+        board.Children.Add(animation);
+    }
+
+    /// <summary>Opens page <paramref name="index"/> at once (self-test screenshots).</summary>
+    public void Jump(int index) => Show(Math.Clamp(index, 0, _pages.Count - 1), animate: false);
+
+    public int PageCount => _pages.Count;
+
+    private void TogglePause()
+    {
+        _paused = !_paused;
+        ((FontIcon)_pauseButton.Content).Glyph = _paused ? "" : "";
+        var label = Strings.T(_paused ? "Play" : "Pause");
+        AutomationProperties.SetName(_pauseButton, label);
+        ToolTipService.SetToolTip(_pauseButton, label);
+    }
+
+    public void Close()
+    {
+        if (_closing) return;
+        _closing = true;
+        _timer.Stop();
+        if (!Motion.Enabled)
+        {
+            Closed?.Invoke();
+            return;
+        }
+        var board = new Storyboard();
+        AddAnimation(board, new DoubleAnimation { To = 0, Duration = new(TimeSpan.FromSeconds(0.25)) }, this, "Opacity");
+        board.Completed += (_, _) => Closed?.Invoke();
+        board.Begin();
+    }
+
+    // MARK: Input
+
+    private static bool OnControl(RoutedEventArgs e) =>
+        e.OriginalSource is DependencyObject source && ListHelpers.Ancestor<ButtonBase>(source) is not null;
+
+    private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (OnControl(e)) return;
+        _pressedAt = DateTime.UtcNow;
+        _holdTimer ??= CreateHoldTimer();
+        _holdTimer.Start();
+        CapturePointer(e.Pointer);
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer CreateHoldTimer()
+    {
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(250);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) => _held = true;
+        return timer;
+    }
+
+    private void OnPointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (OnControl(e) || _pressedAt == default) return;
+        _holdTimer?.Stop();
+        ReleasePointerCapture(e.Pointer);
+        var wasHeld = _held || DateTime.UtcNow - _pressedAt > TimeSpan.FromMilliseconds(250);
+        _held = false;
+        _pressedAt = default;
+        if (wasHeld) return;
+        var x = e.GetCurrentPoint(this).Position.X;
+        Go(x < ActualWidth * 0.3 ? -1 : 1);
+        e.Handled = true;
+    }
+
+    private void OnKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case VirtualKey.Right or VirtualKey.PageDown: Go(1); break;
+            case VirtualKey.Left or VirtualKey.PageUp: Go(-1); break;
+            case VirtualKey.Space: TogglePause(); break;
+            case VirtualKey.Escape: Close(); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
+
+    // MARK: Pages
+
+    private FrameworkElement Build(Page page) => page switch
+    {
+        Page.Intro => Intro(),
+        Page.Minutes => Minutes(),
+        Page.Services => Services(),
+        Page.TopArtist => TopArtist(),
+        Page.Artists => Artists(),
+        Page.TopSong => TopSong(),
+        Page.Songs => Songs(),
+        Page.Clock => Clock(),
+        Page.Discoveries => Discoveries(),
+        Page.Months => Months(),
+        _ => Summary(),
+    };
+
+    private static TextBlock Text(string text, double size, Windows.UI.Text.FontWeight weight, double opacity = 1, TextAlignment align = TextAlignment.Left) => new()
+    {
+        Text = text, FontSize = size, FontWeight = weight, Opacity = opacity, TextAlignment = align, TextWrapping = TextWrapping.Wrap,
+        Foreground = RecapBackdrop.White, LineHeight = size * 1.12, LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+    };
+
+    private static StackPanel Column(double spacing, HorizontalAlignment align = HorizontalAlignment.Left) =>
+        new() { Spacing = spacing, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = align };
+
+    private FrameworkElement Intro()
+    {
+        var grid = new Grid();
+        var middle = Column(6, HorizontalAlignment.Center);
+        middle.Children.Add(Motion.Rise(Text(Strings.T("Your"), 34, FontWeights.Bold, align: TextAlignment.Center), 0));
+        middle.Children.Add(Motion.Rise(Text(YearText, 150, FontWeights.Black, align: TextAlignment.Center), 0.15));
+        middle.Children.Add(Motion.Rise(Text(Strings.T("in music"), 34, FontWeights.Bold, align: TextAlignment.Center), 0.35));
+        grid.Children.Add(middle);
+        var foot = Text(Strings.T("Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together."), 19, FontWeights.SemiBold, 0.85, TextAlignment.Center);
+        foot.VerticalAlignment = VerticalAlignment.Bottom;
+        foot.MaxWidth = 560;
+        grid.Children.Add(Motion.Rise(foot, 0.7));
+        return grid;
+    }
+
+    private FrameworkElement Minutes()
+    {
+        var stack = Column(12);
+        stack.Children.Add(Motion.Rise(Text(Strings.T("This year you listened for"), 30, FontWeights.Bold), 0));
+        stack.Children.Add(Motion.Rise(Motion.CountUp(Text("", 110, FontWeights.Black), _stats.Minutes, 2.2, 0.3), 0.2));
+        stack.Children.Add(Motion.Rise(Text(Strings.T("minutes"), 44, FontWeights.ExtraBold), 0.4));
+        var days = _stats.Minutes / 1440.0;
+        var equal = days >= 1
+            ? Strings.F("That's {0} days of music.", days.ToString("0.0", CultureInfo.CurrentCulture))
+            : Strings.F("That's {0} hours of music.", _stats.Minutes / 60);
+        stack.Children.Add(Motion.Rise(Text(equal, 22, FontWeights.SemiBold, 0.85), 1.6));
+        stack.Children.Add(Motion.Rise(Text(Strings.F("{0} plays · {1} different songs", _stats.Plays, _stats.Songs), 18, FontWeights.SemiBold, 0.75), 2.0));
+        return stack;
+    }
+
+    private FrameworkElement Services()
+    {
+        var stack = Column(22);
+        stack.Children.Add(Motion.Rise(Text(Strings.T("One app, every service"), 44, FontWeights.ExtraBold), 0));
+        stack.Children.Add(Motion.Rise(Text(Strings.F("Most of your music came from {0}.", _stats.Services[0].Service.DisplayName()), 22, FontWeights.SemiBold, 0.85), 0.2));
+        var card = new Border
+        {
+            Padding = new Thickness(22), CornerRadius = new CornerRadius(20), Background = new SolidColorBrush(Color.FromArgb(56, 0, 0, 0)),
+            Child = StatsParts.ServiceBars(_stats.Services, new SolidColorBrush(Color.FromArgb(200, 255, 255, 255)), 0.6),
+        };
+        stack.Children.Add(Motion.Rise(card, 0.4));
+        return stack;
+    }
+
+    private FrameworkElement TopArtist()
+    {
+        var artist = _stats.TopArtists[0];
+        var stack = Column(20, HorizontalAlignment.Center);
+        stack.Children.Add(Motion.Rise(Text(Strings.T("Your top artist"), 26, FontWeights.Bold, 0.9, TextAlignment.Center), 0));
+        var art = new ArtworkView { Width = 240, Height = 240, CornerRadius = new CornerRadius(120), Source = artist.Artwork?.Url(480), Pixels = 480 };
+        var frame = new Grid { Width = 240, Height = 240, CornerRadius = new CornerRadius(120), HorizontalAlignment = HorizontalAlignment.Center, Children = { art } };
+        frame.Shadow = new ThemeShadow();
+        frame.Translation = new System.Numerics.Vector3(0, 0, 32);
+        stack.Children.Add(Motion.Spin(frame, 0.2));
+        stack.Children.Add(Motion.Rise(Text(artist.Name, 48, FontWeights.Black, align: TextAlignment.Center), 0.7));
+        stack.Children.Add(Motion.Rise(Text(Strings.F("{0} plays · {1} minutes", artist.Plays, artist.Minutes), 19, FontWeights.SemiBold, 0.85, TextAlignment.Center), 1.0));
+        return stack;
+    }
+
+    private FrameworkElement Artists()
+    {
+        var stack = Column(14);
+        stack.Children.Add(Motion.Rise(Text(Strings.T("Your top artists"), 44, FontWeights.ExtraBold), 0));
+        var i = 0;
+        foreach (var artist in _stats.TopArtists.Take(5))
+        {
+            var row = Ranked(++i, new ArtworkView { Width = 62, Height = 62, CornerRadius = new CornerRadius(31), Source = artist.Artwork?.Url(124), Pixels = 124 },
+                artist.Name, Strings.F("{0} plays", artist.Plays));
+            stack.Children.Add(Motion.Rise(row, 0.25 + (i - 1) * 0.18, fromX: 60));
+        }
+        return stack;
+    }
+
+    private static Grid Ranked(int rank, FrameworkElement art, string title, string detail)
+    {
+        var row = new Grid { ColumnSpacing = 16 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        var number = Text(rank.ToString(CultureInfo.CurrentCulture), 32, FontWeights.Black, align: TextAlignment.Center);
+        number.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(number);
+        Grid.SetColumn(art, 1);
+        row.Children.Add(art);
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
+        var name = Text(title, 22, FontWeights.Bold);
+        name.TextWrapping = TextWrapping.NoWrap;
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.Children.Add(name);
+        var line = Text(detail, 15, FontWeights.Normal, 0.75);
+        line.TextWrapping = TextWrapping.NoWrap;
+        line.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.Children.Add(line);
+        Grid.SetColumn(text, 2);
+        row.Children.Add(text);
+        AutomationProperties.SetName(row, $"{rank}. {title}, {detail}");
+        return row;
+    }
+
+    private FrameworkElement TopSong()
+    {
+        var song = _stats.TopSongs[0];
+        var stack = Column(20, HorizontalAlignment.Center);
+        stack.Children.Add(Motion.Rise(Text(Strings.T("Your song of the year"), 26, FontWeights.Bold, 0.9, TextAlignment.Center), 0));
+        stack.Children.Add(Vinyl(song.Track.Artwork, 0.2));
+        var titles = Column(6, HorizontalAlignment.Center);
+        titles.Children.Add(Text(song.Track.Title, 40, FontWeights.Black, align: TextAlignment.Center));
+        titles.Children.Add(Text(song.Track.ArtistLine, 20, FontWeights.SemiBold, 0.85, TextAlignment.Center));
+        stack.Children.Add(Motion.Rise(titles, 0.8));
+        stack.Children.Add(Motion.Rise(Text(Strings.F("You played it {0} times.", song.Plays), 18, FontWeights.SemiBold, 0.85, TextAlignment.Center), 1.1));
+        var play = Pill("", Strings.T("Play"), () => App.Services.Player.Play([song.Track], context: StatsParts.Context(Strings.T("Recap"), "recap")), "RecapPlaySong");
+        play.HorizontalAlignment = HorizontalAlignment.Center;
+        stack.Children.Add(Motion.Rise(play, 1.3));
+        return stack;
+    }
+
+    /// <summary>The song of the year as a record sliding out of its sleeve and turning.</summary>
+    private static FrameworkElement Vinyl(Artwork? artwork, double delay)
+    {
+        const double side = 220;
+        var disc = new Grid { Width = side, Height = side };
+        disc.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Fill = new SolidColorBrush(Microsoft.UI.Colors.Black) });
+        foreach (var r in new[] { 0.92, 0.82, 0.72, 0.62 })
+            disc.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Width = side * r, Height = side * r, Stroke = new SolidColorBrush(Color.FromArgb(22, 255, 255, 255)), StrokeThickness = 1 });
+        disc.Children.Add(new ArtworkView { Width = 90, Height = 90, CornerRadius = new CornerRadius(45), Source = artwork?.Url(180), Pixels = 180 });
+        disc.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 10, Height = 10, Fill = new SolidColorBrush(Microsoft.UI.Colors.Black) });
+        var record = new Grid { Width = side, Height = side, Children = { disc } };
+        Motion.Turn(disc);
+        var sleeve = new ArtworkView { Width = side, Height = side, CornerRadius = new CornerRadius(10), Source = artwork?.Url(440), Pixels = 440 };
+        var sleeveFrame = new Grid { Width = side, Height = side, CornerRadius = new CornerRadius(10), Children = { sleeve }, Shadow = new ThemeShadow(), Translation = new System.Numerics.Vector3(0, 0, 24) };
+        var stage = new Grid { Width = side + 110, Height = side, HorizontalAlignment = HorizontalAlignment.Center };
+        stage.Children.Add(record);
+        stage.Children.Add(sleeveFrame);
+        // Out: the record 70 px right, the sleeve 40 px left, the whole growing from 0.8.
+        var recordMove = new TranslateTransform();
+        var sleeveMove = new TranslateTransform();
+        record.RenderTransform = recordMove;
+        sleeveFrame.RenderTransform = sleeveMove;
+        if (!Motion.Enabled)
+        {
+            recordMove.X = 70;
+            sleeveMove.X = -40;
+            return stage;
+        }
+        var grow = new ScaleTransform { ScaleX = 0.8, ScaleY = 0.8 };
+        stage.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+        stage.RenderTransform = grow;
+        stage.Opacity = 0;
+        var board = new Storyboard();
+        var begin = TimeSpan.FromSeconds(delay);
+        var ease = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.3 };
+        AddAnimation(board, new DoubleAnimation { To = 1, Duration = new(TimeSpan.FromSeconds(0.8)), BeginTime = begin }, stage, "Opacity");
+        AddAnimation(board, new DoubleAnimation { To = 1, Duration = new(TimeSpan.FromSeconds(1.2)), BeginTime = begin, EasingFunction = ease }, grow, "ScaleX");
+        AddAnimation(board, new DoubleAnimation { To = 1, Duration = new(TimeSpan.FromSeconds(1.2)), BeginTime = begin, EasingFunction = ease }, grow, "ScaleY");
+        AddAnimation(board, new DoubleAnimation { To = 70, Duration = new(TimeSpan.FromSeconds(1.2)), BeginTime = begin, EasingFunction = ease }, recordMove, "X");
+        AddAnimation(board, new DoubleAnimation { To = -40, Duration = new(TimeSpan.FromSeconds(1.2)), BeginTime = begin, EasingFunction = ease }, sleeveMove, "X");
+        board.Begin();
+        return stage;
+    }
+
+    private FrameworkElement Songs()
+    {
+        var stack = Column(14);
+        stack.Children.Add(Motion.Rise(Text(Strings.T("Your top songs"), 44, FontWeights.ExtraBold), 0));
+        var i = 0;
+        foreach (var song in _stats.TopSongs.Take(5))
+        {
+            var row = Ranked(++i, new ArtworkView { Width = 62, Height = 62, CornerRadius = new CornerRadius(8), Source = song.Track.Artwork?.Url(124), Pixels = 124 },
+                song.Track.Title, song.Track.ArtistLine);
+            stack.Children.Add(Motion.Rise(row, 0.25 + (i - 1) * 0.18, fromX: -60));
+        }
+        stack.Children.Add(Motion.Rise(Pill("", Strings.T("Play Your Top Songs"), PlayTopSongs, "RecapPlayTopSongs"), 1.4));
+        return stack;
+    }
+
+    private void PlayTopSongs() =>
+        App.Services.Player.Play(_stats.TopSongs.Select(s => s.Track).ToList(), context: StatsParts.Context(Strings.F("Recap {0}", YearText), "recap"));
+
+    private FrameworkElement Clock()
+    {
+        var kind = ListeningStats.Kind(_stats.Hours);
+        var stack = Column(20);
+        stack.Children.Add(Motion.Rise(Text(StatsParts.KindTitle(kind), 56, FontWeights.Black), 0));
+        stack.Children.Add(Motion.Rise(Text(StatsParts.KindSentence(kind), 22, FontWeights.SemiBold, 0.85), 0.2));
+        stack.Children.Add(Motion.Rise(StatsParts.HourChart(_stats.Hours, Microsoft.UI.Colors.White, 180, new SolidColorBrush(Color.FromArgb(200, 255, 255, 255)), 0.5), 0.4));
+        if (ListeningStats.PeakHour(_stats.Hours) is { } peak)
+            stack.Children.Add(Motion.Rise(Text(Strings.F("Most played at {0}", StatsParts.HourText(peak)), 18, FontWeights.SemiBold, 0.8), 1.5));
+        return stack;
+    }
+
+    private FrameworkElement Discoveries()
+    {
+        var stack = Column(26);
+        stack.Children.Add(Motion.Rise(Text(Strings.T("New to you"), 44, FontWeights.ExtraBold), 0));
+        stack.Children.Add(BigFact(0.2, _stats.Discoveries, Strings.T("songs you heard for the first time")));
+        stack.Children.Add(BigFact(0.5, _stats.Streak, Strings.T("days in a row with music, your longest streak")));
+        if (_stats.BusiestDay is { } day)
+        {
+            var block = Column(4);
+            block.Children.Add(Text(day.Date.ToString("M", CultureInfo.CurrentCulture), 40, FontWeights.Black));
+            block.Children.Add(Text(Strings.F("your biggest day: {0} minutes", day.Minutes), 18, FontWeights.SemiBold, 0.8));
+            stack.Children.Add(Motion.Rise(block, 0.8));
+        }
+        return stack;
+    }
+
+    private static FrameworkElement BigFact(double delay, int value, string label)
+    {
+        var block = Column(2);
+        block.Children.Add(Motion.CountUp(Text("", 68, FontWeights.Black), value, 1.2, delay + 0.2));
+        block.Children.Add(Text(label, 18, FontWeights.SemiBold, 0.8));
+        return Motion.Rise(block, delay);
+    }
+
+    private FrameworkElement Months()
+    {
+        var months = _stats.Months;
+        var best = ListeningStats.BestMonth(months);
+        var most = Math.Max(1, months.Max());
+        var names = CultureInfo.CurrentCulture.DateTimeFormat.MonthNames;
+        var stack = Column(20);
+        stack.Children.Add(Motion.Rise(Text(Strings.T("Your year, month by month"), 44, FontWeights.ExtraBold), 0));
+        stack.Children.Add(Motion.Rise(Text(Strings.F("{0} was your biggest month.", CultureInfo.CurrentCulture.TextInfo.ToTitleCase(names[best])), 22, FontWeights.SemiBold, 0.85), 0.2));
+        var chart = new Grid { ColumnSpacing = 8, Height = 220 };
+        for (var m = 0; m < 12; m++)
+        {
+            chart.ColumnDefinitions.Add(new ColumnDefinition());
+            var column = new Grid { RowSpacing = 6 };
+            column.RowDefinitions.Add(new RowDefinition { Height = new GridLength(most - months[m], GridUnitType.Star) });
+            column.RowDefinitions.Add(new RowDefinition { Height = new GridLength(Math.Max(months[m], most * 0.02), GridUnitType.Star) });
+            column.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var bar = new Border { CornerRadius = new CornerRadius(5), Background = new SolidColorBrush(Color.FromArgb(m == best ? (byte)255 : (byte)115, 255, 255, 255)) };
+            Grid.SetRow(bar, 1);
+            column.Children.Add(Motion.Grow(bar, vertical: true, 0.4 + m * 0.06));
+            var label = Text(names[m].Length > 0 ? names[m][..1].ToUpper(CultureInfo.CurrentCulture) : "", 13, FontWeights.Bold, 0.8, TextAlignment.Center);
+            Grid.SetRow(label, 2);
+            column.Children.Add(label);
+            Grid.SetColumn(column, m);
+            chart.Children.Add(column);
+        }
+        AutomationProperties.SetAccessibilityView(chart, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        stack.Children.Add(chart);
+        return stack;
+    }
+
+    private FrameworkElement Summary()
+    {
+        var stack = Column(22, HorizontalAlignment.Center);
+        _summaryCard = Card(_year, _stats);
+        stack.Children.Add(Motion.Rise(_summaryCard, 0));
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center };
+        buttons.Children.Add(Pill("", Strings.T("Copy Picture"), () => _ = CopyPictureAsync(), "RecapCopy", solid: true));
+        buttons.Children.Add(Pill("", Strings.T("Save Picture…"), () => _ = SavePictureAsync(), "RecapSave"));
+        buttons.Children.Add(Pill("", Strings.T("Play"), PlayTopSongs, "RecapPlay"));
+        stack.Children.Add(Motion.Rise(buttons, 0.4));
+        return stack;
+    }
+
+    /// <summary>The summary to keep and share (iOS RecapCard): the year's numbers and top fives on the Recap's colors.</summary>
+    private static FrameworkElement Card(int year, ListeningStats stats)
+    {
+        var card = new Grid { Width = 440, CornerRadius = new CornerRadius(26) };
+        // A still gradient of the first palette (a picture can't hold the drifting mesh).
+        var palette = RecapBackdrop.Palettes[0];
+        card.Background = new LinearGradientBrush
+        {
+            StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 1),
+            GradientStops =
+            {
+                new GradientStop { Color = palette[0], Offset = 0 },
+                new GradientStop { Color = palette[1], Offset = 0.5 },
+                new GradientStop { Color = palette[2], Offset = 1 },
+            },
+        };
+        card.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(51, 0, 0, 0)) });
+        var stack = new StackPanel { Spacing = 18, Padding = new Thickness(26) };
+        var head = new Grid();
+        head.ColumnDefinitions.Add(new ColumnDefinition());
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.Children.Add(Text(year.ToString(CultureInfo.InvariantCulture), 48, FontWeights.Black));
+        var brand = Text("Songless", 18, FontWeights.ExtraBold, 0.85);
+        brand.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(brand, 1);
+        head.Children.Add(brand);
+        stack.Children.Add(head);
+        var lists = new Grid { ColumnSpacing = 16 };
+        lists.ColumnDefinitions.Add(new ColumnDefinition());
+        lists.ColumnDefinitions.Add(new ColumnDefinition());
+        lists.Children.Add(Top(Strings.T("Top Artists"), stats.TopArtists.Take(5).Select(a => a.Name)));
+        var songs = Top(Strings.T("Top Songs"), stats.TopSongs.Take(5).Select(s => s.Track.Title));
+        Grid.SetColumn(songs, 1);
+        lists.Children.Add(songs);
+        stack.Children.Add(lists);
+        var facts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 26 };
+        foreach (var (value, label) in new[] { (stats.Minutes, Strings.T("Minutes")), (stats.Songs, Strings.T("Songs")), (stats.Artists, Strings.T("Artists")) })
+        {
+            var fact = new StackPanel();
+            fact.Children.Add(Text(value.ToString("N0", CultureInfo.CurrentCulture), 26, FontWeights.Black));
+            fact.Children.Add(Text(label, 12, FontWeights.SemiBold, 0.75));
+            facts.Children.Add(fact);
+        }
+        stack.Children.Add(facts);
+        if (stats.Services.Count > 0)
+        {
+            var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            foreach (var (service, _) in stats.Services)
+                chips.Children.Add(new Border
+                {
+                    CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 3, 9, 4), Background = StatsParts.ServiceBrush(service),
+                    Child = Text(service.DisplayName(), 12, FontWeights.Bold),
+                });
+            stack.Children.Add(chips);
+        }
+        card.Children.Add(stack);
+        card.Shadow = new ThemeShadow();
+        card.Translation = new System.Numerics.Vector3(0, 0, 40);
+        return card;
+    }
+
+    private static StackPanel Top(string title, IEnumerable<string> items)
+    {
+        var column = new StackPanel { Spacing = 5 };
+        column.Children.Add(Text(title.ToUpper(CultureInfo.CurrentCulture), 12, FontWeights.ExtraBold, 0.75));
+        var i = 0;
+        foreach (var item in items)
+        {
+            var line = Text($"{++i}  {item}", 14, FontWeights.SemiBold);
+            line.TextWrapping = TextWrapping.NoWrap;
+            line.TextTrimming = TextTrimming.CharacterEllipsis;
+            column.Children.Add(line);
+        }
+        return column;
+    }
+
+    private Button RoundButton(string glyph, string name, Action run, string id)
+    {
+        var button = new Button
+        {
+            Width = 40, Height = 40, Padding = new Thickness(0), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(0),
+            Background = new SolidColorBrush(Color.FromArgb(60, 255, 255, 255)), Content = new FontIcon { Glyph = glyph, FontSize = 14, Foreground = RecapBackdrop.White },
+        };
+        AutomationProperties.SetName(button, name);
+        AutomationProperties.SetAutomationId(button, id);
+        ToolTipService.SetToolTip(button, name);
+        button.Click += (_, _) => run();
+        return button;
+    }
+
+    private static Button Pill(string glyph, string label, Action run, string id, bool solid = false)
+    {
+        var foreground = solid ? new SolidColorBrush(Microsoft.UI.Colors.Black) : RecapBackdrop.White;
+        var button = new Button
+        {
+            Padding = new Thickness(20, 11, 22, 12), CornerRadius = new CornerRadius(22), BorderThickness = new Thickness(0),
+            Background = solid ? RecapBackdrop.White : new SolidColorBrush(Color.FromArgb(56, 255, 255, 255)),
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 8,
+                Children =
+                {
+                    new FontIcon { Glyph = glyph, FontSize = 14, Foreground = foreground },
+                    new TextBlock { Text = label, FontWeight = FontWeights.SemiBold, Foreground = foreground },
+                },
+            },
+        };
+        AutomationProperties.SetAutomationId(button, id);
+        button.Click += (_, _) => run();
+        return button;
+    }
+
+    // MARK: The picture
+
+    /// <summary>The summary card as a PNG at twice its size.</summary>
+    private async Task<byte[]?> RenderCardAsync()
+    {
+        if (_summaryCard is null || _summaryCard.ActualWidth <= 0) return null;
+        var bitmap = new RenderTargetBitmap();
+        var scale = XamlRoot?.RasterizationScale ?? 1;
+        await bitmap.RenderAsync(_summaryCard, (int)(_summaryCard.ActualWidth * 2 * scale), (int)(_summaryCard.ActualHeight * 2 * scale));
+        var pixels = await bitmap.GetPixelsAsync();
+        using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+        var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, stream);
+        encoder.SetPixelData(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied,
+            (uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight, 96, 96, pixels.ToArray());
+        await encoder.FlushAsync();
+        var bytes = new byte[stream.Size];
+        stream.Seek(0);
+        await stream.ReadAsync(bytes.AsBuffer(), (uint)bytes.Length, Windows.Storage.Streams.InputStreamOptions.None);
+        return bytes;
+    }
+
+    private async Task CopyPictureAsync()
+    {
+        try
+        {
+            if (await RenderCardAsync() is not { } png) return;
+            var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            await stream.WriteAsync(png.AsBuffer());
+            stream.Seek(0);
+            var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            data.SetBitmap(Windows.Storage.Streams.RandomAccessStreamReference.CreateFromStream(stream));
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
+            ShellPage.Current.ShowNotice(Strings.T("Picture copied"), InfoBarSeverity.Success);
+        }
+        catch (Exception e)
+        {
+            Log.Error("recap picture", e);
+        }
+    }
+
+    private async Task SavePictureAsync()
+    {
+        try
+        {
+            if (await RenderCardAsync() is not { } png) return;
+            _paused = true;
+            var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedFileName = $"Songless Recap {YearText}" };
+            picker.FileTypeChoices.Add("PNG", [".png"]);
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, App.MainWindow!.Hwnd);
+            var file = await picker.PickSaveFileAsync();
+            if (file is null) return;
+            await Windows.Storage.FileIO.WriteBytesAsync(file, png);
+            ShellPage.Current.ShowNotice(Strings.F("Saved {0}", file.Name), InfoBarSeverity.Success);
+        }
+        catch (Exception e)
+        {
+            Log.Error("recap picture", e);
+        }
+    }
+}

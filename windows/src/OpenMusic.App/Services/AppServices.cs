@@ -85,6 +85,10 @@ public sealed class AppServices
     /// <summary>Every play, for Stats (play-log.json, the iPhone's format); shared with the other devices over the hub.</summary>
     public OpenMusic.Core.Library.PlayLog PlayLog { get; }
 
+    /// <summary>Private Session: while on, plays stay out of History, Stats and the Recap, and Discord shows nothing
+    /// (private-session.json keeps its end and the earlier private times).</summary>
+    public OpenMusic.Core.Library.PrivateSession Private { get; }
+
     /// <summary>Hosted sync was asked for explicitly.</summary>
     public static bool HostedSyncEnabled => LaunchEnvironment.Get("SONGLESS_HOSTED_SYNC") == "1";
 
@@ -187,6 +191,8 @@ public sealed class AppServices
         Player.OnHistoryRemoved = PlayLog.Forget;
         Player.OnHistoryMerged = PlayLog.Merge;
         AppDomain.CurrentDomain.ProcessExit += (_, _) => PlayLog.Flush();
+        Private = new OpenMusic.Core.Library.PrivateSession(options.IsDemo ? null : Path.Combine(DataDirectory, "private-session.json"));
+        if (Mock is not null) DemoPlays();
         if (!options.NoRestore)
             Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(DataDirectory, options.IsDemo ? "queue-demo.json" : "queue.json")));
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
@@ -194,6 +200,17 @@ public sealed class AppServices
         NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
         Overtone = new OvertoneClient(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo || options.Overtone);
+        // Private Session (iOS AppModel: player.isPrivate, discord.privacyChanged), and its end on time.
+        Player.IsPrivate = Private.IsOn;
+        Overtone.IsPrivate = () => Private.IsOn;
+        Private.Changed += () =>
+        {
+            Player.IsPrivate = Private.IsOn;
+            Overtone.PrivacyChanged();
+            SchedulePrivateEnd();
+            Log.Info(Private.IsOn ? $"private session until {Private.Until:u}" : "private session off");
+        };
+        SchedulePrivateEnd();
         _identity = Provider.Session.Identity;
         Provider.PropertyChanged += (_, e) =>
         {
@@ -231,6 +248,55 @@ public sealed class AppServices
             }
         };
         LogPlayback();
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _privateEnd;
+
+    /// <summary>One timer for the Private Session's end (none while it's off or on until turned off).</summary>
+    private void SchedulePrivateEnd()
+    {
+        _privateEnd?.Stop();
+        if (Private.Until is not { } until || until >= OpenMusic.Core.Library.PrivateSession.Forever) return;
+        if (_privateEnd is null)
+        {
+            _privateEnd = Dispatcher.CreateTimer();
+            _privateEnd.IsRepeating = false;
+            _privateEnd.Tick += (_, _) =>
+            {
+                // Late after sleep is fine; early (clock changes) just waits again.
+                if (!Private.Refresh()) SchedulePrivateEnd();
+            };
+        }
+        var wait = until - DateTimeOffset.UtcNow + TimeSpan.FromSeconds(1);
+        _privateEnd.Interval = wait < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : wait > TimeSpan.FromDays(20) ? TimeSpan.FromDays(20) : wait;
+        _privateEnd.Start();
+    }
+
+    /// <summary>Demo runs: a year and a half of made-up listening from the sample songs, so Stats and the Recap have
+    /// something to show (evenings mostly, a few favourites played often).</summary>
+    private void DemoPlays()
+    {
+        var tracks = _providers.OfType<MockProvider>().SelectMany(p => p.SampleTracks(30)).ToList();
+        if (tracks.Count == 0) return;
+        var random = new Random(26);
+        var now = DateTimeOffset.Now;
+        var plays = new List<OpenMusic.Core.Library.PlayLog.Play>();
+        int[] hours = [7, 8, 12, 13, 17, 18, 19, 20, 21, 21, 22, 22, 23, 23, 0];
+        for (var day = 540; day >= 1; day--)
+        {
+            if (random.NextDouble() < 0.18) continue; // a day without music now and then
+            var date = now.Date.AddDays(-day);
+            var count = 2 + random.Next(9);
+            for (var i = 0; i < count; i++)
+            {
+                // Favourites: the first songs far more often (a square bias).
+                var pick = (int)(Math.Pow(random.NextDouble(), 2.2) * tracks.Count);
+                var track = tracks[Math.Min(pick, tracks.Count - 1)];
+                var at = new DateTimeOffset(date.AddHours(hours[random.Next(hours.Length)]).AddMinutes(random.Next(60)));
+                plays.Add(new OpenMusic.Core.Library.PlayLog.Play { Track = track, At = at, Seconds = Math.Min(600, track.Duration ?? 180) });
+            }
+        }
+        PlayLog.MergeRemote(plays.OrderBy(p => p.At));
     }
 
     /// <summary>Where Canvas clips are kept (the newest 60, about 250 MB at most).</summary>

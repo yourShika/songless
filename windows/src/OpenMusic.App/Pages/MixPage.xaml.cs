@@ -75,10 +75,13 @@ public sealed partial class MixPage : Page
         });
         text.Children.Add(new TextBlock { Text = mix.Title, Style = Style("TitleLargeTextBlockStyle"), TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
         var meta = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        meta.Children.Add(ServiceMarks(mix.Services, 14));
+        meta.Children.Add(MixMarks(mix, 14)); // win-n-data: with a pin when pinned
         var total = mix.Tracks.Sum(t => t.Duration ?? 0);
         meta.Children.Add(new TextBlock { Text = Format.Songs(mix.Tracks.Count, total), Style = Style("CaptionTextBlockStyle"), VerticalAlignment = VerticalAlignment.Center });
         text.Children.Add(meta);
+        // win-n-data: its description (Edit Details).
+        if (!string.IsNullOrWhiteSpace(mix.About))
+            text.Children.Add(new TextBlock { Text = mix.About, Style = Style("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left });
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0) };
         Button Action(string glyph, string label, Action run, bool accent = false)

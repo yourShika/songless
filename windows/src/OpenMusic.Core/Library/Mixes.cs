@@ -18,6 +18,13 @@ public sealed record Mix
     public IReadOnlyList<Track> Tracks { get; init; } = [];
     public DateTimeOffset Created { get; init; }
     public DateTimeOffset Updated { get; init; }
+    /// <summary>The listener's own words about it, under the title (iOS <c>about</c>).</summary>
+    public string? About { get; init; }
+    /// <summary>A cover the listener picked: a square JPEG of at most 600 px, shared with the other devices (iOS
+    /// <c>cover</c>, base64 in JSON as Swift writes <c>Data</c>). Null: the songs' covers.</summary>
+    public byte[]? Cover { get; init; }
+    /// <summary>Pinned to the top of Library, in the order pinned (whole seconds). Null: not pinned.</summary>
+    public DateTimeOffset? Pinned { get; init; }
 
     /// <summary>What "Playing from …" shows and what marks the mix as the one playing.</summary>
     public PlaybackContext Context => new(PlaybackContextKind.Playlist, Title, "mix:" + Id.ToString().ToUpperInvariant());
@@ -81,8 +88,12 @@ public sealed class MixStore
     /// <summary>Playlists deleted (here or elsewhere) in the last month, and when (whole seconds).</summary>
     public IReadOnlyDictionary<Guid, DateTimeOffset> Removed => _removed;
 
-    /// <summary>Newest first, as Library lists them.</summary>
-    public IReadOnlyList<Mix> Sorted => [.. _mixes.OrderByDescending(m => m.Updated)];
+    /// <summary>Pinned first (in the order pinned), then newest first, as Library lists them.</summary>
+    public IReadOnlyList<Mix> Sorted =>
+    [
+        .. _mixes.Where(m => m.Pinned is not null).OrderBy(m => m.Pinned),
+        .. _mixes.Where(m => m.Pinned is null).OrderByDescending(m => m.Updated),
+    ];
 
     public Mix? Get(Guid id) => _mixes.FirstOrDefault(m => m.Id == id);
 
@@ -134,6 +145,36 @@ public sealed class MixStore
         var i = Index(id);
         if (i < 0 || name.Length == 0) return;
         Touch(i, _mixes[i] with { Title = name });
+    }
+
+    /// <summary>Title, description and cover from Edit Details. <paramref name="cover"/>: null keeps the cover, an empty
+    /// array removes it (back to the songs' covers), anything else is the new JPEG.</summary>
+    public void Edit(Guid id, string title, string about, byte[]? cover)
+    {
+        var i = Index(id);
+        if (i < 0) return;
+        var mix = _mixes[i];
+        var name = title.Trim();
+        var words = about.Trim();
+        mix = mix with
+        {
+            Title = name.Length == 0 ? mix.Title : name,
+            About = words.Length == 0 ? null : words,
+            Cover = cover is null ? mix.Cover : cover.Length == 0 ? null : cover,
+        };
+        Touch(i, mix);
+    }
+
+    /// <summary>Pin to Top / Unpin: pinned playlists come first in Library, in the order they were pinned.</summary>
+    public void SetPinned(Guid id, bool pinned)
+    {
+        var i = Index(id);
+        if (i < 0 || (_mixes[i].Pinned is not null) == pinned) return;
+        // After every other pin, so a playlist pinned in the same second still goes last.
+        var at = Now();
+        if (pinned && _mixes.Where(m => m.Pinned is not null).Select(m => m.Pinned!.Value).DefaultIfEmpty(DateTimeOffset.MinValue).Max() is var last && last >= at)
+            at = last.AddSeconds(1);
+        Touch(i, _mixes[i] with { Pinned = pinned ? at : null });
     }
 
     /// <summary>Removes the playlist; returns it and where it was, for Undo (<see cref="Reinsert"/>).</summary>
@@ -322,14 +363,17 @@ public sealed class MixStore
         var array = new JsonArray();
         foreach (var m in mixes)
         {
-            array.Add((JsonNode)new JsonObject
-            {
-                ["created"] = Iso(m.Created),
-                ["id"] = m.Id.ToString().ToUpperInvariant(),
-                ["title"] = m.Title,
-                ["tracks"] = JsonNode.Parse(OpenMusicJson.Serialize(m.Tracks.ToList(), OpenMusicJsonContext.Default.ListTrack)),
-                ["updated"] = Iso(m.Updated),
-            });
+            // Keys sorted; the optional ones left out when unset, as Swift's synthesized Codable does.
+            var node = new JsonObject();
+            if (m.About is { } about) node["about"] = about;
+            if (m.Cover is { Length: > 0 } cover) node["cover"] = Convert.ToBase64String(cover);
+            node["created"] = Iso(m.Created);
+            node["id"] = m.Id.ToString().ToUpperInvariant();
+            if (m.Pinned is { } pinned) node["pinned"] = Iso(pinned);
+            node["title"] = m.Title;
+            node["tracks"] = JsonNode.Parse(OpenMusicJson.Serialize(m.Tracks.ToList(), OpenMusicJsonContext.Default.ListTrack));
+            node["updated"] = Iso(m.Updated);
+            array.Add((JsonNode)node);
         }
         return array;
     }
@@ -349,9 +393,27 @@ public sealed class MixStore
                 Tracks = tracks,
                 Created = ParseIso(node["created"]),
                 Updated = ParseIso(node["updated"] ?? node["created"]),
+                About = node["about"] is JsonValue a && a.TryGetValue<string>(out var about) && about.Length > 0 ? about : null,
+                Cover = Base64(node["cover"]),
+                Pinned = node["pinned"] is { } pinned && pinned.GetValueKind() is JsonValueKind.String or JsonValueKind.Number ? ParseIso(pinned) : null,
             });
         }
         return list;
+    }
+
+    /// <summary>Swift's <c>Data</c> in JSON: base64 text. Null when missing, empty or not base64.</summary>
+    internal static byte[]? Base64(JsonNode? node)
+    {
+        if (node is not JsonValue v || !v.TryGetValue<string>(out var text) || text.Length == 0) return null;
+        try
+        {
+            var bytes = Convert.FromBase64String(text);
+            return bytes.Length == 0 ? null : bytes;
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
     }
 
     internal static string Iso(DateTimeOffset date) => date.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);

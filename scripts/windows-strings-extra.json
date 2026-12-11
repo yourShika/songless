@@ -507,7 +507,12 @@
     "songs": "Titel",
     "albums": "Alben",
     "artists": "Künstler",
-    "library": "Mediathek"
+    "library": "Mediathek",
+    "Copy Picture": "Bild kopieren",
+    "Couldn't read that photo.": "Das Foto lässt sich nicht lesen.",
+    "Picture copied": "Bild kopiert",
+    "Save Picture…": "Bild sichern …",
+    "Songs you play are counted here, from every service and your other devices.": "Hier zählt alles, was du hörst – von allen Diensten und deinen anderen Geräten."
   },
   "pl": {
     "Exit Full Screen": "Zamknij pełny ekran",
@@ -1017,6 +1022,11 @@
     "songs": "utwory",
     "albums": "albumy",
     "artists": "wykonawców",
-    "library": "bibliotekę"
+    "library": "bibliotekę",
+    "Copy Picture": "Kopiuj obraz",
+    "Couldn't read that photo.": "Nie udało się odczytać tego zdjęcia.",
+    "Picture copied": "Skopiowano obraz",
+    "Save Picture…": "Zapisz obraz…",
+    "Songs you play are counted here, from every service and your other devices.": "Tu liczy się wszystko, czego słuchasz – ze wszystkich serwisów i innych urządzeń."
   }
 }

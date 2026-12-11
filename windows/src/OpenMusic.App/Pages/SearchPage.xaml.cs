@@ -22,6 +22,7 @@ public sealed partial class SearchPage : Page
         Songs.Embedded = true;
         SizeChanged += (_, e) => Layout(e.NewSize.Width);
         BuildServices();
+        AddYoursScope(); // win-n-data
     }
 
     /// <summary>The service searches go to; it stays chosen for the next search.</summary>
@@ -65,7 +66,8 @@ public sealed partial class SearchPage : Page
         var isShelf = _query.StartsWith("shelf:", StringComparison.Ordinal);
         Scopes.Visibility = isShelf ? Visibility.Collapsed : Visibility.Visible;
         _services.Visibility = Scopes.Visibility;
-        await Load(SearchScope.All);
+        if (!isShelf && IsYours) await LoadYours(); // win-n-data
+        else await Load(SearchScope.All);
     }
 
     private async Task Load(SearchScope scope)
@@ -117,6 +119,13 @@ public sealed partial class SearchPage : Page
     private async void Scopes_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
         if (_loading || _query.Length == 0) return;
+        // win-n-data: Your Music searches what's yours; any other scope goes back to the service.
+        if (IsYours)
+        {
+            await LoadYours();
+            return;
+        }
+        if (LastScope == YoursTag) LeaveYours();
         var scope = Enum.TryParse<SearchScope>(sender.SelectedItem?.Tag as string, out var s) ? s : SearchScope.All;
         await Load(scope);
     }
