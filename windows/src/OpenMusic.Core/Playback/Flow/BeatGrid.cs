@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace OpenMusic.Core;
 
-// Port of Sources/OpenMusicCore/Playback/Flow/BeatGrid.swift. Flow: transitions that blend one song into the next like a
+// Port of Sources/SonglessLogic/Flow/BeatGrid.swift and Sources/OpenMusicCore/Playback/Flow/BeatAnalyzer.swift. Flow: transitions that blend one song into the next like a
 // mix (beats matched, bass swapped, filters swept). Plain C# (no Windows types), so the analysis and the planning test
 // anywhere. Keep the numbers the same as the iPhone's.
 

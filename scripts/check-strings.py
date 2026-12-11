@@ -25,7 +25,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 APP = ROOT / "iOS" / "OpenMusic"
 LANGS = ["en", "de", "pl"]
 CODE_DIRS = [APP] + [ROOT / "Sources" / t for t in
-                     ["OpenMusicCore", "YouTubeMusicKit", "SpotifyKit", "SoundCloudKit", "OpenMusicSync"]]
+                     ["OpenMusicCore", "SonglessLogic", "YouTubeMusicKit", "SpotifyKit", "SoundCloudKit", "OpenMusicSync"]]
 # Debug-only drivers and self-tests: nothing in them reaches a listener.
 SKIP_FILES = {"SnapshotDriver.swift", "PerfSelfTest.swift", "SyncSelfTest.swift"}
 # Shown as they are in every language.

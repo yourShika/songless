@@ -5,9 +5,9 @@ using OpenMusic.Core.Support;
 
 namespace OpenMusic.Core.Library;
 
-// Port of iOS/OpenMusic/Mixes/MixStore.swift and the backup file of iOS/OpenMusic/Settings/BackupPage.swift. The JSON is
-// what the iPhone writes (JSONEncoder, dates as ISO 8601), so a mixes.json or a backup from the phone opens here and one
-// written here opens there.
+// Port of iOS/OpenMusic/Mixes/MixStore.swift (the playlist itself: Sources/SonglessLogic/Mix.swift) and the backup
+// file of iOS/OpenMusic/Settings/BackupPage.swift. The JSON is what the iPhone writes (JSONEncoder, dates as ISO 8601),
+// so a mixes.json or a backup from the phone opens here and one written here opens there.
 
 /// <summary>A playlist kept by Songless itself. Unlike a service's playlist it holds songs from every service side by
 /// side; each song still plays through its own service.</summary>

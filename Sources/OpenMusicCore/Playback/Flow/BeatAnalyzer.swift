@@ -1,50 +1,13 @@
 import Foundation
 
 // Flow: transitions that blend one song into the next like a mix — beats matched, bass swapped, filters swept.
-// This file is plain Swift (no AVFoundation) so the analysis and the planning can be tested anywhere.
-
-/// Where a piece of music's beats fall: a steady tempo and the time of one beat, plus how loud each beat is.
-public struct BeatGrid: Codable, Sendable, Hashable {
-    /// Beats per minute.
-    public var bpm: Double
-    /// Time (s, in the song) of a beat, the first one in the analyzed piece.
-    public var firstBeat: TimeInterval
-    /// Index of a beat that starts a bar (0...3), counted from `firstBeat`.
-    public var barPhase: Int
-    /// How clearly the beat stands out, 0...1. Below `BeatAnalyzer.minConfidence` the grid isn't trusted.
-    public var confidence: Double
-    /// Loudness of each beat from `firstBeat` on (RMS, 0...1), for finding intros and outros.
-    public var energy: [Float]
-
-    public var period: TimeInterval { 60 / bpm }
-
-    public func time(ofBeat index: Int) -> TimeInterval { firstBeat + Double(index) * period }
-
-    /// The beat at or after `t`.
-    public func beat(atOrAfter t: TimeInterval) -> Int { Int(((t - firstBeat) / period - 0.001).rounded(.up)) }
-
-    /// The beat at or before `t`.
-    public func beat(atOrBefore t: TimeInterval) -> Int { Int(((t - firstBeat) / period + 0.001).rounded(.down)) }
-
-    /// The first beat of a bar at or after `index`.
-    public func barStart(atOrAfter index: Int) -> Int {
-        let r = ((index - barPhase) % 4 + 4) % 4
-        return r == 0 ? index : index + 4 - r
-    }
-
-    /// The first beat of a bar at or before `index`.
-    public func barStart(atOrBefore index: Int) -> Int {
-        index - ((index - barPhase) % 4 + 4) % 4
-    }
-
-    public var isTrusted: Bool { confidence >= BeatAnalyzer.minConfidence }
-}
+// This file is plain Swift (no AVFoundation); `BeatGrid` and the planning (`FlowPlanner`) are in SonglessLogic.
 
 /// Finds the beat in mono PCM: an onset curve from three bands (the kick counts most), the tempo from its
 /// autocorrelation, then tempo and phase fine-tuned together so a comb of beats lands on the onsets across the
 /// whole piece (a 0.05 % tempo error would drift 20 ms over a minute, which a beat-matched mix would let you hear).
 public enum BeatAnalyzer {
-    public static let minConfidence = 0.3
+    public static let minConfidence = BeatGrid.minConfidence
     /// Onset curve resolution: 128 samples at 11 025 Hz, 11.6 ms.
     static let hop = 128
     static let minBPM = 70.0

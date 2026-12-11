@@ -4,8 +4,9 @@ using OpenMusic.Core.Support;
 
 namespace OpenMusic.Core.Library;
 
-// Port of iOS/OpenMusic/Stats/PlayLog.swift. The file is what the iPhone writes (JSONEncoder defaults: `at` as seconds
-// since 2001), so the two can be compared or moved by hand.
+// Port of iOS/OpenMusic/Stats/PlayLog.swift (each play: PlayRecord in Sources/SonglessLogic/PlayRecord.swift). The
+// file is what the iPhone writes (JSONEncoder defaults: `at` as seconds since 2001), so the two can be compared or
+// moved by hand.
 
 /// <summary>
 /// Every play, kept for statistics and the yearly Recap: History keeps only the last songs, one entry each; this keeps

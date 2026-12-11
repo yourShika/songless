@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace OpenMusic.Core;
 
-// Port of Sources/OpenMusicCore/Playback/Flow/FlowPlan.swift: the transition styles, what someone picked, what Flow
+// Port of Sources/SonglessLogic/Flow/FlowPlan.swift: the transition styles, what someone picked, what Flow
 // knows about a song, the effects at each moment of a transition and the planner. Same numbers as the iPhone's.
 
 /// <summary>How one song goes into the next (the iPhone's raw values).</summary>

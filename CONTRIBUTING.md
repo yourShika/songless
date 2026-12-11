@@ -102,12 +102,13 @@ Run the checks for what you changed:
 
 | You changed | Run |
 | --- | --- |
-| Swift (`Sources/`, `Tests/`, `iOS/`) | `swift build` and `swift test`; for iPhone UI, build the iOS app in Xcode |
+| Swift (`Sources/`, `Tests/`, `iOS/`) | `swift build` and `swift test`; for iPhone UI, build the iOS app in Xcode. Without a Mac: `SONGLESS_FOUNDATION_ONLY=1 swift test` runs the Foundation-only tests (`SonglessLogic`, `SonglessHubKit`) on Linux |
 | C# (`windows/`) | `dotnet test windows/OpenMusic.Core.slnf`; for the app, build it on Windows and run it |
 | Backend (`sync/convex/`) | `npm run typecheck` and `npx vitest run --maxWorkers=4` in `sync/` |
+| UI text (`.lproj`, `scripts/windows-strings-extra.json`) | `python -I scripts/check-strings.py` and `python -I scripts/windows-strings.py --check` |
 | Docs | Check that links resolve and commands work as written |
 
-CI runs the same checks on every pull request: the C# core and sync tests and a secrets scan on Linux, `swift build` and `swift test` on macOS, and a Release build of the Windows app. For UI changes, attach screenshots in light and dark.
+CI runs the same checks on every pull request: the C# core and sync tests and a secrets scan on Linux, the string checks and the Foundation-only `swift test` on Linux, `swift build` and `swift test` on macOS, and a Release build of the Windows app. For UI changes, attach screenshots in light and dark.
 
 Never commit tokens, cookies, keys or personal data, in code, fixtures, logs or screenshots. CI's gitleaks scan (configured in `.gitleaks.toml`) fails on anything that looks like a secret; if it flags a value that is public by design, add the narrowest allowlist entry you can and say why in the pull request.
 

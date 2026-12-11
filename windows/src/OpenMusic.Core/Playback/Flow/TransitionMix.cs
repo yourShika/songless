@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace OpenMusic.Core;
 
-// Port of Sources/OpenMusicCore/Playback/Flow/TransitionMix.swift: a transition taken apart (volume, EQ, filter, effect),
+// Port of Sources/SonglessLogic/Flow/TransitionMix.swift: a transition taken apart (volume, EQ, filter, effect),
 // with curves drawn by hand in the editor. Same raw values, JSON and numbers as the iPhone's.
 
 [JsonConverter(typeof(JsonStringEnumConverter<MixVolume>))]
