@@ -128,3 +128,56 @@ struct FlowSettingsSection: View {
         }
     }
 }
+
+extension TransitionMix.Volume {
+    var title: LocalizedStringKey {
+        switch self {
+        case .seamless: "Seamless Crossfade"
+        case .even: "Even Crossfade"
+        case .overlap: "Overlap"
+        case .linear: "Fade In and Out"
+        case .hardIn: "Hard In, Fade Out"
+        case .hardOut: "Fade In, Hard Out"
+        case .earlyLate: "Next Song Early, This One Late"
+        case .quickIn: "Quick In"
+        }
+    }
+}
+
+extension TransitionMix.EQ {
+    var title: LocalizedStringKey {
+        switch self {
+        case .none: "None"
+        case .swapMiddle: "Bass Swap in the Middle"
+        case .swapEnd: "Bass Swap at the End"
+        case .swapStart: "Bass Swap at the Start"
+        case .gradual: "Three-Band Handover"
+        case .quickCut: "Quick Bass Cut"
+        }
+    }
+}
+
+extension TransitionMix.Filter {
+    var title: LocalizedStringKey {
+        switch self {
+        case .none: "None"
+        case .lowPassOut: "Low-Pass Out"
+        case .lowPassIn: "Low-Pass In"
+        case .lowPassBoth: "Low-Pass In and Out"
+        case .highPassOut: "High-Pass Out"
+        case .highPassIn: "High-Pass In"
+        case .lowPassOutHighPassIn: "Low-Pass Out, High-Pass In"
+        case .lowPassInHighPassOut: "Low-Pass In, High-Pass Out"
+        case .closeLate: "Close the Highs at the End"
+        }
+    }
+}
+
+extension TransitionMix.Effect {
+    var title: LocalizedStringKey {
+        switch self {
+        case .none: "None"
+        case .echo: "Echo Out"
+        }
+    }
+}

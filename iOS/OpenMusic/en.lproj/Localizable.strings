@@ -1236,15 +1236,34 @@
 "Matched, next song %@" = "Matched, next song %@";
 "Too far apart to match" = "Too far apart to match";
 "Same tempo" = "Same tempo";
-"Smooth crossfade" = "Smooth crossfade";
-"Next song early, this one late" = "Next song early, this one late";
-"This one echoes away" = "This one echoes away";
-"Straight cut" = "Straight cut";
-"Even crossfade" = "Even crossfade";
-"Bass swap in the middle" = "Bass swap in the middle";
-"Filter sweep down and up" = "Filter sweep down and up";
-"Bass out under the echo" = "Bass out under the echo";
 "None" = "None";
 
 /* Transition editor (deck) 2 */
 "Edit Transition" = "Edit Transition";
+
+/* Transition editor (pages) */
+"Filter" = "Filter";
+"Effect" = "Effect";
+"Timing" = "Timing";
+"A cut has no overlap to shape." = "A cut has no overlap to shape.";
+"Seamless Crossfade" = "Seamless Crossfade";
+"Even Crossfade" = "Even Crossfade";
+"Overlap" = "Overlap";
+"Fade In and Out" = "Fade In and Out";
+"Hard In, Fade Out" = "Hard In, Fade Out";
+"Fade In, Hard Out" = "Fade In, Hard Out";
+"Next Song Early, This One Late" = "Next Song Early, This One Late";
+"Quick In" = "Quick In";
+"Bass Swap in the Middle" = "Bass Swap in the Middle";
+"Bass Swap at the End" = "Bass Swap at the End";
+"Bass Swap at the Start" = "Bass Swap at the Start";
+"Three-Band Handover" = "Three-Band Handover";
+"Quick Bass Cut" = "Quick Bass Cut";
+"Low-Pass Out" = "Low-Pass Out";
+"Low-Pass In" = "Low-Pass In";
+"Low-Pass In and Out" = "Low-Pass In and Out";
+"High-Pass Out" = "High-Pass Out";
+"High-Pass In" = "High-Pass In";
+"Low-Pass Out, High-Pass In" = "Low-Pass Out, High-Pass In";
+"Low-Pass In, High-Pass Out" = "Low-Pass In, High-Pass Out";
+"Close the Highs at the End" = "Close the Highs at the End";

@@ -1236,15 +1236,34 @@
 "Matched, next song %@" = "Angeglichen, nächstes Lied %@";
 "Too far apart to match" = "Zu weit auseinander zum Angleichen";
 "Same tempo" = "Gleiches Tempo";
-"Smooth crossfade" = "Weiche Überblendung";
-"Next song early, this one late" = "Nächstes Lied früh, dieses spät";
-"This one echoes away" = "Dieses hallt aus";
-"Straight cut" = "Harter Schnitt";
-"Even crossfade" = "Gleichmäßige Überblendung";
-"Bass swap in the middle" = "Basswechsel in der Mitte";
-"Filter sweep down and up" = "Filter runter und rauf";
-"Bass out under the echo" = "Bass raus unter dem Echo";
 "None" = "Keiner";
 
 /* Transition editor (deck) 2 */
 "Edit Transition" = "Übergang bearbeiten";
+
+/* Transition editor (pages) */
+"Filter" = "Filter";
+"Effect" = "Effekt";
+"Timing" = "Timing";
+"A cut has no overlap to shape." = "Ein harter Schnitt hat keine Überblendung, die man gestalten kann.";
+"Seamless Crossfade" = "Nahtlos überblenden";
+"Even Crossfade" = "Gleichmäßig überblenden";
+"Overlap" = "Überlappung";
+"Fade In and Out" = "Einblenden und ausblenden";
+"Hard In, Fade Out" = "Hart einblenden und ausblenden";
+"Fade In, Hard Out" = "Einblenden und hart ausblenden";
+"Next Song Early, This One Late" = "Nächster Song früh, dieser spät";
+"Quick In" = "Schnell einblenden";
+"Bass Swap in the Middle" = "Basswechsel in Übergangsmitte";
+"Bass Swap at the End" = "Basswechsel am Übergangsende";
+"Bass Swap at the Start" = "Basswechsel am Übergangsstart";
+"Three-Band Handover" = "3-Band-Übergabe";
+"Quick Bass Cut" = "Schnelle Bassabsenkung";
+"Low-Pass Out" = "Tiefpassfilter ausgehend";
+"Low-Pass In" = "Tiefpassfilter eingehend";
+"Low-Pass In and Out" = "Tiefpassfilter eingehend und ausgehend";
+"High-Pass Out" = "Hochpassfilter ausgehend";
+"High-Pass In" = "Hochpassfilter eingehend";
+"Low-Pass Out, High-Pass In" = "Tiefpassfilter ausgehend, Hochpassfilter eingehend";
+"Low-Pass In, High-Pass Out" = "Tiefpassfilter eingehend, Hochpassfilter ausgehend";
+"Close the Highs at the End" = "Höhen am Ende schließen";

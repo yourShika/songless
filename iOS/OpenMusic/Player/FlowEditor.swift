@@ -179,6 +179,8 @@ struct TransitionEditor: View {
     @State private var wavesB: FlowWaveforms?
     @State private var loading = true
     @State private var previewFailed = false
+    /// The page under the deck; the deck shows its curves.
+    @State private var page: MixPage? = .volume
 
     var body: some View {
         let plan = currentPlan
@@ -192,7 +194,7 @@ struct TransitionEditor: View {
                     Group {
                         if let plan {
                             TransitionDeck(plan: plan, wavesA: wavesA, wavesB: wavesB, infoA: infoA, infoB: infoB,
-                                           choice: $choice, preview: FlowLab.shared.preview,
+                                           choice: $choice, layer: page ?? .volume, preview: FlowLab.shared.preview,
                                            togglePreview: { togglePreview(plan) })
                         } else if loading {
                             VStack(spacing: 10) {
@@ -212,11 +214,7 @@ struct TransitionEditor: View {
                         Text("Couldn't load the songs for the preview.").font(.caption).foregroundStyle(.red).padding(.top, 8)
                     }
                     presets.padding(.top, 26)
-                    details(plan).padding(.horizontal, 18).padding(.top, 18)
-                    Text("Drag a song sideways to move it, the right edge of the box to change how long they play together.")
-                        .font(.caption).foregroundStyle(.secondaryText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 30)
+                    pages(plan).padding(.top, 22).padding(.bottom, 30)
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -280,9 +278,20 @@ struct TransitionEditor: View {
             .padding(.horizontal, 18)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
+                    if choice.mix != nil {
+                        HStack(spacing: 7) {
+                            Image(systemName: "slider.horizontal.3").font(.subheadline.weight(.semibold))
+                            Text("Custom").font(.body.weight(.medium))
+                        }
+                        .padding(.horizontal, 18)
+                        .frame(height: 48)
+                        .foregroundStyle(Color.black)
+                        .background(Color.white, in: .rect(cornerRadius: 12))
+                        .accessibilityAddTraits(.isSelected)
+                    }
                     ForEach(TransitionStyle.allCases, id: \.self) { style in
-                        let picked = choice.style == style
-                        Button { withAnimation(.snappy) { choice.style = style } } label: {
+                        let picked = choice.style == style && choice.mix == nil
+                        Button { withAnimation(.snappy) { choice.style = style; choice.mix = nil } } label: {
                             HStack(spacing: 7) {
                                 if style == .auto || picked { Image(systemName: style.symbol).font(.subheadline.weight(.semibold)) }
                                 Text(style.title).font(.body.weight(.medium))
@@ -303,58 +312,105 @@ struct TransitionEditor: View {
         }
     }
 
-    private func details(_ plan: FlowPlan?) -> some View {
-        VStack(spacing: 0) {
-            DetailRow(color: .white, title: Text("Length")) {
-                Menu {
-                    Picker("Length", selection: $choice.beats) {
-                        ForEach(TransitionChoice.beatOptions, id: \.self) { beats in
-                            Text("\(beats) beats").tag(beats)
+    /// The parts of the transition as pages to swipe through, each a list of ways to do it.
+    private func pages(_ plan: FlowPlan?) -> some View {
+        let mix = choice.mix ?? plan?.mix ?? .of(choice.style)
+        let locked = choice.style == .cut && choice.mix == nil
+        return VStack(spacing: 14) {
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 10) {
+                    ForEach(MixPage.allCases, id: \.self) { p in
+                        Group {
+                            switch p {
+                            case .volume:
+                                MixCard(color: TransitionDeck.volumeColor, title: Text("Volume"), options: TransitionMix.Volume.allCases,
+                                        selected: mix.volume, locked: locked, label: \.title) { v in set(mix) { $0.volume = v } }
+                            case .eq:
+                                MixCard(color: TransitionDeck.eqColor, title: Text("EQ"), options: TransitionMix.EQ.allCases,
+                                        selected: mix.eq, locked: locked, label: \.title) { v in set(mix) { $0.eq = v } }
+                            case .filter:
+                                MixCard(color: TransitionDeck.filterColor, title: Text("Filter"), options: TransitionMix.Filter.allCases,
+                                        selected: mix.filter, locked: locked, label: \.title) { v in set(mix) { $0.filter = v } }
+                            case .effect:
+                                MixCard(color: TransitionDeck.effectColor, title: Text("Effect"), options: TransitionMix.Effect.allCases,
+                                        selected: mix.effect, locked: locked, label: \.title) { v in set(mix) { $0.effect = v } }
+                            case .timing:
+                                timingCard(plan)
+                            }
                         }
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        if let plan, choice.style != .cut {
-                            Text("\(choice.beats) beats · \(String(format: "%.1f", plan.length)) s")
-                        } else {
-                            Text("\(choice.beats) beats")
-                        }
-                        Image(systemName: "chevron.down").font(.caption.weight(.semibold))
+                        .containerRelativeFrame(.horizontal) { width, _ in width - 44 }
+                        .id(p)
                     }
                 }
-                .disabled(choice.style == .cut)
+                .scrollTargetLayout()
             }
-            DetailRow(color: TransitionDeck.volumeColor, title: Text("Volume")) { Text(volumeText(plan?.style ?? choice.style)) }
-            DetailRow(color: TransitionDeck.eqColor, title: Text("EQ")) { Text(eqText(plan?.style ?? choice.style)) }
-            DetailRow(color: .accentColor, title: Text("Tempo")) {
-                if let plan, abs(plan.rate - 1) > 0.0005 {
-                    Text("Matched, next song \(String(format: "%+.1f %%", (plan.rate - 1) * 100))")
-                } else if tempoUnmatched {
-                    Text("Too far apart to match")
-                } else {
-                    Text("Same tempo")
+            .scrollTargetBehavior(.viewAligned)
+            .scrollPosition(id: $page)
+            .contentMargins(.horizontal, 22, for: .scrollContent)
+            .scrollIndicators(.hidden)
+            .frame(height: 440)
+            HStack(spacing: 9) {
+                ForEach(MixPage.allCases, id: \.self) { p in
+                    Circle().fill(Color.white.opacity((page ?? .volume) == p ? 0.95 : 0.3)).frame(width: 8, height: 8)
+                        .onTapGesture { withAnimation(.snappy) { page = p } }
                 }
             }
+            .accessibilityHidden(true)
         }
     }
 
-    private func volumeText(_ style: TransitionStyle) -> LocalizedStringKey {
-        switch style {
-        case .auto, .blend: "Smooth crossfade"
-        case .filter: "Next song early, this one late"
-        case .echo: "This one echoes away"
-        case .cut: "Straight cut"
-        case .fade: "Even crossfade"
+    /// A part changed: the transition is kept part by part from now on (Custom).
+    private func set(_ current: TransitionMix, _ change: (inout TransitionMix) -> Void) {
+        var mix = current
+        change(&mix)
+        withAnimation(.snappy) {
+            if choice.style == .auto { choice.style = .blend }
+            choice.mix = mix
         }
     }
 
-    private func eqText(_ style: TransitionStyle) -> LocalizedStringKey {
-        switch style {
-        case .auto, .blend: "Bass swap in the middle"
-        case .filter: "Filter sweep down and up"
-        case .echo: "Bass out under the echo"
-        case .cut, .fade: "None"
+    private func timingCard(_ plan: FlowPlan?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardTitle(color: .white, title: Text("Timing"))
+            VStack(spacing: 0) {
+                DetailRow(color: .white, title: Text("Length")) {
+                    Menu {
+                        Picker("Length", selection: $choice.beats) {
+                            ForEach(TransitionChoice.beatOptions, id: \.self) { beats in
+                                Text("\(beats) beats").tag(beats)
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if let plan, choice.style != .cut {
+                                Text("\(choice.beats) beats · \(String(format: "%.1f", plan.length)) s")
+                            } else {
+                                Text("\(choice.beats) beats")
+                            }
+                            Image(systemName: "chevron.down").font(.caption.weight(.semibold))
+                        }
+                    }
+                    .disabled(choice.style == .cut)
+                }
+                DetailRow(color: .accentColor, title: Text("Tempo")) {
+                    if let plan, abs(plan.rate - 1) > 0.0005 {
+                        Text("Matched, next song \(String(format: "%+.1f %%", (plan.rate - 1) * 100))")
+                    } else if tempoUnmatched {
+                        Text("Too far apart to match")
+                    } else {
+                        Text("Same tempo")
+                    }
+                }
+                Text("Drag a song sideways to move it, the right edge of the box to change how long they play together.")
+                    .font(.footnote).foregroundStyle(.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 14)
+            }
+            .padding(.horizontal, 18)
+            Spacer(minLength: 0)
         }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Color.white.opacity(0.075), in: .rect(cornerRadius: 22))
     }
 
     // MARK: State
@@ -468,12 +524,16 @@ private struct TransitionDeck: View {
     let infoA: FlowInfo?
     let infoB: FlowInfo?
     @Binding var choice: TransitionChoice
+    /// Which part's curves are drawn over the box.
+    let layer: MixPage
     let preview: FlowPreview
     let togglePreview: () -> Void
     @State private var drag: Drag?
 
     static let volumeColor = Color(red: 0.25, green: 0.71, blue: 0.91)
     static let eqColor = Color(red: 0.95, green: 0.76, blue: 0.19)
+    static let filterColor = Color(red: 0.93, green: 0.5, blue: 0.88)
+    static let effectColor = Color(red: 0.62, green: 0.5, blue: 1)
     static let colorsA = (full: Color(red: 0.17, green: 0.29, blue: 0.95), low: Color(red: 0.55, green: 0.33, blue: 0.16))
     static let colorsB = (full: Color(red: 0.89, green: 0.58, blue: 0.24), low: Color(red: 0.55, green: 0.33, blue: 0.13))
 
@@ -626,33 +686,44 @@ private struct TransitionDeck: View {
         }
     }
 
-    /// Volume (blue) and EQ (yellow) over the box: the first song's from the top down, the next one's from the bottom up.
+    /// The page's curves over the box: the first song's from the top down, the next one's from the bottom up. Volume
+    /// (blue), EQ (yellow), filter (pink) or the echo (purple: the song itself solid, its echo dashed).
     private func drawCurves(in context: inout GraphicsContext, box: CGRect) {
-        guard box.width > 8 else { return }
+        guard box.width > 8, plan.style != .cut else { return }
         let inset: CGFloat = 10
         let top = box.minY + inset, bottom = box.maxY - inset
         let reach = (bottom - top) * 0.47
-        var volA = Path(), volB = Path(), eqA = Path(), eqB = Path()
+        var curveA = Path(), curveB = Path()
         let steps = 90
         for i in 0...steps {
             let p = Double(i) / Double(steps)
-            let fx = plan.fx(at: p * plan.length)
+            let l = plan.layers(at: p * plan.length)
             let px = box.minX + CGFloat(p) * box.width
-            let points = [
-                CGPoint(x: px, y: top + (1 - CGFloat(fx.a.gain * fx.a.dry.squareRoot())) * reach),
-                CGPoint(x: px, y: bottom - CGFloat(fx.b.gain) * reach),
-                CGPoint(x: px, y: top + (1 - CGFloat(Self.eqLevel(fx.a))) * reach),
-                CGPoint(x: px, y: bottom - CGFloat(Self.eqLevel(fx.b)) * reach),
-            ]
-            if i == 0 {
-                volA.move(to: points[0]); volB.move(to: points[1]); eqA.move(to: points[2]); eqB.move(to: points[3])
-            } else {
-                volA.addLine(to: points[0]); volB.addLine(to: points[1]); eqA.addLine(to: points[2]); eqB.addLine(to: points[3])
+            let (a, b): (Float, Float) = switch layer {
+            case .volume, .timing: (l.volumeA * l.effectA.dry.squareRoot(), l.volumeB)
+            case .eq: (Self.eqLevel(l.eqA), Self.eqLevel(l.eqB))
+            case .filter: (Self.eqLevel(l.filterA), Self.eqLevel(l.filterB))
+            case .effect: (l.volumeA * l.effectA.dry.squareRoot(), l.effectA.echoDelay > 0 ? l.volumeA : 0)
             }
+            let pa = CGPoint(x: px, y: top + (1 - CGFloat(a)) * reach)
+            // On the effect page the second line is the first song's echo, drawn from the top as well.
+            let pb = layer == .effect ? CGPoint(x: px, y: top + (1 - CGFloat(b)) * reach) : CGPoint(x: px, y: bottom - CGFloat(b) * reach)
+            if i == 0 { curveA.move(to: pa); curveB.move(to: pb) } else { curveA.addLine(to: pa); curveB.addLine(to: pb) }
+        }
+        let color: Color = switch layer {
+        case .volume, .timing: Self.volumeColor
+        case .eq: Self.eqColor
+        case .filter: Self.filterColor
+        case .effect: Self.effectColor
         }
         let style = StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
-        for path in [eqA, eqB] { context.stroke(path, with: .color(Self.eqColor), style: style) }
-        for path in [volA, volB] { context.stroke(path, with: .color(Self.volumeColor), style: style) }
+        context.stroke(curveA, with: .color(color), style: style)
+        if layer == .effect {
+            guard plan.mix.effect != .none else { return }
+            context.stroke(curveB, with: .color(color), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [5, 6]))
+        } else {
+            context.stroke(curveB, with: .color(color), style: style)
+        }
     }
 
     /// How much of the song's own sound passes its filters, 0...1: a high-pass at 220 Hz holds back all the bass, a
@@ -662,5 +733,80 @@ private struct TransitionDeck: View {
         if fx.highPass >= 20 { level = min(level, max(0, 1 - log(fx.highPass / 20) / log(11))) }
         if fx.lowPass >= 20, fx.lowPass <= 19000 { level = min(level, max(0, log(fx.lowPass / 200) / log(90))) }
         return level
+    }
+}
+
+/// The pages under the deck.
+enum MixPage: Hashable, CaseIterable {
+    case volume, eq, filter, effect, timing
+}
+
+private struct CardTitle: View {
+    let color: Color
+    let title: Text
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 5, height: 26)
+                title.font(.title3.weight(.bold))
+                Spacer()
+            }
+            .padding(.horizontal, 18)
+            .frame(height: 64)
+            Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1)
+        }
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// One page: a part of the transition and the ways to do it, the one in use checked.
+private struct MixCard<Option: Hashable>: View {
+    let color: Color
+    let title: Text
+    let options: [Option]
+    let selected: Option
+    let locked: Bool
+    let label: KeyPath<Option, LocalizedStringKey>
+    let pick: (Option) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            CardTitle(color: color, title: title)
+            if locked {
+                Text("A cut has no overlap to shape.")
+                    .font(.footnote).foregroundStyle(.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(18)
+                Spacer(minLength: 0)
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(options, id: \.self) { option in
+                            let on = option == selected
+                            Button { pick(option) } label: {
+                                HStack(spacing: 12) {
+                                    Text(option[keyPath: label]).font(.body).multilineTextAlignment(.leading)
+                                    Spacer(minLength: 8)
+                                    if on {
+                                        Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.accentColor)
+                                    }
+                                }
+                                .padding(.horizontal, 18)
+                                .frame(minHeight: 58)
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+                .scrollIndicators(.visible)
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Color.white.opacity(0.075), in: .rect(cornerRadius: 22))
+        .sensoryFeedback(.selection, trigger: selected)
     }
 }

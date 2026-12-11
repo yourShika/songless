@@ -24,15 +24,18 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
     public var beats: Int
     public var outShift: Int
     public var inShift: Int
+    /// Picked part by part in the editor (volume, EQ, filter, effect); nil: what the style does.
+    public var mix: TransitionMix?
 
-    public init(style: TransitionStyle = .auto, beats: Int = 16, outShift: Int = 0, inShift: Int = 0) {
+    public init(style: TransitionStyle = .auto, beats: Int = 16, outShift: Int = 0, inShift: Int = 0, mix: TransitionMix? = nil) {
         self.style = style
         self.beats = beats
         self.outShift = outShift
         self.inShift = inShift
+        self.mix = mix
     }
 
-    private enum CodingKeys: String, CodingKey { case style, beats, outShift, inShift }
+    private enum CodingKeys: String, CodingKey { case style, beats, outShift, inShift, mix }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -40,6 +43,7 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
         beats = try c.decode(Int.self, forKey: .beats)
         outShift = try c.decodeIfPresent(Int.self, forKey: .outShift) ?? 0
         inShift = try c.decodeIfPresent(Int.self, forKey: .inShift) ?? 0
+        mix = try? c.decodeIfPresent(TransitionMix.self, forKey: .mix)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -48,6 +52,7 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
         try c.encode(beats, forKey: .beats)
         if outShift != 0 { try c.encode(outShift, forKey: .outShift) }
         if inShift != 0 { try c.encode(inShift, forKey: .inShift) }
+        if let mix { try c.encode(mix, forKey: .mix) }
     }
 
     public static let beatOptions = [4, 8, 16, 32]
@@ -101,11 +106,14 @@ public struct FlowPlan: Sendable, Equatable {
     /// A's beat length (s).
     public var beat: TimeInterval
     public var beats: Int
+    /// What happens to the two songs over the transition (the style's, or one picked part by part).
+    public var mix: TransitionMix
 
     public var length: TimeInterval { outEnd - outStart }
 
     public init(style: TransitionStyle, outStart: TimeInterval, outEnd: TimeInterval, inStart: TimeInterval, rate: Double,
-                beat: TimeInterval, beats: Int) {
+                beat: TimeInterval, beats: Int, mix: TransitionMix? = nil) {
+        self.mix = mix ?? .of(style)
         self.style = style
         self.outStart = outStart
         self.outEnd = outEnd
@@ -117,45 +125,20 @@ public struct FlowPlan: Sendable, Equatable {
 
     /// Both songs' effects `t` seconds after `outStart` (in A's time).
     public func fx(at t: TimeInterval) -> (a: FlowFX, b: FlowFX) {
-        var a = FlowFX(), b = FlowFX()
-        let n = Double(max(1, beats))
-        let sp = max(0, min(n, t / max(0.01, beat)))  // beats into the transition
-        let p = sp / n
-        func ease(_ x: Double) -> Float { Float(x * x * (3 - 2 * x)) }
-        func clamp(_ x: Double) -> Double { max(0, min(1, x)) }
-        switch style {
-        case .blend, .auto:
-            // B comes in without its bass, the bass lines swap on the middle bar (over half a beat), then A leaves.
-            let swap = clamp((sp - n / 2) / 0.5)
-            b.gain = Float(sin(clamp(p / 0.5) * .pi / 2))
-            b.highPass = Float(220 * (1 - swap))
-            a.highPass = Float(220 * swap)
-            a.gain = Float(cos(clamp((p - 0.5) / 0.5) * .pi / 2))
-            // A's top end closes in the last quarter so the two don't clash.
-            let close = clamp((p - 0.75) / 0.25)
-            a.lowPass = close > 0 ? Float(18000 * pow(2000 / 18000, close)) : 0
-        case .filter:
-            a.lowPass = Float(18000 * pow(250 / 18000, p))
-            a.gain = Float(cos(clamp((p - 0.6) / 0.4) * .pi / 2))
-            b.highPass = p < 1 ? Float(1800 * pow(20 / 1800, p)) : 0
-            b.gain = Float(sin(clamp(p / 0.6) * .pi / 2))
-        case .echo:
-            // A's last beat feeds the echo; A itself is gone after that beat, the echo fades over the rest.
-            a.echoDelay = Float(beat)
-            a.echoSend = sp < 1 ? 1 : 0
-            a.echoFeedback = Float(0.55 * (1 - clamp((sp - 1) / max(1, n - 1)) * 0.5))
-            a.dry = sp < 1 ? Float(1 - sp) : 0
-            a.gain = Float(cos(clamp((p - 0.6) / 0.4) * .pi / 2))
-            a.highPass = Float(180 * clamp(sp / 2))
-            b.gain = ease(clamp(sp / 2))
-        case .cut:
+        if style == .cut {
+            var a = FlowFX(), b = FlowFX()
             a.gain = 0
             b.gain = 1
-        case .fade:
-            a.gain = Float(cos(p * .pi / 2))
-            b.gain = Float(sin(p * .pi / 2))
+            return (a, b)
         }
-        return (a, b)
+        return layers(at: t).fx
+    }
+
+    /// Each part of the transition `t` seconds after `outStart`.
+    public func layers(at t: TimeInterval) -> FlowLayers {
+        let n = Double(max(1, beats))
+        let sp = max(0, min(n, t / max(0.01, beat)))  // beats into the transition
+        return mix.layers(beatsIn: sp, of: n, beat: beat)
     }
 }
 
@@ -187,7 +170,8 @@ public enum FlowPlanner {
             let shift = min(0, Double(choice.outShift) * 0.5)
             guard aEnd + shift > length + 1 else { return nil }
             return FlowPlan(style: style, outStart: aEnd + shift - length, outEnd: aEnd + shift,
-                            inStart: max(0, b.lead + Double(choice.inShift) * 0.5), rate: 1, beat: 0.5, beats: choice.beats)
+                            inStart: max(0, b.lead + Double(choice.inShift) * 0.5), rate: 1, beat: 0.5, beats: choice.beats,
+                            mix: mix(choice, style, effects))
         }
 
         let n = style == .cut ? 0 : max(4, choice.beats)
@@ -215,7 +199,13 @@ public enum FlowPlanner {
         let outStart = gridA.time(ofBeat: startA)
         let outEnd = style == .cut ? outStart + 0.03 : gridA.time(ofBeat: startA + n)
         return FlowPlan(style: style, outStart: outStart, outEnd: min(outEnd, aEnd), inStart: max(0, inStart),
-                        rate: matched, beat: gridA.period, beats: max(1, n))
+                        rate: matched, beat: gridA.period, beats: max(1, n), mix: mix(choice, style, effects))
+    }
+
+    /// The parts of the transition: picked in the editor, else the style's; without effects only its volume.
+    static func mix(_ choice: TransitionChoice, _ style: TransitionStyle, _ effects: Bool) -> TransitionMix {
+        let mix = choice.mix ?? .of(style)
+        return effects ? mix : mix.volumeOnly
     }
 
     /// The first bar of a quiet ending that lasts at least 16 beats: every bar from there is under half of the

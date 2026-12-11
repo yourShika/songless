@@ -1236,15 +1236,34 @@
 "Matched, next song %@" = "Dopasowane, następny utwór %@";
 "Too far apart to match" = "Zbyt różne, by je dopasować";
 "Same tempo" = "To samo tempo";
-"Smooth crossfade" = "Płynne przenikanie";
-"Next song early, this one late" = "Następny utwór wcześnie, ten późno";
-"This one echoes away" = "Ten wybrzmiewa echem";
-"Straight cut" = "Ostre cięcie";
-"Even crossfade" = "Równe przenikanie";
-"Bass swap in the middle" = "Zamiana basu w połowie";
-"Filter sweep down and up" = "Filtr w dół i w górę";
-"Bass out under the echo" = "Bez basu pod echem";
 "None" = "Brak";
 
 /* Transition editor (deck) 2 */
 "Edit Transition" = "Edytuj przejście";
+
+/* Transition editor (pages) */
+"Filter" = "Filtr";
+"Effect" = "Efekt";
+"Timing" = "Czas";
+"A cut has no overlap to shape." = "Cięcie nie ma nakładania, które można kształtować.";
+"Seamless Crossfade" = "Płynne przenikanie";
+"Even Crossfade" = "Równe przenikanie";
+"Overlap" = "Nakładanie";
+"Fade In and Out" = "Wejście i wyjście z wyciszeniem";
+"Hard In, Fade Out" = "Ostre wejście, płynne wyjście";
+"Fade In, Hard Out" = "Płynne wejście, ostre wyjście";
+"Next Song Early, This One Late" = "Następny utwór wcześnie, ten późno";
+"Quick In" = "Szybkie wejście";
+"Bass Swap in the Middle" = "Zamiana basu w połowie przejścia";
+"Bass Swap at the End" = "Zamiana basu na końcu przejścia";
+"Bass Swap at the Start" = "Zamiana basu na początku przejścia";
+"Three-Band Handover" = "Przekazanie w trzech pasmach";
+"Quick Bass Cut" = "Szybkie wycięcie basu";
+"Low-Pass Out" = "Filtr dolnoprzepustowy na wyjściu";
+"Low-Pass In" = "Filtr dolnoprzepustowy na wejściu";
+"Low-Pass In and Out" = "Filtr dolnoprzepustowy na wejściu i wyjściu";
+"High-Pass Out" = "Filtr górnoprzepustowy na wyjściu";
+"High-Pass In" = "Filtr górnoprzepustowy na wejściu";
+"Low-Pass Out, High-Pass In" = "Dolnoprzepustowy na wyjściu, górnoprzepustowy na wejściu";
+"Low-Pass In, High-Pass Out" = "Dolnoprzepustowy na wejściu, górnoprzepustowy na wyjściu";
+"Close the Highs at the End" = "Wycięcie góry na końcu";
