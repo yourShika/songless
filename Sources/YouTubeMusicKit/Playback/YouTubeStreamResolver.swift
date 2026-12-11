@@ -148,6 +148,10 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
     private var directCache: [String: PlayableStream] = [:]
     private var directMisses: [String: Date] = [:]
     private var directInFlight: [String: Task<(stream: PlayableStream?, botCheck: Bool), Never>] = [:]
+    /// When the direct lookup last met YouTube's bot check. It doesn't start the pause itself: the plain lookup that
+    /// follows it does, after its own fresh-visitor try. Until then (or for `YouTubeBotCheck.probeInterval`) it asks
+    /// nothing more.
+    private var directBotCheck: Date?
     /// Songs YouTube refused for good (age gate, removed, no audio): not asked again for `refusedFor`.
     private var refused: [String: (at: Date, message: String)] = [:]
     static let refusedFor: TimeInterval = 30 * 60
@@ -191,16 +195,16 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
         if let hit = directCache[videoId], let expiry = hit.expiresAt, expiry.timeIntervalSinceNow > 600 { return hit }
         if let miss = directMisses[videoId], Date().timeIntervalSince(miss) < 30 * 60 { return nil }
         if YouTubeBotCheck.isPaused { return nil }
+        if let directBotCheck, Date().timeIntervalSince(directBotCheck) < YouTubeBotCheck.probeInterval { return nil }
         if let task = directInFlight[videoId] { return await task.value.stream }
         let task = Task<(stream: PlayableStream?, botCheck: Bool), Never> {
             for (name, profile) in Self.order where name != "IOS" {
                 guard let info = try? await self.client.player(videoId: videoId, profile: profile) else { continue }
                 guard info.status == "OK" else {
-                    // The bot check for one client is the bot check for all: stop asking, and everything else waits too.
-                    if YouTubeRefusal(status: info.status, reason: info.reason) == .botCheck {
-                        YouTubeBotCheck.note(info.reason ?? "not a bot")
-                        return (nil, true)
-                    }
+                    // The bot check for one client is the bot check for all: stop asking. The pause isn't started here:
+                    // the plain lookup that follows (`AVPlaybackEngine.resolve`, `flowStream`) tries a fresh visitor id
+                    // first, which usually clears it, and starts the pause when that doesn't.
+                    if YouTubeRefusal(status: info.status, reason: info.reason) == .botCheck { return (nil, true) }
                     continue
                 }
                 guard let resolution = try? await self.usable(info, client: name, profile: profile, directOnly: true) else { continue }
@@ -212,8 +216,11 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
         directInFlight[videoId] = task
         defer { directInFlight[videoId] = nil }
         let (stream, botCheck) = await task.value
-        // The bot check isn't the song's fault: asked again once the pause is over.
-        if botCheck { return nil }
+        // The bot check isn't the song's fault: asked again once it's over.
+        if botCheck {
+            directBotCheck = Date()
+            return nil
+        }
         if let stream {
             YouTubeBotCheck.noteAnswered()
             directCache[videoId] = stream
@@ -259,6 +266,8 @@ public actor YouTubeStreamResolver: StreamResolver, DownloadPlanning {
             throw ProviderError.unplayable(why)
         }
         cache[videoId] = result
+        // YouTube answers again (a fresh visitor id cleared the bot check): the direct lookup may ask too.
+        directBotCheck = nil
         if cache.count > 64, let oldest = cache.min(by: { ($0.value.stream.expiresAt ?? .distantPast) < ($1.value.stream.expiresAt ?? .distantPast) })?.key {
             cache.removeValue(forKey: oldest)
         }

@@ -175,8 +175,9 @@ extension YouTubeMusicProvider {
 
     /// A short loop from the song's video, or nil when it has none worth showing. Asks YouTube's player at most once per
     /// lookup: it tries the best candidate not turned down before; one whose picture doesn't move (a still with the song
-    /// under it) or is black is remembered, and the next candidate is tried on a later play. A song without any is not
-    /// looked up again for three days. Cut clips are kept by video id.
+    /// under it), is black, or that YouTube won't give (age gate, removed) is remembered, and the next candidate is tried
+    /// on a later play. A song without any (or whose video had nothing to cut) is not looked up again for three days;
+    /// only a network failure or the bot check is tried again sooner. Cut clips are kept by video id.
     public func canvasClip(for track: Track) async -> CanvasClip? {
         let folder = Self.canvasFolder
         let key = track.extra["substituteFor"] ?? track.id
@@ -202,17 +203,23 @@ extension YouTubeMusicProvider {
         var askedPlayer = false
         if let known = CanvasIndex.videoID(for: key), !CanvasIndex.isChecked(known), !YouTubeBotCheck.isPaused,
            FileManager.default.fileExists(atPath: folder.appendingPathComponent("\(known).mp4").path),
-           let info = try? await client.player(videoId: known, profile: .visionOS), info.status == "OK" {
-            askedPlayer = true
-            if let why = await Self.notACanvas(info, videoID: known, for: track) {
-                diag("canvas", "\(track.title): the saved clip of \(known) \(why); another is looked for on a later play")
-                CanvasStills.remember(known)
-                CanvasIndex.forget(song: key)
-                try? FileManager.default.removeItem(at: folder.appendingPathComponent("\(known).mp4"))
-                // That was this lookup's one player request.
-                return nil
+           let info = try? await client.player(videoId: known, profile: .visionOS) {
+            if info.status == "OK" {
+                askedPlayer = true
+                if let why = await Self.notACanvas(info, videoID: known, for: track) {
+                    diag("canvas", "\(track.title): the saved clip of \(known) \(why); another is looked for on a later play")
+                    CanvasStills.remember(known)
+                    CanvasIndex.forget(song: key)
+                    try? FileManager.default.removeItem(at: folder.appendingPathComponent("\(known).mp4"))
+                    // That was this lookup's one player request.
+                    return nil
+                }
+                CanvasIndex.markChecked(known)
+            } else if !YouTubeBotCheck.note(info.reason ?? info.status) {
+                // Refused for the video itself (age gate, removed, blocked here): the saved clip stays, and isn't checked
+                // again. The bot check (now noted) checks it once the pause is over.
+                CanvasIndex.markChecked(known)
             }
-            CanvasIndex.markChecked(known)
         }
         // Clips saved before lyric videos were told by their picture are read once (on the phone, no request).
         if let known = CanvasIndex.videoID(for: key), !CanvasIndex.isTextChecked(known) {
@@ -235,11 +242,24 @@ extension YouTubeMusicProvider {
                 diag("canvas", "\(track.title): saved clip of \(known)")
                 return .file(file)
             }
-            // The clip was cleared from the cache: cut it again, no search (this lookup's one player request). When that
-            // fails, the next play searches.
+            // The clip was cleared from the cache: cut it again, no search (this lookup's one player request).
             guard !YouTubeBotCheck.isPaused else { return nil }
-            if case .clip(let clip) = await cutCanvas(known, for: track, checkStill: false) { return clip }
-            CanvasIndex.forget(song: key)
+            switch await cutCanvas(known, for: track, checkStill: false) {
+            case .clip(let clip):
+                return clip
+            case .failed(let why):
+                // A network failure or the bot check: cut again on a later play, still without a search.
+                diag("canvas", "\(track.title): cutting \(known) again failed (\(why))")
+            case .still(let why), .refused(let why):
+                // The video makes no Canvas any more: the next play searches, without it.
+                diag("canvas", "\(track.title): \(known) \(why); another is looked for on a later play")
+                CanvasStills.remember(known)
+                CanvasIndex.forget(song: key)
+            case .noVideo(let why):
+                diag("canvas", "\(track.title): \(known) \(why); not looking again for 3 days")
+                CanvasIndex.forget(song: key)
+                CanvasMisses.remember(key)
+            }
             return nil
         }
         guard !YouTubeBotCheck.isPaused else {
@@ -269,7 +289,8 @@ extension YouTubeMusicProvider {
         case .clip(let clip):
             diag("canvas", "\(track.title): Canvas from \(id) \(pick.video.title) (\(pick.why))")
             return clip
-        case .still(let why):
+        case .still(let why), .refused(let why):
+            // Turned down for good (also a video YouTube won't give: age gate, removed, blocked here).
             CanvasStills.remember(id)
             if untried.count > 1 {
                 diag("canvas", "\(track.title): \(id) \(why); the next candidate is tried on a later play")
@@ -277,6 +298,11 @@ extension YouTubeMusicProvider {
                 CanvasMisses.remember(key)
                 diag("canvas", "\(track.title): \(id) \(why); no other candidate, not looking again for 3 days")
             }
+        case .noVideo(let why):
+            // Nothing to cut in this answer, which depends on YouTube's answer more than the video: the video isn't
+            // turned down, the song rests.
+            CanvasMisses.remember(key)
+            diag("canvas", "\(track.title): \(id) \(why); not looking again for 3 days")
         case .failed(let why):
             // A network failure or the bot check: the same candidate is tried again on a later play.
             diag("canvas", "\(track.title): \(id) failed (\(why))")
@@ -317,8 +343,13 @@ extension YouTubeMusicProvider {
 
     enum CanvasCut {
         case clip(CanvasClip)
-        /// The picture doesn't move, or is black.
+        /// The picture doesn't move, is black, a visualizer or a lyric video: never a Canvas.
         case still(String)
+        /// YouTube's player won't give the video (age gate, removed, blocked here): never a Canvas either.
+        case refused(String)
+        /// The answer had no H.264 video to cut (it depends on YouTube's answer, not only the video).
+        case noVideo(String)
+        /// A network failure or the bot check: worth trying again later.
         case failed(String)
     }
 
@@ -341,12 +372,13 @@ extension YouTubeMusicProvider {
         }
         guard info.status == "OK" else {
             let why = info.reason ?? info.status
-            YouTubeBotCheck.note(why)
-            return .failed(why)
+            // The bot check isn't the video's fault: tried again once the pause is over.
+            if YouTubeBotCheck.note(why) { return .failed(why) }
+            return .refused("isn't given by YouTube (\(why))")
         }
         if checkStill, let why = await Self.notACanvas(info, videoID: videoID, for: track) { return .still(why) }
-        // No H.264 video at all: it makes no Canvas here, so it's turned down like a still (not asked again).
-        guard let format = Self.canvasFormat(info, small: Self.canvasOnExpensiveNetwork), let url = format.url else { return .still("has no H.264 video") }
+        // No H.264 video with a plain link in this answer: nothing to cut now.
+        guard let format = Self.canvasFormat(info, small: Self.canvasOnExpensiveNetwork), let url = format.url else { return .noVideo("has no H.264 video") }
         let length = info.lengthSeconds ?? track.duration ?? 180
         // Past the intro, where most videos are in full swing.
         let start = max(0, min(length * 0.35, length - Self.canvasLength - 5))
