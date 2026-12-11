@@ -202,5 +202,65 @@
 			<string>%lld playlisty</string>
 		</dict>
 	</dict>
+	<key>%lld beats</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld bity</string>
+			<key>many</key>
+			<string>%lld bitów</string>
+			<key>one</key>
+			<string>%lld bit</string>
+			<key>other</key>
+			<string>%lld bitów</string>
+		</dict>
+	</dict>
+	<key>%lld beats · %@ s</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%1$lld bity · %2$@ s</string>
+			<key>many</key>
+			<string>%1$lld bitów · %2$@ s</string>
+			<key>one</key>
+			<string>%1$lld bit · %2$@ s</string>
+			<key>other</key>
+			<string>%1$lld bitów · %2$@ s</string>
+		</dict>
+	</dict>
+	<key>Automatic · %lld beats · %@ s</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Automatycznie · %1$lld bity · %2$@ s</string>
+			<key>many</key>
+			<string>Automatycznie · %1$lld bitów · %2$@ s</string>
+			<key>one</key>
+			<string>Automatycznie · %1$lld bit · %2$@ s</string>
+			<key>other</key>
+			<string>Automatycznie · %1$lld bitów · %2$@ s</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

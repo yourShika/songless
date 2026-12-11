@@ -1025,7 +1025,7 @@
 "Filter Sweep" = "Filter Sweep";
 "Echo Out" = "Echo Out";
 "Cut on the Beat" = "Cut on the Beat";
-"Picks for every pair of songs: a blend when their beats fit, an echo when they don't." = "Picks for every pair of songs: a blend when their beats fit, an echo when they don't.";
+"Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes." = "Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes.";
 "The beats line up, the next song comes in without its bass, and the bass lines swap on a bar." = "The beats line up, the next song comes in without its bass, and the bass lines swap on a bar.";
 "The song closes through a falling filter while the next one opens from thin to full." = "The song closes through a falling filter while the next one opens from thin to full.";
 "The last beat echoes away while the next song starts on the bar." = "The last beat echoes away while the next song starts on the bar.";
@@ -1036,6 +1036,9 @@
 "No Transition" = "No Transition";
 "Into the Next Song" = "Into the Next Song";
 "%lld beats" = "%lld beats";
+"Automatic" = "Automatic";
+"%@ · Automatic Length" = "%@ · Automatic Length";
+"Flow picks how many beats each transition takes, to fit the two songs." = "Flow picks how many beats each transition takes, to fit the two songs.";
 "Transition" = "Transition";
 "Flow" = "Flow";
 "Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next." = "Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next.";
@@ -1231,6 +1234,9 @@
 "Reset Positions" = "Reset Positions";
 "Presets" = "Presets";
 "%lld beats · %@ s" = "%lld beats · %@ s";
+"Automatic · %lld beats · %@ s" = "Automatic · %lld beats · %@ s";
+"Automatic · %@ s" = "Automatic · %@ s";
+"%@ s" = "%@ s";
 "Volume" = "Volume";
 "EQ" = "EQ";
 "Tempo" = "Tempo";

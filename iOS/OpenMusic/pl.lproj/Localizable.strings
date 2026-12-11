@@ -1025,7 +1025,7 @@
 "Filter Sweep" = "Przejście filtrem";
 "Echo Out" = "Wybrzmienie echem";
 "Cut on the Beat" = "Cięcie na bicie";
-"Picks for every pair of songs: a blend when their beats fit, an echo when they don't." = "Wybiera dla każdej pary utworów: miks, gdy bity pasują, a echo, gdy nie.";
+"Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes." = "Wybiera dla każdej pary utworów: miks, gdy bity pasują, a echo, gdy nie, i ile bitów trwa przejście.";
 "The beats line up, the next song comes in without its bass, and the bass lines swap on a bar." = "Bity się zgrywają, następny utwór wchodzi bez basu, a linie basu zamieniają się na takcie.";
 "The song closes through a falling filter while the next one opens from thin to full." = "Utwór zamyka się opadającym filtrem, a następny otwiera się od cienkiego do pełnego brzmienia.";
 "The last beat echoes away while the next song starts on the bar." = "Ostatni bit wybrzmiewa echem, a następny utwór zaczyna się na takcie.";
@@ -1036,6 +1036,9 @@
 "No Transition" = "Bez przejścia";
 "Into the Next Song" = "W następny utwór";
 "%lld beats" = "%lld bitów";
+"Automatic" = "Automatycznie";
+"%@ · Automatic Length" = "%@ · długość automatyczna";
+"Flow picks how many beats each transition takes, to fit the two songs." = "Flow wybiera, ile bitów trwa każde przejście, tak by pasowało do obu utworów.";
 "Transition" = "Przejście";
 "Flow" = "Flow";
 "Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next." = "Utwory przechodzą jeden w drugi jak w miksie: Flow znajduje bit na końcu utworu i na początku następnego, nakłada je, lekko dopasowuje tempo i przenika z filtrami. Każdy utwór może mieć własne przejście w „Następne”.";
@@ -1230,7 +1233,10 @@
 "Drag a song sideways to move it, the right edge of the box to change how long they play together." = "Przeciągnij utwór w bok, aby go przesunąć, a prawą krawędź pola, aby zmienić, jak długo grają razem.";
 "Reset Positions" = "Resetuj pozycje";
 "Presets" = "Ustawienia wstępne";
-"%lld beats · %@ s" = "%lld uderzeń · %@ s";
+"%lld beats · %@ s" = "%lld bitów · %@ s";
+"Automatic · %lld beats · %@ s" = "Automatycznie · %1$lld bitów · %2$@ s";
+"Automatic · %@ s" = "Automatycznie · %@ s";
+"%@ s" = "%@ s";
 "Volume" = "Głośność";
 "EQ" = "EQ";
 "Tempo" = "Tempo";

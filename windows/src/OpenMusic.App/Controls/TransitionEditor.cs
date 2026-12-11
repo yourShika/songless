@@ -117,7 +117,7 @@ public sealed class TransitionEditor
             {
                 flow.SetTransition(editor._choice, from.Id, to.Id);
                 var mix = editor._choice.Mix is { } m ? $", parts {m.Volume}/{m.EQ}/{m.Filter}/{m.Effect}{((m.CustomVolume ?? m.CustomEQ ?? m.CustomFilter) is null ? "" : " (custom curves)")}" : "";
-                Log.Info($"flow: transition saved for {from.Title} → {to.Title}: {editor._choice.Style.RawValue()}, {editor._choice.Beats} beats, shifts {editor._choice.OutShift}/{editor._choice.InShift}{mix}");
+                Log.Info($"flow: transition saved for {from.Title} → {to.Title}: {editor._choice.Style.RawValue()}, {(editor._choice.IsAutomaticLength ? "automatic length" : editor._choice.Beats + " beats")}, shifts {editor._choice.OutShift}/{editor._choice.InShift}{mix}");
                 changed?.Invoke();
             }
             else if (result == ContentDialogResult.Secondary)
@@ -403,15 +403,18 @@ public sealed class TransitionEditor
             var picked = _choice.Style == s && _choice.Mix is null;
             var chip = new ToggleButton { IsChecked = picked, Padding = new Thickness(14, 6, 14, 7), CornerRadius = new CornerRadius(10), Content = FlowText.Title(s) };
             AutomationProperties.SetAutomationId(chip, "TransitionStyle-" + s.RawValue());
-            chip.Click += (_, _) =>
-            {
-                _editing = null;
-                Change(_choice with { Style = s, Mix = null });
-                RefreshPresets();
-            };
+            chip.Click += (_, _) => PickPreset(s);
             _presets.Children.Add(chip);
         }
         _detail.Text = FlowText.Detail(_choice.Style);
+    }
+
+    /// <summary>A preset: its style as it comes; the automatic one picks the length too (other styles keep it).</summary>
+    private void PickPreset(TransitionStyle style)
+    {
+        _editing = null;
+        Change(_choice with { Style = style, Mix = null, Beats = style == TransitionStyle.Auto ? TransitionChoice.AutomaticBeats : _choice.Beats });
+        RefreshPresets();
     }
 
     private static StackPanel Labeled(string glyph, string text) => new()
@@ -526,19 +529,32 @@ public sealed class TransitionEditor
         // Length.
         var lengths = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         var beat = _plan?.Beat is { } b && !NoBeat ? b : 0.5;
-        foreach (var beats in TransitionChoice.BeatOptions)
+        // What Flow picks for these two songs (also while another length is picked, so it can be compared).
+        var picked = _choice.IsAutomaticLength || _infoA is null || _infoB is null ? _plan
+            : FlowPlanner.Plan(_infoA, _infoB, _aEnd, _choice with { Beats = TransitionChoice.AutomaticBeats }, FlowHost.EffectsAvailable);
+        foreach (var beats in TransitionChoice.LengthOptions)
         {
             var n = beats;
+            var auto = n == TransitionChoice.AutomaticBeats;
             var seconds = (n * beat).ToString("0.0", CultureInfo.CurrentCulture);
             var button = new ToggleButton
             {
-                IsChecked = n == _choice.Beats,
+                IsChecked = auto ? _choice.IsAutomaticLength : n == _choice.Beats,
                 IsEnabled = _choice.Style != TransitionStyle.Cut,
-                MinWidth = 110,
-                Content = NoBeat && _infoA is not null ? F("{0} s", seconds) : $"{FlowText.Beats(n)} · {F("{0} s", seconds)}",
+                MinWidth = auto ? 0 : 110,
+                // Automatic: with what Flow picked for these two songs.
+                Content = auto ? (picked is not { } p || _choice.Style == TransitionStyle.Cut ? T("Automatic")
+                        : NoBeat ? $"{T("Automatic")} · {LengthText(p)}"
+                        : $"{T("Automatic")} · {FlowText.Beats(p.Beats)} · {F("{0} s", p.Length.ToString("0.0", CultureInfo.CurrentCulture))}")
+                    : NoBeat && _infoA is not null ? F("{0} s", seconds) : $"{FlowText.Beats(n)} · {F("{0} s", seconds)}",
             };
-            AutomationProperties.SetAutomationId(button, "TransitionBeats-" + n);
-            button.Click += (_, _) => Change(_choice with { Beats = n });
+            AutomationProperties.SetAutomationId(button, auto ? "TransitionBeats-auto" : "TransitionBeats-" + n);
+            button.Click += (_, _) =>
+            {
+                // A toggle button unchecks itself on a second click: the picked one stays picked.
+                button.IsChecked = true;
+                Change(_choice with { Beats = n });
+            };
             lengths.Children.Add(button);
         }
         _pagePanel.Children.Add(Caption(T("Length")));
@@ -580,6 +596,11 @@ public sealed class TransitionEditor
         Style = Ui.Style("CaptionTextBlockStyle"),
         Opacity = 0.75,
     };
+
+    /// <summary>A plan's length as the timing page counts it: beats, or seconds when the songs just crossfade.</summary>
+    private string LengthText(FlowPlan plan) => NoBeat
+        ? F("{0} s", plan.Length.ToString("0.0", CultureInfo.CurrentCulture))
+        : FlowText.Beats(plan.Beats);
 
     private static Button Nudge(string glyph, string name, Action run, string id)
     {
@@ -818,6 +839,24 @@ public sealed class TransitionEditor
         DrawCurves(plan, box);
         DrawHandles(box);
 
+        // How long it is (with "Automatic" when Flow picked it), in the box's top corner by the length grip, where the
+        // ending song's curves have mostly come down.
+        if (plan.Style != TransitionStyle.Cut)
+        {
+            var label = new TextBlock
+            {
+                Text = _choice.IsAutomaticLength ? $"{T("Automatic")} · {LengthText(plan)}" : LengthText(plan),
+                Width = 240,
+                TextAlignment = TextAlignment.Right,
+                FontSize = 11,
+                Foreground = Solid(Colors.White, 0.65),
+            };
+            AutomationProperties.SetAutomationId(label, "TransitionLengthLabel");
+            Canvas.SetLeft(label, box.Right - 12 - 240);
+            Canvas.SetTop(label, 6);
+            _over.Children.Add(label);
+        }
+
         var grip = new Rectangle { Width = 5, Height = 44, RadiusX = 2.5, RadiusY = 2.5, Fill = Solid(Colors.White, _drag?.Kind == DragKind.Length ? 0.9 : 0.35) };
         Canvas.SetLeft(grip, box.Right - 2.5);
         Canvas.SetTop(grip, DeckHeight / 2 - 22);
@@ -964,7 +1003,9 @@ public sealed class TransitionEditor
                 if (_choice.Style == TransitionStyle.Cut) return;
                 var wanted = (drag.Length + dx / drag.Scale) / Math.Max(0.05, plan.Beat);
                 var best = TransitionChoice.BeatOptions.MinBy(n => Math.Abs(n - wanted));
-                if (best != _choice.Beats) Change(_choice with { Beats = best });
+                // Automatic until the box really changes length; then the length is the one dragged to.
+                var current = _choice.IsAutomaticLength ? plan.Beats : _choice.Beats;
+                if (best != current) Change(_choice with { Beats = best });
                 break;
             }
             default:
@@ -1288,7 +1329,7 @@ public sealed class TransitionEditor
     // MARK: Self-test
 
 #if DEBUG
-    /// <summary>"&lt;style&gt;", "beats &lt;n&gt;", "move a|b &lt;steps&gt;", "drag a|b &lt;px&gt;", "page &lt;name&gt;",
+    /// <summary>"&lt;style&gt;", "beats &lt;n&gt;|auto", "drag length &lt;px&gt;", "move a|b &lt;steps&gt;", "drag a|b &lt;px&gt;", "page &lt;name&gt;",
     /// "mix &lt;page&gt; &lt;option&gt;", "customize", "point &lt;song&gt; &lt;index&gt; &lt;level&gt;", "done", "preview",
     /// "stop", "save", "reset", "cancel", "snap &lt;file&gt;".</summary>
     internal async Task SelfTestAsync(string[] words)
@@ -1296,7 +1337,16 @@ public sealed class TransitionEditor
         for (var i = 0; i < 100 && (_infoB is null || _wavesB is null && i < 60); i++) await Task.Delay(100);
         switch (words)
         {
+            case ["beats", "auto"]: Change(_choice with { Beats = TransitionChoice.AutomaticBeats }); break;
             case ["beats", var n]: Change(_choice with { Beats = int.Parse(n, CultureInfo.InvariantCulture) }); break;
+            case ["drag", "length", var px] when _plan is { } plan && _choice.Style != TransitionStyle.Cut:
+            {
+                // As a drag of the box's right edge by that many pixels.
+                var wanted = (plan.Length + double.Parse(px, CultureInfo.InvariantCulture) / ScaleFor(plan)) / Math.Max(0.05, plan.Beat);
+                var best = TransitionChoice.BeatOptions.MinBy(k => Math.Abs(k - wanted));
+                if (best != (_choice.IsAutomaticLength ? plan.Beats : _choice.Beats)) Change(_choice with { Beats = best });
+                break;
+            }
             case ["move", "a", var n]: Shift(outDelta: int.Parse(n, CultureInfo.InvariantCulture)); break;
             case ["move", "b", var n]: Shift(inDelta: int.Parse(n, CultureInfo.InvariantCulture)); break;
             case ["drag", var which, var px] when _plan is { } plan:
@@ -1357,10 +1407,10 @@ public sealed class TransitionEditor
                 await Task.Delay(500); // visual states settle (a chip just checked)
                 await Snapshotter.Save(_root, System.IO.Path.GetFullPath(file), (int)Math.Ceiling(_root.ActualWidth), (int)Math.Ceiling(_root.ActualHeight), _root.ActualTheme);
                 break;
-            case [var style] when TransitionStyles.Parse(style) is { } st: Change(_choice with { Style = st, Mix = null }); break;
+            case [var style] when TransitionStyles.Parse(style) is { } st: PickPreset(st); break;
             default: throw new ArgumentException("unknown flow-editor command " + string.Join(' ', words));
         }
-        Log.Info(FormattableString.Invariant($"selftest: editor {_choice.Style.RawValue()} {_choice.Beats} beats, shifts {_choice.OutShift}/{_choice.InShift}, mix {(_choice.Mix is { } m ? $"{m.Volume}/{m.EQ}/{m.Filter}/{m.Effect}" : "style")}, plan {(_plan is { } p ? $"out {p.OutStart:F2}-{p.OutEnd:F2} in {p.InStart:F2} ×{p.Rate:F3}" : "none")}"));
+        Log.Info(FormattableString.Invariant($"selftest: editor {_choice.Style.RawValue()} {(_choice.IsAutomaticLength ? "auto" : _choice.Beats.ToString(CultureInfo.InvariantCulture))} beats, shifts {_choice.OutShift}/{_choice.InShift}, mix {(_choice.Mix is { } m ? $"{m.Volume}/{m.EQ}/{m.Filter}/{m.Effect}" : "style")}, plan {(_plan is { } p ? $"{p.Style.RawValue()} {p.Beats} beats out {p.OutStart:F2}-{p.OutEnd:F2} in {p.InStart:F2} ×{p.Rate:F3}" : "none")}"));
     }
 #else
     internal Task SelfTestAsync(string[] words) => Task.CompletedTask;

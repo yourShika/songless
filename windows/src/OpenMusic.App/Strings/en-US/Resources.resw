@@ -644,10 +644,6 @@
     <value>Spotify didn't start the song.</value>
     <comment>Spotify didn't start the song.</comment>
   </data>
-  <data name="T_1EAF833C" xml:space="preserve">
-    <value>Picks for every pair of songs: a blend when their beats fit, an echo when they don't.</value>
-    <comment>Picks for every pair of songs: a blend when their beats fit, an echo when they don't.</comment>
-  </data>
   <data name="T_1F1D77B7" xml:space="preserve">
     <value>No other devices yet. Pair one with a code from this iPhone or from the hub.</value>
     <comment>No other devices yet. Pair one with a code from this iPhone or from the hub.</comment>
@@ -1032,6 +1028,10 @@
     <value>Three-Band Handover</value>
     <comment>Three-Band Handover</comment>
   </data>
+  <data name="T_31319A6A" xml:space="preserve">
+    <value>Flow picks how many beats each transition takes, to fit the two songs.</value>
+    <comment>Flow picks how many beats each transition takes, to fit the two songs.</comment>
+  </data>
   <data name="T_3131BA31" xml:space="preserve">
     <value>{0} of {1}</value>
     <comment>{0} of {1}</comment>
@@ -1211,6 +1211,10 @@
   <data name="T_3A90A80A" xml:space="preserve">
     <value>your biggest day: {0} minutes</value>
     <comment>your biggest day: {0} minutes</comment>
+  </data>
+  <data name="T_3B67E484" xml:space="preserve">
+    <value>Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes.</value>
+    <comment>Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes.</comment>
   </data>
   <data name="T_3B776649" xml:space="preserve">
     <value>You're offline, and this song isn't downloaded.</value>
@@ -1524,6 +1528,10 @@
     <value>{0} plays</value>
     <comment>{0} plays</comment>
   </data>
+  <data name="T_4EBB075D" xml:space="preserve">
+    <value>Automatic · {0} beats · {1} s</value>
+    <comment>Automatic · {0} beats · {1} s</comment>
+  </data>
   <data name="T_4EBBE4AE" xml:space="preserve">
     <value>One song fades out before the next fades in.</value>
     <comment>One song fades out before the next fades in.</comment>
@@ -1824,6 +1832,10 @@
     <value>6-digit code</value>
     <comment>6-digit code</comment>
   </data>
+  <data name="T_6067E0F9" xml:space="preserve">
+    <value>{0} · Automatic Length</value>
+    <comment>{0} · Automatic Length</comment>
+  </data>
   <data name="T_60E47DF0" xml:space="preserve">
     <value>On</value>
     <comment>On</comment>
@@ -1847,6 +1859,10 @@
   <data name="T_615FEAF2" xml:space="preserve">
     <value>Preview Transition</value>
     <comment>Preview Transition</comment>
+  </data>
+  <data name="T_616A6784" xml:space="preserve">
+    <value>Automatic</value>
+    <comment>Automatic</comment>
   </data>
   <data name="T_616AACCF" xml:space="preserve">
     <value>{0} didn't allow this iPhone. Ask again, or sign in to YouTube Music and Spotify here.</value>
@@ -3147,6 +3163,10 @@
   <data name="T_ABA0DDE5" xml:space="preserve">
     <value>Syncing with {0} other devices</value>
     <comment>Syncing with {0} other devices</comment>
+  </data>
+  <data name="T_ABDB2DD8" xml:space="preserve">
+    <value>Automatic · {0} s</value>
+    <comment>Automatic · {0} s</comment>
   </data>
   <data name="T_ACAB934F" xml:space="preserve">
     <value>Like the song that's playing</value>

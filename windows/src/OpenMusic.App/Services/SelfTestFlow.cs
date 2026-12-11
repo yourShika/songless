@@ -6,14 +6,17 @@ using OpenMusic.Core;
 namespace OpenMusic.App.Services;
 
 /// <summary>
-/// win-flow: the self-test's Flow commands (demo runs). <c>flow on|off</c>, <c>flow-default &lt;style&gt; &lt;beats&gt;</c>,
+/// win-flow: the self-test's Flow commands (demo runs). <c>flow on|off</c>, <c>flow-default &lt;style&gt; &lt;beats|auto&gt;</c>,
 /// <c>flow-audio &lt;bpm&gt; &lt;bpm&gt; …</c> (drum tracks at those tempos for the first songs of the test playlist, written
 /// where the mock resolver looks), <c>flow-play [index]</c> (plays the test playlist), <c>flow-playlist on|off</c>,
-/// <c>flow-pair &lt;i&gt; &lt;style&gt; &lt;beats&gt; &lt;outShift&gt; &lt;inShift&gt;</c>, <c>flow-open</c> (the playlist's page) and
+/// <c>flow-pair &lt;i&gt; &lt;style&gt; &lt;beats&gt; &lt;outShift&gt; &lt;inShift&gt;</c>, <c>flow-after &lt;i&gt; &lt;style&gt; [beats|auto]</c>, <c>flow-open</c> (the playlist's page) and
 /// <c>flow-edit &lt;i&gt;</c> (the transition editor from song i into song i + 1).
 /// </summary>
 internal static class SelfTestFlow
 {
+    /// <summary>A length word: "auto" (Flow picks it) or beats.</summary>
+    private static int Length(string word) => word == "auto" ? TransitionChoice.AutomaticBeats : int.Parse(word, CultureInfo.InvariantCulture);
+
     private static Playlist? _playlist;
     private static List<Track> _tracks = [];
 
@@ -30,7 +33,7 @@ internal static class SelfTestFlow
                 Log.Info($"selftest: flow {(flow.Flow ? "on" : "off")}");
                 return true;
             case "flow-default":
-                flow.FlowDefault = new TransitionChoice { Style = TransitionStyles.Parse(words[0]) ?? TransitionStyle.Auto, Beats = words.Length > 1 ? int.Parse(words[1], CultureInfo.InvariantCulture) : 16 };
+                flow.FlowDefault = new TransitionChoice { Style = TransitionStyles.Parse(words[0]) ?? TransitionStyle.Auto, Beats = words.Length > 1 ? Length(words[1]) : 16 };
                 flow.Changed?.Invoke();
                 return true;
             case "flow-audio":
@@ -65,10 +68,22 @@ internal static class SelfTestFlow
                     flow.SetTransition(new TransitionChoice
                     {
                         Style = TransitionStyles.Parse(words[1]) ?? TransitionStyle.Auto,
-                        Beats = words.Length > 2 ? int.Parse(words[2], CultureInfo.InvariantCulture) : 16,
+                        Beats = words.Length > 2 ? Length(words[2]) : 16,
                         OutShift = words.Length > 3 ? int.Parse(words[3], CultureInfo.InvariantCulture) : 0,
                         InShift = words.Length > 4 ? int.Parse(words[4], CultureInfo.InvariantCulture) : 0,
                     }, _tracks[i].Id, _tracks[i + 1].Id);
+                return true;
+            }
+            case "flow-after":
+            {
+                // "flow-after <i> off|<style> [beats|auto]": song i's own transition into whatever comes next (its menu's).
+                await PickPlaylistAsync(2);
+                var i = int.Parse(words[0], CultureInfo.InvariantCulture);
+                flow.SetTransition(words.Length < 2 || words[1] == "off" ? null : new TransitionChoice
+                {
+                    Style = TransitionStyles.Parse(words[1]) ?? TransitionStyle.Auto,
+                    Beats = words.Length > 2 ? Length(words[2]) : TransitionChoice.AutomaticBeats,
+                }, _tracks[i].Id);
                 return true;
             }
             case "flow-open":

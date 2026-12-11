@@ -94,14 +94,15 @@ public sealed class FlowSettings
     /// <summary>Whether the song has a transition of its own (one picked for it plays even within an album).</summary>
     public bool HasOwnTransition(string a, string? b) => TransitionAfter(a) is not null || (b is not null && TransitionBetween(a, b) is not null);
 
-    /// <summary>Makes what was read from disk usable: lengths among 4, 8, 16, 32 beats, no nulls.</summary>
+    /// <summary>Makes what was read from disk usable: lengths among 4, 8, 16, 32 beats or automatic (anything else becomes
+    /// automatic), no nulls.</summary>
     public FlowSettings Normalize()
     {
         FlowDefault ??= new TransitionChoice();
         Transitions ??= [];
         PairTransitions ??= [];
         FlowPlaylists ??= [];
-        if (!TransitionChoice.BeatOptions.Contains(FlowDefault.Beats)) FlowDefault = FlowDefault with { Beats = 16 };
+        if (Array.IndexOf(TransitionChoice.LengthOptions, FlowDefault.Beats) < 0) FlowDefault = FlowDefault with { Beats = TransitionChoice.AutomaticBeats };
         return this;
     }
 }

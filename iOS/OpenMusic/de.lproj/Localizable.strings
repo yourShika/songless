@@ -1025,7 +1025,7 @@
 "Filter Sweep" = "Filterfahrt";
 "Echo Out" = "Echo-Ausklang";
 "Cut on the Beat" = "Schnitt auf den Beat";
-"Picks for every pair of songs: a blend when their beats fit, an echo when they don't." = "Wählt für jedes Song-Paar: Mischen, wenn die Beats passen, sonst ein Echo.";
+"Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes." = "Wählt für jedes Song-Paar: Mischen, wenn die Beats passen, sonst ein Echo, und wie viele Beats der Übergang dauert.";
 "The beats line up, the next song comes in without its bass, and the bass lines swap on a bar." = "Die Beats laufen gleich, der nächste Song kommt ohne Bass herein, und die Basslinien tauschen auf einem Takt.";
 "The song closes through a falling filter while the next one opens from thin to full." = "Der Song schließt sich durch einen fallenden Filter, während der nächste von dünn zu voll aufgeht.";
 "The last beat echoes away while the next song starts on the bar." = "Der letzte Beat hallt als Echo aus, während der nächste Song auf dem Takt beginnt.";
@@ -1036,6 +1036,9 @@
 "No Transition" = "Kein Übergang";
 "Into the Next Song" = "In den nächsten Song";
 "%lld beats" = "%lld Beats";
+"Automatic" = "Automatisch";
+"%@ · Automatic Length" = "%@ · Dauer automatisch";
+"Flow picks how many beats each transition takes, to fit the two songs." = "Flow wählt, wie viele Beats jeder Übergang dauert, passend zu den beiden Songs.";
 "Transition" = "Übergang";
 "Flow" = "Flow";
 "Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next." = "Songs gehen ineinander über wie in einem Mix: Flow findet den Beat am Ende eines Songs und am Anfang des nächsten, legt sie übereinander, passt das Tempo leicht an und blendet mit Filtern über. Jeder Song kann in „Als Nächstes“ seinen eigenen Übergang bekommen.";
@@ -1231,6 +1234,9 @@
 "Reset Positions" = "Positionen zurücksetzen";
 "Presets" = "Voreinstellungen";
 "%lld beats · %@ s" = "%lld Beats · %@ s";
+"Automatic · %lld beats · %@ s" = "Automatisch · %1$lld Beats · %2$@ s";
+"Automatic · %@ s" = "Automatisch · %@ s";
+"%@ s" = "%@ s";
 "Volume" = "Lautstärke";
 "EQ" = "EQ";
 "Tempo" = "Tempo";

@@ -900,10 +900,6 @@
     <value>Spotify nie uruchomił utworu.</value>
     <comment>Spotify didn't start the song.</comment>
   </data>
-  <data name="T_1EAF833C" xml:space="preserve">
-    <value>Wybiera dla każdej pary utworów: miks, gdy bity pasują, a echo, gdy nie.</value>
-    <comment>Picks for every pair of songs: a blend when their beats fit, an echo when they don't.</comment>
-  </data>
   <data name="T_1EF2C91B" xml:space="preserve">
     <value>Kontynuuj z Google</value>
     <comment>Continue with Google</comment>
@@ -1492,6 +1488,10 @@
     <value>Uruchom hub na tym komputerze</value>
     <comment>Run the hub on this PC</comment>
   </data>
+  <data name="T_31319A6A" xml:space="preserve">
+    <value>Flow wybiera, ile bitów trwa każde przejście, tak by pasowało do obu utworów.</value>
+    <comment>Flow picks how many beats each transition takes, to fit the two songs.</comment>
+  </data>
   <data name="T_3131BA31" xml:space="preserve">
     <value>{0} z {1}</value>
     <comment>{0} of {1}</comment>
@@ -1791,6 +1791,10 @@
   <data name="T_3A90A80A" xml:space="preserve">
     <value>twój największy dzień: {0} minut</value>
     <comment>your biggest day: {0} minutes</comment>
+  </data>
+  <data name="T_3B67E484" xml:space="preserve">
+    <value>Wybiera dla każdej pary utworów: miks, gdy bity pasują, a echo, gdy nie, i ile bitów trwa przejście.</value>
+    <comment>Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes.</comment>
   </data>
   <data name="T_3B776649" xml:space="preserve">
     <value>Jesteś offline, a ten utwór nie jest pobrany.</value>
@@ -2300,6 +2304,10 @@
     <value>Motyw</value>
     <comment>Theme</comment>
   </data>
+  <data name="T_4EBB075D" xml:space="preserve">
+    <value>Automatycznie · {0} bitów · {1} s</value>
+    <comment>Automatic · {0} beats · {1} s</comment>
+  </data>
   <data name="T_4EBBE4AE" xml:space="preserve">
     <value>Jeden utwór cichnie, zanim wejdzie następny.</value>
     <comment>One song fades out before the next fades in.</comment>
@@ -2796,6 +2804,10 @@
     <value>6-cyfrowy kod</value>
     <comment>6-digit code</comment>
   </data>
+  <data name="T_6067E0F9" xml:space="preserve">
+    <value>{0} · długość automatyczna</value>
+    <comment>{0} · Automatic Length</comment>
+  </data>
   <data name="T_607BF475" xml:space="preserve">
     <value>SoundCloud nie przesłał adresu strumienia.</value>
     <comment>SoundCloud sent no stream URL.</comment>
@@ -2827,6 +2839,10 @@
   <data name="T_615FEAF2" xml:space="preserve">
     <value>Odsłuchaj przejście</value>
     <comment>Preview Transition</comment>
+  </data>
+  <data name="T_616A6784" xml:space="preserve">
+    <value>Automatycznie</value>
+    <comment>Automatic</comment>
   </data>
   <data name="T_616AACCF" xml:space="preserve">
     <value>Urządzenie {0} nie zezwoliło na ten iPhone. Poproś ponownie albo zaloguj się tutaj do YouTube Music i Spotify.</value>
@@ -3739,6 +3755,10 @@
   <data name="T_80BB559F" xml:space="preserve">
     <value>Szczegóły, rozwiązywanie problemów i aktualizacje znajdziesz w przewodniku po samodzielnym hostingu dołączonym do serwera. Twój serwer nie przechowuje imion ani adresów e-mail, a już nigdy klucza do tego, czego słuchasz.</value>
     <comment>Details, troubleshooting and upgrades are in the self-hosting guide that comes with the server. Your server stores no names or email addresses, and never the key to what you play.</comment>
+  </data>
+  <data name="T_80CB42A1" xml:space="preserve">
+    <value>{0} bity</value>
+    <comment>{0} beats (few)</comment>
   </data>
   <data name="T_80D6C1E0" xml:space="preserve">
     <value>Canvas wyłączony</value>
@@ -4847,6 +4867,10 @@
   <data name="T_ABC28031" xml:space="preserve">
     <value>Galaktyka</value>
     <comment>Galaxy</comment>
+  </data>
+  <data name="T_ABDB2DD8" xml:space="preserve">
+    <value>Automatycznie · {0} s</value>
+    <comment>Automatic · {0} s</comment>
   </data>
   <data name="T_AC89B89D" xml:space="preserve">
     <value>Użyj Ctrl, Alt, Shift lub Win z klawiszem.</value>
@@ -6237,7 +6261,7 @@
     <comment>Lyrics from {0}</comment>
   </data>
   <data name="T_E138531D" xml:space="preserve">
-    <value>{0} uderzeń · {1} s</value>
+    <value>{0} bitów · {1} s</value>
     <comment>{0} beats · {1} s</comment>
   </data>
   <data name="T_E1464F42" xml:space="preserve">

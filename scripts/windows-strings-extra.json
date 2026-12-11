@@ -667,7 +667,11 @@
     "{0} couldn't start.": "{0} konnte nicht starten.",
     "What went wrong is in its log: {0}": "Was schiefging, steht im Protokoll: {0}",
     "{0} is already running but not responding. End it in Task Manager and start it again.": "{0} läuft bereits, reagiert aber nicht. Beende es im Task-Manager und starte es erneut.",
-    "The Canvas stopped playing": "Das Canvas läuft nicht mehr"
+    "The Canvas stopped playing": "Das Canvas läuft nicht mehr",
+    "Automatic": "Automatisch",
+    "Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes.": "Wählt für jedes Song-Paar: Mischen, wenn die Beats passen, sonst ein Echo, und wie viele Beats der Übergang dauert.",
+    "Flow picks how many beats each transition takes, to fit the two songs.": "Flow wählt, wie viele Beats jeder Übergang dauert, passend zu den beiden Songs.",
+    "{0} · Automatic Length": "{0} · Dauer automatisch"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1337,6 +1341,11 @@
     "{0} couldn't start.": "Nie udało się uruchomić aplikacji {0}.",
     "What went wrong is in its log: {0}": "Szczegóły błędu są w dzienniku: {0}",
     "{0} is already running but not responding. End it in Task Manager and start it again.": "Aplikacja {0} jest już uruchomiona, ale nie odpowiada. Zakończ ją w Menedżerze zadań i uruchom ponownie.",
-    "The Canvas stopped playing": "Canvas przestał się odtwarzać"
+    "The Canvas stopped playing": "Canvas przestał się odtwarzać",
+    "Automatic": "Automatycznie",
+    "Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes.": "Wybiera dla każdej pary utworów: miks, gdy bity pasują, a echo, gdy nie, i ile bitów trwa przejście.",
+    "Flow picks how many beats each transition takes, to fit the two songs.": "Flow wybiera, ile bitów trwa każde przejście, tak by pasowało do obu utworów.",
+    "{0} · Automatic Length": "{0} · długość automatyczna",
+    "{0} beats (few)": "{0} bity"
   }
 }

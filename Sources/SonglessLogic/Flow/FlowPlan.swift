@@ -16,18 +16,26 @@ public enum TransitionStyle: String, Codable, CaseIterable, Sendable, Hashable {
     case fade
 }
 
-/// A transition someone picked: its style and how many beats it takes (4, 8, 16 or 32), and, from the editor, how far
-/// it was moved from where Flow would put it: `outShift` beats later (negative: earlier) in the song that ends,
-/// `inShift` beats later into the song that starts.
+/// A transition someone picked: its style and how many beats it takes (4, 8, 16 or 32, or `automaticBeats`: Flow
+/// picks the length for each pair of songs, see `FlowPlanner.autoBeats`), and, from the editor, how far it was moved
+/// from where Flow would put it: `outShift` beats later (negative: earlier) in the song that ends, `inShift` beats
+/// later into the song that starts.
+///
+/// JSON (the same on Windows): `{"style":"blend","beats":16}`, the shifts and the mix only when set; `"beats":0` is an
+/// automatic length (an older app reads it as 4). Before lengths could be automatic the default was Automatic with 16
+/// beats, so that exact shape (style auto, 16 beats, no shifts, no mix) is read as an automatic length; one picked
+/// that way on purpose is written with `"fixedLength":true` so it stays 16.
 public struct TransitionChoice: Codable, Sendable, Hashable {
     public var style: TransitionStyle
+    /// 4, 8, 16 or 32; `automaticBeats` (0): Flow picks (`isAutomaticLength`).
     public var beats: Int
     public var outShift: Int
     public var inShift: Int
     /// Picked part by part in the editor (volume, EQ, filter, effect); nil: what the style does.
     public var mix: TransitionMix?
 
-    public init(style: TransitionStyle = .auto, beats: Int = 16, outShift: Int = 0, inShift: Int = 0, mix: TransitionMix? = nil) {
+    public init(style: TransitionStyle = .auto, beats: Int = TransitionChoice.automaticBeats, outShift: Int = 0, inShift: Int = 0,
+                mix: TransitionMix? = nil) {
         self.style = style
         self.beats = beats
         self.outShift = outShift
@@ -35,7 +43,21 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
         self.mix = mix
     }
 
-    private enum CodingKeys: String, CodingKey { case style, beats, outShift, inShift, mix }
+    /// `beats` for "Flow picks the length" (what the plan then takes is its `beats`).
+    public static let automaticBeats = 0
+
+    /// Flow picks how many beats the transition takes, for each pair of songs.
+    public var isAutomaticLength: Bool { beats <= 0 }
+
+    /// The lengths someone can pick.
+    public static let beatOptions = [4, 8, 16, 32]
+    /// The lengths for a picker: automatic first, then `beatOptions`.
+    public static let lengthOptions = [automaticBeats] + beatOptions
+
+    /// The old default's shape (Automatic, 16 beats, nothing moved or picked part by part).
+    private var isOldDefault: Bool { style == .auto && beats == 16 && outShift == 0 && inShift == 0 && mix == nil }
+
+    private enum CodingKeys: String, CodingKey { case style, beats, outShift, inShift, mix, fixedLength }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -44,6 +66,9 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
         outShift = try c.decodeIfPresent(Int.self, forKey: .outShift) ?? 0
         inShift = try c.decodeIfPresent(Int.self, forKey: .inShift) ?? 0
         mix = try? c.decodeIfPresent(TransitionMix.self, forKey: .mix)
+        // Written before lengths could be automatic: the old default becomes an automatic length.
+        let fixed = (try? c.decodeIfPresent(Bool.self, forKey: .fixedLength)) == true
+        if isOldDefault, !fixed { beats = Self.automaticBeats }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -53,9 +78,8 @@ public struct TransitionChoice: Codable, Sendable, Hashable {
         if outShift != 0 { try c.encode(outShift, forKey: .outShift) }
         if inShift != 0 { try c.encode(inShift, forKey: .inShift) }
         if let mix { try c.encode(mix, forKey: .mix) }
+        if isOldDefault { try c.encode(true, forKey: .fixedLength) }
     }
-
-    public static let beatOptions = [4, 8, 16, 32]
 }
 
 /// What Flow knows about one song: the beat at its start and at its end, where its sound starts, and its length.
@@ -166,16 +190,22 @@ public enum FlowPlanner {
         guard let gridA else {
             // No beat to cut on: a fade over about as long as the beats asked for would last at 120 BPM.
             guard style == .fade || style == .filter else { return nil }
-            let length = Double(choice.beats) * 0.5
             let shift = min(0, Double(choice.outShift) * 0.5)
+            let beats = choice.isAutomaticLength ? fadeBeats(a: a, aEnd: aEnd, shift: shift) : choice.beats
+            let length = Double(beats) * 0.5
             guard aEnd + shift > length + 1 else { return nil }
             return FlowPlan(style: style, outStart: aEnd + shift - length, outEnd: aEnd + shift,
-                            inStart: max(0, b.lead + Double(choice.inShift) * 0.5), rate: 1, beat: 0.5, beats: choice.beats,
+                            inStart: max(0, b.lead + Double(choice.inShift) * 0.5), rate: 1, beat: 0.5, beats: beats,
                             mix: mix(choice, style, effects))
         }
 
-        let n = style == .cut ? 0 : max(4, choice.beats)
         let lastA = gridA.beat(atOrBefore: aEnd - 0.05)
+        // B's first bar with sound.
+        let firstB = gridB.map { $0.barStart(atOrAfter: max(0, $0.beat(atOrAfter: b.lead - 0.02))) } ?? 0
+        let bent = (style == .blend || style == .filter) && gridB != nil ? rate.map { abs($0 - 1) } : nil
+        let n = style == .cut ? 0
+            : choice.isAutomaticLength ? autoBeats(style: style, gridA: gridA, last: lastA, gridB: gridB, firstB: firstB, bend: bent)
+            : max(4, choice.beats)
         guard lastA > n + 4 else { return nil }
         var startA = gridA.barStart(atOrBefore: lastA - max(n, 4))
         // A long quiet outro: start the mix where it starts (and leave A before its end) instead of waiting it out.
@@ -188,7 +218,7 @@ public enum FlowPlanner {
         var startB = 0
         var inStart = b.lead
         if let gridB {
-            startB = gridB.barStart(atOrAfter: max(0, gridB.beat(atOrAfter: b.lead - 0.02)))
+            startB = firstB
             if let drop = dropStart(gridB, from: startB), drop - n > startB { startB = gridB.barStart(atOrAfter: drop - n) }
             if choice.inShift != 0 { startB = max(0, startB + choice.inShift) }
             inStart = gridB.time(ofBeat: startB)
@@ -206,6 +236,121 @@ public enum FlowPlanner {
     static func mix(_ choice: TransitionChoice, _ style: TransitionStyle, _ effects: Bool) -> TransitionMix {
         let mix = choice.mix ?? .of(style)
         return effects ? mix : mix.volumeOnly
+    }
+
+    // MARK: Automatic length
+    //
+    // The same rules, numbers and order as windows/src/OpenMusic.Core/Playback/Flow/FlowPlan.cs (`AutoBeats`,
+    // `FadeBeats`); both are checked against windows/tests/OpenMusic.Core.Tests/Fixtures/flow-auto-beats.json
+    // (FlowAutoBeatsTests on both platforms). Scores are whole numbers so both platforms pick the same.
+
+    /// How many beats (4, 8, 16 or 32) a transition of `style` (not cut) takes when Flow picks: A's beats up to `last`,
+    /// B from its bar `firstB` (its grid nil without a trusted beat), `bend` how far B's tempo is bent (nil: not bent).
+    /// Each length scores points; the most wins (a tie: 16, 8, 32, 4 in that order).
+    /// - Style: Echo takes 4 or 8 beats, Filter 8 or 16, Blend and Fade any (16 first).
+    /// - Seconds: over 20 s hardly ever, over 14 s a little less, under 3 s less (Echo: under 1.5 s or over 6 s).
+    /// - Tempo: bent 2 % or less, 32 a little more; up to 5 %, 32 less; more, 32 and 16 less and 8 more (a bent tempo is
+    ///   audible over a long mix).
+    /// - A quiet outro of k beats: as long as it (the longest length up to k).
+    /// - B's build-up of u beats before its drop: the longest length up to u, so the drop arrives as A leaves.
+    /// - Blend or Filter: both songs at full loudness where they meet (drop into drop), 8 beats; else (Blend) both
+    ///   steady over 32 beats, 32.
+    /// - Bars both sides are sure of (confidence 0.5 or more): 16 and 32, a whole phrase or two, a point more. Where the
+    ///   transition then starts is the planner's (a bar `n` beats or more before A's last beat); whether it ends on one
+    ///   of the songs' own phrase boundaries isn't checked.
+    /// Lengths that don't fit in what was measured of A are left out; when none of the style's fit, the longest that does.
+    static func autoBeats(style: TransitionStyle, gridA: BeatGrid, last: Int, gridB: BeatGrid?, firstB: Int, bend: Double?) -> Int {
+        let options = TransitionChoice.beatOptions
+        // What fits: the plan needs more than n + 4 beats of A.
+        let fits = options.filter { last > $0 + 4 }
+        guard let longest = fits.last else { return options[0] }
+        let range: [Int]
+        var score: [Int]  // per option: 4, 8, 16, 32
+        switch style {
+        case .echo: range = [4, 8]; score = [2, 3, 0, 0]
+        case .filter: range = [8, 16]; score = [0, 3, 3, 0]
+        default: range = options; score = [0, 2, 4, 2]
+        }
+        let candidates = range.filter { fits.contains($0) }
+        guard !candidates.isEmpty else { return longest }
+        func add(_ n: Int, _ points: Int) { if let i = options.firstIndex(of: n) { score[i] += points } }
+        // The longest candidate up to `beats` (the shortest when none is that short).
+        func upTo(_ beats: Int) -> Int { candidates.last { $0 <= beats } ?? candidates[0] }
+
+        for n in options {
+            let seconds = Double(n) * gridA.period
+            if style == .echo {
+                if seconds < 1.5 { add(n, -2) }
+                if seconds > 6 { add(n, -2) }
+            } else {
+                if seconds > 20 { add(n, -6) } else if seconds > 14 { add(n, -1) }
+                if seconds < 3 { add(n, -2) }
+            }
+        }
+        if let bend {
+            if bend <= 0.02 { add(32, 1) } else if bend <= 0.05 { add(32, -2) } else { add(32, -4); add(16, -3); add(8, 1) }
+        }
+        if let outro = outroStart(gridA, last: last), outro >= 0 { add(upTo(last - outro), 4) }
+        if let gridB, let drop = dropStart(gridB, from: firstB) { add(upTo(drop - firstB), 4) }
+        if let gridB, style == .blend || style == .filter {
+            if isFull(gridA.energy, from: last - 16, to: last), isFull(gridB.energy, from: firstB, to: firstB + 16) {
+                add(8, 4)
+                add(32, -2)
+            } else if style == .blend, isSteady(gridA.energy, from: last - 32, to: last), isSteady(gridB.energy, from: firstB, to: firstB + 32) {
+                add(32, 3)
+            }
+        }
+        if gridA.confidence >= 0.5, (gridB?.confidence ?? 1) >= 0.5 {
+            add(16, 1)
+            add(32, 1)
+        }
+
+        var best = -1, bestScore = Int.min
+        for n in [16, 8, 32, 4] where candidates.contains(n) {
+            let s = score[options.firstIndex(of: n) ?? 0]
+            if s > bestScore { best = n; bestScore = s }
+        }
+        return best
+    }
+
+    /// The automatic length of a fade without a beat at A's end, in half seconds (as the beats of that fade are):
+    /// about 8 s, 16 s when A ends in a quiet outro of 12 s or more (measured, even on a beat Flow doesn't trust), 4 s
+    /// when A is short (under 90 s); no longer than what fits before A's end (`shift`: moved earlier).
+    static func fadeBeats(a: FlowInfo, aEnd: TimeInterval, shift: TimeInterval) -> Int {
+        var wanted = 16
+        if let tail = a.tail, tail.bpm > 0, let outro = outroStart(tail, last: tail.beat(atOrBefore: aEnd - 0.05)),
+           Double(tail.beat(atOrBefore: aEnd - 0.05) - outro) * tail.period >= 12 {
+            wanted = 32
+        } else if aEnd < 90 {
+            wanted = 8
+        }
+        for n in TransitionChoice.beatOptions.reversed() where n <= wanted && aEnd + shift > Double(n) * 0.5 + 1 { return n }
+        return TransitionChoice.beatOptions[0]
+    }
+
+    /// Whether beats `from..<to` are at full loudness: on average at least 90 % of the loud part of what was measured
+    /// (its upper quartile).
+    static func isFull(_ e: [Float], from: Int, to: Int) -> Bool {
+        guard from >= 0, to <= e.count, to > from else { return false }
+        let loud = e.sorted()[e.count * 3 / 4]
+        guard loud > 0 else { return false }
+        var sum: Float = 0
+        for i in from..<to { sum += e[i] }
+        return sum / Float(to - from) >= loud * 0.9
+    }
+
+    /// Whether beats `from..<to` (32 of them, all measured) are even: every bar at least 70 % as loud as the loudest.
+    static func isSteady(_ e: [Float], from: Int, to: Int) -> Bool {
+        guard from >= 0, to <= e.count, to - from >= 32 else { return false }
+        var low = Float.greatestFiniteMagnitude, high: Float = 0
+        var i = from
+        while i + 4 <= to {
+            let bar = (e[i] + e[i + 1] + e[i + 2] + e[i + 3]) / 4
+            low = min(low, bar)
+            high = max(high, bar)
+            i += 4
+        }
+        return high > 0 && low >= high * 0.7
     }
 
     /// The first bar of a quiet ending that lasts at least 16 beats: every bar from there is under half of the
