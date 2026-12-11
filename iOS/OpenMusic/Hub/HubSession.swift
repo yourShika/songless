@@ -37,8 +37,11 @@ final class HubSession {
     private(set) var busyDevice: String?
     /// The Devices sheet (Now Playing's speaker button, the remote banner).
     var isDevicesPresented = false
-    /// A `songless://pair` link that arrived, for Settings › Devices & Hub to pair with.
+    /// A `songless://pair` link that arrived, for Settings › Devices & Hub to show and pair with once the listener
+    /// confirms it (a link can come from anywhere; it never pairs by itself).
     var pendingLink: PendingLink?
+    /// This iPhone shares its Songless playlists and plays with the hub (Settings › Devices & Hub).
+    private(set) var sharesLibrary = false
 
     struct PendingLink: Identifiable {
         let id = UUID()
@@ -140,6 +143,7 @@ final class HubSession {
         client.onRevoked = { [weak self] reason in self?.revoked(reason) }
         let library = model.map { HubLibrarySync(model: $0, hubID: credentials.hubId) }
         self.library = library
+        sharesLibrary = library?.isSharing ?? false
         client.onWelcome = { [weak self, weak client] _ in
             self?.publishNow()
             if let client { library?.connected(client) }
@@ -154,13 +158,31 @@ final class HubSession {
         updateConnection()
     }
 
-    /// Paired: keeps the credentials and connects.
-    func paired(_ credentials: HubCredentials) throws {
+    /// The hub this iPhone is paired with now, by name ("Songless Hub" when it has none): a new pairing replaces it.
+    var pairedHubName: String? {
+        client.map { client in
+            let name = client.hub?.name ?? client.credentials.hubName
+            return name.isEmpty ? String(localized: "Songless Hub", bundle: .app) : name
+        }
+    }
+
+    /// Paired (after the listener confirmed it): keeps the credentials and connects. `sharesLibrary` is the listener's
+    /// answer to sharing the playlists and plays with this hub; nothing is shared without it.
+    func paired(_ credentials: HubCredentials, sharesLibrary: Bool) throws {
         try Keychain.storeCodable(credentials, for: Self.credentialsKey)
+        HubLibrarySync.setSharing(sharesLibrary, hubID: credentials.hubId)
         client?.stop()
         client = nil
         selectedRemote = nil
         attach(credentials)
+    }
+
+    /// Turns sharing the playlists and plays with the paired hub on or off. On catches up at once when connected.
+    func setSharesLibrary(_ on: Bool) {
+        guard let library else { return }
+        library.isSharing = on
+        sharesLibrary = on
+        if on, let client, client.connectionState == .connected { library.connected(client) }
     }
 
     /// Disconnect: forgets the hub on this iPhone. With `removeFromHub`, asks the hub to forget this iPhone first.
@@ -184,7 +206,8 @@ final class HubSession {
         _ = reason
     }
 
-    /// `songless://pair?…` (and `openmusic://pair?…`): opens Settings › Devices & Hub with it.
+    /// `songless://pair?…` (and `openmusic://pair?…`): opens Settings › Devices & Hub with it, where the listener sees
+    /// the hub's address and pairs only by tapping Pair.
     private func handle(_ url: URL) -> Bool {
         guard url.host() == "pair", let link = HubPairingLink(url.absoluteString) else { return false }
         guard let model else { return false }

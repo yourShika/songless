@@ -655,7 +655,14 @@
     "Connect to your iPhone": "Mit deinem iPhone verbinden",
     "With a Songless Hub, this PC and your iPhone see what the other plays, control it, and move playback between them.": "Mit einem Songless Hub sehen dieser PC und dein iPhone, was auf dem anderen läuft, steuern es und geben die Wiedergabe hin und her.",
     "A small relay you run yourself, on this PC or another computer at home. Nothing goes through a cloud.": "Ein kleiner Vermittler, den du selbst betreibst, auf diesem PC oder einem anderen Computer zu Hause. Nichts läuft über eine Cloud.",
-    "Optional. Songless works fully without it; you can set it up any time in Settings › Devices.": "Optional. Songless funktioniert auch ohne ihn vollständig; du kannst ihn jederzeit unter Einstellungen › Geräte einrichten."
+    "Optional. Songless works fully without it; you can set it up any time in Settings › Devices.": "Optional. Songless funktioniert auch ohne ihn vollständig; du kannst ihn jederzeit unter Einstellungen › Geräte einrichten.",
+    "Search and play without an account. Sign in for your likes, playlists and the artists you follow.": "Suchen und abspielen ohne Konto. Melde dich an für deine Likes, Playlists und die Künstler, denen du folgst.",
+    "Sign in to SoundCloud": "Bei SoundCloud anmelden",
+    "Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.": "Deine Songless-Playlists und dein Hörverlauf für die Statistik sind auf allen Geräten an diesem Hub gleich.",
+    "Your Songless playlists and your listening for Stats stay on this PC.": "Deine Songless-Playlists und dein Hörverlauf für die Statistik bleiben auf diesem PC.",
+    "Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices.": "Deine Songless-Playlists und dein Hörverlauf für die Statistik gehen an diesen Hub und sind auf seinen anderen Geräten gleich.",
+    "Pair with {0} at {1}?": "Mit {0} unter {1} koppeln?",
+    "Pair only with a hub you run yourself. A paired hub sees what this PC plays and can control it.": "Kopple nur mit einem Hub, den du selbst betreibst. Ein gekoppelter Hub sieht, was dieser PC spielt, und kann ihn steuern."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1313,6 +1320,13 @@
     "Connect to your iPhone": "Połącz z iPhonem",
     "With a Songless Hub, this PC and your iPhone see what the other plays, control it, and move playback between them.": "Dzięki Songless Hub ten komputer i Twój iPhone widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.",
     "A small relay you run yourself, on this PC or another computer at home. Nothing goes through a cloud.": "Mały przekaźnik, który uruchamiasz sam, na tym komputerze lub innym komputerze w domu. Nic nie przechodzi przez chmurę.",
-    "Optional. Songless works fully without it; you can set it up any time in Settings › Devices.": "Opcjonalnie. Songless działa w pełni bez niego; możesz go skonfigurować w dowolnym momencie w Ustawienia › Urządzenia."
+    "Optional. Songless works fully without it; you can set it up any time in Settings › Devices.": "Opcjonalnie. Songless działa w pełni bez niego; możesz go skonfigurować w dowolnym momencie w Ustawienia › Urządzenia.",
+    "Search and play without an account. Sign in for your likes, playlists and the artists you follow.": "Szukaj i słuchaj bez konta. Zaloguj się, by mieć polubienia, playlisty i obserwowanych wykonawców.",
+    "Sign in to SoundCloud": "Zaloguj się do SoundCloud",
+    "Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.": "Twoje playlisty Songless i historia słuchania do statystyk są takie same na wszystkich urządzeniach połączonych z tym hubem.",
+    "Your Songless playlists and your listening for Stats stay on this PC.": "Twoje playlisty Songless i historia słuchania do statystyk zostają na tym komputerze.",
+    "Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices.": "Twoje playlisty Songless i historia słuchania do statystyk trafią do tego huba i będą takie same na jego innych urządzeniach.",
+    "Pair with {0} at {1}?": "Sparować z {0} pod adresem {1}?",
+    "Pair only with a hub you run yourself. A paired hub sees what this PC plays and can control it.": "Paruj tylko z hubem, który sam uruchamiasz. Sparowany hub widzi, co gra ten komputer, i może nim sterować."
   }
 }
