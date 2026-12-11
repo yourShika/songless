@@ -15,6 +15,9 @@ public sealed class SpotifyProviderOptions
     public Func<bool>? UseConnect { get; init; }
     public Action<string>? Log { get; init; }
     public HttpMessageHandler? Handler { get; init; }
+    /// <summary>Opens the Spotify app on this PC on a <c>spotify:track:…</c> link, so it joins Connect when no device is
+    /// active (iOS <c>SpotifyWaker</c>). True when it opened.</summary>
+    public Func<string, Task<bool>>? WakeApp { get; init; }
 }
 
 /// <summary>
@@ -46,6 +49,7 @@ public sealed class SpotifyProvider : IMusicProvider
         _store = options.Store;
         _log = options.Log;
         _lrcLib = options.LrcLib ?? new LrcLibClient();
+        WakeApp = options.WakeApp;
         _context = SynchronizationContext.Current;
         Api = new SpotifyApi(_store, _log, options.Handler);
         Api.Revoked = () => SetStatus(AuthStatus.SignedOut);
@@ -54,6 +58,7 @@ public sealed class SpotifyProvider : IMusicProvider
 
     public ProviderId Id => ProviderId.Spotify;
     public SpotifyApi Api { get; }
+    internal Func<string, Task<bool>>? WakeApp { get; }
     public SpotifyConnectEngine Engine { get; }
     public IPlaybackEngine PlaybackEngine => Engine;
     public event PropertyChangedEventHandler? PropertyChanged;

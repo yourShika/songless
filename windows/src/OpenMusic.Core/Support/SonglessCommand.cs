@@ -40,6 +40,40 @@ public abstract record SonglessCommand
         }
     }
 
+    /// <summary>Transport controls and Like run in the background: the window stays where it is (a Stream Deck key or a
+    /// hotkey tool shouldn't pull Songless to the front).</summary>
+    public bool StaysInBackground => this is Control or Like;
+
+    /// <summary>The first <c>songless:</c> (or <c>openmusic:</c>) link in a command line, quoted or not (a quoted one may
+    /// hold spaces).</summary>
+    public static Uri? FindLink(string commandLine)
+    {
+        var i = 0;
+        while (i < commandLine.Length)
+        {
+            while (i < commandLine.Length && char.IsWhiteSpace(commandLine[i])) i++;
+            if (i >= commandLine.Length) break;
+            string arg;
+            if (commandLine[i] == '"')
+            {
+                var end = commandLine.IndexOf('"', i + 1);
+                if (end < 0) end = commandLine.Length;
+                arg = commandLine[(i + 1)..end];
+                i = end + 1;
+            }
+            else
+            {
+                var end = i;
+                while (end < commandLine.Length && !char.IsWhiteSpace(commandLine[end])) end++;
+                arg = commandLine[i..end];
+                i = end;
+            }
+            if ((arg.StartsWith(ProductInfo.UrlScheme + ":", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("openmusic:", StringComparison.OrdinalIgnoreCase))
+                && Uri.TryCreate(arg.Replace(" ", "%20"), UriKind.Absolute, out var link)) return link;
+        }
+        return null;
+    }
+
     /// <summary>A playlist named <paramref name="name"/> among <paramref name="titles"/>: the same name (any case) first,
     /// else the first that contains it. -1 when none.</summary>
     public static int MatchPlaylist(IReadOnlyList<string> titles, string name)

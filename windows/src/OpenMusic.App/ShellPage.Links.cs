@@ -1,0 +1,139 @@
+using OpenMusic.App.Services;
+using OpenMusic.Core;
+using OpenMusic.Core.Support;
+using Microsoft.UI.Xaml.Controls;
+
+namespace OpenMusic.App;
+
+/// <summary>
+/// <c>songless://</c> commands (toggle, play, pause, next, previous, like, playlist?name=, open?url=; iOS
+/// <c>AppModel.handle(url:)</c>) and Spotify, YouTube and SoundCloud links (pasted into Search or sent through
+/// <c>songless://open?url=</c>; iOS <c>open(link:)</c>).
+/// </summary>
+public sealed partial class ShellPage
+{
+    private static readonly HttpClient ShortLinks = new(new HttpClientHandler { AllowAutoRedirect = true, MaxAutomaticRedirections = 8 })
+    {
+        Timeout = TimeSpan.FromSeconds(15),
+    };
+
+    /// <summary>A <c>songless://</c> command: done here, true. False when the link is something else.</summary>
+    private bool HandleCommandLink(Uri link)
+    {
+        if (SonglessCommand.Parse(link) is not { } command) return false;
+        RunCommand(command);
+        return true;
+    }
+
+    public void RunCommand(SonglessCommand command)
+    {
+        var player = App.Services.Player;
+        Log.Info($"link: command {command.GetType().Name}");
+        switch (command)
+        {
+            case SonglessCommand.Control { Action: var action }:
+                switch (action)
+                {
+                    case SonglessCommand.Transport.Play: player.Resume(); break;
+                    case SonglessCommand.Transport.Pause: player.Pause(); break;
+                    case SonglessCommand.Transport.Toggle: player.TogglePlayPause(); break;
+                    case SonglessCommand.Transport.Next: player.Next(); break;
+                    case SonglessCommand.Transport.Previous: player.Previous(); break;
+                }
+                break;
+            case SonglessCommand.Like:
+                var vm = App.Services.PlayerViewModel;
+                if (player.Current is not null && !vm.IsLiked) _ = vm.ToggleLike();
+                break;
+            case SonglessCommand.PlayPlaylist { Name: var name, Shuffle: var shuffle }:
+                var mixes = App.Services.Mixes.All;
+                var index = SonglessCommand.MatchPlaylist([.. mixes.Select(m => m.Title)], name);
+                if (index < 0)
+                {
+                    ShowNotice(Strings.F("No Songless playlist called “{0}”", name), InfoBarSeverity.Warning);
+                    break;
+                }
+                var mix = mixes[index];
+                if (mix.Tracks.Count > 0) player.Play(mix.Tracks.ToList(), shuffled: shuffle, context: mix.Context);
+                break;
+            case SonglessCommand.Open { Link: var target }:
+                OpenLink(target);
+                break;
+        }
+    }
+
+    /// <summary>Opens what a Spotify, YouTube or SoundCloud link points at: plays a song, opens an album, playlist or
+    /// artist. A short link is followed first.</summary>
+    public async void OpenLink(ServiceLink link)
+    {
+        try
+        {
+            if (link is ServiceLink.Short { Url: var url })
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Head, url);
+                using var response = await ShortLinks.SendAsync(request);
+                if (response.RequestMessage?.RequestUri is not { } final || ServiceLink.Parse(final) is not { } parsed || parsed == link)
+                {
+                    ShowNotice(Strings.T("This link doesn't lead to music Songless can open."), InfoBarSeverity.Warning);
+                    return;
+                }
+                link = parsed;
+            }
+            var services = App.Services;
+            if (!services.Has(link.Provider))
+            {
+                ShowNotice(Strings.F("{0} isn't set up.", link.Provider.DisplayName()), InfoBarSeverity.Warning);
+                return;
+            }
+            var provider = services.ProviderFor(link.Provider);
+            switch (link)
+            {
+                case ServiceLink.Item { What: ServiceLink.Kind.Track, Id: var id }:
+                    PlayLinked(await provider.TrackAsync(id));
+                    break;
+                case ServiceLink.Item { What: ServiceLink.Kind.Album, Service: var s, Id: var id }:
+                    Navigate("album", AppServices.PageId(s, id));
+                    break;
+                case ServiceLink.Item { What: ServiceLink.Kind.Playlist, Service: var s, Id: var id }:
+                    Navigate("playlist", AppServices.PageId(s, id));
+                    break;
+                case ServiceLink.Item { What: ServiceLink.Kind.Artist, Service: var s, Id: var id }:
+                    Navigate("artist", AppServices.PageId(s, id));
+                    break;
+                case ServiceLink.SoundCloudPage { Url: var page }:
+                    if (services.SoundCloud is not { } soundcloud)
+                    {
+                        ShowNotice(Strings.T("This link doesn't lead to music Songless can open."), InfoBarSeverity.Warning);
+                        return;
+                    }
+                    var item = await soundcloud.ResolveLinkAsync(page);
+                    if (item is MediaItem.TrackItem { Track: var track }) PlayLinked(track);
+                    else Open(item);
+                    break;
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Info($"link: couldn't open a {link.Provider.RawValue()} link: {Log.Redact(e.Message)}");
+            ShowNotice(e is ProviderException { Kind: ProviderErrorKind.NotFound } ? Strings.T("This link doesn't lead to music Songless can open.") : e.Message,
+                InfoBarSeverity.Warning);
+        }
+    }
+
+    private void PlayLinked(Track track)
+    {
+        App.Services.Player.Play(track);
+        ShowNotice(Strings.F("Playing {0}", track.Title), InfoBarSeverity.Informational);
+    }
+
+    /// <summary>Search: a pasted Spotify, YouTube or SoundCloud link opens what it points at (iOS SearchPage). True when
+    /// the text was one.</summary>
+    private bool OpenPastedLink(AutoSuggestBox box, string text)
+    {
+        if (!(text.Contains('/') || text.StartsWith("spotify:", StringComparison.Ordinal)) || ServiceLink.Find(text) is not { } link) return false;
+        box.Text = "";
+        box.IsSuggestionListOpen = false;
+        OpenLink(link);
+        return true;
+    }
+}

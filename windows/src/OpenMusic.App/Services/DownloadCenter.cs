@@ -11,7 +11,7 @@ namespace OpenMusic.App.Services;
 /// Two at a time; a YouTube bot check pauses everything for 30 minutes. A downloaded song then plays from disk
 /// (<see cref="ServiceStreamResolver.Local"/>), online or not. UI thread.
 /// </summary>
-public sealed class DownloadCenter
+public sealed partial class DownloadCenter
 {
     public enum Status { None, Queued, Downloading, Downloaded, Failed }
 
@@ -60,6 +60,7 @@ public sealed class DownloadCenter
         Store = new DownloadStore(Path.Combine(AppPaths.Root, services.IsDemo ? "Downloads-demo" : "Downloads"));
         if (Store.LoadError is { } error) Log.Info($"downloads: couldn't read the index ({error})");
         Store.Changed += () => services.Dispatcher.TryEnqueue(Raise);
+        WatchNetwork();
     }
 
     /// <summary>Hooks the store into playback: called once at launch, so downloaded songs play from disk.</summary>
@@ -67,6 +68,21 @@ public sealed class DownloadCenter
     {
         var center = Shared;
         services.Streams.Local = center.LocalStream;
+        // Download Liked Songs and Keep Downloaded once the services restored their sign-ins; songs added to a kept
+        // Songless playlist (here or on another device) download too.
+        services.Mixes.Changed += () =>
+        {
+            if (center.Kept.Any(k => k.Kind == "mix")) services.Dispatcher.TryEnqueue(() => center.SyncKept(force: true));
+        };
+        var later = services.Dispatcher.CreateTimer();
+        later.IsRepeating = false;
+        later.Interval = TimeSpan.FromSeconds(8);
+        later.Tick += (_, _) =>
+        {
+            center.SyncLiked();
+            center.SyncKept(force: true);
+        };
+        later.Start();
         // A song whose own service can't play it now (Spotify offline or without Connect) plays its saved copy.
         var inner = services.Player.Substitute;
         services.Player.Substitute = async (track, error) =>
@@ -99,11 +115,13 @@ public sealed class DownloadCenter
 
     public bool IsDownloaded(Track track) => Store.IsDownloaded(track);
 
-    /// <summary>Puts songs in line (ones already saved or waiting are skipped) and says how many.</summary>
-    public int Download(IEnumerable<Track> tracks, string? what = null)
+    /// <summary>Puts songs in line (ones already saved or waiting are skipped) and says how many. <paramref name="auto"/>
+    /// (Download Liked Songs, Keep Downloaded): songs that failed are left until tried again by hand.</summary>
+    public int Download(IEnumerable<Track> tracks, string? what = null, bool auto = false)
     {
         var list = tracks.Where(t => t.IsPlayable).ToList();
-        foreach (var t in list) _failedTracks.Remove(DownloadStore.SongId(t));
+        if (auto) list = [.. list.Where(t => !_queue.Failed.ContainsKey(DownloadStore.SongId(t)))];
+        else foreach (var t in list) _failedTracks.Remove(DownloadStore.SongId(t));
         var added = _queue.Enqueue(list, Store.IsDownloaded);
         if (what is not null)
         {
@@ -157,6 +175,8 @@ public sealed class DownloadCenter
 
     private void Pump()
     {
+        // Offline: everything waits until the connection is back (CheckNetwork pumps then).
+        if (!IsOnline) return;
         while (_queue.TakeNext() is { } job)
         {
             var cts = new CancellationTokenSource();
@@ -191,7 +211,21 @@ public sealed class DownloadCenter
         try
         {
             var (target, source) = await SourceAsync(track, ct);
-            var stream = await _services.Streams.ResolveStreamAsync(target, forceRefresh: false, ct);
+            PlayableStream stream;
+            try
+            {
+                stream = await _services.Streams.ResolveStreamAsync(target, forceRefresh: false, ct);
+            }
+            catch (Exception e) when (e is not OperationCanceledException && target.Provider == ProviderId.YouTubeMusic)
+            {
+                // Age-restricted or removed on YouTube: the SoundCloud copy is saved (Play from SoundCloud Instead).
+                if (await _services.SoundCloudCopyAsync(target, e, forDownload: true) is not { } copy) throw;
+                var clean = new Dictionary<string, string>(copy.Extra);
+                clean.Remove("substituteFor");
+                clean.Remove("substituteFrom");
+                source = copy with { Extra = clean };
+                stream = await _services.Streams.ResolveStreamAsync(source, forceRefresh: false, ct);
+            }
             var progress = new Progress<double>(p =>
             {
                 if (!_active.TryGetValue(job.Id, out var a)) return;
@@ -217,8 +251,10 @@ public sealed class DownloadCenter
                 Date = DateTimeOffset.UtcNow,
                 Duration = stream.Duration ?? source?.Duration ?? track.Duration,
             });
-            Log.Info($"downloads: saved a {track.Provider.RawValue()} song, {bytes / 1024} KB{(source is null ? "" : " from its YouTube Music copy")}");
+            Log.Info($"downloads: saved a {track.Provider.RawValue()} song, {bytes / 1024} KB{(source is null ? "" : $" from its {source.Provider.DisplayName()} copy")}");
             _queue.Complete(job.Id);
+            // The Canvas clip goes with it (in the background: the next song needn't wait).
+            _ = SaveCanvasAsync(track, job.Id, CancellationToken.None);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

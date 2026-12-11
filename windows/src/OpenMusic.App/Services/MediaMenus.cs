@@ -249,6 +249,8 @@ public static partial class MediaMenus
         {
             // Bound to the account the action was offered for: a sign-in that changed since sends nothing.
             await P(track.Provider).SetLikedAsync(track, liked, account);
+            // Download Liked Songs: a new like is saved too.
+            if (liked) DownloadCenter.Shared.Liked(track);
             S.Cache.RemoveWhere(k => k.StartsWith("library:all:LikedSongs", StringComparison.Ordinal));
             Shell.ShowNotice(liked ? Strings.F("Added “{0}” to Liked Songs", track.Title) : Strings.F("Removed “{0}” from Liked Songs", track.Title), InfoBarSeverity.Success);
             return true;

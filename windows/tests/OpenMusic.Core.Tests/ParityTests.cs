@@ -259,4 +259,34 @@ public class ParityTests
         Assert.True(state.IsDownloading);
         Assert.Equal("mix:" + Guid.Empty.ToString().ToUpperInvariant(), KeptCollection.Of(new Mix { Id = Guid.Empty, Title = "m" }).Id);
     }
+
+    // MARK: Links on the command line, Spotify wake
+
+    [Fact]
+    public void LinksAreFoundOnACommandLine()
+    {
+        Assert.Equal("songless://next", SonglessCommand.FindLink("--jump x \"songless://next\"")!.OriginalString);
+        var quoted = SonglessCommand.FindLink("\"songless://playlist?name=Road Trip&shuffle=1\"");
+        Assert.Equal(new SonglessCommand.PlayPlaylist("Road Trip", true), SonglessCommand.Parse(quoted!));
+        Assert.Null(SonglessCommand.FindLink("--demo --size 800x600"));
+        Assert.True(SonglessCommand.Parse(new Uri("songless://next"))!.StaysInBackground);
+        Assert.True(SonglessCommand.Parse(new Uri("songless://like"))!.StaysInBackground);
+        Assert.False(SonglessCommand.Parse(new Uri("songless://playlist?name=x"))!.StaysInBackground);
+    }
+
+    [Fact]
+    public void SpotifyWakesOnlyWhenNothingCanPlay()
+    {
+        var here = "MYPC";
+        var phone = new OpenMusic.Providers.Spotify.SpotifyConnectEngine.Device("1", "Phone", "Smartphone", false);
+        var pc = new OpenMusic.Providers.Spotify.SpotifyConnectEngine.Device("2", "mypc", "Computer", false);
+        var activeSpeaker = new OpenMusic.Providers.Spotify.SpotifyConnectEngine.Device("3", "Kitchen", "Speaker", true);
+        Assert.True(OpenMusic.Providers.Spotify.SpotifyConnectEngine.NeedsWake([], here));
+        Assert.True(OpenMusic.Providers.Spotify.SpotifyConnectEngine.NeedsWake([phone], here));
+        Assert.False(OpenMusic.Providers.Spotify.SpotifyConnectEngine.NeedsWake([phone, pc], here));
+        Assert.False(OpenMusic.Providers.Spotify.SpotifyConnectEngine.NeedsWake([phone, activeSpeaker], here));
+        Assert.Equal("2", OpenMusic.Providers.Spotify.SpotifyConnectEngine.Pick([activeSpeaker, phone, pc], here)!.Id);
+        Assert.Equal("3", OpenMusic.Providers.Spotify.SpotifyConnectEngine.Pick([phone, activeSpeaker], here)!.Id);
+        Assert.Null(OpenMusic.Providers.Spotify.SpotifyConnectEngine.Pick([], here));
+    }
 }
