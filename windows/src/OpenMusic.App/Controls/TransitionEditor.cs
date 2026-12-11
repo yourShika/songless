@@ -545,7 +545,7 @@ public sealed class TransitionEditor
                 // Automatic: with what Flow picked for these two songs.
                 Content = auto ? (picked is not { } p || _choice.Style == TransitionStyle.Cut ? T("Automatic")
                         : NoBeat ? $"{T("Automatic")} · {LengthText(p)}"
-                        : F("Automatic · {0} beats · {1} s", p.Beats, p.Length.ToString("0.0", CultureInfo.CurrentCulture)))
+                        : $"{T("Automatic")} · {FlowText.Beats(p.Beats)} · {F("{0} s", p.Length.ToString("0.0", CultureInfo.CurrentCulture))}")
                     : NoBeat && _infoA is not null ? F("{0} s", seconds) : $"{FlowText.Beats(n)} · {F("{0} s", seconds)}",
             };
             AutomationProperties.SetAutomationId(button, auto ? "TransitionBeats-auto" : "TransitionBeats-" + n);

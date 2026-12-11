@@ -1,5 +1,7 @@
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace OpenMusic.Core.Tests;
 
@@ -102,6 +104,37 @@ public class FlowAutoBeatsTests
         Assert.Equal(sixteen, JsonSerializer.Deserialize(json, FlowJsonContext.Default.TransitionChoice));
         // Any other 16 is written as before.
         Assert.Equal("""{"style":"blend","beats":16}""", JsonSerializer.Serialize(sixteen with { Style = TransitionStyle.Blend }, FlowJsonContext.Default.TransitionChoice));
+    }
+
+    [Fact]
+    public void AContextOutsideCoreKeepsASixteenPickedOnPurpose()
+    {
+        // The app saves Flow's settings (and backs them up) through its own source-generated context, AppSettingsJson in
+        // OpenMusic.App, which silently leaves out any member it can't see: every JSON member of the stored types must be
+        // public. (This assembly sees Core's internals, so the round trip below alone wouldn't catch an internal one.)
+        foreach (var type in new[] { typeof(FlowSettings), typeof(TransitionChoice), typeof(TransitionMix), typeof(TransitionCurve), typeof(CurvePair), typeof(FlowInfo), typeof(BeatGrid) })
+            foreach (var m in type.GetMembers(BindingFlags.Instance | BindingFlags.NonPublic))
+                Assert.False(m.IsDefined(typeof(JsonIncludeAttribute)) || m.IsDefined(typeof(JsonPropertyNameAttribute)), $"{type.Name}.{m.Name} isn't public");
+        Assert.True(typeof(TransitionChoice).GetProperty(nameof(TransitionChoice.FixedLength))!.GetMethod!.IsPublic);
+
+        // Flow (Automatic) with 16 beats picked on purpose, as Settings › Flow's default and a song's own: still 16 after
+        // a save and a load through a context like the app's.
+        var s = new FlowSettings { Flow = true, FlowDefault = new TransitionChoice { Beats = 16 } };
+        s.SetTransition(new TransitionChoice { Beats = 16 }, after: "youtubeMusic:x");
+        s.SetTransition(new TransitionChoice(), after: "youtubeMusic:y");
+        var json = JsonSerializer.Serialize(s, OutsideCoreJson.Default.FlowSettings);
+        var node = JsonNode.Parse(json)!;
+        Assert.Equal("""{"style":"auto","beats":16,"fixedLength":true}""", node["flowDefault"]!.ToJsonString());
+        Assert.Equal("""{"style":"auto","beats":16,"fixedLength":true}""", node["transitions"]!["youtubeMusic:x"]!.ToJsonString());
+        Assert.Equal("""{"style":"auto","beats":0}""", node["transitions"]!["youtubeMusic:y"]!.ToJsonString());
+        var back = JsonSerializer.Deserialize(json, OutsideCoreJson.Default.FlowSettings)!.Normalize();
+        Assert.Equal(16, back.FlowDefault.Beats);
+        Assert.False(back.FlowDefault.IsAutomaticLength);
+        Assert.Equal(16, back.TransitionAfter("youtubeMusic:x")!.Beats);
+        Assert.True(back.TransitionAfter("youtubeMusic:y")!.IsAutomaticLength);
+        Assert.Equal(s.Transitions, back.Transitions);
+        // The same JSON read through Core's own context.
+        Assert.Equal(16, JsonSerializer.Deserialize(json, FlowJsonContext.Default.FlowSettings)!.FlowDefault.Beats);
     }
 
     [Fact]
@@ -233,3 +266,8 @@ public class FlowAutoBeatsTests
         Assert.Equal(16, fade.Beats);
     }
 }
+
+/// <summary>A source-generated context outside OpenMusic.Core, like the app's AppSettingsJson (settings and backups).</summary>
+[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSerializable(typeof(FlowSettings))]
+internal sealed partial class OutsideCoreJson : JsonSerializerContext;

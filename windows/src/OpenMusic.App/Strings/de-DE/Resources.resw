@@ -4780,6 +4780,10 @@
     <value>Galaxie</value>
     <comment>Galaxy</comment>
   </data>
+  <data name="T_ABDB2DD8" xml:space="preserve">
+    <value>Automatisch · {0} s</value>
+    <comment>Automatic · {0} s</comment>
+  </data>
   <data name="T_AC89B89D" xml:space="preserve">
     <value>Nimm Strg, Alt, Umschalt oder Win mit einer Taste.</value>
     <comment>Use Ctrl, Alt, Shift or Win with a key.</comment>

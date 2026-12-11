@@ -26,7 +26,13 @@ public static class FlowText
         _ => T("A plain crossfade, without matching beats."),
     };
 
-    public static string Beats(int beats) => F("{0} beats", beats);
+    /// <summary>"16 beats". Polish counts 2 to 4 (and 22 to 24 and so on, not 12 to 14) with another word than 5 and
+    /// up ("4 bity", "32 bity", "16 bitów", as the iPhone's Localizable.stringsdict), so it has a text of its own for
+    /// those: "{0} beats (few)", in Polish only (scripts/windows-strings-extra.json).</summary>
+    public static string Beats(int beats) => F(Strings.Current == "pl" && IsPolishFew(beats) ? "{0} beats (few)" : "{0} beats", beats);
+
+    /// <summary>Polish's "few" plural (CLDR): ends in 2, 3 or 4, but not in 12, 13 or 14.</summary>
+    public static bool IsPolishFew(int n) => Math.Abs(n) % 10 is >= 2 and <= 4 && Math.Abs(n) % 100 is not (>= 12 and <= 14);
 
     /// <summary>A length to pick: "Automatic" (Flow picks it for each pair of songs) or "16 beats".</summary>
     public static string Length(int beats) => beats == TransitionChoice.AutomaticBeats ? T("Automatic") : Beats(beats);

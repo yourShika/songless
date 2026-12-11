@@ -1232,8 +1232,10 @@
 "Drag a song sideways to move it, the right edge of the box to change how long they play together." = "Przeciągnij utwór w bok, aby go przesunąć, a prawą krawędź pola, aby zmienić, jak długo grają razem.";
 "Reset Positions" = "Resetuj pozycje";
 "Presets" = "Ustawienia wstępne";
-"%lld beats · %@ s" = "%lld uderzeń · %@ s";
-"Automatic · %lld beats · %@ s" = "Automatycznie · %1$lld uderzeń · %2$@ s";
+"%lld beats · %@ s" = "%lld bitów · %@ s";
+"Automatic · %lld beats · %@ s" = "Automatycznie · %1$lld bitów · %2$@ s";
+"Automatic · %@ s" = "Automatycznie · %@ s";
+"%@ s" = "%@ s";
 "Volume" = "Głośność";
 "EQ" = "EQ";
 "Tempo" = "Tempo";

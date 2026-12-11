@@ -1234,6 +1234,8 @@
 "Presets" = "Presets";
 "%lld beats · %@ s" = "%lld beats · %@ s";
 "Automatic · %lld beats · %@ s" = "Automatic · %lld beats · %@ s";
+"Automatic · %@ s" = "Automatic · %@ s";
+"%@ s" = "%@ s";
 "Volume" = "Volume";
 "EQ" = "EQ";
 "Tempo" = "Tempo";

@@ -255,7 +255,9 @@ public enum FlowPlanner {
     /// - B's build-up of u beats before its drop: the longest length up to u, so the drop arrives as A leaves.
     /// - Blend or Filter: both songs at full loudness where they meet (drop into drop), 8 beats; else (Blend) both
     ///   steady over 32 beats, 32.
-    /// - Bars both sides are sure of: 16 and 32 a little more (whole phrases counted back from the song's end).
+    /// - Bars both sides are sure of (confidence 0.5 or more): 16 and 32, a whole phrase or two, a point more. Where the
+    ///   transition then starts is the planner's (a bar `n` beats or more before A's last beat); whether it ends on one
+    ///   of the songs' own phrase boundaries isn't checked.
     /// Lengths that don't fit in what was measured of A are left out; when none of the style's fit, the longest that does.
     static func autoBeats(style: TransitionStyle, gridA: BeatGrid, last: Int, gridB: BeatGrid?, firstB: Int, bend: Double?) -> Int {
         let options = TransitionChoice.beatOptions

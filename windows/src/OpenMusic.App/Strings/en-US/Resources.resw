@@ -3104,6 +3104,10 @@
     <value>Syncing with {0} other devices</value>
     <comment>Syncing with {0} other devices</comment>
   </data>
+  <data name="T_ABDB2DD8" xml:space="preserve">
+    <value>Automatic · {0} s</value>
+    <comment>Automatic · {0} s</comment>
+  </data>
   <data name="T_ACAB934F" xml:space="preserve">
     <value>Like the song that's playing</value>
     <comment>Like the song that's playing</comment>

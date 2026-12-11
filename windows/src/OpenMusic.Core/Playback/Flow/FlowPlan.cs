@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text.Json.Serialization;
 
 namespace OpenMusic.Core;
@@ -64,9 +65,13 @@ public sealed record TransitionChoice : IJsonOnDeserialized
     /// <summary>Picked part by part in the editor (volume, EQ, filter, effect); null: what the style does.</summary>
     [JsonPropertyName("mix")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public TransitionMix? Mix { get; init; }
 
-    /// <summary>Written (true) only for the old default's shape picked on purpose, which would otherwise read as automatic.</summary>
-    [JsonInclude] [JsonPropertyName("fixedLength")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    internal bool? FixedLength { get => IsOldDefault ? true : null; init => _fixedRead = value == true; }
+    /// <summary>Written (true) only for the old default's shape picked on purpose, which would otherwise read as automatic.
+    /// For JSON only (set <see cref="Beats"/> instead). Public on purpose: the app saves its settings through its own
+    /// source-generated context (AppSettingsJson in OpenMusic.App), which leaves out members it can't see, and an
+    /// internal one would turn a 16 picked on purpose back into an automatic length after a restart.</summary>
+    [JsonPropertyName("fixedLength")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public bool? FixedLength { get => IsOldDefault ? true : null; init => _fixedRead = value == true; }
 
     /// <summary><see cref="Beats"/> for "Flow picks the length" (what the plan then takes is its <see cref="FlowPlan.Beats"/>).</summary>
     public const int AutomaticBeats = 0;
@@ -266,7 +271,9 @@ public static class FlowPlanner
     /// <item>B's build-up of u beats before its drop: the longest length up to u, so the drop arrives as A leaves.</item>
     /// <item>Blend or Filter: both songs at full loudness where they meet (drop into drop), 8 beats; else (Blend) both
     /// steady over 32 beats, 32.</item>
-    /// <item>Bars both sides are sure of: 16 and 32 a little more (whole phrases counted back from the song's end).</item>
+    /// <item>Bars both sides are sure of (confidence 0.5 or more): 16 and 32, a whole phrase or two, a point more. Where
+    /// the transition then starts is the planner's (a bar n beats or more before A's last beat); whether it ends on one of
+    /// the songs' own phrase boundaries isn't checked.</item>
     /// </list>
     /// Lengths that don't fit in what was measured of A are left out; when none of the style's fit, the longest that does.
     /// </summary>

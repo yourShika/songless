@@ -458,7 +458,7 @@ struct TransitionEditor: View {
                         }
                     } label: {
                         HStack(spacing: 6) {
-                            Self.lengthLine(choice, plan: plan)
+                            Self.lengthLine(choice, plan: plan, noBeat: infoA?.tail?.isTrusted != true)
                             Image(systemName: "chevron.down").font(.caption.weight(.semibold))
                         }
                     }
@@ -602,15 +602,16 @@ private struct DetailRow<Value: View>: View {
 
 extension TransitionEditor {
     /// The length as the timing page shows it: "16 beats · 7.5 s", with an automatic length the one Flow picked
-    /// ("Automatic · 8 beats · 3.8 s"); a fade without a beat counts half seconds, as its plan does.
-    static func lengthLine(_ choice: TransitionChoice, plan: FlowPlan?) -> Text {
+    /// ("Automatic · 8 beats · 3.8 s"). Without a trusted beat at A's end (`noBeat`, as Windows' `NoBeat`) the songs
+    /// just crossfade and its plan counts half seconds, so only the seconds: "8.0 s", "Automatic · 8.0 s".
+    static func lengthLine(_ choice: TransitionChoice, plan: FlowPlan?, noBeat: Bool) -> Text {
         let seconds = plan.map { String(format: "%.1f", $0.length) }
         if choice.isAutomaticLength {
             guard let plan, let seconds, choice.style != .cut else { return Text("Automatic") }
-            return Text("Automatic · \(plan.beats) beats · \(seconds) s")
+            return noBeat ? Text("Automatic · \(seconds) s") : Text("Automatic · \(plan.beats) beats · \(seconds) s")
         }
         guard let seconds, choice.style != .cut else { return Text("\(choice.beats) beats") }
-        return Text("\(choice.beats) beats · \(seconds) s")
+        return noBeat ? Text("\(seconds) s") : Text("\(choice.beats) beats · \(seconds) s")
     }
 
     static func time(_ t: TimeInterval) -> String {
@@ -805,19 +806,22 @@ struct TransitionDeck: View {
         }
     }
 
-    /// The length over the box: "16 beats · 7.5 s", after the wand when Flow picked it.
+    /// The length over the box: "16 beats · 7.5 s", after the wand when Flow picked it; only the seconds when the
+    /// songs just crossfade without a beat (its plan counts half seconds then, as on Windows).
     private var lengthLabel: some View {
         let seconds = String(format: "%.1f", plan.length)
+        let noBeat = infoA?.tail?.isTrusted != true
         return HStack(spacing: 4) {
             if choice.isAutomaticLength { Image(systemName: "wand.and.stars") }
-            Text("\(plan.beats) beats · \(seconds) s").monospacedDigit()
+            (noBeat ? Text("\(seconds) s") : Text("\(plan.beats) beats · \(seconds) s")).monospacedDigit()
         }
         .font(.caption2.weight(.semibold))
         .foregroundStyle(Color.white.opacity(drag?.kind == .length ? 0.9 : 0.55))
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(choice.isAutomaticLength ? Text("Automatic · \(plan.beats) beats · \(seconds) s")
-                                                     : Text("\(plan.beats) beats · \(seconds) s"))
+        .accessibilityLabel(choice.isAutomaticLength
+            ? (noBeat ? Text("Automatic · \(seconds) s") : Text("Automatic · \(plan.beats) beats · \(seconds) s"))
+            : (noBeat ? Text("\(seconds) s") : Text("\(plan.beats) beats · \(seconds) s")))
     }
 
     /// Points one beat of the dragged song takes in the deck.
