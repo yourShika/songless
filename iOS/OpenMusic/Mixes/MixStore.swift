@@ -9,6 +9,12 @@ struct Mix: Identifiable, Hashable, Codable, Sendable {
     var tracks: [Track]
     var created: Date
     var updated: Date
+    /// The listener's own words about it, under the title.
+    var about: String?
+    /// A cover the listener picked: a square JPEG of at most 600 px (shared with the other devices).
+    var cover: Data?
+    /// Pinned to the top of Library, in the order pinned. Nil: not pinned.
+    var pinned: Date?
 
     init(id: UUID = UUID(), title: String, tracks: [Track] = [], created: Date = Date()) {
         self.id = id
@@ -74,8 +80,17 @@ final class MixStore {
 
     func mix(_ id: UUID) -> Mix? { mixes.first { $0.id == id } }
 
-    /// Newest first in Library.
-    var sorted: [Mix] { mixes.sorted { $0.updated > $1.updated } }
+    /// Pinned first (in the order pinned), then newest first, in Library.
+    var sorted: [Mix] {
+        mixes.sorted { a, b in
+            switch (a.pinned, b.pinned) {
+            case let (x?, y?): x < y
+            case (.some, nil): true
+            case (nil, .some): false
+            case (nil, nil): a.updated > b.updated
+            }
+        }
+    }
 
     @discardableResult
     func create(title: String, tracks: [Track] = []) -> Mix {
@@ -127,6 +142,23 @@ final class MixStore {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let i = index(id), !name.isEmpty else { return }
         mixes[i].title = name
+        touch(i)
+    }
+
+    /// Title, description and cover from Edit Details. `cover`: nil keeps the cover, `.some(nil)` removes it.
+    func edit(_ id: UUID, title: String, about: String, cover: Data??) {
+        guard let i = index(id) else { return }
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !name.isEmpty { mixes[i].title = name }
+        let words = about.trimmingCharacters(in: .whitespacesAndNewlines)
+        mixes[i].about = words.isEmpty ? nil : words
+        if let cover { mixes[i].cover = cover }
+        touch(i)
+    }
+
+    func setPinned(_ id: UUID, _ pinned: Bool) {
+        guard let i = index(id), (mixes[i].pinned != nil) != pinned else { return }
+        mixes[i].pinned = pinned ? Date() : nil
         touch(i)
     }
 

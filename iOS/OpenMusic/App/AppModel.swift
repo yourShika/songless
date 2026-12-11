@@ -134,7 +134,8 @@ final class AppModel {
     /// The "New Playlist" sheet, with the songs to put in it.
     var mixPrompt: MixPrompt?
     /// The "Rename Playlist" sheet's playlist.
-    var mixRename: UUID?
+    /// The Songless playlist whose Edit Details sheet is up.
+    var mixEdit: UUID?
     /// The "Convert Playlist" sheet's source.
     var convertRequest: ConvertRequest?
     /// Bumped when sign-in state changes, so library pages reload.

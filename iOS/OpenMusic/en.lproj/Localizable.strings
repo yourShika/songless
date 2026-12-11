@@ -1174,3 +1174,14 @@
 "Played Before" = "Played Before";
 "Shown" = "Shown";
 "Hidden" = "Hidden";
+
+/* Songless Playlists */
+"Edit Details…" = "Edit Details…";
+"Edit Details" = "Edit Details";
+"Pin to Top" = "Pin to Top";
+"Unpin" = "Unpin";
+"Pinned" = "Pinned";
+"Choose Photo" = "Choose Photo";
+"Remove Photo" = "Remove Photo";
+"Description" = "Description";
+"What's it for? (Optional)" = "What's it for? (Optional)";

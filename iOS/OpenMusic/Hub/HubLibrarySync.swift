@@ -148,18 +148,28 @@ private struct SharedMix: Codable {
     /// Unix ms.
     var created: Int64
     var updated: Int64
+    /// Description, cover (base64 JPEG) and when it was pinned (unix ms); left out when unset.
+    var about: String?
+    var cover: Data?
+    var pinned: Int64?
 
     init(_ mix: Mix) {
         title = mix.title
         tracks = mix.tracks.map(HubTrack.init)
         created = Int64(mix.created.timeIntervalSince1970 * 1000)
         updated = Int64(mix.updated.timeIntervalSince1970) * 1000
+        about = mix.about
+        cover = mix.cover
+        pinned = mix.pinned.map { Int64($0.timeIntervalSince1970 * 1000) }
     }
 
     func mix(id: UUID) -> Mix {
         var mix = Mix(id: id, title: title, tracks: tracks.compactMap(Track.init(hub:)),
                       created: Date(timeIntervalSince1970: TimeInterval(created) / 1000))
         mix.updated = Date(timeIntervalSince1970: TimeInterval(updated) / 1000)
+        mix.about = about
+        mix.cover = cover
+        mix.pinned = pinned.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) }
         return mix
     }
 }

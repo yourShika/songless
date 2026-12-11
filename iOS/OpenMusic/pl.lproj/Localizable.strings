@@ -1174,3 +1174,14 @@
 "Played Before" = "Odtworzone wcześniej";
 "Shown" = "Widoczne";
 "Hidden" = "Ukryte";
+
+/* Songless Playlists */
+"Edit Details…" = "Edytuj szczegóły…";
+"Edit Details" = "Edytuj szczegóły";
+"Pin to Top" = "Przypnij na górze";
+"Unpin" = "Odepnij";
+"Pinned" = "Przypięta";
+"Choose Photo" = "Wybierz zdjęcie";
+"Remove Photo" = "Usuń zdjęcie";
+"Description" = "Opis";
+"What's it for? (Optional)" = "Do czego służy? (Opcjonalnie)";
