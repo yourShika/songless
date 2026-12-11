@@ -29,7 +29,7 @@ struct LyricsCardSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                LyricsCard(track: track, lines: picked.isEmpty ? [String(localized: "Pick the lines for your card.", bundle: .app)] : picked,
+                LyricsShareCard(track: track, lines: picked.isEmpty ? [String(localized: "Pick the lines for your card.", bundle: .app)] : picked,
                            cover: cover, accent: accent, dark: dark)
                     .frame(width: 300)
                     .scaleEffect(0.9)
@@ -95,14 +95,14 @@ struct LyricsCardSheet: View {
     /// The card as a picture, three times the size it shows.
     private func render() {
         guard !picked.isEmpty else { shareImage = nil; return }
-        let renderer = ImageRenderer(content: LyricsCard(track: track, lines: picked, cover: cover, accent: accent, dark: dark).frame(width: 360))
+        let renderer = ImageRenderer(content: LyricsShareCard(track: track, lines: picked, cover: cover, accent: accent, dark: dark).frame(width: 360))
         renderer.scale = 3
         if let image = renderer.uiImage { shareImage = Image(uiImage: image) }
     }
 }
 
 /// The card: the lines large, the song under them, the song's color behind.
-struct LyricsCard: View {
+struct LyricsShareCard: View {
     let track: Track
     let lines: [String]
     let cover: UIImage?
