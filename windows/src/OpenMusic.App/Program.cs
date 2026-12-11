@@ -21,15 +21,22 @@ public static class Program
         var isolated = args.Any(a => a is "--demo" or "--snapshot");
         if (!isolated)
         {
-            var main = AppInstance.FindOrRegisterForKey(InstanceKey);
-            if (!main.IsCurrent)
+            for (var attempt = 1; ; attempt++)
             {
-                var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
-                // Off the STA thread: redirecting waits on a cross-process call.
-                Task.Run(() => main.RedirectActivationToAsync(activation).AsTask()).Wait(TimeSpan.FromSeconds(10));
-                return 0;
+                var main = AppInstance.FindOrRegisterForKey(InstanceKey);
+                if (main.IsCurrent)
+                {
+                    main.Activated += (_, e) => App.OnRedirected(e);
+                    break;
+                }
+                var handed = HandTo(main);
+                if (handed == Handover.Done) return 0;
+                // A redirect that failed outright: the running one may have just quit, so look again once (this start
+                // then becomes the running one). One that hangs, or fails twice, is told to the listener.
+                if (handed == Handover.Failed && attempt == 1) continue;
+                ShowNotResponding();
+                return 1;
             }
-            main.Activated += (_, e) => App.OnRedirected(e);
         }
         Application.Start(callback =>
         {
@@ -38,6 +45,43 @@ public static class Program
             new App();
         });
         return 0;
+    }
+
+    private enum Handover { Done, Hung, Failed }
+
+    /// <summary>Hands this start (or link) to the running instance. Off the STA thread: redirecting waits on a
+    /// cross-process call. A running Songless that doesn't answer within 10 s is hung (a launch that fails before its
+    /// window shows ends its process, App.StartupFailed, so this is a rare one).</summary>
+    private static Handover HandTo(AppInstance main)
+    {
+        try
+        {
+            var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
+            if (Task.Run(() => main.RedirectActivationToAsync(activation).AsTask()).Wait(TimeSpan.FromSeconds(10))) return Handover.Done;
+            Log.Error($"the running {OpenMusic.Core.ProductInfo.Name} didn't take this start within 10 s");
+            return Handover.Hung;
+        }
+        catch (Exception e)
+        {
+            Log.Error($"couldn't hand this start to the running {OpenMusic.Core.ProductInfo.Name}", e is AggregateException { InnerException: { } inner } ? inner : e);
+            return Handover.Failed;
+        }
+    }
+
+    /// <summary>The running instance didn't take this start: a plain message box (no XAML in this process), in the
+    /// language picked in Settings, so a click on the shortcut never seems to do nothing.</summary>
+    private static void ShowNotResponding()
+    {
+        try
+        {
+            string language = "";
+            try { language = new AppSettings(Path.Combine(AppPaths.Root, "settings.json")).Values.Language; } catch (Exception) { }
+            Strings.Apply(language);
+            var name = OpenMusic.Core.ProductInfo.Name;
+            var text = Strings.F("{0} is already running but not responding. End it in Task Manager and start it again.", name);
+            Interop.Native.MessageBox(IntPtr.Zero, text, name, Interop.Native.MB_OK | Interop.Native.MB_ICONERROR | Interop.Native.MB_SETFOREGROUND);
+        }
+        catch (Exception) { }
     }
 
     /// <summary>Registers <c>songless:</c> for this user (HKCU) to open this exe, so the browser can hand sign-ins back.</summary>

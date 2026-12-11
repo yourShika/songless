@@ -663,7 +663,10 @@
     "Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices.": "Deine Songless-Playlists und dein Hörverlauf für die Statistik gehen an diesen Hub und sind auf seinen anderen Geräten gleich.",
     "Pair with {0} at {1}?": "Mit {0} unter {1} koppeln?",
     "Pair only with a hub you run yourself. A paired hub sees what this PC plays and can control it.": "Kopple nur mit einem Hub, den du selbst betreibst. Ein gekoppelter Hub sieht, was dieser PC spielt, und kann ihn steuern.",
-    "Show Files": "Dateien zeigen"
+    "Show Files": "Dateien zeigen",
+    "{0} couldn't start.": "{0} konnte nicht starten.",
+    "What went wrong is in its log: {0}": "Was schiefging, steht im Protokoll: {0}",
+    "{0} is already running but not responding. End it in Task Manager and start it again.": "{0} läuft bereits, reagiert aber nicht. Beende es im Task-Manager und starte es erneut."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1329,6 +1332,9 @@
     "Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices.": "Twoje playlisty Songless i historia słuchania do statystyk trafią do tego huba i będą takie same na jego innych urządzeniach.",
     "Pair with {0} at {1}?": "Sparować z {0} pod adresem {1}?",
     "Pair only with a hub you run yourself. A paired hub sees what this PC plays and can control it.": "Paruj tylko z hubem, który sam uruchamiasz. Sparowany hub widzi, co gra ten komputer, i może nim sterować.",
-    "Show Files": "Pokaż pliki"
+    "Show Files": "Pokaż pliki",
+    "{0} couldn't start.": "Nie udało się uruchomić aplikacji {0}.",
+    "What went wrong is in its log: {0}": "Szczegóły błędu są w dzienniku: {0}",
+    "{0} is already running but not responding. End it in Task Manager and start it again.": "Aplikacja {0} jest już uruchomiona, ale nie odpowiada. Zakończ ją w Menedżerze zadań i uruchom ponownie."
   }
 }

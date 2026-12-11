@@ -7,12 +7,13 @@ using System.Text.RegularExpressions;
 namespace OpenMusic.Core.Support;
 
 /// <summary>
-/// A version as Windows Installer compares it: major.minor.build. MSI ignores a fourth field when it decides whether a
-/// package upgrades another, so the updater does too (1.2.0.1 isn't newer than 1.2.0 for it).
+/// Songless's version, x.xx.xx = major . features . fixes (scripts/version.py), compared number by number: 1.135.07 is
+/// newer than 1.35.01. A fourth field is ignored, as Windows Installer ignores it. The MSI's own ProductVersion is mapped
+/// from this one by windows/scripts/build-msi.ps1 (1.35.00 → 1.100.3500) in the same order; the updater never reads it.
 /// </summary>
 public readonly record struct AppVersion(int Major, int Minor, int Build) : IComparable<AppVersion>
 {
-    /// <summary>"1.2", "1.2.0", "v1.2.0" or "1.2.0.0"; null for anything else.</summary>
+    /// <summary>"1.35.00", "1.2", "1.2.0", "v1.2.0" or "1.2.0.0"; null for anything else.</summary>
     public static AppVersion? Parse(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
@@ -42,7 +43,8 @@ public readonly record struct AppVersion(int Major, int Minor, int Build) : ICom
     public static bool operator <=(AppVersion a, AppVersion b) => a.CompareTo(b) <= 0;
     public static bool operator >=(AppVersion a, AppVersion b) => a.CompareTo(b) >= 0;
 
-    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Major}.{Minor}.{Build}");
+    /// <summary>As Songless writes it, x.xx.xx: "1.35.00", the form of About, the MSI's name and the release tags.</summary>
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Major}.{Minor:00}.{Build:00}");
 }
 
 /// <summary>The Windows installer attached to a release: <c>Songless-&lt;version&gt;-x64.msi</c>.</summary>
@@ -50,7 +52,8 @@ public readonly record struct AppVersion(int Major, int Minor, int Build) : ICom
 public sealed record UpdateAsset(string Name, long Size, Uri DownloadUrl, string? Sha256);
 
 /// <summary>A GitHub release that carries a Windows installer. <see cref="Version"/> comes from the installer's
-/// name, not the tag (tags are "v1.2.0" or "windows-v1.2.0", and iPhone releases share the repository).</summary>
+/// name, not the tag. Tags are "windows-v1.35.00" for Windows and "ios-v1.67.00" for the iPhone, whose releases share the
+/// repository (older ones: "v1.2.0"); see docs/maintainers.md#releasing.</summary>
 public sealed record UpdateRelease(AppVersion Version, string Tag, string Title, string Notes, bool Prerelease, UpdateAsset Asset);
 
 /// <summary>Something about an update that went wrong: no answer, a refused address, a file that didn't match.</summary>
@@ -94,8 +97,8 @@ public static partial class AppUpdates
 
     /// <summary>
     /// The releases in the API's answer (<c>GET /repos/…/releases</c>) that carry an installer for
-    /// <paramref name="architecture"/>: drafts, releases without one (the iPhone's), assets still uploading and assets
-    /// whose address isn't this repository's are left out.
+    /// <paramref name="architecture"/>: drafts, releases without one, the iPhone's (tagged <c>ios-v…</c>, even with an
+    /// MSI attached by mistake), assets still uploading and assets whose address isn't this repository's are left out.
     /// </summary>
     public static IReadOnlyList<UpdateRelease> ParseReleases(string json, string architecture = Architecture)
     {
@@ -105,6 +108,7 @@ public static partial class AppUpdates
         foreach (var release in doc.RootElement.EnumerateArray())
         {
             if (release.ValueKind != JsonValueKind.Object || Bool(release, "draft")) continue;
+            if (IsOtherAppsTag(Text(release, "tag_name"))) continue;
             if (!release.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array) continue;
             UpdateAsset? best = null;
             AppVersion bestVersion = default;
@@ -129,6 +133,10 @@ public static partial class AppUpdates
         }
         return list;
     }
+
+    /// <summary>A tag of the iPhone app's releases ("ios-v1.67.00"): never a Windows update.</summary>
+    public static bool IsOtherAppsTag(string? tag) =>
+        tag is not null && tag.TrimStart().StartsWith("ios-", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The newest release newer than <paramref name="current"/>; prereleases only when allowed.</summary>
     public static UpdateRelease? Newest(IEnumerable<UpdateRelease> releases, AppVersion current, bool includePrereleases)
