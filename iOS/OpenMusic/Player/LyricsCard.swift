@@ -1,118 +1,189 @@
 import OpenMusicCore
 import SwiftUI
+import UIKit
 
-/// The lyrics card under the player: scroll down in Now Playing to see the lines around the one being sung,
-/// without leaving the artwork. The expand button (or a tap on the card) opens the full lyrics view.
-struct LyricsCard: View {
+/// Share Lyrics: pick up to six lines, see them on a card in the song's colors, and share the card as a picture.
+struct LyricsCardSheet: View {
     let track: Track
-    let tint: Color
-    let open: () -> Void
-    @Environment(AppModel.self) private var model
-    /// nil while loading; .some(nil) when the song has none.
-    @State private var lyrics: Lyrics??
+    let lyrics: Lyrics
+    var accent: Color = .songless
+    /// The line sung now, chosen at the start.
+    var startLine: Int?
+    @Environment(\.dismiss) private var dismiss
+    @State private var chosen: Set<Int> = []
+    @State private var cover: UIImage?
+    @State private var dark = true
+    @State private var shareImage: Image?
 
-    /// Lines shown at a time.
-    private static let window = 7
+    static let maxLines = 6
+
+    private var lines: [(offset: Int, text: String)] {
+        lyrics.lines.enumerated().map { ($0.offset, $0.element.text) }
+            .filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
+    private var picked: [String] {
+        chosen.sorted().compactMap { i in lyrics.lines.indices.contains(i) ? lyrics.lines[i].text : nil }
+    }
 
     var body: some View {
-        // Nothing to show: no card at all, rather than an empty one.
-        if case .some(.none) = lyrics {
-            EmptyView()
-        } else {
-            card
-                .task(id: track.id) { await load() }
-        }
-    }
-
-    private var card: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Lyrics").font(.headline.weight(.heavy))
-                Spacer()
-                Button(action: open) {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 14, weight: .bold))
-                        .frame(width: 34, height: 34)
-                        .background(.black.opacity(0.28), in: .circle)
+        NavigationStack {
+            VStack(spacing: 0) {
+                LyricsCard(track: track, lines: picked.isEmpty ? [String(localized: "Pick the lines for your card.", bundle: .app)] : picked,
+                           cover: cover, accent: accent, dark: dark)
+                    .frame(width: 300)
+                    .scaleEffect(0.9)
+                    .padding(.vertical, 8)
+                    .animation(.snappy, value: chosen)
+                Picker("Background", selection: $dark) {
+                    Text("Dark").tag(true)
+                    Text("Light").tag(false)
                 }
-                .buttonStyle(PressScale())
-                .accessibilityLabel("Open Lyrics")
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 8)
+                List {
+                    Section {
+                        ForEach(lines, id: \.offset) { line in
+                            let on = chosen.contains(line.offset)
+                            Button {
+                                if on { chosen.remove(line.offset) } else if chosen.count < Self.maxLines { chosen.insert(line.offset) }
+                            } label: {
+                                HStack {
+                                    Text(line.text).foregroundStyle(on ? Color.primary : Color.secondary)
+                                    Spacer()
+                                    Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(on ? accent : Color.secondary)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    } footer: {
+                        Text("Up to \(Self.maxLines) lines.")
+                    }
+                }
+                .listStyle(.insetGrouped)
             }
-            content
-                .frame(maxWidth: .infinity, minHeight: 230, alignment: .topLeading)
-        }
-        .padding(18)
-        .background {
-            // The cover's color, deepened, with a soft light from the top left: its own card, not a flat panel.
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(tint)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(LinearGradient(colors: [.white.opacity(0.12), .black.opacity(0.25)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                }
-        }
-        .contentShape(.rect(cornerRadius: 18))
-        .onTapGesture(perform: open)
-        .accessibilityElement(children: .contain)
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        switch lyrics {
-        case .some(.some(let lyrics)) where lyrics.isSynced:
-            SyncedWindow(lyrics: lyrics, window: Self.window)
-        case .some(.some(let lyrics)):
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(lyrics.lines.prefix(Self.window).enumerated()), id: \.offset) { _, line in
-                    Text(line.text).font(.title3.weight(.bold)).lineLimit(2)
+            .navigationTitle("Share Lyrics")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    if let shareImage, !picked.isEmpty {
+                        ShareLink(item: shareImage, preview: SharePreview(Text(verbatim: track.title), image: shareImage)) {
+                            Text("Share")
+                        }
+                    } else {
+                        Button("Share") {}.disabled(true)
+                    }
                 }
             }
-        default:
-            ProgressView().tint(.white).frame(maxWidth: .infinity, minHeight: 230)
         }
+        .task {
+            if let start = startLine, lyrics.lines.indices.contains(start), !lyrics.lines[start].text.isEmpty {
+                chosen = [start]
+            }
+            guard let url = track.artwork?.url(minPixels: 600) else { render(); return }
+            if let (data, _) = try? await URLSession.shared.data(from: url) { cover = UIImage(data: data) }
+            render()
+        }
+        .onChange(of: chosen) { render() }
+        .onChange(of: dark) { render() }
     }
 
-    private func load() async {
-        if let hit = model.cachedLyrics(track) { lyrics = .some(hit); return }
-        lyrics = nil
-        do {
-            let loaded = try await model.lyrics(for: track)
-            lyrics = .some(loaded?.lines.isEmpty == false ? loaded : nil)
-        } catch is CancellationError {
-        } catch {
-            lyrics = .some(nil)
-        }
+    /// The card as a picture, three times the size it shows.
+    private func render() {
+        guard !picked.isEmpty else { shareImage = nil; return }
+        let renderer = ImageRenderer(content: LyricsCard(track: track, lines: picked, cover: cover, accent: accent, dark: dark).frame(width: 360))
+        renderer.scale = 3
+        if let image = renderer.uiImage { shareImage = Image(uiImage: image) }
     }
 }
 
-/// The sung line and the ones around it; sung lines bright, the rest dimmed. Follows the playback time.
-private struct SyncedWindow: View {
-    let lyrics: Lyrics
-    let window: Int
-    @Environment(AppModel.self) private var model
+/// The card: the lines large, the song under them, the song's color behind.
+struct LyricsCard: View {
+    let track: Track
+    let lines: [String]
+    let cover: UIImage?
+    let accent: Color
+    var dark = true
 
     var body: some View {
-        let active = Self.activeLine(lyrics, at: model.player.currentTime)
-        // One line of what came before, then what is coming.
-        let first = max(0, min((active ?? 0) - 1, lyrics.lines.count - window))
-        let shown = Array(lyrics.lines.indices.dropFirst(first).prefix(window))
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(shown, id: \.self) { i in
-                let line = lyrics.lines[i]
-                Text(line.text.isEmpty ? "♪" : line.text)
-                    .font(.title3.weight(.bold))
-                    .lineLimit(2)
-                    .foregroundStyle(i == active ? .white : (active.map { i < $0 } ?? false) ? .white.opacity(0.55) : .black.opacity(0.55))
-                    .onTapGesture {
-                        if let time = line.time { model.player.seek(to: time) }
+        let ink: Color = dark ? .white : .black
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 12) {
+                Group {
+                    if let cover {
+                        Image(uiImage: cover).resizable().scaledToFill()
+                    } else {
+                        Image(systemName: "music.note").font(.title2).foregroundStyle(ink.opacity(0.6))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(ink.opacity(0.1))
                     }
+                }
+                .frame(width: 48, height: 48)
+                .clipShape(.rect(cornerRadius: 8))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: track.title).font(.headline).lineLimit(1)
+                    Text(verbatim: track.artistLine).font(.subheadline).opacity(0.7).lineLimit(1)
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    Text(verbatim: line)
+                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            HStack(spacing: 6) {
+                Image(systemName: "waveform").font(.caption.weight(.bold))
+                Text(verbatim: "Songless").font(.caption.weight(.bold))
+            }
+            .opacity(0.6)
+        }
+        .foregroundStyle(ink)
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            ZStack {
+                (dark ? Color.black : Color.white)
+                LinearGradient(colors: [accent.opacity(dark ? 0.85 : 0.45), accent.opacity(dark ? 0.35 : 0.15)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
             }
         }
-        .animation(.easeInOut(duration: 0.35), value: active)
+        .clipShape(.rect(cornerRadius: 24))
+    }
+}
+
+/// The button over the lyrics that opens Share Lyrics.
+struct ShareLyricsButton: View {
+    let track: Track
+    let lyrics: Lyrics
+    var accent: Color
+    @Environment(AppModel.self) private var model
+    @State private var sharing = false
+
+    var body: some View {
+        Button {
+            sharing = true
+        } label: {
+            Image(systemName: "square.and.arrow.up.circle")
+                .font(.system(size: 26, weight: .semibold))
+                .symbolRenderingMode(.hierarchical)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(PressScale())
+        .accessibilityLabel(Text("Share Lyrics"))
+        .sheet(isPresented: $sharing) {
+            LyricsCardSheet(track: track, lyrics: lyrics, accent: accent, startLine: currentLine)
+        }
     }
 
-    static func activeLine(_ lyrics: Lyrics, at time: TimeInterval) -> Int? {
-        let now = time + 0.25
-        return lyrics.lines.indices.last { i in (lyrics.lines[i].time ?? .infinity) <= now }
+    /// The line being sung, for synced lyrics.
+    private var currentLine: Int? {
+        guard lyrics.isSynced else { return nil }
+        let time = model.player.currentTime
+        return lyrics.lines.lastIndex { ($0.time ?? .infinity) <= time }
     }
 }

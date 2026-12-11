@@ -32,9 +32,18 @@ struct LyricsPane: View {
                                 .transition(.opacity)
                         }
                     }
-                    .overlay(alignment: .topTrailing) { KaraokeButton().offset(x: 8) }
+                    .overlay(alignment: .topTrailing) {
+                        VStack(spacing: 0) {
+                            KaraokeButton()
+                            ShareLyricsButton(track: track, lyrics: lyrics, accent: accent)
+                        }
+                        .offset(x: 8)
+                    }
                 } else {
                     PlainLyrics(lyrics: lyrics)
+                        .overlay(alignment: .topTrailing) {
+                            ShareLyricsButton(track: track, lyrics: lyrics, accent: accent).offset(x: 8)
+                        }
                 }
             case .loaded:
                 message(title: "No Lyrics", detail: Text("Lyrics aren't available for this song."))

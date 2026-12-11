@@ -1185,3 +1185,11 @@
 "Remove Photo" = "Remove Photo";
 "Description" = "Description";
 "What's it for? (Optional)" = "What's it for? (Optional)";
+
+/* Share Lyrics */
+"Share Lyrics" = "Share Lyrics";
+"Pick the lines for your card." = "Pick the lines for your card.";
+"Background" = "Background";
+"Dark" = "Dark";
+"Light" = "Light";
+"Up to %lld lines." = "Up to %lld lines.";

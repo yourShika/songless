@@ -1185,3 +1185,11 @@
 "Remove Photo" = "Usuń zdjęcie";
 "Description" = "Opis";
 "What's it for? (Optional)" = "Do czego służy? (Opcjonalnie)";
+
+/* Share Lyrics */
+"Share Lyrics" = "Udostępnij tekst";
+"Pick the lines for your card." = "Wybierz wersy na swoją kartę.";
+"Background" = "Tło";
+"Dark" = "Ciemne";
+"Light" = "Jasne";
+"Up to %lld lines." = "Do %lld wersów.";
