@@ -343,6 +343,54 @@ final class AppModel {
         }
     }
 
+    /// A shared Spotify, YouTube or SoundCloud link (pasted in Search, or songless://open?url=…): a song plays, an
+    /// album, playlist or artist opens.
+    func open(link: ServiceLink) {
+        Task {
+            var link = link
+            if case .short(let url) = link {
+                // Follow the short link to the page it stands for.
+                var request = URLRequest(url: url, timeoutInterval: 15)
+                request.httpMethod = "HEAD"
+                guard let final = try? await URLSession.shared.data(for: request).1.url, let parsed = ServiceLink.parse(final),
+                      parsed != link else {
+                    return show(Toast(text: String(localized: "This link doesn't lead to music Songless can open.", bundle: .app), symbol: "link"))
+                }
+                link = parsed
+            }
+            guard let provider = provider(link.provider) else {
+                return show(Toast(text: String(localized: "\(link.provider.displayName) isn't set up.", bundle: .app), symbol: "link"))
+            }
+            do {
+                switch link {
+                case .track(_, let id):
+                    let track = try await provider.track(id: id)
+                    play([track], from: nil)
+                    show(Toast(text: String(localized: "Playing \(track.title)", bundle: .app), symbol: "play.fill"))
+                case .album(let service, let id):
+                    open(.album(Album(providerID: id, provider: service, title: "")))
+                case .playlist(let service, let id):
+                    open(.playlist(Playlist(providerID: id, provider: service, title: "")))
+                case .artist(let service, let id):
+                    open(.artist(Artist(providerID: id, provider: service, name: "")))
+                case .soundcloud(let url):
+                    guard let soundcloud = provider as? SoundCloudProvider else { return }
+                    let item = try await soundcloud.resolve(link: url)
+                    if case .track(let track) = item {
+                        play([track], from: nil)
+                        show(Toast(text: String(localized: "Playing \(track.title)", bundle: .app), symbol: "play.fill"))
+                    } else {
+                        open(item: item)
+                    }
+                case .short:
+                    break
+                }
+            } catch {
+                report(error)
+            }
+        }
+    }
+
     /// "Go to Album" / "Go to Artist" for a track, filling in links the list left out.
     func goToAlbum(_ track: Track) {
         Task {
@@ -383,6 +431,11 @@ final class AppModel {
             if pendingURLs.count < 8 { pendingURLs.append(url) }
             sync?.log?.write("URL queued until launch finishes")
             return
+        }
+        // songless://open?url=<a Spotify, YouTube or SoundCloud link> (a Shortcut in the share sheet can send links here).
+        if url.host() == "open", let shared = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "url" })?.value,
+           let link = ServiceLink.find(in: shared) {
+            return open(link: link)
         }
         for handler in extensions.urlHandlers where handler(url) { return }
     }

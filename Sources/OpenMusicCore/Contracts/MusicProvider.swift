@@ -80,6 +80,8 @@ public protocol MusicProvider: AnyObject, Observable {
     /// The track with its album and artist links filled in, for "Go to Album" and "Go to Artist" when a
     /// list (search rows, top-result cards) left them out. The default returns the track unchanged.
     func linkedTrack(_ track: Track) async throws -> Track
+    /// One song by the service's id (a shared link). The default: not supported.
+    func track(id: String) async throws -> Track
 
     // MARK: Library (requires sign-in)
 
@@ -130,6 +132,8 @@ public extension MusicProvider {
     }
 
     func linkedTrack(_ track: Track) async throws -> Track { track }
+
+    func track(id: String) async throws -> Track { throw ProviderError.notSupported("Opening songs by link") }
 
     func uncachedPlaylist(id: String) async throws -> PlaylistDetail { try await playlist(id: id) }
 

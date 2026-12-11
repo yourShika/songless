@@ -395,6 +395,11 @@ public final class SpotifyProvider: MusicProvider {
 
     // MARK: Entities
 
+    public func track(id: String) async throws -> Track {
+        try requireSignIn()
+        return try await service.track(id: id)
+    }
+
     public func album(id: String) async throws -> AlbumDetail {
         try requireSignIn()
         return try await service.album(id: id)

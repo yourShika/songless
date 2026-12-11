@@ -39,6 +39,12 @@ struct SearchTab: View {
         }
         .onSubmit(of: .search) { model.submitSearch() }
         .onChange(of: model.searchText) { _, text in
+            // A pasted Spotify, YouTube or SoundCloud link opens what it points at.
+            if text.contains("/") || text.hasPrefix("spotify:"), let link = ServiceLink.find(in: text) {
+                model.searchText = ""
+                model.open(link: link)
+                return
+            }
             // Picking a completion fills the field with it: treat that as a submit.
             if suggestions.queries.contains(text) { model.submitSearch() }
             if text.isEmpty { model.submittedQuery = "" }

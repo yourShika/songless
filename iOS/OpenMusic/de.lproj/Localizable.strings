@@ -1102,3 +1102,8 @@
 
 /* Service playlists */
 "Remove from This Playlist" = "Aus dieser Playlist entfernen";
+
+/* Links */
+"This link doesn't lead to music Songless can open." = "Dieser Link führt zu keiner Musik, die Songless öffnen kann.";
+"%@ isn't set up." = "%@ ist nicht eingerichtet.";
+"Opening songs by link" = "Songs per Link öffnen";
