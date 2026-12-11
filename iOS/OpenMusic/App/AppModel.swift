@@ -256,6 +256,7 @@ final class AppModel {
         await refreshLibraryState()
         backfillSpotifyHistory()
         startDownloads()
+        replaceLyricCanvases()
     }
 
     /// Sync starts after the providers restored their sessions, so their sign-ins can be compared with the library's.

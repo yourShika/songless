@@ -445,7 +445,8 @@ enum CanvasIndex {
     static func markChecked(_ videoID: String) { mark(videoID, in: checkedKey) }
 
     /// Clips read for burnt-in lyrics (`CanvasText`).
-    private static let textCheckedKey = "canvas.checkedText"
+    // v2: clips passed with the first, stricter rule (4 of 6 frames) are read again.
+    private static let textCheckedKey = "canvas.checkedText.v2"
 
     static func isTextChecked(_ videoID: String) -> Bool {
         lock.lock(); defer { lock.unlock() }

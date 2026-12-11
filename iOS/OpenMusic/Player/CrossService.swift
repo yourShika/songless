@@ -101,6 +101,41 @@ extension AppModel {
         }
     }
 
+    /// Once per launch, a while after it: every downloaded song's automatic Canvas is read for burnt-in lyrics (on the
+    /// phone, each clip once), and a lyric video is swapped for the song's music video when one can be found now
+    /// (otherwise it goes, and the next play looks again).
+    func replaceLyricCanvases() {
+        guard canvasEnabled else { return }
+        Task(priority: .background) { [weak self] in
+            try? await Task.sleep(for: .seconds(20))
+            guard let self else { return }
+            var replaced = 0, removed = 0
+            for song in self.downloads.songs {
+                guard let name = song.canvasFile else { continue }
+                let track = song.track
+                let key = YouTubeMusicProvider.canvasKey(track)
+                guard CanvasChoices.choice(for: key) == nil else { continue }
+                let url = DownloadStore.shared.fileURL(name)
+                guard FileManager.default.fileExists(atPath: url.path),
+                      await YouTubeMusicProvider.savedClipIsLyricVideo(url) else { continue }
+                self.downloads.setCanvas(nil, for: track)
+                self.canvasCache[track.extra["substituteFor"] ?? track.id] = nil
+                removed += 1
+                guard !self.downloads.isOffline, !YouTubeBotCheck.isPaused, let youtube = self.youtube else { continue }
+                if case .file(let clip)? = await youtube.canvasClip(for: track) {
+                    self.downloads.setCanvas(clip, for: track)
+                    replaced += 1
+                }
+                // One song after the other, gently.
+                try? await Task.sleep(for: .seconds(2))
+            }
+            if removed > 0 {
+                diag("canvas", "downloads: \(removed) lyric video(s) found, \(replaced) replaced by a music video")
+                self.canvasRevision += 1
+            }
+        }
+    }
+
     /// A short muted loop of the song's music video, or nil (no video, turned off, Low Power Mode, sample data).
     func canvas(for track: Track) async -> CanvasClip? {
         guard canvasEnabled, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return nil }
