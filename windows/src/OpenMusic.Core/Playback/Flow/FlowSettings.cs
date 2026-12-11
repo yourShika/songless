@@ -34,7 +34,9 @@ public sealed class FlowSettings
     {
         if (choice is null) Transitions.Remove(after);
         else Transitions[after] = choice;
-        if (Transitions.Count > 2000) Transitions.Remove(Transitions.Keys.First());
+        // Past the cap one set pushes out the oldest other one; a reset pushes out nothing (the hub's TransitionLedger
+        // tells the two apart that way, also over the cap, where a restored backup can leave the list).
+        if (choice is not null && Transitions.Count > 2000) Transitions.Remove(Transitions.Keys.First(k => k != after));
         Changed?.Invoke();
     }
 
@@ -48,7 +50,7 @@ public sealed class FlowSettings
         var key = PairKey(from, to);
         if (choice is null) PairTransitions.Remove(key);
         else PairTransitions[key] = choice;
-        if (PairTransitions.Count > 5000) PairTransitions.Remove(PairTransitions.Keys.First());
+        if (choice is not null && PairTransitions.Count > 5000) PairTransitions.Remove(PairTransitions.Keys.First(k => k != key));
         Changed?.Invoke();
     }
 

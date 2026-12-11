@@ -317,11 +317,12 @@ Examples:
 ## 7a. Library (shared records)
 
 Hubs that send `"features":["library"]` in `welcome` keep records every device shares: the Songless playlists
-(`collection: "mix"`), plays for Stats and Recap (`"play"`) and whatever later needs to be the same everywhere. The hub
-doesn't look inside `data`; it only keeps the newest version of each `collection`/`id`.
+(`collection: "mix"`), plays for Stats and Recap (`"play"`), Flow's transitions (`"transition"`) and whatever later
+needs to be the same everywhere. The hub doesn't look inside `data`; it only keeps the newest version of each
+`collection`/`id`.
 
 A client takes part only while the user shares the library with that hub: the Songless apps ask when pairing ("Share
-Playlists and Plays", off by default) and keep the answer per hub id; without it they neither send nor apply records
+Playlists, Plays and Transitions", off by default; the same switch covers all three) and keep the answer per hub id; without it they neither send nor apply records
 (and keep their revision, so turning it on later catches up). Pairings made before the apps asked share, as before; the
 Windows app's own hosted hub shares by default.
 
@@ -351,6 +352,25 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   in that order). A device that doesn't know a field keeps the rest, but writing the playlist back drops it, so every
   device that edits playlists must carry all three) and `play` (id: `<provider>:<trackId>@<unix seconds>`, `updatedAt` the play's time; data `{ track: Track, at: unix ms,
   seconds }`).
+- `transition`: a Flow transition the listener picked for one song (how it goes into whatever comes next; id
+  `song:<song id>`) or made in the editor for one pair of songs (id `pair:<song id>><song id>`, the pair's key as the
+  apps keep it), where a song id is `<provider>:<trackId>` (`song:youtubeMusic:dQw4w9WgXcQ`,
+  `pair:youtubeMusic:a>spotify:b`). `data` is the transition in the one JSON form both apps already write in settings
+  and backups ([docs/backup.md](../docs/backup.md), Swift's `TransitionChoice`, C#'s `TransitionChoice`): `{ style:
+  "auto"|"blend"|"filter"|"echo"|"cut"|"fade", beats: 4|8|16|32, outShift?, inShift?, mix? }` (the shifts only when not
+  0, `mix` only when it was picked part by part in the editor), e.g. `{"style":"echo","beats":4,"outShift":-2}`.
+  `updatedAt` is when the transition last changed on the device that sends it. A transition set back to the default
+  (no transition of its own) is a removal (`deleted: true`), so the other devices reset it too.
+  - Each app keeps, per transition, when it last changed there and which ones were reset (the iPhone in UserDefaults
+    `hub.transitions.*`, the PC in settings.json `transitionSync`; at most 7000 resets, the oldest forgotten first), and
+    per hub the time of each one the hub has (as for playlists). A change made while away goes out after the catch-up.
+  - Taking a record follows the hub's rule: a later `updatedAt` replaces the transition there; on a tie a removal wins,
+    and otherwise the hub's copy (the one it sends) is taken. A record taken from the hub isn't sent back, and a change
+    made later on the device keeps a later time than any record it took (a clock that runs behind still wins).
+  - Transitions saved before this existed get `updatedAt` 1000 (just after 1970): they go to the hub once but lose to
+    any change made anywhere since. The apps' caps (2000 songs, 5000 pairs) push out the oldest only to make room for
+    one that comes in; that is not a reset and isn't sent. A reset never pushes one out, so it is sent as one even while
+    a restored backup has left the list over the cap. An id longer than 256 characters stays on the device.
 
 ## 8. Commands
 

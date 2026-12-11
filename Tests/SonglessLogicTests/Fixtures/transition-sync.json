@@ -1,0 +1,23 @@
+{
+  "records": [
+    { "collection": "transition", "id": "song:youtubeMusic:yt1", "updatedAt": 1773518400000,
+      "data": {"style":"echo","beats":4,"outShift":-2} },
+    { "collection": "transition", "id": "pair:youtubeMusic:a>spotify:b", "updatedAt": 1773518460000,
+      "data": {"style":"blend","beats":8,"inShift":4,"mix":{"volume":"overlap","eq":"swapEnd","filter":"lowPassIn","effect":"none","customEQ":{"a":{"points":[{"x":0,"y":1},{"x":1,"y":0}]},"b":{"points":[{"x":0,"y":0},{"x":1,"y":1}]}}}} },
+    { "collection": "transition", "id": "song:spotify:c", "updatedAt": 1773518520000, "deleted": true }
+  ],
+  "rules": [
+    { "name": "nothing here", "updatedAt": 2000, "deleted": false, "takes": true },
+    { "name": "a removal of one never here", "updatedAt": 2000, "deleted": true, "takes": true },
+    { "name": "newer than the one here", "updatedAt": 3000, "deleted": false, "changed": 2000, "takes": true },
+    { "name": "older than the one here", "updatedAt": 1000, "deleted": false, "changed": 2000, "takes": false },
+    { "name": "as old as the one here: the hub's copy", "updatedAt": 2000, "deleted": false, "changed": 2000, "takes": true },
+    { "name": "a removal as old as the one here", "updatedAt": 2000, "deleted": true, "changed": 2000, "takes": true },
+    { "name": "a removal older than the one here", "updatedAt": 1999, "deleted": true, "changed": 2000, "takes": false },
+    { "name": "newer than a reset here", "updatedAt": 2001, "deleted": false, "removed": 2000, "takes": true },
+    { "name": "as old as a reset here: the reset stays", "updatedAt": 2000, "deleted": false, "removed": 2000, "takes": false },
+    { "name": "older than a reset here", "updatedAt": 1000, "deleted": false, "removed": 2000, "takes": false },
+    { "name": "a removal as old as a reset here", "updatedAt": 2000, "deleted": true, "removed": 2000, "takes": false },
+    { "name": "any change beats one from before the ledger", "updatedAt": 1001, "deleted": false, "changed": 1000, "takes": true }
+  ]
+}

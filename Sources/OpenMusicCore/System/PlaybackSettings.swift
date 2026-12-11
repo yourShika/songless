@@ -83,9 +83,13 @@ public final class PlaybackSettings {
 
     public func transition(after trackID: String) -> TransitionChoice? { transitions[trackID] }
 
+    /// Past 2000 one set pushes out the oldest other one; a reset pushes out nothing (the hub's ledger tells the two
+    /// apart that way, also over the cap, where a restored backup can leave the list).
     public func setTransition(_ choice: TransitionChoice?, after trackID: String) {
         transitions[trackID] = choice
-        if transitions.count > 2000, let first = transitions.keys.first { transitions[first] = nil }
+        if choice != nil, transitions.count > 2000, let first = transitions.keys.first(where: { $0 != trackID }) {
+            transitions[first] = nil
+        }
     }
 
     /// Transitions made in the editor for one pair of songs (this one into that one), by "a>b".
@@ -97,9 +101,37 @@ public final class PlaybackSettings {
 
     public func transition(from a: String, to b: String) -> TransitionChoice? { pairTransitions[Self.pairKey(a, b)] }
 
+    /// Past 5000 one set pushes out the oldest other one; a reset pushes out nothing (as `setTransition(_:after:)`).
     public func setTransition(_ choice: TransitionChoice?, from a: String, to b: String) {
-        pairTransitions[Self.pairKey(a, b)] = choice
-        if pairTransitions.count > 5000, let first = pairTransitions.keys.first { pairTransitions[first] = nil }
+        let key = Self.pairKey(a, b)
+        pairTransitions[key] = choice
+        if choice != nil, pairTransitions.count > 5000, let first = pairTransitions.keys.first(where: { $0 != key }) {
+            pairTransitions[first] = nil
+        }
+    }
+
+    /// Sets several transitions at once, by song id and by pair key (`pairKey`); nil resets one. One save each (another
+    /// device's through the hub). Past the caps the oldest others go first, as in `setTransition`, and only to make room:
+    /// a list a restored backup left over the cap doesn't shrink here.
+    public func setTransitions(songs: [String: TransitionChoice?], pairs: [String: TransitionChoice?]) {
+        if !songs.isEmpty {
+            let merged = Self.merged(transitions, songs, cap: 2000)
+            if merged != transitions { transitions = merged }
+        }
+        if !pairs.isEmpty {
+            let merged = Self.merged(pairTransitions, pairs, cap: 5000)
+            if merged != pairTransitions { pairTransitions = merged }
+        }
+    }
+
+    private static func merged(_ base: [String: TransitionChoice], _ changes: [String: TransitionChoice?],
+                               cap: Int) -> [String: TransitionChoice] {
+        var all = base
+        for (key, choice) in changes { all[key] = choice }
+        while all.count > max(cap, base.count), let first = all.keys.first(where: { changes.index(forKey: $0) == nil }) ?? all.keys.first {
+            all[first] = nil
+        }
+        return all
     }
 
     /// Whether a song has an edited transition into any other.

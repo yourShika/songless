@@ -13,8 +13,8 @@ namespace OpenMusic.App.Services;
 /// <summary>
 /// This PC on the Songless Hub: the pairing (saved with DPAPI), the connection, what this PC plays published to the
 /// other devices, their commands run on this PC's player, and commands and transfers sent to them. Optionally hosts the
-/// hub itself (Settings › Devices › Run the hub on this PC) and pairs this PC with it. Keeps the Songless playlists and
-/// the plays the same on every device (HubLibrarySync.swift on the iPhone; see the library region below).
+/// hub itself (Settings › Devices › Run the hub on this PC) and pairs this PC with it. Keeps the Songless playlists, the
+/// plays and Flow's transitions the same on every device (HubLibrarySync.swift on the iPhone; see the library region below).
 /// <para>Everything public is used on the UI thread; <see cref="Changed"/> is raised there.</para>
 /// </summary>
 public sealed class HubService
@@ -30,6 +30,7 @@ public sealed class HubService
     private readonly DispatcherQueueTimer _publishTimer;
     private readonly MixStore _mixes;
     private readonly PlayLog _playLog;
+    private readonly TransitionLedger _transitions;
     private readonly DispatcherQueueTimer _libraryTimer;
     private LibrarySync? _library;
     /// <summary>The library was fetched from the hub again after a damaged file (once per run).</summary>
@@ -45,10 +46,11 @@ public sealed class HubService
     private string _lastPublished = "";
 
     public HubService(AppSettings settings, PlayerController player, Func<ProviderId, bool> canPlay, DispatcherQueue ui, DpapiSecretStore secrets, bool demo, bool allowed,
-        MixStore mixes, PlayLog playLog)
+        MixStore mixes, PlayLog playLog, TransitionLedger transitions)
     {
         _mixes = mixes;
         _playLog = playLog;
+        _transitions = transitions;
         _settings = settings;
         _player = player;
         _canPlay = canPlay;
@@ -91,7 +93,7 @@ public sealed class HubService
 
     public H.DeviceView? Me => Devices.FirstOrDefault(d => d.Id == DeviceId);
 
-    /// <summary>This PC shares its Songless playlists and plays with the paired hub, both ways. A pairing made in
+    /// <summary>This PC shares its Songless playlists, plays and transitions with the paired hub, both ways. A pairing made in
     /// Settings › Devices saves the user's answer (off unless they turned it on); a pairing from before the question
     /// existed shares, as it always did (HubLibrarySync.isSharing on the iPhone).</summary>
     public bool SharesLibrary => _credentials is { } c && SharesWith(c.HubId);
@@ -151,9 +153,10 @@ public sealed class HubService
                 or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode) or nameof(PlayerController.Queue)) SchedulePublish();
             else if (e.PropertyName == nameof(PlayerController.CurrentTime) && Jumped()) SchedulePublish();
         };
-        // A playlist or a play changed here: sent a moment later (changes in a row go together).
+        // A playlist, a play or a transition changed here: sent a moment later (changes in a row go together).
         _mixes.LocalChanged += ScheduleLibraryPush;
         _playLog.LocalChanged += ScheduleLibraryPush;
+        _transitions.LocalChanged += ScheduleLibraryPush;
         _credentials = Load();
         if (_settings.Values.HubHost) _ = StartHostAsync();
         else if (_credentials is not null) Connect(_credentials);
@@ -221,7 +224,8 @@ public sealed class HubService
             var startOver = !_libraryStartedOver && (_mixes.Problem is not null || _playLog.Problem is not null);
             _libraryStartedOver |= startOver;
             if (startOver) Log.Info("hub: fetching the whole library again: mixes.json or play-log.json was damaged");
-            library = new LibrarySync(_mixes, _playLog, Path.Combine(AppServices.DataDirectory, _demo ? "hub-library-demo" : "hub-library", LibrarySync.StateFileName(credentials.HubId)), startOver);
+            library = new LibrarySync(_mixes, _playLog, Path.Combine(AppServices.DataDirectory, _demo ? "hub-library-demo" : "hub-library", LibrarySync.StateFileName(credentials.HubId)), startOver,
+                _transitions, _settings.Values.Flow);
         }
         _library = library;
         client.Welcomed += _ =>
@@ -444,7 +448,7 @@ public sealed class HubService
     }
 
     // ---------------------------------------------------------------------------------------------------------
-    // Library: Songless playlists and plays, the same on every device (HubLibrarySync.swift). On every welcome from a hub
+    // Library: Songless playlists, plays and Flow's transitions, the same on every device (HubLibrarySync.swift). On every welcome from a hub
     // that keeps a library: take what changed elsewhere (library.sync from the revision seen last), then send what
     // changed here. While connected, changes go both ways as they happen. All on the UI thread, like the stores.
     // Only while the user shares the library with this hub (SharesLibrary): nothing goes either way otherwise, so a hub
@@ -512,7 +516,8 @@ public sealed class HubService
         _libraryTimer.Start();
     }
 
-    /// <summary>Sends the playlists changed or deleted here since the hub last had them, and the plays it hasn't got.</summary>
+    /// <summary>Sends the playlists changed or deleted here since the hub last had them, the plays it hasn't got and the
+    /// transitions changed or reset here.</summary>
     private async Task PushLibraryAsync(bool afterCatchUp)
     {
         if (_client is not { State: HubConnectionState.Connected, HasLibrary: true } client || _library is not { } library || !SharesLibrary) return;
@@ -549,7 +554,7 @@ public sealed class HubService
 
     private async Task PushOnceAsync(HubClient client, LibrarySync library)
     {
-        int mixes = 0, plays = 0;
+        int mixes = 0, plays = 0, transitions = 0;
         var pending = library.PendingMixes(out var tooBig);
         if (tooBig > 0) Log.Info($"hub: library: {tooBig} playlist(s) too big to share");
         foreach (var batch in pending)
@@ -566,7 +571,15 @@ public sealed class HubService
             library.Sent(batch);
             plays += batch.Count;
         }
-        if (mixes > 0 || plays > 0) Log.Info($"hub: library: sent {mixes} playlist change(s) and {plays} play(s)");
+        foreach (var batch in library.PendingTransitions())
+        {
+            await client.LibraryPutAsync([.. batch.Select(ToHub)]);
+            if (!IsCurrent(client, library)) return;
+            library.Sent(batch);
+            transitions += batch.Count;
+        }
+        if (mixes > 0 || plays > 0 || transitions > 0)
+            Log.Info($"hub: library: sent {mixes} playlist change(s), {plays} play(s) and {transitions} transition change(s)");
     }
 
     private static H.LibraryRecord ToHub(SharedRecord record) => new()

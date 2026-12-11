@@ -2,21 +2,24 @@ import Foundation
 import OpenMusicCore
 import SonglessHubKit
 
-/// Keeps the Songless playlists and the plays (for Stats and Recap) the same on every device paired with the hub:
-/// on connecting it takes what changed elsewhere, then sends what changed here; while connected, changes go both ways
-/// as they happen. The newest change of a playlist wins; plays only add up.
+/// Keeps the Songless playlists, the plays (for Stats and Recap) and Flow's transitions (`HubTransitions`) the same on
+/// every device paired with the hub: on connecting it takes what changed elsewhere, then sends what changed here; while
+/// connected, changes go both ways as they happen. The newest change of a playlist or transition wins; plays only add
+/// up.
 ///
 /// Only while the listener shares the library with this hub (`isSharing`): a new pairing asks, and nothing goes either
 /// way until the listener turns it on, so a hub paired by mistake never gets the playlists or can delete them.
 @MainActor
 final class HubLibrarySync {
     private weak var model: AppModel?
+    private let transitions: HubTransitions?
     private let hubID: String
     private var pushTask: Task<Void, Never>?
     private var catchingUp = false
 
-    init(model: AppModel, hubID: String) {
+    init(model: AppModel, hubID: String, transitions: HubTransitions?) {
         self.model = model
+        self.transitions = transitions
         self.hubID = hubID
         // mixes.json or play-log.json was damaged at launch: forget what the hub was known to have, so the catch-up
         // fetches everything again and the hub fills in what this iPhone lost (the newest version still wins). Once.
@@ -24,6 +27,7 @@ final class HubLibrarySync {
             model.libraryStartOver = false
             UserDefaults.standard.removeObject(forKey: defaultsPrefix + "revision")
             UserDefaults.standard.removeObject(forKey: defaultsPrefix + "mixes")
+            UserDefaults.standard.removeObject(forKey: defaultsPrefix + "transitions")
         }
     }
 
@@ -31,9 +35,9 @@ final class HubLibrarySync {
 
     private var defaultsPrefix: String { "hub.library.\(hubID)." }
 
-    /// Whether this iPhone shares its Songless playlists and plays with this hub, both ways. A pairing made since the
-    /// question exists has the answer saved (off unless the listener turned it on); a pairing from before shares, as it
-    /// always did.
+    /// Whether this iPhone shares its Songless playlists, plays and transitions with this hub, both ways. A pairing made
+    /// since the question exists has the answer saved (off unless the listener turned it on); a pairing from before
+    /// shares, as it always did.
     var isSharing: Bool {
         get { UserDefaults.standard.object(forKey: defaultsPrefix + "share") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: defaultsPrefix + "share") }
@@ -54,6 +58,12 @@ final class HubLibrarySync {
     private var known: [String: Int64] {
         get { (UserDefaults.standard.dictionary(forKey: defaultsPrefix + "mixes") as? [String: NSNumber])?.mapValues(\.int64Value) ?? [:] }
         set { UserDefaults.standard.set(newValue.mapValues { NSNumber(value: $0) }, forKey: defaultsPrefix + "mixes") }
+    }
+
+    /// The time (unix ms) of each transition the hub has from here or sent here, by record id: a newer one is sent.
+    private var knownTransitions: [String: Int64] {
+        get { (UserDefaults.standard.dictionary(forKey: defaultsPrefix + "transitions") as? [String: NSNumber])?.mapValues(\.int64Value) ?? [:] }
+        set { UserDefaults.standard.set(newValue.mapValues { NSNumber(value: $0) }, forKey: defaultsPrefix + "transitions") }
     }
 
     // MARK: Connecting
@@ -88,7 +98,7 @@ final class HubLibrarySync {
         revision = max(revision, change.revision)
     }
 
-    /// A playlist or a play changed here: sent a moment later (changes in a row go together).
+    /// A playlist, a play or a transition changed here: sent a moment later (changes in a row go together).
     func localChange(_ client: HubClient?) {
         guard isSharing, let client, client.hasLibrary, client.connectionState == .connected else { return }
         pushTask?.cancel()
@@ -104,7 +114,9 @@ final class HubLibrarySync {
     private func apply(_ records: [HubLibraryRecord]) {
         guard let model else { return }
         var plays: [PlayLog.Play] = []
+        var transitionRecords: [HubLibraryRecord] = []
         var known = self.known
+        var knownTransitions = self.knownTransitions
         for record in records {
             switch record.collection {
             case "mix":
@@ -121,15 +133,24 @@ final class HubLibrarySync {
                       let track = Track(hub: shared.track) else { continue }
                 plays.append(PlayLog.Play(track: track, at: Date(timeIntervalSince1970: TimeInterval(shared.at) / 1000),
                                           seconds: shared.seconds, synced: true))
+            case TransitionLedger.collection:
+                guard transitions != nil else { continue }
+                transitionRecords.append(record)
+                knownTransitions[record.id] = max(knownTransitions[record.id] ?? 0, record.updatedAt)
             default:
                 continue  // a kind this version doesn't know
             }
         }
         self.known = known
         if !plays.isEmpty { model.playLog.mergeRemote(plays) }
+        if let transitions, !transitionRecords.isEmpty {
+            transitions.apply(transitionRecords)
+            self.knownTransitions = knownTransitions
+        }
     }
 
-    /// Sends the playlists changed or deleted here since the hub last had them, and the plays it hasn't got.
+    /// Sends the playlists changed or deleted here since the hub last had them, the plays it hasn't got and the
+    /// transitions changed or reset here.
     private func push(_ client: HubClient) async throws {
         guard let model else { return }
         var known = self.known
@@ -172,9 +193,42 @@ final class HubLibrarySync {
             try await client.libraryPut(records)
             model.playLog.markSynced(Set(batch.map(\.id)))
         }
-        if !records.isEmpty || !plays.isEmpty {
-            diag("hub", "library: sent \(records.count) playlist change(s) and \(plays.count) play(s)")
+        var transitionCount = 0
+        if let transitions {
+            let pending = try transitions.pending(known: knownTransitions)
+            // At most 400 a message and about 700 KB (drawn curves make transitions bigger).
+            var batch: [HubLibraryRecord] = []
+            var bytes = 0
+            for record in pending {
+                let size = (try? JSONEncoder().encode(record).count) ?? 0
+                if !batch.isEmpty, batch.count >= 400 || bytes + size > 700_000 {
+                    try await client.libraryPut(batch)
+                    hubHasTransitions(batch)
+                    batch = []
+                    bytes = 0
+                }
+                batch.append(record)
+                bytes += size
+            }
+            if !batch.isEmpty {
+                try await client.libraryPut(batch)
+                hubHasTransitions(batch)
+            }
+            // Only what the ledger still keeps: a forgotten removal needs no time.
+            knownTransitions = knownTransitions.filter { transitions.tracks($0.key) }
+            transitionCount = pending.count
         }
+        if !records.isEmpty || !plays.isEmpty || transitionCount > 0 {
+            diag("hub", "library: sent \(records.count) playlist change(s), \(plays.count) play(s) and \(transitionCount) transition change(s)")
+        }
+    }
+
+    /// Transitions the hub took: their times join what it is known to have now. Not a copy from before the put: while it
+    /// waited, `apply` may have kept later times of the hub's own, and those stay.
+    private func hubHasTransitions(_ sent: [HubLibraryRecord]) {
+        var current = knownTransitions
+        for record in sent { current[record.id] = max(current[record.id] ?? 0, record.updatedAt) }
+        knownTransitions = current
     }
 }
 

@@ -65,6 +65,10 @@ public sealed partial class AppServices
 
     /// <summary>Flow's settings (in settings.json).</summary>
     public FlowSettings Flow => Settings.Values.Flow;
+
+    /// <summary>When each of Flow's transitions changed or was reset, so they sync through the hub (settings.json
+    /// transitionSync).</summary>
+    public OpenMusic.Core.Library.TransitionLedger Transitions { get; }
     public QueuePersistence? Persistence { get; }
     public LyricsService Lyrics { get; }
     public BrowseCache Cache { get; } = new();
@@ -197,7 +201,15 @@ public sealed partial class AppServices
         Player.Volume = (float)Math.Clamp(Settings.Values.Volume, 0, 1);
         // Flow: songs measured once (the demo keeps its own file), the engine asks the settings for each transition.
         Settings.Values.Flow = (Settings.Values.Flow ?? new FlowSettings()).Normalize();
-        Settings.Values.Flow.Changed = Settings.Save;
+        // When each transition changed, for the hub (HubService): every change is looked at before it's saved, and the
+        // ledger is saved with the transitions (settings.json transitionSync).
+        Transitions = new OpenMusic.Core.Library.TransitionLedger(Settings.Values.TransitionSync ??= new());
+        Transitions.Observe(Settings.Values.Flow);
+        Settings.Values.Flow.Changed = () =>
+        {
+            Transitions.Observe(Settings.Values.Flow);
+            Settings.Save();
+        };
         FlowAnalyzer = new FlowAnalyzer(Path.Combine(DataDirectory, options.IsDemo ? "flow-beats-demo.json" : "flow-beats.json"), new FlowDecoder(Streams), Log.Info);
         Engine.FlowAnalyzer = FlowAnalyzer;
         Engine.Silence = new SilenceAnalyzer(Path.Combine(DataDirectory, options.IsDemo ? "silence-demo.json" : "silence.json"), Streams);
@@ -233,7 +245,8 @@ public sealed partial class AppServices
             Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(DataDirectory, options.IsDemo ? "queue-demo.json" : "queue.json")));
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
         if (options.DeviceName is { Length: > 0 } deviceName) HubService.NameOverride = deviceName;
-        Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog);
+        Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog,
+            Transitions);
         NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
         Overtone = new OvertoneClient(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo || options.Overtone);

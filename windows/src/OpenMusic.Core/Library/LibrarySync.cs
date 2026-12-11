@@ -9,7 +9,8 @@ namespace OpenMusic.Core.Library;
 /// <summary>A shared record as the Songless Hub carries it (<c>LibraryRecord</c> without the hub's own fields).</summary>
 public sealed record SharedRecord(string Collection, string Id, long UpdatedAt, bool Deleted = false, JsonNode? Data = null);
 
-/// <summary>The records Songless shares through the hub: playlists (<c>mix</c>) and plays (<c>play</c>).</summary>
+/// <summary>The records Songless shares through the hub: playlists (<c>mix</c>), plays (<c>play</c>) and Flow's
+/// transitions (<c>transition</c>, <see cref="TransitionLedger"/>).</summary>
 public static class SharedRecords
 {
     public const string MixCollection = "mix";
@@ -81,6 +82,40 @@ public static class SharedRecords
         return new PlayLog.Play { Track = track, At = DateTimeOffset.FromUnixTimeMilliseconds(at), Seconds = seconds, Synced = true };
     }
 
+    /// <summary>A transition (<see cref="TransitionLedger"/>): id <c>song:&lt;song id&gt;</c> or <c>pair:&lt;a&gt;&gt;&lt;b&gt;</c>,
+    /// data the TransitionChoice JSON the backup and settings keep (<c>{"style":"blend","beats":16}</c>, the shifts and
+    /// the mix only when set), written as the iPhone's JSONEncoder does.</summary>
+    public static SharedRecord ForTransition(string id, long updatedAt, TransitionChoice choice) =>
+        new(TransitionLedger.Collection, id, updatedAt, Data: JsonSerializer.SerializeToNode(choice, FlowJsonContext.Relaxed.TransitionChoice));
+
+    /// <summary>A transition reset to the default: <c>deleted: true</c>, no data.</summary>
+    public static SharedRecord TransitionRemoval(string id, long updatedAt) => new(TransitionLedger.Collection, id, updatedAt, Deleted: true);
+
+    /// <summary>A transition from another device's record. Null when the data isn't one (or has a style this version
+    /// doesn't know).</summary>
+    public static TransitionChoice? TransitionFrom(JsonNode? data)
+    {
+        if (data is not JsonObject node) return null;
+        try
+        {
+            // HubJSON on the iPhone keeps every number as a Double; whole ones are read as whole numbers here.
+            return Whole(node).Deserialize(FlowJsonContext.Default.TransitionChoice);
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
+        {
+            return null;
+        }
+    }
+
+    private static JsonNode? Whole(JsonNode? node) => node switch
+    {
+        JsonObject o => new JsonObject(o.Select(p => KeyValuePair.Create(p.Key, Whole(p.Value)))),
+        JsonArray a => new JsonArray([.. a.Select(Whole)]),
+        JsonValue v when v.GetValueKind() == JsonValueKind.Number && v.TryGetValue<double>(out var d)
+            && Math.Floor(d) == d && Math.Abs(d) < 9e15 => JsonValue.Create((long)d),
+        _ => node?.DeepClone(),
+    };
+
     /// <summary>A song as the hub carries it (PROTOCOL.md section 6 <c>Track</c>). Provider values the other devices need
     /// travel in <c>extra</c>; long ones (stream data) stay here.</summary>
     public static JsonObject TrackNode(Track track)
@@ -150,9 +185,11 @@ public static class SharedRecords
 }
 
 /// <summary>
-/// The Songless playlists and plays on one hub: what this PC has seen of the hub (its revision, and the version of each
-/// playlist the hub has from here or sent here, saved per hub), records from the hub applied to <see cref="MixStore"/>
-/// and <see cref="PlayLog"/>, and the records to send. The newest change of a playlist wins; plays only add up.
+/// The Songless playlists, plays and transitions on one hub: what this PC has seen of the hub (its revision, and the
+/// version of each playlist and transition the hub has from here or sent here, saved per hub), records from the hub
+/// applied to <see cref="MixStore"/>, <see cref="PlayLog"/> and <see cref="FlowSettings"/> (through
+/// <see cref="TransitionLedger"/>), and the records to send. The newest change of a playlist or transition wins; plays
+/// only add up.
 /// Single-threaded: use from the UI thread, like the stores. The transport is the app's (HubService).
 /// </summary>
 public sealed class LibrarySync
@@ -163,21 +200,35 @@ public sealed class LibrarySync
     public const int MixesPerPut = 20;
     /// <summary>Data per put, well under the 1 MiB message.</summary>
     public const int BytesPerPut = 700 * 1024;
+    /// <summary>Transitions per put (fewer when they carry drawn curves).</summary>
+    public const int TransitionsPerPut = 400;
 
     private readonly MixStore _mixes;
     private readonly PlayLog _plays;
     private readonly string? _statePath;
     private readonly Dictionary<string, long> _known = new(StringComparer.Ordinal);
+    private readonly TransitionLedger? _transitions;
+    private readonly FlowSettings? _flow;
+    /// <summary>The time (Unix ms) of each transition the hub has from here or sent here, by record id.</summary>
+    private readonly Dictionary<string, long> _knownTransitions = new(StringComparer.Ordinal);
 
     /// <param name="statePath">This hub's state file, or null to keep it in memory.</param>
     /// <param name="startOver">Forget what the hub was known to have (revision 0, no versions), so the next catch-up
     /// fetches everything again: after mixes.json or play-log.json was damaged, the hub fills in what this PC lost
     /// (the newest version of each playlist still wins).</param>
-    public LibrarySync(MixStore mixes, PlayLog plays, string? statePath, bool startOver = false)
+    /// <param name="transitions">Flow's transitions and their times; null leaves transitions out (records of them are
+    /// skipped and none are sent).</param>
+    public LibrarySync(MixStore mixes, PlayLog plays, string? statePath, bool startOver = false, TransitionLedger? transitions = null,
+        FlowSettings? flow = null)
     {
         _mixes = mixes;
         _plays = plays;
         _statePath = statePath;
+        if (transitions is not null && flow is not null)
+        {
+            _transitions = transitions;
+            _flow = flow;
+        }
         // Starting over is written at once: the damaged file is set aside (or replaced by its .bak) this run, so the next
         // start sees no problem and would otherwise read the old revision back if the hub isn't reached before then.
         if (startOver) Save();
@@ -190,6 +241,9 @@ public sealed class LibrarySync
     /// <summary>The version (Unix seconds) of each playlist the hub has from here or sent here, by uppercase id.</summary>
     public IReadOnlyDictionary<string, long> Known => _known;
 
+    /// <summary>The time (Unix ms) of each transition the hub has from here or sent here, by record id.</summary>
+    public IReadOnlyDictionary<string, long> KnownTransitions => _knownTransitions;
+
     public void SetRevision(long revision)
     {
         if (revision == Revision) return;
@@ -201,6 +255,7 @@ public sealed class LibrarySync
     public void Apply(IEnumerable<SharedRecord> records)
     {
         var plays = new List<PlayLog.Play>();
+        var transitions = new List<SharedRecord>();
         var knownChanged = false;
         foreach (var record in records)
         {
@@ -221,10 +276,21 @@ public sealed class LibrarySync
                 case SharedRecords.PlayCollection:
                     if (!record.Deleted && SharedRecords.PlayFrom(record.Data) is { } play) plays.Add(play);
                     break;
+                case TransitionLedger.Collection:
+                    if (_transitions is null) continue;
+                    transitions.Add(record);
+                    if (record.UpdatedAt > _knownTransitions.GetValueOrDefault(record.Id))
+                    {
+                        _knownTransitions[record.Id] = record.UpdatedAt;
+                        knownChanged = true;
+                    }
+                    break;
                 default:
                     continue; // a kind this version doesn't know
             }
         }
+        // Into the settings before the hub's times are saved: what the hub has is what this PC has then.
+        if (transitions.Count > 0) _transitions!.Apply(_flow!, transitions);
         if (knownChanged) Save();
         if (plays.Count > 0) _plays.MergeRemote(plays);
     }
@@ -271,6 +337,31 @@ public sealed class LibrarySync
         return batches;
     }
 
+    /// <summary>Transitions changed or reset here since the hub last had them, in puts (at most
+    /// <see cref="TransitionsPerPut"/> and about <see cref="BytesPerPut"/> each). Call <see cref="Sent"/> after each put.</summary>
+    public IReadOnlyList<IReadOnlyList<SharedRecord>> PendingTransitions()
+    {
+        if (_transitions is null) return [];
+        var batches = new List<IReadOnlyList<SharedRecord>>();
+        var batch = new List<SharedRecord>();
+        var bytes = 0;
+        foreach (var record in _transitions.Pending(_knownTransitions, _flow!))
+        {
+            var size = record.Id.Length + (record.Data?.ToJsonString().Length ?? 0);
+            if (size > SharedRecords.MaxDataLength) continue;
+            if (batch.Count > 0 && (batch.Count == TransitionsPerPut || bytes + size > BytesPerPut))
+            {
+                batches.Add(batch);
+                batch = [];
+                bytes = 0;
+            }
+            batch.Add(record);
+            bytes += size;
+        }
+        if (batch.Count > 0) batches.Add(batch);
+        return batches;
+    }
+
     /// <summary>Plays not on the hub yet, in puts of <see cref="PlaysPerPut"/>.</summary>
     public IReadOnlyList<IReadOnlyList<SharedRecord>> PendingPlays() =>
         [.. _plays.Unsynced.Chunk(PlaysPerPut).Select(chunk => (IReadOnlyList<SharedRecord>)[.. chunk.Select(SharedRecords.ForPlay)])];
@@ -287,6 +378,13 @@ public sealed class LibrarySync
                 plays.Add(record.Id);
                 continue;
             }
+            if (record.Collection == TransitionLedger.Collection)
+            {
+                if (record.UpdatedAt <= _knownTransitions.GetValueOrDefault(record.Id)) continue;
+                _knownTransitions[record.Id] = record.UpdatedAt;
+                knownChanged = true;
+                continue;
+            }
             if (record.Collection != SharedRecords.MixCollection) continue;
             var version = record.UpdatedAt / 1000;
             if (version <= _known.GetValueOrDefault(record.Id)) continue;
@@ -297,7 +395,7 @@ public sealed class LibrarySync
         if (plays.Count > 0) _plays.MarkSynced(plays);
     }
 
-    // MARK: State file: { "revision": n, "mixes": { "UUID": unix seconds } }
+    // MARK: State file: { "revision": n, "mixes": { "UUID": unix seconds }, "transitions": { "song:…": unix ms } }
 
     private void Load()
     {
@@ -309,6 +407,9 @@ public sealed class LibrarySync
             if (root["mixes"] is JsonObject mixes)
                 foreach (var (key, value) in mixes)
                     if (value is JsonValue v && v.TryGetValue<long>(out var version)) _known[key.ToUpperInvariant()] = version;
+            if (root["transitions"] is JsonObject transitions)
+                foreach (var (key, value) in transitions)
+                    if (value is JsonValue v && v.TryGetValue<long>(out var at)) _knownTransitions[key] = at;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -322,6 +423,14 @@ public sealed class LibrarySync
         var mixes = new JsonObject();
         foreach (var (key, version) in _known.OrderBy(p => p.Key, StringComparer.Ordinal)) mixes[key] = version;
         var root = new JsonObject { ["revision"] = Revision, ["mixes"] = mixes };
+        if (_transitions is not null)
+        {
+            // Only what the ledger still keeps: a forgotten removal needs no time.
+            foreach (var key in _knownTransitions.Keys.Where(k => !_transitions.Tracks(k)).ToList()) _knownTransitions.Remove(key);
+            var transitions = new JsonObject();
+            foreach (var (key, at) in _knownTransitions.OrderBy(p => p.Key, StringComparer.Ordinal)) transitions[key] = at;
+            root["transitions"] = transitions;
+        }
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_statePath))!);
