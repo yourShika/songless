@@ -185,6 +185,31 @@ public class SoundCloudApiTests
     }
 
     [Fact]
+    public async Task ARefusedSignInStillReadsSignedOutWhenSoundCloudComIsDown()
+    {
+        var http = new FakeHttp();
+        const string old = "cid000000000000000000000";
+        var client = new SoundCloudClient(token: "tok", clientId: old, handler: http);
+        var refused = 0;
+        client.TokenRefused = () => refused++;
+        // The sign-in is refused and soundcloud.com can't be read for a new client_id: the old one still works signed out.
+        http.Respond = r => r.Url.Host != ApiHost ? FakeHttp.Status(HttpStatusCode.InternalServerError)
+            : r.Authorization is not null ? FakeHttp.Status(HttpStatusCode.Unauthorized)
+            : r.Query("client_id") == old ? FakeHttp.Fixture("soundcloud/search-tracks")
+            : FakeHttp.Status(HttpStatusCode.Unauthorized);
+
+        var page = await client.SearchTracksAsync("rain", 5);
+
+        Assert.Equal(3, page.Items.Count);
+        Assert.Equal(1, refused);
+        Assert.Single(http.Requests, r => r.Url.Host == "soundcloud.com");
+        var api = http.Requests.Where(r => r.Url.Host == ApiHost).ToList();
+        Assert.Equal(2, api.Count);
+        Assert.All(api, r => Assert.Equal(old, r.Query("client_id")));
+        Assert.Null(api[^1].Authorization);
+    }
+
+    [Fact]
     public async Task SignedInOnlyRequestsNeedTheSignIn()
     {
         var http = new FakeHttp();
