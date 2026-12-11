@@ -43,13 +43,14 @@ public sealed class SoundCloudSignInWindow : Window
         }
         var window = new SoundCloudSignInWindow(provider, theme);
         _open = window;
+        App.MainWindow?.Own(window);
         window.Activate();
     }
 
     private SoundCloudSignInWindow(SoundCloudProvider provider, ElementTheme theme)
     {
         _provider = provider;
-        Title = "Sign in to SoundCloud";
+        Title = Strings.T("Sign in to SoundCloud");
         SystemBackdrop = new MicaBackdrop();
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "Songless.ico");
         if (File.Exists(icon)) AppWindow.SetIcon(icon);

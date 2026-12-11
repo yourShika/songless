@@ -12,6 +12,9 @@ public sealed partial class PlaylistPage : Page
     public PlaylistPage()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
+        // Set once the header exists: the filter box goes under it.
+        Songs.Filterable = true;
         // Rows start at the page inset (36 px, PagePadding): 28 here plus the row's own 8; the header adds 8 to match.
         Songs.Padding = new Thickness(28, 0, 28, 24);
         SizeChanged += (_, e) => HeaderLayout.Apply(e.NewSize.Width, Cover, HeaderText, TitleText);

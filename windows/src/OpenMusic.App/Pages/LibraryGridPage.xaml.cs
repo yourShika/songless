@@ -1,3 +1,4 @@
+using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core;
 using Microsoft.UI.Xaml.Controls;
@@ -18,6 +19,7 @@ public sealed partial class LibraryGridPage : Page
     public LibraryGridPage()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         Controls.ListHelpers.AttachContextMenu(Grid, item => item is CardItem card ? Services.MediaMenus.For(card.Item) : null);
     }
 
@@ -29,7 +31,7 @@ public sealed partial class LibraryGridPage : Page
         if (kind == _kind && _version == App.Services.SessionVersion) return;
         _kind = kind;
         _version = App.Services.SessionVersion;
-        Heading.Text = kind switch { Artists => "Artists", Recent => "Recently Added", _ => "Albums" };
+        Heading.Text = kind switch { Artists => Strings.T("Artists"), Recent => Strings.T("Recently Added"), _ => Strings.T("Albums") };
         await ViewModel.LoadCardsAsync(kind == Artists ? LibraryKind.Artists : LibraryKind.Albums, newestFirst: kind == Recent);
     }
 

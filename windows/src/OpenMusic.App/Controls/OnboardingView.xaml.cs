@@ -26,7 +26,7 @@ public sealed partial class OnboardingView : UserControl
 {
     public enum Step { Welcome, Music, Sync, Approve }
 
-    private const string Here = "this PC";
+    private static string Here => Strings.T("this PC");
     private static string Name => ProductInfo.Name;
 
     /// <summary>The listener finished or skipped the flow: the shell shows Home.</summary>
@@ -55,6 +55,7 @@ public sealed partial class OnboardingView : UserControl
     public OnboardingView()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         YouTubeArt.Content = BrandMarks.YouTubeMusic(64);
         SpotifyArt.Content = BrandMarks.Spotify(64);
         YouTubeMark.Content = BrandMarks.YouTubeMusic(40);
@@ -63,7 +64,7 @@ public sealed partial class OnboardingView : UserControl
         AppleMark.Content = BrandMarks.Apple(17);
         GoogleMark.Content = BrandMarks.Google(16);
         WelcomeTitle.Text = Name;
-        StepEyebrow.Text = $"Optional {Name} account";
+        StepEyebrow.Text = Strings.F("Optional {0} account", Name);
         _resendTimer = DispatcherQueue.CreateTimer();
         _resendTimer.Interval = TimeSpan.FromSeconds(1);
         _resendTimer.Tick += (_, _) => TickResend();
@@ -71,7 +72,7 @@ public sealed partial class OnboardingView : UserControl
         BrowserSignIn.Completing += () =>
         {
             BrowserCancelButton.IsEnabled = BrowserReopenButton.IsEnabled = false;
-            BrowserBar.Message = "Finishing sign-in…";
+            BrowserBar.Message = Strings.T("Finishing sign-in…");
         };
         SizeChanged += (_, e) => Layout(e.NewSize);
         AddHandler(KeyDownEvent, new KeyEventHandler(Root_KeyDown), true);
@@ -114,9 +115,9 @@ public sealed partial class OnboardingView : UserControl
         StepNote.Visibility = Visible(step == Step.Sync);
         (StepTitle.Text, StepBody.Text) = step switch
         {
-            Step.Music => ("Your music", "Choose where your music comes from. You can change this later in Settings."),
-            Step.Sync => ("Pick up where you left off.", "Sign in to see what's playing on your other devices and move it here with one tap."),
-            Step.Approve => ("Approve this PC", StepBody.Text),
+            Step.Music => (Strings.T("Your music"), Strings.T("Choose where your music comes from. You can change this later in Settings.")),
+            Step.Sync => (Strings.T("Pick up where you left off."), Strings.T("Sign in to see what's playing on your other devices and move it here with one tap.")),
+            Step.Approve => (Strings.T("Approve this PC"), StepBody.Text),
             _ => ("", ""),
         };
         LayoutPadding();
@@ -124,17 +125,17 @@ public sealed partial class OnboardingView : UserControl
         switch (step)
         {
             case Step.Welcome:
-                SetFooter("Get Started", accent: true, enabled: true);
+                SetFooter(Strings.T("Get Started"), accent: true, enabled: true);
                 break;
             case Step.Music:
                 UpdateYouTube();
                 break;
             case Step.Sync:
-                SetFooter("Not Now", accent: false, enabled: true);
+                SetFooter(Strings.T("Not Now"), accent: false, enabled: true);
                 UpdateSync();
                 break;
             case Step.Approve:
-                SetFooter("Do This Later", accent: false, enabled: true);
+                SetFooter(Strings.T("Do This Later"), accent: false, enabled: true);
                 UpdateApprove();
                 break;
         }
@@ -199,7 +200,7 @@ public sealed partial class OnboardingView : UserControl
         {
             Pips.Children.Add(new Rectangle { Style = (Style)Resources[i == index ? "PipOnStyle" : "PipOffStyle"] });
         }
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Pips, $"Step {index + 1} of {count}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Pips, Strings.F("Step {0} of {1}", index + 1, count));
     }
 
     private void Layout(Windows.Foundation.Size size)
@@ -249,6 +250,14 @@ public sealed partial class OnboardingView : UserControl
     }
 
     private void Secondary_Click(object sender, RoutedEventArgs e) => GoBack();
+
+    /// <summary>Spotify signs in through the listener's own Spotify app, a few steps that Settings › Services shows: leave
+    /// the welcome for them (YouTube Music works meanwhile).</summary>
+    private void SpotifySetUp_Click(object sender, RoutedEventArgs e)
+    {
+        Finish("spotify setup");
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => ShellPage.Current.Navigate("settings", "services"));
+    }
 
     public void GoBack()
     {
@@ -302,14 +311,14 @@ public sealed partial class OnboardingView : UserControl
         var ready = signedIn || _youTubeChosen;
         YouTubeDoneIcon.Visibility = Visible(ready);
         YouTubeStatus.Text = signedIn
-            ? $"Signed in as {status.Account?.Name ?? "your Google account"}"
+            ? Strings.F("Signed in as {0}", status.Account?.Name ?? Strings.T("your Google account"))
             : _youTubeChosen
-                ? "Ready to play without an account. You can sign in any time."
-                : "Works without an account. Sign in to bring your library, likes and playlists.";
+                ? Strings.T("Ready to play without an account. You can sign in any time.")
+                : Strings.T("Works without an account. Sign in to bring your library, likes and playlists.");
         YouTubeButtons.Visibility = Visible(!signedIn);
         // Signed-out YouTube Music counts as ready (flow.md), so the step never blocks: its footer goes on without an account.
         // flow.md's "Use without an account" is the step's one guest action, in the footer; after a sign-in it reads Continue.
-        if (Current == Step.Music) SetFooter(ready ? "Continue" : "Use without an account", accent: true, enabled: true);
+        if (Current == Step.Music) SetFooter(ready ? Strings.T("Continue") : Strings.T("Use without an account"), accent: true, enabled: true);
     }
 
     /// <summary>The two buttons sit side by side while they fit (large text sizes stack them).</summary>
@@ -358,15 +367,15 @@ public sealed partial class OnboardingView : UserControl
         UpdateChoices();
         var server = account.Server;
         ServerInUse.Visibility = Visible(server.IsCustom || _serverSwitched);
-        ServerInUse.Text = $"Signing in on {server.Url.Host}";
+        ServerInUse.Text = Strings.F("Signing in on {0}", server.Url.Host);
         // flow.md's line, naming the server actually in use, and who handles sign-in.
         PrivacyLine.Text = server.IsCustom || _serverSwitched
-            ? $"{server.Url.Host} sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices. Sign-in goes through the Clerk app this server uses."
-            : $"{Name}'s server sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices. Sign-in is handled by Clerk.";
-        ServerLinkText.Text = server.IsCustom || _serverSwitched ? "Use a different server" : "Use your own server";
+            ? Strings.F("{0} sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices.", server.Url.Host)
+            : Strings.F("{0}'s server sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices.", Name);
+        ServerLinkText.Text = server.IsCustom || _serverSwitched ? Strings.T("Use a different server") : Strings.T("Use your own server");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ServerLink, ServerLinkText.Text);
         if (account.ServerProblem is { } problem && !_busy && !SignInError.IsOpen)
-            ShowError(account.Server.IsCustom ? $"Can't reach {account.Server.Url.Host}" : $"Can't reach {Name}'s server", problem, warning: true);
+            ShowError(account.Server.IsCustom ? Strings.F("Can't reach {0}", account.Server.Url.Host) : Strings.F("Can't reach {0}'s server", Name), problem, warning: true);
         SetBusy(_busy);
     }
 
@@ -440,7 +449,7 @@ public sealed partial class OnboardingView : UserControl
         if (e.Key != VirtualKey.Enter) return;
         e.Handled = true;
         if (SendCodeButton.IsEnabled) _ = SendCodeAsync();
-        else if (EmailBox.Text.Trim().Length > 0) ShowError("Check the email address", "Enter the whole address, like name@example.com.");
+        else if (EmailBox.Text.Trim().Length > 0) ShowError(Strings.T("Check the email address"), Strings.T("Enter the whole address, like name@example.com."));
     }
 
     private void SendCode_Click(object sender, RoutedEventArgs e) => _ = SendCodeAsync();
@@ -464,7 +473,7 @@ public sealed partial class OnboardingView : UserControl
         {
             if (generation != _generation) return;
             Log.Error($"onboarding: send code: {e.GetType().Name}");
-            ShowError("Couldn't send a code", Explain(e));
+            ShowError(Strings.T("Couldn't send a code"), Explain(e));
         }
         finally
         {
@@ -476,7 +485,7 @@ public sealed partial class OnboardingView : UserControl
     private void ShowCodeStep(string email)
     {
         UpdateChoices();
-        CodeSentText.Text = $"Enter the 6-digit code sent to {email}.";
+        CodeSentText.Text = Strings.F("Enter the 6-digit code sent to {0}.", email);
         CodeBox.Text = "";
         StartResendCountdown();
     }
@@ -491,7 +500,7 @@ public sealed partial class OnboardingView : UserControl
     private void TickResend(bool start = false)
     {
         if (!start) _resendLeft = Math.Max(0, _resendLeft - 1);
-        ResendButton.Content = _resendLeft > 0 ? $"Resend code in {_resendLeft} s" : "Resend code";
+        ResendButton.Content = _resendLeft > 0 ? Strings.F("Resend code in {0} s", _resendLeft) : Strings.T("Resend code");
         ResendButton.IsEnabled = _resendLeft == 0 && !_busy;
         if (_resendLeft == 0) _resendTimer.Stop();
     }
@@ -532,10 +541,10 @@ public sealed partial class OnboardingView : UserControl
             Log.Error($"onboarding: verify: {e.GetType().Name} {(e as ClerkException)?.Code}");
             var (title, message) = e switch
             {
-                ClerkException { Code: "form_code_incorrect" } => ("That code isn't right", "Check the latest email and try again, or send a new code."),
-                ClerkException { Code: "verification_expired" } => ("That code expired", "Send a new code and enter it within ten minutes."),
-                ClerkException { Code: "verification_failed" } => ("Too many tries", "Send a new code, then enter it."),
-                _ => ("Couldn't sign in", Explain(e)),
+                ClerkException { Code: "form_code_incorrect" } => (Strings.T("That code isn't right"), Strings.T("Check the latest email and try again, or send a new code.")),
+                ClerkException { Code: "verification_expired" } => (Strings.T("That code expired"), Strings.T("Send a new code and enter it within ten minutes.")),
+                ClerkException { Code: "verification_failed" } => (Strings.T("Too many tries"), Strings.T("Send a new code, then enter it.")),
+                _ => (Strings.T("Couldn't sign in"), Explain(e)),
             };
             ShowError(title, message);
             SetBusy(false);
@@ -556,13 +565,13 @@ public sealed partial class OnboardingView : UserControl
         {
             _challenge = await account.StartEmailAsync(challenge.Email);
             if (generation != _generation) return;
-            CodeSentText.Text = $"A new code is on its way to {challenge.Email}.";
+            CodeSentText.Text = Strings.F("A new code is on its way to {0}.", challenge.Email);
             CodeBox.Text = "";
             StartResendCountdown();
         }
         catch (Exception e)
         {
-            if (generation == _generation) ShowError("Couldn't send a new code", Explain(e));
+            if (generation == _generation) ShowError(Strings.T("Couldn't send a new code"), Explain(e));
         }
         finally
         {
@@ -597,8 +606,8 @@ public sealed partial class OnboardingView : UserControl
             var user = await BrowserSignIn.RunAsync(account, provider, opened: () =>
             {
                 if (generation != _generation) return;
-                BrowserBar.Title = $"Finish signing in with {provider.Name} in your browser";
-                BrowserBar.Message = $"{Name} continues when you're done.";
+                BrowserBar.Title = Strings.F("Finish signing in with {0} in your browser", provider.Name);
+                BrowserBar.Message = Strings.F("{0} continues when you're done.", Name);
                 BrowserBar.IsOpen = true;
                 UpdateChoices();
                 BrowserCancelButton.IsEnabled = BrowserReopenButton.IsEnabled = true;
@@ -616,7 +625,7 @@ public sealed partial class OnboardingView : UserControl
             if (generation != _generation || _finished) return;
             Log.Info($"onboarding: {provider.Name} sign-in ended: {e.GetType().Name} {(e as ClerkException)?.Code}");
             App.MainWindow?.BringToFront();
-            if (BrowserSignIn.Describe(e, provider) is { } message) ShowError($"Couldn't sign in with {provider.Name}", message);
+            if (BrowserSignIn.Describe(e, provider) is { } message) ShowError(Strings.F("Couldn't sign in with {0}", provider.Name), message);
             SetBusy(false);
             (provider == ClerkOAuthProvider.Apple ? AppleButton : GoogleButton).Focus(FocusState.Programmatic);
         }
@@ -627,7 +636,7 @@ public sealed partial class OnboardingView : UserControl
     /// <summary>The browser page was closed or lost: the same sign-in, opened again.</summary>
     private void BrowserReopen_Click(object sender, RoutedEventArgs e) => _ = BrowserSignIn.ReopenAsync();
 
-    private static string Explain(Exception e) => BrowserSignIn.Describe(e) ?? "Try again.";
+    private static string Explain(Exception e) => BrowserSignIn.Describe(e) ?? Strings.T("Try again.");
 
     /// <summary>Signed in: connect this PC, then Approve when another device holds the key, else Home.</summary>
     private async Task AfterSignInAsync(ClerkUser user, int generation)
@@ -635,8 +644,8 @@ public sealed partial class OnboardingView : UserControl
         var sync = _sync!;
         if (generation == _generation && !_finished)
         {
-            SignedInBar.Title = $"Signed in as {user.DisplayName}";
-            SignedInBar.Message = "Connecting this PC…";
+            SignedInBar.Title = Strings.F("Signed in as {0}", user.DisplayName);
+            SignedInBar.Message = Strings.T("Connecting this PC…");
             SignedInBar.IsOpen = true;
             BrowserBar.IsOpen = false;
             _signedInShown = true;
@@ -713,7 +722,7 @@ public sealed partial class OnboardingView : UserControl
         var text = ServerBox.Text.Trim();
         ServerResult.IsOpen = false;
         _checkedServer = null;
-        ServerCheckingText.Text = $"Checking {(SyncServer.Parse(text)?.Host ?? text)}…";
+        ServerCheckingText.Text = Strings.F("Checking {0}…", (SyncServer.Parse(text)?.Host ?? text));
         ServerChecking.Visibility = Visibility.Visible;
         SetBusy(true);
         try
@@ -722,8 +731,8 @@ public sealed partial class OnboardingView : UserControl
             if (generation != _generation) return;
             _checkedServer = url;
             ServerResult.Severity = InfoBarSeverity.Success;
-            ServerResult.Title = "Ready to use";
-            ServerResult.Message = $"{url.Host} is reachable and set up for sign-in.";
+            ServerResult.Title = Strings.T("Ready to use");
+            ServerResult.Message = Strings.F("{0} is reachable and set up for sign-in.", url.Host);
             UseServerButton.Visibility = Visibility.Visible;
             Log.Info("onboarding: server check passed");
         }
@@ -731,7 +740,7 @@ public sealed partial class OnboardingView : UserControl
         {
             if (generation != _generation) return;
             ServerResult.Severity = InfoBarSeverity.Error;
-            ServerResult.Title = "Can't use this server";
+            ServerResult.Title = Strings.T("Can't use this server");
             ServerResult.Message = Log.Redact(e.Message.Split('\n', 2)[0]);
             UseServerButton.Visibility = Visibility.Collapsed;
             Log.Info($"onboarding: server check failed: {e.GetType().Name}");
@@ -793,8 +802,8 @@ public sealed partial class OnboardingView : UserControl
                 PrimaryButton.IsEnabled = true;
                 Log.Error($"onboarding: restart failed ({failure})");
                 ServerResult.Severity = InfoBarSeverity.Informational;
-                ServerResult.Title = $"Restart {Name} to finish";
-                ServerResult.Message = $"{Name} couldn't restart by itself ({failure}). Close it and open it again; setup continues here.";
+                ServerResult.Title = Strings.F("Restart {0} to finish", Name);
+                ServerResult.Message = Strings.F("{0} couldn't restart by itself ({1}). Close it and open it again; setup continues here.", Name, failure);
                 UseServerButton.Visibility = Visibility.Collapsed;
                 return;
             }
@@ -812,7 +821,7 @@ public sealed partial class OnboardingView : UserControl
         {
             if (generation != _generation) return;
             ServerResult.Severity = InfoBarSeverity.Error;
-            ServerResult.Title = "Couldn't switch servers";
+            ServerResult.Title = Strings.T("Couldn't switch servers");
             ServerResult.Message = Log.Redact(e.Message.Split('\n', 2)[0]);
             ServerResult.IsOpen = true;
         }
@@ -845,7 +854,7 @@ public sealed partial class OnboardingView : UserControl
         var shape = $"{SyncHub.Describe(status)}|{holder}";
         if (shape == _approveShape) return;
         _approveShape = shape;
-        StepBody.Text = $"Open {Name} on {holder} to approve {Here}.";
+        StepBody.Text = Strings.F("Open {0} on {1} to approve {2}.", Name, holder, Here);
         ApproveProblem.IsOpen = false;
         ApproveWaiting.Visibility = Visibility.Collapsed;
         ApproveWaitingHint.Visibility = Visibility.Collapsed;
@@ -853,7 +862,7 @@ public sealed partial class OnboardingView : UserControl
         switch (status)
         {
             case KeyStatus.Available:
-                ApproveWaitingText.Text = "This PC is approved.";
+                ApproveWaitingText.Text = Strings.T("This PC is approved.");
                 ApproveWaiting.Visibility = Visibility.Visible;
                 if (_approvedShown) break;
                 _approvedShown = true;
@@ -867,7 +876,7 @@ public sealed partial class OnboardingView : UserControl
             case KeyStatus.Comparing c:
                 _shownComparison = c.Comparison;
                 ApproveCode.Text = KeyDialogs.FormatCode(c.Comparison.Code);
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ApproveCode, $"Code {string.Join(' ', c.Comparison.Code.ToCharArray())}");
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ApproveCode, Strings.F("Code {0}", string.Join(' ', c.Comparison.Code.ToCharArray())));
                 ApproveCompare.Visibility = Visibility.Visible;
                 var answered = c.Comparison.Confirmed;
                 ApproveAnswers.Visibility = Visible(!answered);
@@ -875,25 +884,25 @@ public sealed partial class OnboardingView : UserControl
                 ApproveSpinner.IsActive = answered;
                 ApproveInstructions.Text = (c.Comparison.Allowed, answered) switch
                 {
-                    (false, false) => $"{holder} shows a code too. If it's the same, choose Allow there and Codes Match here.",
-                    (false, true) => $"Now choose Allow on {holder}.",
-                    (true, false) => $"{holder} allowed {Here}. Choose Codes Match if it showed this same code.",
-                    _ => "Your YouTube Music and Spotify sign-ins arrive in a moment.",
+                    (false, false) => Strings.F("{0} shows a code too. If it's the same, choose Allow there and Codes Match here.", holder),
+                    (false, true) => Strings.F("Now choose Allow on {0}.", holder),
+                    (true, false) => Strings.F("{0} allowed {1}. Choose Codes Match if it showed this same code.", holder, Here),
+                    _ => Strings.T("Your YouTube Music and Spotify sign-ins arrive in a moment."),
                 };
                 break;
             case KeyStatus.Denied:
-                ShowApproveProblem($"{holder} didn't allow {Here}", "Ask again, then choose Allow on the other device when both show the same code.");
+                ShowApproveProblem(Strings.F("{0} didn't allow {1}", holder, Here), Strings.T("Ask again, then choose Allow on the other device when both show the same code."));
                 break;
             case KeyStatus.Failed f:
-                ShowApproveProblem("This PC wasn't approved", f.Message);
+                ShowApproveProblem(Strings.T("This PC wasn't approved"), f.Message);
                 break;
             case KeyStatus.Mismatch or KeyStatus.Outdated:
-                ShowApproveProblem("This PC has an old key", "Ask again to replace it with your account's current key.");
+                ShowApproveProblem(Strings.T("This PC has an old key"), Strings.T("Ask again to replace it with your account's current key."));
                 break;
             default:
-                ApproveWaitingText.Text = $"Waiting for {holder}…";
+                ApproveWaitingText.Text = Strings.F("Waiting for {0}…", holder);
                 ApproveWaiting.Visibility = Visibility.Visible;
-                ApproveWaitingHint.Text = $"Nothing on {holder}? Open {Name} there and keep it online; it asks you to allow this PC.";
+                ApproveWaitingHint.Text = Strings.F("Nothing on {0}? Open {1} there and keep it online; it asks you to allow this PC.", holder, Name);
                 ApproveWaitingHint.Visibility = Visibility.Visible;
                 break;
         }
@@ -935,9 +944,9 @@ public sealed partial class OnboardingView : UserControl
     {
         _approveNeeded = true;
         Show(Step.Approve);
-        StepBody.Text = $"Open {Name} on {holder} to approve {Here}.";
+        StepBody.Text = Strings.F("Open {0} on {1} to approve {2}.", Name, holder, Here);
         ApproveCode.Text = KeyDialogs.FormatCode(code);
-        ApproveInstructions.Text = $"{holder} shows a code too. If it's the same, choose Allow there and Codes Match here.";
+        ApproveInstructions.Text = Strings.F("{0} shows a code too. If it's the same, choose Allow there and Codes Match here.", holder);
         ApproveWaiting.Visibility = Visibility.Collapsed;
         ApproveCompare.Visibility = Visibility.Visible;
         ApproveAnswers.Visibility = Visibility.Visible;

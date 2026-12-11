@@ -12,6 +12,7 @@ public sealed partial class ArtistPage : Page
     public ArtistPage()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         TopSongs.Embedded = true;
         SizeChanged += (_, e) =>
         {

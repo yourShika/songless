@@ -88,9 +88,9 @@ internal sealed class TaskbarButtons
     {
         switch (id)
         {
-            case PreviousId: _player.Previous(); break;
-            case PlayPauseId: _player.TogglePlayPause(); break;
-            case NextId: _player.Next(); break;
+            case PreviousId: Services.Transport.Previous(); break;
+            case PlayPauseId: Services.Transport.TogglePlayPause(); break;
+            case NextId: Services.Transport.Next(); break;
         }
     }
 

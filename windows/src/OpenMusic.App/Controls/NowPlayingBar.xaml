@@ -31,7 +31,7 @@
             Background="Transparent"
             BorderThickness="0"
             Click="TrackButton_Click"
-            AutomationProperties.AutomationId="NowPlayingTrack" AutomationProperties.Name="Open Now Playing"
+            AutomationProperties.AutomationId="NowPlayingTrack"
             ToolTipService.Placement="Top">
             <ToolTipService.ToolTip>
                 <ToolTip x:Name="TrackToolTip" Content="Now Playing" Placement="Top" VerticalOffset="4" />
@@ -80,19 +80,18 @@
         <StackPanel x:Name="Center" Grid.Column="1" Width="560" VerticalAlignment="Center" Spacing="0">
             <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="6">
                 <ToggleButton
+                    x:Name="ShuffleButton"
                     Style="{StaticResource TransportToggleButtonStyle}"
                     Content="&#xE8B1;"
                     IsChecked="{x:Bind ViewModel.IsShuffle, Mode=TwoWay}"
                     IsEnabled="{x:Bind ViewModel.HasTrack, Mode=OneWay}"
-                    AutomationProperties.AutomationId="ShuffleButton" AutomationProperties.Name="Shuffle"
-                    ToolTipService.ToolTip="Shuffle" />
+                    AutomationProperties.AutomationId="ShuffleButton" />
                 <Button
                     Style="{StaticResource TransportButtonStyle}"
+                    x:Name="PreviousButton"
                     Content="&#xE892;"
                     Command="{x:Bind ViewModel.PreviousCommand}"
-                    AutomationProperties.AutomationId="PreviousButton"
-                    AutomationProperties.Name="Previous"
-                    ToolTipService.ToolTip="Previous (Ctrl+Left)" />
+                    AutomationProperties.AutomationId="PreviousButton" />
                 <Button
                     x:Name="PlayPauseButton"
                     Style="{StaticResource PlayPauseButtonStyle}"
@@ -103,11 +102,10 @@
                     ToolTipService.ToolTip="{x:Bind ViewModel.PlayPauseLabel, Mode=OneWay}" />
                 <Button
                     Style="{StaticResource TransportButtonStyle}"
+                    x:Name="NextButton"
                     Content="&#xE893;"
                     Command="{x:Bind ViewModel.NextCommand}"
-                    AutomationProperties.AutomationId="NextButton"
-                    AutomationProperties.Name="Next"
-                    ToolTipService.ToolTip="Next (Ctrl+Right)" />
+                    AutomationProperties.AutomationId="NextButton" />
                 <ToggleButton
                     x:Name="RepeatButton"
                     Style="{StaticResource TransportToggleButtonStyle}"
@@ -137,7 +135,7 @@
                     IsThumbToolTipEnabled="True"
                     ThumbToolTipValueConverter="{StaticResource Duration}"
                     VerticalAlignment="Center"
-                    AutomationProperties.AutomationId="Scrubber" AutomationProperties.Name="Position" />
+                    AutomationProperties.AutomationId="Scrubber" />
                 <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.DurationText, Mode=OneWay}" Style="{StaticResource TimeTextStyle}" />
             </Grid>
         </StackPanel>
@@ -149,22 +147,18 @@
                 Style="{StaticResource BarIconToggleStyle}"
                 Content="&#xE90A;"
                 Click="LyricsButton_Click"
-                AutomationProperties.AutomationId="LyricsButton" AutomationProperties.Name="Lyrics"
-                ToolTipService.ToolTip="Lyrics (Ctrl+L)" />
+                AutomationProperties.AutomationId="LyricsButton" />
             <ToggleButton
                 x:Name="QueueButton"
                 Style="{StaticResource BarIconToggleStyle}"
                 Content="&#xE8FD;"
                 Click="QueueButton_Click"
-                AutomationProperties.AutomationId="QueueButton" AutomationProperties.Name="Up Next"
-                ToolTipService.ToolTip="Up Next (Ctrl+U)" />
+                AutomationProperties.AutomationId="QueueButton" />
             <Button
                 x:Name="DevicesButton"
                 Style="{StaticResource BarIconButtonStyle}"
                 Content="&#xE772;"
-                AutomationProperties.AutomationId="DevicesButton"
-                AutomationProperties.Name="Devices"
-                ToolTipService.ToolTip="Devices (Ctrl+D)">
+                AutomationProperties.AutomationId="DevicesButton">
                 <Button.Flyout>
                     <Flyout x:Name="DevicesFlyout" Placement="TopEdgeAlignedRight" Opening="DevicesFlyout_Opening" Closed="DevicesFlyout_Closed">
                         <Flyout.FlyoutPresenterStyle>
@@ -176,18 +170,14 @@
                     </Flyout>
                 </Button.Flyout>
             </Button>
+            <!-- Wide windows: the button mutes, the slider sits beside it, and right-click opens the volume panel (with
+                 the output device). Narrow windows: the button opens that panel. -->
             <Button
                 x:Name="VolumeButton"
                 Style="{StaticResource BarIconButtonStyle}"
-                Content="{x:Bind ViewModel.VolumeGlyph, Mode=OneWay}"
-                AutomationProperties.Name="Volume"
-                ToolTipService.ToolTip="Volume">
-                <Button.Flyout>
-                    <Flyout Placement="Top">
-                        <Slider Width="180" Minimum="0" Maximum="100" Value="{x:Bind ViewModel.Volume, Mode=TwoWay}" AutomationProperties.Name="Volume" />
-                    </Flyout>
-                </Button.Flyout>
-            </Button>
+                Content="&#xE995;"
+                Click="VolumeButton_Click"
+                AutomationProperties.AutomationId="VolumeButton" />
             <Slider
                 x:Name="VolumeSlider"
                 Width="96"
@@ -195,15 +185,14 @@
                 VerticalAlignment="Center"
                 Minimum="0"
                 Maximum="100"
-                Value="{x:Bind ViewModel.Volume, Mode=TwoWay}"
-                AutomationProperties.Name="Volume" />
+                ValueChanged="VolumeSlider_ValueChanged"
+                AutomationProperties.AutomationId="VolumeSlider" />
             <Button
                 x:Name="MiniButton"
                 Style="{StaticResource BarIconButtonStyle}"
                 Content="&#xE8A7;"
                 Click="MiniButton_Click"
-                AutomationProperties.AutomationId="MiniButton" AutomationProperties.Name="Mini player"
-                ToolTipService.ToolTip="Mini player" />
+                AutomationProperties.AutomationId="MiniButton" />
         </StackPanel>
     </Grid>
 </UserControl>

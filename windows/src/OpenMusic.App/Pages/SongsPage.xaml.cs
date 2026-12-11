@@ -1,3 +1,4 @@
+using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core;
 using Microsoft.UI.Xaml;
@@ -19,6 +20,9 @@ public sealed partial class SongsPage : Page
     public SongsPage()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
+        // Set once the header exists: the filter box goes under it.
+        SongsList.Filterable = true;
         // Rows start at the page inset (36 px, PagePadding): 28 here plus the row's own 8.
         SongsList.Padding = new Thickness(28, 0, 28, 24);
     }
@@ -29,7 +33,7 @@ public sealed partial class SongsPage : Page
         if (kind == _kind && _version == App.Services.SessionVersion) return;
         _kind = kind;
         _version = App.Services.SessionVersion;
-        Heading.Text = kind == Liked ? "Liked Songs" : "Songs";
+        Heading.Text = kind == Liked ? Strings.T("Liked Songs") : Strings.T("Songs");
         await ViewModel.LoadSongsAsync(kind == Liked ? LibraryKind.LikedSongs : LibraryKind.Songs);
         SongsList.Context = new PlaybackContext(kind == Liked ? PlaybackContextKind.LikedSongs : PlaybackContextKind.Library, Heading.Text);
         SongsList.Rows = ViewModel.Songs;

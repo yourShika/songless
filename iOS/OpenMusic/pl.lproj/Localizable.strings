@@ -1099,3 +1099,6 @@
 
 /* Hub */
 "Other devices see this iPhone while Songless is open or playing." = "Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra.";
+
+/* Service playlists */
+"Remove from This Playlist" = "Usuń z tej playlisty";

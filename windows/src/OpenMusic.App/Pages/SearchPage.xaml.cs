@@ -1,3 +1,4 @@
+using OpenMusic.App.Services;
 using OpenMusic.App.Controls;
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core;
@@ -17,6 +18,7 @@ public sealed partial class SearchPage : Page
     public SearchPage()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         Songs.Embedded = true;
         SizeChanged += (_, e) => Layout(e.NewSize.Width);
         BuildServices();
@@ -71,7 +73,7 @@ public sealed partial class SearchPage : Page
         _loading = true;
         await ViewModel.LoadAsync(_query, scope);
         _loading = false;
-        Heading.Text = _query.StartsWith("shelf:", StringComparison.Ordinal) ? ViewModel.Query : $"Results for “{_query}”";
+        Heading.Text = _query.StartsWith("shelf:", StringComparison.Ordinal) ? ViewModel.Query : Strings.F("Results for “{0}”", _query);
         var top = ViewModel.Top;
         TopPanel.Visibility = top is null ? Visibility.Collapsed : Visibility.Visible;
         if (top is not null)
@@ -81,10 +83,10 @@ public sealed partial class SearchPage : Page
             TopTitle.Text = top.Title;
             TopSubtitle.Text = top.Item switch
             {
-                MediaItem.ArtistItem => "Artist",
+                MediaItem.ArtistItem => Strings.T("Artist"),
                 MediaItem.AlbumItem a => $"{Format.AlbumKind(a.Album.Kind)} · {a.Album.ArtistLine}",
-                MediaItem.TrackItem t => $"Song · {t.Track.ArtistLine}",
-                MediaItem.PlaylistItem p => $"Playlist · {p.Playlist.Owner}",
+                MediaItem.TrackItem t => $"{Strings.T("Song")} · {t.Track.ArtistLine}",
+                MediaItem.PlaylistItem p => $"{Strings.T("Playlist")} · {p.Playlist.Owner}",
                 _ => "",
             };
         }

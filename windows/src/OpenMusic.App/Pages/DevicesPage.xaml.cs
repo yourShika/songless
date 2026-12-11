@@ -7,5 +7,6 @@ public sealed partial class DevicesPage : Page
     public DevicesPage()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
     }
 }

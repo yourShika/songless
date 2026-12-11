@@ -160,6 +160,8 @@ struct SongRow: View {
     var subtitle: String?
     var service: ProviderID?
     var showsDuration = false
+    /// "Remove from This Playlist" in the song's menus (a playlist of the listener's own on its service).
+    var remove: (() -> Void)? = nil
     let play: () -> Void
     @Environment(AppModel.self) private var model
     @ScaledMetric(relativeTo: .body) private var artSide: CGFloat = 46
@@ -214,6 +216,7 @@ struct SongRow: View {
                 }
                 Menu {
                     TrackMenu(track: track)
+                    removeButton
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.body.weight(.semibold))
@@ -228,7 +231,18 @@ struct SongRow: View {
         }
         .buttonStyle(.plain)
         // A song that can't play here still has its menu (Go to Artist, Add to Playlist, Share).
-        .contextMenu { TrackMenu(track: track) }
+        .contextMenu {
+            TrackMenu(track: track)
+            removeButton
+        }
+    }
+
+    @ViewBuilder
+    private var removeButton: some View {
+        if let remove {
+            Divider()
+            Button("Remove from This Playlist", systemImage: "minus.circle", role: .destructive, action: remove)
+        }
     }
 
     private func tapped() {

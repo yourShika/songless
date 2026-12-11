@@ -20,6 +20,8 @@ internal static partial class AppIdentity
         try
         {
             SetCurrentProcessExplicitAppUserModelID(AppUserModelId);
+            // An isolated test run (--data-dir) writes nothing outside its folder.
+            if (Services.AppPaths.Isolated) return;
             using (var key = Registry.CurrentUser.CreateSubKey($@"Software\Classes\AppUserModelId\{AppUserModelId}"))
             {
                 key.SetValue("DisplayName", OpenMusic.Core.ProductInfo.Name);

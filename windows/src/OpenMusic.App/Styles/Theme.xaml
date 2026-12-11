@@ -23,6 +23,14 @@
             <SolidColorBrush x:Key="ArtworkPlaceholderBrush" Color="#14000000" />
             <SolidColorBrush x:Key="LyricDimBrush" Color="#66000000" />
             <SolidColorBrush x:Key="NowPlayingScrimBrush" Color="#66000000" />
+            <SolidColorBrush x:Key="NowPlayingTextBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="NowPlayingSecondaryTextBrush" Color="#D9FFFFFF" />
+            <SolidColorBrush x:Key="NowPlayingTertiaryTextBrush" Color="#A6FFFFFF" />
+            <SolidColorBrush x:Key="NowPlayingChipBrush" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="NowPlayingBackgroundBrush" Color="#FF0B1319" />
+            <x:Double x:Key="NowPlayingArtOpacity">1</x:Double>
+            <SolidColorBrush x:Key="NowPlayingCardOverlayBrush" Color="Transparent" />
+            <SolidColorBrush x:Key="NowPlayingCardBorderBrush" Color="Transparent" />
             <Color x:Key="SnapshotBackdropColor">#FFF0F2F5</Color>
             <!-- The first run's card, its art pane (a wash of the app icon's pink and blue) and the art's round plates. -->
             <SolidColorBrush x:Key="OnboardingCardBrush" Color="#FFFDFDFD" />
@@ -51,6 +59,16 @@
             <SolidColorBrush x:Key="ArtworkPlaceholderBrush" Color="#1AFFFFFF" />
             <SolidColorBrush x:Key="LyricDimBrush" Color="#66FFFFFF" />
             <SolidColorBrush x:Key="NowPlayingScrimBrush" Color="#80000000" />
+            <!-- Now Playing and the mini player are always dark (white on the song's colors); High Contrast uses the
+                 system's colors instead. -->
+            <SolidColorBrush x:Key="NowPlayingTextBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="NowPlayingSecondaryTextBrush" Color="#D9FFFFFF" />
+            <SolidColorBrush x:Key="NowPlayingTertiaryTextBrush" Color="#A6FFFFFF" />
+            <SolidColorBrush x:Key="NowPlayingChipBrush" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="NowPlayingBackgroundBrush" Color="#FF0B1319" />
+            <x:Double x:Key="NowPlayingArtOpacity">1</x:Double>
+            <SolidColorBrush x:Key="NowPlayingCardOverlayBrush" Color="Transparent" />
+            <SolidColorBrush x:Key="NowPlayingCardBorderBrush" Color="Transparent" />
             <Color x:Key="SnapshotBackdropColor">#FF1F1F24</Color>
             <SolidColorBrush x:Key="OnboardingCardBrush" Color="#FF2B2B2B" />
             <LinearGradientBrush x:Key="OnboardingArtBrush" StartPoint="0,0" EndPoint="1,1">
@@ -73,6 +91,15 @@
             <SolidColorBrush x:Key="ArtworkPlaceholderBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
             <SolidColorBrush x:Key="LyricDimBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
             <SolidColorBrush x:Key="NowPlayingScrimBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="NowPlayingTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="NowPlayingSecondaryTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="NowPlayingTertiaryTextBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="NowPlayingChipBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="NowPlayingBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <!-- High Contrast: no cover colors or video behind the text, the lyrics card in the window's color. -->
+            <x:Double x:Key="NowPlayingArtOpacity">0</x:Double>
+            <SolidColorBrush x:Key="NowPlayingCardOverlayBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="NowPlayingCardBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <Color x:Key="SnapshotBackdropColor">#FF000000</Color>
             <SolidColorBrush x:Key="OnboardingCardBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="OnboardingArtBrush" Color="{ThemeResource SystemColorWindowColor}" />

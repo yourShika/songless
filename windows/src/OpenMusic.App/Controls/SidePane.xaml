@@ -40,9 +40,10 @@
         <Grid Padding="8,4,8,0">
             <SelectorBar x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
                 <SelectorBarItem x:Name="LyricsTab" Text="Lyrics" />
-                <SelectorBarItem x:Name="UpNextTab" Text="Up Next" />
+                <SelectorBarItem x:Name="UpNextTab" Text="Playing Next" />
             </SelectorBar>
             <Button
+                x:Name="CloseButton"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Center"
                 Style="{StaticResource BarIconButtonStyle}"
@@ -58,7 +59,7 @@
         <ScrollViewer x:Name="UpNextPanel" Grid.Row="1" Visibility="Collapsed" Padding="8,0,8,16">
             <StackPanel Spacing="2">
                 <!-- Now Playing: the song the queue continues from, with its state. -->
-                <TextBlock Text="Now Playing" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="12,12,12,4"
+                <TextBlock x:Name="NowPlayingHeader" Text="Now Playing" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="12,12,12,4"
                            Visibility="{x:Bind Player.HasTrack, Mode=OneWay}" />
                 <Grid Height="52" ColumnSpacing="12" Padding="12,0" Visibility="{x:Bind Player.HasTrack, Mode=OneWay}" AutomationProperties.AutomationId="UpNextNowPlaying">
                     <Grid.ColumnDefinitions>
@@ -76,8 +77,8 @@
                 </Grid>
                 <Grid Margin="12,16,4,4">
                     <TextBlock Text="{x:Bind Player.UpNextHeader, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,64,0" />
-                    <HyperlinkButton Content="Clear" HorizontalAlignment="Right" Padding="8,2" Click="Clear_Click" AutomationProperties.AutomationId="UpNextClear"
-                                     Visibility="{x:Bind local:SidePane.CountVisibility(Player.UpNext.Count), Mode=OneWay}" ToolTipService.ToolTip="Clear Up Next" />
+                    <HyperlinkButton x:Name="ClearButton" Content="Clear" HorizontalAlignment="Right" Padding="8,2" Click="Clear_Click" AutomationProperties.AutomationId="UpNextClear"
+                                     Visibility="{x:Bind local:SidePane.CountVisibility(Player.UpNext.Count), Mode=OneWay}" ToolTipService.ToolTip="Clear Playing Next" />
                 </Grid>
                 <ListView
                     x:Name="UpNextList"
@@ -93,8 +94,9 @@
                     DragItemsCompleted="UpNextList_DragItemsCompleted"
                     KeyDown="UpNextList_KeyDown"
                     AutomationProperties.AutomationId="UpNextList"
-                    AutomationProperties.Name="Up Next" />
+                    AutomationProperties.Name="Playing Next" />
                 <TextBlock
+                    x:Name="EmptyText"
                     Text="Nothing queued. Autoplay adds similar songs when the queue runs out."
                     Style="{StaticResource SecondaryBodyTextStyle}"
                     TextWrapping="Wrap"
@@ -107,13 +109,13 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Autoplay" />
-                        <TextBlock Text="Keep playing similar songs" Style="{StaticResource CardSubtitleTextStyle}" />
+                        <TextBlock x:Name="AutoplayTitle" Text="Autoplay" />
+                        <TextBlock x:Name="AutoplayNote" Text="Keep playing similar songs" Style="{StaticResource CardSubtitleTextStyle}" />
                     </StackPanel>
                     <ToggleSwitch x:Name="AutoplaySwitch" Grid.Column="1" OnContent="" OffContent="" MinWidth="0" Toggled="AutoplaySwitch_Toggled"
                                   AutomationProperties.AutomationId="UpNextAutoplay" AutomationProperties.Name="Autoplay" />
                 </Grid>
-                <TextBlock Text="History" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="12,20,12,4"
+                <TextBlock x:Name="HistoryHeader" Text="Played Before" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="12,20,12,4"
                            Visibility="{x:Bind local:SidePane.CountVisibility(Player.History.Count), Mode=OneWay}" />
                 <ListView
                     x:Name="HistoryList"
@@ -122,7 +124,7 @@
                     SelectionMode="None"
                     IsItemClickEnabled="True"
                     ItemClick="History_ItemClick"
-                    AutomationProperties.Name="History" />
+                    AutomationProperties.Name="Played Before" />
             </StackPanel>
         </ScrollViewer>
     </Grid>

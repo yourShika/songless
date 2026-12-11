@@ -220,7 +220,7 @@ public class IdentityRaceTests
         var touch = fake.Hold("POST /v1/client/sessions/sess_A/touch");
         var account = new AccountService(Deployment, new MemoryClerkStore(), actor, http: ConfigFor(ClerkTests.TestKey), clerkHttp: fake) { WatchesNetwork = false };
         await account.LoadAsync();
-        var complete = account.CompleteOAuthAsync(new ClerkOAuthStart(new Uri("https://accounts.example.test/oauth"), "sia_1"), new Uri("openmusic://oauth-callback?rotating_token_nonce=n"));
+        var complete = account.CompleteOAuthAsync(new ClerkOAuthStart(new Uri("https://accounts.example.test/oauth"), "sia_1"), new Uri("songless://oauth-callback?rotating_token_nonce=n"));
         Assert.True(await Eventually(() => fake.Requests.Any(r => r.Url.AbsolutePath.EndsWith("/touch", StringComparison.Ordinal))));
         await SignOutWhileCompletionIsOnItsWay(actor, account, account.Clerk!, touch);
         await Swallow(complete.WaitAsync(TimeSpan.FromSeconds(5)));

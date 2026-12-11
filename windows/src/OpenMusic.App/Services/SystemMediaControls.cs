@@ -93,11 +93,11 @@ public sealed class SystemMediaControls
     {
         switch (button)
         {
-            case SystemMediaTransportControlsButton.Play: _player.Resume(); break;
-            case SystemMediaTransportControlsButton.Pause: _player.Pause(); break;
-            case SystemMediaTransportControlsButton.Next: _player.Next(); break;
-            case SystemMediaTransportControlsButton.Previous: _player.Previous(); break;
-            case SystemMediaTransportControlsButton.Stop: _player.Pause(); break;
+            case SystemMediaTransportControlsButton.Play: Transport.Play(); break;
+            case SystemMediaTransportControlsButton.Pause: Transport.Pause(); break;
+            case SystemMediaTransportControlsButton.Next: Transport.Next(); break;
+            case SystemMediaTransportControlsButton.Previous: Transport.Previous(); break;
+            case SystemMediaTransportControlsButton.Stop: Transport.Pause(); break;
         }
     }
 

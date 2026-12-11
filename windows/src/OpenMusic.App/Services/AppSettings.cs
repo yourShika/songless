@@ -54,6 +54,21 @@ public sealed class AppSettings
         /// match).</summary>
         [JsonPropertyName("spotifyPlayback")] public string SpotifyPlayback { get; set; } = "connect";
         [JsonPropertyName("outputDevice")] public string? OutputDevice { get; set; }
+        /// <summary>A SoundCloud song only a preview of which plays (Go+) plays its YouTube Music match instead. Null
+        /// follows <see cref="SpotifyFallback"/> (one switch for both before Settings › Playback › When a Song Can't Play
+        /// split them).</summary>
+        [JsonPropertyName("soundCloudPreviewFallback")] public bool? SoundCloudPreviewFallback { get; set; }
+        /// <summary>Where the main window was (physical pixels, its restored size) and whether it was maximized.</summary>
+        [JsonPropertyName("window")] public WindowPlacement? Window { get; set; }
+    }
+
+    public sealed class WindowPlacement
+    {
+        [JsonPropertyName("x")] public int X { get; set; }
+        [JsonPropertyName("y")] public int Y { get; set; }
+        [JsonPropertyName("width")] public int Width { get; set; }
+        [JsonPropertyName("height")] public int Height { get; set; }
+        [JsonPropertyName("maximized")] public bool Maximized { get; set; }
     }
 
     public sealed class RecentStation
@@ -137,6 +152,13 @@ public sealed class AppSettings
     {
         Values.RecentSearches = [.. list.Take(MaxRecentSearches)];
         Save();
+    }
+
+    public void RemoveRecentSearch(string query)
+    {
+        if (Values.RecentSearches.RemoveAll(s => string.Equals(s, query, StringComparison.OrdinalIgnoreCase)) == 0) return;
+        Save();
+        RecentSearchesChanged?.Invoke();
     }
 
     public void ClearRecentSearches()

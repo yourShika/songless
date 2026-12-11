@@ -41,10 +41,13 @@ public sealed class MainWindow : Window
 
         var (w, h) = services.Options.IsSnapshot ? (1440, 900) : services.Options.Size ?? (1320, 860);
         ResizeClient(w, h);
-        if (!services.Options.IsSnapshot) CenterOnScreen();
+        // Where it was last time (not for snapshots or a --size run, which want a known size).
+        if (services.Options.IsSnapshot || services.Options.Size is not null || !RestorePlacement()) CenterOnScreen();
+        if (!services.Options.IsSnapshot) TrackPlacement();
 
         _ = new TaskbarButtons(Hwnd, _hook, services.Player);
-        _ = new SystemMediaControls(services.Engine.Player, services.Player, services.Dispatcher);
+        // An isolated test run stays out of the Windows media flyout and the media keys.
+        if (!AppPaths.Isolated) _ = new SystemMediaControls(services.Engine.Player, services.Player, services.Dispatcher);
 
         var theme = services.Options.Theme ?? services.Settings.Values.Theme;
         if (theme is "dark" or "light") SetTheme(theme == "dark" ? ElementTheme.Dark : ElementTheme.Light);
@@ -92,6 +95,68 @@ public sealed class MainWindow : Window
     {
         var scale = Native.GetDpiForWindow(Hwnd) / 96.0;
         AppWindow.ResizeClient(new SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
+    }
+
+    private AppSettings.WindowPlacement? _placement;
+
+    /// <summary>Puts the window back where the last session left it, if that's still on a screen.</summary>
+    private bool RestorePlacement()
+    {
+        if (App.Services.Settings.Values.Window is not { Width: > 200, Height: > 200 } saved) return false;
+        var rect = new RectInt32(saved.X, saved.Y, saved.Width, saved.Height);
+        var area = DisplayArea.GetFromRect(rect, DisplayAreaFallback.None);
+        if (area is null) return false; // the monitor it was on is gone
+        var work = area.WorkArea;
+        // At least the title bar's middle must be on that screen to grab.
+        var visible = saved.X + saved.Width / 2 >= work.X && saved.X + saved.Width / 2 <= work.X + work.Width
+            && saved.Y >= work.Y - 8 && saved.Y < work.Y + work.Height - 40;
+        if (!visible) return false;
+        AppWindow.MoveAndResize(rect);
+        // The bounds to come back to from maximized, until the window is moved.
+        _placement = new AppSettings.WindowPlacement { X = saved.X, Y = saved.Y, Width = saved.Width, Height = saved.Height, Maximized = saved.Maximized };
+        if (saved.Maximized && AppWindow.Presenter is OverlappedPresenter presenter) presenter.Maximize();
+        return true;
+    }
+
+    /// <summary>Keeps the restored bounds as the window moves (a maximized window's are the ones before it), and saves
+    /// them when it closes.</summary>
+    private void TrackPlacement()
+    {
+        void Remember()
+        {
+            var state = (AppWindow.Presenter as OverlappedPresenter)?.State;
+            if (state == OverlappedPresenterState.Minimized) return;
+            _placement ??= new AppSettings.WindowPlacement();
+            _placement.Maximized = state == OverlappedPresenterState.Maximized;
+            if (_placement.Maximized) return;
+            (_placement.X, _placement.Y) = (AppWindow.Position.X, AppWindow.Position.Y);
+            (_placement.Width, _placement.Height) = (AppWindow.Size.Width, AppWindow.Size.Height);
+        }
+        Remember();
+        AppWindow.Changed += (_, e) =>
+        {
+            if (e.DidPositionChange || e.DidSizeChange || e.DidPresenterChange) Remember();
+        };
+        Closed += (_, _) =>
+        {
+            if (_placement is not { Width: > 0 }) return;
+            App.Services.Settings.Values.Window = _placement;
+            App.Services.Settings.SaveNow();
+        };
+    }
+
+    /// <summary>Makes <paramref name="child"/> (a sign-in window) owned by this window and centered on it, so it opens
+    /// over the app and stays with it rather than wherever Windows puts new windows.</summary>
+    public void Own(Window child)
+    {
+        var hwnd = WindowNative.GetWindowHandle(child);
+        Native.SetWindowLongPtr(hwnd, Native.GWLP_HWNDPARENT, Hwnd);
+        var size = child.AppWindow.Size;
+        var (x, y) = (AppWindow.Position.X + (AppWindow.Size.Width - size.Width) / 2, AppWindow.Position.Y + (AppWindow.Size.Height - size.Height) / 2);
+        var work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        x = Math.Clamp(x, work.X, Math.Max(work.X, work.X + work.Width - size.Width));
+        y = Math.Clamp(y, work.Y, Math.Max(work.Y, work.Y + work.Height - size.Height));
+        child.AppWindow.Move(new PointInt32(x, y));
     }
 
     private void CenterOnScreen()

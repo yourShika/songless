@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using OpenMusic.App.Services;
 using OpenMusic.Core;
 
 namespace OpenMusic.App.ViewModels;
@@ -40,7 +41,7 @@ public sealed partial class ListPlayState(Func<IReadOnlyCollection<string>> trac
     public void Update()
     {
         var playing = IsCurrent && Player.IsPlaying;
-        Label = playing ? "Pause" : "Play";
+        Label = playing ? Strings.T("Pause") : Strings.T("Play");
         Glyph = playing ? PauseGlyphText : PlayGlyphText;
     }
 

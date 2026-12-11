@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The mini player's content: the cover filling the window, the song over a gradient, and the transport. -->
+<!-- The mini player's content: the cover filling the window, the song over a gradient, a scrubber, and the transport with
+     the heart and the volume. The playback shortcuts work here too (Services/Shortcuts.cs). -->
 <UserControl
     x:Class="OpenMusic.App.Controls.MiniPlayerView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -7,49 +8,84 @@
     xmlns:controls="using:OpenMusic.App.Controls"
     RequestedTheme="Dark">
 
-    <Grid x:Name="MiniRoot" Background="#FF141418">
+    <Grid x:Name="MiniRoot" Background="{ThemeResource NowPlayingBackgroundBrush}">
+        <!-- The cover behind the text; hidden in High Contrast (NowPlayingArtOpacity). -->
+        <Grid Opacity="{ThemeResource NowPlayingArtOpacity}">
         <controls:ArtworkView Source="{x:Bind Player.Artwork, Mode=OneWay}" Pixels="600" />
         <Border>
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                     <GradientStop Offset="0" Color="#66000000" />
                     <GradientStop Offset="0.3" Color="#00000000" />
-                    <GradientStop Offset="0.55" Color="#33000000" />
+                    <GradientStop Offset="0.5" Color="#33000000" />
                     <GradientStop Offset="1" Color="#E6000000" />
                 </LinearGradientBrush>
             </Border.Background>
         </Border>
+        </Grid>
 
         <!-- Drag region (the window has no title bar of its own). -->
         <Grid x:Name="DragRegion" Height="40" VerticalAlignment="Top" Background="Transparent" />
 
         <Button
+            x:Name="BackButton"
             HorizontalAlignment="Left"
             VerticalAlignment="Top"
             Margin="8"
             Style="{StaticResource BarIconButtonStyle}"
-            Foreground="White"
+            Foreground="{ThemeResource NowPlayingTextBrush}"
             Content="&#xE73F;"
-            Click="BackToMain_Click"
-            AutomationProperties.Name="Back to Songless"
-            ToolTipService.ToolTip="Back to Songless" />
+            Click="BackToMain_Click" />
 
-        <StackPanel VerticalAlignment="Bottom" Padding="16,0,16,12" Spacing="2">
-            <TextBlock Text="{x:Bind Player.Title, Mode=OneWay}" Foreground="White" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
-            <TextBlock Text="{x:Bind Player.Artist, Mode=OneWay}" Foreground="#CCFFFFFF" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" />
-            <ProgressBar Margin="0,8,0,2" Minimum="0" Maximum="{x:Bind Player.DurationSeconds, Mode=OneWay}" Value="{x:Bind Player.Position, Mode=OneWay}" Foreground="White" Background="#40FFFFFF" />
+        <StackPanel VerticalAlignment="Bottom" Padding="16,0,16,10" Spacing="2">
+            <TextBlock Text="{x:Bind Player.Title, Mode=OneWay}" Foreground="{ThemeResource NowPlayingTextBrush}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{x:Bind Player.Artist, Mode=OneWay}" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+            <Slider
+                x:Name="Scrubber"
+                Margin="0,2,0,-6"
+                Minimum="0"
+                Maximum="{x:Bind Player.DurationSeconds, Mode=OneWay}"
+                StepFrequency="1"
+                SmallChange="5"
+                LargeChange="15"
+                IsEnabled="{x:Bind Player.HasTrack, Mode=OneWay}"
+                IsThumbToolTipEnabled="True"
+                ThumbToolTipValueConverter="{StaticResource Duration}"
+                AutomationProperties.AutomationId="MiniScrubber" />
             <Grid>
-                <TextBlock Text="{x:Bind Player.PositionText, Mode=OneWay}" Style="{StaticResource TimeTextStyle}" Foreground="#CCFFFFFF" FontSize="12" HorizontalAlignment="Left" />
-                <TextBlock Text="{x:Bind Player.DurationText, Mode=OneWay}" Style="{StaticResource TimeTextStyle}" Foreground="#CCFFFFFF" FontSize="12" HorizontalAlignment="Right" />
+                <TextBlock x:Name="PositionLabel" Text="{x:Bind Player.PositionText, Mode=OneWay}" Style="{StaticResource TimeTextStyle}" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" FontSize="12" HorizontalAlignment="Left" />
+                <TextBlock Text="{x:Bind Player.DurationText, Mode=OneWay}" Style="{StaticResource TimeTextStyle}" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" FontSize="12" HorizontalAlignment="Right" />
             </Grid>
-            <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="12" Margin="0,2,0,0">
-                <Button Style="{StaticResource TransportButtonStyle}" Foreground="White" Content="&#xE892;" Command="{x:Bind Player.PreviousCommand}" AutomationProperties.Name="Previous" />
-                <Button x:Name="PlayButton" Style="{StaticResource TransportButtonStyle}" Foreground="White" Width="44" Height="44" CornerRadius="22" FontSize="20"
-                        Background="#33FFFFFF"
-                        Content="{x:Bind Player.PlayPauseGlyphText, Mode=OneWay}" Command="{x:Bind Player.PlayPauseCommand}"
-                        AutomationProperties.Name="{x:Bind Player.PlayPauseLabel, Mode=OneWay}" />
-                <Button Style="{StaticResource TransportButtonStyle}" Foreground="White" Content="&#xE893;" Command="{x:Bind Player.NextCommand}" AutomationProperties.Name="Next" />
-            </StackPanel>
+            <Grid Margin="0,2,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="LikeButton" HorizontalAlignment="Left" Style="{StaticResource BarIconButtonStyle}" Foreground="{ThemeResource NowPlayingTextBrush}"
+                        Command="{x:Bind Player.ToggleLikeCommand}" Visibility="{x:Bind Player.CanLike, Mode=OneWay}"
+                        AutomationProperties.AutomationId="MiniLike" AutomationProperties.Name="{x:Bind Player.LikeLabel, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind Player.LikeLabel, Mode=OneWay}">
+                    <FontIcon Glyph="{x:Bind Player.LikeGlyph, Mode=OneWay}" FontSize="16" />
+                </Button>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="PreviousButton" Style="{StaticResource TransportButtonStyle}" Foreground="{ThemeResource NowPlayingTextBrush}" Content="&#xE892;" Command="{x:Bind Player.PreviousCommand}" />
+                    <Button x:Name="PlayButton" Style="{StaticResource TransportButtonStyle}" Foreground="{ThemeResource NowPlayingTextBrush}" Width="44" Height="44" CornerRadius="22" FontSize="20"
+                            Background="{ThemeResource NowPlayingChipBrush}"
+                            Content="{x:Bind Player.PlayPauseGlyphText, Mode=OneWay}" Command="{x:Bind Player.PlayPauseCommand}"
+                            AutomationProperties.Name="{x:Bind Player.PlayPauseLabel, Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind Player.PlayPauseLabel, Mode=OneWay}" />
+                    <Button x:Name="NextButton" Style="{StaticResource TransportButtonStyle}" Foreground="{ThemeResource NowPlayingTextBrush}" Content="&#xE893;" Command="{x:Bind Player.NextCommand}" />
+                </StackPanel>
+                <Button x:Name="VolumeButton" Grid.Column="2" HorizontalAlignment="Right" Style="{StaticResource BarIconButtonStyle}" Foreground="{ThemeResource NowPlayingTextBrush}"
+                        AutomationProperties.AutomationId="MiniVolume">
+                    <Button.Flyout>
+                        <Flyout x:Name="VolumeFlyout" Placement="Top" Opening="VolumeFlyout_Opening">
+                            <Slider x:Name="VolumeSlider" Width="180" Minimum="0" Maximum="100" ValueChanged="VolumeSlider_ValueChanged" />
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </Grid>
         </StackPanel>
     </Grid>
 </UserControl>

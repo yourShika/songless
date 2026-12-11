@@ -10,18 +10,20 @@ using static OpenMusic.App.Pages.PageParts;
 namespace OpenMusic.App.Pages;
 
 /// <summary>
-/// Library: shortcuts into the service's library (Liked Songs, Songs, Albums, Artists, Recently Added, New, Radio), then
-/// the listener's playlists: Songless's own first (they mix services), then the service account's.
+/// Library: shortcuts into the service's library (Liked Songs, Songs, Albums, Artists, Recently Added), then the
+/// listener's playlists: Songless's own first (they mix services), then each service account's. (New Releases and Radio
+/// are things to discover, not the listener's: they're under Search.)
 /// </summary>
 public sealed partial class LibraryPage : Page
 {
     private readonly StackPanel _content = new() { Padding = (Thickness)Application.Current.Resources["PagePadding"] };
-    private readonly WrapGrid _playlists = new() { ItemWidth = 188, Spacing = 4 };
+    private readonly WrapGrid _playlists = new() { ItemWidth = 188, Spacing = 4, Justify = true };
     private int _generation;
 
     public LibraryPage()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         NavigationCacheMode = NavigationCacheMode.Disabled;
         Content = new ScrollViewer { Content = _content };
         Unloaded += (_, _) => App.Services.Mixes.Changed -= Redraw;
@@ -52,8 +54,6 @@ public sealed partial class LibraryPage : Page
             Tile("", "Artists", "Artists", Color.FromArgb(255, 0x3B, 0x7B, 0xC2), "artists");
             Tile("", "RecentlyAdded", "Recently Added", Color.FromArgb(255, 0x8C, 0x3B, 0x6E), "recent");
         }
-        Tile("", "Tab_New", "New", Color.FromArgb(255, 0xB8, 0x8A, 0x1E), "new");
-        if (provider.Capabilities.HasFlag(ProviderCapabilities.Radio)) Tile("", "Radio", "Radio", Color.FromArgb(255, 0x3F, 0x6B, 0x6F), "radio");
         _content.Children.Add(tiles);
 
         var header = new Grid { Margin = new Thickness(0, 28, 0, 10) };
@@ -90,13 +90,14 @@ public sealed partial class LibraryPage : Page
                 "Make a playlist here and put songs from YouTube Music, Spotify and SoundCloud in it, side by side.")));
 
         // Every signed-in service's own playlists, after Songless's.
-        foreach (var service in services.Providers.Where(p => p.IsSignedIn && p.Capabilities.HasFlag(ProviderCapabilities.Library)).ToList())
+        var failed = new List<string>();
+        foreach (var service in LibraryPlaylists.Services)
         {
             try
             {
-                var page = await services.Cache.GetAsync($"library:playlists:{service.Id.RawValue()}", () => service.LibraryAsync(LibraryKind.Playlists, null));
+                var items = await LibraryPlaylists.LoadAsync(service);
                 if (generation != _generation) return;
-                foreach (var item in page.Items.OfType<MediaItem.PlaylistItem>().Where(p => !p.Playlist.IsLikedSongs))
+                foreach (var item in items)
                 {
                     var p = item.Playlist;
                     var art = new Controls.ArtworkView { Source = p.Artwork?.Url(300), Pixels = 172, Width = 172, Height = 172, CornerRadius = new CornerRadius(8) };
@@ -108,7 +109,18 @@ public sealed partial class LibraryPage : Page
             catch (Exception e)
             {
                 Log.Error($"library playlists ({service.Id.DisplayName()}): {e.Message}");
+                if (generation != _generation) return;
+                failed.Add(service.Id.DisplayName());
             }
         }
+        // Say so, with Try Again, rather than leave a service's playlists silently missing.
+        if (failed.Count > 0)
+            ShellPage.Current.ShowPageError(Strings.F("Couldn't load your playlists on {0}", string.Join(", ", failed)),
+                Strings.T("Check your connection, then try again."), Strings.T("Try Again"), () =>
+                {
+                    LibraryPlaylists.Forget();
+                    Redraw();
+                    return Task.CompletedTask;
+                });
     }
 }

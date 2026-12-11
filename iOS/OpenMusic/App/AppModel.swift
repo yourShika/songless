@@ -528,6 +528,20 @@ final class AppModel {
         }
     }
 
+    /// Takes a song out of one of the listener's playlists on its service. Returns whether it went.
+    func remove(_ track: Track, fromServicePlaylist playlist: Playlist) async -> Bool {
+        guard let provider = provider(playlist.provider) else { return false }
+        do {
+            try await provider.remove([track], fromPlaylist: playlist.providerID)
+            cache.invalidate(prefix: "playlist:\(playlist.id)")
+            show(Toast(text: String(localized: "Removed from \(playlist.title)", bundle: .app), symbol: "minus.circle"))
+            return true
+        } catch {
+            report(error)
+            return false
+        }
+    }
+
     func add(_ item: MediaItem, toMix id: UUID) {
         Task {
             guard let (tracks, _) = await tracks(for: item), let mix = mixes.mix(id) else { return }

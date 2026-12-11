@@ -27,6 +27,13 @@ internal static partial class Native
     [DllImport("user32.dll")]
     public static extern uint GetDpiForWindow(IntPtr hWnd);
 
+    public const int GWLP_HWNDPARENT = -8;
+
+    /// <summary>With <see cref="GWLP_HWNDPARENT"/>: makes a top-level window owned by another (stays above it, goes
+    /// with it, no taskbar button of its own).</summary>
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    public static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
+
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetForegroundWindow(IntPtr hWnd);

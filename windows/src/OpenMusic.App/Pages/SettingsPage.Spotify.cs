@@ -35,7 +35,6 @@ public sealed partial class SettingsPage
         }
         var provider = services.ProviderFor(ProviderId.Spotify);
         var status = provider.AuthStatus;
-        var values = services.Settings.Values;
         if (status.IsSignedIn && status.Account is { } account)
         {
             var picture = new PersonPicture { Width = 40, Height = 40, DisplayName = account.Name };
@@ -65,19 +64,9 @@ public sealed partial class SettingsPage
         }
         else section.Children.Add(SignInCard(provider, status, mark));
 
-        // How Spotify songs play. Connect needs Premium and the Spotify app open on a device.
-        var route = Combo(
-            [("connect", T("Spotify Connect")), ("youtube", T("YouTube Music"))],
-            values.SpotifyPlayback,
-            tag =>
-            {
-                values.SpotifyPlayback = tag;
-                services.Settings.Save();
-            },
-            "SpotifyPlaybackRoute");
-        section.Children.Add(Card("", T("Play Spotify Songs With"),
-            T("Spotify Connect plays them in the Spotify app on this PC (Premium, Spotify open). YouTube Music plays each song's match there instead, without Spotify."),
-            route));
+        // How Spotify songs play is chosen with the other stand-ins, in Settings › Playback.
+        section.Children.Add(NavCard("\uE768", T("When a Song Can't Play"), T("Spotify Connect or YouTube Music: Settings › Playback"),
+            () => ShellPage.Current.Navigate("settings", "playback")));
     }
 
     /// <summary>Spotify has no sign-in for apps like this one: each listener makes a free Spotify app and pastes its Client
