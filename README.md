@@ -17,6 +17,16 @@
 
 ---
 
+<p align="center">
+  <img src="docs/windows-screenshots/dark-nowplaying-canvas.png" width="49%" alt="Now Playing with Canvas and synced lyrics">
+  <img src="docs/windows-screenshots/dark-home.png" width="49%" alt="Home">
+</p>
+<p align="center">
+  <img src="docs/windows-screenshots/dark-mix-multiservice.png" width="49%" alt="A playlist mixing YouTube Music, Spotify and SoundCloud">
+  <img src="docs/windows-screenshots/dark-devices.png" width="49%" alt="Devices: control the iPhone from the PC">
+</p>
+<p align="center"><sub>Songless for Windows. Demo catalog with generated covers.</sub></p>
+
 ## What it does
 
 - **One player for your services.** Browse, search and play YouTube Music and Spotify side by side; your likes and
