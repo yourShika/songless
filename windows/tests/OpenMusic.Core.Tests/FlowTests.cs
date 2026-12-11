@@ -241,6 +241,10 @@ public class FlowTests
     public void TheWindowIsKnownFromTheEndingSongAlone()
     {
         var (a, b) = Pair();
+        // Where the transition leaves A, planned with B still unmeasured (the engines mark that on the progress bar
+        // before B is measured).
+        static (double, double)? Window(FlowInfo ending, TransitionChoice pick) =>
+            FlowPlanner.Plan(ending, FlowPlanner.Unmeasured, 180, pick) is { } p ? (p.OutStart, p.OutEnd) : null;
         // Whatever B turns out to be, the transition leaves A where the window said.
         foreach (var choice in new[]
                  {
@@ -251,13 +255,13 @@ public class FlowTests
             foreach (var other in new[] { b, b with { Intro = Grid(150, 0.1, 110) }, FlowPlanner.Unmeasured })
             {
                 var plan = FlowPlanner.Plan(a, other, 180, choice)!;
-                Assert.Equal<(double, double)?>((plan.OutStart, plan.OutEnd), FlowPlanner.OutWindow(a, 180, choice));
+                Assert.Equal<(double, double)?>((plan.OutStart, plan.OutEnd), Window(a, choice));
             }
         }
         // A without a beat: the fade's window; a beat-bound style without A's beat: none.
         var loose = a with { Tail = null };
-        Assert.Equal<(double, double)?>((172.0, 180.0), FlowPlanner.OutWindow(loose, 180, new TransitionChoice()));
-        Assert.Null(FlowPlanner.OutWindow(loose, 180, new TransitionChoice { Style = TransitionStyle.Echo }));
+        Assert.Equal<(double, double)?>((172.0, 180.0), Window(loose, new TransitionChoice()));
+        Assert.Null(Window(loose, new TransitionChoice { Style = TransitionStyle.Echo }));
         // B unmeasured still gets a plan on A's beat (an echo for Auto).
         Assert.Equal(TransitionStyle.Echo, FlowPlanner.Plan(a, FlowPlanner.Unmeasured, 180, new TransitionChoice())!.Style);
     }

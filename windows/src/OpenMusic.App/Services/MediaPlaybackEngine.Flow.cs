@@ -166,8 +166,18 @@ public sealed partial class MediaPlaybackEngine
         if (made is { Plan: var missed } && missed.OutStart - now <= -0.25)
         {
             // Missed (a seek past it, the next song measured or opened too late, a start that came too late): a later
-            // bar from here, or a short fade over what is left, never a mark the song has already passed.
-            _flowEarliest = now + 1.5;
+            // bar from here, or a short fade over what is left, never a mark the song has already passed. A miss because
+            // the next song wasn't open and ready goes straight to the fade at the end (a later bar would likely be
+            // missed the same way, and the mark would hop along the bar); missed again for that, there is no transition.
+            if (_standby is { Ready: true } open && open.TrackId == next.Id)
+            {
+                _flowEarliest = now + 1.5;
+            }
+            else
+            {
+                _flowRetries = Math.Max(_flowRetries + 1, 2);
+                _flowEarliest = _flowRetries > 2 ? aEnd : now + 1.5;
+            }
             made = MakeFlowPlan(current, next, choice, aEnd, now);
             Log.Info(FormattableString.Invariant($"flow: {current.Title} → {next.Title}: the start at {missed.OutStart:F2} s was missed (now {now:F2} s): ")
                      + (made is { Plan: var later } ? FormattableString.Invariant($"{later.Style.RawValue()} at {later.OutStart:F2} s instead") : "no time left, no transition"));
@@ -469,6 +479,7 @@ public sealed partial class MediaPlaybackEngine
         _soundWatch?.Cancel();
         _soundWatch = null;
         _flowPlanFor = null;
+        FlowMarker.Clear();
     }
 
     /// <summary>A start that can't go ahead on its beat: called off, and a later bar planned (after two, a fade).</summary>

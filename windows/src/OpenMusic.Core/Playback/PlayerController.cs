@@ -216,10 +216,15 @@ public sealed class PlayerController : INotifyPropertyChanged
     /// <summary>Asked for the next song when it belongs to another engine than the one playing: the copy it will play
     /// from (a Spotify song played from YouTube Music, as the current one is), or null. Given the next song and the
     /// current one. The copy goes into its queue entry ahead of time, so the playing engine can prepare it and blend
-    /// into it (Flow, crossfade) and hand it over as the song the controller then loads. Asked once per entry.</summary>
+    /// into it (Flow, crossfade) and hand it over as the song the controller then loads. Asked once per entry (once
+    /// more a minute after an answer of none).</summary>
     public Func<Track, Track, Task<Track?>>? StandInAhead { get; set; }
     /// <summary>The entries <see cref="StandInAhead"/> was asked about (in flight or answered).</summary>
     private readonly HashSet<Guid> _standInAsked = [];
+    /// <summary>The entries whose answer was none once: asked once more after a while (a moment offline, a match that
+    /// failed, YouTube's bot-check pause), not again after that.</summary>
+    private readonly HashSet<Guid> _standInRetried = [];
+    private static readonly TimeSpan StandInRetryDelay = TimeSpan.FromMinutes(1);
 
     /// <summary>Told about every track that failed for good, just before it's skipped (the app shows why).</summary>
     public Action<Track, string>? OnLoadFailure { get; set; }
@@ -1230,7 +1235,14 @@ public sealed class PlayerController : INotifyPropertyChanged
             {
                 // None: the song plays (or fails and gets its stand-in) when its turn comes.
             }
-            if (stand is null) return;
+            if (stand is null)
+            {
+                // None for now: asked once more in a minute (if it is still the next entry then, see UpdatePrepareNext).
+                if (!_standInRetried.Add(entry.Uid)) return;
+                await Task.Delay(StandInRetryDelay);
+                if (_standInAsked.Remove(entry.Uid)) UpdatePrepareNext();
+                return;
+            }
             var at = _queue.FindIndex(e => e.Uid == entry.Uid);
             // Only into the entry it was asked for, still holding that song and not loading now, and only a copy the
             // playing engine plays.
@@ -1253,6 +1265,7 @@ public sealed class PlayerController : INotifyPropertyChanged
     {
         CancelLoad();
         _standInAsked.Clear();
+        _standInRetried.Clear();
         _loadToken++;
         _queueGeneration++;
         CancelRadio();

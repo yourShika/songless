@@ -43,10 +43,14 @@ public final class PlayerController {
     /// Asked for the next song when it belongs to another engine than the one playing: the copy it will play from (a
     /// Spotify song played from YouTube Music, as the current one is), or nil. Given the next song and the current one.
     /// The copy goes into its queue entry ahead of time, so the playing engine can prepare it and blend into it (Flow,
-    /// crossfade) and hand it over as the song the controller then loads. Asked once per entry.
+    /// crossfade) and hand it over as the song the controller then loads. Asked once per entry (once more a minute
+    /// after an answer of none).
     @ObservationIgnored public var standInAhead: (@MainActor (_ next: Track, _ current: Track) async -> Track?)?
     /// The entries `standInAhead` was asked about (in flight or answered).
     @ObservationIgnored private var standInAsked: Set<UUID> = []
+    /// The entries whose answer was none once: asked once more after a while (a moment offline, a match that failed,
+    /// YouTube's bot-check pause), not again after that.
+    @ObservationIgnored private var standInRetried: Set<UUID> = []
 
     public enum LoadDecision: Sendable {
         case play(Track)
@@ -994,7 +998,15 @@ public final class PlayerController {
         let uid = queue[n].uid
         guard standInAsked.insert(uid).inserted else { return }
         Task { [weak self] in
-            guard let stand = await ask(next, current), let self else { return }
+            guard let stand = await ask(next, current) else {
+                // None for now: asked once more in a minute (if it is still the next entry then, see updatePrepareNext).
+                guard self?.standInRetried.insert(uid).inserted == true else { return }
+                try? await Task.sleep(for: .seconds(60))
+                guard let self, self.standInAsked.remove(uid) != nil else { return }
+                self.updatePrepareNext()
+                return
+            }
+            guard let self else { return }
             // Only into the entry it was asked for, still holding that song and not loading now, and only a copy the
             // playing engine plays.
             guard let at = self.queue.firstIndex(where: { $0.uid == uid }), at != self.currentIndex, self.queue[at].track.id == next.id,
@@ -1013,6 +1025,7 @@ public final class PlayerController {
 
     private func resetQueueState() {
         standInAsked.removeAll()
+        standInRetried.removeAll()
         loadTask?.cancel()
         loadToken += 1
         queueGeneration += 1

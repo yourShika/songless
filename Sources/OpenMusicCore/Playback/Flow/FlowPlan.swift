@@ -219,13 +219,6 @@ public enum FlowPlanner {
                         rate: matched, beat: gridA.period, beats: max(1, n), mix: mix(choice, style, effects))
     }
 
-    /// Where the transition out of A will be (its start and end in A's time), known from A alone: what B is only
-    /// decides its style, tempo and where B comes in. Nil when it can't be timed.
-    public static func outWindow(a: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool = true,
-                                 earliest: TimeInterval? = nil) -> (start: TimeInterval, end: TimeInterval)? {
-        plan(a: a, b: unmeasured, aEnd: aEnd, choice: choice, effects: effects, earliest: earliest).map { ($0.outStart, $0.outEnd) }
-    }
-
     /// Nothing to time it by (or no time left for the planned one): a plain fade over A's last seconds (6 at most), not
     /// before `earliest`. Nil when less than a second would be left.
     public static func fallbackFade(aEnd: TimeInterval, earliest: TimeInterval, inStart: TimeInterval) -> FlowPlan? {

@@ -450,6 +450,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         {
             CancelFlowStart();
             _flowPlanFor = null;
+            // The mark was for the song that followed (as the iPhone's dropFlowPlan); a running transition keeps its own.
+            if (_flowRun is null) FlowMarker.Clear();
             DropStandby();
         }
         _next = track;
@@ -487,7 +489,12 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             Ended(_item);
             return;
         }
-        if (_next is not { } next || _track is not { } current) return;
+        if (_next is not { } next || _track is not { } current)
+        {
+            // Nothing follows (Repeat One, the last song, the sleep timer at the song's end): no transition to mark.
+            if (_flowRun is null) FlowMarker.Clear();
+            return;
+        }
         var remaining = duration - CurrentTime;
         // A Flow transition into the next song (instead of the crossfade, which then doesn't run).
         if (FlowTransition(current, next) is { } choice)

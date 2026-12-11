@@ -227,11 +227,6 @@ public static class FlowPlanner
             MixFor(choice, style, effects));
     }
 
-    /// <summary>Where the transition out of A will be (its start and end in A's time), known from A alone: what B is
-    /// only decides its style, tempo and where B comes in. Null when it can't be timed.</summary>
-    public static (double Start, double End)? OutWindow(FlowInfo a, double aEnd, TransitionChoice choice, bool effects = true, double? earliest = null) =>
-        Plan(a, Unmeasured, aEnd, choice, effects, earliest) is { } plan ? (plan.OutStart, plan.OutEnd) : null;
-
     /// <summary>Nothing to time it by (or no time left for the planned one): a plain fade over A's last seconds (6 at
     /// most), not before <paramref name="earliest"/>. Null when less than a second would be left.</summary>
     public static FlowPlan? FallbackFade(double aEnd, double earliest, double inStart)

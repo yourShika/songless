@@ -379,9 +379,6 @@ public sealed partial class AppServices
         }
     }
 
-    /// <summary>A song another service can't play (Spotify without Connect, a SoundCloud Go+ preview) from YouTube Music
-    /// instead, as Settings › Playback › When a Song Can't Play says: matched by title, artist and length (iOS
-    /// <c>substitute</c>). Null leaves the player to skip it.</summary>
     /// <summary>The next song's stand-in ahead of time (<see cref="PlayerController.StandInAhead"/>): a Spotify song plays
     /// from YouTube Music when "Always YouTube Music" is set, or while the current Spotify song already does (Spotify
     /// couldn't play it). The engine then prepares and measures it, so Flow and the crossfade reach it.</summary>
@@ -398,6 +395,9 @@ public sealed partial class AppServices
         return stand;
     }
 
+    /// <summary>A song another service can't play (Spotify without Connect, a SoundCloud Go+ preview) from YouTube Music
+    /// instead, as Settings › Playback › When a Song Can't Play says: matched by title, artist and length (iOS
+    /// <c>substitute</c>). Null leaves the player to skip it.</summary>
     private async Task<Track?> StandInAsync(Track track, Exception error)
     {
         // YouTube refused it (age, removed, blocked, bot check): its SoundCloud copy (Play from SoundCloud Instead).
