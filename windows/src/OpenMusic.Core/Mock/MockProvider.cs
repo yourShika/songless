@@ -289,7 +289,11 @@ public sealed class MockProvider : IMusicProvider
         var artists = c.Artists.Where(a => Hit(a.Name)).ToList();
         var artistIds = artists.Select(a => a.ProviderID).ToHashSet();
         var tracks = c.AllTracks.Where(t => Hit(t.Title) || t.Artists.Any(a => Hit(a.Name)) || Hit(t.Album?.Title ?? "")).ToList();
-        var albums = c.Albums.Where(a => Hit(a.Title) || artistIds.Contains(a.Artists.FirstOrDefault()?.Id ?? "")).ToList();
+        // "title artist" (how the album page looks for its copy on another service) finds the album as a service would.
+        var words = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        bool AllWords(Album a) => words.Length > 1 && (a.Title + " " + string.Join(' ', a.Artists.Select(x => x.Name))).ToLowerInvariant() is var text
+            && words.All(w => text.Contains(w, StringComparison.Ordinal));
+        var albums = c.Albums.Where(a => Hit(a.Title) || artistIds.Contains(a.Artists.FirstOrDefault()?.Id ?? "") || AllWords(a)).ToList();
         var playlists = c.Playlists.Where(p => Hit(p.Title) || Hit(p.Summary ?? "")).ToList();
         MediaItem? top = artists.Count > 0 ? MediaItem.Of(artists[0]) : albums.Count > 0 ? MediaItem.Of(albums[0])
             : tracks.Count > 0 ? MediaItem.Of(tracks[0]) : playlists.Count > 0 ? MediaItem.Of(playlists[0]) : null;
@@ -417,7 +421,7 @@ public sealed class MockProvider : IMusicProvider
         if (DetailFailure is not null) throw DetailFailure;
         if (Catalog.Playlist(playlistId) is not { } playlist) throw ProviderException.NotFound();
         if (!playlist.IsEditable)
-            playlist = playlist with { Extra = new Dictionary<string, string>(playlist.Extra) { ["saved"] = _saved.Contains(MediaItem.Of(playlist).Id) ? "1" : "0" } };
+            playlist = playlist with { Extra = new Dictionary<string, string>(playlist.Extra) { ["saved"] = InLibrary(MediaItem.Of(playlist)) ? "1" : "0" } };
         var tracks = Catalog.PlaylistTracks.GetValueOrDefault(playlistId) ?? [];
         var first = Entries(tracks, 0);
         return new PlaylistDetail(playlist, first.Tracks)

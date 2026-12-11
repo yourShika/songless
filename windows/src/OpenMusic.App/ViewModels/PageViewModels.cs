@@ -169,59 +169,6 @@ public sealed partial class ShelvesViewModel : PageViewModel
             && p.First.Items.Zip(p.Second.Items).All(i => i.First.Id == i.Second.Id));
 }
 
-public sealed partial class AlbumViewModel : PageViewModel
-{
-    [ObservableProperty] public partial Album? Album { get; set; }
-    [ObservableProperty] public partial string Title { get; set; } = "";
-    [ObservableProperty] public partial string ArtistName { get; set; } = "";
-    [ObservableProperty] public partial string Meta { get; set; } = "";
-    [ObservableProperty] public partial Uri? Artwork { get; set; }
-    [ObservableProperty] public partial string Footnote { get; set; } = "";
-    [ObservableProperty] public partial string Summary { get; set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<TrackRow> Tracks { get; set; } = [];
-    [ObservableProperty] public partial ShelfModel? MoreByArtist { get; set; }
-
-    public PlaybackContext? Context => Album is { } a ? PlaybackContext.ForAlbum(a) : null;
-
-    /// <summary>The header's Play / Pause button.</summary>
-    public ListPlayState PlayState { get; }
-
-    public AlbumViewModel() => PlayState = new ListPlayState(() => Tracks.Select(t => t.Track.Id).ToHashSet(), Play);
-
-    public Task LoadAsync(string id) => Run(async () =>
-    {
-        var (service, raw) = Services.Resolve(id);
-        var detail = await Services.Cache.GetAsync($"album:{id}", () => service.AlbumAsync(raw));
-        var a = detail.Album;
-        Album = a;
-        Title = a.Title;
-        ArtistName = a.ArtistLine;
-        Artwork = a.Artwork?.Url(600);
-        var genre = a.Extra.GetValueOrDefault("genre");
-        var minutes = (int)(detail.Tracks.Sum(t => t.Duration ?? 0) / 60);
-        Meta = string.Join(" · ", new[] { Format.AlbumKind(a.Kind), genre, a.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            detail.Tracks.Count > 0 ? Format.SongCount(detail.Tracks.Count) + ", " + Strings.F("{0} min", minutes) : null }.Where(x => !string.IsNullOrEmpty(x)));
-        Summary = detail.Summary ?? "";
-        Footnote = detail.Footnote ?? "";
-        Tracks = detail.Tracks.Select((t, i) => new TrackRow(t, i, showNumber: true) { ShowArtist = t.ArtistLine != a.ArtistLine }).ToList();
-        MoreByArtist = detail.MoreByArtist.Count == 0 ? null
-            : ShelfModel.Of($"more-{id}", $"More by {a.Artists.FirstOrDefault()?.Name ?? a.ArtistLine}", ShelfStyle.Carousel, detail.MoreByArtist.Select(MediaItem.Of));
-        OnPropertyChanged(nameof(Context));
-        PlayState.Update();
-    }, Strings.T("this album"));
-
-    [RelayCommand]
-    public void Play() => Services.Player.Play(Tracks.Select(t => t.Track).ToList(), shuffled: false, context: Context);
-
-    [RelayCommand]
-    public void Shuffle() => Services.Player.Play(Tracks.Select(t => t.Track).ToList(), shuffled: true, context: Context);
-
-    public void OpenArtist()
-    {
-        if (Album?.Artists.FirstOrDefault(a => a.Id is not null)?.Id is { } id) ShellPage.Current.Navigate("artist", AppServices.PageId(Album.Provider, id));
-    }
-}
-
 /// <summary>A playlist: the first page at once, the rest through <see cref="PlaylistPager"/> (each song once).</summary>
 public sealed partial class PlaylistViewModel : PageViewModel
 {

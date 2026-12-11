@@ -1,5 +1,6 @@
 {
   "de": {
+    "Couldn't change your library. {0}": "Deine Mediathek konnte nicht geändert werden. {0}",
     "Couldn't move it. {0}": "Verschieben fehlgeschlagen. {0}",
     "Exit Full Screen": "Vollbild beenden",
     "Full-Screen Lyrics": "Songtext im Vollbild",
@@ -636,6 +637,7 @@
     "Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts.": "Songs beginnen dort, wo ihr Ton beginnt, und der nächste Song (oder die Überblendung) startet dort, wo ein langes leises Ende beginnt."
   },
   "pl": {
+    "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
     "Couldn't move it. {0}": "Nie udało się przenieść. {0}",
     "Exit Full Screen": "Zamknij pełny ekran",
     "Full-Screen Lyrics": "Tekst na pełnym ekranie",

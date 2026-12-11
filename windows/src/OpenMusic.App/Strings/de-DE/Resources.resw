@@ -104,10 +104,6 @@
     <value>Eine andere App nutzt diese Tasten.</value>
     <comment>Another app uses these keys.</comment>
   </data>
-  <data name="T_0589D2CA" xml:space="preserve">
-    <value>Nächstes Lied früh, dieses spät</value>
-    <comment>Next song early, this one late</comment>
-  </data>
   <data name="T_05B386C4" xml:space="preserve">
     <value>YouTube will bestätigt haben, dass hier kein Bot am Werk ist. Downloads warten 30 Minuten.</value>
     <comment>YouTube asks to confirm this isn't a bot. Downloads wait 30 minutes.</comment>
@@ -163,6 +159,10 @@
   <data name="T_071924B2" xml:space="preserve">
     <value>Die Suche hat nicht geklappt. Versuch es noch einmal.</value>
     <comment>The search didn't go through. Try searching again.</comment>
+  </data>
+  <data name="T_071933D4" xml:space="preserve">
+    <value>Basswechsel in Übergangsmitte</value>
+    <comment>Bass Swap in the Middle</comment>
   </data>
   <data name="T_071CAEDA" xml:space="preserve">
     <value>„Deine Musik“ durchsucht deine Playlists, Downloads, Lieblingssongs und alles, was du gehört hast.</value>
@@ -392,6 +392,10 @@
     <value>Als Nächstes läuft nichts.</value>
     <comment>Nothing playing next.</comment>
   </data>
+  <data name="T_0E34D757" xml:space="preserve">
+    <value>Timing</value>
+    <comment>Timing</comment>
+  </data>
   <data name="T_0E3DF0D4" xml:space="preserve">
     <value>Gib den Code ein, der an {0} gesendet wurde.</value>
     <comment>Enter the code sent to {0}.</comment>
@@ -447,6 +451,10 @@
   <data name="T_0F9DF142" xml:space="preserve">
     <value>Songless {0} ist da</value>
     <comment>Songless {0} is available</comment>
+  </data>
+  <data name="T_0FA1C67A" xml:space="preserve">
+    <value>Ein harter Schnitt hat keine Überblendung, die man gestalten kann.</value>
+    <comment>A cut has no overlap to shape.</comment>
   </data>
   <data name="T_0FC5F0BC" xml:space="preserve">
     <value>Melde dich an, um zu sehen, was auf deinen anderen Geräten läuft, und hol es mit einem Tippen hierher.</value>
@@ -756,6 +764,10 @@
     <value>Auf diesem iPhone von {0} abmelden?</value>
     <comment>Sign out of {0} on this iPhone?</comment>
   </data>
+  <data name="T_19FBFC79" xml:space="preserve">
+    <value>Tiefpassfilter ausgehend</value>
+    <comment>Low-Pass Out</comment>
+  </data>
   <data name="T_1AB707ED" xml:space="preserve">
     <value>Hier abgemeldet</value>
     <comment>Signed out here</comment>
@@ -784,6 +796,10 @@
     <value>Songless-Playlist</value>
     <comment>Songless Playlist</comment>
   </data>
+  <data name="T_1BBED930" xml:space="preserve">
+    <value>Tiefpassfilter ausgehend, Hochpassfilter eingehend</value>
+    <comment>Low-Pass Out, High-Pass In</comment>
+  </data>
   <data name="T_1BDB0605" xml:space="preserve">
     <value>Mit Songless aus {0} übertragen.</value>
     <comment>Converted from {0} with Songless.</comment>
@@ -795,6 +811,10 @@
   <data name="T_1C67F6B9" xml:space="preserve">
     <value>Anderen Account verwenden</value>
     <comment>Use a Different Account</comment>
+  </data>
+  <data name="T_1C7BAFC8" xml:space="preserve">
+    <value>Basswechsel am Übergangsende</value>
+    <comment>Bass Swap at the End</comment>
   </data>
   <data name="T_1C868ABB" xml:space="preserve">
     <value>Tempo des nächsten Lieds um {0} angepasst, solange beide laufen</value>
@@ -1300,6 +1320,10 @@
     <value>Deine Musikdienste durchsuchen</value>
     <comment>Search Your Music Services</comment>
   </data>
+  <data name="T_2E0D8D9D" xml:space="preserve">
+    <value>Hochpassfilter ausgehend</value>
+    <comment>High-Pass Out</comment>
+  </data>
   <data name="T_2E240D9D" xml:space="preserve">
     <value>Lass Songless Hub auf einem Computer zu Hause laufen, um deine Geräte und ihre Musik zu sehen, sie von hier zu steuern und die Wiedergabe zwischen ihnen zu verschieben.</value>
     <comment>Run Songless Hub on a computer at home to see your devices and what they play, control them from here and move playback between them.</comment>
@@ -1416,6 +1440,10 @@
     <value>{0} Titel, {1}</value>
     <comment>{0} songs, {1}</comment>
   </data>
+  <data name="T_30E8A338" xml:space="preserve">
+    <value>3-Band-Übergabe</value>
+    <comment>Three-Band Handover</comment>
+  </data>
   <data name="T_30EE90D7" xml:space="preserve">
     <value>Wähle, wie du YouTube Music nutzen möchtest, oder verbinde Spotify, um fortzufahren.</value>
     <comment>Choose how to use YouTube Music, or connect Spotify, to continue.</comment>
@@ -1435,6 +1463,10 @@
   <data name="T_316D51D2" xml:space="preserve">
     <value>Songs werden geladen …</value>
     <comment>Loading the songs…</comment>
+  </data>
+  <data name="T_31783E18" xml:space="preserve">
+    <value>Hochpassfilter eingehend</value>
+    <comment>High-Pass In</comment>
   </data>
   <data name="T_31C46EA6" xml:space="preserve">
     <value>Playlist übertragen</value>
@@ -1523,6 +1555,10 @@
   <data name="T_34B7B195" xml:space="preserve">
     <value>SoundCloud als Ersatz</value>
     <comment>SoundCloud Fallback</comment>
+  </data>
+  <data name="T_34BDB0B8" xml:space="preserve">
+    <value>Anpassen</value>
+    <comment>Customize</comment>
   </data>
   <data name="T_34DC23A3" xml:space="preserve">
     <value>Discord ist in diesem Build von Songless nicht enthalten.</value>
@@ -1644,6 +1680,10 @@
     <value>Konnte nicht zu {0} hinzufügen. {1}</value>
     <comment>Couldn't add to {0}. {1}</comment>
   </data>
+  <data name="T_3899217F" xml:space="preserve">
+    <value>Einblenden und ausblenden</value>
+    <comment>Fade In and Out</comment>
+  </data>
   <data name="T_38ADBB1B" xml:space="preserve">
     <value>Server von {0} verwenden</value>
     <comment>Use {0}'s Server</comment>
@@ -1675,10 +1715,6 @@
   <data name="T_399DECBB" xml:space="preserve">
     <value>Die Antwort auf die Anmeldung passte nicht zur Anfrage. Versuche es noch einmal.</value>
     <comment>Sign-in response didn't match the request. Try again.</comment>
-  </data>
-  <data name="T_39EA307D" xml:space="preserve">
-    <value>Weiche Überblendung</value>
-    <comment>Smooth crossfade</comment>
   </data>
   <data name="T_39F75C76" xml:space="preserve">
     <value>Weiter von {0}</value>
@@ -1767,6 +1803,10 @@
   <data name="T_3E5477E7" xml:space="preserve">
     <value>Streaming (HLS)</value>
     <comment>Streaming (HLS)</comment>
+  </data>
+  <data name="T_3E59180B" xml:space="preserve">
+    <value>Schnell einblenden</value>
+    <comment>Quick In</comment>
   </data>
   <data name="T_3E5F2765" xml:space="preserve">
     <value>Die meiste Musik kam von {0}.</value>
@@ -1876,6 +1916,10 @@
     <value>Wiederholen: aus</value>
     <comment>Repeat: Off</comment>
   </data>
+  <data name="T_4288323C" xml:space="preserve">
+    <value>Höhen am Ende schließen</value>
+    <comment>Close the Highs at the End</comment>
+  </data>
   <data name="T_42D52B26" xml:space="preserve">
     <value>{0} (aktiv)</value>
     <comment>{0} (active)</comment>
@@ -1976,10 +2020,6 @@
     <value>Vollbild beenden</value>
     <comment>Exit Full Screen</comment>
   </data>
-  <data name="T_4799FE5C" xml:space="preserve">
-    <value>Dieses hallt aus</value>
-    <comment>This one echoes away</comment>
-  </data>
   <data name="T_47B8717E" xml:space="preserve">
     <value>Bild kopieren</value>
     <comment>Copy Picture</comment>
@@ -2079,6 +2119,10 @@
   <data name="T_4AA0F5D4" xml:space="preserve">
     <value>Auf SoundCloud geschützt, keine Kopie anderswo gefunden.</value>
     <comment>Protected on SoundCloud, no copy found elsewhere.</comment>
+  </data>
+  <data name="T_4ABCFEF6" xml:space="preserve">
+    <value>Zieh die Punkte im Kasten: Die obere Linie ist dieser Song, die untere der nächste.</value>
+    <comment>Drag the points in the box: the upper line is this song, the lower one the next.</comment>
   </data>
   <data name="T_4B021B10" xml:space="preserve">
     <value>{0} Minuten</value>
@@ -2291,6 +2335,10 @@
   <data name="T_5308331C" xml:space="preserve">
     <value>Ende des Titels</value>
     <comment>End of Song</comment>
+  </data>
+  <data name="T_53583D57" xml:space="preserve">
+    <value>Gleichmäßig überblenden</value>
+    <comment>Even Crossfade</comment>
   </data>
   <data name="T_5375E0CF" xml:space="preserve">
     <value>Nachteule</value>
@@ -3108,6 +3156,10 @@
     <value>Cover anzeigen</value>
     <comment>Show Artwork</comment>
   </data>
+  <data name="T_6EBC2674" xml:space="preserve">
+    <value>Effekt</value>
+    <comment>Effect</comment>
+  </data>
   <data name="T_6F4E5761" xml:space="preserve">
     <value>Öffne {0} auf {1}, um diesen PC freizugeben. Bis dahin bleiben deine Anmeldungen und was anderswo läuft hier gesperrt.</value>
     <comment>Open {0} on {1} to approve this PC. Until then, your sign-ins and what plays elsewhere stay locked here.</comment>
@@ -3175,6 +3227,10 @@
   <data name="T_728C049B" xml:space="preserve">
     <value>{0} kann gerade keine Befehle ausführen.</value>
     <comment>{0} can't run commands right now.</comment>
+  </data>
+  <data name="T_72B73271" xml:space="preserve">
+    <value>Tiefpassfilter eingehend und ausgehend</value>
+    <comment>Low-Pass In and Out</comment>
   </data>
   <data name="T_72D1E6F0" xml:space="preserve">
     <value>Sender starten</value>
@@ -3424,6 +3480,10 @@
     <value>Gefällt mir an oder aus</value>
     <comment>Like or Unlike</comment>
   </data>
+  <data name="T_7A6CE78C" xml:space="preserve">
+    <value>Tiefpassfilter eingehend</value>
+    <comment>Low-Pass In</comment>
+  </data>
   <data name="T_7A931765" xml:space="preserve">
     <value>Lagune</value>
     <comment>Lagoon</comment>
@@ -3548,10 +3608,6 @@
     <value>Song aufnehmen</value>
     <comment>Include This Song</comment>
   </data>
-  <data name="T_8048B4C3" xml:space="preserve">
-    <value>Harter Schnitt</value>
-    <comment>Straight cut</comment>
-  </data>
   <data name="T_805492FD" xml:space="preserve">
     <value>SoundCloud funktioniert ohne Account: Suche, Playlists, Künstler und Wiedergabe. Melde dich an, um deine Likes, Playlists und die Künstler, denen du folgst, zu sehen und Songs zu liken. Songs, von denen SoundCloud ohne Go+ nur eine Vorschau hat, kommen stattdessen von YouTube Music, wenn „Stattdessen von YouTube Music“ an ist („Einstellungen“ › „Wiedergabe“). Sonst werden sie übersprungen.</value>
     <comment>SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped.</comment>
@@ -3608,6 +3664,10 @@
     <value>Wird installiert … {0} schließt sich und öffnet sich danach wieder.</value>
     <comment>Installing… {0} closes and opens again when it's done.</comment>
   </data>
+  <data name="T_81AA8034" xml:space="preserve">
+    <value>Nahtlos überblenden</value>
+    <comment>Seamless Crossfade</comment>
+  </data>
   <data name="T_81DDCF07" xml:space="preserve">
     <value>Nicht gefunden ({0})</value>
     <comment>Not Found ({0})</comment>
@@ -3635,6 +3695,10 @@
   <data name="T_83F4781E" xml:space="preserve">
     <value>Wähle auf dem anderen Gerät „Mit einem Hub koppeln“ und scanne den QR-Code oder tippe den Code ein. Er funktioniert einmal.</value>
     <comment>On the other device, choose Pair with a Hub and scan the QR code or type the code. It works once.</comment>
+  </data>
+  <data name="T_844DCCA8" xml:space="preserve">
+    <value>Überlappung</value>
+    <comment>Overlap</comment>
   </data>
   <data name="T_8467963A" xml:space="preserve">
     <value>Spotify Connect, sonst YouTube Music</value>
@@ -4352,6 +4416,10 @@
     <value>Sieh in die neueste E-Mail und versuch es noch einmal, oder sende einen neuen Code.</value>
     <comment>Check the latest email and try again, or send a new code.</comment>
   </data>
+  <data name="T_A10EEC96" xml:space="preserve">
+    <value>Tiefpassfilter eingehend, Hochpassfilter ausgehend</value>
+    <comment>Low-Pass In, High-Pass Out</comment>
+  </data>
   <data name="T_A133D3E6" xml:space="preserve">
     <value>Maus-Seitentasten</value>
     <comment>Mouse Side Buttons</comment>
@@ -4372,9 +4440,9 @@
     <value>Geräte einrichten …</value>
     <comment>Set Up Devices…</comment>
   </data>
-  <data name="T_A1B9F869" xml:space="preserve">
-    <value>Filter runter und rauf</value>
-    <comment>Filter sweep down and up</comment>
+  <data name="T_A1D7F0D9" xml:space="preserve">
+    <value>Deine Mediathek konnte nicht geändert werden. {0}</value>
+    <comment>Couldn't change your library. {0}</comment>
   </data>
   <data name="T_A20319C6" xml:space="preserve">
     <value>Anmeldung läuft …</value>
@@ -5236,10 +5304,6 @@
     <value>Download abbrechen (wartet)</value>
     <comment>Cancel Download (Waiting)</comment>
   </data>
-  <data name="T_C27267F7" xml:space="preserve">
-    <value>Gleichmäßige Überblendung</value>
-    <comment>Even crossfade</comment>
-  </data>
   <data name="T_C2954BC2" xml:space="preserve">
     <value>Zurück</value>
     <comment>Back</comment>
@@ -5247,10 +5311,6 @@
   <data name="T_C2C76CB1" xml:space="preserve">
     <value>Bearbeiten</value>
     <comment>Edit</comment>
-  </data>
-  <data name="T_C2D8D154" xml:space="preserve">
-    <value>Basswechsel in der Mitte</value>
-    <comment>Bass swap in the middle</comment>
   </data>
   <data name="T_C37BAEC1" xml:space="preserve">
     <value>Erlaube es nur, wenn {0} denselben Code zeigt. Das Gerät kann dann mit deinen Konten abspielen und sich bei ihnen anmelden.</value>
@@ -5339,6 +5399,10 @@
   <data name="T_C691454B" xml:space="preserve">
     <value>Synchronisiert</value>
     <comment>Synced</comment>
+  </data>
+  <data name="T_C698802A" xml:space="preserve">
+    <value>Nächster Song früh, dieser spät</value>
+    <comment>Next Song Early, This One Late</comment>
   </data>
   <data name="T_C6D991C6" xml:space="preserve">
     <value>„{0}“ aus der Warteliste entfernt</value>
@@ -5664,6 +5728,10 @@
     <value>E-Mail ändern</value>
     <comment>Change email</comment>
   </data>
+  <data name="T_D4E6EFCF" xml:space="preserve">
+    <value>Einblenden und hart ausblenden</value>
+    <comment>Fade In, Hard Out</comment>
+  </data>
   <data name="T_D523BBE0" xml:space="preserve">
     <value>Downloads entfernen</value>
     <comment>Remove Downloads</comment>
@@ -5884,6 +5952,10 @@
     <value>Dieser PC wurde nicht freigegeben</value>
     <comment>This PC wasn't approved</comment>
   </data>
+  <data name="T_DC079FF9" xml:space="preserve">
+    <value>Basswechsel am Übergangsstart</value>
+    <comment>Bass Swap at the Start</comment>
+  </data>
   <data name="T_DC606BA5" xml:space="preserve">
     <value>Neue Playlist</value>
     <comment>New Playlist</comment>
@@ -6075,6 +6147,10 @@
   <data name="T_E559E037" xml:space="preserve">
     <value>Fortschrittsbalken in Songfarbe</value>
     <comment>Song-Colored Progress Bar</comment>
+  </data>
+  <data name="T_E582B2A5" xml:space="preserve">
+    <value>Hart einblenden und ausblenden</value>
+    <comment>Hard In, Fade Out</comment>
   </data>
   <data name="T_E5AEFAEC" xml:space="preserve">
     <value>Kein Songtext für diesen Song</value>
@@ -6316,6 +6392,10 @@
     <value>YouTube Music, Spotify und SoundCloud in einem Player, mit eigenen Playlists über alle Dienste hinweg. Kein Account bei uns, kein Server von uns: Alles bleibt auf deinem iPhone oder auf einem Server, den du selbst betreibst.</value>
     <comment>YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself.</comment>
   </data>
+  <data name="T_EEF62613" xml:space="preserve">
+    <value>Schnelle Bassabsenkung</value>
+    <comment>Quick Bass Cut</comment>
+  </data>
   <data name="T_EF042992" xml:space="preserve">
     <value>Letzte Suchen</value>
     <comment>Recent Searches</comment>
@@ -6327,10 +6407,6 @@
   <data name="T_EF44855B" xml:space="preserve">
     <value>Spielt {0}</value>
     <comment>Playing {0}</comment>
-  </data>
-  <data name="T_EF5ABF60" xml:space="preserve">
-    <value>Bass raus unter dem Echo</value>
-    <comment>Bass out under the echo</comment>
   </data>
   <data name="T_EF7CE39D" xml:space="preserve">
     <value>{0} von {1} Songs sind in „{2}“ auf {3}.</value>

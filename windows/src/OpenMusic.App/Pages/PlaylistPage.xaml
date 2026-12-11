@@ -39,6 +39,12 @@
                                     <TextBlock Text="Shuffle" />
                                 </StackPanel>
                             </Button>
+                            <Button x:Name="LibraryButton" MinWidth="112" Visibility="Collapsed" Click="Library_Click" AutomationProperties.AutomationId="PlaylistLibrary">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon x:Name="LibraryIcon" FontSize="14" />
+                                    <TextBlock x:Name="LibraryText" />
+                                </StackPanel>
+                            </Button>
                             <Button Click="More_Click" AutomationProperties.Name="More" AutomationProperties.AutomationId="PlaylistMore" ToolTipService.ToolTip="More">
                                 <FontIcon Glyph="&#xE712;" FontSize="14" />
                             </Button>
