@@ -42,13 +42,14 @@ public static class EqualizerHost
 
     public static void Publish(EqualizerSettings settings) => Volatile.Write(ref _bits, (long)settings.Pack());
 
-    /// <summary>Puts the equalizer on <paramref name="player"/> (from its next source on, for good).</summary>
-    public static void Attach(MediaPlayer player)
+    /// <summary>Puts the equalizer on <paramref name="player"/> (from its next source on, for good), with Flow's effects
+    /// for that player (<see cref="FlowHost.Control"/> of <paramref name="flowSlot"/>).</summary>
+    public static void Attach(MediaPlayer player, int flowSlot)
     {
         if (!IsAvailable) return;
         try
         {
-            player.AddAudioEffect(ClassId, false, new PropertySet());
+            player.AddAudioEffect(ClassId, false, new PropertySet { [FlowHost.SlotKey] = flowSlot });
         }
         catch (Exception e)
         {
@@ -220,13 +221,18 @@ internal static unsafe class EqualizerFactory
     }
 }
 
-/// <summary>One stream's equalizer in MediaPlayer's pipeline (made per song and player by <see cref="EqualizerFactory"/>).
+/// <summary>One stream's equalizer in MediaPlayer's pipeline (made per song and player by <see cref="EqualizerFactory"/>),
+/// and after it Flow's filters and echo for that player (<see cref="FlowHost"/>; neutral, they leave the block alone).
 /// Called on Media Foundation's threads.</summary>
 public sealed partial class EqualizerEffect : IBasicAudioEffect
 {
     private enum SampleFormat { None, Float32, Int16, Int24, Int32 }
 
     private EqualizerProcessor? _eq;
+    private FlowProcessor? _flow;
+    /// <summary>The player's Flow settings (from the configuration <see cref="EqualizerHost.Attach"/> passed).</summary>
+    private FlowFXControl? _flowControl;
+    private int _slot = -1;
     private SampleFormat _format;
     private float[] _scratch = [];
     private Meter? _meter;
@@ -271,17 +277,24 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
             _ => SampleFormat.None,
         };
         _eq = _format == SampleFormat.None ? null : new EqualizerProcessor(properties.SampleRate, (int)properties.ChannelCount);
-        _meter = EqualizerHost.Metering ? new Meter(properties.SampleRate * Math.Max(1, properties.ChannelCount)) : null;
-        Log.Info($"equalizer: effect on {properties.Subtype} {properties.BitsPerSample}-bit {properties.SampleRate} Hz, {properties.ChannelCount} ch"
+        _flow = _format == SampleFormat.None ? null : new FlowProcessor(properties.SampleRate, (int)properties.ChannelCount);
+        _meter = EqualizerHost.Metering ? new Meter(properties.SampleRate * Math.Max(1, properties.ChannelCount), _slot) : null;
+        Log.Info($"equalizer: effect on {properties.Subtype} {properties.BitsPerSample}-bit {properties.SampleRate} Hz, {properties.ChannelCount} ch, player {_slot}"
             + (_format == SampleFormat.None ? " (passes it through)" : ""));
     }
 
     public unsafe void ProcessFrame(ProcessAudioFrameContext context)
     {
+        var control = _flowControl;
+        control?.CountBlock();
         if (_eq is not { } eq) return;
         var bits = EqualizerHost.Bits;
         var meter = _meter;
-        if (meter is null && !eq.WouldProcess(bits)) return;
+        // Flow's effects while a transition asks for any (the processor also clears its filters once they're neutral).
+        FlowFX? fx = control is { IsActive: true } ? control.Current : null;
+        if (fx is null && _flowBusy) fx = FlowFX.Neutral;
+        _flowBusy = control is { IsActive: true };
+        if (meter is null && !eq.WouldProcess(bits) && fx is null) return;
         using var buffer = context.InputFrame.LockBuffer(AudioBufferAccessMode.ReadWrite);
         using var reference = buffer.CreateReference();
         var data = EqualizerHost.Bytes(reference, out var capacity);
@@ -293,18 +306,22 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
                 var samples = new Span<float>(data, bytes / 4);
                 meter?.Add(samples, input: true);
                 eq.Process(samples, bits);
+                if (fx is { } flowFx) _flow?.Process(samples, flowFx);
                 meter?.Add(samples, input: false);
                 break;
             }
             default:
-                RunInteger(eq, bits, meter, data, bytes);
+                RunInteger(eq, bits, fx, meter, data, bytes);
                 break;
         }
-        meter?.Report(bits);
+        meter?.Report(bits, fx);
     }
 
+    /// <summary>Flow's effects ran on the last block (so a neutral block after them still resets the filters).</summary>
+    private bool _flowBusy;
+
     /// <summary>Integer PCM: through float and back, clipped to the format's range.</summary>
-    private unsafe void RunInteger(EqualizerProcessor eq, ulong bits, Meter? meter, byte* data, int bytes)
+    private unsafe void RunInteger(EqualizerProcessor eq, ulong bits, FlowFX? fx, Meter? meter, byte* data, int bytes)
     {
         var format = _format;
         var count = bytes / (format == SampleFormat.Int16 ? 2 : format == SampleFormat.Int24 ? 3 : 4);
@@ -319,6 +336,7 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
             };
         meter?.Add(samples, input: true);
         var changed = eq.Process(samples, bits);
+        if (fx is { } flowFx && _flow is { } flow) changed |= flow.Process(samples, flowFx);
         meter?.Add(samples, input: false);
         if (!changed) return;
         for (var i = 0; i < count; i++)
@@ -345,18 +363,28 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
     public void Close(MediaEffectClosedReason reason)
     {
         _eq = null;
+        _flow = null;
         _meter = null;
     }
 
     /// <summary>A seek or a flush: the next samples don't follow the last ones.</summary>
-    public void DiscardQueuedFrames() => _eq?.Reset();
+    public void DiscardQueuedFrames()
+    {
+        _eq?.Reset();
+        _flow?.Reset();
+    }
 
     public void SetProperties(IPropertySet configuration)
     {
+        if (configuration is not null && configuration.TryGetValue(FlowHost.SlotKey, out var value) && value is int slot)
+        {
+            _slot = slot;
+            _flowControl = FlowHost.Control(slot);
+        }
     }
 
     /// <summary>Level in and out over about a second, logged (<c>OPENMUSIC_EQ_METER=1</c>).</summary>
-    private sealed class Meter(uint samplesPerReport)
+    private sealed class Meter(uint samplesPerReport, int slot)
     {
         private double _in, _out;
         private long _count;
@@ -374,13 +402,14 @@ public sealed partial class EqualizerEffect : IBasicAudioEffect
             else _out += sum;
         }
 
-        public void Report(ulong bits)
+        public void Report(ulong bits, FlowFX? fx)
         {
             if (_count < samplesPerReport) return;
             var input = 10 * Math.Log10(_in / _count + 1e-20);
             var output = 10 * Math.Log10(_out / _count + 1e-20);
             var gains = string.Join(" ", Enumerable.Range(0, Equalizer.BandCount).Select(b => Equalizer.Gain(bits, b).ToString("+0.0;-0.0;0", System.Globalization.CultureInfo.InvariantCulture)));
-            Log.Info(FormattableString.Invariant($"equalizer meter: in {input:F2} dBFS, out {output:F2} dBFS, change {output - input:+0.00;-0.00;0.00} dB, eq {(Equalizer.IsOn(bits) ? "on" : "off")} [{gains}]"));
+            var flow = fx is { } f ? FormattableString.Invariant($", flow hp {f.HighPass:F0} lp {f.LowPass:F0} echo {f.EchoSend:F1}/{f.EchoFeedback:F2} dry {f.Dry:F2}") : "";
+            Log.Info(FormattableString.Invariant($"equalizer meter: player {slot}, in {input:F2} dBFS, out {output:F2} dBFS, change {output - input:+0.00;-0.00;0.00} dB, eq {(Equalizer.IsOn(bits) ? "on" : "off")} [{gains}]{flow}"));
             (_in, _out, _count) = (0, 0, 0);
         }
     }

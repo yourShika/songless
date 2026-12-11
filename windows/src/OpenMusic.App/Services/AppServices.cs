@@ -59,6 +59,12 @@ public sealed class AppServices
     public SpotifyProvider? Spotify { get; }
     public PlayerController Player { get; }
     public MediaPlaybackEngine Engine { get; }
+
+    /// <summary>Flow's beat measurements (by song, kept in flow-beats.json).</summary>
+    public FlowAnalyzer FlowAnalyzer { get; }
+
+    /// <summary>Flow's settings (in settings.json).</summary>
+    public FlowSettings Flow => Settings.Values.Flow;
     public QueuePersistence? Persistence { get; }
     public LyricsService Lyrics { get; }
     public BrowseCache Cache { get; } = new();
@@ -179,6 +185,14 @@ public sealed class AppServices
         Player.Autoplay = Settings.Values.Autoplay;
         Player.NormalizationEnabled = Settings.Values.Normalize;
         Player.Volume = (float)Math.Clamp(Settings.Values.Volume, 0, 1);
+        // Flow: songs measured once (the demo keeps its own file), the engine asks the settings for each transition.
+        Settings.Values.Flow = (Settings.Values.Flow ?? new FlowSettings()).Normalize();
+        Settings.Values.Flow.Changed = Settings.Save;
+        FlowAnalyzer = new FlowAnalyzer(Path.Combine(DataDirectory, options.IsDemo ? "flow-beats-demo.json" : "flow-beats.json"), new FlowDecoder(Streams), Log.Info);
+        Engine.FlowAnalyzer = FlowAnalyzer;
+        Engine.Transition = (a, b) => Flow.ResolvedTransition(a, b, Player.CurrentContext);
+        Engine.FlowWanted = () => Flow.FlowWanted(Player.Current?.Id, Player.CurrentContext);
+        Engine.HasOwnTransition = Flow.HasOwnTransition;
         ApplyPlaybackSettings();
         Settings.Changed += ApplyPlaybackSettings;
         Lyrics = new LyricsService(Player);
@@ -379,6 +393,8 @@ public sealed class AppServices
         // The speakers picked in the volume panel or Settings › Playback (null: Windows' default).
         if (Engine.OutputDeviceId != values.OutputDevice) Engine.OutputDeviceId = values.OutputDevice;
         EqualizerHost.Publish(values.Equalizer);
+        // A transition changed (Settings, a song's menu, the editor): planned again unless it already started.
+        Engine.InvalidateFlowPlan();
     }
 
     private void OnSessionMaybeChanged()

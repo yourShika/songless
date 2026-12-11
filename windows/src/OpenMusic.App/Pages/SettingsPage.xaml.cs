@@ -193,6 +193,7 @@ public sealed partial class SettingsPage : Page
             Toggle(S.Player.NormalizationEnabled, on => S.Player.NormalizationEnabled = on, "SoundCheckSwitch")));
         Body.Children.Add(SleepTimerCard());
         Body.Children.Add(OutputDeviceCard());
+        BuildFlowSection(); // win-flow
 
         // One place for what happens when a service can't play a song (it was split between here and Settings › Spotify).
         Body.Children.Add(Header(T("When a Song Can't Play")));
