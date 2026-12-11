@@ -52,6 +52,8 @@ public sealed record TransitionChoice
     [JsonPropertyName("beats")] public int Beats { get; init; } = 16;
     [JsonPropertyName("outShift")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int OutShift { get; init; }
     [JsonPropertyName("inShift")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int InShift { get; init; }
+    /// <summary>Picked part by part in the editor (volume, EQ, filter, effect); null: what the style does.</summary>
+    [JsonPropertyName("mix")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public TransitionMix? Mix { get; init; }
 
     public static readonly int[] BeatOptions = [4, 8, 16, 32];
 }
@@ -105,61 +107,27 @@ public record struct FlowFX
 /// <summary>When and how the current song (A) hands over to the next (B): B starts at <see cref="InStart"/> in its own
 /// time at the moment A reaches <see cref="OutStart"/>, plays at <see cref="Rate"/> until A is gone at
 /// <see cref="OutEnd"/>, then eases back to its own tempo.</summary>
-public sealed record FlowPlan(TransitionStyle Style, double OutStart, double OutEnd, double InStart, double Rate, double Beat, int Beats)
+public sealed record FlowPlan(TransitionStyle Style, double OutStart, double OutEnd, double InStart, double Rate, double Beat, int Beats,
+    TransitionMix? Mix = null)
 {
     public double Length => OutEnd - OutStart;
+
+    /// <summary>What happens to the two songs over the transition (the style's, or one picked part by part).</summary>
+    public TransitionMix Parts => Mix ?? TransitionMix.Of(Style);
 
     /// <summary>Both songs' effects <paramref name="t"/> seconds after <see cref="OutStart"/> (in A's time).</summary>
     public (FlowFX A, FlowFX B) Fx(double t)
     {
-        FlowFX a = new(), b = new();
+        if (Style == TransitionStyle.Cut) return (new FlowFX { Gain = 0 }, new FlowFX { Gain = 1 });
+        return Layers(t).Fx;
+    }
+
+    /// <summary>Each part of the transition <paramref name="t"/> seconds after <see cref="OutStart"/>.</summary>
+    public FlowLayers Layers(double t)
+    {
         double n = Math.Max(1, Beats);
         var sp = Math.Max(0, Math.Min(n, t / Math.Max(0.01, Beat))); // beats into the transition
-        var p = sp / n;
-        static float Ease(double x) => (float)(x * x * (3 - 2 * x));
-        static double Clamp(double x) => Math.Max(0, Math.Min(1, x));
-        switch (Style)
-        {
-            case TransitionStyle.Blend:
-            case TransitionStyle.Auto:
-            {
-                // B comes in without its bass, the bass lines swap on the middle bar (over half a beat), then A leaves.
-                var swap = Clamp((sp - n / 2) / 0.5);
-                b.Gain = (float)Math.Sin(Clamp(p / 0.5) * Math.PI / 2);
-                b.HighPass = (float)(220 * (1 - swap));
-                a.HighPass = (float)(220 * swap);
-                a.Gain = (float)Math.Cos(Clamp((p - 0.5) / 0.5) * Math.PI / 2);
-                // A's top end closes in the last quarter so the two don't clash.
-                var close = Clamp((p - 0.75) / 0.25);
-                a.LowPass = close > 0 ? (float)(18000 * Math.Pow(2000.0 / 18000, close)) : 0;
-                break;
-            }
-            case TransitionStyle.Filter:
-                a.LowPass = (float)(18000 * Math.Pow(250.0 / 18000, p));
-                a.Gain = (float)Math.Cos(Clamp((p - 0.6) / 0.4) * Math.PI / 2);
-                b.HighPass = p < 1 ? (float)(1800 * Math.Pow(20.0 / 1800, p)) : 0;
-                b.Gain = (float)Math.Sin(Clamp(p / 0.6) * Math.PI / 2);
-                break;
-            case TransitionStyle.Echo:
-                // A's last beat feeds the echo; A itself is gone after that beat, the echo fades over the rest.
-                a.EchoDelay = (float)Beat;
-                a.EchoSend = sp < 1 ? 1 : 0;
-                a.EchoFeedback = (float)(0.55 * (1 - Clamp((sp - 1) / Math.Max(1, n - 1)) * 0.5));
-                a.Dry = sp < 1 ? (float)(1 - sp) : 0;
-                a.Gain = (float)Math.Cos(Clamp((p - 0.6) / 0.4) * Math.PI / 2);
-                a.HighPass = (float)(180 * Clamp(sp / 2));
-                b.Gain = Ease(Clamp(sp / 2));
-                break;
-            case TransitionStyle.Cut:
-                a.Gain = 0;
-                b.Gain = 1;
-                break;
-            case TransitionStyle.Fade:
-                a.Gain = (float)Math.Cos(p * Math.PI / 2);
-                b.Gain = (float)Math.Sin(p * Math.PI / 2);
-                break;
-        }
-        return (a, b);
+        return Parts.Layers(sp, n, Beat);
     }
 }
 
@@ -201,7 +169,8 @@ public static class FlowPlanner
             var length = choice.Beats * 0.5;
             var shift = Math.Min(0, choice.OutShift * 0.5);
             if (!(aEnd + shift > length + 1)) return null;
-            return new FlowPlan(style, aEnd + shift - length, aEnd + shift, Math.Max(0, b.Lead + choice.InShift * 0.5), 1, 0.5, choice.Beats);
+            return new FlowPlan(style, aEnd + shift - length, aEnd + shift, Math.Max(0, b.Lead + choice.InShift * 0.5), 1, 0.5, choice.Beats,
+                MixFor(choice, style, effects));
         }
 
         var n = style == TransitionStyle.Cut ? 0 : Math.Max(4, choice.Beats);
@@ -230,7 +199,15 @@ public static class FlowPlanner
         var matched = (style is TransitionStyle.Blend or TransitionStyle.Filter or TransitionStyle.Cut) && gridB is not null ? rate ?? 1 : 1;
         var outStart = gridA.TimeOfBeat(startA);
         var outEnd = style == TransitionStyle.Cut ? outStart + 0.03 : gridA.TimeOfBeat(startA + n);
-        return new FlowPlan(style, outStart, Math.Min(outEnd, aEnd), Math.Max(0, inStart), matched, gridA.Period, Math.Max(1, n));
+        return new FlowPlan(style, outStart, Math.Min(outEnd, aEnd), Math.Max(0, inStart), matched, gridA.Period, Math.Max(1, n),
+            MixFor(choice, style, effects));
+    }
+
+    /// <summary>The parts of the transition: picked in the editor, else the style's; without effects only its volume.</summary>
+    internal static TransitionMix MixFor(TransitionChoice choice, TransitionStyle style, bool effects)
+    {
+        var mix = choice.Mix ?? TransitionMix.Of(style);
+        return effects ? mix : mix.VolumeOnly;
     }
 
     /// <summary>The first bar of a quiet ending that lasts at least 16 beats: every bar from there is under half of the
