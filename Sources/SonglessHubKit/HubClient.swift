@@ -79,6 +79,8 @@ public final class HubClient {
     @ObservationIgnored private var socket: (any HubSocket)?
     /// Counts connections, so work from an old one (a command's result, a heartbeat) doesn't touch a newer one.
     @ObservationIgnored private var connection = 0
+    /// The last connection whose socket opened (to tell an unreachable hub from a silent one).
+    @ObservationIgnored private var openedConnection = 0
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var heartbeat: Task<Void, Never>?
     @ObservationIgnored private var nap: Task<Void, Never>?
@@ -205,7 +207,10 @@ public final class HubClient {
         let watchdog = Task { [weak self, options] in
             try? await Task.sleep(nanoseconds: UInt64(options.connectTimeout * 1_000_000_000))
             guard !Task.isCancelled, let self, self.connection == current, self.connectionState != .connected else { return }
-            self.diagnostic("no welcome in time")
+            // Not even connected: the hub is off or out of reach (another network). Connected: it didn't answer.
+            self.diagnostic(self.openedConnection == current
+                ? "connected, but no welcome in time"
+                : "hub not reachable at \(url.host ?? "?") (no connection within \(Int(options.connectTimeout)) s)")
             socket.close(code: HubCloseCode.goingAway)
         }
         defer {
@@ -220,6 +225,7 @@ public final class HubClient {
         for await event in events {
             switch event {
             case .opened:
+                openedConnection = current
                 send(helloText(), on: socket)
             case .message(let text):
                 guard let envelope = try? HubEnvelope.parse(text) else {

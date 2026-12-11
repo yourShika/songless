@@ -16,6 +16,46 @@ public enum SoundCloudStandIn {
         [song.artists.first?.name, bareTitle(song.title)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
     }
 
+    /// The song as listed, and, when its title is an upload's "Artist - Title" (a channel re-uploaded it, so the
+    /// listed artist is the channel: "RAZEGOD - Goodnight" by "scroll忍"), the song as that artist's.
+    static func variants(of song: Track) -> [Track] {
+        var out = [song]
+        let parts = song.title.components(separatedBy: " - ")
+        if parts.count >= 2 {
+            let artist = bareTitle(parts[0]).trimmingCharacters(in: .whitespaces)
+            let title = cleanUploadTitle(parts.dropFirst().joined(separator: " - "))
+            if !artist.isEmpty, !title.isEmpty {
+                var named = song
+                named.artists = [ArtistRef(id: nil, name: artist)]
+                named.title = title
+                out.append(named)
+            }
+        }
+        return out
+    }
+
+    /// The searches to try, in order, until one finds the song: artist and title as listed, the artist from the
+    /// title, then the title alone (a SoundCloud upload often names a different artist, or none).
+    public static func queries(for song: Track) -> [String] {
+        let variants = variants(of: song)
+        var out: [String] = []
+        for q in variants.map(query(for:)) + variants.map({ bareTitle($0.title) }) {
+            let q = q.trimmingCharacters(in: .whitespaces)
+            if q.count >= 2, !out.contains(where: { $0.caseInsensitiveCompare(q) == .orderedSame }) { out.append(q) }
+        }
+        return out
+    }
+
+    /// An upload title's song part: no "| channel stuff", no "(Official Music Video)" or "[Lyrics]", no quotes.
+    static func cleanUploadTitle(_ title: String) -> String {
+        var t = title
+        if let bar = t.range(of: " | ") { t = String(t[..<bar.lowerBound]) }
+        t = t.replacingOccurrences(of: #"\s*[(\[][^)\]]*(official|music video|lyric|audio|visuali[sz]er|video|amv)[^)\]]*[)\]]"#,
+                                   with: "", options: [.regularExpression, .caseInsensitive])
+        t = t.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”„ ").union(.whitespaces))
+        return bareTitle(t)
+    }
+
     /// "Song (feat. X)", "Song [with X]", "Song feat. X" → "Song". Version words ("(Remix)", "(Sped Up)") stay.
     static func bareTitle(_ title: String) -> String {
         var t = title.replacingOccurrences(of: #"\s*[(\[]\s*(feat\.?|ft\.?|featuring|with)\s[^)\]]*[)\]]"#, with: "",
@@ -76,8 +116,11 @@ public enum SoundCloudStandIn {
             guard let a = m.track.duration, let b = song.duration else { return maxLengthDifference }
             return abs(a - b)
         }
-        return candidates.compactMap { score($0, for: song) }
-            .max { $0.score != $1.score ? $0.score < $1.score : gap($0) > gap($1) }
+        let variants = variants(of: song)
+        return candidates.compactMap { candidate in
+            variants.compactMap { score(candidate, for: $0) }.max { $0.score < $1.score }
+        }
+        .max { $0.score != $1.score ? $0.score < $1.score : gap($0) > gap($1) }
     }
 
     /// The SoundCloud track as the song it stands in for: its title, artists (linked only when the uploader is one of
@@ -111,7 +154,8 @@ public enum SoundCloudStandIn {
         var date: Date
     }
 
-    private static let key = "soundcloud.standIns"
+    /// v2: searches without the artist too, so the old "none" answers are asked again.
+    private static let key = "soundcloud.standIns.v2"
     static let lifetime: TimeInterval = 7 * 24 * 3600
     private static let lock = NSLock()
 
@@ -148,21 +192,29 @@ extension SoundCloudProvider {
             diag("soundcloud", "stand-in for \(song.title) – \(song.artistLine): \(known.map { "remembered \($0.providerID)" } ?? "none, remembered")")
             return known.map { SoundCloudStandIn.mark($0, for: song) }
         }
-        let query = SoundCloudStandIn.query(for: song)
-        let results: [Track]
-        do {
-            results = try await search(query, scope: .songs).tracks
-        } catch {
-            diag("soundcloud", "stand-in search for \(query) failed: \(error.localizedDescription)")
-            return nil
+        // Search by search until one finds it: with the artist first, then without (uploads often name another one).
+        var failed = false
+        var seen = 0
+        let queries = SoundCloudStandIn.queries(for: song)
+        for query in queries {
+            let results: [Track]
+            do {
+                results = try await search(query, scope: .songs).tracks
+            } catch {
+                diag("soundcloud", "stand-in search for \(query) failed: \(error.localizedDescription)")
+                failed = true
+                continue
+            }
+            seen += results.count
+            if let match = SoundCloudStandIn.best(results, for: song) {
+                SoundCloudStandIn.remember(match.track, for: song.id)
+                diag("soundcloud", "stand-in for \(query): \(match.track.title) – \(match.track.artistLine) (\(match.track.providerID)), score \(match.score) by \(match.how)")
+                return SoundCloudStandIn.mark(match.track, for: song)
+            }
         }
-        let match = SoundCloudStandIn.best(results, for: song)
-        SoundCloudStandIn.remember(match?.track, for: song.id)
-        if let match {
-            diag("soundcloud", "stand-in for \(query): \(match.track.title) – \(match.track.artistLine) (\(match.track.providerID)), score \(match.score) by \(match.how)")
-            return SoundCloudStandIn.mark(match.track, for: song)
-        }
-        diag("soundcloud", "no stand-in for \(query) among \(results.count) results")
+        // "None" is remembered only when every search went through.
+        if !failed { SoundCloudStandIn.remember(nil, for: song.id) }
+        diag("soundcloud", "no stand-in for \(song.title) – \(song.artistLine) after \(queries.count) searches (\(queries.joined(separator: " / "))), \(seen) results")
         return nil
     }
 }
