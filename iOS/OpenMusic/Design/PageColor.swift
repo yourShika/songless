@@ -166,7 +166,7 @@ struct SongRow: View {
 
     var body: some View {
         let isCurrent = model.player.current?.id == track.id
-        Button(action: play) {
+        Button(action: tapped) {
             HStack(spacing: 12) {
                 switch leading {
                 case .number(let n):
@@ -217,14 +217,22 @@ struct SongRow: View {
                         .frame(width: 30, height: 44)
                         .contentShape(.rect)
                 }
-                .accessibilityLabel("More")
+                .accessibilityLabel(Text("More for \(track.title)"))
             }
             .opacity(track.isPlayable ? 1 : 0.45)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        // A song that can't play here still has its menu (Go to Artist, Add to Playlist, Share).
         .contextMenu { TrackMenu(track: track) }
-        .disabled(!track.isPlayable)
+    }
+
+    private func tapped() {
+        if track.isPlayable {
+            play()
+        } else {
+            model.show(AppModel.Toast(text: String(localized: "\(track.title) isn't available.", bundle: .app), symbol: "nosign"))
+        }
     }
 
     private func number(_ n: Int, isCurrent: Bool) -> some View {

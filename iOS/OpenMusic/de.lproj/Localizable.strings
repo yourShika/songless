@@ -50,7 +50,7 @@
 "Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time." = "Zeigt ein paar Sekunden aus dem Musikvideo des Titels als Schleife hinter „Jetzt läuft“. Jeder Clip bleibt auf dem iPhone gespeichert und erscheint beim nächsten Mal sofort.";
 "Keep Screen On" = "Bildschirm anlassen";
 "1 Hour" = "1 Stunde";
-"While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off." = "Während Musik läuft, bleibt der Bildschirm nach der letzten Berührung so lange an, wird dann abgedunkelt und eine Minute später von der automatischen Sperre ausgeschaltet.";
+"While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off. With Now Playing open it stays on." = "Während Musik läuft, bleibt der Bildschirm nach der letzten Berührung so lange an, wird dann abgedunkelt und eine Minute später von der automatischen Sperre ausgeschaltet. Ist „Jetzt läuft“ offen, bleibt er an.";
 "System" = "System";
 "Follows your iPhone's language." = "Folgt der Sprache deines iPhone.";
 "Some text changes after Songless restarts. You can also choose the language in the Settings app, under Apps › Songless." = "Mancher Text ändert sich erst nach einem Neustart von Songless. Du kannst die Sprache auch in der App „Einstellungen“ unter „Apps“ › „Songless“ wählen.";
@@ -75,7 +75,6 @@
 "Restore from Backup…" = "Aus Backup wiederherstellen …";
 "A backup holds your playlists (%lld), your listening history and your settings, in one file you can keep in Files or iCloud Drive. Sign-ins aren't in it: after restoring on a new phone, sign in to the services again." = "Ein Backup enthält deine Playlists (%lld), deinen Wiedergabeverlauf und deine Einstellungen in einer Datei, die du in „Dateien“ oder iCloud Drive aufbewahren kannst. Anmeldungen sind nicht enthalten: Melde dich nach der Wiederherstellung auf einem neuen iPhone erneut bei den Diensten an.";
 "Backup saved." = "Backup gesichert.";
-"Restored %lld playlists. Settings take effect the next time Songless starts." = "%lld Playlists wiederhergestellt. Einstellungen gelten ab dem nächsten Start von Songless.";
 "That file isn't a Songless backup (%@)." = "Diese Datei ist kein Songless-Backup (%@).";
 
 /* DiagnosticsPage.swift */
@@ -950,3 +949,24 @@
 "While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. You sign in through the Discord app; Songless may only set your status there. Songless sends Discord nothing while it's paused." = "Während Songless spielt, zeigt dein Discord-Profil den Song, Künstler, Cover und die Restzeit. Du meldest dich über die Discord-App an; Songless darf dort nur deinen Status setzen. Ist Songless pausiert, bekommt Discord nichts.";
 "Discord isn't part of this build of Songless." = "Discord ist in diesem Build von Songless nicht enthalten.";
 "Discord signed Songless out. Connect again." = "Discord hat Songless abgemeldet. Verbinde neu.";
+
+/* Undo (toasts) */
+"Undo" = "Widerrufen";
+"Deleted “%@”" = "„%@“ gelöscht";
+
+/* History, Backup */
+"Clear your listening history?" = "Hörverlauf löschen?";
+"Clear History" = "Verlauf löschen";
+"Songs you played are removed from History on this iPhone. Your playlists, likes and downloads stay." = "Gespielte Songs werden auf diesem iPhone aus dem Verlauf entfernt. Playlists, Likes und Downloads bleiben.";
+"Restore this backup?" = "Dieses Backup wiederherstellen?";
+"Restore" = "Wiederherstellen";
+"From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's." = "Vom %@: %lld Playlists, %lld Songs Verlauf und deine Einstellungen. Playlists, die im Backup und auf diesem iPhone sind, werden durch die aus dem Backup ersetzt.";
+"Restored %lld playlists and your history. Settings take effect the next time Songless starts." = "%lld Playlists und dein Verlauf wiederhergestellt. Die Einstellungen gelten ab dem nächsten Start von Songless.";
+
+/* Downloads: failures and pause */
+"Couldn't Download" = "Nicht geladen";
+"Try All Again" = "Alle erneut versuchen";
+"YouTube asked for a break: downloads go on at %@" = "YouTube bittet um eine Pause: Downloads gehen um %@ weiter";
+
+/* Song rows */
+"More for %@" = "Mehr zu „%@“";

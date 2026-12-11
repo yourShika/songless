@@ -5,7 +5,8 @@ import UIKit
 /// "Keep Screen On While Playing": while music plays with Songless in front, the screen stays on for the chosen
 /// minutes after the last touch, then dims, and a minute later the phone's own Auto-Lock takes over and turns it
 /// off. Any touch brings the brightness back and starts the minutes again. `always` never dims or lets it lock
-/// while music plays.
+/// while music plays. With Now Playing open the listener is watching (lyrics, Canvas) without touching: then the
+/// screen stays on as with `always`, whatever the minutes.
 @MainActor
 final class ScreenKeeper {
     static let shared = ScreenKeeper()
@@ -17,6 +18,7 @@ final class ScreenKeeper {
     static let dimmedBrightness: CGFloat = 0.06
 
     private var minutes = 0
+    private var watching = false
     private var active = false
     private var lastTouch = Date()
     private var savedBrightness: CGFloat?
@@ -25,8 +27,10 @@ final class ScreenKeeper {
     private var release: Task<Void, Never>?
 
     /// Called whenever the setting, playback or the app's foreground state changes.
-    func update(minutes: Int, playing: Bool, foreground: Bool) {
+    func update(minutes: Int, playing: Bool, foreground: Bool, watching: Bool = false) {
         self.minutes = minutes
+        self.watching = watching
+        if watching { restoreBrightness() }
         let wanted = minutes != 0 && playing && foreground
         if wanted {
             release?.cancel()
@@ -72,7 +76,7 @@ final class ScreenKeeper {
 
     private func tick() {
         guard active else { return }
-        guard minutes > 0 else {
+        guard minutes > 0, !watching else {
             // Always on: something else (a video player, the system) may have handed the screen back to Auto-Lock.
             if !UIApplication.shared.isIdleTimerDisabled { UIApplication.shared.isIdleTimerDisabled = true }
             return

@@ -138,9 +138,13 @@ struct MixMenu: View {
                 Label("Share…", systemImage: "square.and.arrow.up")
             }
         }
+        // They live only on this iPhone: gone at once, with Undo for a while.
         Button("Delete Playlist", systemImage: "trash", role: .destructive) {
             onDelete?()
-            model.mixes.delete(mix.id)
+            guard let removed = model.mixes.delete(mix.id) else { return }
+            let mixes = model.mixes
+            model.show(AppModel.Toast(text: String(localized: "Deleted “\(mix.title)”", bundle: .app), symbol: "trash",
+                                      undo: { mixes.reinsert(removed.mix, at: removed.index) }))
         }
     }
 }

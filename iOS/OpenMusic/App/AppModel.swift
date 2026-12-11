@@ -160,6 +160,10 @@ final class AppModel {
         let id = UUID()
         var text: String
         var symbol: String = "checkmark.circle.fill"
+        /// Undo beside the text: puts back what the action changed, then the toast goes.
+        var undo: (@MainActor () -> Void)? = nil
+
+        static func == (a: Toast, b: Toast) -> Bool { a.id == b.id && a.text == b.text && a.symbol == b.symbol }
     }
 
     // MARK: Init
@@ -790,6 +794,8 @@ final class AppModel {
     // MARK: Feedback
 
     func show(_ toast: Toast, seconds: Double = 2) {
+        // Time to reach Undo.
+        let seconds = toast.undo == nil ? seconds : max(seconds, 5)
         self.toast = toast
         let id = toast.id
         Task {

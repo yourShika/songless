@@ -211,7 +211,7 @@ struct NowPlayingSettingsPage: View {
             } footer: {
                 Text(model.keepScreenOnMinutes == ScreenKeeper.always
                      ? "While music plays with Songless open, the screen stays on and never dims."
-                     : "While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off.")
+                     : "While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off. With Now Playing open it stays on.")
             }
         }
         .navigationTitle("Now Playing")

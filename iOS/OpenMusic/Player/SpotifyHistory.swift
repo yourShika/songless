@@ -2,6 +2,36 @@ import Foundation
 import OpenMusicCore
 import SpotifyKit
 
+/// What the listener took out of History stays out: Spotify's recently played would bring it back otherwise.
+enum HistoryForgetting {
+    private static let clearedKey = "history.clearedAt"
+    private static let forgottenKey = "history.forgotten"
+
+    static func forget(_ entries: [PlayedTrack]) {
+        var ids = UserDefaults.standard.stringArray(forKey: forgottenKey) ?? []
+        ids.append(contentsOf: entries.map(key))
+        UserDefaults.standard.set(Array(ids.suffix(300)), forKey: forgottenKey)
+    }
+
+    static func forgetAll() {
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: clearedKey)
+        UserDefaults.standard.removeObject(forKey: forgottenKey)
+    }
+
+    static func isForgotten(_ play: PlayedTrack) -> Bool {
+        if play.playedAt.timeIntervalSince1970 <= UserDefaults.standard.double(forKey: clearedKey) { return true }
+        // Spotify's time of a play can differ from ours by a few minutes: the song within 10 minutes counts.
+        let ids = UserDefaults.standard.stringArray(forKey: forgottenKey) ?? []
+        return ids.contains { id in
+            let parts = id.split(separator: "@")
+            guard parts.count == 2, String(parts[0]) == play.track.id, let at = Double(parts[1]) else { return false }
+            return abs(at - play.playedAt.timeIntervalSince1970) < 600
+        }
+    }
+
+    private static func key(_ play: PlayedTrack) -> String { "\(play.track.id)@\(play.playedAt.timeIntervalSince1970)" }
+}
+
 extension AppModel {
     private static var lastSpotifyBackfill: Date?
 
@@ -15,7 +45,7 @@ extension AppModel {
         Task {
             do {
                 let plays = try await spotify.service.recentPlays(limit: 50)
-                player.mergePlays(plays)
+                player.mergePlays(plays.filter { !HistoryForgetting.isForgotten($0) })
             } catch {
                 diag("spotify", "recently played for History: \(error.localizedDescription)")
             }

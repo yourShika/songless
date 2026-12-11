@@ -44,9 +44,9 @@ struct OpenMusicMobileApp: App {
                     }
                 }
                 // Keep Screen On While Playing.
-                .onChange(of: "\(model.keepScreenOnMinutes)|\(model.player.isPlaying)|\(scenePhase == .active)", initial: true) {
+                .onChange(of: "\(model.keepScreenOnMinutes)|\(model.player.isPlaying)|\(scenePhase == .active)|\(model.isNowPlayingPresented)", initial: true) {
                     ScreenKeeper.shared.update(minutes: model.keepScreenOnMinutes, playing: model.player.isPlaying,
-                                               foreground: scenePhase == .active)
+                                               foreground: scenePhase == .active, watching: model.isNowPlayingPresented)
                 }
         }
     }
@@ -123,9 +123,18 @@ private struct ToastView: View {
     var body: some View {
         ZStack {
             if let toast = model.toast {
-                Label(toast.text, systemImage: toast.symbol)
+                HStack(spacing: 14) {
+                    Label(toast.text, systemImage: toast.symbol)
+                        .lineLimit(2)
+                    if let undo = toast.undo {
+                        Button("Undo") {
+                            undo()
+                            model.toast = nil
+                        }
+                        .foregroundStyle(.tint)
+                    }
+                }
                     .font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .glassEffect(.regular, in: .capsule)

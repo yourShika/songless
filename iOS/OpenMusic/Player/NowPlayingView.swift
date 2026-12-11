@@ -15,8 +15,9 @@ struct NowPlayingView: View {
     /// The colors sampled for the song on show. Nil until the first sample of this presentation.
     @State private var palette: ArtworkPalette?
     /// The song's music-video loop (Canvas), once found; shown after its first frame is ready.
-    @State private var canvas: CanvasClip?
-    @State private var canvasReady = false
+    /// Usually one. On a skip the old loop stays until the new one's first frame is ready and the two crossfade, so
+    /// going from one Canvas song to the next never flashes the cover in between; the newest is last.
+    @State private var canvases: [CanvasSlot] = []
     /// For the small Canvas mark beside the grabber.
     @State private var canvasLookup: CanvasMark.State = .looking
     /// Which way the last skip went, so the next cover slides in from that side.
@@ -46,12 +47,12 @@ struct NowPlayingView: View {
             // Reopening for a song already sampled starts on its colors, not a fade from gray over the zoom.
             Backdrop(palette: palette ?? ArtworkPalette.cached(player.current?.artwork) ?? .neutral,
                      dimmed: model.nowPlayingMode == .lyrics)
-            if let canvas {
-                // Stays in place under Lyrics and Playing Next, hidden and paused, so it is back at once (and not a
-                // black screen waiting for a new player) when the artwork returns.
-                let shown = model.nowPlayingMode == .artwork
-                CanvasLayer(clip: canvas, isPlaying: player.isPlaying && shown, isReady: canvasReady && shown) {
-                    withAnimation(.easeInOut(duration: 0.8)) { canvasReady = true }
+            // Stays in place under Lyrics and Playing Next, hidden and paused, so it is back at once (and not a
+            // black screen waiting for a new player) when the artwork returns.
+            let shown = model.nowPlayingMode == .artwork
+            ForEach(canvases) { slot in
+                CanvasLayer(clip: slot.clip, isPlaying: player.isPlaying && shown, isReady: slot.ready && shown) {
+                    canvasFrameReady(slot.id)
                 }
                 .transition(.opacity)
             }
@@ -134,11 +135,29 @@ struct NowPlayingView: View {
         }
         // Its own task, so turning Canvas on in the mark looks for this song's loop at once, and off takes it away.
         .task(id: "\(player.current?.id ?? "")|\(model.canvasEnabled)|\(model.canvasRevision)") {
-            canvasReady = false
-            canvas = nil
             canvasLookup = .looking
-            guard let track = player.current else { return }
+            guard let track = player.current, model.canvasEnabled else {
+                withAnimation(.easeInOut(duration: 0.5)) { canvases.removeAll() }
+                return
+            }
+            // The last song's loop stays a moment: a new one that is ready soon crossfades from it.
+            let leaving = canvases.map(\.id)
+            let handOver = Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 0.5)) { canvases.removeAll { leaving.contains($0.id) } }
+            }
+            defer { handOver.cancel() }
             await loadCanvas(track)
+            if !Task.isCancelled, !canvases.contains(where: { !leaving.contains($0.id) }) {
+                // No loop for this song: the cover comes back now.
+                handOver.cancel()
+                withAnimation(.easeInOut(duration: 0.5)) { canvases.removeAll { leaving.contains($0.id) } }
+            }
+            // Wait for the new loop's first frame (or the hand-over) before this task may end.
+            while !Task.isCancelled, canvases.contains(where: { leaving.contains($0.id) }) {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
         }
         .task(id: player.current?.id) {
             guard let track = player.current else { return }
@@ -246,7 +265,19 @@ struct NowPlayingView: View {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.78)) { coverDrag = CoverDrag() }
     }
 
-    private var canvasShowing: Bool { canvas != nil && canvasReady && model.nowPlayingMode == .artwork }
+    private var canvasShowing: Bool { canvases.contains(where: \.ready) && model.nowPlayingMode == .artwork }
+
+    /// A loop's first frame is on screen: it fades in over the one before, which then goes.
+    private func canvasFrameReady(_ id: UUID) {
+        guard let index = canvases.firstIndex(where: { $0.id == id }), !canvases[index].ready else { return }
+        withAnimation(.easeInOut(duration: 0.6)) { canvases[index].ready = true }
+        let older = canvases[..<index].map(\.id)
+        guard !older.isEmpty else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(650))
+            canvases.removeAll { older.contains($0.id) }
+        }
+    }
 
     private func loadCanvas(_ track: Track) async {
         let clip = await model.canvas(for: track)
@@ -259,7 +290,7 @@ struct NowPlayingView: View {
             }
         }
         guard let clip else { return }
-        canvas = clip
+        canvases.append(CanvasSlot(clip: clip, trackID: track.id))
     }
 
     /// Close on the left, where the music plays from in the middle, the song's menu on the right. Beside the menu,
@@ -425,6 +456,14 @@ struct CanvasMark: View {
         case .off: String(localized: "Canvas is off in Settings", bundle: .app)
         }
     }
+}
+
+/// One loop in Now Playing, with the song it belongs to.
+private struct CanvasSlot: Identifiable, Equatable {
+    let id = UUID()
+    let clip: CanvasClip
+    let trackID: String
+    var ready = false
 }
 
 /// The music-video loop full screen, darkened top and bottom so the grabber, title and controls stay readable.

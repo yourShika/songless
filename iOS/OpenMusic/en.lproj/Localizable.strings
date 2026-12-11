@@ -50,7 +50,7 @@
 "Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time." = "Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time.";
 "Keep Screen On" = "Keep Screen On";
 "1 Hour" = "1 Hour";
-"While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off." = "While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off.";
+"While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off. With Now Playing open it stays on." = "While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off. With Now Playing open it stays on.";
 "System" = "System";
 "Follows your iPhone's language." = "Follows your iPhone's language.";
 "Some text changes after Songless restarts. You can also choose the language in the Settings app, under Apps › Songless." = "Some text changes after Songless restarts. You can also choose the language in the Settings app, under Apps › Songless.";
@@ -75,7 +75,6 @@
 "Restore from Backup…" = "Restore from Backup…";
 "A backup holds your playlists (%lld), your listening history and your settings, in one file you can keep in Files or iCloud Drive. Sign-ins aren't in it: after restoring on a new phone, sign in to the services again." = "A backup holds your playlists (%lld), your listening history and your settings, in one file you can keep in Files or iCloud Drive. Sign-ins aren't in it: after restoring on a new phone, sign in to the services again.";
 "Backup saved." = "Backup saved.";
-"Restored %lld playlists. Settings take effect the next time Songless starts." = "Restored %lld playlists. Settings take effect the next time Songless starts.";
 "That file isn't a Songless backup (%@)." = "That file isn't a Songless backup (%@).";
 
 /* DiagnosticsPage.swift */
@@ -950,3 +949,24 @@
 "While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. You sign in through the Discord app; Songless may only set your status there. Songless sends Discord nothing while it's paused." = "While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. You sign in through the Discord app; Songless may only set your status there. Songless sends Discord nothing while it's paused.";
 "Discord isn't part of this build of Songless." = "Discord isn't part of this build of Songless.";
 "Discord signed Songless out. Connect again." = "Discord signed Songless out. Connect again.";
+
+/* Undo (toasts) */
+"Undo" = "Undo";
+"Deleted “%@”" = "Deleted “%@”";
+
+/* History, Backup */
+"Clear your listening history?" = "Clear your listening history?";
+"Clear History" = "Clear History";
+"Songs you played are removed from History on this iPhone. Your playlists, likes and downloads stay." = "Songs you played are removed from History on this iPhone. Your playlists, likes and downloads stay.";
+"Restore this backup?" = "Restore this backup?";
+"Restore" = "Restore";
+"From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's." = "From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.";
+"Restored %lld playlists and your history. Settings take effect the next time Songless starts." = "Restored %lld playlists and your history. Settings take effect the next time Songless starts.";
+
+/* Downloads: failures and pause */
+"Couldn't Download" = "Couldn't Download";
+"Try All Again" = "Try All Again";
+"YouTube asked for a break: downloads go on at %@" = "YouTube asked for a break: downloads go on at %@";
+
+/* Song rows */
+"More for %@" = "More for %@";

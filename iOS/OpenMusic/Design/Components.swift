@@ -284,6 +284,7 @@ struct Carousel<Content: View>: View {
 
 // MARK: Track rows
 
+/// A song in a list: `SongRow`, so every list looks the same (cover scaled with the text size, menu, marks).
 struct TrackRow: View {
     let track: Track
     /// Track number for album lists; nil shows artwork.
@@ -292,72 +293,10 @@ struct TrackRow: View {
     /// Shows which service the song plays from (in the listener's own playlists, which mix both).
     var service: ProviderID?
     let play: () -> Void
-    @Environment(AppModel.self) private var model
 
     var body: some View {
-        let isCurrent = model.player.current?.id == track.id
-        Button(action: play) {
-            HStack(spacing: 12) {
-                if let number {
-                    ZStack {
-                        if isCurrent {
-                            PlayingIndicator(isPlaying: model.player.isPlaying)
-                        } else {
-                            Text("\(number)").font(.body.monospacedDigit()).foregroundStyle(.secondaryText)
-                        }
-                    }
-                    .frame(minWidth: 24, alignment: .center)
-                } else {
-                    ArtworkView(artwork: track.artwork, points: 48)
-                        .frame(width: 48, height: 48)
-                        .clipShape(.rect(cornerRadius: 6))
-                        .overlay {
-                            if isCurrent {
-                                RoundedRectangle(cornerRadius: 6).fill(.black.opacity(0.35))
-                                PlayingIndicator(isPlaying: model.player.isPlaying).foregroundStyle(.white)
-                            }
-                        }
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text(track.title)
-                            .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                            .lineLimit(1)
-                        if track.isExplicit { ExplicitBadge() }
-                    }
-                    if service != nil || (showsArtist && !track.artistLine.isEmpty) {
-                        HStack(spacing: 5) {
-                            if let service { ServiceTag(provider: service) }
-                            if showsArtist, !track.artistLine.isEmpty {
-                                Text(track.artistLine).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
-                            }
-                        }
-                    }
-                }
-                Spacer(minLength: 4)
-                if model.downloads.isDownloaded(track) {
-                    Image(systemName: "arrow.down.circle.fill").font(.caption).foregroundStyle(.secondaryText).accessibilityLabel("Downloaded")
-                }
-                if model.isLiked(track) {
-                    Image(systemName: "heart.fill").font(.caption).foregroundStyle(.tint).accessibilityLabel("Liked")
-                }
-                Menu {
-                    TrackMenu(track: track)
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.secondaryText)
-                        .frame(width: 32, height: 44)
-                        .contentShape(.rect)
-                }
-                .accessibilityLabel("More")
-            }
-            .opacity(track.isPlayable ? 1 : 0.45)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .contextMenu { TrackMenu(track: track) }
-        .disabled(!track.isPlayable)
+        SongRow(track: track, leading: number.map { .number($0) } ?? .artwork,
+                subtitle: showsArtist ? track.artistLine : nil, service: service, play: play)
     }
 }
 

@@ -84,6 +84,9 @@ final class DownloadCenter {
 
     /// Songs waiting or downloading, in the order they will be saved.
     var waiting: [Track] { jobs.map(\.track) }
+    /// Songs asked for by hand that couldn't be downloaded, newest first, with why: Library › Downloads offers to
+    /// try again. Liked songs aren't listed; they are tried again by themselves later.
+    private(set) var failures: [(track: Track, message: String)] = []
 
     @ObservationIgnored let store = DownloadStore.shared
     @ObservationIgnored var hooks: Hooks?
@@ -146,6 +149,11 @@ final class DownloadCenter {
     // MARK: Commands
 
     /// Queues songs (stand-ins as the song they stand in for). By hand they go before liked songs.
+    /// Library › Downloads › Couldn't Download: swipe to take a song off the list.
+    func dismissFailure(_ track: Track) {
+        failures.removeAll { $0.track.id == track.id }
+    }
+
     func download(_ tracks: [Track], liked: Bool = false) {
         var added = 0
         var resting = 0
@@ -154,7 +162,10 @@ final class DownloadCenter {
             guard !downloadedIDs.contains(song.id), !jobs.contains(where: { $0.id == song.id }) else { continue }
             // Liked songs that failed lately wait before the next try; asked for by hand they always go.
             if liked, failureMemory.isResting(song.id) { resting += 1; continue }
-            if !liked { failureMemory.forget(song.id) }
+            if !liked {
+                failureMemory.forget(song.id)
+                failures.removeAll { $0.track.id == song.id }
+            }
             let job = Job(track: song, source: source, liked: liked, token: UUID().uuidString)
             if liked {
                 jobs.append(job)
@@ -247,7 +258,7 @@ final class DownloadCenter {
 
     /// YouTube asked to confirm we're not a bot: too many requests from this network. Everything waits a while,
     /// since every further request makes it worse and the player needs YouTube too.
-    @ObservationIgnored private var pausedUntil: Date?
+    private(set) var pausedUntil: Date?
     static let botPause: TimeInterval = 30 * 60
 
     private func pump() {
@@ -458,6 +469,8 @@ final class DownloadCenter {
         phases[id] = .failed(message)
         saveJobs()
         if !job.liked {
+            failures.removeAll { $0.track.id == job.track.id }
+            failures.insert((job.track, message), at: 0)
             hooks?.report(String(localized: "Couldn't download \(job.track.title): \(message)", bundle: .app))
         }
         pump()

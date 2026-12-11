@@ -1198,6 +1198,15 @@ public final class PlayerController {
         notify(.queue)
     }
 
+    /// History › swipe to delete, Clear History: takes these entries (`PlayedTrack.id`) out.
+    public func removeFromHistory(_ ids: Set<String>) {
+        let kept = recentlyPlayed.filter { !ids.contains($0.id) }
+        guard kept.count != recentlyPlayed.count else { return }
+        diag("player", "history: \(recentlyPlayed.count - kept.count) entr(ies) removed by the listener")
+        recentlyPlayed = kept
+        notify(.queue)
+    }
+
     static func merged(_ existing: [PlayedTrack], with plays: [PlayedTrack], limit: Int) -> [PlayedTrack] {
         var out = existing
         for play in plays {

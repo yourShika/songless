@@ -54,6 +54,7 @@ struct BackupSettingsPage: View {
     @State private var exporting: BackupFile?
     @State private var importing = false
     @State private var message: String?
+    @State private var pending: SonglessBackup?
 
     var body: some View {
         Form {
@@ -81,9 +82,15 @@ struct BackupSettingsPage: View {
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             switch result {
-            case .success(let url): restore(from: url)
+            case .success(let url): read(url)
             case .failure(let error): message = error.localizedDescription
             }
+        }
+        .confirmationDialog("Restore this backup?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                            titleVisibility: .visible, presenting: pending) { backup in
+            Button("Restore", role: .destructive) { restore(backup) }
+        } message: { backup in
+            Text("From \(backup.created.formatted(date: .abbreviated, time: .shortened)): \(backup.playlists.count) playlists, \(backup.history.count) songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.")
         }
     }
 
@@ -100,20 +107,25 @@ struct BackupSettingsPage: View {
         return try encoder.encode(backup)
     }
 
-    private func restore(from url: URL) {
+    /// Reads the file, then asks before anything changes.
+    private func read(_ url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .iso8601
-            let backup = try decoder.decode(SonglessBackup.self, from: Data(contentsOf: url))
-            model.mixes.restore(backup.playlists)
-            for (key, value) in backup.settings where SonglessBackup.prefixes.contains(where: key.hasPrefix) {
-                UserDefaults.standard.set(value.any, forKey: key)
-            }
-            message = String(localized: "Restored \(backup.playlists.count) playlists. Settings take effect the next time Songless starts.", bundle: .app)
+            pending = try decoder.decode(SonglessBackup.self, from: Data(contentsOf: url))
         } catch {
             message = String(localized: "That file isn't a Songless backup (\(error.localizedDescription)).", bundle: .app)
         }
+    }
+
+    private func restore(_ backup: SonglessBackup) {
+        model.mixes.restore(backup.playlists)
+        model.player.mergePlays(backup.history)
+        for (key, value) in backup.settings where SonglessBackup.prefixes.contains(where: key.hasPrefix) {
+            UserDefaults.standard.set(value.any, forKey: key)
+        }
+        message = String(localized: "Restored \(backup.playlists.count) playlists and your history. Settings take effect the next time Songless starts.", bundle: .app)
     }
 }

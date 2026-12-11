@@ -120,8 +120,19 @@ final class MixStore {
         touch(i)
     }
 
-    func delete(_ id: UUID) {
-        mixes.removeAll { $0.id == id }
+    /// Removes the playlist; returns it and where it was, for Undo.
+    @discardableResult
+    func delete(_ id: UUID) -> (mix: Mix, index: Int)? {
+        guard let i = index(id) else { return nil }
+        let mix = mixes.remove(at: i)
+        save()
+        return (mix, i)
+    }
+
+    /// Undo of `delete`: the playlist back where it was.
+    func reinsert(_ mix: Mix, at index: Int) {
+        guard self.index(mix.id) == nil else { return }
+        mixes.insert(mix, at: min(index, mixes.count))
         save()
     }
 
