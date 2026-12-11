@@ -20,12 +20,14 @@ enum HistoryForgetting {
 
     static func isForgotten(_ play: PlayedTrack) -> Bool {
         if play.playedAt.timeIntervalSince1970 <= UserDefaults.standard.double(forKey: clearedKey) { return true }
-        // Spotify's time of a play can differ from ours by a few minutes: the song within 10 minutes counts.
+        // History keeps one entry per song (its last play), so taking it out forgets the song's plays up to then, and
+        // 10 minutes after: Spotify's time of a play can differ from ours by a few minutes. A later play brings it back.
+        // The same rule as Windows' HistoryForgetting (a backup carries the list from one to the other).
         let ids = UserDefaults.standard.stringArray(forKey: forgottenKey) ?? []
         return ids.contains { id in
             let parts = id.split(separator: "@")
             guard parts.count == 2, String(parts[0]) == play.track.id, let at = Double(parts[1]) else { return false }
-            return abs(at - play.playedAt.timeIntervalSince1970) < 600
+            return play.playedAt.timeIntervalSince1970 <= at + 600
         }
     }
 
