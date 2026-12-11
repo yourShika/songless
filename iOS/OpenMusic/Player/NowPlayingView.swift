@@ -73,7 +73,9 @@ struct NowPlayingView: View {
                             .frame(maxHeight: .infinity)
                             // The loop takes the artwork's place (kept in the layout for the move to lyrics); a swipe
                             // brings the cards back over it.
-                            .opacity(canvasShowing && coverDrag.axis == nil ? 0 : 1)
+                            // Only a sideways swipe (to another song) brings the cards back; swiping the player up
+                            // takes the Canvas with it, without the cover showing up over it.
+                            .opacity(canvasShowing && coverDrag.axis != .horizontal ? 0 : 1)
                             // Swipes on the cover (or the Canvas in its place), like a stack of cards: left for the next
                             // song, right for the previous one, up to send the whole player away. Down stays the cover's.
                             .contentShape(.rect)
