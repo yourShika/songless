@@ -72,6 +72,10 @@ crossfade and the iPhone's backup format, plus Discord status through Overtone. 
 small relay you run yourself) your iPhone and PC see what the other plays and can take over or remote-control it.
 See [windows/README.md](windows/README.md) and [docs/windows-screenshots](docs/windows-screenshots).
 
+**Install:** download `Songless-<version>-x64.msi` from
+[Releases](https://github.com/yourShika/songless/releases/tag/windows-v1.0.0) and open it. It installs for your user
+without admin rights. The installer isn't signed, so SmartScreen asks first: **More info › Run anyway**.
+
 ## Build
 
 On a Mac with Xcode 26: `cd iOS && xcodegen && open OpenMusic.xcodeproj`.
