@@ -40,6 +40,17 @@ public final class PlayerController {
     /// Spotify song while offline); `.unavailable` skips it at once without asking the service (offline, not
     /// downloaded). Nil, or `.play` with the same track: loads as usual.
     @ObservationIgnored public var beforeLoad: (@MainActor (Track) -> LoadDecision)?
+    /// Asked for the next song when it belongs to another engine than the one playing: the copy it will play from (a
+    /// Spotify song played from YouTube Music, as the current one is), or nil. Given the next song and the current one.
+    /// The copy goes into its queue entry ahead of time, so the playing engine can prepare it and blend into it (Flow,
+    /// crossfade) and hand it over as the song the controller then loads. Asked once per entry (once more a minute
+    /// after an answer of none).
+    @ObservationIgnored public var standInAhead: (@MainActor (_ next: Track, _ current: Track) async -> Track?)?
+    /// The entries `standInAhead` was asked about (in flight or answered).
+    @ObservationIgnored private var standInAsked: Set<UUID> = []
+    /// The entries whose answer was none once: asked once more after a while (a moment offline, a match that failed,
+    /// YouTube's bot-check pause), not again after that.
+    @ObservationIgnored private var standInRetried: Set<UUID> = []
 
     public enum LoadDecision: Sendable {
         case play(Track)
@@ -970,8 +981,41 @@ public final class PlayerController {
         if repeatMode != .one, sleepTimer != .endOfTrack, let n = nextIndex(wrapping: repeatMode == .all), n != currentIndex {
             next = queue[n].track
         }
-        if let n = next, providers[n.provider]?.playbackEngine !== engine { next = nil }
+        if let n = next, providers[n.provider]?.playbackEngine !== engine {
+            engine.prepareNext(nil)
+            // After it: a stand-in already known prepares at once (updatePrepareNext again).
+            askStandInAhead(n, engine: engine)
+            return
+        }
         engine.prepareNext(next)
+    }
+
+    /// The next entry plays on another engine: its stand-in, when there will be one, goes into the entry now (see
+    /// `standInAhead`), and the playing engine prepares it.
+    private func askStandInAhead(_ next: Track, engine: any PlaybackEngine) {
+        guard let ask = standInAhead, next.extra["substituteFor"] == nil, let current = currentEntry?.track,
+              let n = nextIndex(wrapping: repeatMode == .all), queue.indices.contains(n) else { return }
+        let uid = queue[n].uid
+        guard standInAsked.insert(uid).inserted else { return }
+        Task { [weak self] in
+            guard let stand = await ask(next, current) else {
+                // None for now: asked once more in a minute (if it is still the next entry then, see updatePrepareNext).
+                guard self?.standInRetried.insert(uid).inserted == true else { return }
+                try? await Task.sleep(for: .seconds(60))
+                guard let self, self.standInAsked.remove(uid) != nil else { return }
+                self.updatePrepareNext()
+                return
+            }
+            guard let self else { return }
+            // Only into the entry it was asked for, still holding that song and not loading now, and only a copy the
+            // playing engine plays.
+            guard let at = self.queue.firstIndex(where: { $0.uid == uid }), at != self.currentIndex, self.queue[at].track.id == next.id,
+                  self.providers[stand.provider]?.playbackEngine === engine, self.activeEngine === engine else { return }
+            diag("player", "\(next.title) will play from \(stand.provider.displayName): prepared ahead")
+            self.queue[at].track = stand
+            self.notify(.queue)
+            self.updatePrepareNext()
+        }
     }
 
     private func queueDidChange() {
@@ -980,6 +1024,8 @@ public final class PlayerController {
     }
 
     private func resetQueueState() {
+        standInAsked.removeAll()
+        standInRetried.removeAll()
         loadTask?.cancel()
         loadToken += 1
         queueGeneration += 1

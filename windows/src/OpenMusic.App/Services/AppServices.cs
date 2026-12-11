@@ -190,6 +190,7 @@ public sealed partial class AppServices
         }
         foreach (var service in _providers) Player.Register(service);
         Player.Substitute = StandInAsync;
+        Player.StandInAhead = StandInAheadAsync;
         Player.OnLoadFailure = (track, why) => Log.Info($"couldn't play {track.Provider.RawValue()} song: {why}");
         Player.Autoplay = Settings.Values.Autoplay;
         Player.NormalizationEnabled = Settings.Values.Normalize;
@@ -201,8 +202,11 @@ public sealed partial class AppServices
         Engine.FlowAnalyzer = FlowAnalyzer;
         Engine.Silence = new SilenceAnalyzer(Path.Combine(DataDirectory, options.IsDemo ? "silence-demo.json" : "silence.json"), Streams);
         Engine.Transition = (a, b) => Flow.ResolvedTransition(a, b, Player.CurrentContext);
-        Engine.FlowWanted = () => Flow.FlowWanted(Player.Current?.Id, Player.CurrentContext);
+        // Pairs are kept under the songs as listed: a stand-in asks with its original's id.
+        Engine.FlowWanted = () => Flow.FlowWanted(Player.Current is { } playing ? MediaPlaybackEngine.FlowId(playing) : null, Player.CurrentContext);
         Engine.HasOwnTransition = Flow.HasOwnTransition;
+        // Flow on for the playlist (or album) itself: its songs blend even with Gapless Albums on.
+        Engine.FlowOnForContext = () => Flow.IsFlowOn(Player.CurrentContext);
         ApplyPlaybackSettings();
         Settings.Changed += ApplyPlaybackSettings;
         Lyrics = new LyricsService(Player);
@@ -380,6 +384,22 @@ public sealed partial class AppServices
         }
     }
 
+    /// <summary>The next song's stand-in ahead of time (<see cref="PlayerController.StandInAhead"/>): a Spotify song plays
+    /// from YouTube Music when "Always YouTube Music" is set, or while the current Spotify song already does (Spotify
+    /// couldn't play it). The engine then prepares and measures it, so Flow and the crossfade reach it.</summary>
+    private async Task<Track?> StandInAheadAsync(Track next, Track current)
+    {
+        if (next.Provider != ProviderId.Spotify) return null;
+        var values = Settings.Values;
+        var standingIn = values.SpotifyFallback && current.Extra.GetValueOrDefault("substituteFrom") == ProviderId.Spotify.RawValue();
+        if (values.SpotifyPlayback != "youtube" && !standingIn) return null;
+        // Player.Substitute as set last (a downloaded copy first, see DownloadCenter).
+        if (Player.Substitute is not { } substitute) return null;
+        var stand = await substitute(next, ProviderException.Unplayable("Spotify plays from YouTube Music here"));
+        Log.Info(stand is null ? $"stand-in ahead: none for {next.Title}" : $"stand-in ahead: {next.Title} will play from {stand.Provider.RawValue()}");
+        return stand;
+    }
+
     /// <summary>A song another service can't play (Spotify without Connect, a SoundCloud Go+ preview) from YouTube Music
     /// instead, as Settings › Playback › When a Song Can't Play says: matched by title, artist and length (iOS
     /// <c>substitute</c>). Null leaves the player to skip it.</summary>
@@ -430,7 +450,8 @@ public sealed partial class AppServices
         // The speakers picked in the volume panel or Settings › Playback (null: Windows' default).
         if (Engine.OutputDeviceId != values.OutputDevice) Engine.OutputDeviceId = values.OutputDevice;
         EqualizerHost.Publish(values.Equalizer);
-        // A transition changed (Settings, a song's menu, the editor): planned again unless it already started.
+        // Settings saved (a transition, Flow switched off, ...): plans are made again on every tick anyway; this lets a
+        // pair that failed try again and calls off a waiting start when Flow is off.
         Engine.InvalidateFlowPlan();
     }
 

@@ -213,6 +213,19 @@ public sealed class PlayerController : INotifyPropertyChanged
     /// (Swift: <c>substitute</c>). The stand-in carries <c>Extra["substituteFor"]</c>, so it is never asked about again.</summary>
     public Func<Track, Exception, Task<Track?>>? Substitute { get; set; }
 
+    /// <summary>Asked for the next song when it belongs to another engine than the one playing: the copy it will play
+    /// from (a Spotify song played from YouTube Music, as the current one is), or null. Given the next song and the
+    /// current one. The copy goes into its queue entry ahead of time, so the playing engine can prepare it and blend
+    /// into it (Flow, crossfade) and hand it over as the song the controller then loads. Asked once per entry (once
+    /// more a minute after an answer of none).</summary>
+    public Func<Track, Track, Task<Track?>>? StandInAhead { get; set; }
+    /// <summary>The entries <see cref="StandInAhead"/> was asked about (in flight or answered).</summary>
+    private readonly HashSet<Guid> _standInAsked = [];
+    /// <summary>The entries whose answer was none once: asked once more after a while (a moment offline, a match that
+    /// failed, YouTube's bot-check pause), not again after that.</summary>
+    private readonly HashSet<Guid> _standInRetried = [];
+    private static readonly TimeSpan StandInRetryDelay = TimeSpan.FromMinutes(1);
+
     /// <summary>Told about every track that failed for good, just before it's skipped (the app shows why).</summary>
     public Action<Track, string>? OnLoadFailure { get; set; }
 
@@ -1192,8 +1205,54 @@ public sealed class PlayerController : INotifyPropertyChanged
         {
             next = _queue[n].Track;
         }
-        if (next is not null && !ReferenceEquals(Provider(next.Provider)?.PlaybackEngine, engine)) next = null;
+        if (next is not null && !ReferenceEquals(Provider(next.Provider)?.PlaybackEngine, engine))
+        {
+            engine.PrepareNext(null);
+            // After it: a stand-in already known prepares at once (UpdatePrepareNext again).
+            AskStandInAhead(next, engine);
+            return;
+        }
         engine.PrepareNext(next);
+    }
+
+    /// <summary>The next entry plays on another engine: its stand-in, when there will be one, goes into the entry now
+    /// (see <see cref="StandInAhead"/>), and the playing engine prepares it.</summary>
+    private void AskStandInAhead(Track next, IPlaybackEngine engine)
+    {
+        if (StandInAhead is not { } ask || next.Extra.ContainsKey("substituteFor") || Current is not { } current) return;
+        if (NextIndex(_repeatMode == RepeatMode.All) is not { } n || n < 0 || n >= _queue.Count) return;
+        var entry = _queue[n];
+        if (!_standInAsked.Add(entry.Uid)) return;
+        _ = Run();
+        async Task Run()
+        {
+            Track? stand = null;
+            try
+            {
+                stand = await ask(next, current);
+            }
+            catch (Exception)
+            {
+                // None: the song plays (or fails and gets its stand-in) when its turn comes.
+            }
+            if (stand is null)
+            {
+                // None for now: asked once more in a minute (if it is still the next entry then, see UpdatePrepareNext).
+                if (!_standInRetried.Add(entry.Uid)) return;
+                await Task.Delay(StandInRetryDelay);
+                if (_standInAsked.Remove(entry.Uid)) UpdatePrepareNext();
+                return;
+            }
+            var at = _queue.FindIndex(e => e.Uid == entry.Uid);
+            // Only into the entry it was asked for, still holding that song and not loading now, and only a copy the
+            // playing engine plays.
+            if (at < 0 || at == _currentIndex || _queue[at].Track.Id != next.Id
+                || !ReferenceEquals(Provider(stand.Provider)?.PlaybackEngine, engine) || !ReferenceEquals(_activeEngine, engine))
+                return;
+            _queue[at] = _queue[at] with { Track = stand };
+            Notify(PlayerChange.Queue);
+            UpdatePrepareNext();
+        }
     }
 
     private void QueueDidChange()
@@ -1205,6 +1264,8 @@ public sealed class PlayerController : INotifyPropertyChanged
     private void ResetQueueState()
     {
         CancelLoad();
+        _standInAsked.Clear();
+        _standInRetried.Clear();
         _loadToken++;
         _queueGeneration++;
         CancelRadio();

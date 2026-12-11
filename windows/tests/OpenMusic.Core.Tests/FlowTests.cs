@@ -206,6 +206,68 @@ public class FlowTests
     }
 
     [Fact]
+    public void AMissedStartMovesToTheNextBarOrFades()
+    {
+        var (a, b) = Pair();
+        var choice = new TransitionChoice { Beats = 16 }; // a fixed length (automatic would pick its own)
+        // Planned at 170 s (beat 100); from 170.2 s on the next bar is beat 104 (172 s), with 15 beats left before beat 119.
+        var late = FlowPlanner.Plan(a, b, 180, choice, earliest: 170.2)!;
+        Assert.Equal(172, late.OutStart, 6);
+        Assert.Equal(15, late.Beats);
+        Assert.Equal(179.5, late.OutEnd, 6);
+        Assert.Equal(TransitionStyle.Blend, late.Style);
+        Assert.Equal(120.0 / 124, late.Rate, 6);
+        // An earliest before the planned bar changes nothing.
+        Assert.True(FlowPlanner.Plan(a, b, 180, choice)!.SameTiming(FlowPlanner.Plan(a, b, 180, choice, earliest: 100)));
+        // Fewer than 4 beats left: no beat-matched transition (the engine fades instead).
+        Assert.Null(FlowPlanner.Plan(a, b, 180, choice, earliest: 178.2));
+        // A cut only needs a bar before A's last beat.
+        Assert.Equal(176, FlowPlanner.Plan(a, b, 180, new TransitionChoice { Style = TransitionStyle.Cut }, earliest: 174.5)!.OutStart, 6);
+        Assert.Null(FlowPlanner.Plan(a, b, 180, new TransitionChoice { Style = TransitionStyle.Cut }, earliest: 179.6));
+        // No beat at A's end: the fade starts later and gets shorter.
+        var loose = a with { Tail = null };
+        var fade = FlowPlanner.Plan(loose, b, 180, choice, earliest: 175)!;
+        Assert.Equal(175, fade.OutStart, 6);
+        Assert.Equal(180, fade.OutEnd, 6);
+        Assert.Equal(10, fade.Beats);
+        Assert.Null(FlowPlanner.Plan(loose, b, 180, choice, earliest: 179.5));
+        // The fallback fade: the last 6 s, or what is left, at least 1 s.
+        var fallback = FlowPlanner.FallbackFade(180, 100, 0.1)!;
+        Assert.Equal((174.0, 180.0, 0.1, TransitionStyle.Fade), (fallback.OutStart, fallback.OutEnd, fallback.InStart, fallback.Style));
+        Assert.Equal(177.5, FlowPlanner.FallbackFade(180, 177.5, 0)!.OutStart, 6);
+        Assert.Null(FlowPlanner.FallbackFade(180, 179.2, 0));
+    }
+
+    [Fact]
+    public void TheWindowIsKnownFromTheEndingSongAlone()
+    {
+        var (a, b) = Pair();
+        // Where the transition leaves A, planned with B still unmeasured (the engines mark that on the progress bar
+        // before B is measured).
+        static (double, double)? Window(FlowInfo ending, TransitionChoice pick) =>
+            FlowPlanner.Plan(ending, FlowPlanner.Unmeasured, 180, pick) is { } p ? (p.OutStart, p.OutEnd) : null;
+        // Whatever B turns out to be, the transition leaves A where the window said.
+        foreach (var choice in new[]
+                 {
+                     new TransitionChoice(), new TransitionChoice { Style = TransitionStyle.Filter, Beats = 8 },
+                     new TransitionChoice { Style = TransitionStyle.Cut }, new TransitionChoice { Style = TransitionStyle.Echo, OutShift = -8 },
+                 })
+        {
+            foreach (var other in new[] { b, b with { Intro = Grid(150, 0.1, 110) }, FlowPlanner.Unmeasured })
+            {
+                var plan = FlowPlanner.Plan(a, other, 180, choice)!;
+                Assert.Equal<(double, double)?>((plan.OutStart, plan.OutEnd), Window(a, choice));
+            }
+        }
+        // A without a beat: the fade's window; a beat-bound style without A's beat: none.
+        var loose = a with { Tail = null };
+        Assert.Equal<(double, double)?>((172.0, 180.0), Window(loose, new TransitionChoice()));
+        Assert.Null(Window(loose, new TransitionChoice { Style = TransitionStyle.Echo }));
+        // B unmeasured still gets a plan on A's beat (an echo for Auto).
+        Assert.Equal(TransitionStyle.Echo, FlowPlanner.Plan(a, FlowPlanner.Unmeasured, 180, new TransitionChoice())!.Style);
+    }
+
+    [Fact]
     public void AQuietOutroStartsTheMixEarly()
     {
         var (a, b) = Pair();

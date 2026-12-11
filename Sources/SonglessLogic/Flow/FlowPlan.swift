@@ -170,10 +170,16 @@ public enum FlowPlanner {
     /// The most B's tempo is bent to meet A's (and eased back afterwards).
     public static let maxBend = 0.08
 
+    /// What is known of a song that couldn't be measured (or isn't yet): no beat, sound from its start.
+    public static let unmeasured = FlowInfo(intro: nil, tail: nil, lead: 0, length: nil)
+
     /// The plan for A (ending, quiet from `aEnd` on) into B, or nil when it can't be timed (no beat at A's end for
     /// the beat-bound styles, or not enough of A analyzed).
     /// `effects`: filters and echo can be applied to both songs (otherwise only volume and tempo).
-    public static func plan(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool = true) -> FlowPlan? {
+    /// `earliest`: the transition starts no sooner (in A's time), on the first bar from there, shortened to what is left
+    /// of A; for a start that was missed (a seek past it, a start that came too late). Nil when not even 4 beats are left.
+    public static func plan(a: FlowInfo, b: FlowInfo, aEnd: TimeInterval, choice: TransitionChoice, effects: Bool = true,
+                            earliest: TimeInterval? = nil) -> FlowPlan? {
         let gridA = a.tail.flatMap { $0.isTrusted ? $0 : nil }
         let gridB = b.intro.flatMap { $0.isTrusted ? $0 : nil }
         // B's tempo against A's, B counted in halves or doubles when that is closer.
@@ -194,16 +200,21 @@ public enum FlowPlanner {
             let beats = choice.isAutomaticLength ? fadeBeats(a: a, aEnd: aEnd, shift: shift) : choice.beats
             let length = Double(beats) * 0.5
             guard aEnd + shift > length + 1 else { return nil }
-            return FlowPlan(style: style, outStart: aEnd + shift - length, outEnd: aEnd + shift,
-                            inStart: max(0, b.lead + Double(choice.inShift) * 0.5), rate: 1, beat: 0.5, beats: beats,
-                            mix: mix(choice, style, effects))
+            var fadeStart = aEnd + shift - length
+            if let earliest, fadeStart < earliest {
+                fadeStart = earliest
+                guard aEnd + shift - fadeStart >= 1 else { return nil }
+            }
+            return FlowPlan(style: style, outStart: fadeStart, outEnd: aEnd + shift,
+                            inStart: max(0, b.lead + Double(choice.inShift) * 0.5), rate: 1, beat: 0.5,
+                            beats: max(1, Int(((aEnd + shift - fadeStart) / 0.5).rounded())), mix: mix(choice, style, effects))
         }
 
         let lastA = gridA.beat(atOrBefore: aEnd - 0.05)
         // B's first bar with sound.
         let firstB = gridB.map { $0.barStart(atOrAfter: max(0, $0.beat(atOrAfter: b.lead - 0.02))) } ?? 0
         let bent = (style == .blend || style == .filter) && gridB != nil ? rate.map { abs($0 - 1) } : nil
-        let n = style == .cut ? 0
+        var n = style == .cut ? 0
             : choice.isAutomaticLength ? autoBeats(style: style, gridA: gridA, last: lastA, gridB: gridB, firstB: firstB, bend: bent)
             : max(4, choice.beats)
         guard lastA > n + 4 else { return nil }
@@ -213,6 +224,12 @@ public enum FlowPlanner {
         // Moved in the editor: as far as the song (and what was measured of it) allows.
         if choice.outShift != 0 { startA = max(0, min(lastA - max(n, 1), startA + choice.outShift)) }
         guard startA >= 0 else { return nil }
+        // Too late for that bar: the first bar from `earliest`, with the beats left before A's last one.
+        if let earliest, gridA.time(ofBeat: startA) < earliest {
+            startA = gridA.barStart(atOrAfter: gridA.beat(atOrAfter: earliest))
+            if n > 0 { n = min(n, lastA - startA) }
+            if (style == .cut ? startA > lastA : n < 4) { return nil }
+        }
 
         // B: its first bar with sound, or later, so that its full sound arrives as A leaves.
         var startB = 0
@@ -230,6 +247,16 @@ public enum FlowPlanner {
         let outEnd = style == .cut ? outStart + 0.03 : gridA.time(ofBeat: startA + n)
         return FlowPlan(style: style, outStart: outStart, outEnd: min(outEnd, aEnd), inStart: max(0, inStart),
                         rate: matched, beat: gridA.period, beats: max(1, n), mix: mix(choice, style, effects))
+    }
+
+    /// Nothing to time it by (or no time left for the planned one): a plain fade over A's last seconds (6 at most), not
+    /// before `earliest`. Nil when less than a second would be left.
+    public static func fallbackFade(aEnd: TimeInterval, earliest: TimeInterval, inStart: TimeInterval) -> FlowPlan? {
+        let start = max(earliest, aEnd - 6)
+        let length = aEnd - start
+        guard length >= 1 else { return nil }
+        return FlowPlan(style: .fade, outStart: start, outEnd: aEnd, inStart: max(0, inStart), rate: 1, beat: 0.5,
+                        beats: max(1, Int(length / 0.5)))
     }
 
     /// The parts of the transition: picked in the editor, else the style's; without effects only its volume.

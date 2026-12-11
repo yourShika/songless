@@ -6,22 +6,25 @@ using Microsoft.UI.Xaml.Shapes;
 
 namespace OpenMusic.App.Services;
 
-/// <summary>Where Flow's transition out of the playing song starts and ends (seconds into that song), once the engine
-/// has planned it; the progress bars mark it (Settings › Flow › Show Transitions on the Progress Bar, the iPhone's
-/// FlowMarker).</summary>
+/// <summary>Where Flow's transition out of the playing song starts and ends (seconds into that song), as soon as the
+/// engine knows it (moved when the plan changes, cleared as soon as that pair of songs no longer follows or the
+/// transition can't happen any more); the progress bars mark it (Settings › Flow › Show Transitions on the Progress Bar,
+/// the iPhone's FlowMarker).</summary>
 public static class FlowMarker
 {
     public static string? TrackId { get; private set; }
+    /// <summary>The song the transition goes into.</summary>
+    public static string? NextId { get; private set; }
     public static double Start { get; private set; }
     public static double End { get; private set; }
 
     /// <summary>Raised on the thread that changed it (the engine's, the UI thread).</summary>
     public static event Action? Changed;
 
-    public static void Set(string trackId, double start, double end)
+    public static void Set(string trackId, string nextId, double start, double end)
     {
-        if (TrackId == trackId && Math.Abs(Start - start) < 0.01 && Math.Abs(End - end) < 0.01) return;
-        (TrackId, Start, End) = (trackId, start, end);
+        if (TrackId == trackId && NextId == nextId && Math.Abs(Start - start) < 0.01 && Math.Abs(End - end) < 0.01) return;
+        (TrackId, NextId, Start, End) = (trackId, nextId, start, end);
         Changed?.Invoke();
     }
 
@@ -29,6 +32,7 @@ public static class FlowMarker
     {
         if (TrackId is null) return;
         TrackId = null;
+        NextId = null;
         Changed?.Invoke();
     }
 

@@ -45,6 +45,16 @@ extension AppModel {
             self.show(Toast(text: String(localized: "From YouTube Music. \(why).", bundle: .app), symbol: "arrow.triangle.swap"), seconds: 4)
             return stand
         }
+        // While a Spotify song plays from YouTube Music (Spotify can't play here now), the next Spotify song is matched
+        // ahead of time: the engine then prepares and measures it, so Flow and crossfade reach it, and it starts without
+        // trying Spotify first.
+        player.standInAhead = { [weak self] next, current in
+            guard let self, self.youtubeStandIn, next.provider == .spotify,
+                  current.extra["substituteFrom"] == ProviderID.spotify.rawValue else { return nil }
+            if let song = self.downloads.song(next), song.source != nil { return song.playableTrack }
+            guard !self.downloads.isOffline, let youtube = self.youtube else { return nil }
+            return await youtube.matchSong(next)
+        }
         player.onLoadFailure = { [weak self] track, message in
             guard let self else { return }
             // Offline every song that isn't downloaded fails: one message says why, instead of one per song.

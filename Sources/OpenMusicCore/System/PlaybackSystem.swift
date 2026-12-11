@@ -72,9 +72,11 @@ public final class PlaybackSystem {
         AVPlaybackEngine.transition = { a, b in settings.resolvedTransition(from: a, to: b, in: player.currentContext) }
         AVPlaybackEngine.flowWantedCheck = {
             if settings.flow || !settings.transitions.isEmpty || settings.isFlowOn(player.currentContext) { return true }
-            guard !settings.pairTransitions.isEmpty, let current = player.currentEntry?.track.id else { return false }
-            return settings.hasPairTransition(from: current)
+            // Pairs are kept under the songs as listed: a stand-in asks with its original's id.
+            guard !settings.pairTransitions.isEmpty, let current = player.currentEntry?.track else { return false }
+            return settings.hasPairTransition(from: AVPlaybackEngine.flowID(current))
         }
+        AVPlaybackEngine.flowOnForContext = { settings.isFlowOn(player.currentContext) }
         AVPlaybackEngine.hasOwnTransition = { a, b in
             settings.transition(after: a) != nil || b.map { settings.transition(from: a, to: $0) != nil } ?? false
         }
