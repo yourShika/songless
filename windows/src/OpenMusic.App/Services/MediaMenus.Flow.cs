@@ -6,7 +6,7 @@ using static OpenMusic.App.Services.Strings;
 namespace OpenMusic.App.Services;
 
 /// <summary>win-flow: a song's transition into the next one (the iPhone's TransitionMenu): like all songs (or none when
-/// Flow is off), a style of its own, and its length.</summary>
+/// Flow is off), a style of its own, and its length (Automatic first: Flow picks it for each pair).</summary>
 public static partial class MediaMenus
 {
     private const string TransitionGlyph = ""; // Switch
@@ -25,16 +25,19 @@ public static partial class MediaMenus
         {
             var s = style;
             sub.Items.Add(Radio(FlowText.Title(s), own?.Style == s, "styles", "MenuTransition-" + s.RawValue(),
-                () => flow.SetTransition(new TransitionChoice { Style = s, Beats = current.Beats }, track.Id)));
+                // Flow (Automatic) picks the length too; another style keeps the length as it was.
+                () => flow.SetTransition(new TransitionChoice { Style = s, Beats = s == TransitionStyle.Auto ? TransitionChoice.AutomaticBeats : current.Beats }, track.Id)));
         }
         if (own is { Style: not TransitionStyle.Cut })
         {
             sub.Items.Add(new MenuFlyoutSeparator());
             sub.Items.Add(new MenuFlyoutItem { Text = T("Length"), IsEnabled = false });
-            foreach (var beats in TransitionChoice.BeatOptions)
+            foreach (var beats in TransitionChoice.LengthOptions)
             {
                 var n = beats;
-                sub.Items.Add(Radio(FlowText.Beats(n), own.Beats == n, "beats", "MenuTransitionBeats-" + n,
+                var auto = n == TransitionChoice.AutomaticBeats;
+                sub.Items.Add(Radio(FlowText.Length(n), auto ? own.IsAutomaticLength : own.Beats == n, "beats",
+                    auto ? "MenuTransitionBeats-auto" : "MenuTransitionBeats-" + n,
                     () => flow.SetTransition(own with { Beats = n }, track.Id)));
             }
         }
@@ -43,7 +46,8 @@ public static partial class MediaMenus
 
     private static RadioMenuFlyoutItem Radio(string text, bool on, string group, string id, Action run)
     {
-        var item = new RadioMenuFlyoutItem { Text = text, IsChecked = on, GroupName = "transition-" + group };
+        // The group first: a check made before it joins the unnamed group and the length's check took the style's away.
+        var item = new RadioMenuFlyoutItem { Text = text, GroupName = "transition-" + group, IsChecked = on };
         AutomationProperties.SetAutomationId(item, id);
         item.Click += (_, _) => run();
         return item;

@@ -884,10 +884,6 @@
     <value>Spotify hat den Song nicht gestartet.</value>
     <comment>Spotify didn't start the song.</comment>
   </data>
-  <data name="T_1EAF833C" xml:space="preserve">
-    <value>Wählt für jedes Song-Paar: Mischen, wenn die Beats passen, sonst ein Echo.</value>
-    <comment>Picks for every pair of songs: a blend when their beats fit, an echo when they don't.</comment>
-  </data>
   <data name="T_1EF2C91B" xml:space="preserve">
     <value>Weiter mit Google</value>
     <comment>Continue with Google</comment>
@@ -1464,6 +1460,10 @@
     <value>Hub auf diesem PC ausführen</value>
     <comment>Run the hub on this PC</comment>
   </data>
+  <data name="T_31319A6A" xml:space="preserve">
+    <value>Flow wählt, wie viele Beats jeder Übergang dauert, passend zu den beiden Songs.</value>
+    <comment>Flow picks how many beats each transition takes, to fit the two songs.</comment>
+  </data>
   <data name="T_3131BA31" xml:space="preserve">
     <value>{0} von {1}</value>
     <comment>{0} of {1}</comment>
@@ -1755,6 +1755,10 @@
   <data name="T_3A90A80A" xml:space="preserve">
     <value>dein stärkster Tag: {0} Minuten</value>
     <comment>your biggest day: {0} minutes</comment>
+  </data>
+  <data name="T_3B67E484" xml:space="preserve">
+    <value>Wählt für jedes Song-Paar: Mischen, wenn die Beats passen, sonst ein Echo, und wie viele Beats der Übergang dauert.</value>
+    <comment>Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes.</comment>
   </data>
   <data name="T_3B776649" xml:space="preserve">
     <value>Du bist offline, und dieser Song ist nicht geladen.</value>
@@ -2260,6 +2264,10 @@
     <value>Design</value>
     <comment>Theme</comment>
   </data>
+  <data name="T_4EBB075D" xml:space="preserve">
+    <value>Automatisch · {0} Beats · {1} s</value>
+    <comment>Automatic · {0} beats · {1} s</comment>
+  </data>
   <data name="T_4EBBE4AE" xml:space="preserve">
     <value>Ein Titel wird ausgeblendet, bevor der nächste einsetzt.</value>
     <comment>One song fades out before the next fades in.</comment>
@@ -2740,6 +2748,10 @@
     <value>6-stelliger Code</value>
     <comment>6-digit code</comment>
   </data>
+  <data name="T_6067E0F9" xml:space="preserve">
+    <value>{0} · Dauer automatisch</value>
+    <comment>{0} · Automatic Length</comment>
+  </data>
   <data name="T_607BF475" xml:space="preserve">
     <value>SoundCloud hat keine Stream-URL gesendet.</value>
     <comment>SoundCloud sent no stream URL.</comment>
@@ -2771,6 +2783,10 @@
   <data name="T_615FEAF2" xml:space="preserve">
     <value>Übergang vorhören</value>
     <comment>Preview Transition</comment>
+  </data>
+  <data name="T_616A6784" xml:space="preserve">
+    <value>Automatisch</value>
+    <comment>Automatic</comment>
   </data>
   <data name="T_616AACCF" xml:space="preserve">
     <value>{0} hat dieses iPhone nicht zugelassen. Frag erneut oder melde dich hier bei YouTube Music und Spotify an.</value>

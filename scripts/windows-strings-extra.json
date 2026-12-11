@@ -653,7 +653,12 @@
     "songless:// links for desktop shortcuts, hotkeys and the Stream Deck": "songless://-Links für Desktop-Verknüpfungen, Hotkeys und das Stream Deck",
     "{0} of {1} on this PC": "{0} von {1} auf diesem PC",
     "Shorter": "Kürzer",
-    "Longer": "Länger"
+    "Longer": "Länger",
+    "Automatic": "Automatisch",
+    "Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes.": "Wählt für jedes Song-Paar: Mischen, wenn die Beats passen, sonst ein Echo, und wie viele Beats der Übergang dauert.",
+    "Flow picks how many beats each transition takes, to fit the two songs.": "Flow wählt, wie viele Beats jeder Übergang dauert, passend zu den beiden Songs.",
+    "{0} · Automatic Length": "{0} · Dauer automatisch",
+    "Automatic · {0} beats · {1} s": "Automatisch · {0} Beats · {1} s"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1309,6 +1314,11 @@
     "songless:// links for desktop shortcuts, hotkeys and the Stream Deck": "Linki songless:// do skrótów na pulpicie, klawiszy i Stream Decka",
     "{0} of {1} on this PC": "{0} z {1} na tym komputerze",
     "Shorter": "Krócej",
-    "Longer": "Dłużej"
+    "Longer": "Dłużej",
+    "Automatic": "Automatycznie",
+    "Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes.": "Wybiera dla każdej pary utworów: miks, gdy bity pasują, a echo, gdy nie, i ile bitów trwa przejście.",
+    "Flow picks how many beats each transition takes, to fit the two songs.": "Flow wybiera, ile bitów trwa każde przejście, tak by pasowało do obu utworów.",
+    "{0} · Automatic Length": "{0} · długość automatyczna",
+    "Automatic · {0} beats · {1} s": "Automatycznie · {0} uderzeń · {1} s"
   }
 }
