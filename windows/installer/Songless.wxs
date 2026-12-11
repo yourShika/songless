@@ -1,5 +1,9 @@
 <!-- Songless for Windows as an MSI (WiX 6). Per user: installs to %LOCALAPPDATA%\Programs\Songless without admin
-     rights, like most music apps. Built by windows/scripts/build-msi.ps1, which publishes the app first. -->
+     rights, like most music apps. Built by windows/scripts/build-msi.ps1, which publishes the app first and puts
+     LICENSE and THIRD-PARTY-NOTICES.txt next to the exe.
+     Version is the MSI ProductVersion build-msi.ps1 maps from Songless's x.xx.xx (DisplayVersion):
+     major . (100 + features / 100) . (features mod 100 * 100 + fixes), 1.35.00 -> 1.100.3500, so it stays inside MSI's
+     255.255.65535, keeps rising, and is above the MSIs made before the mapping (1.1.0, 1.2.0, 1.35.0). -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package Name="Songless"
@@ -8,14 +12,18 @@
            UpgradeCode="6B1F3C52-9E0A-4D7B-8C21-5A4E2F9D1B07"
            Scope="perUser"
            Compressed="yes">
-    <SummaryInformation Description="Songless for Windows" />
-    <MajorUpgrade DowngradeErrorMessage="A newer Songless is already installed." />
+    <SummaryInformation Description="Songless for Windows $(DisplayVersion)" />
+    <!-- Any other Songless MSI (same UpgradeCode) is removed first. A rebuilt MSI of the same version replaces the
+         installed one too, instead of landing beside it as a second entry; an older one refuses. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer Songless is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <Icon Id="Songless.ico" SourceFile="$(PublishDir)\Assets\Songless.ico" />
     <Property Id="ARPPRODUCTICON" Value="Songless.ico" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/yourShika/songless" />
     <Property Id="ARPHELPLINK" Value="https://github.com/yourShika/songless/issues" />
+    <!-- Installed apps list the ProductVersion (1.100.3500); the version as Songless counts it is here and in About. -->
+    <Property Id="ARPCOMMENTS" Value="Songless $(DisplayVersion)" />
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsFolder" Name="Programs">
@@ -24,7 +32,17 @@
     </StandardDirectory>
 
     <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
-      <Files Include="$(PublishDir)\**" />
+      <Files Include="$(PublishDir)\**">
+        <Exclude Files="$(PublishDir)\LICENSE" />
+        <Exclude Files="$(PublishDir)\THIRD-PARTY-NOTICES.txt" />
+      </Files>
+      <!-- Named, so the build fails without them: Songless's license and the third-party notices. -->
+      <Component>
+        <File Source="$(PublishDir)\LICENSE" />
+      </Component>
+      <Component>
+        <File Source="$(PublishDir)\THIRD-PARTY-NOTICES.txt" />
+      </Component>
     </ComponentGroup>
 
     <StandardDirectory Id="ProgramMenuFolder">

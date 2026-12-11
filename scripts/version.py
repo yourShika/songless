@@ -6,6 +6,12 @@ fix raises the last number. docs/versions.json keeps every version (backfilled f
 CHANGELOG.md is written from it. The apps carry the current version: iOS/project.yml (MARKETING_VERSION, and
 CURRENT_PROJECT_VERSION counts up with it) and windows/Directory.Build.props (Version).
 
+The Windows MSI can't carry x.xx.xx as it is: Windows Installer's ProductVersion allows at most 255.255.65535, and the
+feature number keeps rising. windows/scripts/build-msi.ps1 maps it, in the same order and above the MSIs made before
+(1.1.0, 1.2.0, 1.35.0): major . (100 + features // 100) . ((features % 100) * 100 + fixes), so 1.35.00 -> 1.100.3500,
+1.35.01 -> 1.100.3501, 1.135.07 -> 1.101.3507. The MSI's file name keeps x.xx.xx (Songless-1.35.00-x64.msi); the
+updater reads that. Release tags: ios-v<version> and windows-v<version> (docs/maintainers.md#releasing).
+
   python -I scripts/version.py show
   python -I scripts/version.py bump ios|windows|both feature|fix "What changed, in one line"
   python -I scripts/version.py major ios|windows "What makes it a new major version"

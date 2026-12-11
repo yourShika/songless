@@ -1,7 +1,8 @@
-# Runs in the Windows build machine after a Release publish (scripts/package-windows.sh calls it). Collects what
-# THIRD-PARTY-NOTICES.txt is written from: for every package the app restored (obj\project.assets.json) and every
-# runtime or targeting pack the publish drew on, its license and notice files, its .nuspec and the list of its files;
-# and the list of files in the publish folder. Output goes to <checkout>\notices-src, replaced each run.
+# Runs on the Windows build machine after a Release publish (windows/scripts/build-msi.ps1 and scripts/package-windows.sh
+# call it). Collects what THIRD-PARTY-NOTICES.txt is written from: for every package the app restored
+# (obj\project.assets.json) and every runtime or targeting pack the publish drew on, its license and notice files, its
+# .nuspec and the list of its files; and the list of files in the publish folder. Output goes to
+# <checkout>\notices-src, replaced each run.
 #   powershell -NoProfile -File C:\medley\<slot>\scripts\collect-notices.ps1 -Checkout C:\medley\<slot>
 param([Parameter(Mandatory = $true)][string]$Checkout)
 $ErrorActionPreference = 'Stop'

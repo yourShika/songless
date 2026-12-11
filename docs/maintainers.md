@@ -88,6 +88,17 @@ Notes from setting up the VM:
 - The VM has no GPU, so Mica draws its fallback color and every surface is in system memory (WARP).
 - `win.sh gui` takes the command line unquoted: `win.sh gui win 'C:\path\OpenMusic.exe --play'`. Quoting the path inside breaks the scheduled task's command.
 
+## Releasing
+
+Both apps are released from the one repository, `yourShika/songless`, each under its own tag prefix, so their releases never mix:
+
+- **iPhone:** tag `ios-v<version>` (`ios-v1.67.00`), the version from `iOS/project.yml` (`MARKETING_VERSION`). The release carries `Songless.ipa`, and its URL (`…/releases/download/ios-v1.67.00/Songless.ipa`) goes into `sidestore/source.json`. Releases up to 1.2.1 were tagged `v<version>` and keep those tags (SideStore's source links them).
+- **Windows:** tag `windows-v<version>` (`windows-v1.35.00`), the version from `windows/Directory.Build.props`. The release carries the MSI exactly as `windows/scripts/build-msi.ps1` names it, `Songless-<version>-x64.msi`. The updater (`windows/src/OpenMusic.Core/Support/AppUpdates.cs`) reads the version from that file name, not from the tag, skips releases without an MSI and every `ios-v…` release (even one with an MSI attached by mistake), and offers a prerelease only with Include Prereleases.
+
+Versions are x.xx.xx (major . features . fixes, `scripts/version.py`) wherever people see them: About, the MSI's file name, the tags, `CHANGELOG.md`. Only the MSI's internal ProductVersion differs, since Windows Installer allows at most 255.255.65535 and the feature number keeps rising: `build-msi.ps1` maps it to `major . (100 + features / 100) . (features mod 100 × 100 + fixes)`, so 1.35.00 → 1.100.3500, 1.35.01 → 1.100.3501, 1.135.07 → 1.101.3507. That keeps rising with every version and lies above the MSIs built before the mapping (1.1.0, 1.2.0, 1.35.0), so each MSI upgrades the installed one in place (`MajorUpgrade` in `windows/installer/Songless.wxs`; a rebuilt MSI of the same version replaces it too, an older one refuses). Windows' list of installed apps shows that ProductVersion; the MSI's comments and the app's About show x.xx.xx.
+
+`build-msi.ps1` (on Windows, from any path, spaces included) publishes Release win-x64 at below-normal priority, writes `THIRD-PARTY-NOTICES.txt` from the publish (`windows/scripts/collect-notices.ps1`, then `scripts/windows-notices.py`, which stops on any published file it can't trace to a package) and puts it with `LICENSE` next to the exe. The MSI names both files, so it can't be built without them. `-SkipPublish` packs `windows\publish` again only when its `Songless.exe` has the version being packed.
+
 ## Screenshots
 
 ### README images
