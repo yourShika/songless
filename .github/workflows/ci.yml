@@ -124,3 +124,26 @@ jobs:
           path: stage/
           if-no-files-found: error
           retention-days: 14
+
+  logic:
+    name: Linux (string checks, Foundation-only swift test)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: iPhone strings (en, de, pl)
+        run: python3 -I scripts/check-strings.py
+
+      - name: Windows string resources up to date
+        run: python3 -I scripts/windows-strings.py --check
+
+      # SONGLESS_FOUNDATION_ONLY=1: Package.swift declares only the targets that need nothing but Foundation
+      # (SonglessLogic, SonglessHubKit and their tests). The official image, pinned by digest (Swift 6.4.3).
+      - name: swift test (SonglessLogic, SonglessHubKit)
+        env:
+          SWIFT_IMAGE: swift:6.4.3-noble@sha256:2bc2056cd84d930f86b8a292858f7696b0e469e95d06cd74f4a542666dd32222
+        run: docker run --rm -v "$PWD:/src" -w /src -e SONGLESS_FOUNDATION_ONLY=1 "$SWIFT_IMAGE" swift test
+        timeout-minutes: 20

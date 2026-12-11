@@ -8,6 +8,8 @@ iOS keys are the English text. Windows resource names can't be arbitrary text, s
 {0}, {1} ... first. Services/Strings.cs computes the same name from the English text the code passes (Strings.T),
 so a string the iPhone app already translates is translated on Windows too, and anything else stays English.
 Extra Windows-only translations can go in scripts/windows-strings-extra.json: {"de": {"English": "Deutsch"}, ...}.
+
+--check writes nothing and fails (exit 1) when a Resources.resw differs from what it would write (CI runs it).
 """
 import json, re, sys
 from pathlib import Path
@@ -66,6 +68,8 @@ def resw(entries):
 
 
 def main():
+    check = "--check" in sys.argv[1:]
+    stale = []
     extra_path = ROOT / "scripts" / "windows-strings-extra.json"
     extra = json.loads(extra_path.read_text(encoding="utf-8")) if extra_path.exists() else {}
     english = read("en")
@@ -79,9 +83,22 @@ def main():
                 continue
             entries[fnv(key)] = (key, value)
         out = OUT / folder / "Resources.resw"
+        text = resw(entries)
+        if check:
+            # Line endings aside: a Windows checkout has CRLF.
+            current = out.read_text(encoding="utf-8").replace("\r\n", "\n") if out.exists() else None
+            if current != text:
+                stale.append(str(out.relative_to(ROOT)))
+            continue
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(resw(entries), encoding="utf-8")
+        out.write_text(text, encoding="utf-8")
         print(f"{folder}: {len(entries)} strings")
+    if check:
+        if stale:
+            print("out of date (run python -I scripts/windows-strings.py): " + ", ".join(stale))
+            return 1
+        print(f"{len(LANGS)} resource files up to date")
+    return 0
 
 
 if __name__ == "__main__":
