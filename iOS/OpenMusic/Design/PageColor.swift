@@ -89,26 +89,45 @@ struct TintedPlayButtons: View {
     @Environment(\.isShortScreen) private var isShortScreen
 
     var body: some View {
+        // Long words ("Wiedergeben", "Odtwarzaj") or more buttons beside it (Radio, Follow): rather than breaking a
+        // word over lines, Shuffle and then Play give up their word and keep the symbol.
+        ViewThatFits(in: .horizontal) {
+            row(playWord: true, shuffleWord: true)
+            row(playWord: true, shuffleWord: false)
+            row(playWord: false, shuffleWord: false)
+        }
+        .controlSize(.large)
+        .disabled(disabled)
+        .sensoryFeedback(.impact(weight: .light), trigger: isCurrentPlaying)
+    }
+
+    private func row(playWord: Bool, shuffleWord: Bool) -> some View {
         HStack(spacing: 12) {
             Button(action: play) {
-                Label(isCurrentPlaying ? "Pause" : "Play", systemImage: isCurrentPlaying ? "pause.fill" : "play.fill")
-                    .font(.headline)
+                label(isCurrentPlaying ? "Pause" : "Play", symbol: isCurrentPlaying ? "pause.fill" : "play.fill", word: playWord)
                     .foregroundStyle(tint.onAccent)
                     .frame(maxWidth: .infinity, minHeight: isShortScreen ? 22 : 30)
             }
             .buttonStyle(.glassProminent)
             .tint(tint.accent)
+            .accessibilityLabel(isCurrentPlaying ? "Pause" : "Play")
             Button(action: shuffle) {
-                Label("Shuffle", systemImage: "shuffle")
-                    .font(.headline)
+                label("Shuffle", symbol: "shuffle", word: shuffleWord)
                     .foregroundStyle(tint.accent)
                     .frame(maxWidth: .infinity, minHeight: isShortScreen ? 22 : 30)
             }
             .buttonStyle(.glass)
+            .accessibilityLabel("Shuffle")
         }
-        .controlSize(.large)
-        .disabled(disabled)
-        .sensoryFeedback(.impact(weight: .light), trigger: isCurrentPlaying)
+    }
+
+    @ViewBuilder
+    private func label(_ title: LocalizedStringKey, symbol: String, word: Bool) -> some View {
+        if word {
+            Label(title, systemImage: symbol).font(.headline).lineLimit(1)
+        } else {
+            Image(systemName: symbol).font(.headline).frame(minWidth: 30)
+        }
     }
 }
 
