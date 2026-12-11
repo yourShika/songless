@@ -466,6 +466,17 @@ public struct SpotifyService: Sendable {
         }
     }
 
+    /// Moves the song at `from` to end up at `to`, after checking it's still `uri` there (one item read).
+    @concurrent
+    public func move(_ uri: String, inPlaylist id: String, from: Int, to: Int) async throws {
+        struct Item: Decodable, Sendable { struct Inner: Decodable, Sendable { let uri: String? }; let item: Inner?; let track: Inner? }
+        struct Items: Decodable, Sendable { let items: [Item] }
+        let here: Items = try await api.get("playlists/\(id)/items", query: ["offset": String(from), "limit": "1", "fields": "items(item(uri),track(uri))"], uncached: true)
+        guard let found = here.items.first, (found.item?.uri ?? found.track?.uri) == uri else { throw PlaylistEditError.changed }
+        // insert_before counts in the list before the move.
+        try await api.send(.put, "playlists/\(id)/items", json: ["range_start": from, "range_length": 1, "insert_before": to > from ? to + 1 : to])
+    }
+
     /// Removes every occurrence of each URI.
     @concurrent
     public func remove(_ uris: [String], fromPlaylist id: String, as binding: SpotifyWriteBinding? = nil) async throws {

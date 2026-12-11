@@ -622,6 +622,24 @@ final class AppModel {
         }
     }
 
+    /// Moves a song in one of the listener's playlists on its service. Returns whether it moved.
+    func move(_ track: Track, inServicePlaylist playlist: Playlist, from: Int, to: Int) async -> Bool {
+        guard let provider = provider(playlist.provider) else { return false }
+        do {
+            try await provider.move(track, inPlaylist: playlist.providerID, from: from, to: to)
+            cache.invalidate(prefix: "playlist:\(playlist.id)")
+            return true
+        } catch {
+            report(error)
+            return false
+        }
+    }
+
+    /// Whether the service can change the order of the listener's own playlists.
+    func canReorder(_ playlist: Playlist) -> Bool {
+        provider(playlist.provider)?.capabilities.contains(.playlistReorder) == true
+    }
+
     /// Takes a song out of one of the listener's playlists on its service. Returns whether it went.
     func remove(_ track: Track, fromServicePlaylist playlist: Playlist) async -> Bool {
         guard let provider = provider(playlist.provider) else { return false }

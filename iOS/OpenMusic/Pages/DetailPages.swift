@@ -329,10 +329,13 @@ private struct PlaylistContent: View {
     @State private var loadingMore = false
     /// Songs taken out of the playlist here (the page doesn't load again for it).
     @State private var removed: Set<String> = []
+    @State private var reordering = false
+    /// The order set in the Edit Order sheet, shown until the page loads again.
+    @State private var reordered: [Track]?
 
     var body: some View {
         let playlist = detail.playlist
-        let tracks = (detail.tracks + more).filter { !removed.contains($0.id) }
+        let tracks = (reordered ?? (detail.tracks + more)).filter { !removed.contains($0.id) }
         let own = model.editablePlaylists[playlist.provider]?.contains { $0.id == playlist.id } == true
         let tint = PageTint(palette: palette, scheme: scheme)
         let context = PlaybackContext.playlist(playlist)
@@ -359,7 +362,16 @@ private struct PlaylistContent: View {
                 // The songs loaded so far; Download in the ⋯ menu fetches every page.
                 CollectionDownloadRow(tracks: tracks, collection: .item(.playlist(playlist)))
                     .padding(.horizontal, Metrics.gutter)
+                    .padding(.bottom, own && model.canReorder(playlist) ? 4 : (isShortScreen ? 12 : 22))
+                if own, model.canReorder(playlist), !tracks.isEmpty {
+                    Button { reordering = true } label: {
+                        Label("Edit Order", systemImage: "arrow.up.arrow.down").font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(tint.accent)
+                    .padding(.horizontal, Metrics.gutter)
                     .padding(.bottom, isShortScreen ? 12 : 22)
+                }
                 if let summary = playlist.summary, !summary.isEmpty {
                     ExpandableText(text: summary).padding(.horizontal, Metrics.gutter).padding(.bottom, 16)
                 }
@@ -380,6 +392,13 @@ private struct PlaylistContent: View {
         .tint(tint.accent)
         .collapsingTitle(playlist.title, after: CoverHeader.artworkSide(short: isShortScreen) + 60)
         .onAppear { if continuation == nil, more.isEmpty { continuation = detail.continuation } }
+        .sheet(isPresented: $reordering) {
+            ServicePlaylistOrderSheet(playlist: playlist) { order in
+                reordered = order
+                removed = []
+                continuation = nil
+            }
+        }
     }
 
 

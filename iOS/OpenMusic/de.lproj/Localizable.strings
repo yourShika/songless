@@ -1193,3 +1193,10 @@
 "Dark" = "Dunkel";
 "Light" = "Hell";
 "Up to %lld lines." = "Bis zu %lld Zeilen.";
+
+/* Service playlist order */
+"Edit Order" = "Reihenfolge ändern";
+"Couldn’t Load the Playlist" = "Playlist konnte nicht geladen werden";
+"Drag a song by its handle. Each move is saved on %@ right away." = "Zieh einen Song am Griff. Jede Änderung wird sofort bei %@ gespeichert.";
+"The playlist changed in the meantime. Open it again and retry." = "Die Playlist hat sich inzwischen geändert. Öffne sie neu und versuch es noch mal.";
+"Changing the order of this playlist" = "Die Reihenfolge dieser Playlist ändern";

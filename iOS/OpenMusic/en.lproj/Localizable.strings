@@ -1193,3 +1193,10 @@
 "Dark" = "Dark";
 "Light" = "Light";
 "Up to %lld lines." = "Up to %lld lines.";
+
+/* Service playlist order */
+"Edit Order" = "Edit Order";
+"Couldn’t Load the Playlist" = "Couldn’t Load the Playlist";
+"Drag a song by its handle. Each move is saved on %@ right away." = "Drag a song by its handle. Each move is saved on %@ right away.";
+"The playlist changed in the meantime. Open it again and retry." = "The playlist changed in the meantime. Open it again and retry.";
+"Changing the order of this playlist" = "Changing the order of this playlist";

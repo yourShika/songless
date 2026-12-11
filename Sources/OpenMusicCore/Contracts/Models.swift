@@ -558,9 +558,12 @@ public enum PlaylistEditError: LocalizedError, Sendable, Equatable {
     /// The request wasn't sent: the credentials it would have gone out with no longer belong to the account the edit
     /// was checked for (another account's sign-in landed, or a swap is under way).
     case accountChanged
+    /// The playlist changed on the service since the app loaded it: the song isn't where the app showed it.
+    case changed
 
     public var errorDescription: String? {
         switch self {
+        case .changed: String(localized: "The playlist changed in the meantime. Open it again and retry.", bundle: .app)
         case .unidentifiedCopies(let count): String(localized: "\(count) of the copies have no entry id to remove them by.", bundle: .app)
         case .accountChanged: String(localized: "The sign-in changed before the request went out.", bundle: .app)
         }

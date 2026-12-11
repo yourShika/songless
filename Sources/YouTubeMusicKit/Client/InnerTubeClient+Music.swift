@@ -217,6 +217,9 @@ extension InnerTubeClient {
                 ["action": "ACTION_ADD_VIDEO", "addedVideoId": videoId, "dedupeOption": "DEDUPE_OPTION_SKIP"]
             case .remove(let videoId, let setVideoId):
                 ["action": "ACTION_REMOVE_VIDEO", "removedVideoId": videoId, "setVideoId": setVideoId]
+            case .move(let setVideoId, let before):
+                before.map { ["action": "ACTION_MOVE_VIDEO_BEFORE", "setVideoId": setVideoId, "movedSetVideoIdSuccessor": $0] }
+                    ?? ["action": "ACTION_MOVE_VIDEO_BEFORE", "setVideoId": setVideoId]
             }
         }
         let root = try await mutate("browse/edit_playlist", body: ["playlistId": ItemParser.playlistID(fromBrowseID: playlistId), "actions": actions], binding: binding)
@@ -302,4 +305,6 @@ extension InnerTubeClient {
 enum PlaylistEdit: Sendable, Hashable {
     case add(videoId: String)
     case remove(videoId: String, setVideoId: String)
+    /// The entry goes in front of `before` (another entry's `setVideoId`), or to the end when nil.
+    case move(setVideoId: String, before: String?)
 }
