@@ -31,6 +31,10 @@ struct NowPlayingView: View {
     /// The next song change came from a swipe, whose direction `skipForward` already holds.
     @State private var swipedSkip = false
     @State private var swipeCommits = 0
+    /// Loops swiped off screen sideways: they stay (hidden) until the new song's loop takes over, as on any skip.
+    @State private var canvasGone: Set<UUID> = []
+    /// A swipe took a Canvas away: the cover stays hidden until the new song's loop shows, or turns out not to exist.
+    @State private var awaitingCanvas = false
     /// The song whose Canvas is being chosen (Choose Canvas… in the menu).
     @State private var canvasChooser: Track?
 
@@ -66,6 +70,9 @@ struct NowPlayingView: View {
                 CanvasLayer(clip: slot.clip, isPlaying: player.isPlaying && shown, isReady: slot.ready && shown) {
                     canvasFrameReady(slot.id)
                 }
+                // A sideways swipe moves the loop itself, like the cover without one.
+                .offset(x: canvasSwipeOffset)
+                .opacity(canvasGone.contains(slot.id) ? 0 : 1 - (reduceMotion ? 0.6 : 0.25) * Double(coverDrag.axis == .horizontal ? coverDrag.progress : 0))
                 .transition(.opacity)
             }
             if let track = player.current, landscape {
@@ -83,11 +90,10 @@ struct NowPlayingView: View {
                         BigArtwork(track: track, cards: coverCards, isPlaying: player.isPlaying, namespace: art, forward: skipForward,
                                    drag: coverDrag, reduceMotion: reduceMotion)
                             .frame(maxHeight: .infinity)
-                            // The loop takes the artwork's place (kept in the layout for the move to lyrics); a swipe
-                            // brings the cards back over it.
-                            // Only a sideways swipe (to another song) brings the cards back; swiping the player up
-                            // takes the Canvas with it, without the cover showing up over it.
-                            .opacity(canvasShowing && coverDrag.axis != .horizontal ? 0 : 1)
+                            // The loop takes the artwork's place (kept in the layout for the move to lyrics). No swipe
+                            // brings the cover over it: sideways the loop itself moves, up the whole player goes. After
+                            // a sideways swipe the cover waits for the next song's loop, so it doesn't flash between two.
+                            .opacity(canvasShowing || awaitingCanvas ? 0 : 1)
                             // Swipes on the cover (or the Canvas in its place), like a stack of cards: left for the next
                             // song, right for the previous one, up to send the whole player away. Down stays the cover's.
                             .contentShape(.rect)
@@ -154,7 +160,7 @@ struct NowPlayingView: View {
         .task(id: "\(player.current?.id ?? "")|\(model.canvasEnabled)|\(model.canvasRevision)") {
             canvasLookup = .looking
             guard let track = player.current, model.canvasEnabled else {
-                withAnimation(.easeInOut(duration: 0.5)) { canvases.removeAll() }
+                withAnimation(.easeInOut(duration: 0.5)) { canvases.removeAll(); awaitingCanvas = false }
                 return
             }
             // The last song's loop stays until this song's is on screen (it crossfades from it), so the cover doesn't
@@ -163,14 +169,20 @@ struct NowPlayingView: View {
             let handOver = Task {
                 try? await Task.sleep(for: .seconds(6))
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeInOut(duration: 0.5)) { canvases.removeAll { leaving.contains($0.id) } }
+                withAnimation(.easeInOut(duration: 0.5)) {
+                    canvases.removeAll { leaving.contains($0.id) }
+                    awaitingCanvas = false
+                }
             }
             defer { handOver.cancel() }
             await loadCanvas(track)
             if !Task.isCancelled, !canvases.contains(where: { !leaving.contains($0.id) }) {
                 // No loop for this song: the cover comes back now.
                 handOver.cancel()
-                withAnimation(.easeInOut(duration: 0.5)) { canvases.removeAll { leaving.contains($0.id) } }
+                withAnimation(.easeInOut(duration: 0.5)) {
+                    canvases.removeAll { leaving.contains($0.id) }
+                    awaitingCanvas = false
+                }
             }
             // The next song's loop is looked up now, so a skip finds it ready.
             if !Task.isCancelled, let next = player.upNext.first?.track {
@@ -265,12 +277,25 @@ struct NowPlayingView: View {
             // again (the title row still crossfades, from the side the cards went).
             var flying = drag
             flying.fling = next ? -1 : 1
+            // Over a Canvas the loop flies out instead of the cover; it stays hidden after, and the cover with it,
+            // until the next song's loop is there (or it has none).
+            let canvasSwiped = canvasShowing
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                 coverDrag = flying
             } completion: {
-                skipForward = next
-                swipedSkip = true
-                coverDrag = CoverDrag()
+                var quiet = Transaction()
+                quiet.disablesAnimations = true
+                withTransaction(quiet) {
+                    if canvasSwiped {
+                        canvasGone = Set(canvases.map(\.id))
+                        awaitingCanvas = true
+                    } else {
+                        canvasGone.removeAll()
+                    }
+                    skipForward = next
+                    swipedSkip = true
+                    coverDrag = CoverDrag()
+                }
                 if next { player.next() } else { player.backOneEntry() }
             }
         case .up:
@@ -297,12 +322,31 @@ struct NowPlayingView: View {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.78)) { coverDrag = CoverDrag() }
     }
 
-    private var canvasShowing: Bool { canvases.contains(where: \.ready) && model.nowPlayingMode == .artwork }
+    private var canvasShowing: Bool {
+        canvases.contains { $0.ready && !canvasGone.contains($0.id) } && model.nowPlayingMode == .artwork
+    }
+
+    /// How far a sideways swipe has moved the Canvas: with the finger towards a song that is there, stretched against
+    /// resistance where there is none, off screen once the swipe is committed. Reduce Motion only fades it.
+    private var canvasSwipeOffset: CGFloat {
+        guard !reduceMotion else { return 0 }
+        let width = coverDrag.space.width
+        if coverDrag.fling != 0 { return coverDrag.fling * width }
+        guard coverDrag.axis == .horizontal else { return 0 }
+        let raw = coverDrag.offset.width
+        guard raw != 0 else { return 0 }
+        if coverCards.contains(where: { $0.role == (raw < 0 ? 1 : -1) }) { return raw }
+        let limit = width * 0.12
+        return (raw < 0 ? -1 : 1) * limit * (1 - 1 / (abs(raw) / limit + 1))
+    }
 
     /// A loop's first frame is on screen: it fades in over the one before, which then goes.
     private func canvasFrameReady(_ id: UUID) {
         guard let index = canvases.firstIndex(where: { $0.id == id }), !canvases[index].ready else { return }
-        withAnimation(.easeInOut(duration: 0.6)) { canvases[index].ready = true }
+        withAnimation(.easeInOut(duration: 0.6)) {
+            canvases[index].ready = true
+            awaitingCanvas = false
+        }
         let older = canvases[..<index].map(\.id)
         guard !older.isEmpty else { return }
         Task {
