@@ -38,8 +38,14 @@ internal static class PageParts
     /// mark on the brand's deep sea-green.</summary>
     public static FrameworkElement MixCover(Mix mix, double size)
     {
-        var covers = mix.Covers(size > 120 ? 300 : 160);
         var grid = new Grid { Width = size, Height = size, CornerRadius = new CornerRadius(8) };
+        // win-n-data: its own photo (Edit Details) instead of the songs' covers.
+        if (MixCoverImage.For(mix, size > 120 ? 600 : 320) is { } photo)
+        {
+            grid.Children.Add(new Image { Source = photo, Stretch = Stretch.UniformToFill });
+            return grid;
+        }
+        var covers = mix.Covers(size > 120 ? 300 : 160);
         if (covers.Count == 0)
         {
             grid.Background = new LinearGradientBrush
@@ -85,6 +91,20 @@ internal static class PageParts
             row.Children.Add(mark);
         }
         return row;
+    }
+
+    /// <summary>win-n-data: a Songless playlist's line under its card: a pin when pinned, then its services' marks.</summary>
+    public static StackPanel MixMarks(Mix mix, double size = 11)
+    {
+        var marks = ServiceMarks(mix.Services, size);
+        if (mix.Pinned is not null)
+        {
+            var pin = new FontIcon { Glyph = "\uE840", FontSize = size, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pin, Strings.T("Pinned"));
+            ToolTipService.SetToolTip(pin, Strings.T("Pinned"));
+            marks.Children.Insert(0, pin);
+        }
+        return marks;
     }
 
     /// <summary>A card: artwork, then a title and a line under it. <paramref name="open"/> runs on click.</summary>

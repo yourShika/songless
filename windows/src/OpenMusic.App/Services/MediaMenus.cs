@@ -13,7 +13,7 @@ namespace OpenMusic.App.Services;
 /// Account actions show only while signed in, and writes go out bound to the account the menu was opened for: a sign-in
 /// that changes meanwhile makes the write fail rather than land in another account.
 /// </summary>
-public static class MediaMenus
+public static partial class MediaMenus
 {
     private static AppServices S => App.Services;
     /// <summary>The main service (Home, the sidebar's playlists). Menus for an item use its own service (<see cref="P"/>).</summary>
@@ -346,6 +346,7 @@ public static class MediaMenus
             menu.Items.Add(AddToQueueItem(current.Tracks.ToList(), current.Title, current.Context));
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(Item(T("Rename…"), RenameGlyph, "MenuRenameMix", () => _ = RenameMixAsync(current)));
+            AddMixDetailsItems(menu, current); // win-n-data: Edit Details…, Pin to Top / Unpin
             menu.Items.Add(Item(T("Delete Playlist…"), DeleteGlyph, "MenuDeleteMix", () => _ = DeleteMixAsync(current)));
         };
         return menu;
@@ -372,8 +373,14 @@ public static class MediaMenus
             PrimaryButtonText = Strings.Get("Delete", "Delete"), CloseButtonText = Strings.Get("Cancel", "Cancel"), DefaultButton = ContentDialogButton.Close,
         };
         if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
-        S.Mixes.Delete(mix.Id);
+        var removed = S.Mixes.Delete(mix.Id);
         if (Shell.ContentFrameElement.Content is Pages.MixPage page && page.MixId == mix.Id) Shell.Navigate("library");
+        // win-n-data: Undo puts it back where it was (and takes it off the list of deleted playlists sync sends).
+        if (removed is { } back)
+        {
+            S.Undo.Register(T("Delete Playlist"), () => S.Mixes.Reinsert(back.Mix, back.Index));
+            Shell.ShowNotice(Strings.F("Deleted “{0}”", back.Mix.Title), InfoBarSeverity.Informational, T("Undo"), () => Shell.Undo());
+        }
     }
 
     private static async Task AddAsync(Func<Task<IReadOnlyList<Track>>> tracks, Playlist playlist, PlaylistWriteAccount account)

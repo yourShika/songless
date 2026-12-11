@@ -81,7 +81,7 @@ public sealed partial class LibraryPage : Page
         foreach (var mix in services.Mixes.Sorted)
         {
             var m = mix;
-            var card = Card(MixCover(m, 172), m.Title, Songs(m.Tracks.Count), () => ShellPage.Current.Navigate("mix", m.Id.ToString()), ServiceMarks(m.Services, 11));
+            var card = Card(MixCover(m, 172), m.Title, Songs(m.Tracks.Count), () => ShellPage.Current.Navigate("mix", m.Id.ToString()), MixMarks(m));
             card.ContextFlyout = MediaMenus.ForMix(m);
             _playlists.Children.Add(card);
         }

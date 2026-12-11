@@ -694,7 +694,8 @@ public sealed partial class ShellPage : Page
                 ShowNotice(added == 0 ? Strings.F("Already in {0}", mix.Title) : Strings.F("Added to {0}", mix.Title), InfoBarSeverity.Success);
             });
             nav.ContextFlyout = MediaMenus.ForMix(mix);
-            if (mix.Covers(120).FirstOrDefault() is { } art) _ = SetPlaylistIconAsync(nav, art);
+            if (Controls.MixCoverImage.For(mix, 64) is { } photo) nav.Icon = new ImageIcon { Source = photo, Width = 20, Height = 20 }; // win-n-data
+            else if (mix.Covers(120).FirstOrDefault() is { } art) _ = SetPlaylistIconAsync(nav, art);
             _playlistItems[key] = nav;
             _playlistOrder.Add(nav);
             Nav.MenuItems.Insert(index++, nav);
