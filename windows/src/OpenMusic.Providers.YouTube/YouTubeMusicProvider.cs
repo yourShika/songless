@@ -929,6 +929,9 @@ public sealed partial class YouTubeMusicProvider : IMusicProvider, IDisposable
         return await Client.SuggestionsAsync(q, ct).ConfigureAwait(false);
     }
 
+    public async Task<Track> TrackAsync(string id, CancellationToken ct = default) =>
+        await Client.LinkedTrackAsync(id, ct).ConfigureAwait(false) ?? throw ProviderException.NotFound();
+
     /// <summary>Search rows and top-result cards often leave out the album. The watch queue's byline has it.</summary>
     public async Task<Track> LinkedTrackAsync(Track track, CancellationToken ct = default)
     {

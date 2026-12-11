@@ -334,6 +334,12 @@ public sealed class MockProvider : IMusicProvider
 
     // MARK: Entities
 
+    public async Task<Track> TrackAsync(string id, CancellationToken ct = default)
+    {
+        await Delay(ct);
+        return Catalog.AllTracks.FirstOrDefault(t => t.ProviderID == id) ?? throw ProviderException.NotFound();
+    }
+
     public async Task<AlbumDetail> AlbumAsync(string albumId, CancellationToken ct = default)
     {
         await Delay(ct);

@@ -746,6 +746,18 @@ public sealed class SpotifyProvider : IMusicProvider
         return await _lrcLib.LyricsAsync(track.Title, artist, track.Album?.Title, track.Duration, ct).ConfigureAwait(false);
     }
 
+    public async Task<Track> TrackAsync(string id, CancellationToken ct = default) =>
+        SpotifyMapping.Track(await Api.GetAsync("tracks/" + id, Q(("market", "from_token")), ct).ConfigureAwait(false)) ?? throw ProviderException.NotFound();
+
+    /// <summary>Spotify's recently played songs with when each played (Swift: <c>recentPlays</c>), for History.</summary>
+    public async Task<IReadOnlyList<PlayedTrack>> RecentPlaysAsync(int limit = 50, CancellationToken ct = default)
+    {
+        var page = await Api.GetAsync("me/player/recently-played", Q(("limit", N(limit))), ct).ConfigureAwait(false);
+        return Items(page, i => i.Prop("track") is { } t && SpotifyMapping.Track(t) is { } track && i.Str("played_at") is { } text
+            && DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var at)
+            ? new PlayedTrack { Track = track, PlayedAt = at } : null);
+    }
+
     // MARK: Building blocks
 
     private async Task<List<Track>> RecentlyPlayedAsync(int limit, CancellationToken ct) =>
