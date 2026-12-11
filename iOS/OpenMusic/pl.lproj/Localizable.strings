@@ -1282,3 +1282,6 @@
 "This replaces the pairing with %@." = "To zastąpi parowanie z %@.";
 "Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices & Hub." = "Twoje playlisty Songless i historia słuchania do statystyk trafią do tego huba i będą takie same na jego innych urządzeniach. Możesz to później zmienić w „Urządzenia i hub”.";
 "A QR code from the hub or from a paired device fills in everything, without typing." = "Kod QR z huba lub ze sparowanego urządzenia wypełnia wszystko bez wpisywania.";
+
+/* Library lists */
+"Loading the whole list…" = "Wczytywanie całej listy…";

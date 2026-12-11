@@ -496,7 +496,8 @@ final class AppModel {
         player.play(tracks, startAt: index, shuffled: shuffled, from: context)
     }
 
-    @ObservationIgnored private var playGeneration = 0
+    /// Bumped by every play choice: a list that appends its later pages stops once another choice came.
+    @ObservationIgnored private(set) var playGeneration = 0
     static let maxPlaylistPages = 40
 
     /// Plays everything behind an album, playlist or artist.

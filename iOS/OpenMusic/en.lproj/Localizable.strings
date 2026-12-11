@@ -1282,3 +1282,6 @@
 "This replaces the pairing with %@." = "This replaces the pairing with %@.";
 "Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices & Hub." = "Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices & Hub.";
 "A QR code from the hub or from a paired device fills in everything, without typing." = "A QR code from the hub or from a paired device fills in everything, without typing.";
+
+/* Library lists */
+"Loading the whole list…" = "Loading the whole list…";

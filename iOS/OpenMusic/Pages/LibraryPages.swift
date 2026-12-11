@@ -213,6 +213,11 @@ private struct RecentlyPlayedShelf: View {
 
 /// One library list, merged across signed-in services, loading more pages as it scrolls: a header with the kind's
 /// tile on a wash of its color, songs as rows, albums and playlists as a grid of covers, artists as portraits.
+///
+/// Play, Shuffle and a tapped song take the whole list, not just the pages loaded so far: in the services' order the
+/// loaded part starts at once and the later pages join the queue as they arrive; shuffled, sorted or found, every page
+/// loads first ("Loading the whole list…"). Find and a sort other than Recently Added load every page too, and the
+/// count shows once the list is complete.
 struct LibraryListPage: View {
     let kind: LibraryKind
     @Environment(AppModel.self) private var model
@@ -222,12 +227,23 @@ struct LibraryListPage: View {
     @State private var continuations: [ProviderID: String] = [:]
     @State private var phase: LoadPhase<Void> = .loading
     @State private var loadingMore = false
+    /// Every page is loading (for Find, a sort, Shuffle or a sorted Play).
+    @State private var loadingAll = false
+    /// Pages loaded per service, against `maxPages`.
+    @State private var pages: [ProviderID: Int] = [:]
+    /// A service stopped at `maxPages` with pages left: the list isn't complete, so no count.
+    @State private var cutShort = false
+    /// Bumped by every reload: a page asked for before it belongs to the old list.
+    @State private var listGeneration = 0
     /// Find, sort and the one service to show: all on this page, the list itself stays as the service sent it.
     @State private var filter = ""
     @State private var sort: LibrarySort = .recent
     @State private var onlyService: ProviderID?
 
     enum LibrarySort: Hashable { case recent, title, artist }
+
+    /// Pages per service at most (as many as the downloads' liked songs read): thousands of songs.
+    static let maxPages = 50
 
     var body: some View {
         Group {
@@ -271,6 +287,13 @@ struct LibraryListPage: View {
         }
         .refreshable { await reload() }
         .task(id: model.refreshTick) { await reload() }
+        // Find and sorting work on the whole list: every page loads while either is in use.
+        .task(id: rearranged) { if rearranged { await loadAll() } }
+    }
+
+    /// Find or a sort other than Recently Added is in use: the shown order isn't the services' own.
+    private var rearranged: Bool {
+        !filter.trimmingCharacters(in: .whitespaces).isEmpty || sort != .recent
     }
 
     /// The items as shown: found, from the chosen service, in the chosen order.
@@ -325,7 +348,7 @@ struct LibraryListPage: View {
                             .onAppear { if i == items.count - 1 { Task { await loadMore() } } }
                     }
                 }
-                if loadingMore { ProgressView().frame(maxWidth: .infinity).padding() }
+                if loadingMore, !loadingAll { ProgressView().frame(maxWidth: .infinity).padding() }
             }
             .padding(.bottom, 32)
         }
@@ -349,6 +372,15 @@ struct LibraryListPage: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondaryText)
                     }
+                    if loadingAll {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.mini)
+                            Text("Loading the whole list…")
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityElement(children: .combine)
+                    }
                 }
             }
             if !tracks.isEmpty {
@@ -356,9 +388,9 @@ struct LibraryListPage: View {
                     tint: PageTint(palette: nil, scheme: scheme),
                     isCurrentPlaying: model.player.currentContext == context && model.player.isPlaying,
                     play: {
-                        if model.player.currentContext == context { model.player.togglePlayPause() } else { model.play(tracks, from: context) }
+                        if model.player.currentContext == context { model.player.togglePlayPause() } else { playAll() }
                     },
-                    shuffle: { model.play(tracks, shuffled: true, from: context) }
+                    shuffle: { playAll(shuffled: true) }
                 )
             }
         }
@@ -369,7 +401,7 @@ struct LibraryListPage: View {
 
     /// "120 songs", "24 albums", once every page is in.
     private var countLine: String {
-        guard continuations.isEmpty else { return "" }
+        guard continuations.isEmpty, !cutShort else { return "" }
         let n = items.count
         switch kind {
         case .likedSongs, .songs, .recentlyPlayed: return String(localized: "\(n) songs", bundle: .app)
@@ -394,8 +426,7 @@ struct LibraryListPage: View {
         switch item {
         case .track(let track):
             SongRow(track: track, subtitle: track.artistLine, service: tags ? track.provider : nil) {
-                let index = tracks.firstIndex { $0.id == track.id } ?? 0
-                model.play(tracks, startAt: index, from: context)
+                playAll(from: track)
             }
         default:
             if let route = item.route {
@@ -424,6 +455,84 @@ struct LibraryListPage: View {
         }
     }
 
+    /// Plays the whole list as shown, from `track` (or the top), or shuffled. In the services' order the loaded part
+    /// starts at once and the later pages join the queue as they arrive, while this is still what plays; shuffled,
+    /// sorted or found, every page loads first, as a sorted playlist does.
+    private func playAll(from track: Track? = nil, shuffled: Bool = false) {
+        Task {
+            if shuffled || rearranged { await loadAll() }
+            let list = tracks
+            guard !list.isEmpty else { return }
+            if shuffled {
+                model.play(list, shuffled: true, from: context)
+                return
+            }
+            let index = track.flatMap { t in list.firstIndex { $0.id == t.id } } ?? 0
+            model.play(list, startAt: index, from: context)
+            guard !rearranged, !continuations.isEmpty else { return }
+            // The rest, page by page, after what plays; it stops when something else starts.
+            let generation = model.playGeneration
+            var queued = Set(list.map(\.id))
+            while let (id, token) = continuations.first {
+                guard await fetchPage(id, token) != nil else { return }
+                guard generation == model.playGeneration, model.player.currentIndex != nil else { return }
+                // Everything not queued yet, in the list's order (a page the scrolling loaded meanwhile too).
+                let fresh = items.compactMap { item -> Track? in
+                    guard case .track(let t) = item, onlyService == nil || t.provider == onlyService else { return nil }
+                    return queued.insert(t.id).inserted ? t : nil
+                }
+                if !fresh.isEmpty { model.player.addToQueue(fresh, from: context) }
+            }
+        }
+    }
+
+    /// Loads every page left of every service (at most `maxPages` each). Waits for a load already under way, then
+    /// goes on with whatever it left. A page that fails keeps its token (the list stays incomplete, without a count).
+    private func loadAll() async {
+        while loadingAll {
+            try? await Task.sleep(for: .milliseconds(150))
+            if Task.isCancelled { return }
+        }
+        guard !continuations.isEmpty else { return }
+        loadingAll = true
+        defer { loadingAll = false }
+        var failed = Set<ProviderID>()
+        while !Task.isCancelled, let (id, token) = continuations.first(where: { !failed.contains($0.key) }) {
+            if await fetchPage(id, token) == nil { failed.insert(id) }
+        }
+    }
+
+    /// One more page of a service's list, added to the list: the items it added (none when the list was reloaded
+    /// meanwhile), or nil when it failed, its token kept.
+    private func fetchPage(_ id: ProviderID, _ token: String) async -> [MediaItem]? {
+        guard let provider = model.provider(id) else {
+            continuations[id] = nil
+            return []
+        }
+        guard (pages[id] ?? 1) < Self.maxPages else {
+            continuations[id] = nil
+            cutShort = true
+            return []
+        }
+        let generation = listGeneration
+        let page: Page<MediaItem>
+        do {
+            page = try await provider.library(kind, continuation: token)
+        } catch {
+            if !(error is CancellationError) { diag("library", "\(kind) page of \(id.displayName): \(error.localizedDescription)") }
+            return nil
+        }
+        // Reloaded meanwhile, or another load took this page already.
+        guard generation == listGeneration, continuations[id] == token else { return [] }
+        let seen = Set(items.map(\.id))
+        let added = page.items.filter { !seen.contains($0.id) }
+        items += added
+        pages[id] = (pages[id] ?? 1) + 1
+        // A token handed out twice ends the list.
+        continuations[id] = page.continuation == token ? nil : page.continuation
+        return added
+    }
+
     private func reload() async {
         let providers = model.libraryProviders
         let tasks = providers.map { provider in (provider.id, Task { try await provider.library(kind, continuation: nil) }) }
@@ -443,22 +552,20 @@ struct LibraryListPage: View {
             phase = .failed(firstError.localizedDescription)
             return
         }
+        listGeneration += 1
         items = merged
         continuations = next
+        pages = [:]
+        cutShort = false
         phase = .loaded(())
     }
 
+    /// The next page, as the list scrolls to its end.
     private func loadMore() async {
-        guard !loadingMore, let (id, token) = continuations.first, let provider = model.provider(id) else { return }
+        guard !loadingMore, !loadingAll, let (id, token) = continuations.first else { return }
         loadingMore = true
         defer { loadingMore = false }
-        guard let page = try? await provider.library(kind, continuation: token) else {
-            continuations[id] = nil
-            return
-        }
-        let seen = Set(items.map(\.id))
-        items += page.items.filter { !seen.contains($0.id) }
-        continuations[id] = page.continuation
+        _ = await fetchPage(id, token)
     }
 }
 

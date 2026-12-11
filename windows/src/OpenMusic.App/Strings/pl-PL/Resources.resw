@@ -3988,6 +3988,10 @@
     <value>Pobieranie</value>
     <comment>Downloading</comment>
   </data>
+  <data name="T_8D8FEB37" xml:space="preserve">
+    <value>Wczytywanie całej listy…</value>
+    <comment>Loading the whole list…</comment>
+  </data>
   <data name="T_8D90B349" xml:space="preserve">
     <value>Pobieranie: {0}</value>
     <comment>{0} downloading</comment>

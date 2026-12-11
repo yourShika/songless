@@ -2616,6 +2616,10 @@
     <value>Downloading</value>
     <comment>Downloading</comment>
   </data>
+  <data name="T_8D8FEB37" xml:space="preserve">
+    <value>Loading the whole list…</value>
+    <comment>Loading the whole list…</comment>
+  </data>
   <data name="T_8D90B349" xml:space="preserve">
     <value>{0} downloading</value>
     <comment>{0} downloading</comment>

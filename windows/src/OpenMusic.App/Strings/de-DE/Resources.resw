@@ -3988,6 +3988,10 @@
     <value>Wird geladen</value>
     <comment>Downloading</comment>
   </data>
+  <data name="T_8D8FEB37" xml:space="preserve">
+    <value>Die ganze Liste wird geladen …</value>
+    <comment>Loading the whole list…</comment>
+  </data>
   <data name="T_8D90B349" xml:space="preserve">
     <value>{0} werden geladen</value>
     <comment>{0} downloading</comment>
