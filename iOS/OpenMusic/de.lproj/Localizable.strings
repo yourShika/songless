@@ -1141,3 +1141,26 @@
 "Nothing of Yours Matches “%@”" = "Nichts von deiner Musik passt zu „%@“";
 "Your Music looks through your playlists, downloads, liked songs and everything you played." = "„Deine Musik“ durchsucht deine Playlists, Downloads, Lieblingssongs und alles, was du gehört hast.";
 "Playlists, Albums and Artists" = "Playlists, Alben und Künstler";
+
+/* Equalizer */
+"Equalizer" = "Equalizer";
+"Preset" = "Voreinstellung";
+"Custom" = "Eigene";
+"Works for YouTube Music, SoundCloud and downloaded songs. Spotify's audio is protected and plays as it comes." = "Wirkt bei YouTube Music, SoundCloud und geladenen Songs. Spotifys Audio ist geschützt und läuft unverändert.";
+"Boosts lower the whole song a little first, so it doesn't distort." = "Bei Anhebungen wird der ganze Song vorher etwas leiser, damit nichts verzerrt.";
+"Flat" = "Neutral";
+"Bass Booster" = "Bass-Booster";
+"Bass Reducer" = "Bass-Reduzierer";
+"Treble Booster" = "Höhen-Booster";
+"Treble Reducer" = "Höhen-Reduzierer";
+"Vocal Booster" = "Gesang-Booster";
+"Loudness" = "Loudness";
+"Rock" = "Rock";
+"Pop" = "Pop";
+"Electronic" = "Elektronisch";
+"Hip-Hop" = "Hip-Hop";
+"Acoustic" = "Akustisch";
+"Classical" = "Klassik";
+"Jazz" = "Jazz";
+"Late Night" = "Spät abends";
+"Small Speakers" = "Kleine Lautsprecher";

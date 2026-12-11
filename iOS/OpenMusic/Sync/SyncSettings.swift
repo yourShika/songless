@@ -44,7 +44,7 @@ enum SettingsRoute: Hashable {
     case server
     case provider(ProviderID)
     case diagnostics
-    case playback, crossfade, nowPlaying, about, backup, language, downloads, lyricsStyle, shortcuts
+    case playback, crossfade, nowPlaying, about, backup, language, downloads, lyricsStyle, shortcuts, equalizer
     /// Settings › Devices & Hub (Songless Hub).
     case hub
     /// Settings › Discord (status on the listener's Discord profile).

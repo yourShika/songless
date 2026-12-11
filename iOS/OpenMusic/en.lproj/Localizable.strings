@@ -1141,3 +1141,26 @@
 "Nothing of Yours Matches “%@”" = "Nothing of Yours Matches “%@”";
 "Your Music looks through your playlists, downloads, liked songs and everything you played." = "Your Music looks through your playlists, downloads, liked songs and everything you played.";
 "Playlists, Albums and Artists" = "Playlists, Albums and Artists";
+
+/* Equalizer */
+"Equalizer" = "Equalizer";
+"Preset" = "Preset";
+"Custom" = "Custom";
+"Works for YouTube Music, SoundCloud and downloaded songs. Spotify's audio is protected and plays as it comes." = "Works for YouTube Music, SoundCloud and downloaded songs. Spotify's audio is protected and plays as it comes.";
+"Boosts lower the whole song a little first, so it doesn't distort." = "Boosts lower the whole song a little first, so it doesn't distort.";
+"Flat" = "Flat";
+"Bass Booster" = "Bass Booster";
+"Bass Reducer" = "Bass Reducer";
+"Treble Booster" = "Treble Booster";
+"Treble Reducer" = "Treble Reducer";
+"Vocal Booster" = "Vocal Booster";
+"Loudness" = "Loudness";
+"Rock" = "Rock";
+"Pop" = "Pop";
+"Electronic" = "Electronic";
+"Hip-Hop" = "Hip-Hop";
+"Acoustic" = "Acoustic";
+"Classical" = "Classical";
+"Jazz" = "Jazz";
+"Late Night" = "Late Night";
+"Small Speakers" = "Small Speakers";

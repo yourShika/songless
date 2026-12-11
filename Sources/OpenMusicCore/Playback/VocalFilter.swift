@@ -55,6 +55,11 @@ public final class VocalReduction {
     private struct WeakEngine { weak var engine: AVPlaybackEngine? }
     @ObservationIgnored private var engines: [WeakEngine] = []
 
+    /// The equalizer turned on or off: taps on (or off) every item, as for the slider crossing zero.
+    func refreshTaps() {
+        for engine in engines.compactMap(\.engine) { engine.vocalAmountChanged() }
+    }
+
     func register(_ engine: AVPlaybackEngine) {
         engines.removeAll { $0.engine == nil }
         engines.append(WeakEngine(engine: engine))
@@ -148,6 +153,7 @@ struct VocalCrossover {
 /// One tap's state. Touched only by the tap's callbacks (render thread), one at a time.
 final class VocalTapState {
     private var crossover = VocalCrossover()
+    private var eq = EQState()
     private var gain: Double = 1
     /// Float32, two channels, interleaved or not; anything else passes through.
     private var usable = false
@@ -158,6 +164,7 @@ final class VocalTapState {
         usable = isFloat && format.mChannelsPerFrame == 2
         interleaved = format.mFormatFlags & kAudioFormatFlagIsNonInterleaved == 0
         crossover = VocalCrossover(sampleRate: format.mSampleRate > 0 ? format.mSampleRate : 44100)
+        eq.prepare(sampleRate: format.mSampleRate, channels: 2)
         gain = Double(Self.gain(VocalTap.amount))
     }
 
@@ -181,17 +188,29 @@ final class VocalTapState {
         // The amount moves in a straight line across the block: no zipper noise when the slider moves.
         let target = Double(Self.gain(VocalTap.amount))
         let start = gain
+        eq.update()
+        // Only the equalizer (Reduce Vocals at 0): the crossover, an allpass then, stays out of the way.
+        let vocals = target < 0.9999 || start < 0.9999
+        guard vocals || eq.isOn else { return }
         let step = (target - start) / Double(frames)
         var x = crossover
+        var e = eq
         for i in 0..<frames {
-            let l = Double(left[i * stride]), r = Double(right[i * stride])
-            let mid = x.run((l + r) * 0.5, gain: start + step * Double(i + 1))
-            let side = (l - r) * 0.5
-            left[i * stride] = Self.limit(Float(mid + side))
-            right[i * stride] = Self.limit(Float(mid - side))
+            var l = Double(left[i * stride]), r = Double(right[i * stride])
+            if vocals {
+                let mid = x.run((l + r) * 0.5, gain: start + step * Double(i + 1))
+                let side = (l - r) * 0.5
+                (l, r) = (mid + side, mid - side)
+            }
+            l = e.run(l, channel: 0)
+            r = e.run(r, channel: 1)
+            left[i * stride] = Self.limit(Float(l))
+            right[i * stride] = Self.limit(Float(r))
         }
         x.flush()
+        e.flush()
         crossover = x
+        eq = e
         gain = target
     }
 

@@ -250,6 +250,7 @@ final class FlowTapState {
     private var tuned = (hp: Float(0), lp: Float(0))
     private var delay: [[Float]] = []
     private var writeIndex = 0
+    private var eq = EQState()
 
     init(control: FlowFXControl) { self.control = control }
 
@@ -263,15 +264,18 @@ final class FlowTapState {
         tuned = (0, 0)
         delay = Array(repeating: [Float](repeating: 0, count: Int(rate * 2.2)), count: channels)
         writeIndex = 0
+        eq.prepare(sampleRate: rate, channels: channels)
     }
 
     func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int) {
         guard usable, frames > 0 else { return }
         let fx = control.current
         let echoOn = fx.echoSend > 0 || fx.echoFeedback > 0.01
+        eq.update()
         if fx.highPass < 20, fx.lowPass < 20 || fx.lowPass > 19000, !echoOn, fx.dry >= 0.999 {
             // Untouched; the filters' memory is cleared so the next sweep starts clean.
             if tuned != (0, 0) { hp = Array(repeating: [Biquad(), Biquad()], count: channels); lp = hp; tuned = (0, 0) }
+            if eq.isOn { equalizeOnly(buffers, frames: frames) }
             return
         }
         if abs(fx.highPass - tuned.hp) > 0.5 {
@@ -288,7 +292,7 @@ final class FlowTapState {
         let send = fx.echoSend, feedback = min(0.85, fx.echoFeedback), dryGain = fx.dry
 
         func run(_ x: Float, _ c: Int, _ w: Int) -> Float {
-            var y = Double(x)
+            var y = eq.run(Double(x), channel: c)
             if useHP { y = hp[c][1].run(hp[c][0].run(y)) }
             if useLP { y = lp[c][1].run(lp[c][0].run(y)) }
             let wet = Float(y)
@@ -323,5 +327,21 @@ final class FlowTapState {
             writeIndex = end
         }
         for c in 0..<channels { for s in 0..<2 { hp[c][s].flush(); lp[c][s].flush() } }
+        eq.flush()
+    }
+
+    /// No transition running, only the equalizer.
+    private func equalizeOnly(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int) {
+        if interleaved, let data = buffers.first?.mData?.assumingMemoryBound(to: Float.self) {
+            for f in 0..<frames {
+                for c in 0..<channels { data[f * channels + c] = VocalTapState.limit(Float(eq.run(Double(data[f * channels + c]), channel: c))) }
+            }
+        } else {
+            for (c, buffer) in buffers.enumerated() where c < channels {
+                guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
+                for f in 0..<frames { data[f] = VocalTapState.limit(Float(eq.run(Double(data[f]), channel: c))) }
+            }
+        }
+        eq.flush()
     }
 }

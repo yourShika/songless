@@ -85,6 +85,11 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     public static var transition: (String) -> TransitionChoice? = { _ in nil }
     /// Whether any song may get a Flow transition: songs are then measured, and played from streams the effects reach.
     public static var flowWanted = false
+
+    /// Reduce Vocals is up, or the equalizer is on and Flow's effects tap (which equalizes too) isn't wanted.
+    static var soundTapWanted: Bool {
+        VocalReduction.shared.amount > 0 || (Equalizer.shared.isOn && !flowWanted)
+    }
     /// Whether the song has a transition of its own (one picked for it plays even within an album).
     public static var hasOwnTransition: (String) -> Bool = { _ in false }
     /// The transition being planned (for the current and the next song), started, or running.
@@ -434,7 +439,8 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         }
         resolveCount += 1
         // Reduce Vocals is on: a stream its tap can reach (YouTube Music's file instead of HLS), when there is one.
-        if VocalReduction.shared.amount > 0 || Self.flowWanted, let direct = try? await resolver.processableStream(for: track) {
+        if VocalReduction.shared.amount > 0 || Self.flowWanted || Equalizer.shared.isOn,
+           let direct = try? await resolver.processableStream(for: track) {
             if let seconds = direct.duration { onDurationResolved?(track.id, seconds) }
             return direct
         }
@@ -482,7 +488,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         slot.vocalTask?.cancel()
         slot.vocalTask = nil
         slot.vocalTap = false
-        if VocalReduction.shared.amount > 0 { applyVocalFilter(to: slot) }
+        if Self.soundTapWanted { applyVocalFilter(to: slot) }
         prepareFlow(slot)
     }
 
@@ -490,7 +496,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
 
     /// The slider crossed zero or moved: taps on (or off) every item; the taps read the amount themselves.
     func vocalAmountChanged() {
-        let on = VocalReduction.shared.amount > 0
+        let on = Self.soundTapWanted
         for slot in slots {
             if on {
                 if !slot.vocalTap { applyVocalFilter(to: slot) }
@@ -554,7 +560,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
             let stream = try? await self.resolver.processableStream(for: track)
             let position = self.currentTime
             guard generation == self.loadGeneration, !Task.isCancelled, self.active.item === item,
-                  VocalReduction.shared.amount > 0, !self.isLoading, !self.isRecovering else {
+                  Self.soundTapWanted, !self.isLoading, !self.isRecovering else {
                 if VocalReduction.shared.status(for: track.id) == .switching { VocalReduction.shared.set(.off, for: track.id) }
                 return
             }

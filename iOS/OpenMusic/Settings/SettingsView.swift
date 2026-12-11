@@ -42,6 +42,10 @@ struct SettingsView: View {
                                      value: Text(model.playback.settings.crossfadeSeconds >= 1
                                          ? "\(Int(model.playback.settings.crossfadeSeconds)) s" : "Off"))
                     }
+                    NavigationLink(value: SettingsRoute.equalizer) {
+                        SettingsTile(title: "Equalizer", symbol: "slider.vertical.3", color: .indigo,
+                                     value: Equalizer.shared.isOn ? Text(Equalizer.shared.preset.map { $0.title } ?? "Custom") : Text("Off"))
+                    }
                     NavigationLink(value: SettingsRoute.nowPlaying) {
                         SettingsTile(title: "Now Playing", symbol: "play.rectangle.fill", color: .pink)
                     }
@@ -118,6 +122,7 @@ struct SettingsView: View {
                 case .downloads: DownloadsSettingsPage()
                 case .lyricsStyle: LyricsStyleSettingsPage()
                 case .shortcuts: ShortcutsHelpPage()
+                case .equalizer: EqualizerPage()
                 }
             }
             .toolbar {
