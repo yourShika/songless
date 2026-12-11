@@ -22,6 +22,7 @@ public sealed partial class NowPlayingView : UserControl
     public NowPlayingView()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         Lyrics.Large = true;
         LyricsHeading.Text = Strings.T("Lyrics");
         SizeChanged += (_, e) => LayoutFor(e.NewSize);
@@ -38,6 +39,30 @@ public sealed partial class NowPlayingView : UserControl
         UpdateServiceMark();
         CoverHost.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
         Canvas = new CanvasLayer(CanvasHost, CanvasScrim, CanvasMark, CanvasMarkText);
+        var close = Strings.T("Close Now Playing");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CloseButton, close);
+        ToolTipService.SetToolTip(CloseButton, Shortcuts.Tip(close, "close"));
+        ToolTipService.SetToolTip(TitleLink, Strings.T("Go to Album"));
+        ToolTipService.SetToolTip(ArtistLink, Strings.T("Go to Artist"));
+    }
+
+    private void TitleLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Services.Player.Current is { } track) _ = MediaMenus.GoToAlbumAsync(track);
+    }
+
+    private void ArtistLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Services.Player.Current is { } track) _ = MediaMenus.GoToArtistAsync(track);
+    }
+
+    private void Cover_ContextRequested(UIElement sender, Microsoft.UI.Xaml.Input.ContextRequestedEventArgs e)
+    {
+        if (App.Services.Player.Current is not { } track) return;
+        var menu = MediaMenus.ForTrack(track);
+        if (e.TryGetPosition(CoverHost, out var point)) menu.ShowAt(CoverHost, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = point });
+        else menu.ShowAt(CoverHost);
+        e.Handled = true;
     }
 
     /// <summary>The music video's loop behind Now Playing.</summary>
@@ -54,6 +79,9 @@ public sealed partial class NowPlayingView : UserControl
                 break;
             case nameof(PlayerViewModel.Service) or nameof(PlayerViewModel.ServiceName):
                 UpdateServiceMark();
+                break;
+            case nameof(PlayerViewModel.NoLyrics):
+                LayoutFor(new Windows.Foundation.Size(ActualWidth, ActualHeight));
                 break;
             case nameof(PlayerViewModel.IsPlaying):
                 // Playing, the cover sits full size; paused, it settles back a little (as on the iPhone).
@@ -79,8 +107,8 @@ public sealed partial class NowPlayingView : UserControl
     private void UpdateServiceMark()
     {
         ServiceMark.Content = Player.Service is { } service ? BrandMarks.For(service, 12) : null;
-        ToolTipService.SetToolTip(ServiceMark, string.IsNullOrEmpty(Player.ServiceName) ? null : Player.ServiceName);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ServiceMark, Player.ServiceName);
+        ToolTipService.SetToolTip(ServiceChip, string.IsNullOrEmpty(Player.ServiceName) ? null : Player.ServiceName);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ServiceChip, Player.ServiceName);
     }
 
     // MARK: Cover
@@ -198,12 +226,17 @@ public sealed partial class NowPlayingView : UserControl
         story.Begin();
     }
 
-    /// <summary>Keeps the cover square and as large as fits; narrow windows drop the lyrics card.</summary>
+    /// <summary>Keeps the cover square and as large as fits; narrow windows, and songs without lyrics, drop the lyrics
+    /// card and center the cover.</summary>
     private void LayoutFor(Windows.Foundation.Size size)
     {
-        var narrow = size.Width < 900;
+        if (size.Width <= 0) return;
+        var narrow = size.Width < 900 || Player.NoLyrics;
         LyricsColumn.Width = narrow ? new GridLength(0) : new GridLength(6, GridUnitType.Star);
+        Layout.ColumnSpacing = narrow ? 0 : 48;
+        ArtColumn.MaxWidth = narrow ? double.PositiveInfinity : 600;
         LyricsCard.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        CoverHost.HorizontalAlignment = narrow ? HorizontalAlignment.Center : HorizontalAlignment.Left;
         var columnWidth = narrow ? size.Width - 112 : (size.Width - 152) * 5 / 11;
         _side = Math.Max(160, Math.Min(Math.Min(columnWidth, 500), size.Height - 260));
         foreach (var cover in CoverHost.Children.OfType<Border>())

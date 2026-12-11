@@ -27,7 +27,9 @@
             BackRequested="TitleBar_BackRequested"
             PaneToggleRequested="TitleBar_PaneToggleRequested">
             <TitleBar.IconSource>
-                <ImageIconSource ImageSource="ms-appx:///Assets/Songless.png" />
+                <!-- The ribbon alone, in a color for the theme (set from code): the app's dark tile was a black square on a
+                     light title bar and vanished on a dark one. -->
+                <ImageIconSource ImageSource="ms-appx:///Assets/SonglessSymbolOnDark.png" />
             </TitleBar.IconSource>
             <TitleBar.Content>
             <AutoSuggestBox
@@ -167,6 +169,31 @@
         </NavigationView>
 
         <controls:NowPlayingView x:Name="NowPlaying" Grid.Row="1" Visibility="Collapsed" />
+
+        <!-- Short confirmations ("Added to Playing Next"): a toast over the foot of the page that moves nothing, with
+             Undo where there is one. Problems stay InfoBars above the page. -->
+        <Border x:Name="Toast" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24,0,24,20" Padding="16,8,8,8"
+                CornerRadius="{StaticResource OverlayCornerRadius}" MinHeight="44" Translation="0,0,32" Visibility="Collapsed"
+                Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}" BorderBrush="{ThemeResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1"
+                AutomationProperties.AutomationId="Toast">
+            <Border.Shadow><ThemeShadow /></Border.Shadow>
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <FontIcon x:Name="ToastIcon" Glyph="&#xE73E;" FontSize="16" VerticalAlignment="Center" Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                          AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock x:Name="ToastText" Grid.Column="1" VerticalAlignment="Center" MaxWidth="520" TextWrapping="Wrap" Margin="0,0,4,0"
+                           AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="ToastText" />
+                <Button x:Name="ToastAction" Grid.Column="2" Visibility="Collapsed" Click="ToastAction_Click" AutomationProperties.AutomationId="ToastAction" />
+                <Button x:Name="ToastClose" Grid.Column="3" Style="{StaticResource BarIconButtonStyle}" Click="ToastClose_Click" AutomationProperties.AutomationId="ToastClose">
+                    <FontIcon Glyph="&#xE711;" FontSize="12" />
+                </Button>
+            </Grid>
+        </Border>
 
         <controls:NowPlayingBar x:Name="Bar" Grid.Row="2" />
 
