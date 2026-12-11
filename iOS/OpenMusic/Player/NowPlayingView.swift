@@ -28,6 +28,8 @@ struct NowPlayingView: View {
     /// The next song change came from a swipe, whose direction `skipForward` already holds.
     @State private var swipedSkip = false
     @State private var swipeCommits = 0
+    /// The song whose Canvas is being chosen (Choose Canvas… in the menu).
+    @State private var canvasChooser: Track?
 
     var body: some View {
         // Another device plays (Songless Hub): its song, with controls that send it commands.
@@ -131,7 +133,7 @@ struct NowPlayingView: View {
             skipForward = (new ?? 0) >= (old ?? 0)
         }
         // Its own task, so turning Canvas on in the mark looks for this song's loop at once, and off takes it away.
-        .task(id: "\(player.current?.id ?? "")|\(model.canvasEnabled)") {
+        .task(id: "\(player.current?.id ?? "")|\(model.canvasEnabled)|\(model.canvasRevision)") {
             canvasReady = false
             canvas = nil
             canvasLookup = .looking
@@ -155,6 +157,9 @@ struct NowPlayingView: View {
             _ = await (liked, lyrics, header)
         }
         .accessibilityAction(.escape) { dismiss() }
+        .sheet(item: $canvasChooser) { song in
+            CanvasChooser(song: song)
+        }
         // Karaoke (and its Reduce Vocals) belongs to the full lyrics: leaving them ends it.
         .onChange(of: model.nowPlayingMode) { _, mode in if mode != .lyrics { model.karaoke = false } }
         .onDisappear { model.karaoke = false }
@@ -300,6 +305,19 @@ struct NowPlayingView: View {
             .frame(width: 30, height: 30)
             Menu {
                 TrackMenu(track: track)
+                if model.canvasEnabled, model.canvasYouTube != nil {
+                    Divider()
+                    let choice = CanvasChoices.choice(for: YouTubeMusicProvider.canvasKey(track))
+                    Menu("Canvas", systemImage: "video") {
+                        Button("Choose Canvas…", systemImage: "film") { canvasChooser = track }
+                        if choice != .off {
+                            Button("No Canvas for This Song", systemImage: "video.slash") { model.setCanvasChoice(.off, for: track) }
+                        }
+                        if choice != nil {
+                            Button("Automatic Canvas", systemImage: "wand.and.stars") { model.setCanvasChoice(nil, for: track) }
+                        }
+                    }
+                }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 19, weight: .bold))

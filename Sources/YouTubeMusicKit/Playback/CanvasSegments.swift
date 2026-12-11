@@ -11,9 +11,10 @@ enum CanvasSegments {
         init(_ text: String) { errorDescription = text }
     }
 
-    /// Writes the clip to `file` and returns how many seconds it holds (at least `length` when the video is long enough).
+    /// Writes the clip to `file` and returns how many seconds it holds (at least `length` when the video is long enough),
+    /// and where in it `start` falls (the clip begins at the segment that holds `start`).
     static func save(_ url: URL, userAgent: String, initRange: ClosedRange<Int>, indexRange: ClosedRange<Int>,
-                     start: TimeInterval, length: TimeInterval, to file: URL) async throws -> TimeInterval {
+                     start: TimeInterval, length: TimeInterval, to file: URL) async throws -> (covered: TimeInterval, offset: TimeInterval) {
         let head = try await fetch(url, userAgent: userAgent, bytes: 0...indexRange.upperBound)
         guard head.count > indexRange.upperBound else { throw Failure("short header") }
         let sidx = try parseIndex(head, at: indexRange.lowerBound)
@@ -45,7 +46,7 @@ enum CanvasSegments {
         var out = Data(head.prefix(initRange.upperBound + 1))
         out.append(body)
         try out.write(to: file, options: .atomic)
-        return covered
+        return (covered, max(0, start - firstTime))
     }
 
     private static func fetch(_ url: URL, userAgent: String, bytes: ClosedRange<Int>) async throws -> Data {
