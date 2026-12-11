@@ -37,6 +37,8 @@ public sealed class MockProvider : IMusicProvider
     private readonly HashSet<string> _liked;
     /// <summary>Saved albums and playlists and followed artists, by <see cref="MediaItem.Id"/>.</summary>
     private readonly HashSet<string> _saved = [];
+    /// <summary>Taken out of the library (or never in it: artists another mock lent this one), by <see cref="MediaItem.Id"/>.</summary>
+    private readonly HashSet<string> _unsaved = [];
     private const int PageSize = 25;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -341,7 +343,7 @@ public sealed class MockProvider : IMusicProvider
         var c = Catalog;
         if (c.Album(albumId) is not { } album) throw ProviderException.NotFound();
         // The saved flag as YouTube Music's toggle button reports it.
-        album = album with { Extra = new Dictionary<string, string>(album.Extra) { ["saved"] = _saved.Contains(MediaItem.Of(album).Id) ? "1" : "0" } };
+        album = album with { Extra = new Dictionary<string, string>(album.Extra) { ["saved"] = InLibrary(MediaItem.Of(album)) ? "1" : "0" } };
         var tracks = c.AlbumTracks.GetValueOrDefault(albumId) ?? [];
         var minutes = (int)(tracks.Sum(t => t.Duration ?? 0) / 60);
         var more = c.AlbumsBy(album.Artists.FirstOrDefault()?.Id ?? "").Where(a => a.ProviderID != albumId).ToList();
@@ -381,7 +383,7 @@ public sealed class MockProvider : IMusicProvider
             Related = related.Distinct().OrderBy(a => a.Name, StringComparer.Ordinal).ToList(),
             Bio = c.Bios.GetValueOrDefault(artistId),
             RadioSeed = $"radio-{artistId}",
-            IsFollowed = _saved.Contains(MediaItem.Of(artist).Id),
+            IsFollowed = InLibrary(MediaItem.Of(artist)),
         };
     }
 
@@ -473,9 +475,9 @@ public sealed class MockProvider : IMusicProvider
         {
             LibraryKind.LikedSongs => all.Where(t => _liked.Contains(t.Id)).Select(MediaItem.Of).ToList(),
             LibraryKind.Songs => all.Where((t, i) => i % 2 == 0 || _liked.Contains(t.Id)).Select(MediaItem.Of).ToList(),
-            LibraryKind.Albums => c.Albums.Where((_, i) => i % 3 != 1).Select(MediaItem.Of).ToList(),
-            LibraryKind.Artists => c.Artists.Select(MediaItem.Of).ToList(),
-            LibraryKind.Playlists => c.Playlists.Select(MediaItem.Of).ToList(),
+            LibraryKind.Albums => c.Albums.Where((a, i) => i % 3 != 1 ? !_unsaved.Contains(MediaItem.Of(a).Id) : _saved.Contains(MediaItem.Of(a).Id)).Select(MediaItem.Of).ToList(),
+            LibraryKind.Artists => c.Artists.Select(MediaItem.Of).Where(InLibrary).ToList(),
+            LibraryKind.Playlists => c.Playlists.Select(MediaItem.Of).Where(p => !_unsaved.Contains(p.Id)).ToList(),
             _ => Stride(5, all.Count, 7).Take(16).Select(i => MediaItem.Of(all[i])).ToList(),
         };
         var offset = int.TryParse(continuation ?? "0", CultureInfo.InvariantCulture, out var o) ? o : 0;
@@ -502,9 +504,38 @@ public sealed class MockProvider : IMusicProvider
     public Task SetSavedAsync(MediaItem item, bool saved, CancellationToken ct = default)
     {
         RequireWritable();
-        if (saved) _saved.Add(item.Id);
-        else _saved.Remove(item.Id);
+        if (saved)
+        {
+            _saved.Add(item.Id);
+            _unsaved.Remove(item.Id);
+        }
+        else
+        {
+            _saved.Remove(item.Id);
+            _unsaved.Add(item.Id);
+        }
         return Task.CompletedTask;
+    }
+
+    /// <summary>In the library: saved here, or there from the start (every artist and playlist, two albums in three) and not
+    /// taken out.</summary>
+    private bool InLibrary(MediaItem item)
+    {
+        if (_saved.Contains(item.Id)) return true;
+        if (_unsaved.Contains(item.Id)) return false;
+        return item switch
+        {
+            MediaItem.AlbumItem a => Catalog.Albums.FindIndex(x => x.ProviderID == a.Album.ProviderID) is var i and >= 0 && i % 3 != 1,
+            _ => true,
+        };
+    }
+
+    /// <summary>Demo runs: <paramref name="names"/> from <paramref name="other"/> become this service's artists too (see
+    /// <see cref="MockCatalog.Mirror"/>), not followed here yet.</summary>
+    public void MirrorArtists(MockProvider other, params string[] names)
+    {
+        foreach (var name in names)
+            if (Catalog.Mirror(other.Catalog, name) is { } id) _unsaved.Add($"artist:{Id.RawValue()}:{id}");
     }
 
     public Task<Playlist> CreatePlaylistAsync(string title, string? description, CancellationToken ct = default) =>
