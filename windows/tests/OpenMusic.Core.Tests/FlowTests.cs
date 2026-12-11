@@ -5,6 +5,7 @@ namespace OpenMusic.Core.Tests;
 /// <summary>Flow (port of the iPhone's BeatGrid, FlowPlan and FlowAudio): beats found in synthetic drum tracks at known
 /// tempos, the planner's positions, outros, drops and the editor's shifts, the effect curves, the effects themselves,
 /// the settings' JSON (the iPhone's shape) and the analyzer's cache.</summary>
+[Collection("YouTubeBotCheck")]
 public class FlowTests
 {
     private const double Rate = FlowAnalyzer.Rate;
@@ -519,6 +520,44 @@ public class FlowTests
         finally
         {
             if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>Measuring is background work (it never takes YouTube's one try during a bot-check pause), and a song not
+    /// measured because of the pause isn't rested for half an hour like one that failed: it's measured once the pause is
+    /// over.</summary>
+    [Fact]
+    public async Task TheBotCheckPauseIsNotTheSongsFailure()
+    {
+        YouTubeBotCheck.Reset();
+        try
+        {
+            var track = T.MakeTracks(1)[0];
+            var background = false;
+            var refuse = true;
+            var decoder = new FakeDecoder(_ =>
+            {
+                background = YouTubeBotCheck.InBackground;
+                return refuse ? throw ProviderException.Unplayable(YouTubeBotCheck.QuietMessage) : new FlowAudio.Whole(Drums(124, 70));
+            });
+            var analyzer = new FlowAnalyzer(null, decoder);
+            Assert.Null(await analyzer.InfoAsync(track));
+            Assert.True(background);
+            Assert.False(YouTubeBotCheck.InBackground);
+            refuse = false;
+            Assert.NotNull(await analyzer.InfoAsync(track));
+            Assert.Equal(2, decoder.Calls);
+
+            // Any other failure rests the song.
+            var failing = new FakeDecoder(_ => throw ProviderException.Unplayable("Video unavailable"));
+            var other = new FlowAnalyzer(null, failing);
+            Assert.Null(await other.InfoAsync(track));
+            Assert.Null(await other.InfoAsync(track));
+            Assert.Equal(1, failing.Calls);
+        }
+        finally
+        {
+            YouTubeBotCheck.Reset();
         }
     }
 }

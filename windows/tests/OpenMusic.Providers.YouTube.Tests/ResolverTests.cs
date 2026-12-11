@@ -100,8 +100,15 @@ internal sealed class FakeYouTube
     public List<string> PlayerCalls() => Handler.Seen.Where(r => r.Url.AbsolutePath == "/youtubei/v1/player").Select(r => r.ClientName!).ToList();
 }
 
-public class StreamResolverFallbackTests
+/// <summary>The real lookup path, which reads and writes <see cref="YouTubeBotCheck"/>'s state: one at a time, each from
+/// no pause.</summary>
+[Collection("YouTubeBotCheck")]
+public class StreamResolverFallbackTests : IDisposable
 {
+    public StreamResolverFallbackTests() => YouTubeBotCheck.Reset();
+
+    public void Dispose() => YouTubeBotCheck.Reset();
+
     static (YouTubeStreamResolver, FakeYouTube, InnerTubeClient) Make(StreamPreference preference = StreamPreference.Direct)
     {
         var fake = new FakeYouTube();
@@ -204,7 +211,10 @@ public class StreamResolverFallbackTests
         Assert.Equal("VISIONOS: Sign in to confirm your age; ANDROID_VR: no playable audio; IOS: no playable audio", e.Detail);
     }
 
-    /// <summary>"Confirm you're not a bot" everywhere: a fresh visitor id (sw.js_data again), then one more round.</summary>
+    static FakeYouTube.ClientAnswer BotCheck() => new() { Status = "LOGIN_REQUIRED", Reason = "Sign in to confirm you’re not a bot" };
+
+    /// <summary>"Confirm you're not a bot" from the first client: the other clients aren't asked (the network is refused,
+    /// not the client), a fresh visitor id (sw.js_data again), then one more try.</summary>
     [Fact]
     public async Task BotCheckRefreshesTheVisitorOnce()
     {
@@ -213,12 +223,100 @@ public class StreamResolverFallbackTests
         fake.Override = (client, a) =>
         {
             if (client == "VISIONOS") Interlocked.Increment(ref rounds);
-            return Volatile.Read(ref rounds) <= 1 ? new FakeYouTube.ClientAnswer { Status = "LOGIN_REQUIRED", Reason = "Sign in to confirm you’re not a bot" } : a;
+            return Volatile.Read(ref rounds) <= 1 ? BotCheck() : a;
         };
         var r = await resolver.ResolveAsync("vid1");
         Assert.Equal("VISIONOS", r.Client);
         Assert.Equal(2, fake.ServiceWorkerFetches);
-        Assert.Equal(["VISIONOS", "ANDROID_VR", "IOS", "VISIONOS"], fake.PlayerCalls());
+        Assert.Equal(["VISIONOS", "VISIONOS"], fake.PlayerCalls());
+        Assert.False(YouTubeBotCheck.IsPaused);
+    }
+
+    /// <summary>Refused everywhere: two player requests in all (not the three clients twice over), then the pause runs:
+    /// one try for a song the listener plays, no fresh visitor id for it, and nothing more until the next try is due.</summary>
+    [Fact]
+    public async Task BotCheckStopsAskingAtOnce()
+    {
+        var (resolver, fake, _) = Make();
+        fake.Override = (_, _) => BotCheck();
+        var e = await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("vid1"));
+        Assert.Contains("not a bot", e.Detail);
+        Assert.Equal(["VISIONOS", "VISIONOS"], fake.PlayerCalls());
+        Assert.Equal(2, fake.ServiceWorkerFetches);
+        Assert.True(YouTubeBotCheck.IsPaused);
+
+        // The pause's one try: one request, no fresh visitor id.
+        fake.Handler.Requests.Clear();
+        await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("vid2"));
+        Assert.Equal(["VISIONOS"], fake.PlayerCalls());
+        Assert.Equal(2, fake.ServiceWorkerFetches);
+
+        // Then nothing until the next try is due.
+        fake.Handler.Requests.Clear();
+        var quiet = await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("vid3"));
+        Assert.Equal(YouTubeBotCheck.QuietMessage, quiet.Detail);
+        Assert.Empty(fake.PlayerCalls());
+    }
+
+    /// <summary>A fresh visitor id is tried once per pause: a bot check soon after one that a fresh id cleared stops at
+    /// the first request.</summary>
+    [Fact]
+    public async Task FreshVisitorAtMostOncePerPause()
+    {
+        var (resolver, fake, _) = Make();
+        var refuse = true;
+        fake.Override = (_, a) => Volatile.Read(ref refuse) ? BotCheck() : a;
+        // The first song: refused, a fresh visitor id, still refused.
+        await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("vid1"));
+        // YouTube answers again (the pause's try plays), then refuses again a song later.
+        Volatile.Write(ref refuse, false);
+        Assert.Equal("VISIONOS", (await resolver.ResolveAsync("vid2")).Client);
+        Assert.False(YouTubeBotCheck.IsPaused);
+        Volatile.Write(ref refuse, true);
+        fake.Handler.Requests.Clear();
+        var before = fake.ServiceWorkerFetches;
+        await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("vid3"));
+        Assert.Equal(["VISIONOS"], fake.PlayerCalls());
+        Assert.Equal(before, fake.ServiceWorkerFetches);
+        Assert.True(YouTubeBotCheck.IsPaused);
+    }
+
+    /// <summary>Background work (the next song looked up ahead, Flow and Skip Silence measuring, downloads) never takes the
+    /// pause's one try: it fails quietly without a request, and the song the listener plays next still gets the try.
+    /// A stream already looked up still serves it.</summary>
+    [Fact]
+    public async Task BackgroundLookupsLeaveThePausesTryToThePlayer()
+    {
+        var (resolver, fake, _) = Make();
+        var cached = await resolver.ResolveAsync("known");
+        YouTubeBotCheck.Note("Sign in to confirm you’re not a bot");
+        fake.Handler.Requests.Clear();
+        using (YouTubeBotCheck.Background())
+        {
+            var e = await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("next"));
+            Assert.Equal(YouTubeBotCheck.QuietMessage, e.Detail);
+            Assert.Same(cached, await resolver.ResolveAsync("known"));
+        }
+        resolver.Prefetch("other");
+        await Task.Delay(50);
+        Assert.Empty(fake.PlayerCalls());
+        // The listener plays a song: the pause's one try, which ends the pause.
+        Assert.Equal("VISIONOS", (await resolver.ResolveAsync("played")).Client);
+        Assert.Equal(["VISIONOS"], fake.PlayerCalls());
+        Assert.False(YouTubeBotCheck.IsPaused);
+    }
+
+    [Fact]
+    public void BackgroundScopeEndsWithItsBlock()
+    {
+        Assert.False(YouTubeBotCheck.InBackground);
+        using (YouTubeBotCheck.Background())
+        {
+            Assert.True(YouTubeBotCheck.InBackground);
+            using (YouTubeBotCheck.Background()) Assert.True(YouTubeBotCheck.InBackground);
+            Assert.True(YouTubeBotCheck.InBackground);
+        }
+        Assert.False(YouTubeBotCheck.InBackground);
     }
 
     /// <summary>Each client's request carries its own identity (this caught ANDROID_VR's androidSdkVersion breaking the body).</summary>

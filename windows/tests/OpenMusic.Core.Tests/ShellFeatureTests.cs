@@ -201,12 +201,15 @@ public class JumpCommandTests
     }
 }
 
+// A bot check here starts YouTubeBotCheck's pause: not while its own tests run.
+[Collection("YouTubeBotCheck")]
 public class DownloadTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "songless-dl-" + Guid.NewGuid().ToString("N"));
 
     public void Dispose()
     {
+        YouTubeBotCheck.Reset();
         if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
     }
 

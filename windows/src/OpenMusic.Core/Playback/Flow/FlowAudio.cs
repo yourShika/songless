@@ -103,10 +103,15 @@ public sealed class FlowAnalyzer
     {
         var key = Key(track);
         FlowInfo? info = null;
+        // Not the song's fault: YouTube's bot-check pause. Measured again once it's over, not rested for half an hour.
+        var paused = false;
         try
         {
             var started = System.Diagnostics.Stopwatch.StartNew();
-            var audio = await _decoder!.DecodeAsync(track, CancellationToken.None).ConfigureAwait(false);
+            FlowAudio? audio;
+            // Background work: it never takes the pause's one try at YouTube, which is the played song's.
+            using (YouTubeBotCheck.Background())
+                audio = await _decoder!.DecodeAsync(track, CancellationToken.None).ConfigureAwait(false);
             info = audio switch
             {
                 FlowAudio.Whole w => MeasureWhole(w.Samples),
@@ -118,13 +123,14 @@ public sealed class FlowAnalyzer
         }
         catch (Exception e)
         {
-            _log?.Invoke($"flow: couldn't measure {track.Title}: {e.GetType().Name}: {e.Message}");
+            paused = YouTubeBotCheck.IsPauseFailure(e);
+            _log?.Invoke($"flow: couldn't measure {track.Title}: {e.GetType().Name}: {(paused ? "YouTube's bot check, measured once it's over" : e.Message)}");
         }
         lock (_lock)
         {
             _running.Remove(key);
             if (info is not null) { _results[key] = info; _failed.Remove(key); }
-            else { _failed[key] = DateTimeOffset.UtcNow; if (_failed.Count > 500) _failed.Clear(); }
+            else if (!paused) { _failed[key] = DateTimeOffset.UtcNow; if (_failed.Count > 500) _failed.Clear(); }
             if (_results.Count > 3000) _results.Clear();
         }
         if (info is not null)
@@ -147,7 +153,9 @@ public sealed class FlowAnalyzer
         if (_decoder is null) return null;
         try
         {
-            var audio = await Task.Run(() => _decoder.DecodeAsync(track, ct), ct).ConfigureAwait(false);
+            FlowAudio? audio;
+            using (YouTubeBotCheck.Background())
+                audio = await Task.Run(() => _decoder.DecodeAsync(track, ct), ct).ConfigureAwait(false);
             if (audio is null) return null;
             var waves = await Task.Run(() => FlowWaveforms.From(audio), ct).ConfigureAwait(false);
             if (waves is null) return null;

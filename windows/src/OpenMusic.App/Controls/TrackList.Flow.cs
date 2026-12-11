@@ -113,7 +113,9 @@ public sealed partial class TrackList
 
     private void Pump()
     {
-        while (_flow && _measuring < MaxMeasuring && _waiting.Count > 0)
+        // YouTube refused this network for a while: measuring waits (the rows ask again when they show up), as on the
+        // iPhone.
+        while (_flow && _measuring < MaxMeasuring && _waiting.Count > 0 && !YouTubeBotCheck.IsPaused)
         {
             var row = _waiting[0];
             _waiting.RemoveAt(0);
@@ -128,7 +130,8 @@ public sealed partial class TrackList
         try
         {
             var info = await App.Services.FlowAnalyzer.InfoAsync(row.Track);
-            row.FlowLine = info is null ? Strings.T("Couldn't measure") : Describe(info);
+            // Not measured because of YouTube's bot-check pause: no verdict, the row asks again when it shows up later.
+            row.FlowLine = info is not null ? Describe(info) : YouTubeBotCheck.IsPaused ? "" : Strings.T("Couldn't measure");
         }
         catch (Exception e)
         {

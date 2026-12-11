@@ -57,14 +57,19 @@ public sealed class SilenceAnalyzer
     private async Task<SilenceInfo?> MeasureAsync(Track track)
     {
         SilenceInfo? info = null;
+        // Not the song's fault: YouTube's bot-check pause. Measured again once it's over, not rested for half an hour.
+        var paused = false;
         try
         {
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            info = await Measure(track, deadline.Token).ConfigureAwait(false);
+            // Background work: it never takes the pause's one try at YouTube, which is the played song's.
+            using (YouTubeBotCheck.Background())
+                info = await Measure(track, deadline.Token).ConfigureAwait(false);
         }
         catch (Exception e)
         {
-            Log.Info($"silence: couldn't measure {track.Title} ({e.GetType().Name})");
+            paused = YouTubeBotCheck.IsPauseFailure(e);
+            Log.Info($"silence: couldn't measure {track.Title} ({(paused ? "YouTube's bot check" : e.GetType().Name)})");
         }
         lock (_lock)
         {
@@ -75,7 +80,7 @@ public sealed class SilenceAnalyzer
                 _results[track.Id] = info;
                 _failed.Remove(track.Id);
             }
-            else
+            else if (!paused)
             {
                 if (_failed.Count > 500) _failed.Clear();
                 _failed[track.Id] = DateTimeOffset.UtcNow;

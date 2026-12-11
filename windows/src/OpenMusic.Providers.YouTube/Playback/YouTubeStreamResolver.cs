@@ -29,8 +29,10 @@ public sealed record StreamResolution(PlayableStream Stream, string Client, int?
 /// 1. VISIONOS: HLS manifest + direct itag 140 URLs.
 /// 2. ANDROID_VR 1.60.19: direct itag 140 URLs (no HLS for VOD), also reports <c>loudnessDb</c>.
 /// 3. IOS: HLS manifest only (its direct formats need a PO token).
-/// The client that worked last is tried first next time. A "confirm you're not a bot" refusal gets one retry with a
-/// fresh visitor id.
+/// The client that worked last is tried first next time. A "confirm you're not a bot" refusal from any client stops the
+/// round (it is the network that is refused, not the client); it gets one retry with a fresh visitor id, at most once per
+/// bot-check pause (<see cref="YouTubeBotCheck.MayRefreshVisitor"/>). Background lookups (<see cref="YouTubeBotCheck.Background"/>)
+/// never take the pause's one try.
 /// </summary>
 public sealed class YouTubeStreamResolver : IStreamResolver
 {
@@ -81,6 +83,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
     {
         Task<StreamResolution> task;
         TaskCompletionSource<StreamResolution>? started = null;
+        var userInitiated = !YouTubeBotCheck.InBackground;
         lock (_lock)
         {
             if (forceRefresh)
@@ -91,6 +94,8 @@ public sealed class YouTubeStreamResolver : IStreamResolver
             {
                 return hit;
             }
+            // Background work waits out the bot-check pause without asking, and without a lookup a played song could join.
+            if (!userInitiated && _fetchOverride == null && YouTubeBotCheck.IsPaused) throw ProviderException.Unplayable(YouTubeBotCheck.QuietMessage);
             // An in-flight lookup is a new request to InnerTube, not the cached URL, so joining it is fine.
             if (!_inFlight.TryGetValue(videoId, out task!))
             {
@@ -101,15 +106,15 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         }
         // The lookup starts outside the lock: nothing that can post to a synchronization context or block runs while
         // it's held.
-        if (started is not null) _ = RunAsync(videoId, started);
+        if (started is not null) _ = RunAsync(videoId, userInitiated, started);
         return await task.WaitAsync(ct).ConfigureAwait(false);
     }
 
-    async Task RunAsync(string videoId, TaskCompletionSource<StreamResolution> done)
+    async Task RunAsync(string videoId, bool userInitiated, TaskCompletionSource<StreamResolution> done)
     {
         try
         {
-            var result = await Task.Run(() => ResolveUncachedAsync(videoId, CancellationToken.None)).ConfigureAwait(false);
+            var result = await Task.Run(() => ResolveUncachedAsync(videoId, userInitiated, CancellationToken.None)).ConfigureAwait(false);
             lock (_lock)
             {
                 _cache[videoId] = result;
@@ -130,20 +135,28 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         }
     }
 
-    /// <summary>Warms the cache for the next track so next-track starts don't wait on InnerTube.</summary>
-    public void Prefetch(string videoId) => _ = ResolveAsync(videoId).ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
+    /// <summary>Warms the cache for the next track so next-track starts don't wait on InnerTube. Background work: nothing
+    /// is asked while YouTube's bot-check pause runs.</summary>
+    public void Prefetch(string videoId)
+    {
+        if (YouTubeBotCheck.IsPaused) return;
+        Task<StreamResolution> task;
+        using (YouTubeBotCheck.Background()) task = ResolveAsync(videoId);
+        _ = task.ContinueWith(t => _ = t.Exception, TaskScheduler.Default);
+    }
 
     public void Invalidate(string videoId)
     {
         lock (_lock) _cache.Remove(videoId);
     }
 
-    async Task<StreamResolution> ResolveUncachedAsync(string videoId, CancellationToken ct)
+    async Task<StreamResolution> ResolveUncachedAsync(string videoId, bool userInitiated, CancellationToken ct)
     {
         lock (_lock) _fetchCount++;
         if (_fetchOverride != null) return await _fetchOverride(videoId, ct).ConfigureAwait(false);
-        // YouTube refused this network a little while ago and this isn't the one try per few minutes: don't ask.
-        if (!YouTubeBotCheck.MayAskPlayer()) throw ProviderException.Unplayable(YouTubeBotCheck.QuietMessage);
+        // YouTube refused this network a little while ago and this isn't the one try per few minutes (or it is, but
+        // this is background work, which never takes it): don't ask.
+        if (!YouTubeBotCheck.MayAskPlayer(userInitiated)) throw ProviderException.Unplayable(YouTubeBotCheck.QuietMessage);
         var probing = YouTubeBotCheck.IsPaused;
         try
         {
@@ -151,15 +164,16 @@ public sealed class YouTubeStreamResolver : IStreamResolver
             YouTubeBotCheck.NoteAnswered();
             return resolution;
         }
-        catch (ProviderException e) when (e.Kind == ProviderErrorKind.Unplayable && YouTubeBotCheck.IsBotCheck(e.Detail) && probing)
-        {
-            // The one try while paused: still refused. No fresh visitor id now, that's another round of requests.
-            YouTubeBotCheck.Note(e.Detail);
-            throw;
-        }
         catch (ProviderException e) when (e.Kind == ProviderErrorKind.Unplayable && YouTubeBotCheck.IsBotCheck(e.Detail))
         {
-            // The visitor id got flagged; a fresh one usually clears it.
+            // The one try while paused, or a fresh visitor id was tried in the last half hour: still refused. No fresh
+            // visitor id now, that's another round of requests.
+            if (probing || !YouTubeBotCheck.MayRefreshVisitor())
+            {
+                YouTubeBotCheck.Note(e.Detail);
+                throw;
+            }
+            // The visitor id got flagged; a fresh one usually clears it (tried once per pause).
             await _client.RefreshVisitorAsync().ConfigureAwait(false);
             try
             {
@@ -207,6 +221,8 @@ public sealed class YouTubeStreamResolver : IStreamResolver
                 {
                     // LOGIN_REQUIRED ("confirm you're not a bot"), age gates and "made for kids" differ per client.
                     failures.Add($"{name}: {info.Reason ?? info.Status}");
+                    // The bot check for one client is the bot check for all (the network is refused): stop asking.
+                    if (YouTubeBotCheck.IsBotCheck(info.Reason)) break;
                     continue;
                 }
                 if (await UsableAsync(info, name, profile, ct).ConfigureAwait(false) is { } resolution)

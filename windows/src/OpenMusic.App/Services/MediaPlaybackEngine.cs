@@ -461,7 +461,9 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     {
         try
         {
-            var stream = await _resolver.ResolveStreamAsync(track, false, CancellationToken.None);
+            // Looked up ahead, in the background: it never takes YouTube's one try during a bot-check pause.
+            PlayableStream stream;
+            using (YouTubeBotCheck.Background()) stream = await _resolver.ResolveStreamAsync(track, false, CancellationToken.None);
             if (stream.Duration is { } d) OnDurationResolved?.Invoke(track.Id, d);
         }
         catch (Exception)
@@ -512,7 +514,9 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         var player = Other;
         try
         {
-            var stream = await _resolver.ResolveStreamAsync(track, false, CancellationToken.None);
+            // Opened ahead, in the background (the song's own load asks YouTube when it's due).
+            PlayableStream stream;
+            using (YouTubeBotCheck.Background()) stream = await _resolver.ResolveStreamAsync(track, false, CancellationToken.None);
             if (gen != _standbyGeneration) return;
             var source = await CreateSourceAsync(stream, CancellationToken.None);
             if (gen != _standbyGeneration || !ReferenceEquals(player, Other) || _fade?.Outgoing is not null || _flowRun is not null)
