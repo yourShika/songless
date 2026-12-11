@@ -1270,4 +1270,4 @@
 
 /* Transition editor (customize) */
 "Customize" = "Anpassen";
-"Drag the points in the box: the upper line is this song, the lower one the next." = "Zieh die Punkte im Kasten: Die obere Linie ist dieser Song, die untere der nächste.";
+"Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it." = "Zieh die Punkte im Kasten: Die obere Linie ist dieser Song, die untere der nächste. Tipp in den Kasten, um einen Punkt hinzuzufügen, und auf einen Punkt, um ihn zu entfernen.";

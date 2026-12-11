@@ -729,7 +729,15 @@ struct TransitionDeck: View {
                             if best != choice.beats { withAnimation(.snappy) { choice.beats = best } }
                         }
                     }
-                    .onEnded { _ in
+                    .onEnded { value in
+                        if let part = editing {
+                            // A tap, not a drag: a point where there is none, or the point tapped taken away.
+                            if hypot(value.translation.width, value.translation.height) < 5 {
+                                tapPoint(part, at: value.location, on: handle, box: box)
+                            }
+                            handle = nil
+                            return
+                        }
                         handle = nil
                         guard let drag else { return }
                         // The beats moved become the choice; the plan then draws the song where it already slid to.
@@ -956,6 +964,31 @@ struct TransitionDeck: View {
         choice.mix = mix
     }
 
+    /// A tap while customizing: on a point between the ends it takes the point away; elsewhere in the box it adds one to
+    /// the nearer song's curve (the first song's in the upper half), at the level tapped.
+    private func tapPoint(_ part: TransitionPage, at loc: CGPoint, on tapped: (song: Int, index: Int)?, box: CGRect) {
+        guard let key = Self.curveKey(part), var mix = choice.mix, var pair = mix[keyPath: key] else { return }
+        if let tapped, tapped.song >= 0 {
+            var curve = tapped.song == 0 ? pair.a : pair.b
+            guard tapped.index > 0, tapped.index < curve.points.count - 1 else { return }
+            curve.points.remove(at: tapped.index)
+            if tapped.song == 0 { pair.a = curve } else { pair.b = curve }
+        } else {
+            guard box.contains(loc) else { return }
+            let song = loc.y < box.midY ? 0 : 1
+            var curve = song == 0 ? pair.a : pair.b
+            let l = Self.lanes(box)
+            let x = Double((loc.x - box.minX) / max(1, box.width))
+            let y = song == 0 ? 1 - (loc.y - l.top) / l.reach : (l.bottom - loc.y) / l.reach
+            guard x > 0.03, x < 0.97, !curve.points.contains(where: { abs($0.x - x) < 0.03 }) else { return }
+            curve.points.append(TransitionCurve.Point(x: x, y: Double(max(0, min(1, y)))))
+            curve.points.sort { $0.x < $1.x }
+            if song == 0 { pair.a = curve } else { pair.b = curve }
+        }
+        mix[keyPath: key] = pair
+        withAnimation(.snappy) { choice.mix = mix }
+    }
+
     /// How much of the song's own sound passes its filters, 0...1: a high-pass at 220 Hz holds back all the bass, a
     /// low-pass falling to 200 Hz all the rest.
     static func eqLevel(_ fx: FlowFX) -> Float {
@@ -1011,7 +1044,7 @@ private struct MixCard<Option: Hashable>: View {
         VStack(spacing: 0) {
             CardTitle(color: color, title: title, trailing: headerButton)
             if editing {
-                Text("Drag the points in the box: the upper line is this song, the lower one the next.")
+                Text("Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it.")
                     .font(.footnote).foregroundStyle(.secondaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 18).padding(.top, 12)

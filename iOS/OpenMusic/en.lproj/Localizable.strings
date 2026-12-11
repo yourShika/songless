@@ -1270,4 +1270,4 @@
 
 /* Transition editor (customize) */
 "Customize" = "Customize";
-"Drag the points in the box: the upper line is this song, the lower one the next." = "Drag the points in the box: the upper line is this song, the lower one the next.";
+"Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it." = "Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it.";
