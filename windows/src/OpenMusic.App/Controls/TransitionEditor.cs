@@ -462,7 +462,7 @@ public sealed class TransitionEditor
             return;
         }
         if (editing)
-            _pagePanel.Children.Add(new TextBlock { Text = T("Drag the points in the box: the upper line is this song, the lower one the next."), Opacity = 0.75, TextWrapping = TextWrapping.Wrap });
+            _pagePanel.Children.Add(new TextBlock { Text = T("Drag the points in the box: the upper line is this song, the lower one the next. Click the box to add a point, click a point (or right-click it) to remove it."), Opacity = 0.75, TextWrapping = TextWrapping.Wrap });
         if (_page != TransitionPage.Volume && _page != TransitionPage.Timing && !FlowHost.EffectsAvailable)
             _pagePanel.Children.Add(new TextBlock { Text = T("Filters and echo aren't available on this PC: only the volume part plays."), Opacity = 0.75, TextWrapping = TextWrapping.Wrap });
 
@@ -900,7 +900,7 @@ public sealed class TransitionEditor
 
     private enum DragKind { A, B, Length, Handle }
 
-    private sealed record DragState(DragKind Kind, double StartX, TransitionChoice From, double Scale, double Length);
+    private sealed record DragState(DragKind Kind, double StartX, TransitionChoice From, double Scale, double Length, double StartY = 0);
 
     private DragState? _drag;
     /// <summary>The beats the dragged song has moved by so far.</summary>
@@ -925,9 +925,15 @@ public sealed class TransitionEditor
                     var d = Math.Sqrt((c.X - p.X) * (c.X - p.X) + (c.Y - p.Y) * (c.Y - p.Y));
                     if (d < best.Distance) best = (song, i, d);
                 }
-            if (best.Song < 0) return;
+            // A right click on a point takes it away at once.
+            if (best.Song >= 0 && e.GetCurrentPoint(_deck).Properties.IsRightButtonPressed)
+            {
+                TapPoint(p, (best.Song, best.Index));
+                e.Handled = true;
+                return;
+            }
             _handle = (best.Song, best.Index);
-            _drag = new DragState(DragKind.Handle, p.X, _choice, Scale, plan.Length);
+            _drag = new DragState(DragKind.Handle, p.X, _choice, Scale, plan.Length, p.Y);
             DrawOverlay();
         }
         else
@@ -950,7 +956,8 @@ public sealed class TransitionEditor
         switch (drag.Kind)
         {
             case DragKind.Handle:
-                MoveHandle(p);
+                // Moved a little: a drag of the point, not a click.
+                if (Math.Abs(dx) + Math.Abs(p.Y - drag.StartY) >= 4) MoveHandle(p);
                 break;
             case DragKind.Length:
             {
@@ -999,7 +1006,7 @@ public sealed class TransitionEditor
 
     private void MoveHandle(Point loc)
     {
-        if (_handle is not { } handle || _editing is not { } part || _choice.Mix is not { } mix || Curves(mix, part) is not { } pair) return;
+        if (_handle is not { } handle || handle.Song < 0 || _editing is not { } part || _choice.Mix is not { } mix || Curves(mix, part) is not { } pair) return;
         var box = Box;
         var (top, bottom, reach) = Lanes(box);
         var curve = handle.Song == 0 ? pair.A : pair.B;
@@ -1018,8 +1025,43 @@ public sealed class TransitionEditor
         RestartPreview();
     }
 
+    /// <summary>On a point between the ends: takes it away. Elsewhere in the box: adds one to the nearer song's curve
+    /// (the first song's in the upper half), at the level clicked.</summary>
+    private void TapPoint(Point loc, (int Song, int Index) clicked)
+    {
+        if (_editing is not { } part || _choice.Mix is not { } mix || Curves(mix, part) is not { } pair) return;
+        var box = Box;
+        var song = clicked.Song >= 0 ? clicked.Song : loc.Y < box.Top + box.Height / 2 ? 0 : 1;
+        var points = (song == 0 ? pair.A : pair.B).Points.ToList();
+        if (clicked.Song >= 0)
+        {
+            if (clicked.Index <= 0 || clicked.Index >= points.Count - 1) return;
+            points.RemoveAt(clicked.Index);
+        }
+        else
+        {
+            if (!box.Contains(loc)) return;
+            var (top, bottom, reach) = Lanes(box);
+            var x = (loc.X - box.Left) / Math.Max(1, box.Width);
+            var y = song == 0 ? 1 - (loc.Y - top) / reach : (bottom - loc.Y) / reach;
+            if (x <= 0.03 || x >= 0.97 || points.Any(q => Math.Abs(q.X - x) < 0.03)) return;
+            points.Add(new TransitionCurve.Point(x, Math.Clamp(y, 0, 1)));
+        }
+        var curve = new TransitionCurve(points);
+        var next = song == 0 ? pair with { A = curve } : pair with { B = curve };
+        Change(_choice with { Mix = WithCurves(mix, part, next) });
+    }
+
     private void Deck_PointerReleased(object sender, PointerRoutedEventArgs e)
     {
+        // A click while customizing: a point where there is none, or the point clicked taken away.
+        var p = e.GetCurrentPoint(_deck).Position;
+        if (_drag is { Kind: DragKind.Handle } drag && _handle is { } clicked && Math.Abs(p.X - drag.StartX) + Math.Abs(p.Y - drag.StartY) < 4)
+        {
+            _drag = null;
+            _handle = null;
+            TapPoint(p, clicked);
+        }
         EndDrag();
         _deck.ReleasePointerCapture(e.Pointer);
     }
@@ -1296,6 +1338,15 @@ public sealed class TransitionEditor
                 Change(_choice with { Mix = WithCurves(mix, part, next) });
                 break;
             }
+            case ["add", var px, var py] when _plan is not null:
+            {
+                var box = Box;
+                TapPoint(new Point(box.Left + double.Parse(px, CultureInfo.InvariantCulture) * box.Width, double.Parse(py, CultureInfo.InvariantCulture)), (-1, -1));
+                break;
+            }
+            case ["remove", var song, var index]:
+                TapPoint(default, (int.Parse(song, CultureInfo.InvariantCulture), int.Parse(index, CultureInfo.InvariantCulture)));
+                break;
             case ["done"]: _editing = null; Refresh(); break;
             case ["preview"]: await StartPreviewAsync(); break;
             case ["stop"]: StopPreview(); break;

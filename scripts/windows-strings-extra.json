@@ -634,7 +634,8 @@
     "Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play & Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.": "„Lückenlose Alben“ spielt die Titel eines Albums ohne Pause nacheinander, so wie die Platte gemacht wurde. „Weich starten & pausieren“ macht Start und Stopp sanfter. Überblenden funktioniert bei Titeln von YouTube Music; Spotify nutzt die eigene Einstellung in der Spotify-App.",
     "YouTube Music and Spotify in one fast player, on all your devices.": "YouTube Music und Spotify in einem schnellen Player, auf all deinen Geräten.",
     "Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts.": "Songs beginnen dort, wo ihr Ton beginnt, und der nächste Song (oder die Überblendung) startet dort, wo ein langes leises Ende beginnt.",
-    "Filters and echo aren't available on this PC: only the volume part plays.": "Filter und Echo gibt es auf diesem PC nicht: Nur die Lautstärke wird gespielt."
+    "Filters and echo aren't available on this PC: only the volume part plays.": "Filter und Echo gibt es auf diesem PC nicht: Nur die Lautstärke wird gespielt.",
+    "Drag the points in the box: the upper line is this song, the lower one the next. Click the box to add a point, click a point (or right-click it) to remove it.": "Zieh die Punkte im Kasten: Die obere Linie ist dieser Song, die untere der nächste. Klick in den Kasten, um einen Punkt hinzuzufügen, und auf einen Punkt (oder Rechtsklick), um ihn zu entfernen."
   },
   "pl": {
     "Couldn't move it. {0}": "Nie udało się przenieść. {0}",
@@ -1271,6 +1272,7 @@
     "Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play & Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.": "„Albumy bez przerw” odtwarza utwory z jednego albumu jeden po drugim, tak jak powstała płyta. „Płynny start i pauza” łagodzi rozpoczynanie i zatrzymywanie. Płynne przejście działa dla utworów z YouTube Music; Spotify używa własnego ustawienia w aplikacji Spotify.",
     "YouTube Music and Spotify in one fast player, on all your devices.": "YouTube Music i Spotify w jednym szybkim odtwarzaczu, na wszystkich Twoich urządzeniach.",
     "Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts.": "Utwory zaczynają się tam, gdzie zaczyna się dźwięk, a następny utwór (lub przenikanie) startuje tam, gdzie zaczyna się długie ciche zakończenie.",
-    "Filters and echo aren't available on this PC: only the volume part plays.": "Filtry i echo nie są dostępne na tym komputerze: działa tylko głośność."
+    "Filters and echo aren't available on this PC: only the volume part plays.": "Filtry i echo nie są dostępne na tym komputerze: działa tylko głośność.",
+    "Drag the points in the box: the upper line is this song, the lower one the next. Click the box to add a point, click a point (or right-click it) to remove it.": "Przeciągaj punkty w ramce: górna linia to ten utwór, dolna następny. Kliknij ramkę, aby dodać punkt, a punkt (lub kliknij go prawym przyciskiem), aby go usunąć."
   }
 }

@@ -1416,10 +1416,6 @@
     <value>Protected on SoundCloud, no copy found elsewhere.</value>
     <comment>Protected on SoundCloud, no copy found elsewhere.</comment>
   </data>
-  <data name="T_4ABCFEF6" xml:space="preserve">
-    <value>Drag the points in the box: the upper line is this song, the lower one the next.</value>
-    <comment>Drag the points in the box: the upper line is this song, the lower one the next.</comment>
-  </data>
   <data name="T_4B058728" xml:space="preserve">
     <value>Settings</value>
     <comment>Settings</comment>
@@ -2819,6 +2815,10 @@
   <data name="T_9B586F9E" xml:space="preserve">
     <value>Sort and Filter</value>
     <comment>Sort and Filter</comment>
+  </data>
+  <data name="T_9B5F69AA" xml:space="preserve">
+    <value>Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it.</value>
+    <comment>Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it.</comment>
   </data>
   <data name="T_9BF8D980" xml:space="preserve">
     <value>When a Song Can't Play</value>

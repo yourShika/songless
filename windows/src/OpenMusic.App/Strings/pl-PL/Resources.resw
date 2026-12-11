@@ -2120,10 +2120,6 @@
     <value>Chroniony na SoundCloud, nigdzie indziej nie znaleziono kopii.</value>
     <comment>Protected on SoundCloud, no copy found elsewhere.</comment>
   </data>
-  <data name="T_4ABCFEF6" xml:space="preserve">
-    <value>Przeciągaj punkty w ramce: górna linia to ten utwór, dolna następny.</value>
-    <comment>Drag the points in the box: the upper line is this song, the lower one the next.</comment>
-  </data>
   <data name="T_4B021B10" xml:space="preserve">
     <value>{0} min</value>
     <comment>{0} minutes</comment>
@@ -4268,6 +4264,10 @@
     <value>Sortuj i filtruj</value>
     <comment>Sort and Filter</comment>
   </data>
+  <data name="T_9B5F69AA" xml:space="preserve">
+    <value>Przeciągaj punkty w ramce: górna linia to ten utwór, dolna następny. Stuknij ramkę, aby dodać punkt, a punkt, aby go usunąć.</value>
+    <comment>Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it.</comment>
+  </data>
   <data name="T_9BA5162B" xml:space="preserve">
     <value>Wyszukiwanie {0} z {1}…</value>
     <comment>Looking up {0} of {1}…</comment>
@@ -6095,6 +6095,10 @@
   <data name="T_E24D9C59" xml:space="preserve">
     <value>Nie można odtworzyć tego utworu: {0}</value>
     <comment>Can't play this track: {0}</comment>
+  </data>
+  <data name="T_E252C320" xml:space="preserve">
+    <value>Przeciągaj punkty w ramce: górna linia to ten utwór, dolna następny. Kliknij ramkę, aby dodać punkt, a punkt (lub kliknij go prawym przyciskiem), aby go usunąć.</value>
+    <comment>Drag the points in the box: the upper line is this song, the lower one the next. Click the box to add a point, click a point (or right-click it) to remove it.</comment>
   </data>
   <data name="T_E27F342A" xml:space="preserve">
     <value>Pozycja</value>

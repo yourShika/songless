@@ -2120,10 +2120,6 @@
     <value>Auf SoundCloud geschützt, keine Kopie anderswo gefunden.</value>
     <comment>Protected on SoundCloud, no copy found elsewhere.</comment>
   </data>
-  <data name="T_4ABCFEF6" xml:space="preserve">
-    <value>Zieh die Punkte im Kasten: Die obere Linie ist dieser Song, die untere der nächste.</value>
-    <comment>Drag the points in the box: the upper line is this song, the lower one the next.</comment>
-  </data>
   <data name="T_4B021B10" xml:space="preserve">
     <value>{0} Minuten</value>
     <comment>{0} minutes</comment>
@@ -4268,6 +4264,10 @@
     <value>Sortieren und filtern</value>
     <comment>Sort and Filter</comment>
   </data>
+  <data name="T_9B5F69AA" xml:space="preserve">
+    <value>Zieh die Punkte im Kasten: Die obere Linie ist dieser Song, die untere der nächste. Tipp in den Kasten, um einen Punkt hinzuzufügen, und auf einen Punkt, um ihn zu entfernen.</value>
+    <comment>Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it.</comment>
+  </data>
   <data name="T_9BA5162B" xml:space="preserve">
     <value>Suche {0} von {1} …</value>
     <comment>Looking up {0} of {1}…</comment>
@@ -6095,6 +6095,10 @@
   <data name="T_E24D9C59" xml:space="preserve">
     <value>Dieser Titel kann nicht abgespielt werden: {0}</value>
     <comment>Can't play this track: {0}</comment>
+  </data>
+  <data name="T_E252C320" xml:space="preserve">
+    <value>Zieh die Punkte im Kasten: Die obere Linie ist dieser Song, die untere der nächste. Klick in den Kasten, um einen Punkt hinzuzufügen, und auf einen Punkt (oder Rechtsklick), um ihn zu entfernen.</value>
+    <comment>Drag the points in the box: the upper line is this song, the lower one the next. Click the box to add a point, click a point (or right-click it) to remove it.</comment>
   </data>
   <data name="T_E27F342A" xml:space="preserve">
     <value>Position</value>
