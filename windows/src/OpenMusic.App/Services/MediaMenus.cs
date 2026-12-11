@@ -13,7 +13,7 @@ namespace OpenMusic.App.Services;
 /// Account actions show only while signed in, and writes go out bound to the account the menu was opened for: a sign-in
 /// that changes meanwhile makes the write fail rather than land in another account.
 /// </summary>
-public static class MediaMenus
+public static partial class MediaMenus
 {
     private static AppServices S => App.Services;
     /// <summary>The main service (Home, the sidebar's playlists). Menus for an item use its own service (<see cref="P"/>).</summary>
@@ -88,7 +88,7 @@ public static class MediaMenus
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(CopyLinkItem(MediaItem.Of(track)));
         };
-        return menu;
+        return WithShellItems(menu, () => TrackShellItems([track]));
     }
 
     /// <summary>The menu for several selected songs: what applies to all of them at once.</summary>
@@ -112,7 +112,7 @@ public static class MediaMenus
                 && owner.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing))
                 menu.Items.Add(RemoveFromPlaylistItem(() => _ = RemoveAsync(tracks, playlist, WriteAccount(owner), removed)));
         };
-        return menu;
+        return WithShellItems(menu, () => TrackShellItems(tracks));
     }
 
     private static MenuFlyoutItem PlayNextItem(IReadOnlyList<Track> tracks, string what, PlaybackContext? context = null) =>
@@ -177,7 +177,7 @@ public static class MediaMenus
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(CopyLinkItem(MediaItem.Of(album)));
         };
-        return menu;
+        return WithShellItems(menu, () => AlbumShellItems(album));
     }
 
     public static MenuFlyout ForArtist(Artist artist)
@@ -210,7 +210,7 @@ public static class MediaMenus
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(CopyLinkItem(MediaItem.Of(playlist)));
         };
-        return menu;
+        return WithShellItems(menu, () => PlaylistShellItems(playlist));
     }
 
     // MARK: Pieces
@@ -348,7 +348,7 @@ public static class MediaMenus
             menu.Items.Add(Item(T("Rename…"), RenameGlyph, "MenuRenameMix", () => _ = RenameMixAsync(current)));
             menu.Items.Add(Item(T("Delete Playlist…"), DeleteGlyph, "MenuDeleteMix", () => _ = DeleteMixAsync(current)));
         };
-        return menu;
+        return WithShellItems(menu, () => MixShellItems(mix));
     }
 
     public static async Task RenameMixAsync(OpenMusic.Core.Library.Mix mix)

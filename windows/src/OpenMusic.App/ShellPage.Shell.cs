@@ -13,6 +13,19 @@ public sealed partial class ShellPage
     private FullscreenLyrics? _fullscreenLyrics;
     private AppWindowPresenter? _presenterBeforeFullscreen;
 
+    /// <summary>Downloads, below History in the sidebar.</summary>
+    private void AddShellNavItems()
+    {
+        var downloads = new NavigationViewItem { Content = Strings.T("Downloads"), Tag = "downloads", Icon = new FontIcon { Glyph = "\uE896" } };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(downloads, "NavDownloads");
+        var at = Nav.MenuItems.IndexOf(NavHistory);
+        Nav.MenuItems.Insert(at >= 0 ? at + 1 : Nav.MenuItems.Count, downloads);
+    }
+
+    /// <summary>The account menu's Windows extras, above Settings.</summary>
+    private static void AddShellMenuItems(MenuFlyout menu) =>
+        menu.Items.Add(Item(Strings.T("Import Playlist File…"), "\uE8B5", () => _ = PlaylistTransfer.ImportAsync(), "MenuImportPlaylist"));
+
     public bool IsFullscreenLyricsOpen => _fullscreenLyrics?.IsOpen == true;
 
     public void ToggleFullscreenLyrics() => ShowFullscreenLyrics(!IsFullscreenLyricsOpen);

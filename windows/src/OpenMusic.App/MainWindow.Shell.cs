@@ -24,6 +24,8 @@ public sealed partial class MainWindow
     private void StartShellFeatures()
     {
         var services = App.Services;
+        // Downloaded songs play from disk (every run: a demo's downloads stay in its own folder).
+        DownloadCenter.Start(services);
         if (services.Options.IsSnapshot) return;
         _tray = new TrayIcon(Hwnd, _hook, Path.Combine(AppContext.BaseDirectory, "Assets", "Songless.ico"))
         {

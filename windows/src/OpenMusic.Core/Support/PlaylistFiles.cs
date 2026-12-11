@@ -39,6 +39,19 @@ public sealed record PlaylistFileEntry
         }
     }
 
+    /// <summary>The song as a search on <paramref name="service"/> should find it, for <c>SongMatcher</c>: title, the
+    /// artists (split at commas and ampersands) and length.</summary>
+    public Track Target(ProviderId service) => new()
+    {
+        ProviderID = "",
+        Provider = service,
+        Title = Title,
+        Artists = Artist.Split([", ", " & ", "; "], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(a => new ArtistRef(null, a)).ToList(),
+        Album = Album.Length > 0 ? new AlbumRef(null, Album) : null,
+        Duration = Duration,
+    };
+
     public static PlaylistFileEntry Of(Track track) => new()
     {
         Title = track.Title,
@@ -130,6 +143,17 @@ public static class PlaylistFiles
 
     /// <summary>Reads a playlist file by its content: M3U/M3U8 when it starts with <c>#EXTM3U</c> or holds no commas
     /// on its first lines, CSV otherwise.</summary>
+    /// <summary>The playlist's name: an M3U8's <c>#PLAYLIST:</c> line, else the file's name without extension.</summary>
+    public static string NameIn(string text, string? fileName)
+    {
+        foreach (var raw in text.Split('\n').Take(50))
+        {
+            var line = raw.Trim().TrimStart('\uFEFF');
+            if (line.StartsWith("#PLAYLIST:", StringComparison.OrdinalIgnoreCase) && line[10..].Trim() is { Length: > 0 } name) return name;
+        }
+        return Path.GetFileNameWithoutExtension(fileName ?? "") is { Length: > 0 } file ? file : "Imported Playlist";
+    }
+
     public static IReadOnlyList<PlaylistFileEntry> Read(string text, string? fileName = null)
     {
         text = text.TrimStart('﻿');

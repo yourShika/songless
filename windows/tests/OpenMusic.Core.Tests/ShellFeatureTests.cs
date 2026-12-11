@@ -98,6 +98,24 @@ public class PlaylistFilesTests
 
     [Fact]
     public void SafeFileNames() => Assert.Equal("AC DC Best Of", PlaylistFiles.SafeFileName("AC/DC: Best Of?"));
+
+    [Fact]
+    public void NameComesFromPlaylistLineElseFileName()
+    {
+        Assert.Equal("Road Trip", PlaylistFiles.NameIn("#EXTM3U\n#PLAYLIST:Road Trip\nhttps://x\n", "other.m3u8"));
+        Assert.Equal("My List", PlaylistFiles.NameIn("Title,Artist\nA,B\n", @"C:\Music\My List.csv"));
+        Assert.Equal("Imported Playlist", PlaylistFiles.NameIn("", null));
+    }
+
+    [Fact]
+    public void TargetSplitsArtistsForMatching()
+    {
+        var t = new PlaylistFileEntry { Title = "Song", Artist = "A, B & C", Album = "LP", Duration = 200 }.Target(ProviderId.SoundCloud);
+        Assert.Equal(ProviderId.SoundCloud, t.Provider);
+        Assert.Equal(["A", "B", "C"], t.Artists.Select(a => a.Name));
+        Assert.Equal("LP", t.Album?.Title);
+        Assert.Equal(200, t.Duration);
+    }
 }
 
 public class HotkeyTests
