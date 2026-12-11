@@ -19,7 +19,6 @@ let package = Package(
         .library(name: "YouTubeMusicKit", targets: ["YouTubeMusicKit"]),
         .library(name: "SpotifyKit", targets: ["SpotifyKit"]),
         .library(name: "SoundCloudKit", targets: ["SoundCloudKit"]),
-        .library(name: "OpenMusicSync", targets: ["OpenMusicSync"]),
         .library(name: "SonglessHubKit", targets: ["SonglessHubKit"]),
     ],
     targets: [
@@ -35,7 +34,8 @@ let package = Package(
         // SoundCloud via the web app's own API (api-v2), with a client_id read from soundcloud.com's scripts.
         .target(name: "SoundCloudKit", dependencies: ["OpenMusicCore"]),
 
-        // Cross-device sync over Convex (sync/convex): pairing, presence, playback state, handoff, remote commands.
+        // The macOS app's hosted sync over Convex (sync/convex): accounts, presence, playback state, handoff, remote
+        // commands. Only the Mac app (an upstream leftover) uses it; the iPhone and Windows apps use the Songless Hub.
         .target(name: "OpenMusicSync", dependencies: ["OpenMusicCore"]),
 
         // The Songless Hub client (hub/PROTOCOL.md): pairing, pinning, the WebSocket session, discovery. Foundation only,

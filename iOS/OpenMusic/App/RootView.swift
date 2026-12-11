@@ -27,9 +27,8 @@ struct OpenMusicMobileApp: App {
                 .overlay { LaunchCurtain(ready: model.homeShown) }
                 .onOpenURL { model.handle(url: $0) }
                 .onContinueUserActivity(AppModel.playPlaylistActivity) { model.continueActivity($0) }
-                // Sync heartbeats only while in the foreground or playing; coming back reconnects at once.
+                // The hub connection only while in the foreground or playing; coming back reconnects at once.
                 .onChange(of: scenePhase) { _, phase in
-                    model.sync?.setForeground(phase == .active)
                     model.hub?.setForeground(phase == .active)
                     if phase == .active {
                         model.backfillSpotifyHistory()
@@ -104,12 +103,10 @@ struct RootView: View {
                     .presentationDetents(id == .spotify ? [.medium] : [.large])
             }
         }
-        // The first-run flow: Welcome, Your music, Sync, Approve this device. Home loads underneath.
+        // The first-run flow: Welcome, Your Music, Your other devices. Home loads underneath.
         .fullScreenCover(isPresented: Binding(get: { model.firstRun != nil }, set: { if !$0, model.firstRun != nil { model.finishFirstRun() } })) {
             if let flow = model.firstRun { FirstRunView(flow: flow).environment(\.locale, model.locale) }
         }
-        // Another device asks for this iPhone's sign-in key.
-        .modifier(KeyRequestAlert())
         .mixSheets()
         .overlay(alignment: .top) { ToastView() }
         .onGeometryChange(for: Bool.self) { geo in

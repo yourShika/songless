@@ -1,5 +1,4 @@
 import OpenMusicCore
-import OpenMusicSync
 import Observation
 import SoundCloudKit
 import SpotifyKit
@@ -31,9 +30,9 @@ enum NowPlayingMode: Hashable {
 
 /// The iPhone app's single source of truth: providers, the one `PlayerController`, navigation, library state.
 ///
-/// Sync and other features built outside the core screens attach through `player` (a `SyncCoordinator` drives it
-/// like any other caller) and through `extensions` (views shown above the mini player and in Now Playing, URL
-/// handlers). See `iOS/README.md`.
+/// The Songless Hub and other features built outside the core screens attach through `player` (`HubSession` drives it
+/// like any other caller) and through `extensions` (views shown above the mini player, URL handlers). See
+/// `iOS/README.md`.
 @MainActor
 @Observable
 final class AppModel {
@@ -56,15 +55,13 @@ final class AppModel {
     let privateSession = PrivateSession()
     /// The last activity offered to Siri Suggestions (kept so it stays current).
     @ObservationIgnored var donatedActivity: NSUserActivity?
-    /// OpenMusic Sync (the account, handoff, sign-ins, settings). Nil in sample-data runs.
-    private(set) var sync: SyncHub?
     /// The listener's own Songless Hub (Settings › Devices & Hub): other devices, remote control, transfer. Nil in
     /// sample-data runs.
     private(set) var hub: HubSession?
     /// Settings › Discord: the song on the listener's Discord profile. Only in builds with Discord's SDK.
     private(set) var discord: DiscordPresence?
-    /// The first-run flow (`FirstRunView`, full screen): Welcome, Your music, Sync, Approve this device. Set at the
-    /// first launch (`FirstRun.shouldShow`); nil once finished or skipped.
+    /// The first-run flow (`FirstRunView`, full screen): Welcome, Your Music, Your other devices. Set at the first
+    /// launch (`FirstRun.shouldShow`); nil once finished or skipped.
     var firstRun: FirstRunFlow?
     @ObservationIgnored let cache = PageCache()
     /// Canvas loops by track (nil: the song has no video), for this run.
@@ -248,7 +245,6 @@ final class AppModel {
         if !options.isSnapshot, options.selfTest == nil, FirstRun.showAtLaunch(anyServiceSignedIn: providers.contains(where: \.isSignedIn)) {
             firstRun = FirstRunFlow(model: self)
         }
-        startSync()
         startHub()
         startDiscord()
         // URL handlers are in place now: take the links that arrived while sessions were restoring.
@@ -261,18 +257,6 @@ final class AppModel {
         startDownloads()
         replaceLyricCanvases()
         Task { await checkForUpdate() }
-    }
-
-    /// Sync starts after the providers restored their sessions, so their sign-ins can be compared with the library's.
-    private func startSync() {
-        guard !options.mock, sync == nil else { return }
-        let hub = SyncHub(model: self)
-        sync = hub
-        #if DEBUG
-        if options.syncSelfTest { SyncSelfTest.start(hub) }
-        #endif
-        // Local first: nothing leaves the phone for a sync server until the listener names their own.
-        if Self.hasOwnServer { hub.start() }
     }
 
     private func startDiscord() {
@@ -296,28 +280,11 @@ final class AppModel {
         session.start()
     }
 
-    /// The listener entered their own sync server (Settings › Sync Server). Without one, Songless talks to no
-    /// server of its own at all: only to YouTube Music, Spotify, SoundCloud and LRCLIB.
-    static var hasOwnServer: Bool { UserDefaults.standard.string(forKey: SyncServer.defaultsKey) != nil }
-
     /// The first-run flow finished or was skipped: Home, and the flow never comes back by itself.
     func finishFirstRun() {
         FirstRun.markFinished()
         firstRun = nil
         tab = .home
-        sync?.refreshApprovalBanner()
-    }
-
-    #if DEBUG
-    /// Snapshot runs: show the account screens with a hub that never connects.
-    func usePreviewSync(_ hub: SyncHub?) { sync = hub }
-    #endif
-
-    /// After switching servers: a new sync session against the new server.
-    func restartSync() {
-        sync?.stop()
-        sync = nil
-        startSync()
     }
 
     // MARK: Providers
@@ -1101,14 +1068,12 @@ struct LRUCache<Key: Hashable, Value> {
 
 /// Places other features plug into without editing the core screens.
 ///
-/// - `miniPlayerBanner`: shown just above the mini player on every tab (for example "Continue from Mac").
-/// - `nowPlayingAccessory`: shown in Now Playing's bottom bar next to AirPlay (for example a Devices button).
+/// - `miniPlayerBanner`: shown just above the mini player on every tab.
 /// - `urlHandlers`: tried in order for `openmusic://` links; return true to claim the link.
 @MainActor
 @Observable
 final class AppExtensions {
     var miniPlayerBanner: AnyView?
-    var nowPlayingAccessory: AnyView?
     @ObservationIgnored var urlHandlers: [@MainActor (URL) -> Bool] = []
 }
 
@@ -1121,8 +1086,6 @@ final class AppExtensions {
 /// - `OpenMusicScreen`: open one screen for a screenshot (see `SnapshotDriver`).
 /// - `OpenMusicSelfTest`: `live` runs the live YouTube Music check (see `SelfTest`); `perf`, with mock, records frame
 ///   timings for the main transitions (see `PerfSelfTest`).
-/// - `OpenMusicSyncSelfTest`: logs sync events, takes `openmusic://test/…` commands and accepts the probe's fake test
-///   sign-ins (see `SyncSelfTest`).
 /// - `OpenMusicOpenURL`: Debug builds only. Opens this `openmusic://` link at once, before launch finished (as a cold
 ///   start from a link does).
 struct LaunchOptions {
@@ -1132,9 +1095,6 @@ struct LaunchOptions {
     var signedOut = false
     var screen: String?
     var selfTest: String?
-    var syncSelfTest = false
-    /// `-OpenMusicSyncJWTFile <path>` (Debug, self-test): sign in to sync with the Clerk JWT in this file.
-    var syncJWTFile: URL?
     var openURL: URL?
 
     static var current: LaunchOptions {
@@ -1148,8 +1108,6 @@ struct LaunchOptions {
         options.signedOut = flag("SignedOut")
         options.screen = argument("Screen", in: arguments)
         options.selfTest = argument("SelfTest", in: arguments)
-        options.syncSelfTest = flag("SyncSelfTest")
-        options.syncJWTFile = argument("SyncJWTFile", in: arguments).map { URL(fileURLWithPath: $0) }
         options.openURL = argument("OpenURL", in: arguments).flatMap(URL.init(string:))
         #endif
         return options

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# The first-run flow on the Mac and the iPhone, live against the dev deployment (sensible-barracuda-214) and the
-# OpenMusic Clerk development instance, captured for design review (docs/onboarding.md).
-#   scripts/onboarding-shots-apple.sh <out-dir> [mac|ios|both]     from the Linux checkout
+# The macOS app's first-run flow (with its hosted-sync steps), live against the dev deployment (sensible-barracuda-214)
+# and the OpenMusic Clerk development instance, captured for design review. The iPhone app no longer has these steps
+# (its first run is Welcome, Your Music, Your other devices: `scripts/ios-sim.sh <slot> snapshots` with
+# SCREENS="welcome welcome-music welcome-devices"), so `ios` and `both` stop with a note; the iPhone code below is kept
+# only until the Mac's sync goes too.
+#   scripts/onboarding-shots-apple.sh <out-dir> [mac]              from the Linux checkout
 #   scripts/onboarding-shots-apple.sh --remote <what>                on the build Mac (called by the line above)
 #
 # The Linux side makes two Clerk test users (`+clerk_test` addresses: every email code is 424242) through the Backend
@@ -28,8 +31,12 @@ if [[ "${1:-}" != --remote && "${1:-}" != --capture ]]; then
   . scripts/env.sh
   need OPENMUSIC_MAC_HOST
   mini="$OPENMUSIC_MAC_HOST"
-  dest="${1:?usage: scripts/onboarding-shots-apple.sh <out-dir> [mac|ios|both]}"
-  what="${2:-both}"
+  dest="${1:?usage: scripts/onboarding-shots-apple.sh <out-dir> [mac]}"
+  what="${2:-mac}"
+  if [[ "$what" != mac ]]; then
+    echo "the iPhone's first run has no sync steps any more: use scripts/ios-sim.sh <slot> snapshots with SCREENS=\"welcome welcome-music welcome-devices\"" >&2
+    exit 2
+  fi
   mkdir -p "$dest"
   [[ -x "$clerk" ]] || { echo "needs $clerk (Clerk Backend API helper for the dev instance)" >&2; exit 2; }
   run="$(date +%s)$RANDOM"

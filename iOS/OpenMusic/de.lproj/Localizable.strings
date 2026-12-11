@@ -1275,3 +1275,12 @@
 /* Flow */
 "Show Transitions on the Progress Bar" = "Übergänge auf der Fortschrittsleiste zeigen";
 "The progress bar marks where the next song comes in and how long both play together." = "Die Fortschrittsleiste zeigt, wo der nächste Song einsetzt und wie lange beide zusammen spielen.";
+/* First run: Your Music, Your other devices */
+"Search and play without an account. Sign in for your likes, playlists and the artists you follow." = "Suchen und abspielen ohne Konto. Melde dich an für deine Likes, Playlists und die Künstler, denen du folgst.";
+"Sign in to SoundCloud" = "Bei SoundCloud anmelden";
+"Paired" = "Gekoppelt";
+"Your Other Devices" = "Deine anderen Geräte";
+"With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them." = "Mit einem Songless Hub sehen dieses iPhone und dein Computer, was auf dem anderen läuft, steuern es und geben die Wiedergabe hin und her.";
+"A small relay you run yourself, on a computer at home. Nothing goes through a cloud." = "Ein kleiner Vermittler, den du selbst betreibst, auf einem Computer zu Hause. Nichts läuft über eine Cloud.";
+"Optional. Songless works fully without it; you can set it up any time in Settings › Devices & Hub." = "Optional. Songless funktioniert auch ohne ihn vollständig; du kannst ihn jederzeit unter Einstellungen › Geräte & Hub einrichten.";
+"Set Up the Hub" = "Hub einrichten";

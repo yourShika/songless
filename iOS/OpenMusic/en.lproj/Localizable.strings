@@ -1275,3 +1275,12 @@
 /* Flow */
 "Show Transitions on the Progress Bar" = "Show Transitions on the Progress Bar";
 "The progress bar marks where the next song comes in and how long both play together." = "The progress bar marks where the next song comes in and how long both play together.";
+/* First run: Your Music, Your other devices */
+"Search and play without an account. Sign in for your likes, playlists and the artists you follow." = "Search and play without an account. Sign in for your likes, playlists and the artists you follow.";
+"Sign in to SoundCloud" = "Sign in to SoundCloud";
+"Paired" = "Paired";
+"Your Other Devices" = "Your Other Devices";
+"With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them." = "With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them.";
+"A small relay you run yourself, on a computer at home. Nothing goes through a cloud." = "A small relay you run yourself, on a computer at home. Nothing goes through a cloud.";
+"Optional. Songless works fully without it; you can set it up any time in Settings › Devices & Hub." = "Optional. Songless works fully without it; you can set it up any time in Settings › Devices & Hub.";
+"Set Up the Hub" = "Set Up the Hub";

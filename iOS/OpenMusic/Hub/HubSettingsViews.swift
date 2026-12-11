@@ -1,6 +1,5 @@
 import CoreImage.CIFilterBuiltins
 import OpenMusicCore
-import OpenMusicSync
 import SonglessHubKit
 import SwiftUI
 import VisionKit
@@ -448,10 +447,9 @@ struct HubPairingSheet: View {
     }
 
     private var device: HubDeviceInfo {
-        let info = DeviceInfo.current()
         let name = deviceName.trimmingCharacters(in: .whitespacesAndNewlines)
         return HubDeviceInfo(name: String((name.isEmpty ? Self.defaultName : name).prefix(64)), kind: HubDeviceKind.iPhone,
-                             model: info.model, appVersion: info.appVersion)
+                             model: ThisDevice.model, appVersion: ThisDevice.appVersion)
     }
 
     private func pair(_ probe: HubPairing.Probe) async {
@@ -485,9 +483,9 @@ struct HubPairingSheet: View {
         dismiss()
     }
 
-    /// The old sync's device name when there is one; iOS only tells apps "iPhone".
+    /// The device name an earlier build saved, when there is one; iOS only tells apps "iPhone".
     static var defaultName: String {
-        let saved = UserDefaults.standard.string(forKey: SyncHub.deviceNameKey)?.trimmingCharacters(in: .whitespaces)
+        let saved = UserDefaults.standard.string(forKey: HubSession.legacyDeviceNameKey)?.trimmingCharacters(in: .whitespaces)
         return saved?.isEmpty == false ? saved! : "iPhone"
     }
 }

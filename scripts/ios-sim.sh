@@ -72,7 +72,7 @@ shot() {
 snapshots() {
   local u; u="$(boot)"
   install
-  local screens="${SCREENS:-home new library library-liked library-signedout search search-recent search-empty album artist playlist shelf error nowplaying lyrics queue settings welcome welcome-signin account-signedout account-comparing account-allowed account-outdated account allow-device}"
+  local screens="${SCREENS:-home new library library-liked library-signedout search search-recent search-empty album artist playlist shelf error nowplaying lyrics queue settings welcome welcome-music welcome-devices}"
   for appearance in ${APPEARANCES:-light dark}; do
     xcrun simctl ui "$u" appearance "$appearance"
     for s in $screens; do
