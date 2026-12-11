@@ -54,6 +54,7 @@ public class BackupTests
         Assert.Equal(4.5, state.Equalizer.Gains[0]);
         Assert.Equal("glow", state.LyricsStyle);
         Assert.False(state.SongColoredProgress);
+        Assert.False(state.CleanTitles);
         Assert.True(state.DownloadLiked);
         Assert.Equal("de", state.Language);
         Assert.Equal(1795514400, state.HistoryForgetting.ClearedAt);

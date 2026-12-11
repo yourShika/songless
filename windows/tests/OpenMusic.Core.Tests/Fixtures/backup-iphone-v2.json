@@ -54,6 +54,7 @@
     "mixes.removed" : { "text" : { "_0" : "{\"0B5E2C1A-1111-4222-8333-444455556666\":1796457600}" } },
     "nowPlaying.lyricsStyle" : { "text" : { "_0" : "glow" } },
     "nowPlaying.songColoredProgress" : { "bool" : { "_0" : false } },
+    "nowPlaying.cleanTitles" : { "bool" : { "_0" : false } },
     "playback.autoplay" : { "bool" : { "_0" : false } },
     "playback.canvas" : { "bool" : { "_0" : false } },
     "playback.crossfadeCurve" : { "text" : { "_0" : "gentle" } },
