@@ -18,6 +18,9 @@ public sealed partial class LyricsView : UserControl
         set => Lines.ItemTemplate = (DataTemplate)Resources[value ? "LargeLineTemplate" : "LineTemplate"];
     }
 
+    /// <summary>Full-screen type (F11): huge, centered lines.</summary>
+    public void UseHugeType() => Lines.ItemTemplate = (DataTemplate)Resources["HugeLineTemplate"];
+
     /// <summary>Where the current line sits, as a fraction of the visible height.</summary>
     public double Anchor { get; set; } = 0.3;
 

@@ -23,6 +23,20 @@
                 Opacity="{x:Bind local:LyricsView.LineOpacity(IsCurrent, IsPast), Mode=OneWay}"
                 Padding="0,10" />
         </DataTemplate>
+        <!-- Full-screen lyrics (F11): big type, centered, light on the song's colors. -->
+        <DataTemplate x:Key="HugeLineTemplate" x:DataType="vm:LyricRow">
+            <TextBlock
+                Text="{x:Bind Text}"
+                FontSize="46"
+                FontWeight="Bold"
+                LineHeight="58"
+                TextWrapping="Wrap"
+                TextAlignment="Center"
+                HorizontalAlignment="Center"
+                Foreground="White"
+                Opacity="{x:Bind local:LyricsView.LineOpacity(IsCurrent, IsPast), Mode=OneWay}"
+                Padding="0,14" />
+        </DataTemplate>
         <Style x:Key="LyricItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
             <Setter Property="Padding" Value="12,0" />
             <Setter Property="Margin" Value="0" />

@@ -9,9 +9,9 @@ namespace OpenMusic.App.Services;
 /// Synced settings (autoplay, recent searches…) are also written through OpenMusic Sync when it's on (<see cref="SyncHub"/>).
 /// UI thread only; saves are debounced.
 /// </summary>
-public sealed class AppSettings
+public sealed partial class AppSettings
 {
-    public sealed class Data
+    public sealed partial class Data
     {
         [JsonPropertyName("theme")] public string Theme { get; set; } = "system";
         /// <summary>The first run was finished or skipped; it never shows again (an update doesn't reset it).</summary>

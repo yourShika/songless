@@ -72,6 +72,7 @@ public sealed partial class SettingsPage : Page
 
     private static IEnumerable<Category> Categories()
     {
+        yield return new("general", "\uE770", T("General"), GeneralSummary());
         yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs."));
         yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}");
         yield return new("crossfade", "", T("Crossfade"), CrossfadeSummary());
@@ -101,6 +102,7 @@ public sealed partial class SettingsPage : Page
         Scroller.ChangeView(null, 0, null, disableAnimation: true);
         switch (page)
         {
+            case "general": BuildGeneralPage(); break;
             case "services": BuildServicesPage(); break;
             case "playback": BuildPlaybackPage(); break;
             case "crossfade": BuildCrossfadePage(); break;

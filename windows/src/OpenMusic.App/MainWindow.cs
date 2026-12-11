@@ -14,7 +14,7 @@ namespace OpenMusic.App;
 /// The main window: Mica Alt backdrop, content extended into the title bar (the shell draws its own, with back and
 /// search), the media controls (SMTC) and the taskbar thumbnail buttons. The UI itself is <see cref="ShellPage"/>.
 /// </summary>
-public sealed class MainWindow : Window
+public sealed partial class MainWindow : Window
 {
     private readonly WindowHook _hook;
     private MiniPlayerWindow? _mini;
@@ -69,6 +69,7 @@ public sealed class MainWindow : Window
             if (e.WindowActivationState != WindowActivationState.Deactivated) UpdateForeground();
         };
         if (services.Options.Mini) services.Dispatcher.TryEnqueue(ShowMiniPlayer);
+        StartShellFeatures();
     }
 
     private bool? _foreground;
@@ -85,6 +86,7 @@ public sealed class MainWindow : Window
     /// <summary>Brings the window to the front (a second launch, the sign-in link coming back).</summary>
     public void BringToFront()
     {
+        ShowFromTray();
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
         Activate();
         Native.SetForegroundWindow(Hwnd);
@@ -125,7 +127,8 @@ public sealed class MainWindow : Window
         void Remember()
         {
             var state = (AppWindow.Presenter as OverlappedPresenter)?.State;
-            if (state == OverlappedPresenterState.Minimized) return;
+            // Minimized, or full screen (full-screen lyrics): not a place to come back to.
+            if (state is null or OverlappedPresenterState.Minimized) return;
             _placement ??= new AppSettings.WindowPlacement();
             _placement.Maximized = state == OverlappedPresenterState.Maximized;
             if (_placement.Maximized) return;

@@ -4,6 +4,288 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <!-- win-n-shell -->
+  <data name="T_05767C2C" xml:space="preserve">
+    <value>Inna aplikacja używa tych klawiszy.</value>
+    <comment>Another app uses these keys.</comment>
+  </data>
+  <data name="T_05B386C4" xml:space="preserve">
+    <value>YouTube prosi o potwierdzenie, że to nie bot. Pobieranie poczeka 30 minut.</value>
+    <comment>YouTube asks to confirm this isn't a bot. Downloads wait 30 minutes.</comment>
+  </data>
+  <data name="T_06F7A15F" xml:space="preserve">
+    <value>Tworzy kopię tej playlisty w wybranym serwisie: każdy utwór jest tam wyszukiwany po tytule, wykonawcy i długości. Utwory, których nie znajdzie, pojawią się na końcu na liście.</value>
+    <comment>Makes a copy of this playlist on the service you pick: each song is looked up there by title, artist and length. Songs it can't find are listed at the end.</comment>
+  </data>
+  <data name="T_0AC8A560" xml:space="preserve">
+    <value>Resetuj</value>
+    <comment>Reset</comment>
+  </data>
+  <data name="T_0F35C850" xml:space="preserve">
+    <value>Żadnego z {0} utworów nie znaleziono w {1}.</value>
+    <comment>None of the {0} songs were found on {1}.</comment>
+  </data>
+  <data name="T_0F7E20A7" xml:space="preserve">
+    <value>Nie znaleziono ({0})</value>
+    <comment>Not found ({0})</comment>
+  </data>
+  <data name="T_102A15A4" xml:space="preserve">
+    <value>Zapisano {0} ({1})</value>
+    <comment>Saved {0} ({1})</comment>
+  </data>
+  <data name="T_189C3D6D" xml:space="preserve">
+    <value>Anuluj pobieranie</value>
+    <comment>Cancel Download</comment>
+  </data>
+  <data name="T_1DB0B0EB" xml:space="preserve">
+    <value>YouTube prosi o potwierdzenie, że to nie bot. Pobieranie ruszy o {0}.</value>
+    <comment>YouTube asks to confirm this isn't a bot. Downloads go on at {0}.</comment>
+  </data>
+  <data name="T_1E781D74" xml:space="preserve">
+    <value>Usunięto pobrany utwór „{0}”</value>
+    <comment>Removed the download of “{0}”</comment>
+  </data>
+  <data name="T_29411D11" xml:space="preserve">
+    <value>Gdy utwór się zmienia, a {0} jest zminimalizowany lub w zasobniku, pokaż go w powiadomieniu.</value>
+    <comment>When the song changes while {0} is minimized or in the tray, show it in a notification.</comment>
+  </data>
+  <data name="T_2BABF312" xml:space="preserve">
+    <value>Usuń wszystkie…</value>
+    <comment>Remove All…</comment>
+  </data>
+  <data name="T_2ED41261" xml:space="preserve">
+    <value>Arkusz CSV</value>
+    <comment>CSV Spreadsheet</comment>
+  </data>
+  <data name="T_2F16D443" xml:space="preserve">
+    <value>Utworzono playlistę {0} „{1}”</value>
+    <comment>Made the {0} playlist “{1}”</comment>
+  </data>
+  <data name="T_304FF7FB" xml:space="preserve">
+    <value>Brak</value>
+    <comment>None</comment>
+  </data>
+  <data name="T_33F51201" xml:space="preserve">
+    <value>Przenieś „{0}”</value>
+    <comment>Convert “{0}”</comment>
+  </data>
+  <data name="T_3803BD7F" xml:space="preserve">
+    <value>Na YouTube Music nie ma kopii tego utworu do pobrania.</value>
+    <comment>No copy of this song on YouTube Music to download.</comment>
+  </data>
+  <data name="T_381D190F" xml:space="preserve">
+    <value>Powiadomienia</value>
+    <comment>Notifications</comment>
+  </data>
+  <data name="T_40AF9944" xml:space="preserve">
+    <value>Zamknij {0}</value>
+    <comment>Quit {0}</comment>
+  </data>
+  <data name="T_4312AF39" xml:space="preserve">
+    <value>Przenoszenie „{0}”</value>
+    <comment>Converting “{0}”</comment>
+  </data>
+  <data name="T_457577A0" xml:space="preserve">
+    <value>Nie udało się odczytać {0}. {1}</value>
+    <comment>Couldn't read {0}. {1}</comment>
+  </data>
+  <data name="T_46F785E2" xml:space="preserve">
+    <value>Zamknij pełny ekran</value>
+    <comment>Exit Full Screen</comment>
+  </data>
+  <data name="T_493FDEFD" xml:space="preserve">
+    <value>Tekst na pełnym ekranie</value>
+    <comment>Full-Screen Lyrics</comment>
+  </data>
+  <data name="T_4DB02F4B" xml:space="preserve">
+    <value>{0} z {1} utworów jest w „{2}”.</value>
+    <comment>{0} of {1} songs are in “{2}”.</comment>
+  </data>
+  <data name="T_538B10E9" xml:space="preserve">
+    <value>Otwórz</value>
+    <comment>Open</comment>
+  </data>
+  <data name="T_5561FD0B" xml:space="preserve">
+    <value>Ogólne</value>
+    <comment>General</comment>
+  </data>
+  <data name="T_56A9E67B" xml:space="preserve">
+    <value>z {0}</value>
+    <comment>from {0}</comment>
+  </data>
+  <data name="T_56E3FA15" xml:space="preserve">
+    <value>Playlista przeniesiona</value>
+    <comment>Playlist Converted</comment>
+  </data>
+  <data name="T_58B2486D" xml:space="preserve">
+    <value>Zapisane w {0}</value>
+    <comment>Saved in {0}</comment>
+  </data>
+  <data name="T_5A97DC75" xml:space="preserve">
+    <value>Nie pobrano</value>
+    <comment>Couldn't Download</comment>
+  </data>
+  <data name="T_61E416EC" xml:space="preserve">
+    <value>Steruj {0} tymi klawiszami z dowolnej aplikacji, także w tle. Klawisze multimedialne na klawiaturze działają i bez tego.</value>
+    <comment>Control {0} from any app with these keys, also while it's in the background. The media keys on your keyboard work without them.</comment>
+  </data>
+  <data name="T_6326591A" xml:space="preserve">
+    <value>Minimalizuj do zasobnika</value>
+    <comment>Minimize to Tray</comment>
+  </data>
+  <data name="T_669014A6" xml:space="preserve">
+    <value>Kliknij prawym przyciskiem utwór, album lub playlistę i wybierz Pobierz, aby słuchać bez internetu.</value>
+    <comment>Right-click a song, album or playlist and choose Download to listen without the internet.</comment>
+  </data>
+  <data name="T_66A173F8" xml:space="preserve">
+    <value>Anuluj wszystkie</value>
+    <comment>Cancel All</comment>
+  </data>
+  <data name="T_6AE3378C" xml:space="preserve">
+    <value>Importuj plik playlisty…</value>
+    <comment>Import Playlist File…</comment>
+  </data>
+  <data name="T_6AF4AC5E" xml:space="preserve">
+    <value>Pokaż {0}</value>
+    <comment>Show {0}</comment>
+  </data>
+  <data name="T_742C2322" xml:space="preserve">
+    <value>Usuń wszystkie</value>
+    <comment>Remove All</comment>
+  </data>
+  <data name="T_75407A7D" xml:space="preserve">
+    <value>Eksportuj plik playlisty…</value>
+    <comment>Export Playlist File…</comment>
+  </data>
+  <data name="T_780EFFDA" xml:space="preserve">
+    <value>Nic nie znaleziono</value>
+    <comment>Nothing Found</comment>
+  </data>
+  <data name="T_7A2B9BB0" xml:space="preserve">
+    <value>Powiadomienia o utworach</value>
+    <comment>Song Notifications</comment>
+  </data>
+  <data name="T_7BDD24ED" xml:space="preserve">
+    <value>W {0} nie znaleziono utworów.</value>
+    <comment>No songs found in {0}.</comment>
+  </data>
+  <data name="T_7F07A74C" xml:space="preserve">
+    <value>Zaloguj się do YouTube Music, Spotify lub SoundCloud, aby tam przenosić.</value>
+    <comment>Sign in to YouTube Music, Spotify or SoundCloud to convert to them.</comment>
+  </data>
+  <data name="T_85E4B82F" xml:space="preserve">
+    <value>OK</value>
+    <comment>OK</comment>
+  </data>
+  <data name="T_8DA9FDC0" xml:space="preserve">
+    <value>Zamykaj do zasobnika</value>
+    <comment>Close to Tray</comment>
+  </data>
+  <data name="T_8EF99B09" xml:space="preserve">
+    <value>Zaimportowano playlistę</value>
+    <comment>Playlist Imported</comment>
+  </data>
+  <data name="T_92E29218" xml:space="preserve">
+    <value>Przenieś</value>
+    <comment>Convert</comment>
+  </data>
+  <data name="T_995F09E2" xml:space="preserve">
+    <value>Nie udało się utworzyć playlisty w {0}. {1}</value>
+    <comment>Couldn't make the playlist on {0}. {1}</comment>
+  </data>
+  <data name="T_9BA5162B" xml:space="preserve">
+    <value>Wyszukiwanie {0} z {1}…</value>
+    <comment>Looking up {0} of {1}…</comment>
+  </data>
+  <data name="T_9F9C282E" xml:space="preserve">
+    <value>Pobieranie „{0}”</value>
+    <comment>Downloading “{0}”</comment>
+  </data>
+  <data name="T_A30B58E7" xml:space="preserve">
+    <value>„{0}” jest już pobrany.</value>
+    <comment>“{0}” is already downloaded.</comment>
+  </data>
+  <data name="T_AA5284BD" xml:space="preserve">
+    <value>Playlista {0}</value>
+    <comment>{0} Playlist</comment>
+  </data>
+  <data name="T_AACC81F6" xml:space="preserve">
+    <value>Pobrany plik jest pusty.</value>
+    <comment>The download came back empty.</comment>
+  </data>
+  <data name="T_AC89B89D" xml:space="preserve">
+    <value>Użyj Ctrl, Alt, Shift lub Win z klawiszem.</value>
+    <comment>Use Ctrl, Alt, Shift or Win with a key.</comment>
+  </data>
+  <data name="T_AFFCF2A5" xml:space="preserve">
+    <value>i {0} więcej</value>
+    <comment>and {0} more</comment>
+  </data>
+  <data name="T_BBD15D06" xml:space="preserve">
+    <value>Pobieranie wstrzymane</value>
+    <comment>Downloads are paused</comment>
+  </data>
+  <data name="T_CA0F858E" xml:space="preserve">
+    <value>Pobieranie ({0})</value>
+    <comment>Downloading ({0})</comment>
+  </data>
+  <data name="T_D33F90E7" xml:space="preserve">
+    <value>Nie udało się zapisać {0}. {1}</value>
+    <comment>Couldn't save {0}. {1}</comment>
+  </data>
+  <data name="T_D5DDC04F" xml:space="preserve">
+    <value>Kliknij pole, a potem naciśnij klawisze. Backspace je czyści.</value>
+    <comment>Click the box, then press the keys. Backspace clears them.</comment>
+  </data>
+  <data name="T_D9885BAA" xml:space="preserve">
+    <value>Playlista M3U8</value>
+    <comment>M3U8 Playlist</comment>
+  </data>
+  <data name="T_E1E73606" xml:space="preserve">
+    <value>Minimalizowanie chowa okno do obszaru powiadomień zamiast na pasek zadań.</value>
+    <comment>Minimizing hides the window to the notification area instead of the taskbar.</comment>
+  </data>
+  <data name="T_E9ACED4D" xml:space="preserve">
+    <value>Zasobnik systemowy</value>
+    <comment>Tray</comment>
+  </data>
+  <data name="T_ED34A1D1" xml:space="preserve">
+    <value>Ten utwór jest strumieniowany tylko w kawałkach (HLS) i nie da się go pobrać.</value>
+    <comment>This song only streams in pieces (HLS) and can't be downloaded.</comment>
+  </data>
+  <data name="T_EF7CE39D" xml:space="preserve">
+    <value>{0} z {1} utworów jest w „{2}” w {3}.</value>
+    <comment>{0} of {1} songs are in “{2}” on {3}.</comment>
+  </data>
+  <data name="T_F08AA835" xml:space="preserve">
+    <value>Importowanie „{0}”</value>
+    <comment>Importing “{0}”</comment>
+  </data>
+  <data name="T_F0BE6158" xml:space="preserve">
+    <value>Żadnego z {0} utworów z {1} nie znaleziono w twoich serwisach.</value>
+    <comment>None of the {0} songs in {1} were found on your services.</comment>
+  </data>
+  <data name="T_F24E9F2D" xml:space="preserve">
+    <value>Otwórz playlistę</value>
+    <comment>Open Playlist</comment>
+  </data>
+  <data name="T_F3A8CB67" xml:space="preserve">
+    <value>{0} ({1}) zniknie z tego komputera. Utwory zostają w swoich serwisach i na twoich playlistach.</value>
+    <comment>{0} ({1}) go from this PC. The songs stay on their services and in your playlists.</comment>
+  </data>
+  <data name="T_F48EE8F5" xml:space="preserve">
+    <value>Globalne skróty klawiszowe</value>
+    <comment>Global Hotkeys</comment>
+  </data>
+  <data name="T_F7D59CED" xml:space="preserve">
+    <value>Przeniesiono za pomocą {0}</value>
+    <comment>Converted with {0}</comment>
+  </data>
+  <data name="T_FF48A97B" xml:space="preserve">
+    <value>Po zamknięciu okna {0} gra dalej w obszarze powiadomień. Zamkniesz go z menu ikony w zasobniku.</value>
+    <comment>Closing the window keeps {0} playing in the notification area. Quit from the tray icon's menu.</comment>
+  </data>
+  <!-- /win-n-shell -->
   <data name="T_0010E6E5" xml:space="preserve">
     <value>„Pobieraj polubione utwory” zapisuje każdy utwór, który polubisz, oraz te polubione wcześniej, ze wszystkich zalogowanych serwisów, po kilka naraz. Bez „Pobieraj przez sieć komórkową” czekają na Wi-Fi; utwory pobierane ręcznie startują zawsze. Utwory ze Spotify są zapisywane z YouTube Music, bo dźwięku Spotify nie da się zapisać.</value>
     <comment>Download Liked Songs saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Without Download over Cellular they wait for Wi-Fi; songs you download yourself always start. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved.</comment>

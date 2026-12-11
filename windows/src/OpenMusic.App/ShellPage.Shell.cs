@@ -1,0 +1,93 @@
+using OpenMusic.App.Controls;
+using OpenMusic.App.Services;
+using OpenMusic.Core.Support;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace OpenMusic.App;
+
+/// <summary>The shell's Windows extras: full-screen lyrics and the taskbar jump list's commands.</summary>
+public sealed partial class ShellPage
+{
+    private FullscreenLyrics? _fullscreenLyrics;
+    private AppWindowPresenter? _presenterBeforeFullscreen;
+
+    /// <summary>Downloads, below History in the sidebar.</summary>
+    private void AddShellNavItems()
+    {
+        var downloads = new NavigationViewItem { Content = Strings.T("Downloads"), Tag = "downloads", Icon = new FontIcon { Glyph = "\uE896" } };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(downloads, "NavDownloads");
+        var at = Nav.MenuItems.IndexOf(NavHistory);
+        Nav.MenuItems.Insert(at >= 0 ? at + 1 : Nav.MenuItems.Count, downloads);
+    }
+
+    /// <summary>The account menu's Windows extras, above Settings.</summary>
+    private static void AddShellMenuItems(MenuFlyout menu) =>
+        menu.Items.Add(Item(Strings.T("Import Playlist File…"), "\uE8B5", () => _ = PlaylistTransfer.ImportAsync(), "MenuImportPlaylist"));
+
+    public bool IsFullscreenLyricsOpen => _fullscreenLyrics?.IsOpen == true;
+
+    public void ToggleFullscreenLyrics() => ShowFullscreenLyrics(!IsFullscreenLyricsOpen);
+
+    /// <summary>Full-screen lyrics over everything, with the window in full screen (snapshots leave the window as it is).</summary>
+    public void ShowFullscreenLyrics(bool show)
+    {
+        if (show == IsFullscreenLyricsOpen) return;
+        if (show)
+        {
+            if (_fullscreenLyrics is null)
+            {
+                _fullscreenLyrics = new FullscreenLyrics();
+                Grid.SetRowSpan(_fullscreenLyrics, 3);
+                _fullscreenLyrics.CloseRequested += () => ShowFullscreenLyrics(false);
+                Root.Children.Add(_fullscreenLyrics);
+            }
+            _fullscreenLyrics.Open();
+            if (!App.Services.Options.IsSnapshot && _window.AppWindow.Presenter.Kind != AppWindowPresenterKind.FullScreen)
+            {
+                _presenterBeforeFullscreen = _window.AppWindow.Presenter;
+                _window.AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+            }
+            _fullscreenLyrics.Focus(FocusState.Programmatic);
+        }
+        else
+        {
+            _fullscreenLyrics?.Close();
+            if (_presenterBeforeFullscreen is { } before)
+            {
+                _window.AppWindow.SetPresenter(before);
+                _presenterBeforeFullscreen = null;
+            }
+            else if (_window.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
+            {
+                _window.AppWindow.SetPresenter(AppWindowPresenterKind.Default);
+            }
+        }
+    }
+
+    /// <summary>A jump list entry: playback runs in the background; Search and a playlist bring the window up.</summary>
+    public void HandleJump(JumpCommand command)
+    {
+        Log.Info($"jump list: {command.Value}");
+        switch (command.Kind)
+        {
+            case JumpCommandKind.PlayPause: Transport.TogglePlayPause(); break;
+            case JumpCommandKind.Next: Transport.Next(); break;
+            case JumpCommandKind.Previous: Transport.Previous(); break;
+            case JumpCommandKind.Search:
+                _window.BringToFront();
+                Navigate("search");
+                FocusSearch();
+                break;
+            case JumpCommandKind.OpenMix when command.Mix is { } id && App.Services.Mixes.Get(id) is { } mix:
+                _window.BringToFront();
+                Navigate("mix", mix.Id.ToString());
+                if (mix.Tracks.Count > 0) App.Services.Player.Play(mix.Tracks.ToList(), shuffled: false, context: mix.Context);
+                break;
+            default:
+                _window.BringToFront();
+                break;
+        }
+    }
+}

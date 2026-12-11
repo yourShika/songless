@@ -41,6 +41,7 @@ public sealed partial class ShellPage : Page
         Current = this;
         InitializeComponent();
         OpenMusic.App.Services.Strings.Localize(this);
+        AddShellNavItems();
         // The title bar sits outside the tree Localize walks.
         SearchBox.PlaceholderText = Strings.T(SearchBox.PlaceholderText);
         ActualThemeChanged += (_, _) => SetTitleIcon();
@@ -230,6 +231,7 @@ public sealed partial class ShellPage : Page
                 : Item(Strings.F("Sign In to {0}…", ProductInfo.Name), "\uE8AF", () => _ = SignInToOpenMusicAsync(), "MenuSignInOpenMusic"));
         }
         menu.Items.Add(new MenuFlyoutSeparator());
+        AddShellMenuItems(menu);
         menu.Items.Add(Item(Strings.T("Settings"), "\uE713", () => Navigate("settings"), "MenuSettings"));
         var help = new MenuFlyoutSubItem { Text = Strings.T("Help"), Icon = new FontIcon { Glyph = "\uE897" } };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(help, "MenuHelp");
@@ -876,6 +878,7 @@ public sealed partial class ShellPage : Page
             "search" => (typeof(SearchPage), parameter),
             "devices" => (typeof(DevicesPage), null),
             "settings" => (typeof(SettingsPage), parameter),
+            "downloads" => (typeof(DownloadsPage), null),
             _ when tag.StartsWith("playlist:", StringComparison.Ordinal) => (typeof(PlaylistPage), tag["playlist:".Length..]),
             _ => (typeof(ShelvesPage), ShelvesPage.Home),
         };
@@ -925,6 +928,7 @@ public sealed partial class ShellPage : Page
             nameof(PlaylistPage) => "playlist:" + e.Parameter,
             nameof(DevicesPage) => "devices",
             nameof(SettingsPage) => "settings",
+            nameof(DownloadsPage) => "downloads",
             _ => null,
         };
         _syncingSelection = true;
@@ -961,11 +965,12 @@ public sealed partial class ShellPage : Page
     }
 
     /// <summary>Esc has something to close: Now Playing, else the right pane.</summary>
-    public bool CanCloseTopmost => IsNowPlayingOpen || OpenPane is not null;
+    public bool CanCloseTopmost => IsFullscreenLyricsOpen || IsNowPlayingOpen || OpenPane is not null;
 
     public void CloseTopmost()
     {
-        if (IsNowPlayingOpen) ShowNowPlaying(false);
+        if (IsFullscreenLyricsOpen) ShowFullscreenLyrics(false);
+        else if (IsNowPlayingOpen) ShowNowPlaying(false);
         else if (OpenPane is not null) ShowPane(null);
     }
 
