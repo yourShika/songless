@@ -186,6 +186,11 @@ final class FlowFXControl: Sendable {
     private let echoFeedback = Atomic<UInt32>(0)
     private let echoDelay = Atomic<UInt32>(0)
     private let dry = Atomic<UInt32>(Float(1).bitPattern)
+    private let rendered = Atomic<UInt64>(0)
+
+    /// Frames the tap has seen: it stops counting when AVPlayer stops sending the song's sound.
+    var renderedFrames: UInt64 { rendered.load(ordering: .relaxed) }
+    func countFrames(_ n: Int) { rendered.add(UInt64(max(0, n)), ordering: .relaxed) }
 
     func set(_ fx: FlowFX) {
         highPass.store(fx.highPass.bitPattern, ordering: .relaxed)
@@ -268,6 +273,7 @@ final class FlowTapState {
     }
 
     func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int) {
+        control.countFrames(frames)
         guard usable, frames > 0 else { return }
         let fx = control.current
         let echoOn = fx.echoSend > 0 || fx.echoFeedback > 0.01

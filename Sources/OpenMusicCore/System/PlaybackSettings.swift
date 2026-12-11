@@ -83,6 +83,55 @@ public final class PlaybackSettings {
         if transitions.count > 2000, let first = transitions.keys.first { transitions[first] = nil }
     }
 
+    /// Transitions made in the editor for one pair of songs (this one into that one), by "a>b".
+    public private(set) var pairTransitions: [String: TransitionChoice] {
+        didSet { defaults.set(try? JSONEncoder().encode(pairTransitions), forKey: Key.pairTransitions); changed() }
+    }
+
+    public static func pairKey(_ a: String, _ b: String) -> String { a + ">" + b }
+
+    public func transition(from a: String, to b: String) -> TransitionChoice? { pairTransitions[Self.pairKey(a, b)] }
+
+    public func setTransition(_ choice: TransitionChoice?, from a: String, to b: String) {
+        pairTransitions[Self.pairKey(a, b)] = choice
+        if pairTransitions.count > 5000, let first = pairTransitions.keys.first { pairTransitions[first] = nil }
+    }
+
+    /// Whether a song has an edited transition into any other.
+    public func hasPairTransition(from a: String) -> Bool {
+        let prefix = a + ">"
+        return pairTransitions.keys.contains { $0.hasPrefix(prefix) }
+    }
+
+    /// Playlists (and albums) played in Flow: their songs blend like a mix even with Flow off for everything else.
+    public private(set) var flowPlaylists: Set<String> {
+        didSet { defaults.set(Array(flowPlaylists), forKey: Key.flowPlaylists); changed() }
+    }
+
+    /// The key a playlist is kept under: its service and id.
+    public static func playlistKey(_ context: PlaybackContext) -> String? {
+        guard let id = context.id else { return nil }
+        return (context.provider?.rawValue ?? "") + "|" + id
+    }
+
+    public func isFlowOn(_ context: PlaybackContext?) -> Bool {
+        guard let context, let key = Self.playlistKey(context) else { return false }
+        return flowPlaylists.contains(key)
+    }
+
+    public func setFlow(_ on: Bool, for context: PlaybackContext) {
+        guard let key = Self.playlistKey(context) else { return }
+        if on { flowPlaylists.insert(key) } else { flowPlaylists.remove(key) }
+    }
+
+    /// The transition from `a` into `b`: the one edited for the pair, the one picked for `a`, else the default when
+    /// Flow is on (everywhere, or for the playlist that plays).
+    public func resolvedTransition(from a: String, to b: String?, in context: PlaybackContext?) -> TransitionChoice? {
+        if let b, let pair = transition(from: a, to: b) { return pair }
+        if let own = transition(after: a) { return own }
+        return flow || isFlowOn(context) ? flowDefault : nil
+    }
+
     /// Player volume, 0...1.
     public var volume: Float {
         get { volumeStorage }
@@ -115,6 +164,8 @@ public final class PlaybackSettings {
         static let flow = "playback.flow"
         static let flowDefault = "playback.flowDefault"
         static let transitions = "playback.transitions"
+        static let pairTransitions = "playback.pairTransitions"
+        static let flowPlaylists = "playback.flowPlaylists"
     }
 
     public init(defaults: UserDefaults = .standard) {
@@ -132,6 +183,8 @@ public final class PlaybackSettings {
         flow = defaults.object(forKey: Key.flow) as? Bool ?? false
         flowDefault = defaults.data(forKey: Key.flowDefault).flatMap { try? JSONDecoder().decode(TransitionChoice.self, from: $0) } ?? TransitionChoice()
         transitions = defaults.data(forKey: Key.transitions).flatMap { try? JSONDecoder().decode([String: TransitionChoice].self, from: $0) } ?? [:]
+        pairTransitions = defaults.data(forKey: Key.pairTransitions).flatMap { try? JSONDecoder().decode([String: TransitionChoice].self, from: $0) } ?? [:]
+        flowPlaylists = Set(defaults.stringArray(forKey: Key.flowPlaylists) ?? [])
     }
 
     private func changed() { onChange?() }

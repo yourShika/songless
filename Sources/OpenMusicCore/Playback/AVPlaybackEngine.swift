@@ -82,22 +82,26 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     /// Curve, gapless albums and play/pause fades. One for the app; `PlaybackSystem` keeps it in step with settings.
     public static var style = CrossfadeStyle()
     /// Flow: the transition after a song (nil: the crossfade setting as before). Set by `PlaybackSystem`.
-    public static var transition: (String) -> TransitionChoice? = { _ in nil }
+    public static var transition: (String, String?) -> TransitionChoice? = { _, _ in nil }
     /// Whether any song may get a Flow transition: songs are then measured, and played from streams the effects reach.
-    public static var flowWanted = false
+    public static var flowWanted: Bool { flowWantedCheck() }
+    /// Asked each time: Flow can be on for the playlist that plays, or for one pair of songs.
+    public static var flowWantedCheck: () -> Bool = { false }
 
     /// Reduce Vocals is up, or the equalizer is on and Flow's effects tap (which equalizes too) isn't wanted.
     static var soundTapWanted: Bool {
         VocalReduction.shared.amount > 0 || (Equalizer.shared.isOn && !flowWanted)
     }
     /// Whether the song has a transition of its own (one picked for it plays even within an album).
-    public static var hasOwnTransition: (String) -> Bool = { _ in false }
+    public static var hasOwnTransition: (String, String?) -> Bool = { _, _ in false }
     /// The transition being planned (for the current and the next song), started, or running.
     private var flowPlan: FlowPlan?
     private var flowPlanFor: String?
     private var flowStarting: Task<Void, Never>?
     private var flowRunning: FlowPlan?
     private var flowRamp: Task<Void, Never>?
+    /// Watches the new song's sound for a while after a transition (`watchSoundAfterFlow`).
+    private var soundWatch: Task<Void, Never>?
     /// The short fade on play and pause while `style.fadeOnPause` is on.
     private var pauseRamp: Task<Void, Never>?
     public var onEvent: (@MainActor (PlaybackEvent) -> Void)?
@@ -808,7 +812,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
 
     private func maybeStartCrossfade() {
         guard crossfadeSeconds > 0, fading == nil, wantsToPlay, !isLoading, !isRecovering, flowStarting == nil,
-              active.track.map({ Self.transition($0.id) }) == nil,
+              active.track.map({ Self.transition($0.id, nextTrack?.id) }) == nil,
               let standby, let next = nextTrack, standby.track?.id == next.id,
               standby.item?.status == .readyToPlay,
               let d = effectiveEnd(of: active), d > crossfadeSeconds * 2 else { return }
@@ -897,11 +901,10 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     /// to begin at an exact moment of the device clock, the one at which this song reaches the planned beat.
     private func maybeStartFlow() {
         guard Self.flowWanted, fading == nil, flowStarting == nil, flowRunning == nil, wantsToPlay, !isLoading, !isRecovering,
-              let a = active.track, let choice = Self.transition(a.id),
-              let standby, let next = nextTrack, standby.track?.id == next.id, standby.item?.status == .readyToPlay,
+              let a = active.track, let standby, let next = nextTrack, let choice = Self.transition(a.id, next.id), standby.track?.id == next.id, standby.item?.status == .readyToPlay,
               let aEnd = effectiveEnd(of: active) else { return }
         // Same album: it runs on gapless, as the record was made, unless this song was given a transition.
-        if Self.style.gaplessAlbums, let album = a.album?.id, album == next.album?.id, !Self.hasOwnTransition(a.id) { return }
+        if Self.style.gaplessAlbums, let album = a.album?.id, album == next.album?.id, !Self.hasOwnTransition(a.id, next.id) { return }
         let now = currentTime
         let pair = a.id + ">" + next.id
         if flowPlanFor != pair {
@@ -1015,16 +1018,58 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         active.fade = 1
         active.fx?.set(.neutral)
         applyVolumes()
+        diag("flow", String(format: "transition done: volume %.2f, rate %.3f", active.player.volume, active.player.rate))
         maybePreloadStandby()
+        watchSoundAfterFlow()
         guard abs(plan.rate - 1) > 0.0005 else { return }
         let b = active
-        let steps = 48
+        let steps = 16
         let step = plan.beat * 16 / Double(steps)
         flowRamp = Task { [weak self] in
             for k in 1...steps {
                 try? await Task.sleep(for: .seconds(step))
                 guard !Task.isCancelled, let self, self.active === b, b.player.rate > 0 else { return }
                 b.player.rate = Float(plan.rate + (1 - plan.rate) * Double(k) / Double(steps))
+            }
+        }
+    }
+
+    /// After a transition the new song has been seen to keep its clock running with no sound at all. For 20 s: a
+    /// volume left down is put back; when the effects tap stops getting audio while the song plays, the song is
+    /// nudged with a seek in place, then, if that doesn't bring it back, loaded again where it is.
+    private func watchSoundAfterFlow() {
+        soundWatch?.cancel()
+        let slot = active
+        let control = slot.fx
+        soundWatch = Task { [weak self] in
+            var last = control?.renderedFrames ?? 0
+            var quiet = 0.0
+            var nudged = false
+            for _ in 0..<40 {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled, let self, self.active === slot, self.fading == nil, !self.isLoading, !self.isRecovering else { return }
+                let playing = slot.player.timeControlStatus == .playing && slot.player.rate > 0
+                if playing, slot.fade < 1 {
+                    diag("flow", "the new song was left at volume \(slot.fade) after the transition, back to full")
+                    slot.fade = 1
+                    self.applyVolumes()
+                }
+                guard let control, slot.fx === control else { continue }
+                let now = control.renderedFrames
+                if !playing || now != last { quiet = 0; last = now; continue }
+                quiet += 0.5
+                guard quiet >= 1.5 else { continue }
+                quiet = 0
+                if !nudged {
+                    nudged = true
+                    diag("flow", String(format: "no sound after the transition (volume %.2f, rate %.3f): seeking in place", slot.player.volume, slot.player.rate))
+                    await slot.player.seek(to: slot.player.currentTime(), toleranceBefore: .zero, toleranceAfter: .zero)
+                    last = control.renderedFrames
+                } else {
+                    diag("flow", "still no sound after the transition: loading the song again")
+                    self.recover(reason: "No sound after the Flow transition", countsAsFailure: false)
+                    return
+                }
             }
         }
     }

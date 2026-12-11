@@ -16,14 +16,38 @@ public enum TransitionStyle: String, Codable, CaseIterable, Sendable, Hashable {
     case fade
 }
 
-/// A transition someone picked: its style and how many beats it takes (4, 8, 16 or 32).
+/// A transition someone picked: its style and how many beats it takes (4, 8, 16 or 32), and, from the editor, how far
+/// it was moved from where Flow would put it: `outShift` beats later (negative: earlier) in the song that ends,
+/// `inShift` beats later into the song that starts.
 public struct TransitionChoice: Codable, Sendable, Hashable {
     public var style: TransitionStyle
     public var beats: Int
+    public var outShift: Int
+    public var inShift: Int
 
-    public init(style: TransitionStyle = .auto, beats: Int = 16) {
+    public init(style: TransitionStyle = .auto, beats: Int = 16, outShift: Int = 0, inShift: Int = 0) {
         self.style = style
         self.beats = beats
+        self.outShift = outShift
+        self.inShift = inShift
+    }
+
+    private enum CodingKeys: String, CodingKey { case style, beats, outShift, inShift }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        style = try c.decode(TransitionStyle.self, forKey: .style)
+        beats = try c.decode(Int.self, forKey: .beats)
+        outShift = try c.decodeIfPresent(Int.self, forKey: .outShift) ?? 0
+        inShift = try c.decodeIfPresent(Int.self, forKey: .inShift) ?? 0
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(style, forKey: .style)
+        try c.encode(beats, forKey: .beats)
+        if outShift != 0 { try c.encode(outShift, forKey: .outShift) }
+        if inShift != 0 { try c.encode(inShift, forKey: .inShift) }
     }
 
     public static let beatOptions = [4, 8, 16, 32]
@@ -149,8 +173,10 @@ public enum FlowPlanner {
             // No beat to cut on: a fade over about as long as the beats asked for would last at 120 BPM.
             guard style == .fade || style == .filter else { return nil }
             let length = Double(choice.beats) * 0.5
-            guard aEnd > length + 1 else { return nil }
-            return FlowPlan(style: style, outStart: aEnd - length, outEnd: aEnd, inStart: b.lead, rate: 1, beat: 0.5, beats: choice.beats)
+            let shift = min(0, Double(choice.outShift) * 0.5)
+            guard aEnd + shift > length + 1 else { return nil }
+            return FlowPlan(style: style, outStart: aEnd + shift - length, outEnd: aEnd + shift,
+                            inStart: max(0, b.lead + Double(choice.inShift) * 0.5), rate: 1, beat: 0.5, beats: choice.beats)
         }
 
         let n = style == .cut ? 0 : max(4, choice.beats)
@@ -159,6 +185,8 @@ public enum FlowPlanner {
         var startA = gridA.barStart(atOrBefore: lastA - max(n, 4))
         // A long quiet outro: start the mix where it starts (and leave A before its end) instead of waiting it out.
         if let outro = outroStart(gridA, last: lastA), outro < startA, outro >= 0 { startA = gridA.barStart(atOrAfter: outro) }
+        // Moved in the editor: as far as the song (and what was measured of it) allows.
+        if choice.outShift != 0 { startA = max(0, min(lastA - max(n, 1), startA + choice.outShift)) }
         guard startA >= 0 else { return nil }
 
         // B: its first bar with sound, or later, so that its full sound arrives as A leaves.
@@ -167,7 +195,10 @@ public enum FlowPlanner {
         if let gridB {
             startB = gridB.barStart(atOrAfter: max(0, gridB.beat(atOrAfter: b.lead - 0.02)))
             if let drop = dropStart(gridB, from: startB), drop - n > startB { startB = gridB.barStart(atOrAfter: drop - n) }
+            if choice.inShift != 0 { startB = max(0, startB + choice.inShift) }
             inStart = gridB.time(ofBeat: startB)
+        } else if choice.inShift != 0 {
+            inStart += Double(choice.inShift) * gridA.period
         }
         let matched = (style == .blend || style == .filter || style == .cut) && gridB != nil ? (rate ?? 1) : 1
         let outStart = gridA.time(ofBeat: startA)

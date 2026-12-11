@@ -68,9 +68,16 @@ public final class PlaybackSystem {
         AVPlaybackEngine.style = settings.crossfadeStyle
         // Flow on: every song gets the default unless it has its own; off: only songs given one.
         let settings = settings
-        AVPlaybackEngine.transition = { trackID in settings.transition(after: trackID) ?? (settings.flow ? settings.flowDefault : nil) }
-        AVPlaybackEngine.flowWanted = settings.flow || !settings.transitions.isEmpty
-        AVPlaybackEngine.hasOwnTransition = { settings.transition(after: $0) != nil }
+        let player = player
+        AVPlaybackEngine.transition = { a, b in settings.resolvedTransition(from: a, to: b, in: player.currentContext) }
+        AVPlaybackEngine.flowWantedCheck = {
+            if settings.flow || !settings.transitions.isEmpty || settings.isFlowOn(player.currentContext) { return true }
+            guard !settings.pairTransitions.isEmpty, let current = player.currentEntry?.track.id else { return false }
+            return settings.hasPairTransition(from: current)
+        }
+        AVPlaybackEngine.hasOwnTransition = { a, b in
+            settings.transition(after: a) != nil || b.map { settings.transition(from: a, to: $0) != nil } ?? false
+        }
         player.autoplay = settings.autoplay
         if player.volume != settings.volume { player.volume = settings.volume }
         applyOutputDevice()
