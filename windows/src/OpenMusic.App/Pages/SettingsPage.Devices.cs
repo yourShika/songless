@@ -64,7 +64,7 @@ public sealed partial class SettingsPage
         panel.Children.Clear();
         if (hub.Credentials is not { } credentials)
         {
-            panel.Children.Add(Card("", T("Not paired"), T("Enter the address and code your hub shows, or paste its pairing link."), null, "HubStatus"));
+            panel.Children.Add(Card("", T("Not Paired"), T("Enter the address and code your hub shows, or paste its pairing link."), null, "HubStatus"));
             return;
         }
         var forget = Plain(T("Forget"), "HubForget", async () =>
@@ -83,7 +83,7 @@ public sealed partial class SettingsPage
         var details = new StackPanel { Spacing = 2 };
         details.Children.Add(Caption(hub.StatusText));
         details.Children.Add(Caption($"{credentials.HubUrl.ToString().TrimEnd('/')} · {F("This PC is {0}", HubService.ThisDevice(S.Settings).Name)}"));
-        if (credentials.Fingerprint is { } fp) details.Children.Add(Caption(F("Certificate {0}", FormatFingerprint(fp))));
+        if (credentials.Fingerprint is { } fp) details.Children.Add(CertificateLink(fp));
         panel.Children.Add(Card("", hub.HubName.Length > 0 ? hub.HubName : T("Songless Hub"), details, forget, "HubStatus"));
         var others = hub.OtherDevices;
         if (others.Count > 0)
@@ -106,11 +106,38 @@ public sealed partial class SettingsPage
     /// <summary>The pin as people compare it, the way the hub shows it (<c>AB12 CD34 EF56 7890</c>).</summary>
     internal static string FormatFingerprint(string fingerprint) => H.Fingerprints.Short(fingerprint);
 
+    /// <summary>The hub's certificate, one click away: only needed to compare when pairing by hand.</summary>
+    private static HyperlinkButton CertificateLink(string fingerprint)
+    {
+        var text = new TextBlock
+        {
+            Text = F("Certificate {0}", FormatFingerprint(fingerprint)),
+            IsTextSelectionEnabled = true,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 320,
+        };
+        var note = new TextBlock
+        {
+            Text = T("Your hub shows the same certificate. Pairing checks it for you."),
+            Style = Ui.Style("OpenMusicSecondaryCaptionStyle"),
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 320,
+        };
+        var panel = new StackPanel { Spacing = 6 };
+        panel.Children.Add(text);
+        panel.Children.Add(note);
+        var link = new HyperlinkButton { Content = T("Certificate"), Padding = new Thickness(0, 2, 0, 2) };
+        Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase.SetAttachedFlyout(link, new Flyout { Content = panel });
+        link.Click += (_, _) => Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase.ShowAttachedFlyout(link);
+        AutomationProperties.SetAutomationId(link, "HubCertificate");
+        return link;
+    }
+
     /// <summary>Address and code (or a pasted link), then the hub's certificate to compare, then Pair.</summary>
     private FrameworkElement PairCard()
     {
         var address = new TextBox { Header = T("Hub address or pairing link"), PlaceholderText = "https://192.168.1.20:7843", MinWidth = 320 };
-        var code = new TextBox { Header = T("Pairing code"), PlaceholderText = "1234 5678", Width = 160 };
+        var code = new TextBox { Header = T("Pairing Code"), PlaceholderText = "1234 5678", Width = 160 };
         AutomationProperties.SetAutomationId(address, "HubAddress");
         AutomationProperties.SetAutomationId(code, "HubCode");
         var fingerprint = new TextBlock { Style = Ui.Style("OpenMusicSecondaryTextStyle"), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, IsTextSelectionEnabled = true };
@@ -282,7 +309,7 @@ public sealed partial class SettingsPage
             {
                 var details = new StackPanel { Spacing = 2 };
                 details.Children.Add(Caption($"{(host.PublicUrl ?? host.LocalUrl).ToString().TrimEnd('/')} · {host.Info.Name}"));
-                if (host.Fingerprint is { } fp) details.Children.Add(Caption(F("Certificate {0}", FormatFingerprint(fp))));
+                if (host.Fingerprint is { } fp) details.Children.Add(CertificateLink(fp));
                 var newDevice = Accent(T("Pair a New Device"), "HubNewDevice", ShowPairingCodeAsync);
                 panel.Children.Add(Card("", T("Pair a New Device"), details, newDevice, "HubHostCard"));
                 foreach (var device in host.Devices.Where(d => d.Id != hub.DeviceId).OrderBy(d => d.Name))
@@ -338,7 +365,7 @@ public sealed partial class SettingsPage
             MaxWidth = 360,
             Style = Ui.Style("OpenMusicSecondaryTextStyle"),
         });
-        if (code.Fingerprint is { } fp) content.Children.Add(Caption(F("Certificate {0}", FormatFingerprint(fp))));
+        if (code.Fingerprint is { } fp) content.Children.Add(CertificateLink(fp));
         var dialog = new ContentDialog
         {
             XamlRoot = XamlRoot,

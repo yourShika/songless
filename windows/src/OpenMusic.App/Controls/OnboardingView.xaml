@@ -112,7 +112,7 @@
                 </Grid.RowDefinitions>
                 <!-- The step's heading stays put; only the form below it scrolls. -->
                 <StackPanel x:Name="StepHeader" Padding="44,48,44,0" Visibility="Collapsed">
-                    <TextBlock x:Name="StepEyebrow" Text="Optional OpenMusic account" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                    <TextBlock x:Name="StepEyebrow" Text="Optional Songless account" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                                FontWeight="SemiBold" Margin="0,0,0,4" Visibility="Collapsed" AutomationProperties.AutomationId="OnboardingEyebrow" />
                     <TextBlock x:Name="StepTitle" Style="{StaticResource StepTitleStyle}" AutomationProperties.HeadingLevel="Level1" AutomationProperties.AutomationId="OnboardingTitle" />
                     <TextBlock x:Name="StepBody" Style="{StaticResource StepBodyStyle}" Margin="0,0,0,16" AutomationProperties.AutomationId="OnboardingBody" />
@@ -130,7 +130,7 @@
                         <StackPanel x:Name="WelcomeStep" VerticalAlignment="Center" Spacing="10" Margin="0,0,0,24">
                             <Image x:Name="WelcomeSmallIcon" Source="ms-appx:///Assets/Songless.png" Width="64" Height="64" HorizontalAlignment="Left" Visibility="Collapsed"
                                    Margin="0,0,0,8" AutomationProperties.AccessibilityView="Raw" />
-                            <TextBlock x:Name="WelcomeTitle" Text="OpenMusic" Style="{StaticResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+                            <TextBlock x:Name="WelcomeTitle" Text="Songless" Style="{StaticResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
                             <TextBlock x:Name="WelcomeLine" Style="{StaticResource StepBodyStyle}" FontSize="18" MaxWidth="440" HorizontalAlignment="Left"
                                        Text="YouTube Music in one fast player, on all your devices." />
                         </StackPanel>
@@ -179,12 +179,11 @@
                                 <StackPanel Grid.Column="1" Spacing="2">
                                     <TextBlock Text="Spotify" Style="{StaticResource BodyStrongTextBlockStyle}" />
                                     <TextBlock Style="{StaticResource OpenMusicSecondaryCaptionStyle}" FontSize="13" AutomationProperties.AutomationId="OnboardingSpotifyStatus"
-                                               Text="Coming to OpenMusic for Windows. Playback needs Spotify Premium." />
+                                               TextWrapping="Wrap" Text="Plays through Spotify Connect (Premium). Spotify needs an app of your own for that, set up once in Settings." />
                                 </StackPanel>
-                                <Border Grid.Column="2" VerticalAlignment="Center" Padding="8,2,8,3" CornerRadius="4"
-                                        Background="{ThemeResource ControlFillColorSecondaryBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1">
-                                    <TextBlock Text="Coming soon" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                </Border>
+                                <!-- Spotify's sign-in needs the listener's own Client ID (Settings › Services walks through it). -->
+                                <Button x:Name="SpotifySetUpButton" Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0" Content="Set Up in Settings"
+                                        Click="SpotifySetUp_Click" AutomationProperties.AutomationId="OnboardingSpotifySetUp" />
                             </Grid>
                         </StackPanel>
 
@@ -266,7 +265,7 @@
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE72E;" FontSize="16" Margin="0,2,0,0" VerticalAlignment="Top" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
                                 <TextBlock x:Name="PrivacyLine" Grid.Column="1" Style="{StaticResource OpenMusicSecondaryTextStyle}" AutomationProperties.AutomationId="OnboardingPrivacy"
-                                           Text="OpenMusic's server sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices." />
+                                           Text="Songless's server sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices." />
                             </Grid>
 
                             <!-- Use your own server: one field, checked before anything switches. -->
@@ -287,7 +286,7 @@
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBox x:Name="ServerBox" Header="Sync server address" PlaceholderText="https://your-deployment.convex.cloud" AutomationProperties.Name="Sync server address"
+                                        <TextBox x:Name="ServerBox" Header="Sync server address" PlaceholderText="https://sync.example.com" AutomationProperties.Name="Sync server address"
                                                  AutomationProperties.AutomationId="OnboardingServerUrl" TextChanged="ServerBox_TextChanged" KeyDown="ServerBox_KeyDown" IsSpellCheckEnabled="False" />
                                         <Button x:Name="CheckServerButton" Grid.Column="1" Content="Check" MinWidth="80" IsEnabled="False" VerticalAlignment="Bottom" Click="CheckServer_Click"
                                                 AutomationProperties.AutomationId="OnboardingCheckServer" />
@@ -305,7 +304,7 @@
                                         </InfoBar.ActionButton>
                                     </InfoBar>
                                     <TextBlock Style="{StaticResource OpenMusicTertiaryCaptionStyle}" TextWrapping="Wrap"
-                                               Text="Everyone on your server signs in there. OpenMusic's server isn't used." />
+                                               Text="Everyone on your server signs in there. Songless's server isn't used." />
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>
@@ -358,7 +357,7 @@
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE946;" FontSize="14" Margin="0,2,0,0" VerticalAlignment="Top" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
                                 <TextBlock Grid.Column="1" Style="{StaticResource OpenMusicSecondaryCaptionStyle}" AutomationProperties.AutomationId="OnboardingApproveLater"
-                                           Text="Choose Do This Later to start listening. Until this PC is approved, your sign-ins and what plays on your other devices stay locked here; a banner on Home and Settings › Account let you finish." />
+                                           Text="Choose Do This Later to start listening. Until this PC is approved, your sign-ins and what plays on your other devices stay locked here; a banner on Home and Settings › Devices let you finish." />
                             </Grid>
                         </StackPanel>
                     </Grid>
