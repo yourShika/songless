@@ -1200,3 +1200,26 @@
 "Drag a song by its handle. Each move is saved on %@ right away." = "Przeciągnij utwór za uchwyt. Każda zmiana od razu zapisuje się w %@.";
 "The playlist changed in the meantime. Open it again and retry." = "Playlista w międzyczasie się zmieniła. Otwórz ją ponownie i spróbuj jeszcze raz.";
 "Changing the order of this playlist" = "Zmiana kolejności tej playlisty";
+
+/* Flow playlists and the transition editor */
+"Flow On" = "Flow wł.";
+"Songs of this playlist blend into each other like a mix." = "Utwory z tej playlisty przechodzą w siebie jak w miksie.";
+"%lld BPM" = "%lld BPM";
+"No steady beat" = "Brak stałego rytmu";
+"– BPM" = "– BPM";
+"Edit Transition" = "Edytuj przejście";
+"Measuring the beat…" = "Mierzenie rytmu…";
+"These two songs can't be measured right now (offline, or the service didn't give the audio)." = "Tych dwóch utworów nie da się teraz zmierzyć (brak sieci albo serwis nie udostępnił dźwięku).";
+"Back to Automatic" = "Wróć do automatycznego";
+"Starts at %@ in “%@”" = "Zaczyna się w %@ w „%@”";
+"“%@” comes in at %@" = "„%@” wchodzi od %@";
+"Reset" = "Resetuj";
+"Stop Preview" = "Zatrzymaj odsłuch";
+"Preview Transition" = "Odsłuchaj przejście";
+"Couldn't load the songs for the preview." = "Nie udało się wczytać utworów do odsłuchu.";
+"Plays from a few seconds before the transition to a few seconds after it." = "Gra od kilku sekund przed przejściem do kilku sekund po nim.";
+"Transition timeline" = "Oś czasu przejścia";
+"Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in." = "Przeciągnij górny utwór, aby przesunąć początek przejścia, a dolny, aby przesunąć wejście następnego utworu.";
+
+/* Flow playlists and the transition editor (2) */
+"Tempo of the next song bent by %@ while they play together" = "Tempo następnego utworu zmienione o %@, gdy grają razem";

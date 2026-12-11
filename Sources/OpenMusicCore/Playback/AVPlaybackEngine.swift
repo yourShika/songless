@@ -100,6 +100,8 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     private var flowStarting: Task<Void, Never>?
     private var flowRunning: FlowPlan?
     private var flowRamp: Task<Void, Never>?
+    /// The id transitions are kept under: the song as listed (a stand-in plays under its original's id).
+    static func flowID(_ track: Track) -> String { track.extra["substituteFor"] ?? track.id }
     /// Watches the new song's sound for a while after a transition (`watchSoundAfterFlow`).
     private var soundWatch: Task<Void, Never>?
     /// The short fade on play and pause while `style.fadeOnPause` is on.
@@ -452,6 +454,14 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         // The current song's length shows before the item reports one; the next song's fills its queue row.
         if let seconds = stream.duration { onDurationResolved?(track.id, seconds) }
         return stream
+    }
+
+    /// The song as Flow measures and previews it: the downloaded file, else a stream its effects reach, else the plain
+    /// one.
+    public func flowStream(for track: Track) async throws -> PlayableStream {
+        if let local = DownloadStore.shared.playableStream(for: track) { return local }
+        if let direct = try? await resolver.processableStream(for: track) { return direct }
+        return try await resolver.resolveStream(for: track, forceRefresh: false)
     }
 
     private func duration(of slot: Slot) -> TimeInterval? {
@@ -812,7 +822,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
 
     private func maybeStartCrossfade() {
         guard crossfadeSeconds > 0, fading == nil, wantsToPlay, !isLoading, !isRecovering, flowStarting == nil,
-              active.track.map({ Self.transition($0.id, nextTrack?.id) }) == nil,
+              active.track.map({ Self.transition(Self.flowID($0), nextTrack.map(Self.flowID)) }) == nil,
               let standby, let next = nextTrack, standby.track?.id == next.id,
               standby.item?.status == .readyToPlay,
               let d = effectiveEnd(of: active), d > crossfadeSeconds * 2 else { return }
@@ -901,10 +911,10 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     /// to begin at an exact moment of the device clock, the one at which this song reaches the planned beat.
     private func maybeStartFlow() {
         guard Self.flowWanted, fading == nil, flowStarting == nil, flowRunning == nil, wantsToPlay, !isLoading, !isRecovering,
-              let a = active.track, let standby, let next = nextTrack, let choice = Self.transition(a.id, next.id), standby.track?.id == next.id, standby.item?.status == .readyToPlay,
+              let a = active.track, let standby, let next = nextTrack, let choice = Self.transition(Self.flowID(a), Self.flowID(next)), standby.track?.id == next.id, standby.item?.status == .readyToPlay,
               let aEnd = effectiveEnd(of: active) else { return }
         // Same album: it runs on gapless, as the record was made, unless this song was given a transition.
-        if Self.style.gaplessAlbums, let album = a.album?.id, album == next.album?.id, !Self.hasOwnTransition(a.id, next.id) { return }
+        if Self.style.gaplessAlbums, let album = a.album?.id, album == next.album?.id, !Self.hasOwnTransition(Self.flowID(a), Self.flowID(next)) { return }
         let now = currentTime
         let pair = a.id + ">" + next.id
         if flowPlanFor != pair {

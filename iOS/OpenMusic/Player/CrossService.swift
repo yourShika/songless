@@ -101,6 +101,23 @@ extension AppModel {
         }
     }
 
+    /// The song as Flow measures and previews it, and the engine that resolves its stream: itself, or for Spotify
+    /// (no audio of its own on iPhone) the YouTube Music copy, downloaded or matched.
+    func flowPlayable(_ track: Track) async -> (track: Track, engine: AVPlaybackEngine)? {
+        var playable = track
+        if track.provider == .spotify {
+            if let song = downloads.song(track), song.source != nil {
+                playable = song.playableTrack
+            } else if let youtube, let stand = await youtube.matchSong(track) {
+                playable = stand
+            } else {
+                return nil
+            }
+        }
+        guard let engine = player.provider(for: playable.provider)?.playbackEngine as? AVPlaybackEngine else { return nil }
+        return (playable, engine)
+    }
+
     /// Once per launch, a while after it: every downloaded song's automatic Canvas is read for burnt-in lyrics (on the
     /// phone, each clip once), and a lyric video is swapped for the song's music video when one can be found now
     /// (otherwise it goes, and the next play looks again).

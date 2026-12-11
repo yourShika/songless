@@ -300,6 +300,7 @@ struct MixPage: View {
 
     private func content(_ mix: Mix) -> some View {
         let isCurrent = model.player.currentContext == mix.context
+        let flowOn = model.playback.settings.isFlowOn(mix.context)
         let side: CGFloat = isShortScreen ? 180 : 260
         let tint = PageTint(palette: palette, scheme: scheme)
         let cover = MixArtwork.covers(mix).first
@@ -344,14 +345,25 @@ struct MixPage: View {
                         play: { if isCurrent { model.player.togglePlayPause() } else { model.play(mix) } },
                         shuffle: { model.play(mix, shuffled: true) }
                     )
-                    .padding(.bottom, 8)
+                    .padding(.bottom, 4)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    FlowPlaylistToggle(context: mix.context)
+                        .frame(maxWidth: .infinity)
+                        .padding(.bottom, 8)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                 }
             }
             Section {
                 ForEach(Array(mix.tracks.enumerated()), id: \.element.id) { i, track in
-                    SongRow(track: track, subtitle: track.artistLine, service: track.provider, showsDuration: true) { model.play(mix, startAt: i) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        SongRow(track: track, subtitle: track.artistLine, service: track.provider, showsDuration: true) { model.play(mix, startAt: i) }
+                        if flowOn {
+                            FlowSongLine(track: track, next: i + 1 < mix.tracks.count ? mix.tracks[i + 1] : nil)
+                                .padding(.leading, 60)
+                        }
+                    }
                     .listRowBackground(Color.clear)
                     .listRowSeparatorTint(.white.opacity(0.12))
                     .swipeActions(edge: .trailing) {

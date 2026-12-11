@@ -340,6 +340,7 @@ private struct PlaylistContent: View {
         let tint = PageTint(palette: palette, scheme: scheme)
         let context = PlaybackContext.playlist(playlist)
         let isCurrent = model.player.currentContext == context
+        let flowOn = model.playback.settings.isFlowOn(context)
         let count = playlist.trackCount.map { String(localized: "\($0) songs", bundle: .app) }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -362,16 +363,19 @@ private struct PlaylistContent: View {
                 // The songs loaded so far; Download in the ⋯ menu fetches every page.
                 CollectionDownloadRow(tracks: tracks, collection: .item(.playlist(playlist)))
                     .padding(.horizontal, Metrics.gutter)
-                    .padding(.bottom, own && model.canReorder(playlist) ? 4 : (isShortScreen ? 12 : 22))
-                if own, model.canReorder(playlist), !tracks.isEmpty {
-                    Button { reordering = true } label: {
-                        Label("Edit Order", systemImage: "arrow.up.arrow.down").font(.subheadline.weight(.semibold))
+                    .padding(.bottom, 4)
+                HStack(spacing: 22) {
+                    if own, model.canReorder(playlist), !tracks.isEmpty {
+                        Button { reordering = true } label: {
+                            Label("Edit Order", systemImage: "arrow.up.arrow.down").font(.subheadline.weight(.semibold))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(tint.accent)
                     }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(tint.accent)
-                    .padding(.horizontal, Metrics.gutter)
-                    .padding(.bottom, isShortScreen ? 12 : 22)
+                    if !tracks.isEmpty { FlowPlaylistToggle(context: context) }
                 }
+                .padding(.horizontal, Metrics.gutter)
+                .padding(.bottom, isShortScreen ? 12 : 22)
                 if let summary = playlist.summary, !summary.isEmpty {
                     ExpandableText(text: summary).padding(.horizontal, Metrics.gutter).padding(.bottom, 16)
                 }
@@ -383,6 +387,12 @@ private struct PlaylistContent: View {
                     .padding(.vertical, 5)
                     .padding(.horizontal, Metrics.gutter)
                     .onAppear { if i == tracks.count - 1 { loadMore() } }
+                    if flowOn {
+                        FlowSongLine(track: track, next: i + 1 < tracks.count ? tracks[i + 1] : nil)
+                            .padding(.leading, Metrics.gutter + 60)
+                            .padding(.trailing, Metrics.gutter)
+                            .padding(.bottom, 6)
+                    }
                 }
                 if loadingMore { ProgressView().frame(maxWidth: .infinity).padding() }
             }

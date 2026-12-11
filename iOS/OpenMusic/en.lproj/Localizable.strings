@@ -1200,3 +1200,26 @@
 "Drag a song by its handle. Each move is saved on %@ right away." = "Drag a song by its handle. Each move is saved on %@ right away.";
 "The playlist changed in the meantime. Open it again and retry." = "The playlist changed in the meantime. Open it again and retry.";
 "Changing the order of this playlist" = "Changing the order of this playlist";
+
+/* Flow playlists and the transition editor */
+"Flow On" = "Flow On";
+"Songs of this playlist blend into each other like a mix." = "Songs of this playlist blend into each other like a mix.";
+"%lld BPM" = "%lld BPM";
+"No steady beat" = "No steady beat";
+"– BPM" = "– BPM";
+"Edit Transition" = "Edit Transition";
+"Measuring the beat…" = "Measuring the beat…";
+"These two songs can't be measured right now (offline, or the service didn't give the audio)." = "These two songs can't be measured right now (offline, or the service didn't give the audio).";
+"Back to Automatic" = "Back to Automatic";
+"Starts at %@ in “%@”" = "Starts at %@ in “%@”";
+"“%@” comes in at %@" = "“%@” comes in at %@";
+"Reset" = "Reset";
+"Stop Preview" = "Stop Preview";
+"Preview Transition" = "Preview Transition";
+"Couldn't load the songs for the preview." = "Couldn't load the songs for the preview.";
+"Plays from a few seconds before the transition to a few seconds after it." = "Plays from a few seconds before the transition to a few seconds after it.";
+"Transition timeline" = "Transition timeline";
+"Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in." = "Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in.";
+
+/* Flow playlists and the transition editor (2) */
+"Tempo of the next song bent by %@ while they play together" = "Tempo of the next song bent by %@ while they play together";
