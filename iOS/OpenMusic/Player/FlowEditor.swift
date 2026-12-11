@@ -702,7 +702,9 @@ struct TransitionDeck: View {
                     .frame(width: 5, height: 44)
                     .offset(x: box.maxX - 2.5, y: h / 2 - 22)
             }
-            .frame(width: w, height: h)
+            // Top-leading: the songs are drawn wider than the deck, and a centered frame would shift everything left by
+            // their overhang, the box with it.
+            .frame(width: w, height: h, alignment: .topLeading)
             .clipped()
             .contentShape(.rect)
             .gesture(
