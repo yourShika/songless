@@ -24,6 +24,10 @@ private final class Slot {
     /// The item carries the Reduce Vocals tap (or one is being attached).
     var vocalTap = false
     var vocalTask: Task<Void, Never>?
+    /// Flow: the song's beats (once measured) and its effects (when the stream can carry them).
+    var flowInfo: FlowInfo?
+    var fx: FlowFXControl?
+    var flowTask: Task<Void, Never>?
 
     var item: AVPlayerItem? { player.currentItem }
     var isUsable: Bool { track != nil && item != nil && item?.status != .failed }
@@ -56,6 +60,11 @@ private final class Slot {
         vocalTask?.cancel()
         vocalTask = nil
         vocalTap = false
+        flowTask?.cancel()
+        flowTask = nil
+        flowInfo = nil
+        fx = nil
+        player.automaticallyWaitsToMinimizeStalling = true
     }
 }
 
@@ -72,6 +81,18 @@ private final class Slot {
 public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, DurationReportingEngine {
     /// Curve, gapless albums and play/pause fades. One for the app; `PlaybackSystem` keeps it in step with settings.
     public static var style = CrossfadeStyle()
+    /// Flow: the transition after a song (nil: the crossfade setting as before). Set by `PlaybackSystem`.
+    public static var transition: (String) -> TransitionChoice? = { _ in nil }
+    /// Whether any song may get a Flow transition: songs are then measured, and played from streams the effects reach.
+    public static var flowWanted = false
+    /// Whether the song has a transition of its own (one picked for it plays even within an album).
+    public static var hasOwnTransition: (String) -> Bool = { _ in false }
+    /// The transition being planned (for the current and the next song), started, or running.
+    private var flowPlan: FlowPlan?
+    private var flowPlanFor: String?
+    private var flowStarting: Task<Void, Never>?
+    private var flowRunning: FlowPlan?
+    private var flowRamp: Task<Void, Never>?
     /// The short fade on play and pause while `style.fadeOnPause` is on.
     private var pauseRamp: Task<Void, Never>?
     public var onEvent: (@MainActor (PlaybackEvent) -> Void)?
@@ -366,6 +387,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
             guard let track else { return }
             if preparedStream?.trackID == track.id || standby?.track?.id == track.id || prepareTask != nil { return }
         }
+        if track?.id != nextTrack?.id { cancelFlowStart() }
         nextTrack = track
         prepareTask?.cancel()
         prepareTask = nil
@@ -412,7 +434,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         }
         resolveCount += 1
         // Reduce Vocals is on: a stream its tap can reach (YouTube Music's file instead of HLS), when there is one.
-        if VocalReduction.shared.amount > 0, let direct = try? await resolver.processableStream(for: track) {
+        if VocalReduction.shared.amount > 0 || Self.flowWanted, let direct = try? await resolver.processableStream(for: track) {
             if let seconds = direct.duration { onDurationResolved?(track.id, seconds) }
             return direct
         }
@@ -461,6 +483,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         slot.vocalTask = nil
         slot.vocalTap = false
         if VocalReduction.shared.amount > 0 { applyVocalFilter(to: slot) }
+        prepareFlow(slot)
     }
 
     // MARK: Reduce Vocals
@@ -767,7 +790,8 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
               let prepared = preparedStream, prepared.trackID == next.id, !Self.isExpired(prepared.stream),
               let d = effectiveEnd(of: active) else { return }
         let remaining = d - currentTime
-        guard remaining <= max(preloadLead, crossfadeSeconds + 10) else { return }
+        // Flow needs the next song early enough to measure it and line its beat up.
+        guard remaining <= max(preloadLead, crossfadeSeconds + 10, Self.flowWanted ? 75 : 0) else { return }
         preparedStream = nil
         install(prepared.stream, for: next, into: standby)
         // Skip Silence: the next song waits at its first sound. (Measured later, `setSilence` moves it there.)
@@ -777,7 +801,8 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     }
 
     private func maybeStartCrossfade() {
-        guard crossfadeSeconds > 0, fading == nil, wantsToPlay, !isLoading, !isRecovering,
+        guard crossfadeSeconds > 0, fading == nil, wantsToPlay, !isLoading, !isRecovering, flowStarting == nil,
+              active.track.map({ Self.transition($0.id) }) == nil,
               let standby, let next = nextTrack, standby.track?.id == next.id,
               standby.item?.status == .readyToPlay,
               let d = effectiveEnd(of: active), d > crossfadeSeconds * 2 else { return }
@@ -817,6 +842,8 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     }
 
     private func finishFade() {
+        cancelFlowStart()
+        if flowRunning != nil { return finishFlow() }
         fadeTimer?.invalidate()
         fadeTimer = nil
         guard let old = fading else { return }
@@ -826,6 +853,193 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         active.fade = 1
         applyVolumes()
         maybePreloadStandby()
+    }
+
+    // MARK: Flow
+
+    /// Measures the slot's song for Flow and gives it the effects tap, when any song may get a transition.
+    private func prepareFlow(_ slot: Slot) {
+        slot.flowTask?.cancel()
+        slot.flowTask = nil
+        slot.flowInfo = nil
+        slot.fx = nil
+        guard Self.flowWanted, let track = slot.track, let stream = slot.stream, let item = slot.item else { return }
+        // Bent tempo keeps its pitch.
+        item.audioTimePitchAlgorithm = .spectral
+        slot.flowInfo = FlowAnalyzer.shared.cached(track)
+        // The effects need a stream a tap can reach, and the Reduce Vocals tap isn't on it.
+        let tappable = VocalReduction.canTap(stream) && VocalReduction.shared.amount == 0
+        let asset = item.asset
+        slot.flowTask = Task { [weak self, weak slot] in
+            if tappable, let audio = try? await asset.loadTracks(withMediaType: .audio).first,
+               let slot, slot.item === item, !slot.vocalTap {
+                let control = FlowFXControl()
+                if let mix = FlowFXControl.audioMix(for: audio, control: control) {
+                    item.audioMix = mix
+                    slot.fx = control
+                }
+            }
+            guard !Task.isCancelled, slot?.flowInfo == nil, FlowAnalyzer.canMeasure(stream) else { return }
+            let info = await FlowAnalyzer.shared.info(for: track, stream: stream)
+            guard !Task.isCancelled, let self, let slot, slot.item === item else { return }
+            slot.flowInfo = info
+            self.flowPlanFor = nil
+        }
+    }
+
+    /// Plans the transition into the next song once both are measured, and starts it on time: the next song is set
+    /// to begin at an exact moment of the device clock, the one at which this song reaches the planned beat.
+    private func maybeStartFlow() {
+        guard Self.flowWanted, fading == nil, flowStarting == nil, flowRunning == nil, wantsToPlay, !isLoading, !isRecovering,
+              let a = active.track, let choice = Self.transition(a.id),
+              let standby, let next = nextTrack, standby.track?.id == next.id, standby.item?.status == .readyToPlay,
+              let aEnd = effectiveEnd(of: active) else { return }
+        // Same album: it runs on gapless, as the record was made, unless this song was given a transition.
+        if Self.style.gaplessAlbums, let album = a.album?.id, album == next.album?.id, !Self.hasOwnTransition(a.id) { return }
+        let now = currentTime
+        let pair = a.id + ">" + next.id
+        if flowPlanFor != pair {
+            if let infoA = active.flowInfo, let infoB = standby.flowInfo {
+                flowPlan = FlowPlanner.plan(a: infoA, b: infoB, aEnd: aEnd, choice: choice, effects: active.fx != nil && standby.fx != nil)
+                flowPlanFor = pair
+                if let plan = flowPlan {
+                    diag("flow", String(format: "%@ → %@: %@ at %.2f s, %d beats, tempo ×%.3f, in at %.2f s",
+                                        a.title, next.title, plan.style.rawValue, plan.outStart, plan.beats, plan.rate, plan.inStart))
+                } else {
+                    diag("flow", "\(a.title) → \(next.title): no beat to mix on, fading")
+                }
+            } else if aEnd - now > 8 {
+                return  // still measuring
+            } else {
+                flowPlanFor = pair
+                flowPlan = nil
+                diag("flow", "\(a.title) → \(next.title): not measured in time, fading")
+            }
+            // Nothing to time it by: a plain fade over the last seconds.
+            if flowPlan == nil {
+                let length = min(6, max(1, aEnd - now - 0.5))
+                flowPlan = FlowPlan(style: .fade, outStart: max(now + 0.3, aEnd - length), outEnd: aEnd,
+                                    inStart: Self.style.skipSilence ? (standby.silence?.introSkip ?? 0) : 0,
+                                    rate: 1, beat: 0.5, beats: max(1, Int(length / 0.5)))
+            }
+        }
+        guard let plan = flowPlan else { return }
+        let lead = plan.outStart - now
+        guard lead <= 3, lead > -0.25 else { return }
+        startFlow(plan, from: active, into: standby, next: next)
+    }
+
+    private func startFlow(_ plan: FlowPlan, from a: Slot, into b: Slot, next: Track) {
+        flowStarting = Task { [weak self] in
+            guard let self else { return }
+            b.fade = 0
+            b.fx?.set(plan.fx(at: 0).b)
+            self.applyVolumes()
+            b.player.automaticallyWaitsToMinimizeStalling = false
+            await b.player.seek(to: Self.cmTime(plan.inStart), toleranceBefore: .zero, toleranceAfter: .zero)
+            _ = await b.player.preroll(atRate: Float(plan.rate))
+            guard !Task.isCancelled, self.active === a, self.standby === b, self.wantsToPlay else { return }
+            // Where this song is on the device clock now, and so when it reaches the planned beat.
+            let aRate = Double(max(0.1, a.player.rate))
+            let hostNow = CMClockGetTime(CMClockGetHostTimeClock())
+            let wait = max(0.02, (plan.outStart - a.player.currentTime().seconds) / aRate)
+            let hostStart = CMTimeAdd(hostNow, CMTime(seconds: wait, preferredTimescale: 1_000_000_000))
+            b.player.setRate(Float(plan.rate), time: Self.cmTime(plan.inStart), atHostTime: hostStart)
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled, self.active === a, self.standby === b, self.wantsToPlay,
+                  abs(a.player.currentTime().seconds - plan.outStart) < 0.3 else {
+                // Moved (a seek, a pause) while waiting: the next song waits again.
+                b.player.pause()
+                b.player.automaticallyWaitsToMinimizeStalling = true
+                b.fade = 1
+                self.applyVolumes()
+                self.flowStarting = nil
+                self.flowPlanFor = nil
+                return
+            }
+            self.flowStarting = nil
+            self.beginFlow(plan, from: a, into: b, next: next)
+        }
+    }
+
+    /// The next song is playing: it is the current one now, the last one plays out under it.
+    private func beginFlow(_ plan: FlowPlan, from a: Slot, into b: Slot, next: Track) {
+        b.player.automaticallyWaitsToMinimizeStalling = true
+        active = b
+        standby = nil
+        fading = a
+        flowRunning = plan
+        active.recoveries = 0
+        handedOffTrackID = next.id
+        nextTrack = nil
+        flowStep()
+        updateTimeObserver()
+        fadeTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.flowStep() }
+        }
+        emit(.finished)
+    }
+
+    private func flowStep() {
+        guard let plan = flowRunning, let a = fading else { return finishFlow() }
+        let t = a.player.currentTime().seconds - plan.outStart
+        let fx = plan.fx(at: t)
+        a.fade = fx.a.gain
+        active.fade = fx.b.gain
+        a.fx?.set(fx.a)
+        active.fx?.set(fx.b)
+        applyVolumes()
+        if t >= plan.length { finishFlow() }
+    }
+
+    /// The transition is over (or cut short by a pause, a seek or a skip): the last song stops, the new one plays
+    /// untouched and eases back to its own tempo over 16 beats.
+    private func finishFlow() {
+        fadeTimer?.invalidate()
+        fadeTimer = nil
+        guard let plan = flowRunning else { return }
+        flowRunning = nil
+        flowPlan = nil
+        flowPlanFor = nil
+        if let old = fading {
+            fading = nil
+            old.clear()
+            standby = old
+        }
+        active.fade = 1
+        active.fx?.set(.neutral)
+        applyVolumes()
+        maybePreloadStandby()
+        guard abs(plan.rate - 1) > 0.0005 else { return }
+        let b = active
+        let steps = 48
+        let step = plan.beat * 16 / Double(steps)
+        flowRamp = Task { [weak self] in
+            for k in 1...steps {
+                try? await Task.sleep(for: .seconds(step))
+                guard !Task.isCancelled, let self, self.active === b, b.player.rate > 0 else { return }
+                b.player.rate = Float(plan.rate + (1 - plan.rate) * Double(k) / Double(steps))
+            }
+        }
+    }
+
+    /// A planned start that hasn't begun is called off; a tempo still easing back goes straight to normal.
+    private func cancelFlowStart() {
+        if let flowStarting {
+            flowStarting.cancel()
+            self.flowStarting = nil
+            if let standby {
+                standby.player.pause()
+                standby.player.automaticallyWaitsToMinimizeStalling = true
+                standby.fade = 1
+            }
+            flowPlanFor = nil
+        }
+        if let flowRamp {
+            flowRamp.cancel()
+            self.flowRamp = nil
+            if active.player.rate > 0, active.player.rate != 1 { active.player.rate = 1 }
+        }
     }
 
     // MARK: Failure recovery
@@ -1014,6 +1228,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         if active.item?.status == .readyToPlay, t > 0 { active.lastGoodTime = t }
         emit(.time(current: t, duration: duration))
         maybePreloadStandby()
+        maybeStartFlow()
         maybeStartCrossfade()
     }
 

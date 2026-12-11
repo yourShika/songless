@@ -280,7 +280,7 @@ public final class SilenceAnalyzer: @unchecked Sendable {
 /// The start and the end of a stream as two small fragmented MP4 files (header + the segments covering them,
 /// timestamps moved to 0).
 enum StreamPieces {
-    static func fetch(_ source: SilenceSource, intro: TimeInterval, tail: TimeInterval) async throws -> (intro: Data, tail: Data?) {
+    static func fetch(_ source: SilenceSource, intro: TimeInterval, tail: TimeInterval) async throws -> (intro: Data, tail: Data?, tailStart: TimeInterval?) {
         switch source {
         case .indexed(let url, let headers, let initRange, let indexRange):
             let head = try await get(url, headers: headers, range: 0...indexRange.upperBound)
@@ -298,9 +298,10 @@ enum StreamPieces {
             let introSpans = prefix(spans, covering: intro)
             let introData = try await piece(header: header, url: url, headers: headers, spans: introSpans)
             // A short song: its start already holds its end.
-            guard total > intro + tail / 2 else { return (introData, nil) }
+            guard total > intro + tail / 2 else { return (introData, nil, nil) }
             let tailSpans = suffix(spans, covering: tail)
-            return (introData, try await piece(header: header, url: url, headers: headers, spans: tailSpans))
+            let tailStart = total - tailSpans.reduce(0) { $0 + $1.duration }
+            return (introData, try await piece(header: header, url: url, headers: headers, spans: tailSpans), tailStart)
         case .hls(let url, let headers):
             let text = String(decoding: try await get(url, headers: headers, range: nil), as: UTF8.self)
             let playlist = try HLSMediaPlaylist(text, base: url)
@@ -316,8 +317,10 @@ enum StreamPieces {
             let spans = playlist.segments.map { (range: $0, duration: $0.duration) }
             let introData = try await fetchSegments(prefix(spans, covering: intro).map(\.range))
             let total = playlist.segments.reduce(0) { $0 + $1.duration }
-            guard total > intro + tail / 2 else { return (introData, nil) }
-            return (introData, try await fetchSegments(suffix(spans, covering: tail).map(\.range)))
+            guard total > intro + tail / 2 else { return (introData, nil, nil) }
+            let tailSpans = suffix(spans, covering: tail)
+            let tailStart = total - tailSpans.reduce(0) { $0 + $1.duration }
+            return (introData, try await fetchSegments(tailSpans.map(\.range)), tailStart)
         }
     }
 

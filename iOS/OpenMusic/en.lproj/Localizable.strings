@@ -1018,3 +1018,26 @@
 
 /* Add to service playlist */
 "Your %@ Playlists" = "Your %@ Playlists";
+
+/* Flow */
+"Flow (Automatic)" = "Flow (Automatic)";
+"Blend" = "Blend";
+"Filter Sweep" = "Filter Sweep";
+"Echo Out" = "Echo Out";
+"Cut on the Beat" = "Cut on the Beat";
+"Picks for every pair of songs: a blend when their beats fit, an echo when they don't." = "Picks for every pair of songs: a blend when their beats fit, an echo when they don't.";
+"The beats line up, the next song comes in without its bass, and the bass lines swap on a bar." = "The beats line up, the next song comes in without its bass, and the bass lines swap on a bar.";
+"The song closes through a falling filter while the next one opens from thin to full." = "The song closes through a falling filter while the next one opens from thin to full.";
+"The last beat echoes away while the next song starts on the bar." = "The last beat echoes away while the next song starts on the bar.";
+"Straight into the next song, on the beat." = "Straight into the next song, on the beat.";
+"A plain crossfade, without matching beats." = "A plain crossfade, without matching beats.";
+"%@ · %lld beats" = "%@ · %lld beats";
+"Like All Songs" = "Like All Songs";
+"No Transition" = "No Transition";
+"Into the Next Song" = "Into the Next Song";
+"%lld beats" = "%lld beats";
+"Transition" = "Transition";
+"Flow" = "Flow";
+"Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next." = "Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next.";
+"Flow's transitions take the crossfade's place while Flow is on." = "Flow's transitions take the crossfade's place while Flow is on.";
+"Transition into the Next Song" = "Transition into the Next Song";

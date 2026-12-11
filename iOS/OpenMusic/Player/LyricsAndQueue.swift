@@ -368,6 +368,15 @@ struct QueuePane: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 Spacer()
+                if let current = player.current, !upNext.isEmpty {
+                    // How this song goes into the next one (Flow).
+                    TransitionMenu(track: current)
+                        .labelStyle(.iconOnly)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .frame(width: 36, height: 30)
+                        .accessibilityLabel("Transition into the Next Song")
+                }
                 if !upNext.isEmpty {
                     Button("Clear") {
                         let cleared = withAnimation { player.clearUpNext(includingAutoplay: true) }
@@ -441,6 +450,7 @@ private struct ReorderableQueue: View {
                                 player.moveUpNext(uid: uid, by: -entries.count)
                             }
                         }
+                        TransitionMenu(track: entry.track)
                         Divider()
                         Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) { remove(uid) }
                     }

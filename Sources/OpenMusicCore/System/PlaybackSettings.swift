@@ -61,6 +61,28 @@ public final class PlaybackSettings {
         CrossfadeStyle(curve: crossfadeCurve, gaplessAlbums: gaplessAlbums, fadeOnPause: fadeOnPause, skipSilence: skipSilence)
     }
 
+    /// Flow: songs blend into each other like a mix (beats matched, filters, echo) instead of a plain crossfade.
+    public var flow: Bool {
+        didSet { defaults.set(flow, forKey: Key.flow); changed() }
+    }
+
+    /// The transition Flow uses unless a song has its own.
+    public var flowDefault: TransitionChoice {
+        didSet { defaults.set(try? JSONEncoder().encode(flowDefault), forKey: Key.flowDefault); changed() }
+    }
+
+    /// Transitions picked for single songs (how each one goes into whatever comes next), by song id.
+    public private(set) var transitions: [String: TransitionChoice] {
+        didSet { defaults.set(try? JSONEncoder().encode(transitions), forKey: Key.transitions); changed() }
+    }
+
+    public func transition(after trackID: String) -> TransitionChoice? { transitions[trackID] }
+
+    public func setTransition(_ choice: TransitionChoice?, after trackID: String) {
+        transitions[trackID] = choice
+        if transitions.count > 2000, let first = transitions.keys.first { transitions[first] = nil }
+    }
+
     /// Player volume, 0...1.
     public var volume: Float {
         get { volumeStorage }
@@ -90,6 +112,9 @@ public final class PlaybackSettings {
         static let gaplessAlbums = "playback.gaplessAlbums"
         static let fadeOnPause = "playback.fadeOnPause"
         static let skipSilence = "playback.skipSilence"
+        static let flow = "playback.flow"
+        static let flowDefault = "playback.flowDefault"
+        static let transitions = "playback.transitions"
     }
 
     public init(defaults: UserDefaults = .standard) {
@@ -104,6 +129,9 @@ public final class PlaybackSettings {
         gaplessAlbums = defaults.object(forKey: Key.gaplessAlbums) as? Bool ?? true
         fadeOnPause = defaults.object(forKey: Key.fadeOnPause) as? Bool ?? false
         skipSilence = defaults.object(forKey: Key.skipSilence) as? Bool ?? false
+        flow = defaults.object(forKey: Key.flow) as? Bool ?? false
+        flowDefault = defaults.data(forKey: Key.flowDefault).flatMap { try? JSONDecoder().decode(TransitionChoice.self, from: $0) } ?? TransitionChoice()
+        transitions = defaults.data(forKey: Key.transitions).flatMap { try? JSONDecoder().decode([String: TransitionChoice].self, from: $0) } ?? [:]
     }
 
     private func changed() { onChange?() }

@@ -1018,3 +1018,26 @@
 
 /* Add to service playlist */
 "Your %@ Playlists" = "Twoje playlisty %@";
+
+/* Flow */
+"Flow (Automatic)" = "Flow (automatycznie)";
+"Blend" = "Miksowanie";
+"Filter Sweep" = "Przejście filtrem";
+"Echo Out" = "Wybrzmienie echem";
+"Cut on the Beat" = "Cięcie na bicie";
+"Picks for every pair of songs: a blend when their beats fit, an echo when they don't." = "Wybiera dla każdej pary utworów: miks, gdy bity pasują, a echo, gdy nie.";
+"The beats line up, the next song comes in without its bass, and the bass lines swap on a bar." = "Bity się zgrywają, następny utwór wchodzi bez basu, a linie basu zamieniają się na takcie.";
+"The song closes through a falling filter while the next one opens from thin to full." = "Utwór zamyka się opadającym filtrem, a następny otwiera się od cienkiego do pełnego brzmienia.";
+"The last beat echoes away while the next song starts on the bar." = "Ostatni bit wybrzmiewa echem, a następny utwór zaczyna się na takcie.";
+"Straight into the next song, on the beat." = "Prosto w następny utwór, na bicie.";
+"A plain crossfade, without matching beats." = "Zwykłe przenikanie, bez dopasowania bitów.";
+"%@ · %lld beats" = "%1$@ · %2$lld bitów";
+"Like All Songs" = "Jak wszystkie utwory";
+"No Transition" = "Bez przejścia";
+"Into the Next Song" = "W następny utwór";
+"%lld beats" = "%lld bitów";
+"Transition" = "Przejście";
+"Flow" = "Flow";
+"Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next." = "Utwory przechodzą jeden w drugi jak w miksie: Flow znajduje bit na końcu utworu i na początku następnego, nakłada je, lekko dopasowuje tempo i przenika z filtrami. Każdy utwór może mieć własne przejście w „Następne”.";
+"Flow's transitions take the crossfade's place while Flow is on." = "Gdy Flow jest włączony, jego przejścia zastępują przenikanie.";
+"Transition into the Next Song" = "Przejście w następny utwór";

@@ -99,6 +99,7 @@ struct CrossfadeSettingsPage: View {
         @Bindable var settings = model.playback.settings
         let on = settings.crossfadeSeconds >= 1
         Form {
+            FlowSettingsSection()
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     LabeledContent("Length") {
@@ -114,9 +115,12 @@ struct CrossfadeSettingsPage: View {
                     .accessibilityValue(on ? "\(Int(settings.crossfadeSeconds)) seconds" : "Off")
                 }
                 .padding(.vertical, 4)
+            } header: {
+                Text("Crossfade")
             } footer: {
-                Text("How long the end of one song overlaps the start of the next.")
+                Text(settings.flow ? "Flow's transitions take the crossfade's place while Flow is on." : "How long the end of one song overlaps the start of the next.")
             }
+            .disabled(settings.flow)
             Section {
                 ForEach(CrossfadeCurve.allCases, id: \.self) { curve in
                     Button {

@@ -143,10 +143,11 @@ struct NowPlayingView: View {
                 withAnimation(.easeInOut(duration: 0.5)) { canvases.removeAll() }
                 return
             }
-            // The last song's loop stays a moment: a new one that is ready soon crossfades from it.
+            // The last song's loop stays until this song's is on screen (it crossfades from it), so the cover doesn't
+            // flash between two loops; only when the lookup or the clip takes too long does the cover come back.
             let leaving = canvases.map(\.id)
             let handOver = Task {
-                try? await Task.sleep(for: .seconds(1.2))
+                try? await Task.sleep(for: .seconds(6))
                 guard !Task.isCancelled else { return }
                 withAnimation(.easeInOut(duration: 0.5)) { canvases.removeAll { leaving.contains($0.id) } }
             }
@@ -156,6 +157,10 @@ struct NowPlayingView: View {
                 // No loop for this song: the cover comes back now.
                 handOver.cancel()
                 withAnimation(.easeInOut(duration: 0.5)) { canvases.removeAll { leaving.contains($0.id) } }
+            }
+            // The next song's loop is looked up now, so a skip finds it ready.
+            if !Task.isCancelled, let next = player.upNext.first?.track {
+                Task { _ = await model.canvas(for: next) }
             }
             // Wait for the new loop's first frame (or the hand-over) before this task may end.
             while !Task.isCancelled, canvases.contains(where: { leaving.contains($0.id) }) {
@@ -350,6 +355,8 @@ struct NowPlayingView: View {
             .frame(width: 44, height: 44)
             Menu {
                 TrackMenu(track: track)
+                Divider()
+                TransitionMenu(track: track)
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 19, weight: .bold))
