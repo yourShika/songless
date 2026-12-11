@@ -33,7 +33,7 @@
   playlists from each service show up in one library.
 - **Playlists that mix services.** Put a Spotify song, a YouTube Music song and a SoundCloud track in the same playlist.
 - **When a song can't play.** Songless plays the same song from YouTube Music instead (when Spotify or SoundCloud can't), or from SoundCloud (when YouTube refuses an age-restricted, blocked or removed song).
-- **Canvas.** A few seconds of the song's music video loop behind Now Playing, in up to 1080p, saved per song.
+- **Canvas.** A few seconds of the song's music video loop behind Now Playing, in up to 1080p (720p on the iPhone's mobile data), saved per song.
 - **Lyrics.** Synced lyrics under the player and full screen, from the services or LRCLIB.
 - **Crossfade, your way.** 0–12 seconds, four curves (Smooth, Linear, Gentle, Fade Out Then In), gapless albums, and
   soft fades on play and pause.

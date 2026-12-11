@@ -37,8 +37,9 @@ public sealed partial class DownloadCenter
     /// <summary>Anything changed: a song saved, removed, queued, progressed or failed.</summary>
     public event Action? Changed;
 
-    /// <summary>Downloads wait for YouTube until then (it asked to confirm this isn't a bot).</summary>
-    public DateTimeOffset? PausedUntil => _queue.PausedUntil;
+    /// <summary>Downloads wait for YouTube until then (it asked to confirm this isn't a bot, a download or anything
+    /// else that asked it).</summary>
+    public DateTimeOffset? PausedUntil => _queue.PausedUntil ?? (_queue.Waiting.Count > 0 ? YouTubeBotCheck.PausedUntil : null);
 
     public IReadOnlyDictionary<string, string> Failures => _queue.Failed;
 
@@ -177,6 +178,12 @@ public sealed partial class DownloadCenter
     {
         // Offline: everything waits until the connection is back (CheckNetwork pumps then).
         if (!IsOnline) return;
+        // YouTube's bot-check pause, whoever met it (a played song, a Canvas lookup): downloads wait it out without asking.
+        if (YouTubeBotCheck.PausedUntil is { } botPause)
+        {
+            ScheduleResume(botPause);
+            return;
+        }
         while (_queue.TakeNext() is { } job)
         {
             var cts = new CancellationTokenSource();
@@ -187,9 +194,9 @@ public sealed partial class DownloadCenter
     }
 
     /// <summary>After a bot check: one timer for the end of the pause (nothing runs until then).</summary>
-    private void ScheduleResume()
+    private void ScheduleResume(DateTimeOffset? botPause = null)
     {
-        if (_queue.PausedUntil is not { } until)
+        if ((botPause ?? _queue.PausedUntil) is not { } until)
         {
             _resume?.Stop();
             return;
@@ -212,6 +219,8 @@ public sealed partial class DownloadCenter
         {
             var (target, source) = await SourceAsync(track, ct);
             PlayableStream stream;
+            // Background work: a download never takes the bot-check pause's one try (that's the played song's).
+            using var background = YouTubeBotCheck.Background();
             try
             {
                 stream = await _services.Streams.ResolveStreamAsync(target, forceRefresh: false, ct);
@@ -253,8 +262,10 @@ public sealed partial class DownloadCenter
             });
             Log.Info($"downloads: saved a {track.Provider.RawValue()} song, {bytes / 1024} KB{(source is null ? "" : $" from its {source.Provider.DisplayName()} copy")}");
             _queue.Complete(job.Id);
-            // The Canvas clip goes with it (in the background: the next song needn't wait).
-            _ = SaveCanvasAsync(track, job.Id, CancellationToken.None);
+            // The Canvas clip goes with it (in the background: the next song needn't wait), when the song was downloaded
+            // on its own (decided when it was queued, so the last song of a batch doesn't count). Many songs at once would
+            // each cost a search and a player request: their Canvas is looked up when they play.
+            if (job.Single) _ = SaveCanvasAsync(track, job.Id, CancellationToken.None);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

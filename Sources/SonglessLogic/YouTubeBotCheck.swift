@@ -1,8 +1,9 @@
 import Foundation
 
 /// YouTube answered "Sign in to confirm you're not a bot": it refuses this network for a while, and every further
-/// request makes it worse. Whatever can wait (downloads, Canvas lookups) checks `isPaused` and stays quiet until
-/// the pause is over.
+/// request makes it worse. Whatever can wait (downloads, Canvas lookups, Flow measuring, the next song looked up ahead)
+/// checks `isPaused` or runs as `background` work and stays quiet until the pause is over. A fresh visitor id is tried
+/// at most once per `pause` (`mayRefreshVisitor`).
 public enum YouTubeBotCheck {
     public static let pause: TimeInterval = 30 * 60
     private static let lock = NSLock()
@@ -64,12 +65,29 @@ public enum YouTubeBotCheck {
     public static let probeInterval: TimeInterval = 3 * 60
     nonisolated(unsafe) private static var lastProbe: Date?
 
-    /// Whether a lookup may ask YouTube's player now: always outside the pause, once per `probeInterval` in it.
-    public static func mayAskPlayer() -> Bool {
+    /// Whether a lookup may ask YouTube's player now: always outside the pause, once per `probeInterval` in it, and
+    /// then only for a song the listener plays (`userInitiated`): background work never takes the one try.
+    public static func mayAskPlayer(userInitiated: Bool = true) -> Bool {
         lock.lock(); defer { lock.unlock() }
         guard let until, Date() < until else { return true }
+        guard userInitiated else { return false }
         if let lastProbe, Date().timeIntervalSince(lastProbe) < probeInterval { return false }
         lastProbe = Date()
+        return true
+    }
+
+    /// Set while background work runs (`$background.withValue(true) { … }`): the next song looked up ahead, Flow
+    /// measuring. Its lookups never take the pause's one try, which is the played song's.
+    @TaskLocal public static var background: Bool = false
+
+    nonisolated(unsafe) private static var lastVisitorRefresh: Date?
+
+    /// Whether a bot check may be answered with a fresh visitor id (another round of requests) now: once per `pause`.
+    /// A visitor id flagged again soon after means the network is, and asking more makes it worse.
+    public static func mayRefreshVisitor() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        if let lastVisitorRefresh, Date().timeIntervalSince(lastVisitorRefresh) < pause { return false }
+        lastVisitorRefresh = Date()
         return true
     }
 

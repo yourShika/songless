@@ -51,7 +51,8 @@ final class FlowLab {
             Task {
                 let info = await measure(track, model: model)
                 measuring.remove(track.id)
-                if let info { infos[track.id] = info } else { unmeasurable.insert(track.id) }
+                // Not measured because of YouTube's bot-check pause: no verdict, the row asks again when it shows up.
+                if let info { infos[track.id] = info } else if !YouTubeBotCheck.isPaused { unmeasurable.insert(track.id) }
                 running -= 1
                 pump(model)
             }
@@ -61,15 +62,21 @@ final class FlowLab {
     func measure(_ track: Track, model: AppModel) async -> FlowInfo? {
         if let known = info(track) { return known }
         guard let found = await model.flowPlayable(track),
-              let stream = try? await found.engine.flowStream(for: found.track), FlowAnalyzer.canMeasure(stream) else { return nil }
+              let stream = await Self.backgroundStream(found), FlowAnalyzer.canMeasure(stream) else { return nil }
         return await FlowAnalyzer.shared.info(for: found.track, stream: stream)
     }
 
     /// The waveforms of the song's start and end, for the editor.
     func waveforms(_ track: Track, model: AppModel) async -> FlowWaveforms? {
         guard let found = await model.flowPlayable(track),
-              let stream = try? await found.engine.flowStream(for: found.track), FlowAnalyzer.canMeasure(stream) else { return nil }
+              let stream = await Self.backgroundStream(found), FlowAnalyzer.canMeasure(stream) else { return nil }
         return await FlowAnalyzer.shared.waveforms(for: found.track, stream: stream)
+    }
+
+    /// The song's stream for measuring, looked up as background work: it never takes YouTube's one try during a
+    /// bot-check pause (that's the played song's).
+    private static func backgroundStream(_ found: (track: Track, engine: AVPlaybackEngine)) async -> PlayableStream? {
+        try? await YouTubeBotCheck.$background.withValue(true) { try await found.engine.flowStream(for: found.track) }
     }
 
     /// Plays the transition from `a` into `b` as `plan` lays it out; the normal player pauses meanwhile.

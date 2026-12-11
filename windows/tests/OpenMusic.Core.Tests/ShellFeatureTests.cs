@@ -201,12 +201,15 @@ public class JumpCommandTests
     }
 }
 
+// A bot check here starts YouTubeBotCheck's pause: not while its own tests run.
+[Collection("YouTubeBotCheck")]
 public class DownloadTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "songless-dl-" + Guid.NewGuid().ToString("N"));
 
     public void Dispose()
     {
+        YouTubeBotCheck.Reset();
         if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
     }
 
@@ -302,6 +305,43 @@ public class DownloadTests : IDisposable
         Assert.True(queue.IsQueued("youtubeMusic:b"));
         Assert.True(queue.Cancel("youtubeMusic:b"));
         Assert.False(queue.IsQueued("youtubeMusic:b"));
+    }
+
+    /// <summary>Only a song asked for on its own, into an empty queue, gets its Canvas with the download: not the last
+    /// song of a batch, nor a song added while others wait or run.</summary>
+    [Fact]
+    public void OnlyASongDownloadedOnItsOwnIsSingle()
+    {
+        var queue = new DownloadQueue();
+        queue.Enqueue([Song("a")]);
+        Assert.True(queue.Waiting[0].Single);
+        var a = queue.TakeNext()!;
+        Assert.True(a.Single);
+        queue.Enqueue([Song("b")]); // "a" still runs
+        Assert.False(queue.Waiting[0].Single);
+        queue.Complete(a.Id);
+        queue.TakeNext();
+        queue.Complete("youtubeMusic:b");
+
+        queue.Enqueue([Song("c"), Song("d")]);
+        Assert.All(queue.Waiting, j => Assert.False(j.Single));
+        queue.TakeNext();
+        queue.Complete("youtubeMusic:c");
+        Assert.False(queue.TakeNext()!.Single); // the batch's last song
+
+        // A bot check puts it back in line as it was.
+        var single = new DownloadQueue(() => DateTimeOffset.FromUnixTimeSeconds(1_800_000_000));
+        single.Enqueue([Song("e")]);
+        var e = single.TakeNext()!;
+        try
+        {
+            single.Fail(e.Id, "Sign in to confirm you're not a bot");
+            Assert.True(single.Waiting[0].Single);
+        }
+        finally
+        {
+            YouTubeBotCheck.Reset();
+        }
     }
 
     [Fact]

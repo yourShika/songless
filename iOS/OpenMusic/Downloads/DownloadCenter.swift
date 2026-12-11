@@ -49,6 +49,9 @@ final class DownloadCenter {
         var token: String
         var done: Set<Int> = []
         var attempts = 0
+        /// Asked for on its own, with nothing else waiting or running: only such a song gets its Canvas with the
+        /// download (many at once would each cost a search and a player request). Optional: jobs saved before have none.
+        var single: Bool?
 
         var id: String { track.id }
     }
@@ -199,8 +202,12 @@ final class DownloadCenter {
     }
 
     func download(_ tracks: [Track], liked: Bool = false) {
+        // Nothing else waiting or running (liked songs held back for Wi-Fi don't count): one song queued now is
+        // downloaded on its own and gets its Canvas.
+        let idle = !jobs.contains { !(isExpensive && !overCellular && $0.liked) }
         var added = 0
         var resting = 0
+        var lastAdded: String?
         for track in tracks where track.isPlayable {
             let (song, source) = Self.original(of: track)
             guard !downloadedIDs.contains(song.id), !jobs.contains(where: { $0.id == song.id }) else { continue }
@@ -219,10 +226,15 @@ final class DownloadCenter {
             }
             phases[song.id] = .queued
             added += 1
+            lastAdded = song.id
         }
         guard added > 0 else {
             if resting > 0 { diag("downloads", "\(resting) liked song(s) failed lately, not trying again yet") }
             return
+        }
+        // Decided now, so the last song of a batch doesn't count as one on its own.
+        if added == 1, idle, let lastAdded, let index = jobs.firstIndex(where: { $0.id == lastAdded }) {
+            jobs[index].single = true
         }
         diag("downloads", "queued \(added) song(s)\(liked ? " (liked)" : ""), \(jobs.count) waiting\(resting > 0 ? ", \(resting) resting after a failure" : "")")
         saveJobs()
@@ -315,6 +327,17 @@ final class DownloadCenter {
         if let until = pausedUntil {
             guard Date() >= until else { return }
             pausedUntil = nil
+        }
+        // YouTube's bot-check pause, whoever met it (a played song, a Canvas lookup): downloads wait it out without
+        // asking, and go on when it ends.
+        if let until = YouTubeBotCheck.pausedUntil, jobs.contains(where: { !running.contains($0.id) && !isFailed($0.id) }) {
+            pausedUntil = until
+            diag("downloads", "YouTube's bot-check pause runs: downloads wait \(Int(until.timeIntervalSinceNow / 60) + 1) min")
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(until.timeIntervalSinceNow + 1))
+                self?.pump()
+            }
+            return
         }
         pinCoversOnce()
         while running.count < Self.maxRunning,
@@ -470,7 +493,10 @@ final class DownloadCenter {
             lyricsSaved = true
         }
         var canvasFile: String?
-        if let clip = await hooks?.canvas(job.track) {
+        // The Canvas only for a song downloaded on its own (`Job.single`, decided when it was queued): many at once would
+        // each cost a search and a player request. Theirs is looked up when they play, and kept with the download then
+        // (`AppModel.canvas(for:)`).
+        if job.single == true, let clip = await hooks?.canvas(job.track) {
             let name = (file as NSString).deletingPathExtension + "-canvas.mp4"
             let target = store.fileURL(name)
             try? FileManager.default.removeItem(at: target)
