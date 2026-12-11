@@ -2,40 +2,6 @@ import OpenMusicCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// One file with everything Songless keeps on the phone: playlists, history and settings. Sign-ins are not in it
-/// (they stay in the Keychain), so the file can be kept anywhere without giving access to an account.
-struct SonglessBackup: Codable {
-    var version = 1
-    var created = Date()
-    var playlists: [Mix]
-    var history: [PlayedTrack]
-    /// Settings as stored (`playback.*`, `canvas.*`), with simple values only.
-    var settings: [String: SettingValue]
-
-    enum SettingValue: Codable {
-        case bool(Bool), number(Double), text(String)
-
-        init(_ any: Any) throws {
-            switch any {
-            case let b as Bool: self = .bool(b)
-            case let n as NSNumber: self = .number(n.doubleValue)
-            case let t as String: self = .text(t)
-            default: throw CocoaError(.coderInvalidValue)
-            }
-        }
-
-        var any: Any {
-            switch self {
-            case .bool(let b): b
-            case .number(let n): n
-            case .text(let t): t
-            }
-        }
-    }
-
-    static let prefixes = ["playback.", "canvas."]
-}
-
 struct BackupFile: FileDocument {
     static let readableContentTypes: [UTType] = [.json]
     var data: Data
@@ -94,38 +60,21 @@ struct BackupSettingsPage: View {
         }
     }
 
-    private func makeBackup() throws -> Data {
-        var settings: [String: SonglessBackup.SettingValue] = [:]
-        for (key, value) in UserDefaults.standard.dictionaryRepresentation()
-        where SonglessBackup.prefixes.contains(where: key.hasPrefix) {
-            if let v = try? SonglessBackup.SettingValue(value) { settings[key] = v }
-        }
-        let backup = SonglessBackup(playlists: model.mixes.mixes, history: model.player.recentlyPlayed, settings: settings)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try encoder.encode(backup)
-    }
+    private func makeBackup() throws -> Data { try BackupService.make(from: model) }
 
     /// Reads the file, then asks before anything changes.
     private func read(_ url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
-            pending = try decoder.decode(SonglessBackup.self, from: Data(contentsOf: url))
+            pending = try BackupService.decode(Data(contentsOf: url))
         } catch {
             message = String(localized: "That file isn't a Songless backup (\(error.localizedDescription)).", bundle: .app)
         }
     }
 
     private func restore(_ backup: SonglessBackup) {
-        model.mixes.restore(backup.playlists)
-        model.player.mergePlays(backup.history)
-        for (key, value) in backup.settings where SonglessBackup.prefixes.contains(where: key.hasPrefix) {
-            UserDefaults.standard.set(value.any, forKey: key)
-        }
-        message = String(localized: "Restored \(backup.playlists.count) playlists and your history. Settings take effect the next time Songless starts.", bundle: .app)
+        BackupService.restore(backup, into: model)
+        message = String(localized: "Restored \(backup.playlists.count) playlists, your history and your settings.", bundle: .app)
     }
 }

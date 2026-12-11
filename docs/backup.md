@@ -1,0 +1,92 @@
+# The backup file
+
+Settings › Backup on the iPhone and on Windows saves one JSON file and restores it. Both apps write the same format,
+so a backup from one opens on the other, and iPhone → Windows → iPhone gives back what the iPhone had. Sign-ins are
+never in it (they stay in the Keychain and in DPAPI).
+
+Code: `iOS/OpenMusic/Settings/BackupService.swift` (the page is `BackupPage.swift`) and
+`windows/src/OpenMusic.Core/Library/Backup.cs` (the page is `SettingsPage.xaml.cs`, the app's stores are mapped in
+`SettingsPage.Parity.cs`). `BackupTests` in `windows/tests/OpenMusic.Core.Tests` restores an iPhone backup
+(`Fixtures/backup-iphone-v2.json`, every key the iPhone writes) on Windows, saves it again and compares, checks that
+keys left out of a file keep the device's values and that the merges below keep what is on the device, and checks that
+the key list below, the iPhone's and Windows' are the same.
+
+## Format
+
+Written as Swift's `JSONEncoder` writes it: keys sorted, dates as ISO 8601 text in whole seconds, UUIDs uppercase.
+
+| Key | What |
+| --- | --- |
+| `version` | 2. Version 1 (before December 2026) had no `plays` and only `playback.*` and `canvas.*` settings; it still restores. |
+| `created` | When it was saved. |
+| `playlists` | Songless playlists, as `mixes.json` holds them. A restored playlist replaces the one with the same id; the rest stay. |
+| `history` | History (the last songs, one entry each): joins the device's. |
+| `plays` | Every play the Stats and the Recap count: `{"at", "seconds", "track"}`, oldest first. A restore adds the plays that aren't there yet (the same song within 90 s is the same play); whether a play is on the Songless Hub stays on the device, so restored plays are sent to the hub (it keeps one record per play). |
+| `settings` | The settings below, each as Swift writes an enum with a value: `{"bool":{"_0":true}}`, `{"number":{"_0":6}}`, `{"text":{"_0":"gentle"}}`. |
+
+## Settings
+
+The list is the same in both apps (`BackupService.keys` in Swift, `BackupKeys.All` in C#, between `backup-keys:begin`
+and `backup-keys:end`). Both apps write every key with the value in use, defaults included (a key left out would keep
+the other app's value, which would then come back in its backup); only `eq.preset` (when the gains were set by hand)
+and the keys that join (`history.*`, `mixes.removed`, when there is nothing in them) may be missing. A key that isn't
+in a file leaves the device's value alone. Flow's transitions and playlists join the device's: the backup's wins for
+the same song, pair or playlist, and the ones only on the device stay. A value that can't be read is skipped (both
+apps log it). Settings take effect at once on both; only the system's language for dates and system
+dialogs waits for the next launch (Windows asks for a restart when the language changed).
+
+Kinds: `bool`, `number` and `text` are what they say. The rest travel as JSON in a `text`: `data` is JSON the iPhone
+keeps as `Data` (Flow's transitions, in the shape of `TransitionChoice`), `strings` a JSON array of texts, `numbers` a
+JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID.
+
+| Key | Kind | Only | What |
+| --- | --- | --- | --- |
+| `playback.autoplay` | bool | | Keep playing similar music when the queue ends. |
+| `playback.normalizeVolume` | bool | | Sound Check. |
+| `playback.crossfadeSeconds` | number | | 0 to 12. |
+| `playback.crossfadeCurve` | text | | `smooth`, `linear`, `gentle` or `dip`. |
+| `playback.gaplessAlbums` | bool | | |
+| `playback.fadeOnPause` | bool | | |
+| `playback.skipSilence` | bool | | |
+| `playback.sleepTimerMinutes` | number | | The sleep timer's last length. |
+| `playback.volume` | number | Windows | This PC's volume, 0 to 1. The iPhone neither writes nor takes it (its volume is the system's). |
+| `playback.outputDeviceUID` | text | Windows | This PC's speakers; taken only if it's a Windows device id. |
+| `playback.youtubeStandIn` | bool | | Play from YouTube Music instead. |
+| `playback.soundCloudStandIn` | bool | | Play from SoundCloud instead. |
+| `playback.keepScreenOn` | number | | Minutes; 0 off, -1 always (Windows: anything but 0 is on). |
+| `playback.canvas` | bool | | |
+| `playback.flow` | bool | | Flow for every song. |
+| `playback.flowMarker` | bool | | The transition's marks on the progress bar. |
+| `playback.flowDefault` | data | | Flow's transition, e.g. `{"style":"blend","beats":16}`. |
+| `playback.transitions` | data | | Transitions picked for single songs, by song id. Joins the device's; the backup's wins for the same song. |
+| `playback.pairTransitions` | data | | Transitions made in the editor, by `"<song id>><song id>"`. Joins the device's; the backup's wins for the same pair. |
+| `playback.flowPlaylists` | strings | | Playlists played in Flow, `"<service>\|<id>"`. Joins the device's. |
+| `nowPlaying.songColoredProgress` | bool | | |
+| `nowPlaying.lyricsStyle` | text | | `classic`, `glow`, `focus`, `bounce` or `wave`. |
+| `eq.on` | bool | | |
+| `eq.preset` | text | | The preset the gains came from; missing when they were set by hand. Without `eq.gains`, the preset's gains are taken. |
+| `eq.gains` | numbers | | Ten gains in dB, 32 Hz to 16 kHz, taken within ±12 dB in half-dB steps. Gains that can't be read are skipped with their preset. |
+| `downloads.liked` | bool | | Download Liked Songs. |
+| `downloads.cellular` | bool | iPhone | Download over Cellular. Windows keeps it as it came and writes it back. |
+| `app.language` | text | | `""` (the system's), `en`, `de` or `pl`. |
+| `history.clearedAt` | number | | Unix seconds of the last Clear History (the later one wins). |
+| `history.forgotten` | strings | | Songs removed from History, `"<song id>@<unix seconds of the entry's play>"`, so Spotify's recently played doesn't bring them back: plays of the song up to then and 10 minutes after stay out, a later one comes in (both apps). Joins the device's (the last 300). |
+| `mixes.removed` | secondsByID | | Playlists deleted in the last month, so the hub doesn't bring them back. Joins the device's; a playlist that is on the device is left alone. |
+
+"Only" marks keys that mean something to one app. The other app ignores a Windows-only key; Windows keeps an
+iPhone-only one in `settings.json` (`backupCarried`) and writes it into its next backup.
+
+Not in a backup: sign-ins, caches (lyrics, Canvas letterboxing, artwork), downloads and Keep Downloaded, recent
+searches, the device's name, and Windows' own look (theme, color scheme, lyrics size and alignment, window, tray,
+hotkeys).
+
+Version 1 Windows backups also had `windows.flowSettings`, Windows' Flow settings as one JSON text
+(`{"flow", "flowDefault", "transitions", "pairTransitions", "flowPlaylists"}`). Both apps still read it (transitions
+and playlists join, as above); the keys above win when a file has both.
+
+## Adding a setting
+
+Add it to both lists in the same place with the same kind, to the table above, and to both mappings (Swift:
+`BackupService.settings(of:)` writes the store's value, and the store reads it again in `AppModel.reloadSettings()`;
+C#: `BackupState`, `BackupSettings.Write`/`Read` and `CurrentBackupState`/`TakeBackupState`). Then extend
+`Fixtures/backup-iphone-v2.json` (`BackupTests` fails while a key the iPhone always writes is missing there).

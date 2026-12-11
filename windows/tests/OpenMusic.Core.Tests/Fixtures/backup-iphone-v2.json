@@ -1,0 +1,77 @@
+{
+  "created" : "2026-12-10T20:00:00Z",
+  "history" : [
+    {
+      "context" : { "id" : "mix:6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162", "kind" : "playlist", "title" : "Mixed" },
+      "playedAt" : "2026-12-10T19:58:02Z",
+      "track" : { "artists" : [ { "name" : "A" } ], "duration" : 200, "extra" : {}, "isExplicit" : false, "isPlayable" : true, "provider" : "youtubeMusic", "providerID" : "yt1", "title" : "One" }
+    },
+    {
+      "playedAt" : "2026-12-10T17:58:02Z",
+      "track" : { "artists" : [ { "id" : "a1", "name" : "Olivia Rodrigo" } ], "duration" : 210, "extra" : {}, "isExplicit" : false, "isPlayable" : true, "provider" : "spotify", "providerID" : "sp1", "title" : "the cure" }
+    }
+  ],
+  "playlists" : [
+    {
+      "about" : "late nights",
+      "created" : "2026-11-01T10:00:00Z",
+      "id" : "6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162",
+      "pinned" : "2026-11-03T09:00:00Z",
+      "title" : "Mixed",
+      "tracks" : [
+        { "artists" : [ { "name" : "A" } ], "duration" : 200, "extra" : {}, "isExplicit" : false, "isPlayable" : true, "provider" : "youtubeMusic", "providerID" : "yt1", "title" : "One" },
+        { "artists" : [ { "name" : "B" } ], "extra" : {}, "isExplicit" : false, "isPlayable" : true, "provider" : "soundcloud", "providerID" : "sc1", "title" : "Two" }
+      ],
+      "updated" : "2026-11-02T10:00:00Z"
+    }
+  ],
+  "plays" : [
+    {
+      "at" : "2025-03-14T08:00:00Z",
+      "seconds" : 210,
+      "track" : { "artists" : [ { "id" : "a1", "name" : "Olivia Rodrigo" } ], "duration" : 210, "extra" : {}, "isExplicit" : false, "isPlayable" : true, "provider" : "spotify", "providerID" : "sp1", "title" : "the cure" }
+    },
+    {
+      "at" : "2026-12-10T17:58:02Z",
+      "seconds" : 210,
+      "track" : { "artists" : [ { "id" : "a1", "name" : "Olivia Rodrigo" } ], "duration" : 210, "extra" : {}, "isExplicit" : false, "isPlayable" : true, "provider" : "spotify", "providerID" : "sp1", "title" : "the cure" }
+    },
+    {
+      "at" : "2026-12-10T19:58:02Z",
+      "seconds" : 200,
+      "track" : { "artists" : [ { "name" : "A" } ], "duration" : 200, "extra" : {}, "isExplicit" : false, "isPlayable" : true, "provider" : "youtubeMusic", "providerID" : "yt1", "title" : "One" }
+    }
+  ],
+  "settings" : {
+    "app.language" : { "text" : { "_0" : "de" } },
+    "downloads.cellular" : { "bool" : { "_0" : true } },
+    "downloads.liked" : { "bool" : { "_0" : true } },
+    "eq.gains" : { "text" : { "_0" : "[4.5,3.5,2,0.5,-1,-1,0.5,2,3.5,4]" } },
+    "eq.on" : { "bool" : { "_0" : true } },
+    "eq.preset" : { "text" : { "_0" : "rock" } },
+    "history.clearedAt" : { "number" : { "_0" : 1795514400 } },
+    "history.forgotten" : { "text" : { "_0" : "[\"spotify:sp9@1796841000.25\",\"youtubeMusic:yt7@1796841060\"]" } },
+    "mixes.removed" : { "text" : { "_0" : "{\"0B5E2C1A-1111-4222-8333-444455556666\":1796457600}" } },
+    "nowPlaying.lyricsStyle" : { "text" : { "_0" : "glow" } },
+    "nowPlaying.songColoredProgress" : { "bool" : { "_0" : false } },
+    "playback.autoplay" : { "bool" : { "_0" : false } },
+    "playback.canvas" : { "bool" : { "_0" : false } },
+    "playback.crossfadeCurve" : { "text" : { "_0" : "gentle" } },
+    "playback.crossfadeSeconds" : { "number" : { "_0" : 6 } },
+    "playback.fadeOnPause" : { "bool" : { "_0" : true } },
+    "playback.flow" : { "bool" : { "_0" : true } },
+    "playback.flowDefault" : { "text" : { "_0" : "{\"style\":\"blend\",\"beats\":8}" } },
+    "playback.flowMarker" : { "bool" : { "_0" : false } },
+    "playback.flowPlaylists" : { "text" : { "_0" : "[\"youtubeMusic|PL123\",\"|mix:6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162\"]" } },
+    "playback.gaplessAlbums" : { "bool" : { "_0" : false } },
+    "playback.keepScreenOn" : { "number" : { "_0" : 10 } },
+    "playback.normalizeVolume" : { "bool" : { "_0" : false } },
+    "playback.pairTransitions" : { "text" : { "_0" : "{\"youtubeMusic:yt1>soundcloud:sc1\":{\"style\":\"blend\",\"beats\":8,\"inShift\":1,\"mix\":{\"volume\":\"overlap\",\"eq\":\"swapEnd\",\"filter\":\"lowPassIn\",\"effect\":\"none\",\"customEQ\":{\"a\":{\"points\":[{\"x\":0,\"y\":1},{\"x\":1,\"y\":0}]},\"b\":{\"points\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":1}]}}}}}" } },
+    "playback.skipSilence" : { "bool" : { "_0" : false } },
+    "playback.sleepTimerMinutes" : { "number" : { "_0" : 45 } },
+    "playback.soundCloudStandIn" : { "bool" : { "_0" : false } },
+    "playback.transitions" : { "text" : { "_0" : "{\"youtubeMusic:yt1\":{\"style\":\"echo\",\"beats\":4,\"outShift\":-2}}" } },
+    "playback.youtubeStandIn" : { "bool" : { "_0" : false } }
+  },
+  "version" : 2
+}

@@ -52,6 +52,42 @@ final class PlayLog {
         if added { save() }
     }
 
+    /// Plays from a restored backup: the ones not here yet join (the same rule as `merge`), as they were, and count as
+    /// not on the hub yet (it keeps one record per play, so sending one it has changes nothing). Returns how many joined.
+    /// A whole log (tens of thousands of plays) takes one pass: the plays here by song, then one merge by time.
+    @discardableResult
+    func restore(_ restored: [Play]) -> Int {
+        var times: [String: [Date]] = [:]
+        for play in plays { times[play.track.id, default: []].append(play.at) }
+        var fresh: [Play] = []
+        for var play in restored {
+            let known = times[play.track.id] ?? []
+            if known.contains(where: { abs($0.timeIntervalSince(play.at)) < 90 }) { continue }
+            play.synced = nil
+            fresh.append(play)
+            times[play.track.id, default: []].append(play.at)
+        }
+        guard !fresh.isEmpty else { return 0 }
+        // Both oldest first, then merged; a restored play goes after the ones here at the same time, as `merge` puts it.
+        fresh.sort { $0.at < $1.at }
+        var merged: [Play] = []
+        merged.reserveCapacity(plays.count + fresh.count)
+        var i = plays.startIndex, j = fresh.startIndex
+        while i < plays.endIndex || j < fresh.endIndex {
+            if j == fresh.endIndex || (i < plays.endIndex && plays[i].at <= fresh[j].at) {
+                merged.append(plays[i])
+                i += 1
+            } else {
+                merged.append(fresh[j])
+                j += 1
+            }
+        }
+        plays = merged
+        save()
+        onChange?()
+        return fresh.count
+    }
+
     /// Adds plays not in the log yet (the same song within 90 s of one already there is the same play).
     func merge(_ played: [PlayedTrack]) {
         var added = false

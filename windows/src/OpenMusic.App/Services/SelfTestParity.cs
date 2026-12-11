@@ -9,7 +9,8 @@ namespace OpenMusic.App.Services;
 /// songless:// or service link to the shell as a launch would (never through Windows' shell); <c>paste &lt;text&gt;</c>
 /// pastes into Search; <c>offline on|off|auto</c> pretends the network is gone; <c>keep-first</c> keeps the first Songless
 /// playlist downloaded; <c>download-first &lt;n&gt;</c> saves the first songs of the demo's first album; <c>share-first</c>
-/// logs the first Songless playlist's share text; <c>screen-keeper</c> logs whether the display is kept on.
+/// logs the first Songless playlist's share text; <c>screen-keeper</c> logs whether the display is kept on; <c>backup-restore &lt;file&gt;</c> and <c>backup-save &lt;file&gt;</c>
+/// restore and save a backup without the file pickers.
 /// </summary>
 internal static class SelfTestParity
 {
@@ -73,6 +74,21 @@ internal static class SelfTestParity
                     services.Settings.Save();
                 }
                 Log.Info($"selftest: screen kept on {ScreenKeeper.IsActive}");
+                return true;
+            case "backup-restore":
+                // "backup-restore <file>": restores a backup without the file picker or the question.
+                Pages.SettingsPage.RestoreBackup(SonglessBackup.Decode(await File.ReadAllTextAsync(arg)));
+                await Task.Delay(300);
+                var eq = services.Settings.Values.Equalizer;
+                var flow = services.Settings.Values.Flow;
+                Log.Info($"selftest: after restore eq {(eq.IsOn ? "on" : "off")} {eq.Preset ?? "custom"} [{string.Join(" ", eq.Gains)}], flow {flow.Flow}, "
+                    + $"{flow.Transitions.Count} transitions, {flow.PairTransitions.Count} pairs, {flow.FlowPlaylists.Count} flow playlists, "
+                    + $"lyrics {services.Settings.Values.LyricsStyle}, plays {services.PlayLog.Plays.Count}, playlists {services.Mixes.All.Count}");
+                return true;
+            case "backup-save":
+                // "backup-save <file>": writes what Save Backup… would.
+                await File.WriteAllTextAsync(arg, Pages.SettingsPage.MakeBackup().Encode());
+                Log.Info($"selftest: backup saved to {arg}");
                 return true;
             default:
                 return false;

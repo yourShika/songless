@@ -1,10 +1,11 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using OpenMusic.Core.Library;
 
 namespace OpenMusic.App.Services;
 
 /// <summary>The iPhone features ported for parity: Play from SoundCloud Instead, Keep Screen On, Download Liked Songs,
-/// Keep Downloaded, History's forgotten Spotify plays, the Flow choices a backup carries.</summary>
+/// Keep Downloaded, History's forgotten Spotify plays, the iPhone-only settings a backup carries.</summary>
 public sealed partial class AppSettings
 {
     public sealed partial class Data
@@ -25,5 +26,9 @@ public sealed partial class AppSettings
 
         /// <summary>History's removals and clears, so Spotify's recently played doesn't bring them back.</summary>
         [JsonPropertyName("historyForgetting")] public HistoryForgetting HistoryForgetting { get; set; } = new();
+
+        /// <summary>A restored backup's iPhone-only settings (Download over Cellular), kept as they came so this PC's next
+        /// backup carries them back (docs/backup.md).</summary>
+        [JsonPropertyName("backupCarried")] public Dictionary<string, JsonElement> BackupCarried { get; set; } = [];
     }
 }

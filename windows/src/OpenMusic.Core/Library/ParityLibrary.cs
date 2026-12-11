@@ -39,7 +39,9 @@ public sealed class HistoryForgetting
         {
             var sign = id.LastIndexOf('@');
             if (sign <= 0 || !string.Equals(id[..sign], play.Track.Id, StringComparison.Ordinal)) continue;
-            if (long.TryParse(id[(sign + 1)..], out var removed) && at <= removed + (long)Slack.TotalSeconds) return true;
+            // The iPhone writes fractions of a second ("…@1765432100.25").
+            if (double.TryParse(id[(sign + 1)..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var removed)
+                && at <= removed + Slack.TotalSeconds) return true;
         }
         return false;
     }

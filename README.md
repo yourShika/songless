@@ -46,7 +46,8 @@
 Songless talks only to the services you use (YouTube Music, Spotify, SoundCloud) and to LRCLIB for lyrics. There is no
 Songless account and no Songless server:
 
-- Playlists, history and settings live on your iPhone. **Settings › Backup** saves them as one JSON file and restores them.
+- Playlists, history, listening stats and settings live on your iPhone. **Settings › Backup** saves them as one JSON file
+  and restores them; the Windows app opens the same file ([docs/backup.md](docs/backup.md)).
 - Sign-ins stay in the iPhone's Keychain and are never part of a backup.
 - Want your iPhone and PC to see and control each other? Pair them with your **own** Songless Hub, a small relay that
   runs on a computer at home (or inside Songless for Windows): **Settings › Devices & Hub** on the iPhone, **Settings ›

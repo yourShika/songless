@@ -460,52 +460,42 @@ public sealed partial class SettingsPage : Page
             Plain(T("Open…"), "BackupRestore", RestoreBackupAsync)));
     }
 
-    /// <summary>The settings a backup carries, under the iPhone's keys.</summary>
-    internal static Dictionary<string, object> BackupSettings()
+    /// <summary>The settings a backup carries (docs/backup.md), under the iPhone's keys.</summary>
+    internal static Dictionary<string, object> BackupSettings() => OpenMusic.Core.Library.BackupSettings.Write(CurrentBackupState());
+
+    /// <summary>Takes a backup's settings over, at once: the player, the equalizer, Flow, the lyrics and the rest follow
+    /// without a restart (the language at the next launch). Returns whether the language changed.</summary>
+    internal static bool ApplyBackupSettings(IReadOnlyDictionary<string, object> settings)
     {
-        var v = S.Settings.Values;
-        var settings = new Dictionary<string, object>
-        {
-            ["playback.autoplay"] = S.Player.Autoplay,
-            ["playback.normalizeVolume"] = S.Player.NormalizationEnabled,
-            ["playback.crossfadeSeconds"] = v.CrossfadeSeconds,
-            ["playback.crossfadeCurve"] = v.CrossfadeCurve,
-            ["playback.gaplessAlbums"] = v.GaplessAlbums,
-            ["playback.fadeOnPause"] = v.FadeOnPause,
-            ["playback.skipSilence"] = v.SkipSilence,
-            ["playback.flowMarker"] = v.FlowMarker,
-            ["playback.sleepTimerMinutes"] = (double)v.SleepTimerMinutes,
-            ["playback.volume"] = (double)S.Player.Volume,
-            ["playback.youtubeStandIn"] = v.SpotifyFallback,
-            ["playback.canvas"] = v.Canvas,
-        };
-        AddParityBackupSettings(settings);
-        return settings;
+        var state = CurrentBackupState();
+        var language = state.Language;
+        foreach (var key in OpenMusic.Core.Library.BackupSettings.Read(settings, state)) Log.Info($"backup: {key} unreadable, kept");
+        TakeBackupState(state);
+        return state.Language != language;
     }
 
-    internal static void ApplyBackupSettings(IReadOnlyDictionary<string, object> settings)
+    /// <summary>The whole backup as it would be saved now.</summary>
+    internal static SonglessBackup MakeBackup() => new()
     {
-        var v = S.Settings.Values;
-        foreach (var (key, value) in settings)
-        {
-            switch (key, value)
-            {
-                case ("playback.autoplay", bool b): S.Player.Autoplay = b; break;
-                case ("playback.normalizeVolume", bool b): S.Player.NormalizationEnabled = b; break;
-                case ("playback.crossfadeSeconds", double d): v.CrossfadeSeconds = Math.Clamp(d, 0, PlayerController.MaxCrossfade); break;
-                case ("playback.crossfadeCurve", string s): v.CrossfadeCurve = CrossfadeCurves.Parse(s).RawValue(); break;
-                case ("playback.gaplessAlbums", bool b): v.GaplessAlbums = b; break;
-                case ("playback.fadeOnPause", bool b): v.FadeOnPause = b; break;
-                case ("playback.skipSilence", bool b): v.SkipSilence = b; break;
-                case ("playback.flowMarker", bool b): v.FlowMarker = b; break;
-                case ("playback.sleepTimerMinutes", double d): v.SleepTimerMinutes = (int)Math.Clamp(d, 1, 600); break;
-                case ("playback.volume", double d): S.Player.Volume = (float)Math.Clamp(d, 0, 1); break;
-                case ("playback.youtubeStandIn", bool b): v.SpotifyFallback = b; break;
-                case ("playback.canvas", bool b): v.Canvas = b; break;
-            }
-        }
-        ApplyParityBackupSettings(settings);
-        S.Settings.Save();
+        Playlists = S.Mixes.All,
+        History = S.Player.RecentlyPlayed,
+        Plays = S.PlayLog.Plays,
+        Settings = BackupSettings(),
+    };
+
+    /// <summary>Restores a backup: playlists replace the ones with the same id and join the rest, history and plays join
+    /// (no play twice), settings are taken over.</summary>
+    internal static void RestoreBackup(SonglessBackup backup)
+    {
+        S.Mixes.Restore(backup.Playlists);
+        S.Player.MergeHistory(backup.History);
+        var plays = S.PlayLog.Restore(backup.Plays);
+        var languageChanged = ApplyBackupSettings(backup.Settings);
+        Log.Info($"backup: restored {backup.Playlists.Count} playlists, {backup.History.Count} history entries, {plays} new plays, {backup.Settings.Count} settings (version {backup.Version})");
+        var restored = F("Restored {0} playlists, your history and your settings.", backup.Playlists.Count);
+        // One toast: a second one would replace the first at once. A new language needs a restart, offered there.
+        if (languageChanged) ShellPage.Current?.ShowNotice(restored + " " + T("Restart Songless to switch the language."), InfoBarSeverity.Success, T("Restart Now"), Restart);
+        else ShellPage.Current?.ShowNotice(restored, InfoBarSeverity.Success);
     }
 
     private static nint Hwnd => App.MainWindow?.Hwnd ?? 0;
@@ -516,12 +506,7 @@ public sealed partial class SettingsPage : Page
         picker.FileTypeChoices.Add(T("Songless Backup"), [".json"]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, Hwnd);
         if (await picker.PickSaveFileAsync() is not { } file) return;
-        var backup = new SonglessBackup
-        {
-            Playlists = S.Mixes.All,
-            History = S.Player.RecentlyPlayed,
-            Settings = BackupSettings(),
-        };
+        var backup = MakeBackup();
         try
         {
             await File.WriteAllTextAsync(file.Path, backup.Encode());
@@ -559,10 +544,7 @@ public sealed partial class SettingsPage : Page
             DefaultButton = ContentDialogButton.Primary,
         };
         if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
-        S.Mixes.Restore(backup.Playlists);
-        S.Player.MergeHistory(backup.History);
-        ApplyBackupSettings(backup.Settings);
-        ShellPage.Current.ShowNotice(F("Restored {0} playlists", backup.Playlists.Count), InfoBarSeverity.Success);
+        RestoreBackup(backup);
     }
 
     // MARK: Diagnostics Log

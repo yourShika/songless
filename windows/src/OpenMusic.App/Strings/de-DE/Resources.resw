@@ -6164,10 +6164,6 @@
     <value>{0} Abonnenten</value>
     <comment>{0} subscribers</comment>
   </data>
-  <data name="T_E187A76D" xml:space="preserve">
-    <value>{0} Playlists und dein Verlauf wiederhergestellt. Die Einstellungen gelten ab dem nächsten Start von Songless.</value>
-    <comment>Restored {0} playlists and your history. Settings take effect the next time Songless starts.</comment>
-  </data>
   <data name="T_E1988592" xml:space="preserve">
     <value>{0} konnte nicht öffnen, was dieses Gerät gesendet hat. Versuche es gleich noch einmal.</value>
     <comment>{0} couldn't open what this device sent. Try again in a moment.</comment>
@@ -6695,6 +6691,10 @@
   <data name="T_F7D59CED" xml:space="preserve">
     <value>Mit {0} übertragen</value>
     <comment>Converted with {0}</comment>
+  </data>
+  <data name="T_F7D8715E" xml:space="preserve">
+    <value>{0} Playlists, dein Verlauf und deine Einstellungen wiederhergestellt.</value>
+    <comment>Restored {0} playlists, your history and your settings.</comment>
   </data>
   <data name="T_F7F62B49" xml:space="preserve">
     <value>Später</value>

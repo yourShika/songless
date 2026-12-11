@@ -951,7 +951,7 @@
 "Restore this backup?" = "Dieses Backup wiederherstellen?";
 "Restore" = "Wiederherstellen";
 "From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's." = "Vom %@: %lld Playlists, %lld Songs Verlauf und deine Einstellungen. Playlists, die im Backup und auf diesem iPhone sind, werden durch die aus dem Backup ersetzt.";
-"Restored %lld playlists and your history. Settings take effect the next time Songless starts." = "%lld Playlists und dein Verlauf wiederhergestellt. Die Einstellungen gelten ab dem nächsten Start von Songless.";
+"Restored %lld playlists, your history and your settings." = "%lld Playlists, dein Verlauf und deine Einstellungen wiederhergestellt.";
 
 /* Downloads: failures and pause */
 "Couldn't Download" = "Nicht geladen";
