@@ -82,6 +82,9 @@ public sealed class AppServices
     /// <summary>Songless's own playlists, which mix services (mixes.json, the iPhone's format).</summary>
     public OpenMusic.Core.Library.MixStore Mixes { get; }
 
+    /// <summary>Every play, for Stats (play-log.json, the iPhone's format); shared with the other devices over the hub.</summary>
+    public OpenMusic.Core.Library.PlayLog PlayLog { get; }
+
     /// <summary>Hosted sync was asked for explicitly.</summary>
     public static bool HostedSyncEnabled => LaunchEnvironment.Get("SONGLESS_HOSTED_SYNC") == "1";
 
@@ -175,10 +178,19 @@ public sealed class AppServices
         Lyrics = new LyricsService(Player);
         Mixes = new OpenMusic.Core.Library.MixStore(options.IsDemo ? null : Path.Combine(DataDirectory, "mixes.json"));
         if (Mock is { } demoProvider) Mixes.Seed(DemoMixes(demoProvider, _providers.OfType<MockProvider>().ToList()));
+        // Stats count every play (iOS AppModel: player.onTrackPlayed = log.record); History's Remove and Clear take the
+        // same plays out, its Undo (and a restored backup) brings them back.
+        PlayLog = new OpenMusic.Core.Library.PlayLog(options.IsDemo ? null : Path.Combine(DataDirectory, "play-log.json"), TimeSpan.FromSeconds(2));
+        PlayLog.SaveError += message => Log.Info($"couldn't save the play log: {message}");
+        if (PlayLog.LoadError is { } playLogError) Log.Info($"couldn't read the play log: {playLogError}");
+        Player.OnTrackPlayed = PlayLog.Record;
+        Player.OnHistoryRemoved = PlayLog.Forget;
+        Player.OnHistoryMerged = PlayLog.Merge;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => PlayLog.Flush();
         if (!options.NoRestore)
             Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(DataDirectory, options.IsDemo ? "queue-demo.json" : "queue.json")));
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
-        Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub);
+        Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog);
         NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
         Overtone = new OvertoneClient(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo || options.Overtone);
@@ -393,6 +405,8 @@ public sealed class AppServices
             // A queue that can't be put back must never keep the window from opening.
             Log.Error("restore", e);
         }
+        // The play log starts with what History already holds (once: the same play isn't added twice).
+        PlayLog.Merge(Player.RecentlyPlayed);
         if (Mock is { } mock)
         {
             if (!restored && mock.DemoNowPlaying is { } demo)
