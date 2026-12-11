@@ -10,27 +10,36 @@ namespace OpenMusic.Core.Tests;
 /// key list is the iPhone's, and older files still open.</summary>
 public class BackupTests
 {
-    /// <summary>An iPhone backup (version 2, every key) → restored into Windows' stores → Windows' backup: the same
-    /// playlists, history, plays and settings, plus only Windows' own volume.</summary>
+    /// <summary>An iPhone backup (version 2: every key, as the iPhone writes its settings with their defaults) →
+    /// restored into Windows' stores → Windows' backup: the same playlists, history, plays and settings, plus only
+    /// Windows' own volume.</summary>
     [Fact]
-    public void AnIPhoneBackupComesBackTheSame()
+    public void AnIPhoneBackupComesBackTheSame() => OnMain(() =>
     {
         var text = Fixture("backup-iphone-v2");
         var backup = SonglessBackup.Decode(text);
         Assert.Equal(2, backup.Version);
         Assert.Equal(3, backup.Plays.Count);
+        // What the iPhone writes: every key it knows (BackupService.settings(of:)); eq.preset only for a preset's gains,
+        // and the merge keys only when there is something to merge.
+        foreach (var key in BackupKeys.All.Where(k => k.Only != BackupPlatform.Windows))
+            Assert.True(backup.Settings.ContainsKey(key.Name), $"the fixture lacks {key.Name}, which the iPhone always writes");
 
-        // Restore, as the app does.
+        // Restore, as the app does (SettingsPage.RestoreBackup).
         var mixes = new MixStore(null, () => backup.Created);
+        var player = new PlayerController();
         var log = new PlayLog(null);
         var state = new BackupState();
         mixes.Restore(backup.Playlists);
+        player.MergeHistory(backup.History);
         Assert.Equal(3, log.Restore(backup.Plays));
         Assert.Empty(BackupSettings.Read(backup.Settings, state));
         mixes.MergeRemoved(state.RemovedMixes);
 
         // What Windows took.
+        Assert.Equal(backup.History.Select(p => p.Track.Id), player.RecentlyPlayed.Select(p => p.Track.Id));
         Assert.False(state.Autoplay);
+        Assert.False(state.SkipSilence); // Windows' own default is on: the iPhone's off comes over
         Assert.Equal("gentle", state.CrossfadeCurve);
         Assert.Equal(45, state.SleepTimerMinutes);
         Assert.Equal(10, state.KeepScreenOnMinutes);
@@ -53,25 +62,92 @@ public class BackupTests
         Assert.True(mixes.Removed.ContainsKey(Guid.Parse("0B5E2C1A-1111-4222-8333-444455556666")));
         Assert.All(log.Plays, p => Assert.Null(p.Synced));
 
-        // Windows' backup.
+        // Windows' backup (SettingsPage.MakeBackup), from the stores.
         state.RemovedMixes = mixes.Removed.ToDictionary();
         var again = new SonglessBackup
         {
             Created = backup.Created,
             Playlists = mixes.All,
-            History = backup.History,
+            History = player.RecentlyPlayed,
             Plays = log.Plays,
             Settings = BackupSettings.Write(state),
         };
         var written = again.Encode();
         AssertSameBackup(text, written, windowsOnly: ["playback.volume"]);
 
-        // And the iPhone's reading of it would be the same again: decode, restore, write.
+        // Restoring that backup over what it came from changes nothing (the merges included).
         var third = SonglessBackup.Decode(written);
-        var state2 = new BackupState();
-        Assert.Empty(BackupSettings.Read(third.Settings, state2));
-        Assert.Equal(true, state2.Carried["downloads.cellular"]);
-        Assert.Equal(written, (again with { Settings = BackupSettings.Write(state2) }).Encode());
+        player.MergeHistory(third.History);
+        Assert.Equal(0, log.Restore(third.Plays));
+        Assert.Empty(BackupSettings.Read(third.Settings, state));
+        Assert.Equal(written, (again with { History = player.RecentlyPlayed, Plays = log.Plays, Settings = BackupSettings.Write(state) }).Encode());
+        return Task.CompletedTask;
+    });
+
+    /// <summary>A file without some keys (an older app's, or one written by hand) leaves this device's values alone,
+    /// and this device's next backup carries them.</summary>
+    [Fact]
+    public void KeysLeftOutKeepTheDevicesValues()
+    {
+        var backup = SonglessBackup.Decode(Fixture("backup-iphone-v2"));
+        string[] left = ["playback.skipSilence", "nowPlaying.lyricsStyle", "app.language", "eq.on", "eq.gains", "eq.preset", "playback.flowDefault"];
+        var settings = backup.Settings.Where(p => !left.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value);
+        var state = new BackupState { SkipSilence = true, LyricsStyle = "wave", Language = "pl" };
+        state.Equalizer.Apply(EqualizerPreset.BassBoost);
+        state.Flow.FlowDefault = new TransitionChoice { Style = TransitionStyle.Cut, Beats = 4 };
+        Assert.Empty(BackupSettings.Read(settings, state));
+        Assert.False(state.Autoplay); // in the file: taken
+        var written = BackupSettings.Write(state);
+        Assert.Equal(true, written["playback.skipSilence"]);
+        Assert.Equal("wave", written["nowPlaying.lyricsStyle"]);
+        Assert.Equal("pl", written["app.language"]);
+        Assert.Equal("bassBoost", written["eq.preset"]);
+        Assert.Equal("[6,5.5,4.5,2.5,1,0,0,0,0,0]", written["eq.gains"]);
+        Assert.Contains("\"cut\"", (string)written["playback.flowDefault"]);
+    }
+
+    /// <summary>Flow's transitions and playlists made on this device stay: the backup's join them and win for the same
+    /// song or pair.</summary>
+    [Fact]
+    public void TransitionsJoinTheOnesHere()
+    {
+        var backup = SonglessBackup.Decode(Fixture("backup-iphone-v2"));
+        var state = new BackupState();
+        state.Flow.SetTransition(new TransitionChoice { Style = TransitionStyle.Fade, Beats = 32 }, "spotify:mine");
+        state.Flow.SetTransition(new TransitionChoice { Style = TransitionStyle.Cut, Beats = 4 }, "youtubeMusic:yt1");
+        state.Flow.SetTransition(new TransitionChoice { Style = TransitionStyle.Echo, Beats = 8 }, "spotify:a", "spotify:b");
+        state.Flow.FlowPlaylists.Add("spotify|PL9");
+        Assert.Empty(BackupSettings.Read(backup.Settings, state));
+        Assert.Equal(TransitionStyle.Fade, state.Flow.Transitions["spotify:mine"].Style);
+        Assert.Equal(TransitionStyle.Echo, state.Flow.Transitions["youtubeMusic:yt1"].Style); // the backup's wins
+        Assert.Equal(TransitionStyle.Echo, state.Flow.PairTransitions["spotify:a>spotify:b"].Style);
+        Assert.Equal(MixEQ.SwapEnd, state.Flow.PairTransitions["youtubeMusic:yt1>soundcloud:sc1"].Mix!.EQ);
+        Assert.Equal(["spotify|PL9", "youtubeMusic|PL123", "|mix:6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162"], state.Flow.FlowPlaylists);
+        // The old Windows key joins too.
+        const string flow = """{"flow":true,"flowDefault":{"style":"cut","beats":4},"transitions":{"youtubeMusic:a":{"style":"fade","beats":32}},"pairTransitions":{},"flowPlaylists":["youtubeMusic|PL9"]}""";
+        BackupSettings.Read(new Dictionary<string, object> { [BackupKeys.LegacyWindowsFlow] = flow }, state);
+        Assert.True(state.Flow.Transitions.ContainsKey("spotify:mine"));
+        Assert.True(state.Flow.Transitions.ContainsKey("youtubeMusic:a"));
+        Assert.Contains("spotify|PL9", state.Flow.FlowPlaylists);
+    }
+
+    /// <summary>The equalizer's gains and preset go together, as on the iPhone (BackupService.applyEqualizer).</summary>
+    [Fact]
+    public void TheEqualizersGainsAndPresetGoTogether()
+    {
+        // Unreadable gains take their preset with them.
+        var state = new BackupState();
+        state.Equalizer.Apply(EqualizerPreset.Vocal);
+        Assert.Equal(["eq.gains"], BackupSettings.Read(new Dictionary<string, object> { ["eq.gains"] = "[1,2]", ["eq.preset"] = "rock" }, state));
+        Assert.Equal("vocal", state.Equalizer.Preset);
+        Assert.Equal(EqualizerPreset.Vocal.Gains(), state.Equalizer.Gains);
+        // A preset alone brings its gains.
+        BackupSettings.Read(new Dictionary<string, object> { ["eq.preset"] = "rock" }, state);
+        Assert.Equal(EqualizerPreset.Rock.Gains(), state.Equalizer.Gains);
+        // Gains are kept within ±12 dB in half-dB steps; without a preset they were set by hand.
+        BackupSettings.Read(new Dictionary<string, object> { ["eq.gains"] = "[20,-30,1.26,0,0,0,0,0,0,0]" }, state);
+        Assert.Equal(new double[] { 12, -12, 1.5, 0, 0, 0, 0, 0, 0, 0 }, state.Equalizer.Gains);
+        Assert.Null(state.Equalizer.Preset);
     }
 
     [Fact]
@@ -178,6 +254,20 @@ public class BackupTests
         // The iPhone's fractions of a second are understood.
         var spotify = MakeTracks(1, "x", ProviderId.Spotify)[0];
         Assert.True(state.HistoryForgetting.IsForgotten(new PlayedTrack(spotify, DateTimeOffset.FromUnixTimeSeconds(6_100))));
+    }
+
+    /// <summary>A song taken out of History (its last play) stays out with its earlier plays and the 10 minutes after;
+    /// a later play brings it back. The iPhone's HistoryForgetting has the same rule, since a backup carries the list.</summary>
+    [Fact]
+    public void ForgettingASongForgetsItsEarlierPlays()
+    {
+        var forgetting = new HistoryForgetting { Forgotten = ["spotify:x0@6000.25"] };
+        var spotify = MakeTracks(1, "x", ProviderId.Spotify)[0];
+        bool Forgotten(long at) => forgetting.IsForgotten(new PlayedTrack(spotify, DateTimeOffset.FromUnixTimeSeconds(at)));
+        Assert.True(Forgotten(1_000)); // played earlier that day
+        Assert.True(Forgotten(6_000));
+        Assert.True(Forgotten(6_500)); // Spotify's clock a few minutes off
+        Assert.False(Forgotten(6_700)); // played again later
     }
 
     [Fact]

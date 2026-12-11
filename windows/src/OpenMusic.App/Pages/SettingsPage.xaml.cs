@@ -512,8 +512,10 @@ public sealed partial class SettingsPage : Page
         var plays = S.PlayLog.Restore(backup.Plays);
         var languageChanged = ApplyBackupSettings(backup.Settings);
         Log.Info($"backup: restored {backup.Playlists.Count} playlists, {backup.History.Count} history entries, {plays} new plays, {backup.Settings.Count} settings (version {backup.Version})");
-        ShellPage.Current?.ShowNotice(F("Restored {0} playlists", backup.Playlists.Count), InfoBarSeverity.Success);
-        if (languageChanged) ShellPage.Current?.ShowNotice(T("Close and open Songless again to switch the language."), InfoBarSeverity.Informational);
+        var restored = F("Restored {0} playlists, your history and your settings.", backup.Playlists.Count);
+        // One toast: a second one would replace the first at once. A new language needs a restart, offered there.
+        if (languageChanged) ShellPage.Current?.ShowNotice(restored + " " + T("Restart Songless to switch the language."), InfoBarSeverity.Success, T("Restart Now"), Restart);
+        else ShellPage.Current?.ShowNotice(restored, InfoBarSeverity.Success);
     }
 
     private static nint Hwnd => App.MainWindow?.Hwnd ?? 0;

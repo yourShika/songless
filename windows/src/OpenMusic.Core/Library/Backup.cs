@@ -293,11 +293,13 @@ public static class BackupSettings
     }
 
     /// <summary>Takes a backup's settings into <paramref name="state"/>: keys that aren't in it keep their values;
-    /// removed playlists and forgotten history join the ones in <paramref name="state"/>. Returns the keys whose
-    /// values couldn't be read (left as they were).</summary>
+    /// Flow's transitions (by song and by pair) and playlists, removed playlists and forgotten history join the ones in
+    /// <paramref name="state"/> (the backup's wins for the same song or pair). Returns the keys whose values couldn't be
+    /// read (left as they were).</summary>
     public static IReadOnlyList<string> Read(IReadOnlyDictionary<string, object> settings, BackupState state)
     {
         var skipped = new List<string>();
+        state.Flow.Normalize(); // the lists the backup's join
         // A version 1 Windows backup's Flow choices; the keys of the list, if there too, win.
         if (settings.TryGetValue(BackupKeys.LegacyWindowsFlow, out var legacy))
         {
@@ -306,9 +308,9 @@ public static class BackupSettings
                 old.Normalize();
                 state.Flow.Flow = old.Flow;
                 state.Flow.FlowDefault = old.FlowDefault;
-                state.Flow.Transitions = old.Transitions;
-                state.Flow.PairTransitions = old.PairTransitions;
-                state.Flow.FlowPlaylists = old.FlowPlaylists;
+                MergeTransitions(state.Flow.Transitions, old.Transitions);
+                MergeTransitions(state.Flow.PairTransitions, old.PairTransitions);
+                MergePlaylists(state.Flow.FlowPlaylists, old.FlowPlaylists);
             }
             else skipped.Add(BackupKeys.LegacyWindowsFlow);
         }
@@ -354,13 +356,13 @@ public static class BackupSettings
                     break;
                 case "playback.transitions":
                     ok = value is string t && TryParse(t, FlowJsonContext.Default.DictionaryStringTransitionChoice) is { } transitions
-                        && Apply(() => state.Flow.Transitions = transitions);
+                        && Apply(() => MergeTransitions(state.Flow.Transitions, transitions));
                     break;
                 case "playback.pairTransitions":
                     ok = value is string pt && TryParse(pt, FlowJsonContext.Default.DictionaryStringTransitionChoice) is { } pairs
-                        && Apply(() => state.Flow.PairTransitions = pairs);
+                        && Apply(() => MergeTransitions(state.Flow.PairTransitions, pairs));
                     break;
-                case "playback.flowPlaylists": ok = ParseStrings(value) is { } lists && Apply(() => state.Flow.FlowPlaylists = lists); break;
+                case "playback.flowPlaylists": ok = ParseStrings(value) is { } lists && Apply(() => MergePlaylists(state.Flow.FlowPlaylists, lists)); break;
                 case "nowPlaying.songColoredProgress": ok = Bool(value, v => state.SongColoredProgress = v); break;
                 case "nowPlaying.lyricsStyle": ok = Text(value, v => state.LyricsStyle = v.Length > 0 ? v : "classic"); break;
                 case "eq.on": ok = Bool(value, v => state.Equalizer.IsOn = v); break;
@@ -403,6 +405,21 @@ public static class BackupSettings
     }
 
     // MARK: Values
+
+    /// <summary>The backup's transitions join the ones here; its own wins for the same song or pair.</summary>
+    private static void MergeTransitions(Dictionary<string, TransitionChoice> here, Dictionary<string, TransitionChoice>? restored)
+    {
+        if (restored is null) return;
+        foreach (var (key, choice) in restored)
+            if (choice is not null) here[key] = choice;
+    }
+
+    private static void MergePlaylists(List<string> here, List<string>? restored)
+    {
+        if (restored is null) return;
+        foreach (var key in restored)
+            if (!here.Contains(key, StringComparer.Ordinal)) here.Add(key);
+    }
 
     private static bool Apply(Action action)
     {
