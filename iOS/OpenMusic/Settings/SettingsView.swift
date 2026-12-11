@@ -10,6 +10,7 @@ struct SettingsView: View {
         @Bindable var model = model
         NavigationStack(path: $model.settingsPath) {
             Form {
+                if let update = model.availableUpdate { UpdateSection(update: update) }
                 if model.sync != nil, AppModel.hasOwnServer {
                     Section {
                         AccountSettingsRow()

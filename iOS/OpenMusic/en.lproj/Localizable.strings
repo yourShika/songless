@@ -1223,3 +1223,9 @@
 
 /* Flow playlists and the transition editor (2) */
 "Tempo of the next song bent by %@ while they play together" = "Tempo of the next song bent by %@ while they play together";
+
+/* Update notice */
+"Songless %@ is available. See Settings." = "Songless %@ is available. See Settings.";
+"Songless %@ is available" = "Songless %@ is available";
+"Download the Update" = "Download the Update";
+"Install it with SideStore (or the app you installed Songless with). Your library and settings stay." = "Install it with SideStore (or the app you installed Songless with). Your library and settings stay.";

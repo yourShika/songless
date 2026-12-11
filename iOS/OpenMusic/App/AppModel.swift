@@ -73,6 +73,8 @@ final class AppModel {
     @ObservationIgnored var canvasCache: [String: CanvasClip?] = [:]
     /// Bumped when the listener chooses a song's Canvas (or turns it off, or back to automatic): Now Playing loads it again.
     var canvasRevision = 0
+    /// A newer Songless in the SideStore source (`UpdateCheck`).
+    var availableUpdate: AvailableUpdate?
     #if DEBUG
     /// Snapshot runs: a real YouTube Music provider for the Canvas check, beside the sample-data ones.
     @ObservationIgnored var debugYouTube: YouTubeMusicProvider?
@@ -257,6 +259,7 @@ final class AppModel {
         backfillSpotifyHistory()
         startDownloads()
         replaceLyricCanvases()
+        Task { await checkForUpdate() }
     }
 
     /// Sync starts after the providers restored their sessions, so their sign-ins can be compared with the library's.
