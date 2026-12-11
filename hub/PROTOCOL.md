@@ -119,6 +119,11 @@ pairs from a link must pin `fp` from the start and never ask the user to compare
 songless://pair?hub=https%3A%2F%2F192.168.178.20%3A7843&code=18571930&fp=qLVISprDYXE5Mw88XjZ6lzved%2BZB1OD%2BypErEhDIQkw%3D&name=Songless%20Hub
 ```
 
+A link can come from anywhere (a web page, a message, a QR code someone else shows), so a client never pairs from one
+by itself: it shows where the link leads (the hub's address, its `name` and short fingerprint when present) and, when
+the device is already paired, which pairing it replaces, and pairs only when the user confirms. The Songless apps do
+this for links that open the app, scanned QR codes and pasted links alike.
+
 Typed by hand instead (address + code), a client facing a self-signed hub first reads the certificate's pin (connect,
 accept any certificate, compute the pin, send nothing), shows `Fingerprints.Short` of it ("A8B5 484A 9AC3 6171") and asks
 the user to check it against the hub's console or the device that made the code, and only then sends the code with that
@@ -314,6 +319,11 @@ Examples:
 Hubs that send `"features":["library"]` in `welcome` keep records every device shares: the Songless playlists
 (`collection: "mix"`), plays for Stats and Recap (`"play"`) and whatever later needs to be the same everywhere. The hub
 doesn't look inside `data`; it only keeps the newest version of each `collection`/`id`.
+
+A client takes part only while the user shares the library with that hub: the Songless apps ask when pairing ("Share
+Playlists and Plays", off by default) and keep the answer per hub id; without it they neither send nor apply records
+(and keep their revision, so turning it on later catches up). Pairings made before the apps asked share, as before; the
+Windows app's own hosted hub shares by default.
 
 ```
 LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: unix ms, deleted?: bool,

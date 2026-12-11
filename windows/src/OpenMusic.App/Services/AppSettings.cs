@@ -69,6 +69,9 @@ public sealed partial class AppSettings
         /// <summary>Run the Songless Hub inside this app (Settings › Devices).</summary>
         [JsonPropertyName("hubHost")] public bool HubHost { get; set; }
         [JsonPropertyName("hubPort")] public int HubPort { get; set; } = 7843;
+        /// <summary>Per paired hub (its id): whether this PC shares its Songless playlists and plays with it. Missing:
+        /// a pairing from before the question, which shares (HubService.SharesLibrary).</summary>
+        [JsonPropertyName("hubShareLibrary")] public Dictionary<string, bool> HubShareLibrary { get; set; } = [];
         /// <summary>The user's own Spotify app (developer dashboard), for PKCE sign-in.</summary>
         [JsonPropertyName("spotifyClientId")] public string? SpotifyClientId { get; set; }
         /// <summary>How Spotify songs play: "connect" (Spotify Connect, Premium) or "youtube" (always their YouTube Music

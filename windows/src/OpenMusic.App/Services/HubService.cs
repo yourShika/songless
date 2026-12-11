@@ -89,6 +89,24 @@ public sealed class HubService
 
     public H.DeviceView? Me => Devices.FirstOrDefault(d => d.Id == DeviceId);
 
+    /// <summary>This PC shares its Songless playlists and plays with the paired hub, both ways. A pairing made in
+    /// Settings › Devices saves the user's answer (off unless they turned it on); a pairing from before the question
+    /// existed shares, as it always did (HubLibrarySync.isSharing on the iPhone).</summary>
+    public bool SharesLibrary => _credentials is { } c && SharesWith(c.HubId);
+
+    private bool SharesWith(string hubId) => !_settings.Values.HubShareLibrary.TryGetValue(hubId, out var on) || on;
+
+    /// <summary>Turns sharing the library with the paired hub on or off; on catches up at once when connected.</summary>
+    public void SetSharesLibrary(bool on)
+    {
+        if (_credentials is not { } credentials) return;
+        _settings.Values.HubShareLibrary[credentials.HubId] = on;
+        _settings.Save();
+        Log.Info($"hub: library sharing {(on ? "on" : "off")}");
+        if (on && _client is { State: HubConnectionState.Connected } client) _ = CatchUpAsync(client, _library);
+        RaiseChanged();
+    }
+
     public H.PlaybackState? StateOf(string deviceId) =>
         _client is { } c && c.States.TryGetValue(deviceId, out var s) ? s : null;
 
@@ -135,12 +153,15 @@ public sealed class HubService
         else if (_credentials is not null) Connect(_credentials);
     }
 
-    /// <summary>Pairs with a hub (an address and code, or a <c>songless://pair</c> link) and connects. Throws
-    /// <see cref="HubException"/> or a network error with a message to show.</summary>
-    public async Task PairAsync(Uri hubUrl, string code, string? fingerprint)
+    /// <summary>Pairs with a hub (an address and code, or a <c>songless://pair</c> link) and connects, once the user
+    /// confirmed it in Settings › Devices. <paramref name="shareLibrary"/> is their answer to sharing the Songless
+    /// playlists and plays with this hub. Throws <see cref="HubException"/> or a network error with a message to show.</summary>
+    public async Task PairAsync(Uri hubUrl, string code, string? fingerprint, bool shareLibrary)
     {
         var credentials = await HubPairing.PairAsync(hubUrl, code, ThisDevice(_settings), fingerprint);
-        Log.Info($"hub: paired with {credentials.HubName} as {credentials.DeviceId}");
+        Log.Info($"hub: paired with {credentials.HubName} as {credentials.DeviceId}, library {(shareLibrary ? "shared" : "not shared")}");
+        _settings.Values.HubShareLibrary[credentials.HubId] = shareLibrary;
+        _settings.Save();
         await UseAsync(credentials);
     }
 
@@ -286,6 +307,8 @@ public sealed class HubService
                 var code = _host.CreatePairingCode(ThisDevice(_settings).Name);
                 var credentials = await HubPairing.PairAsync(_host.LocalUrl, code.Code, ThisDevice(_settings), _host.Fingerprint);
                 Log.Info($"hub: this PC joined its own hub as {credentials.DeviceId}");
+                // The hub runs in this app: the user's own, so it shares unless they turned that off for it before.
+                if (_settings.Values.HubShareLibrary.TryAdd(credentials.HubId, true)) _settings.Save();
                 await UseAsync(credentials);
             }
         }
@@ -410,13 +433,15 @@ public sealed class HubService
     // Library: Songless playlists and plays, the same on every device (HubLibrarySync.swift). On every welcome from a hub
     // that keeps a library: take what changed elsewhere (library.sync from the revision seen last), then send what
     // changed here. While connected, changes go both ways as they happen. All on the UI thread, like the stores.
+    // Only while the user shares the library with this hub (SharesLibrary): nothing goes either way otherwise, so a hub
+    // paired by mistake never gets the playlists or deletes them.
 
     private bool IsCurrent(HubClient client, LibrarySync? library) =>
         library is not null && ReferenceEquals(_client, client) && ReferenceEquals(_library, library);
 
     private async Task CatchUpAsync(HubClient client, LibrarySync? library)
     {
-        if (!IsCurrent(client, library) || !client.HasLibrary) return;
+        if (!IsCurrent(client, library) || !client.HasLibrary || !SharesLibrary) return;
         if (_catchingUp)
         {
             // A new welcome while the last catch-up still runs (a quick reconnect): once more after it.
@@ -459,7 +484,8 @@ public sealed class HubService
     /// <summary>Another device changed something.</summary>
     private void LibraryChanged(HubClient client, LibrarySync? library, H.LibraryChangedData change)
     {
-        if (!IsCurrent(client, library)) return;
+        // Not shared: the revision stays, so turning sharing on later catches up from here.
+        if (!IsCurrent(client, library) || !SharesLibrary) return;
         library!.Apply(change.Records.Select(FromHub));
         // While catching up the pages before it may still be missing: the catch-up moves the revision on.
         if (!_catchingUp && change.Revision > library.Revision) library.SetRevision(change.Revision);
@@ -467,7 +493,7 @@ public sealed class HubService
 
     private void ScheduleLibraryPush()
     {
-        if (_client is not { State: HubConnectionState.Connected, HasLibrary: true } || _library is null) return;
+        if (_client is not { State: HubConnectionState.Connected, HasLibrary: true } || _library is null || !SharesLibrary) return;
         _libraryTimer.Stop();
         _libraryTimer.Start();
     }
@@ -475,7 +501,7 @@ public sealed class HubService
     /// <summary>Sends the playlists changed or deleted here since the hub last had them, and the plays it hasn't got.</summary>
     private async Task PushLibraryAsync(bool afterCatchUp)
     {
-        if (_client is not { State: HubConnectionState.Connected, HasLibrary: true } client || _library is not { } library) return;
+        if (_client is not { State: HubConnectionState.Connected, HasLibrary: true } client || _library is not { } library || !SharesLibrary) return;
         if (_catchingUp && !afterCatchUp)
         {
             // The catch-up sends what changed here when it's done; try again later in case this came after that.

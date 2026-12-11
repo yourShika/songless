@@ -41,11 +41,17 @@ struct HubSettingsPage: View {
                         .submitLabel(.done)
                         .onSubmit { Task { await hub.rename(client.deviceId, to: myName) } }
                         .disabled(!hub.isConnected)
+                    Toggle("Share Playlists and Plays", isOn: Binding(get: { hub.sharesLibrary }, set: { hub.setSharesLibrary($0) }))
                 } header: {
                     Text("This iPhone").foregroundStyle(.secondaryText)
                 } footer: {
-                    Text("Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.")
-                        .foregroundStyle(.secondaryText)
+                    if hub.sharesLibrary {
+                        Text("Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.")
+                            .foregroundStyle(.secondaryText)
+                    } else {
+                        Text("Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone.")
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
                 Section {
                     ForEach(hub.otherDevices) { device in
@@ -228,8 +234,12 @@ struct HubDeviceRow: View {
 
 /// Pairing this iPhone: a hub found on the network, a typed address or a scanned QR code, then the 8-digit code. A hub
 /// with its own certificate shows its fingerprint to compare, unless the pin came with a link or QR code.
+///
+/// A pairing link or QR code never pairs by itself: it opens a confirmation with the hub's address (and fingerprint),
+/// what the pairing replaces, and whether to share the library, and pairs only when the listener taps Pair. Sharing
+/// the Songless playlists and plays with the new hub is off until the listener turns it on.
 struct HubPairingSheet: View {
-    /// A `songless://pair` link to pair with at once.
+    /// A `songless://pair` link that opened the sheet: shown for confirmation, not paired at once.
     let link: HubPairingLink?
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -241,12 +251,18 @@ struct HubPairingSheet: View {
     @State private var busy = false
     @State private var failure: String?
     @State private var isScanning = false
-    @State private var linkTried = false
+    /// A link (opened, scanned or pasted) waiting for the listener to tap Pair.
+    @State private var confirming: HubPairingLink?
+    @State private var linkShown = false
+    /// Share the Songless playlists and plays with the new hub: the listener's choice, off by default.
+    @State private var shareLibrary = false
 
     var body: some View {
         NavigationStack {
             Form {
-                if busy, probe == nil {
+                if let confirming {
+                    confirmStep(confirming)
+                } else if busy, probe == nil {
                     Section {
                         HStack(spacing: 12) {
                             ProgressView()
@@ -271,12 +287,15 @@ struct HubPairingSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", systemImage: "xmark") { dismiss() }
                 }
-                if probe != nil, link == nil {
+                if probe != nil || confirming != nil {
                     ToolbarItem(placement: .navigation) {
                         Button("Back", systemImage: "chevron.backward") {
                             probe = nil
+                            confirming = nil
                             failure = nil
+                            browser.start()
                         }
+                        .disabled(busy)
                     }
                 }
             }
@@ -287,17 +306,18 @@ struct HubPairingSheet: View {
                         failure = String(localized: "That QR code isn't a Songless pairing code.", bundle: .app)
                         return
                     }
-                    Task { await pair(link: scanned) }
+                    failure = nil
+                    confirming = scanned
                 }
                 .environment(\.locale, model.locale)
             }
         }
         .interactiveDismissDisabled(busy)
         .task {
-            if let link, !linkTried {
-                linkTried = true
-                await pair(link: link)
-            } else {
+            if let link, !linkShown {
+                linkShown = true
+                confirming = link
+            } else if confirming == nil {
                 browser.start()
             }
         }
@@ -356,7 +376,81 @@ struct HubPairingSheet: View {
         Section {
             Button("Scan QR Code", systemImage: "qrcode.viewfinder") { isScanning = true }
         } footer: {
-            Text("A QR code from the hub or from a paired device pairs at once, without typing.")
+            Text("A QR code from the hub or from a paired device fills in everything, without typing.")
+                .foregroundStyle(.secondaryText)
+        }
+    }
+
+    /// A pairing link before pairing: where it leads, what it replaces, whether to share the library, then Pair.
+    @ViewBuilder private func confirmStep(_ link: HubPairingLink) -> some View {
+        Section {
+            HStack(spacing: 12) {
+                HubTile(size: 36)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: link.hubName ?? String(localized: "Songless Hub", bundle: .app)).font(.headline)
+                    Text(verbatim: link.hubURL.absoluteString).font(.footnote).foregroundStyle(.secondaryText)
+                }
+            }
+        } footer: {
+            Text("Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it.")
+                .foregroundStyle(.secondaryText)
+        }
+        if let pin = link.fingerprint {
+            Section {
+                Text(verbatim: HubFingerprint.short(pin))
+                    .font(.title3.monospaced().weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+            } header: {
+                Text("Fingerprint").foregroundStyle(.secondaryText)
+            } footer: {
+                Text("Check that the hub shows the same fingerprint. If it doesn't, don't pair: something else answered at this address.")
+                    .foregroundStyle(.secondaryText)
+            }
+        }
+        replaceWarning
+        nameSection
+        shareSection
+        Section {
+            Button {
+                Task { await pair(link: link) }
+            } label: {
+                HStack {
+                    Text("Pair")
+                    if busy { Spacer(); ProgressView() }
+                }
+            }
+            .disabled(busy)
+        }
+    }
+
+    /// The pairing a new one replaces, if this iPhone has one.
+    @ViewBuilder private var replaceWarning: some View {
+        if let current = model.hub?.pairedHubName {
+            Section {
+                Label {
+                    Text("This replaces the pairing with \(current).")
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                }
+                .foregroundStyle(.orange)
+            }
+        }
+    }
+
+    private var nameSection: some View {
+        Section {
+            TextField("Name", text: $deviceName)
+        } header: {
+            Text("This iPhone's Name").foregroundStyle(.secondaryText)
+        }
+    }
+
+    private var shareSection: some View {
+        Section {
+            Toggle("Share Playlists and Plays", isOn: $shareLibrary)
+        } footer: {
+            Text("Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices & Hub.")
                 .foregroundStyle(.secondaryText)
         }
     }
@@ -399,11 +493,9 @@ struct HubPairingSheet: View {
             Text("Make a code on the hub, or on a paired device with Pair a New Device. Each code works once.")
                 .foregroundStyle(.secondaryText)
         }
-        Section {
-            TextField("Name", text: $deviceName)
-        } header: {
-            Text("This iPhone's Name").foregroundStyle(.secondaryText)
-        }
+        replaceWarning
+        nameSection
+        shareSection
         Section {
             Button {
                 Task { await pair(probe) }
@@ -421,7 +513,8 @@ struct HubPairingSheet: View {
         let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         if let link = HubPairingLink(text) {
-            Task { await pair(link: link) }
+            failure = nil
+            confirming = link
             return
         }
         Task {
@@ -475,12 +568,11 @@ struct HubPairingSheet: View {
             try finish(credentials)
         } catch {
             failure = HubSession.message(for: error)
-            if link == self.link { browser.start() }
         }
     }
 
     private func finish(_ credentials: HubCredentials) throws {
-        try model.hub?.paired(credentials)
+        try model.hub?.paired(credentials, sharesLibrary: shareLibrary)
         model.show(AppModel.Toast(text: String(localized: "Paired with \(credentials.hubName)", bundle: .app), symbol: "hifispeaker.2.fill"), seconds: 2)
         dismiss()
     }

@@ -5,6 +5,9 @@ import SonglessHubKit
 /// Keeps the Songless playlists and the plays (for Stats and Recap) the same on every device paired with the hub:
 /// on connecting it takes what changed elsewhere, then sends what changed here; while connected, changes go both ways
 /// as they happen. The newest change of a playlist wins; plays only add up.
+///
+/// Only while the listener shares the library with this hub (`isSharing`): a new pairing asks, and nothing goes either
+/// way until the listener turns it on, so a hub paired by mistake never gets the playlists or can delete them.
 @MainActor
 final class HubLibrarySync {
     private weak var model: AppModel?
@@ -20,6 +23,19 @@ final class HubLibrarySync {
     // MARK: State kept per hub
 
     private var defaultsPrefix: String { "hub.library.\(hubID)." }
+
+    /// Whether this iPhone shares its Songless playlists and plays with this hub, both ways. A pairing made since the
+    /// question exists has the answer saved (off unless the listener turned it on); a pairing from before shares, as it
+    /// always did.
+    var isSharing: Bool {
+        get { UserDefaults.standard.object(forKey: defaultsPrefix + "share") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: defaultsPrefix + "share") }
+    }
+
+    /// Saves the answer for a hub before its first connection (pairing).
+    static func setSharing(_ on: Bool, hubID: String) {
+        UserDefaults.standard.set(on, forKey: "hub.library.\(hubID).share")
+    }
 
     /// The hub revision this iPhone has seen.
     private var revision: Int64 {
@@ -37,7 +53,7 @@ final class HubLibrarySync {
 
     /// After every welcome from a hub that keeps a library.
     func connected(_ client: HubClient) {
-        guard client.hasLibrary, !catchingUp else { return }
+        guard isSharing, client.hasLibrary, !catchingUp else { return }
         catchingUp = true
         Task {
             defer { catchingUp = false }
@@ -59,17 +75,19 @@ final class HubLibrarySync {
 
     /// Another device changed something.
     func changed(_ change: HubLibraryChanged) {
+        // Not shared: the revision stays, so turning sharing on later catches up from here.
+        guard isSharing else { return }
         apply(change.records)
         revision = max(revision, change.revision)
     }
 
     /// A playlist or a play changed here: sent a moment later (changes in a row go together).
     func localChange(_ client: HubClient?) {
-        guard let client, client.hasLibrary, client.connectionState == .connected else { return }
+        guard isSharing, let client, client.hasLibrary, client.connectionState == .connected else { return }
         pushTask?.cancel()
         pushTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1.5))
-            guard !Task.isCancelled, let self, !self.catchingUp else { return }
+            guard !Task.isCancelled, let self, !self.catchingUp, self.isSharing else { return }
             do { try await self.push(client) } catch { diag("hub", "library send: \(error.localizedDescription)") }
         }
     }

@@ -280,6 +280,10 @@
     <value>Album</value>
     <comment>Album</comment>
   </data>
+  <data name="T_0AC5223D" xml:space="preserve">
+    <value>Twoje playlisty Songless i historia słuchania do statystyk zostają na tym komputerze.</value>
+    <comment>Your Songless playlists and your listening for Stats stay on this PC.</comment>
+  </data>
   <data name="T_0AC8A560" xml:space="preserve">
     <value>Resetuj</value>
     <comment>Reset</comment>
@@ -740,6 +744,10 @@
     <value>Wszystkie urządzenia</value>
     <comment>All Devices</comment>
   </data>
+  <data name="T_1899E2B3" xml:space="preserve">
+    <value>Twoje playlisty Songless i historia słuchania do statystyk trafią do tego huba i będą takie same na jego innych urządzeniach. Możesz to później zmienić w „Urządzenia i hub”.</value>
+    <comment>Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices &amp; Hub.</comment>
+  </data>
   <data name="T_189C3D6D" xml:space="preserve">
     <value>Anuluj pobieranie</value>
     <comment>Cancel Download</comment>
@@ -916,10 +924,6 @@
     <value>Kopia Songless</value>
     <comment>Songless Backup</comment>
   </data>
-  <data name="T_203EFF89" xml:space="preserve">
-    <value>Kod QR z huba lub ze sparowanego urządzenia paruje od razu, bez wpisywania.</value>
-    <comment>A QR code from the hub or from a paired device pairs at once, without typing.</comment>
-  </data>
   <data name="T_2078F121" xml:space="preserve">
     <value>Spotify gra w aplikacji Spotify, gdzie Songless nie może zmienić dźwięku.</value>
     <comment>Spotify plays in the Spotify app, where Songless can't change the sound.</comment>
@@ -931,6 +935,10 @@
   <data name="T_207A7281" xml:space="preserve">
     <value>Nie zalogowano</value>
     <comment>Not signed in</comment>
+  </data>
+  <data name="T_209216F8" xml:space="preserve">
+    <value>Paruj tylko z hubem, który sam uruchamiasz. Sparowany hub widzi, co gra ten iPhone, i może nim sterować.</value>
+    <comment>Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it.</comment>
   </data>
   <data name="T_20956BEA" xml:space="preserve">
     <value>Usunięto „{0}”</value>
@@ -992,6 +1000,10 @@
     <value>Zaloguj się przez Google. {0} szyfruje to logowanie i udostępnia je zatwierdzonym urządzeniom.</value>
     <comment>Sign in with Google. {0} encrypts this sign-in and shares it with the devices you approve.</comment>
   </data>
+  <data name="T_225B201D" xml:space="preserve">
+    <value>Twoje playlisty Songless i historia słuchania do statystyk trafią do tego huba i będą takie same na jego innych urządzeniach.</value>
+    <comment>Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices.</comment>
+  </data>
   <data name="T_226BF6B5" xml:space="preserve">
     <value>Ten iPhone jest zatwierdzony</value>
     <comment>This iPhone is approved</comment>
@@ -1007,6 +1019,10 @@
   <data name="T_23390C5D" xml:space="preserve">
     <value>Podskok</value>
     <comment>Bounce</comment>
+  </data>
+  <data name="T_233F83BA" xml:space="preserve">
+    <value>Kod QR z huba lub ze sparowanego urządzenia wypełnia wszystko bez wpisywania.</value>
+    <comment>A QR code from the hub or from a paired device fills in everything, without typing.</comment>
   </data>
   <data name="T_234242A6" xml:space="preserve">
     <value>Zmień konto</value>
@@ -2340,6 +2356,10 @@
     <value>Korzystasz bez konta</value>
     <comment>Using without an account</comment>
   </data>
+  <data name="T_526BD9E4" xml:space="preserve">
+    <value>Paruj tylko z hubem, który sam uruchamiasz. Sparowany hub widzi, co gra ten komputer, i może nim sterować.</value>
+    <comment>Pair only with a hub you run yourself. A paired hub sees what this PC plays and can control it.</comment>
+  </data>
   <data name="T_528ED16E" xml:space="preserve">
     <value>Zbyt wiele prób. Odczekaj minutę i wyślij nowy kod.</value>
     <comment>Too many tries. Wait a minute, then send a new code.</comment>
@@ -2491,6 +2511,10 @@
   <data name="T_56A9E67B" xml:space="preserve">
     <value>z {0}</value>
     <comment>from {0}</comment>
+  </data>
+  <data name="T_56C14DCE" xml:space="preserve">
+    <value>Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless i historia słuchania do statystyk zostają na tym iPhonie.</value>
+    <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone.</comment>
   </data>
   <data name="T_56E3FA15" xml:space="preserve">
     <value>Playlista przeniesiona</value>
@@ -3019,6 +3043,10 @@
   <data name="T_6990F726" xml:space="preserve">
     <value>Wylogowano Cię z {0}</value>
     <comment>You were signed out of {0}</comment>
+  </data>
+  <data name="T_69959F95" xml:space="preserve">
+    <value>Udostępniaj playlisty i odtworzenia</value>
+    <comment>Share Playlists and Plays</comment>
   </data>
   <data name="T_69B923F2" xml:space="preserve">
     <value>Proponuj mniej</value>
@@ -6156,6 +6184,10 @@
     <value>Minimalizowanie chowa okno do obszaru powiadomień zamiast na pasek zadań.</value>
     <comment>Minimizing hides the window to the notification area instead of the taskbar.</comment>
   </data>
+  <data name="T_E1F3786E" xml:space="preserve">
+    <value>Sparować z {0} pod adresem {1}?</value>
+    <comment>Pair with {0} at {1}?</comment>
+  </data>
   <data name="T_E225B976" xml:space="preserve">
     <value>Rozmiar tekstu</value>
     <comment>Lyrics Size</comment>
@@ -6207,6 +6239,10 @@
   <data name="T_E4308559" xml:space="preserve">
     <value>Discord wylogował Songless. Połącz ponownie.</value>
     <comment>Discord signed Songless out. Connect again.</comment>
+  </data>
+  <data name="T_E4633982" xml:space="preserve">
+    <value>Twoje playlisty Songless i historia słuchania do statystyk są takie same na wszystkich urządzeniach połączonych z tym hubem.</value>
+    <comment>Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.</comment>
   </data>
   <data name="T_E4EF56FF" xml:space="preserve">
     <value>Pasek postępu przyjmuje kolor okładki.</value>
@@ -6339,6 +6375,10 @@
   <data name="T_E93B8D64" xml:space="preserve">
     <value>Logowanie zmieniło się, zanim wysłano żądanie.</value>
     <comment>The sign-in changed before the request went out.</comment>
+  </data>
+  <data name="T_E93EEED9" xml:space="preserve">
+    <value>To zastąpi parowanie z {0}.</value>
+    <comment>This replaces the pairing with {0}.</comment>
   </data>
   <data name="T_E9780F27" xml:space="preserve">
     <value>To logowanie synchronizuje się z Twoimi innymi urządzeniami.</value>

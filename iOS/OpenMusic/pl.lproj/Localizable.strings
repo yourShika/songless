@@ -850,7 +850,6 @@
 "192.168.1.20 or hub.example.org" = "192.168.1.20 lub hub.example.org";
 "The hub shows its address when it starts. Outside your local network it needs https." = "Hub pokazuje swój adres przy uruchomieniu. Poza Twoją siecią lokalną wymaga https.";
 "Scan QR Code" = "Skanuj kod QR";
-"A QR code from the hub or from a paired device pairs at once, without typing." = "Kod QR z huba lub ze sparowanego urządzenia paruje od razu, bez wpisywania.";
 "Check that the hub shows the same fingerprint. If it doesn't, don't pair: something else answered at this address." = "Sprawdź, czy hub pokazuje ten sam odcisk. Jeśli nie, nie paruj: pod tym adresem odpowiedziało coś innego.";
 "Pairing Code" = "Kod parowania";
 "Make a code on the hub, or on a paired device with Pair a New Device. Each code works once." = "Utwórz kod na hubie albo na sparowanym urządzeniu opcją „Sparuj nowe urządzenie”. Każdy kod działa raz.";
@@ -1275,3 +1274,11 @@
 /* Flow */
 "Show Transitions on the Progress Bar" = "Pokazuj przejścia na pasku postępu";
 "The progress bar marks where the next song comes in and how long both play together." = "Pasek postępu pokazuje, gdzie wchodzi następny utwór i jak długo oba grają razem.";
+
+/* Hub pairing confirmation */
+"Share Playlists and Plays" = "Udostępniaj playlisty i odtworzenia";
+"Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone." = "Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless i historia słuchania do statystyk zostają na tym iPhonie.";
+"Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it." = "Paruj tylko z hubem, który sam uruchamiasz. Sparowany hub widzi, co gra ten iPhone, i może nim sterować.";
+"This replaces the pairing with %@." = "To zastąpi parowanie z %@.";
+"Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices & Hub." = "Twoje playlisty Songless i historia słuchania do statystyk trafią do tego huba i będą takie same na jego innych urządzeniach. Możesz to później zmienić w „Urządzenia i hub”.";
+"A QR code from the hub or from a paired device fills in everything, without typing." = "Kod QR z huba lub ze sparowanego urządzenia wypełnia wszystko bez wpisywania.";

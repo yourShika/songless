@@ -13,7 +13,8 @@ namespace OpenMusic.App.Pages;
 /// <summary>Settings › Devices: pairing with a Songless Hub, and running one in this app.</summary>
 public sealed partial class SettingsPage
 {
-    /// <summary>A <c>songless://pair</c> link the app was opened with; the Devices page fills it in.</summary>
+    /// <summary>A <c>songless://pair</c> link the app was opened with; the Devices page fills it in. It never pairs by
+    /// itself: Check Hub shows where it leads and what it replaces, and only Pair pairs.</summary>
     internal static string? PendingPairLink { get; set; }
 
     private StackPanel? _devicesStatus;
@@ -40,7 +41,7 @@ public sealed partial class SettingsPage
         Body.Children.Add(_devicesStatus);
         void Refresh()
         {
-            var shape = $"{hub.IsPaired}|{hub.State}|{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{string.Join(",", hub.Devices.Select(d => d.Id + d.Online + d.Name))}";
+            var shape = $"{hub.IsPaired}|{hub.SharesLibrary}|{hub.State}|{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{string.Join(",", hub.Devices.Select(d => d.Id + d.Online + d.Name))}";
             if (shape == _devicesShape) return;
             _devicesShape = shape;
             BuildDevicesStatus();
@@ -85,6 +86,10 @@ public sealed partial class SettingsPage
         details.Children.Add(Caption($"{credentials.HubUrl.ToString().TrimEnd('/')} · {F("This PC is {0}", HubService.ThisDevice(S.Settings).Name)}"));
         if (credentials.Fingerprint is { } fp) details.Children.Add(CertificateLink(fp));
         panel.Children.Add(Card("", hub.HubName.Length > 0 ? hub.HubName : T("Songless Hub"), details, forget, "HubStatus"));
+        var share = Toggle(hub.SharesLibrary, on => hub.SetSharesLibrary(on), "HubShareLibrary");
+        panel.Children.Add(Card("\uE8F1", T("Share Playlists and Plays"), hub.SharesLibrary
+            ? T("Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.")
+            : T("Your Songless playlists and your listening for Stats stay on this PC."), share, "HubShareCard"));
         var others = hub.OtherDevices;
         if (others.Count > 0)
         {
@@ -133,7 +138,9 @@ public sealed partial class SettingsPage
         return link;
     }
 
-    /// <summary>Address and code (or a pasted link), then the hub's certificate to compare, then Pair.</summary>
+    /// <summary>Address and code (or a pasted or opened link), then Check Hub: the hub's certificate to compare, the
+    /// pairing it replaces and whether to share the library (off by default); then Pair. Nothing pairs before Pair is
+    /// clicked, a link included.</summary>
     private FrameworkElement PairCard()
     {
         var address = new TextBox { Header = T("Hub address or pairing link"), PlaceholderText = "https://192.168.1.20:7843", MinWidth = 320 };
@@ -143,33 +150,48 @@ public sealed partial class SettingsPage
         var fingerprint = new TextBlock { Style = Ui.Style("OpenMusicSecondaryTextStyle"), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, IsTextSelectionEnabled = true };
         AutomationProperties.SetAutomationId(fingerprint, "HubFingerprint");
         var error = new InfoBar { Severity = InfoBarSeverity.Error, IsClosable = false, IsOpen = false };
+        // Shown after Check Hub: what pairing means, and the pairing it replaces.
+        var confirm = new InfoBar { Severity = InfoBarSeverity.Warning, IsClosable = false, IsOpen = false };
+        AutomationProperties.SetAutomationId(confirm, "HubPairConfirm");
+        var share = new CheckBox { Content = T("Share Playlists and Plays"), IsChecked = false };
+        AutomationProperties.SetAutomationId(share, "HubPairShare");
+        var shareNote = Caption(T("Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices."));
+        Uri? confirmedUrl = null;
         var found = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         string? checkedPin = null;
         Uri? checkedUrl = null;
         H.PairingUri? link = null;
-
-        if (PendingPairLink is { } pending)
-        {
-            address.Text = pending;
-            PendingPairLink = null;
-        }
 
         Button? pair = null;
         void Reset()
         {
             checkedPin = null;
             checkedUrl = null;
+            confirmedUrl = null;
+            confirm.IsOpen = false;
             fingerprint.Visibility = Visibility.Collapsed;
             if (pair is not null) pair.Content = T("Check Hub");
             error.IsOpen = false;
         }
-        address.TextChanged += (_, _) =>
+        void ReadAddress()
         {
-            Reset();
             link = H.PairingUri.TryParse(address.Text, out var parsed) ? parsed : null;
             code.IsEnabled = link is null;
             if (link is not null) code.Text = H.PairingCodes.Format(link.Code);
+        }
+        address.TextChanged += (_, _) =>
+        {
+            Reset();
+            ReadAddress();
         };
+        // A link the app was opened with: filled in and read here (before, the box only showed it and Check Hub said
+        // "Enter the hub's address"), then Check Hub and Pair as for a pasted one.
+        if (PendingPairLink is { } pending)
+        {
+            address.Text = pending;
+            PendingPairLink = null;
+            ReadAddress();
+        }
 
         pair = Accent(T("Check Hub"), "HubPair", async () =>
         {
@@ -203,16 +225,24 @@ public sealed partial class SettingsPage
                     };
                     fingerprint.Visibility = Visibility.Visible;
                     if (matches == false) return;
-                    if (matches != true)
-                    {
-                        pair!.Content = T("Pair");
-                        return;
-                    }
                 }
-                // Step 2: pair, pinning the certificate just compared (none over plain http).
-                await S.Hub.PairAsync(url, normalized, url.Scheme == "https" ? checkedPin : null);
+                // Step 2: say where this leads and what it replaces; only the next click (Pair) pairs.
+                if (confirmedUrl != url)
+                {
+                    confirmedUrl = url;
+                    var name = link?.HubName is { Length: > 0 } n ? n : T("Songless Hub");
+                    confirm.Title = F("Pair with {0} at {1}?", name, url.GetLeftPart(UriPartial.Authority));
+                    var replaces = S.Hub.IsPaired ? F("This replaces the pairing with {0}.", S.Hub.HubName) + " " : "";
+                    confirm.Message = replaces + T("Pair only with a hub you run yourself. A paired hub sees what this PC plays and can control it.");
+                    confirm.IsOpen = true;
+                    pair!.Content = T("Pair");
+                    return;
+                }
+                // Step 3: pair, pinning the certificate just compared (none over plain http).
+                await S.Hub.PairAsync(url, normalized, url.Scheme == "https" ? checkedPin : null, share.IsChecked == true);
                 address.Text = "";
                 code.Text = "";
+                share.IsChecked = false;
                 Reset();
             }
             catch (HubException e)
@@ -264,6 +294,11 @@ public sealed partial class SettingsPage
         var stack = new StackPanel { Spacing = 10 };
         stack.Children.Add(fields);
         stack.Children.Add(fingerprint);
+        stack.Children.Add(confirm);
+        var shareRow = new StackPanel();
+        shareRow.Children.Add(share);
+        shareRow.Children.Add(shareNote);
+        stack.Children.Add(shareRow);
         stack.Children.Add(buttons);
         stack.Children.Add(found);
         stack.Children.Add(error);
