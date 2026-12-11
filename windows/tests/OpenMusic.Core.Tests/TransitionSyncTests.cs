@@ -324,6 +324,37 @@ public class TransitionSyncTests
     }
 
     [Fact]
+    public void OverTheCapAResetIsStillAResetEverywhere()
+    {
+        var (flow, ledger, clock) = Watched(before: f =>
+        {
+            for (var i = 0; i < TransitionLedger.MaxSongs; i++) f.Transitions[$"youtubeMusic:s{i}"] = Echo;
+        });
+        // A restored backup joins its transitions without the cap.
+        for (var i = 0; i < 500; i++) flow.Transitions[$"youtubeMusic:b{i}"] = Blend;
+        flow.Changed?.Invoke();
+        Assert.Equal(TransitionLedger.MaxSongs + 500, flow.Transitions.Count);
+
+        // Set back to the default: a reset the other devices take too, though the list is still over the cap.
+        clock.Now = T0 + 1;
+        flow.SetTransition(null, "youtubeMusic:s3");
+        Assert.Equal(T0 + 1, ledger.Removals["song:youtubeMusic:s3"]);
+        Assert.Contains(ledger.Pending(new Dictionary<string, long>(), flow), r => r.Id == "song:youtubeMusic:s3" && r.Deleted);
+
+        // One set here takes off the oldest to make room: not a reset.
+        clock.Now = T0 + 2;
+        flow.SetTransition(Cut, "youtubeMusic:mine");
+        Assert.Single(ledger.Removals);
+        Assert.Equal(TransitionLedger.MaxSongs + 499, flow.Transitions.Count);
+
+        // Records from another device past the cap: what makes room for them isn't a reset either.
+        Assert.Equal(1, ledger.Apply(flow, [Record("song:youtubeMusic:theirs", T0 + 3, Echo)]));
+        Assert.Equal(TransitionLedger.MaxSongs + 499, flow.Transitions.Count);
+        Assert.Equal(Echo, flow.TransitionAfter("youtubeMusic:theirs"));
+        Assert.Single(ledger.Removals);
+    }
+
+    [Fact]
     public void RemovalsAreCapped()
     {
         var (flow, ledger, _) = Watched();

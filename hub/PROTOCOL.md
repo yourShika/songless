@@ -368,8 +368,9 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
     and otherwise the hub's copy (the one it sends) is taken. A record taken from the hub isn't sent back, and a change
     made later on the device keeps a later time than any record it took (a clock that runs behind still wins).
   - Transitions saved before this existed get `updatedAt` 1000 (just after 1970): they go to the hub once but lose to
-    any change made anywhere since. The apps' caps (2000 songs, 5000 pairs) push out the oldest to make room; that is
-    not a reset and isn't sent. An id longer than 256 characters stays on the device.
+    any change made anywhere since. The apps' caps (2000 songs, 5000 pairs) push out the oldest only to make room for
+    one that comes in; that is not a reset and isn't sent. A reset never pushes one out, so it is sent as one even while
+    a restored backup has left the list over the cap. An id longer than 256 characters stays on the device.
 
 ## 8. Commands
 

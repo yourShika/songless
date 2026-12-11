@@ -36,7 +36,7 @@ import Testing
 
         func set(_ choice: TransitionChoice?, after song: String) {
             songs[song] = choice
-            if songs.count > TransitionLedger.maxSongs, let first = songs.keys.first(where: { $0 != song }) { songs[first] = nil }
+            if choice != nil, songs.count > TransitionLedger.maxSongs, let first = songs.keys.first(where: { $0 != song }) { songs[first] = nil }
             look()
         }
 
@@ -49,6 +49,7 @@ import Testing
         @discardableResult
         func receive(_ records: [Incoming]) -> Int {
             look()
+            let before = songs.count
             var taken = 0
             for record in records {
                 guard let outcome = ledger.receive(id: record.id, updatedAt: record.at, deleted: record.choice == nil, choice: record.choice)
@@ -59,7 +60,7 @@ import Testing
                 case .pair: pairs[outcome.key] = outcome.choice
                 }
             }
-            while songs.count > TransitionLedger.maxSongs, let first = songs.keys.first(where: { key in
+            while songs.count > max(TransitionLedger.maxSongs, before), let first = songs.keys.first(where: { key in
                 !records.contains { $0.id == TransitionLedger.id(.song, key) }
             }) {
                 songs[first] = nil
@@ -294,6 +295,34 @@ import Testing
         device.set(blend, after: "youtubeMusic:mine")
         #expect(device.ledger.removals.isEmpty)
         #expect(!device.pending().contains { $0.choice == nil })
+    }
+
+    @Test func overTheCapAResetIsStillAResetEverywhere() {
+        var songs: [String: TransitionChoice] = [:]
+        for i in 0..<TransitionLedger.maxSongs { songs["youtubeMusic:s\(i)"] = echo }
+        let device = Device(songs: songs)
+        // A restored backup joins its transitions without the cap.
+        for i in 0..<500 { device.songs["youtubeMusic:b\(i)"] = blend }
+        device.look()
+        #expect(device.songs.count == TransitionLedger.maxSongs + 500)
+
+        // Set back to the default: a reset the other devices take too, though the list is still over the cap.
+        device.now += 1
+        device.set(nil, after: "youtubeMusic:s3")
+        #expect(device.ledger.removals["song:youtubeMusic:s3"] == Self.t0 + 1)
+        #expect(device.pending().contains { $0.id == "song:youtubeMusic:s3" && $0.choice == nil })
+
+        // One set here takes off the oldest to make room: not a reset.
+        device.now += 1
+        device.set(cut, after: "youtubeMusic:mine")
+        #expect(device.ledger.removals.count == 1)
+        #expect(device.songs.count == TransitionLedger.maxSongs + 499)
+
+        // Records from another device past the cap: what makes room for them isn't a reset either.
+        #expect(device.receive([("song:youtubeMusic:theirs", Self.t0 + 3, echo)]) == 1)
+        #expect(device.songs.count == TransitionLedger.maxSongs + 499)
+        #expect(device.songs["youtubeMusic:theirs"] == echo)
+        #expect(device.ledger.removals.count == 1)
     }
 
     @Test func removalsAreCapped() {

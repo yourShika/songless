@@ -195,8 +195,6 @@ final class HubLibrarySync {
         }
         var transitionCount = 0
         if let transitions {
-            // Only what the ledger still keeps: a forgotten removal needs no time.
-            var knownTransitions = self.knownTransitions.filter { transitions.tracks($0.key) }
             let pending = try transitions.pending(known: knownTransitions)
             // At most 400 a message and about 700 KB (drawn curves make transitions bigger).
             var batch: [HubLibraryRecord] = []
@@ -205,8 +203,7 @@ final class HubLibrarySync {
                 let size = (try? JSONEncoder().encode(record).count) ?? 0
                 if !batch.isEmpty, batch.count >= 400 || bytes + size > 700_000 {
                     try await client.libraryPut(batch)
-                    for sent in batch { knownTransitions[sent.id] = sent.updatedAt }
-                    self.knownTransitions = knownTransitions
+                    hubHasTransitions(batch)
                     batch = []
                     bytes = 0
                 }
@@ -215,14 +212,23 @@ final class HubLibrarySync {
             }
             if !batch.isEmpty {
                 try await client.libraryPut(batch)
-                for sent in batch { knownTransitions[sent.id] = sent.updatedAt }
+                hubHasTransitions(batch)
             }
-            self.knownTransitions = knownTransitions
+            // Only what the ledger still keeps: a forgotten removal needs no time.
+            knownTransitions = knownTransitions.filter { transitions.tracks($0.key) }
             transitionCount = pending.count
         }
         if !records.isEmpty || !plays.isEmpty || transitionCount > 0 {
             diag("hub", "library: sent \(records.count) playlist change(s), \(plays.count) play(s) and \(transitionCount) transition change(s)")
         }
+    }
+
+    /// Transitions the hub took: their times join what it is known to have now. Not a copy from before the put: while it
+    /// waited, `apply` may have kept later times of the hub's own, and those stay.
+    private func hubHasTransitions(_ sent: [HubLibraryRecord]) {
+        var current = knownTransitions
+        for record in sent { current[record.id] = max(current[record.id] ?? 0, record.updatedAt) }
+        knownTransitions = current
     }
 }
 

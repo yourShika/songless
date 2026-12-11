@@ -70,6 +70,10 @@ public struct TransitionLedger: Sendable, Equatable {
     /// What `observe` saw last (nil before the first look of a run). Not saved: a run starts from what is there.
     private var seenSongs: [String: TransitionChoice]?
     private var seenPairs: [String: TransitionChoice]?
+    /// Keys another device's records brought in since the last look (taken as seen, so the look can't tell they are new;
+    /// the cap may have pushed others out to make room for them).
+    private var arrivedSongs: Set<String> = []
+    private var arrivedPairs: Set<String> = []
 
     public init(changes: [String: Int64] = [:], removals: [String: Int64] = [:]) {
         self.changes = changes
@@ -90,12 +94,14 @@ public struct TransitionLedger: Sendable, Equatable {
         defer {
             seenSongs = songs
             seenPairs = pairs
+            arrivedSongs = []
+            arrivedPairs = []
         }
         guard let oldSongs = seenSongs, let oldPairs = seenPairs else {
             return firstLook(songs: songs, pairs: pairs, now: now)
         }
-        let a = compare(.song, old: oldSongs, new: songs, cap: Self.maxSongs, now: now)
-        let b = compare(.pair, old: oldPairs, new: pairs, cap: Self.maxPairs, now: now)
+        let a = compare(.song, old: oldSongs, new: songs, arrived: arrivedSongs, cap: Self.maxSongs, now: now)
+        let b = compare(.pair, old: oldPairs, new: pairs, arrived: arrivedPairs, cap: Self.maxPairs, now: now)
         trimRemovals()
         return a || b
     }
@@ -127,9 +133,13 @@ public struct TransitionLedger: Sendable, Equatable {
         return send
     }
 
-    private mutating func compare(_ kind: Kind, old: [String: TransitionChoice], new: [String: TransitionChoice], cap: Int,
-                                  now: Int64) -> Bool {
+    private mutating func compare(_ kind: Kind, old: [String: TransitionChoice], new: [String: TransitionChoice],
+                                  arrived: Set<String>, cap: Int, now: Int64) -> Bool {
         if old == new { return false }
+        // The cap pushes the oldest out only to make room for one that came in (set here, or another device's): at the
+        // cap with one new. Without one, what went was reset, also while the list is over the cap (a restored backup
+        // joins without it, and a reset there pushes nothing out).
+        let madeRoom = new.count >= cap && (new.keys.contains { old[$0] == nil } || arrived.contains { new[$0] != nil })
         var send = false
         for (key, choice) in new where old[key] != choice {
             stamp(Self.id(kind, key), now: now)
@@ -139,7 +149,7 @@ public struct TransitionLedger: Sendable, Equatable {
             let id = Self.id(kind, key)
             let last = changes.removeValue(forKey: id) ?? 0
             // At the cap one came in and the oldest went: the other devices keep theirs.
-            if new.count >= cap { continue }
+            if madeRoom { continue }
             removals[id] = max(now, last + 1)
             send = true
         }
@@ -170,12 +180,24 @@ public struct TransitionLedger: Sendable, Equatable {
         if deleted {
             changes[id] = nil
             removals[id] = updatedAt
-            if kind == .song { seenSongs?[key] = nil } else { seenPairs?[key] = nil }
+            if kind == .song {
+                seenSongs?[key] = nil
+                arrivedSongs.remove(key)
+            } else {
+                seenPairs?[key] = nil
+                arrivedPairs.remove(key)
+            }
             return Outcome(kind: kind, key: key, choice: nil)
         }
         removals[id] = nil
         changes[id] = updatedAt
-        if kind == .song { seenSongs?[key] = choice } else { seenPairs?[key] = choice }
+        if kind == .song {
+            if let seen = seenSongs, seen[key] == nil { arrivedSongs.insert(key) }
+            seenSongs?[key] = choice
+        } else {
+            if let seen = seenPairs, seen[key] == nil { arrivedPairs.insert(key) }
+            seenPairs?[key] = choice
+        }
         return Outcome(kind: kind, key: key, choice: choice)
     }
 

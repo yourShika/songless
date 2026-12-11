@@ -52,6 +52,10 @@ public sealed class TransitionLedger
     private readonly Func<long> _now;
     private Dictionary<string, TransitionChoice>? _seenSongs;
     private Dictionary<string, TransitionChoice>? _seenPairs;
+    // Keys another device's records brought in since the last look (taken as seen, so the look can't tell they are new;
+    // the cap may have pushed others out to make room for them).
+    private readonly HashSet<string> _arrivedSongs = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _arrivedPairs = new(StringComparer.Ordinal);
 
     /// <param name="state">What was saved (changed in place, so saving it saves the ledger); null starts empty.</param>
     /// <param name="now">The clock, Unix ms.</param>
@@ -116,13 +120,15 @@ public sealed class TransitionLedger
         if (_seenSongs is not { } oldSongs || _seenPairs is not { } oldPairs) send = FirstLook(songs, pairs, now);
         else
         {
-            var a = Compare(TransitionKind.Song, oldSongs, songs, MaxSongs, now);
-            var b = Compare(TransitionKind.Pair, oldPairs, pairs, MaxPairs, now);
+            var a = Compare(TransitionKind.Song, oldSongs, songs, _arrivedSongs, MaxSongs, now);
+            var b = Compare(TransitionKind.Pair, oldPairs, pairs, _arrivedPairs, MaxPairs, now);
             TrimRemovals();
             send = a || b;
         }
         _seenSongs = new Dictionary<string, TransitionChoice>(songs, StringComparer.Ordinal);
         _seenPairs = new Dictionary<string, TransitionChoice>(pairs, StringComparer.Ordinal);
+        _arrivedSongs.Clear();
+        _arrivedPairs.Clear();
         if (send) LocalChanged?.Invoke();
         return send;
     }
@@ -151,8 +157,12 @@ public sealed class TransitionLedger
     }
 
     private bool Compare(TransitionKind kind, Dictionary<string, TransitionChoice> old, IReadOnlyDictionary<string, TransitionChoice> now,
-        int cap, long time)
+        HashSet<string> arrived, int cap, long time)
     {
+        // The cap pushes the oldest out only to make room for one that came in (set here, or another device's): at the cap
+        // with one new. Without one, what went was reset, also while the list is over the cap (a restored backup joins
+        // without it, and a reset there pushes nothing out).
+        var madeRoom = now.Count >= cap && (now.Keys.Any(k => !old.ContainsKey(k)) || arrived.Any(now.ContainsKey));
         var send = false;
         foreach (var (key, choice) in now)
         {
@@ -166,7 +176,7 @@ public sealed class TransitionLedger
             var id = Id(kind, key);
             State.Changes.Remove(id, out var last);
             // At the cap one came in and the oldest went: the other devices keep theirs.
-            if (now.Count >= cap) continue;
+            if (madeRoom) continue;
             State.Removals[id] = Math.Max(time, last + 1);
             send = true;
         }
@@ -200,16 +210,22 @@ public sealed class TransitionLedger
         long? removed = State.Removals.TryGetValue(id, out var r) ? r : null;
         if (!Takes(updatedAt, deleted, changed, removed)) return null;
         var seen = p.Kind == TransitionKind.Song ? _seenSongs : _seenPairs;
+        var arrived = p.Kind == TransitionKind.Song ? _arrivedSongs : _arrivedPairs;
         if (deleted)
         {
             State.Changes.Remove(id);
             State.Removals[id] = updatedAt;
             seen?.Remove(p.Key);
+            arrived.Remove(p.Key);
             return new(p.Kind, p.Key, null);
         }
         State.Removals.Remove(id);
         State.Changes[id] = updatedAt;
-        if (seen is not null) seen[p.Key] = choice!;
+        if (seen is not null)
+        {
+            if (!seen.ContainsKey(p.Key)) arrived.Add(p.Key);
+            seen[p.Key] = choice!;
+        }
         return new(p.Kind, p.Key, choice);
     }
 
@@ -220,7 +236,7 @@ public sealed class TransitionLedger
     {
         // A change here not looked at yet is stamped first, so a record can't take its place unseen.
         Observe(flow);
-        int applied = 0, taken = 0;
+        int applied = 0, taken = 0, songs = flow.Transitions.Count, pairs = flow.PairTransitions.Count;
         var touched = new HashSet<string>(StringComparer.Ordinal);
         foreach (var record in records)
         {
@@ -243,8 +259,9 @@ public sealed class TransitionLedger
         // Even a record taken without changing a transition (a removal of one not here, the same one again) changed the
         // times, so the settings are saved.
         if (taken == 0) return 0;
-        Trim(flow.Transitions, TransitionKind.Song, MaxSongs, touched);
-        Trim(flow.PairTransitions, TransitionKind.Pair, MaxPairs, touched);
+        // Only to make room: a list a restored backup left over the cap doesn't shrink here.
+        Trim(flow.Transitions, TransitionKind.Song, Math.Max(MaxSongs, songs), touched);
+        Trim(flow.PairTransitions, TransitionKind.Pair, Math.Max(MaxPairs, pairs), touched);
         // What the caps pushed out only loses its time here.
         Observe(flow);
         flow.Changed?.Invoke();
