@@ -35,6 +35,8 @@ struct NowPlayingView: View {
     @State private var canvasGone: Set<UUID> = []
     /// A swipe took a Canvas away: the cover stays hidden until the new song's loop shows, or turns out not to exist.
     @State private var awaitingCanvas = false
+    /// Ends the wait after a swipe: the cover comes back after a moment, and the next loop crossfades in over it later.
+    @State private var awaitingEnd: Task<Void, Never>?
     /// The song whose Canvas is being chosen (Choose Canvas… in the menu).
     @State private var canvasChooser: Track?
 
@@ -45,9 +47,6 @@ struct NowPlayingView: View {
                 RemoteNowPlayingView(remote: remote)
             } else {
                 localBody
-                    // Swiping up on the cover takes the whole player up and away with the finger.
-                    .offset(y: coverDrag.axis == .up ? min(0, coverDrag.offset.height) : 0)
-                    .opacity(coverDrag.axis == .up ? 1 - Double(coverDrag.progress) * 0.35 : 1)
             }
         }
         // The phone may turn while this song plays here: sideways shows its lyrics beside it.
@@ -67,7 +66,8 @@ struct NowPlayingView: View {
             // black screen waiting for a new player) when the artwork returns.
             let shown = model.nowPlayingMode == .artwork && !landscape
             ForEach(canvases) { slot in
-                CanvasLayer(clip: slot.clip, isPlaying: player.isPlaying && shown, isReady: slot.ready && shown,
+                // A loop swiped away pauses (it is only waiting to be taken away), and isn't watched for stalls.
+                CanvasLayer(clip: slot.clip, isPlaying: player.isPlaying && shown && !canvasGone.contains(slot.id), isReady: slot.ready && shown,
                             onReady: { canvasFrameReady(slot.id) }, onStuck: { canvasStuck(slot.id) })
                 // A sideways swipe moves the loop itself, like the cover without one.
                 .offset(x: canvasSwipeOffset)
@@ -89,12 +89,13 @@ struct NowPlayingView: View {
                         BigArtwork(track: track, cards: coverCards, isPlaying: player.isPlaying, namespace: art, forward: skipForward,
                                    drag: coverDrag, reduceMotion: reduceMotion)
                             .frame(maxHeight: .infinity)
-                            // The loop takes the artwork's place (kept in the layout for the move to lyrics). No swipe
-                            // brings the cover over it: sideways the loop itself moves, up the whole player goes. After
-                            // a sideways swipe the cover waits for the next song's loop, so it doesn't flash between two.
-                            .opacity(canvasShowing || awaitingCanvas ? 0 : 1)
+                            // The loop takes the artwork's place (kept in the layout for the move to lyrics). Swiping
+                            // sideways moves the loop itself, not the cover over it. After such a swipe the cover waits
+                            // a moment for the next song's loop, so it doesn't flash between two; swiping again in that
+                            // moment brings the cards back, so the finger moves something.
+                            .opacity(canvasShowing || (awaitingCanvas && coverDrag.axis != .horizontal) ? 0 : 1)
                             // Swipes on the cover (or the Canvas in its place), like a stack of cards: left for the next
-                            // song, right for the previous one, up to send the whole player away. Down stays the cover's.
+                            // song, right for the previous one. Up scrolls to the lyrics card, down closes, as anywhere.
                             .contentShape(.rect)
                             .gesture(CoverSwipe(changed: coverDragChanged, ended: coverDragEnded))
                             .sensoryFeedback(.impact(weight: .light), trigger: swipeCommits)
@@ -162,6 +163,9 @@ struct NowPlayingView: View {
                 withAnimation(.easeInOut(duration: 0.5)) { canvases.removeAll(); awaitingCanvas = false }
                 return
             }
+            // Loops of songs skipped past that never showed are no use (they would never be shown): gone at once,
+            // so quick skips don't leave several loading together.
+            canvases.removeAll { !$0.ready && $0.trackID != track.id }
             // The last song's loop stays until this song's is on screen (it crossfades from it), so the cover doesn't
             // flash between two loops; only when the lookup or the clip takes too long does the cover come back.
             let leaving = canvases.map(\.id)
@@ -282,37 +286,42 @@ struct NowPlayingView: View {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                 coverDrag = flying
             } completion: {
+                let before = player.current?.id
+                // Read now: the loops may have gone during the fling.
+                let hide = canvasSwiped && canvases.contains(where: \.ready)
                 var quiet = Transaction()
                 quiet.disablesAnimations = true
                 withTransaction(quiet) {
                     // A loop once swiped away never comes back (it is only on its way out); the set keeps just those
                     // still there.
-                    if canvasSwiped {
+                    if hide {
                         canvasGone = Set(canvases.map(\.id))
                         awaitingCanvas = true
                     } else {
                         canvasGone = canvasGone.filter { id in canvases.contains { $0.id == id } }
+                        awaitingCanvas = false
                     }
                     skipForward = next
                     swipedSkip = true
                     coverDrag = CoverDrag()
                 }
                 if next { player.next() } else { player.backOneEntry() }
-            }
-        case .up:
-            let commit = -drag.offset.height > drag.space.height * 0.25 || velocity.height < -900
-            guard commit else { return springBack() }
-            swipeCommits += 1
-            // The player leaves upward, then closes without the zoom back (it is already off screen).
-            var gone = drag
-            gone.offset.height = -drag.space.height * 1.1
-            withAnimation(.easeOut(duration: 0.22)) {
-                coverDrag = gone
-            } completion: {
-                var t = Transaction()
-                t.disablesAnimations = true
-                withTransaction(t) { model.isNowPlayingPresented = false }
-                coverDrag = CoverDrag()
+                // The same song again (it is in the queue twice): its loop stays, nothing to wait for.
+                if hide, player.current?.id == before {
+                    withTransaction(quiet) {
+                        canvasGone.removeAll()
+                        awaitingCanvas = false
+                    }
+                    return
+                }
+                awaitingEnd?.cancel()
+                guard hide else { return }
+                // Whatever happens to the next loop, the cover comes back after a moment.
+                awaitingEnd = Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    guard !Task.isCancelled, awaitingCanvas else { return }
+                    withAnimation(.easeInOut(duration: 0.4)) { awaitingCanvas = false }
+                }
             }
         case nil:
             springBack()
@@ -363,11 +372,14 @@ struct NowPlayingView: View {
 
     /// A loop stopped moving for good: it goes, and the cover comes back unless another loop is there.
     private func canvasStuck(_ id: UUID) {
-        guard canvases.contains(where: { $0.id == id }) else { return }
+        guard let slot = canvases.first(where: { $0.id == id }) else { return }
+        let current = slot.trackID == model.player.current?.id
         withAnimation(.easeInOut(duration: 0.5)) {
             canvases.removeAll { $0.id == id }
-            awaitingCanvas = false
+            // Only this song's own loop decides that the cover comes back.
+            if current { awaitingCanvas = false }
         }
+        if current, !canvases.contains(where: { $0.ready && $0.trackID == slot.trackID }) { canvasLookup = .none }
     }
 
     private func loadCanvas(_ track: Track) async {
@@ -676,7 +688,7 @@ private struct BigArtwork: View {
 
 /// Where the cover is while a finger moves it, and which way the swipe was read.
 struct CoverDrag: Equatable {
-    enum Axis { case horizontal, up }
+    enum Axis { case horizontal }
     var axis: Axis?
     var offset: CGSize = .zero
     /// The screen's size, for the thresholds.
@@ -688,7 +700,6 @@ struct CoverDrag: Equatable {
     var progress: CGFloat {
         switch axis {
         case .horizontal: min(1, abs(offset.width) / max(1, space.width * 0.3))
-        case .up: min(1, max(0, -offset.height) / max(1, space.height * 0.25))
         case nil: 0
         }
     }
@@ -734,14 +745,8 @@ private struct CoverSwipe: UIGestureRecognizerRepresentable {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
             var t = pan.translation(in: nil)
             if abs(t.x) + abs(t.y) < 1 { t = pan.velocity(in: nil) }
-            // Sideways skips; straight up on the cover sends the player away (elsewhere up scrolls to the lyrics).
-            if abs(t.x) > abs(t.y) * 1.5 {
-                axis = .horizontal
-            } else if t.y < 0, abs(t.y) > abs(t.x) * 1.5 {
-                axis = .up
-            } else {
-                axis = nil
-            }
+            // Only sideways (a skip): up stays the page's (scrolling to the lyrics), down the sheet's (closing).
+            axis = abs(t.x) > abs(t.y) * 1.5 ? .horizontal : nil
             return axis != nil
         }
 

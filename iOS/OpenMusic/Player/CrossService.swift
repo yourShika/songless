@@ -241,6 +241,8 @@ final class CanvasPlayerView: UIView {
     /// were skipped in a row and their loops all loaded at once).
     private var watchTask: Task<Void, Never>?
     private var stalls = 0
+    /// Since when the loop has been moving without a stall: one that played a while has its stalls forgiven.
+    private var movingSince: Date?
     /// Black bars found in the clip's picture, and the picture's size: zoomed away in `layoutSubviews`.
     private var letterbox: CanvasLetterbox.Box?
     private var videoSize: CGSize = .zero
@@ -271,7 +273,7 @@ final class CanvasPlayerView: UIView {
     /// Back from the background or from another screen: play again, and rebuild the loop if it stopped for good.
     private func resume() {
         guard let clip, wantsPlaying else { return }
-        watch()
+        if watchTask == nil { watch() }
         // Only a loop that really stopped: right after `load` the looper hasn't queued its items yet.
         if looper == nil || looper?.status == .failed || player.currentItem?.status == .failed {
             guard reloads < 3 else { return }
@@ -313,8 +315,12 @@ final class CanvasPlayerView: UIView {
     /// Finds black bars once per clip (remembered), then zooms them away.
     private func findLetterbox(_ asset: AVAsset, key: String, times: [Double]) {
         letterboxTask?.cancel()
-        letterbox = nil
-        applyLetterbox(animated: false)
+        // A reload of the same clip keeps its zoom (no jump out and back); a new clip starts unzoomed.
+        if let known = CanvasLetterbox.cached(key), known == letterbox {
+        } else {
+            letterbox = nil
+            applyLetterbox(animated: false)
+        }
         letterboxTask = Task { [weak self] in
             let size: CGSize
             if let track = try? await asset.loadTracks(withMediaType: .video).first,
@@ -398,6 +404,7 @@ final class CanvasPlayerView: UIView {
             if changed || player.rate == 0 { resume() }
         } else {
             watchTask?.cancel()
+            watchTask = nil
             if player.rate != 0 { player.pause() }
         }
     }
@@ -414,7 +421,10 @@ final class CanvasPlayerView: UIView {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, !Task.isCancelled else { return }
                 // Not watched while paused or in the background (`resume` starts it again on the way back).
-                guard self.wantsPlaying, UIApplication.shared.applicationState == .active else { return }
+                guard self.wantsPlaying, UIApplication.shared.applicationState == .active else {
+                    self.watchTask = nil
+                    return
+                }
                 guard self.displayed, self.window != nil else {
                     still = 0
                     last = -1
@@ -424,10 +434,18 @@ final class CanvasPlayerView: UIView {
                 if now.isFinite, abs(now - last) > 0.05 {
                     last = now
                     still = 0
+                    // Half a minute of moving: earlier stalls are forgiven.
+                    if let since = self.movingSince {
+                        if self.stalls > 0, Date().timeIntervalSince(since) > 30 { self.stalls = 0 }
+                    } else {
+                        self.movingSince = Date()
+                    }
                     continue
                 }
+                self.movingSince = nil
                 still += 1
-                guard still >= 4 else { continue }
+                // A reload buffers from scratch: it gets longer before it counts as stuck again.
+                guard still >= (self.stalls == 0 ? 4 : 10) else { continue }
                 still = 0
                 last = -1
                 self.stalled()
@@ -444,12 +462,14 @@ final class CanvasPlayerView: UIView {
         } else {
             diag("canvas", "loop stalled for good, dropping it")
             watchTask?.cancel()
+            watchTask = nil
             onStuck()
         }
     }
 
     func unload() {
         watchTask?.cancel()
+        watchTask = nil
         letterboxTask?.cancel()
         lengthTask?.cancel()
         readyObservation = nil
