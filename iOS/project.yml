@@ -61,6 +61,11 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: dev.openmusic.OpenMusicMobile
             CFBundleURLSchemes: [songless, openmusic]
+          # Discord hands its sign-in back here (Settings › Discord; the app's ID in the Discord Developer Portal).
+          - CFBundleURLName: com.discord.authorize
+            CFBundleURLSchemes: [discord-1580950426822647970]
+        # Sign in through the Discord app when it's installed, instead of a web page.
+        LSApplicationQueriesSchemes: [discord]
         # Convex deployment for cross-device sync (docs/sync-design.md). Override per build with OPENMUSIC_SYNC_URL.
         OpenMusicSyncURL: $(OPENMUSIC_SYNC_URL)
         # Plain http only to the listener's own Songless Hub (or self-hosted sync server) on the local network; the app

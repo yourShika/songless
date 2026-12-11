@@ -55,6 +55,8 @@ final class AppModel {
     /// The listener's own Songless Hub (Settings › Devices & Hub): other devices, remote control, transfer. Nil in
     /// sample-data runs.
     private(set) var hub: HubSession?
+    /// Settings › Discord: the song on the listener's Discord profile. Only in builds with Discord's SDK.
+    private(set) var discord: DiscordPresence?
     /// The first-run flow (`FirstRunView`, full screen): Welcome, Your music, Sync, Approve this device. Set at the
     /// first launch (`FirstRun.shouldShow`); nil once finished or skipped.
     var firstRun: FirstRunFlow?
@@ -221,6 +223,7 @@ final class AppModel {
         }
         startSync()
         startHub()
+        startDiscord()
         // URL handlers are in place now: take the links that arrived while sessions were restoring.
         isLaunched = true
         let queued = pendingURLs
@@ -241,6 +244,19 @@ final class AppModel {
         #endif
         // Local first: nothing leaves the phone for a sync server until the listener names their own.
         if Self.hasOwnServer { hub.start() }
+    }
+
+    private func startDiscord() {
+        guard !options.mock, !options.isSnapshot, DiscordPresence.isAvailable, discord == nil else { return }
+        let presence = DiscordPresence(model: self)
+        discord = presence
+        presence.start()
+        // Discord's SDK takes its sign-in link itself; this only keeps it from reaching the other handlers.
+        extensions.urlHandlers.insert({ url in
+            guard url.scheme?.hasPrefix("discord-") == true else { return false }
+            diag("discord", "sign-in link reached the app")
+            return true
+        }, at: 0)
     }
 
     /// Songless Hub: connects only once this iPhone is paired with one.

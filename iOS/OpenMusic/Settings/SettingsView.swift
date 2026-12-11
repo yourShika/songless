@@ -64,6 +64,12 @@ struct SettingsView: View {
                         SettingsTile(title: "Devices & Hub", symbol: "hifispeaker.2.fill", color: .teal,
                                      value: Text(model.hub?.isPaired == true ? "On" : "Off"))
                     }
+                    if DiscordPresence.isAvailable {
+                        NavigationLink(value: SettingsRoute.discord) {
+                            SettingsTile(title: "Discord", symbol: "bubble.left.and.text.bubble.right.fill", color: .indigo,
+                                         value: Text(model.discord?.isLinked == true ? "On" : "Off"))
+                        }
+                    }
                 } footer: {
                     Text("Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or pair with your own Songless Hub to see and control your other devices.")
                         .foregroundStyle(.secondaryText)
@@ -87,6 +93,7 @@ struct SettingsView: View {
                 case .sync: AccountSettingsPage()
                 case .server: ServerSettingsPage()
                 case .hub: HubSettingsPage()
+                case .discord: DiscordSettingsPage()
                 case .provider(let id): ProviderSettingsPage(id: id, signIn: { signingIn = id })
                 case .diagnostics: DiagnosticsPage()
                 case .playback: PlaybackSettingsPage()

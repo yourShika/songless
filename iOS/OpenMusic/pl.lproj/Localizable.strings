@@ -941,3 +941,12 @@
 "Use as Canvas" = "Użyj jako Canvas";
 "Canvas start" = "Początek Canvas";
 "Couldn't cut the Canvas: %@" = "Nie udało się wyciąć Canvas: %@";
+
+/* Discord: Discord/*.swift, Settings › Discord */
+"Discord" = "Discord";
+"Status" = "Status";
+"Disconnect Discord" = "Odłącz Discorda";
+"Connect Discord" = "Połącz z Discordem";
+"While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. You sign in through the Discord app; Songless may only set your status there. Songless sends Discord nothing while it's paused." = "Gdy Songless gra, Twój profil na Discordzie pokazuje utwór, wykonawcę, okładkę i pozostały czas. Logujesz się przez aplikację Discord; Songless może tam tylko ustawiać Twój status. Gdy Songless jest wstrzymany, Discord nic nie dostaje.";
+"Discord isn't part of this build of Songless." = "Ta wersja Songless nie zawiera Discorda.";
+"Discord signed Songless out. Connect again." = "Discord wylogował Songless. Połącz ponownie.";

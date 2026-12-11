@@ -47,6 +47,8 @@ enum SettingsRoute: Hashable {
     case playback, crossfade, nowPlaying, about, backup, language, downloads, lyricsStyle
     /// Settings › Devices & Hub (Songless Hub).
     case hub
+    /// Settings › Discord (status on the listener's Discord profile).
+    case discord
 }
 
 // MARK: - Settings › Account
