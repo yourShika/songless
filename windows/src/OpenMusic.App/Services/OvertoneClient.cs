@@ -60,6 +60,12 @@ public sealed class OvertoneClient
 
     public bool IsConnected => _socket?.State == WebSocketState.Open;
 
+    /// <summary>Private Session: no status while it's on (Discord's shows nothing, as when nothing plays).</summary>
+    public Func<bool>? IsPrivate { get; set; }
+
+    /// <summary>The Private Session started or ended: clear the status now, or show the song again.</summary>
+    public void PrivacyChanged() => _ = SendStateAsync(force: true);
+
     public event Action? StatusChanged;
 
     public string StatusText =>
@@ -216,7 +222,7 @@ public sealed class OvertoneClient
     private async Task SendStateAsync(bool force)
     {
         if (_socket is not { State: WebSocketState.Open } socket) return;
-        var now = _source.Current;
+        var now = IsPrivate?.Invoke() == true ? null : _source.Current;
         try
         {
             if (now is null)

@@ -82,6 +82,7 @@ public sealed partial class ShellPage : Page
         ActualThemeChanged += (_, _) => UpdateGlowStrength();
         ShelvesPage.Drawn += () => Splash.Ready();
         App.Services.Mixes.Changed += () => _ = LoadPlaylistsAsync();
+        InitPrivateSession();
     }
 
     /// <summary>Home glows fully with the song's colors; other pages faintly; light theme gently.</summary>
@@ -229,6 +230,7 @@ public sealed partial class ShellPage : Page
                 ? new MenuFlyoutItem { Text = Strings.F("{0}: {1}", ProductInfo.Name, user.DisplayName), IsEnabled = false, Icon = new FontIcon { Glyph = "\uE77B" } }
                 : Item(Strings.F("Sign In to {0}…", ProductInfo.Name), "\uE8AF", () => _ = SignInToOpenMusicAsync(), "MenuSignInOpenMusic"));
         }
+        AddPrivateSessionItems(menu);
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(Item(Strings.T("Settings"), "\uE713", () => Navigate("settings"), "MenuSettings"));
         var help = new MenuFlyoutSubItem { Text = Strings.T("Help"), Icon = new FontIcon { Glyph = "\uE897" } };

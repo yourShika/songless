@@ -64,13 +64,30 @@
             </AutoSuggestBox>
             </TitleBar.Content>
             <TitleBar.RightHeader>
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <!-- win-n-data: Private Session, shown while it's on (ShellPage.Private.cs). -->
+                <Button x:Name="PrivateBadge" Visibility="Collapsed" Padding="10,4,12,4" CornerRadius="14" VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="PrivateBadge" Click="PrivateBadge_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xED1A;" FontSize="14" />
+                        <TextBlock x:Name="PrivateBadgeText" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
                 <Button x:Name="AccountButton" Padding="2" Margin="0,0,8,0" Background="Transparent" BorderThickness="0" CornerRadius="16"
                         AutomationProperties.AutomationId="AccountButton" AutomationProperties.Name="Account and help" ToolTipService.ToolTip="Account and help">
-                    <PersonPicture x:Name="AccountPicture" Width="28" Height="28" />
+                    <Grid>
+                        <PersonPicture x:Name="AccountPicture" Width="28" Height="28" />
+                        <!-- win-n-data: the eye crossed out over the picture during a Private Session, as the iPhone's account button. -->
+                        <Border x:Name="AccountPrivateMark" Visibility="Collapsed" Width="16" Height="16" CornerRadius="8" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                Margin="0,0,-3,-3" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                            <FontIcon Glyph="&#xED1A;" FontSize="10" />
+                        </Border>
+                    </Grid>
                     <Button.Flyout>
                         <MenuFlyout x:Name="AccountMenu" Placement="BottomEdgeAlignedRight" Opening="AccountMenu_Opening" />
                     </Button.Flyout>
                 </Button>
+                </StackPanel>
             </TitleBar.RightHeader>
         </TitleBar>
 

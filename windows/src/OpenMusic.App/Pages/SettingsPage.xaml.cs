@@ -131,6 +131,7 @@ public sealed partial class SettingsPage : Page
 
     private void BuildHome()
     {
+        Body.Children.Add(PrivateSessionCard()); // win-n-data
         foreach (var c in Categories())
         {
             var category = c;
