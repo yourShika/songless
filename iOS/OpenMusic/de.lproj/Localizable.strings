@@ -1136,3 +1136,8 @@
 /* Downloads */
 "Keep Downloaded" = "Neue Songs automatisch laden";
 "Stop Keeping Downloaded" = "Neue Songs nicht mehr laden";
+
+/* Search */
+"Nothing of Yours Matches “%@”" = "Nichts von deiner Musik passt zu „%@“";
+"Your Music looks through your playlists, downloads, liked songs and everything you played." = "„Deine Musik“ durchsucht deine Playlists, Downloads, Lieblingssongs und alles, was du gehört hast.";
+"Playlists, Albums and Artists" = "Playlists, Alben und Künstler";

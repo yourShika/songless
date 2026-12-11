@@ -139,6 +139,12 @@ private struct SearchContent: View {
         @Bindable var model = model
         if model.submittedQuery.isEmpty {
             RecentSearches()
+        } else if model.searchMine {
+            YourMusicContent(query: model.submittedQuery)
+                .safeAreaBar(edge: .top) {
+                    ScopeChips(selection: $model.searchScope, mine: $model.searchMine)
+                        .padding(.bottom, 10)
+                }
         } else {
             Loader(key: "search:\(model.searchScope.rawValue):\(model.submittedQuery)") {
                 try await model.search(model.submittedQuery, scope: model.searchScope)
@@ -155,7 +161,7 @@ private struct SearchContent: View {
             .id(model.searchScope)
             // The scopes stay under the field with the results, the same capsules while typing and after.
             .safeAreaBar(edge: .top) {
-                ScopeChips(selection: $model.searchScope)
+                ScopeChips(selection: $model.searchScope, mine: $model.searchMine)
                     .padding(.bottom, 10)
             }
         }
@@ -166,14 +172,16 @@ private struct SearchContent: View {
 /// instead of squeezing into a segmented control.
 private struct ScopeChips: View {
     @Binding var selection: SearchScope
+    /// Your Music: a chip of its own at the end; picking a scope leaves it.
+    @Binding var mine: Bool
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 10) {
                 ForEach(SearchScope.allCases, id: \.self) { scope in
-                    let on = scope == selection
+                    let on = scope == selection && !mine
                     Button {
-                        withAnimation(.snappy(duration: 0.25)) { selection = scope }
+                        withAnimation(.snappy(duration: 0.25)) { selection = scope; mine = false }
                     } label: {
                         Text(scope.title)
                             .font(.subheadline.weight(.semibold))
@@ -187,12 +195,27 @@ private struct ScopeChips: View {
                     .buttonStyle(PressScale())
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
+                Button {
+                    withAnimation(.snappy(duration: 0.25)) { mine = true }
+                } label: {
+                    Label("Your Music", systemImage: "person.crop.circle")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .foregroundStyle(mine ? Color.white : Color.primary)
+                        .background(mine ? AnyShapeStyle(Color.songless.gradient) : AnyShapeStyle(.fill.tertiary), in: .capsule)
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(PressScale())
+                .accessibilityAddTraits(mine ? .isSelected : [])
             }
             .padding(.horizontal, Metrics.gutter)
             .padding(.vertical, 2)
         }
         .scrollIndicators(.hidden)
         .sensoryFeedback(.selection, trigger: selection)
+        .sensoryFeedback(.selection, trigger: mine)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Search In")
     }

@@ -1136,3 +1136,8 @@
 /* Downloads */
 "Keep Downloaded" = "Keep Downloaded";
 "Stop Keeping Downloaded" = "Stop Keeping Downloaded";
+
+/* Search */
+"Nothing of Yours Matches “%@”" = "Nothing of Yours Matches “%@”";
+"Your Music looks through your playlists, downloads, liked songs and everything you played." = "Your Music looks through your playlists, downloads, liked songs and everything you played.";
+"Playlists, Albums and Artists" = "Playlists, Albums and Artists";

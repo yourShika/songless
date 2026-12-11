@@ -156,6 +156,8 @@ final class AppModel {
 
     var searchText = ""
     var searchScope: SearchScope = .all
+    /// Search › Your Music: the query in the listener's own music instead of the services' catalogs.
+    var searchMine = false
     /// The query whose results are showing; set on submit, not on every keystroke.
     var submittedQuery = ""
     private(set) var recentSearches: [String]
