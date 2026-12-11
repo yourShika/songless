@@ -180,7 +180,7 @@ struct TransitionEditor: View {
     @State private var loading = true
     @State private var previewFailed = false
     /// The page under the deck; the deck shows its curves.
-    @State private var page: MixPage? = .volume
+    @State private var page: TransitionPage? = .volume
 
     var body: some View {
         let plan = currentPlan
@@ -319,7 +319,7 @@ struct TransitionEditor: View {
         return VStack(spacing: 14) {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 10) {
-                    ForEach(MixPage.allCases, id: \.self) { p in
+                    ForEach(TransitionPage.allCases, id: \.self) { p in
                         Group {
                             switch p {
                             case .volume:
@@ -350,7 +350,7 @@ struct TransitionEditor: View {
             .scrollIndicators(.hidden)
             .frame(height: 440)
             HStack(spacing: 9) {
-                ForEach(MixPage.allCases, id: \.self) { p in
+                ForEach(TransitionPage.allCases, id: \.self) { p in
                     Circle().fill(Color.white.opacity((page ?? .volume) == p ? 0.95 : 0.3)).frame(width: 8, height: 8)
                         .onTapGesture { withAnimation(.snappy) { page = p } }
                 }
@@ -525,7 +525,7 @@ private struct TransitionDeck: View {
     let infoB: FlowInfo?
     @Binding var choice: TransitionChoice
     /// Which part's curves are drawn over the box.
-    let layer: MixPage
+    let layer: TransitionPage
     let preview: FlowPreview
     let togglePreview: () -> Void
     @State private var drag: Drag?
@@ -737,7 +737,7 @@ private struct TransitionDeck: View {
 }
 
 /// The pages under the deck.
-enum MixPage: Hashable, CaseIterable {
+enum TransitionPage: Hashable, CaseIterable {
     case volume, eq, filter, effect, timing
 }
 
