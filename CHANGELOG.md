@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.69.00** · 2026-12-11 · New: Flow: the transition mark shows from the start of a song (planned from the ending song alone, the next one measured early), a missed start moves to a later bar or fades at the end instead of glitching, a song is no longer skipped after a seek (fresh link once, then HLS), stand-ins for the next Spotify song are found ahead; Automatic also picks the transition's length (4, 8, 16 or 32 beats) per pair
 - **1.68.00** · 2026-12-11 · New: Song titles without (Official Video), [Lyrics] and the like (Settings › Now Playing › Clean Up Song Titles, on); audit fixes: pairing links ask first, sharing the library is per hub, one backup format with Windows (transitions included), damaged saved files set aside and the last good copy used; Canvas: no cover over it on a sideways swipe, a stuck loop is loaded again; swiping up scrolls to the lyrics, only down closes the player; artist page buttons no longer break words
 - **1.67.00** · 2026-12-11 · New: Fewer YouTube requests: after its bot check YouTube is asked for one song every 3 min (the first answer ends the pause), downloads, Canvas and Flow wait; Flow's streams are cached, songs YouTube refused and failed measurements aren't asked again for 30 min
 - **1.66.00** · 2026-12-11 · New: iPhone: the progress bar marks where Flow's transition into the next song starts and how long it lasts (Settings › Flow, on by default) (e723559)
@@ -137,6 +138,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.37.00** · 2026-12-11 · New: Flow: the transition mark shows from the start of a song, a missed start moves to a later bar or fades at the end, the next song must really play before the overlap begins, stand-ins found ahead; Automatic also picks the transition's length (4, 8, 16 or 32 beats) per pair; a stalled Canvas says so
 - **1.36.00** · 2026-12-11 · New: Song titles without (Official Video), [Lyrics] and the like (Settings › Now Playing › Clean Up Song Titles, on); audit fixes: first-run setup, pairing links ask first and pin the hub, sharing the library is per hub, one backup format with the iPhone, damaged saved files set aside, a failed start says so and exits, old hosted sync removed; Canvas: a stuck loop is loaded again
 - **1.35.00** · 2026-12-11 · New: Parity with the iPhone: lyrics styles (Classic, Focus, Glow, Wave, Bounce), karaoke, Reduce Vocals, Share Lyrics card, Canvas menu, Choose Canvas editor and black-bar zoom
 - **1.34.00** · 2026-12-11 · New: Parity with the iPhone: Home, New and Library merge every service (find, sort, one service), artist across services, album chips, Follow and Add to Library; songless:// commands and pasted links, Play from SoundCloud Instead, Spotify history, Keep Screen On, Spotify wake, Download Liked, Keep Downloaded, offline banner, Save Queue as Playlist, Share

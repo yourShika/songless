@@ -1446,5 +1446,21 @@
   "kind": "feature",
   "commit": "",
   "text": "Song titles without (Official Video), [Lyrics] and the like (Settings › Now Playing › Clean Up Song Titles, on); audit fixes: first-run setup, pairing links ask first and pin the hub, sharing the library is per hub, one backup format with the iPhone, damaged saved files set aside, a failed start says so and exits, old hosted sync removed; Canvas: a stuck loop is loaded again"
+ },
+ {
+  "app": "ios",
+  "version": "1.69.00",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "commit": "",
+  "text": "Flow: the transition mark shows from the start of a song (planned from the ending song alone, the next one measured early), a missed start moves to a later bar or fades at the end instead of glitching, a song is no longer skipped after a seek (fresh link once, then HLS), stand-ins for the next Spotify song are found ahead; Automatic also picks the transition's length (4, 8, 16 or 32 beats) per pair"
+ },
+ {
+  "app": "windows",
+  "version": "1.37.00",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "commit": "",
+  "text": "Flow: the transition mark shows from the start of a song, a missed start moves to a later bar or fades at the end, the next song must really play before the overlap begins, stand-ins found ahead; Automatic also picks the transition's length (4, 8, 16 or 32 beats) per pair; a stalled Canvas says so"
  }
 ]
