@@ -8,7 +8,7 @@
     NavigationCacheMode="Enabled">
     <controls:TrackList x:Name="SongsList">
         <controls:TrackList.Header>
-            <StackPanel Padding="8,20,8,12" Spacing="4">
+            <StackPanel x:Name="HeaderPanel" Padding="8,20,8,12" Spacing="4">
                 <TextBlock x:Name="Heading" Style="{StaticResource PageTitleTextStyle}" />
                 <TextBlock Text="{x:Bind ViewModel.Summary, Mode=OneWay}" Style="{StaticResource SecondaryBodyTextStyle}" />
                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,8">

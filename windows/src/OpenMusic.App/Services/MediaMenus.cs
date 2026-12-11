@@ -29,13 +29,14 @@ public static partial class MediaMenus
         RemoveGlyph = "\uECC9", DeleteGlyph = "\uE74D", RenameGlyph = "\uE8AC", LinkGlyph = "\uE71B", LikeGlyph = "\uEB51", LikedGlyph = "\uEB52",
         MixGlyph = "\uE8D6", PlaylistGlyph = "\uEC4F";
 
-    /// <summary>The menu for a card or a search suggestion.</summary>
-    public static MenuFlyout For(MediaItem item) => item switch
+    /// <summary>The menu for a card or a search suggestion. <paramref name="inLibrary"/>: shown in Library, so Remove
+    /// from Library (Unfollow) is offered.</summary>
+    public static MenuFlyout For(MediaItem item, bool inLibrary = false) => item switch
     {
         MediaItem.TrackItem t => ForTrack(t.Track),
-        MediaItem.AlbumItem a => ForAlbum(a.Album),
-        MediaItem.ArtistItem a => ForArtist(a.Artist),
-        MediaItem.PlaylistItem p => ForPlaylist(p.Playlist),
+        MediaItem.AlbumItem a => ForAlbum(a.Album, inLibrary),
+        MediaItem.ArtistItem a => ForArtist(a.Artist, inLibrary),
+        MediaItem.PlaylistItem p => ForPlaylist(p.Playlist, inLibrary),
         _ => new MenuFlyout(),
     };
 
@@ -157,7 +158,7 @@ public static partial class MediaMenus
         }
     }
 
-    public static MenuFlyout ForAlbum(Album album)
+    public static MenuFlyout ForAlbum(Album album, bool inLibrary = false)
     {
         var menu = new MenuFlyout();
         menu.Opening += (_, _) =>
@@ -175,13 +176,14 @@ public static partial class MediaMenus
             var sub = AddToPlaylistMenu([], P(album.Provider));
             sub.Tag = album;
             menu.Items.Add(sub);
+            AddLibraryItem(menu, MediaItem.Of(album), inLibrary);
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(CopyLinkItem(MediaItem.Of(album)));
         };
         return WithShellItems(menu, () => AlbumShellItems(album));
     }
 
-    public static MenuFlyout ForArtist(Artist artist)
+    public static MenuFlyout ForArtist(Artist artist, bool inLibrary = false)
     {
         var menu = new MenuFlyout();
         menu.Opening += (_, _) =>
@@ -190,13 +192,14 @@ public static partial class MediaMenus
             menu.Items.Add(Item(T("Go to Artist"), ArtistGlyph, "MenuGoToArtist", () => Shell.Navigate("artist", AppServices.PageId(artist.Provider, artist.ProviderID))));
             if (P(artist.Provider).Capabilities.HasFlag(ProviderCapabilities.Radio))
                 menu.Items.Add(Item(T("Start Radio"), RadioGlyph, "MenuStartRadio", () => _ = StartArtistRadioAsync(artist)));
+            AddLibraryItem(menu, MediaItem.Of(artist), inLibrary);
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(CopyLinkItem(MediaItem.Of(artist)));
         };
         return menu;
     }
 
-    public static MenuFlyout ForPlaylist(Playlist playlist)
+    public static MenuFlyout ForPlaylist(Playlist playlist, bool inLibrary = false)
     {
         var menu = new MenuFlyout();
         menu.Opening += (_, _) =>
@@ -208,6 +211,7 @@ public static partial class MediaMenus
             menu.Items.Add(Item(T("Add to Queue"), AddToQueueGlyph, "MenuAddToQueue", () => _ = WithTracks(playlist, (t, c) => { S.Player.AddToQueue(t, c); Shell.ShowNotice(Strings.F("Added “{0}” to the queue", playlist.Title), InfoBarSeverity.Informational); })));
             if (P(playlist.Provider).Capabilities.HasFlag(ProviderCapabilities.Radio))
                 menu.Items.Add(Item(T("Start Radio"), RadioGlyph, "MenuStartRadio", () => _ = StartSeedRadioAsync(playlist.ProviderID, playlist.Title, playlist.Artwork?.Url(300), provider: playlist.Provider)));
+            AddLibraryItem(menu, MediaItem.Of(playlist), inLibrary);
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(CopyLinkItem(MediaItem.Of(playlist)));
         };

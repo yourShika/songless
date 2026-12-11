@@ -19,6 +19,8 @@ public sealed partial class ShelvesPage : Page
 
     private string? _kind;
     private int _version = -1;
+    /// <summary>The merged services' accounts the page was drawn for (another service signing in or out loads it again).</summary>
+    private string? _accounts;
     private IReadOnlyList<ShelfModel>? _drawn;
 
     public ShelvesViewModel ViewModel { get; } = new();
@@ -38,10 +40,12 @@ public sealed partial class ShelvesPage : Page
         var kind = e.Parameter as string ?? Home;
         // The recent searches change between visits, even when the shelves don't.
         if (kind == Browse) DrawBrowseExtras();
-        if (kind == _kind && _version == App.Services.SessionVersion) return; // cached page, same screen and account: already drawn
+        var accounts = ShelvesViewModel.Signature(kind);
+        if (kind == _kind && _version == App.Services.SessionVersion && accounts == _accounts) return; // cached page, same screen and accounts: already drawn
         if (kind != _kind) Scroller.ChangeView(null, 0, null, disableAnimation: true);
         _kind = kind;
         _version = App.Services.SessionVersion;
+        _accounts = accounts;
         Heading.Text = kind switch
         {
             New => Services.Strings.T("New Releases"),

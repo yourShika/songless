@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- An album: cover and title, Play and Shuffle, the numbered songs, release notes, more by the artist. -->
+<!-- An album: cover and title, Play and Shuffle, Add to Library, the album's services (chips), the numbered songs,
+     release notes, more by the artist. -->
 <Page
     x:Class="OpenMusic.App.Pages.AlbumPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -24,6 +25,8 @@
                         <TextBlock Text="{x:Bind ViewModel.ArtistName, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="Normal" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                     </HyperlinkButton>
                     <TextBlock Text="{x:Bind ViewModel.Meta, Mode=OneWay}" Style="{StaticResource SecondaryBodyTextStyle}" />
+                    <!-- The album's service and every other one that has it: shows and plays the album from there. -->
+                    <StackPanel x:Name="ServiceChips" Orientation="Horizontal" Spacing="8" Margin="0,10,0,0" Visibility="Collapsed" />
                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,14,0,0">
                         <Button Style="{StaticResource AccentButtonStyle}" Click="Play_Click" MinWidth="112" AutomationProperties.AutomationId="AlbumPlay"
                                 AutomationProperties.Name="{x:Bind ViewModel.PlayState.Label, Mode=OneWay}">
@@ -36,6 +39,12 @@
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon Glyph="&#xE8B1;" FontSize="14" />
                                 <TextBlock Text="Shuffle" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="LibraryButton" MinWidth="112" Visibility="Collapsed" Click="Library_Click" AutomationProperties.AutomationId="AlbumLibrary">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon x:Name="LibraryIcon" FontSize="14" />
+                                <TextBlock x:Name="LibraryText" />
                             </StackPanel>
                         </Button>
                         <Button Content="&#xE712;" FontFamily="{ThemeResource SymbolThemeFontFamily}" AutomationProperties.Name="More"

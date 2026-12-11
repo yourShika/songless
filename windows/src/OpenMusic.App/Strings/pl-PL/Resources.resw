@@ -4448,6 +4448,10 @@
     <value>Skonfiguruj urządzenia…</value>
     <comment>Set Up Devices…</comment>
   </data>
+  <data name="T_A1D7F0D9" xml:space="preserve">
+    <value>Nie udało się zmienić biblioteki. {0}</value>
+    <comment>Couldn't change your library. {0}</comment>
+  </data>
   <data name="T_A20319C6" xml:space="preserve">
     <value>Logowanie…</value>
     <comment>Signing you in…</comment>

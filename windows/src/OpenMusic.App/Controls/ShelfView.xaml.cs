@@ -133,6 +133,8 @@ public sealed partial class ShelfView : UserControl
 
     private void SeeAll_Click(object sender, RoutedEventArgs e)
     {
-        if (_shelf?.Shelf.MoreToken is { } token) ShellPage.Current.Navigate("search", "shelf:" + token);
+        // Home merges services: See All asks the shelf's own service (its first item's, as on the iPhone).
+        if (_shelf?.Shelf.MoreToken is { } token)
+            ShellPage.Current.Navigate("search", "shelf:" + (_shelf.Shelf.Items.FirstOrDefault()?.Provider is { } service ? Services.AppServices.PageId(service, token) : token));
     }
 }

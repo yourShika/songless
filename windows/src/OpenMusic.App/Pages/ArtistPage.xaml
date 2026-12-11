@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- An artist: portrait header with Play and Radio, top songs, albums, singles, similar artists and the bio. -->
+<!-- An artist across services: portrait header with the audience numbers per service, Play, Shuffle, Radio and Follow,
+     the switcher (All and each service that has the artist), top songs, albums, singles, similar artists and the bio. -->
 <Page
     x:Class="OpenMusic.App.Pages.ArtistPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -16,31 +17,53 @@
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <TextBlock Text="Artist" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock Text="{x:Bind ViewModel.Name, Mode=OneWay}" Style="{StaticResource DisplayTextBlockStyle}" FontSize="46" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{x:Bind ViewModel.Subtitle, Mode=OneWay}" Style="{StaticResource SecondaryBodyTextStyle}"
-                               Visibility="{x:Bind controls:TrackList.VisibleIfText(ViewModel.Subtitle), Mode=OneWay}" />
-                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,16,0,0">
-                        <Button Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.PlayCommand}" MinWidth="112">
+                    <!-- "12M monthly listeners" per service, each with its mark. -->
+                    <StackPanel x:Name="StatsPanel" Orientation="Horizontal" Spacing="16" />
+                    <StackPanel x:Name="Buttons" Orientation="Horizontal" Spacing="8" Margin="0,16,0,0">
+                        <Button Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.PlayCommand}" MinWidth="112"
+                                IsEnabled="{x:Bind ViewModel.CanPlay, Mode=OneWay}" AutomationProperties.AutomationId="ArtistPlay">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon Glyph="&#xE768;" FontSize="14" />
                                 <TextBlock Text="Play" />
                             </StackPanel>
                         </Button>
-                        <Button Command="{x:Bind ViewModel.RadioCommand}" MinWidth="112">
+                        <Button Command="{x:Bind ViewModel.ShuffleCommand}" MinWidth="112" IsEnabled="{x:Bind ViewModel.CanPlay, Mode=OneWay}"
+                                AutomationProperties.AutomationId="ArtistShuffle">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8B1;" FontSize="14" />
+                                <TextBlock Text="Shuffle" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{x:Bind ViewModel.RadioCommand}" MinWidth="112" Visibility="{x:Bind ViewModel.HasRadio, Mode=OneWay}"
+                                AutomationProperties.AutomationId="ArtistRadio">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon Glyph="&#xEC05;" FontSize="14" />
                                 <TextBlock Text="Radio" />
                             </StackPanel>
                         </Button>
+                        <ContentPresenter x:Name="FollowHost" />
                     </StackPanel>
                 </StackPanel>
             </Grid>
 
-            <TextBlock Text="Top Songs" Style="{StaticResource ShelfTitleTextStyle}" Margin="{StaticResource ShelfHeaderMargin}" />
+            <!-- All, then each service that has the artist (the iPhone's service chips). -->
+            <StackPanel x:Name="Switcher" Orientation="Horizontal" Spacing="8" Margin="0,16,0,0" Visibility="Collapsed" />
+
+            <ProgressRing x:Name="Loading" IsActive="False" HorizontalAlignment="Left" Margin="0,24,0,0" />
+
+            <Grid x:Name="TopSongsHeader" Margin="{StaticResource ShelfHeaderMargin}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Top Songs" Style="{StaticResource ShelfTitleTextStyle}" />
+                <HyperlinkButton x:Name="MoreSongs" Grid.Column="1" Click="MoreSongs_Click" AutomationProperties.AutomationId="ArtistMoreSongs" />
+            </Grid>
             <controls:TrackList x:Name="TopSongs" />
 
             <StackPanel x:Name="ShelfHost" />
 
-            <TextBlock Text="About" Style="{StaticResource ShelfTitleTextStyle}" Margin="{StaticResource ShelfHeaderMargin}"
+            <TextBlock Text="{x:Bind ViewModel.BioTitle, Mode=OneWay}" Style="{StaticResource ShelfTitleTextStyle}" Margin="{StaticResource ShelfHeaderMargin}"
                        Visibility="{x:Bind ViewModel.Bio, Mode=OneWay, Converter={StaticResource NullToVisibility}}" />
             <TextBlock Text="{x:Bind ViewModel.Bio, Mode=OneWay}" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" MaxWidth="880" HorizontalAlignment="Left" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </StackPanel>

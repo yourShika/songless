@@ -17,25 +17,36 @@ public sealed partial class SongsPage : Page
 
     public LibraryViewModel ViewModel { get; } = new();
 
+    private readonly LibraryTools _tools;
+    private string? _accounts;
+
     public SongsPage()
     {
         InitializeComponent();
         OpenMusic.App.Services.Strings.Localize(this);
-        // Set once the header exists: the filter box goes under it.
-        SongsList.Filterable = true;
+        // Find, Sort By and the service under the summary (they work on every service's songs at once).
+        _tools = new LibraryTools(ViewModel);
+        HeaderPanel.Children.Insert(2, _tools);
         // Rows start at the page inset (36 px, PagePadding): 28 here plus the row's own 8.
         SongsList.Padding = new Thickness(28, 0, 28, 24);
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(LibraryViewModel.Songs)) SongsList.Rows = ViewModel.Songs;
+        };
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         var kind = e.Parameter as string ?? Songs;
-        if (kind == _kind && _version == App.Services.SessionVersion) return;
+        var accounts = LibraryViewModel.Signature;
+        if (kind == _kind && _version == App.Services.SessionVersion && accounts == _accounts) return;
         _kind = kind;
         _version = App.Services.SessionVersion;
+        _accounts = accounts;
         Heading.Text = kind == Liked ? Strings.T("Liked Songs") : Strings.T("Songs");
-        await ViewModel.LoadSongsAsync(kind == Liked ? LibraryKind.LikedSongs : LibraryKind.Songs);
+        _tools.Reset(Heading.Text);
         SongsList.Context = new PlaybackContext(kind == Liked ? PlaybackContextKind.LikedSongs : PlaybackContextKind.Library, Heading.Text);
+        await ViewModel.LoadSongsAsync(kind == Liked ? LibraryKind.LikedSongs : LibraryKind.Songs);
         SongsList.Rows = ViewModel.Songs;
     }
 
