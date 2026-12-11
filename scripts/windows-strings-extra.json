@@ -1,5 +1,6 @@
 {
   "de": {
+    "Couldn't move it. {0}": "Verschieben fehlgeschlagen. {0}",
     "Exit Full Screen": "Vollbild beenden",
     "Full-Screen Lyrics": "Songtext im Vollbild",
     "Show {0}": "{0} zeigen",
@@ -515,6 +516,7 @@
     "Songs you play are counted here, from every service and your other devices.": "Hier zählt alles, was du hörst – von allen Diensten und deinen anderen Geräten."
   },
   "pl": {
+    "Couldn't move it. {0}": "Nie udało się przenieść. {0}",
     "Exit Full Screen": "Zamknij pełny ekran",
     "Full-Screen Lyrics": "Tekst na pełnym ekranie",
     "Show {0}": "Pokaż {0}",

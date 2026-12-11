@@ -403,6 +403,28 @@ public static partial class MediaMenus
         }
     }
 
+    /// <summary>Whether rows of <paramref name="playlist"/> (one of the listener's own on a service) can be dragged into
+    /// a new order.</summary>
+    public static bool CanReorder(Playlist? playlist) =>
+        playlist is { IsEditable: true } p && S.Providers.FirstOrDefault(x => x.Id == p.Provider) is { IsSignedIn: true } service
+        && service.Capabilities.HasFlag(ProviderCapabilities.PlaylistReorder);
+
+    /// <summary>Moves a song in one of the listener's playlists on its service; false (with a notice) when it didn't.</summary>
+    public static async Task<bool> MoveInPlaylistAsync(Track track, Playlist playlist, int from, int to)
+    {
+        try
+        {
+            await P(playlist.Provider).MoveAsync(track, playlist.ProviderID, from, to);
+            S.Cache.Remove($"playlist:{AppServices.PageId(playlist.Provider, playlist.ProviderID)}");
+            return true;
+        }
+        catch (Exception e)
+        {
+            Shell.ShowNotice(Strings.F("Couldn't move it. {0}", e.Message), InfoBarSeverity.Error);
+            return false;
+        }
+    }
+
     /// <summary>Remove from Playlist on a service's playlist: asked first, since the service has no undo (the songs
     /// could only be added back at the end).</summary>
     private static async Task RemoveAsync(IReadOnlyList<Track> tracks, Playlist playlist, PlaylistWriteAccount account, Action? removed)

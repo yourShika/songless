@@ -37,8 +37,19 @@ public sealed partial class TrackList : UserControl
         ListHelpers.OnNearEnd(List, () => NearEnd?.Invoke());
     }
 
-    /// <summary>The playlist these rows belong to: its songs' menus offer Remove from Playlist when it's editable.</summary>
-    internal Playlist? Playlist { get; set; }
+    /// <summary>The playlist these rows belong to: its songs' menus offer Remove from Playlist when it's editable, and
+    /// when the service can, rows can be dragged into a new order (saved on the service).</summary>
+    internal Playlist? Playlist
+    {
+        get => _playlist;
+        set
+        {
+            _playlist = value;
+            UpdateReorder();
+        }
+    }
+
+    private Playlist? _playlist;
 
     /// <summary>The Songless playlist these rows belong to: their menus offer Remove from Playlist, and rows can be
     /// dragged into a new order.</summary>
@@ -179,7 +190,7 @@ public sealed partial class TrackList : UserControl
     /// <summary>A Songless playlist's rows reorder by dragging, while all of them show.</summary>
     private void UpdateReorder()
     {
-        var reorder = _mix is not null && _filter.Length == 0 && _rows is ObservableCollection<TrackRow>;
+        var reorder = (_mix is not null || MediaMenus.CanReorder(_playlist)) && _filter.Length == 0 && _rows is ObservableCollection<TrackRow>;
         List.CanReorderItems = reorder;
         List.AllowDrop = reorder;
     }
@@ -310,9 +321,20 @@ public sealed partial class TrackList : UserControl
         var from = _dragFrom;
         _dragFrom = -1;
         // A Songless playlist reordered in place: the list moved the row; the playlist follows (and redraws).
-        if (_mix is not { } mix || from < 0 || args.DropResult != DataPackageOperation.Move || args.Items.FirstOrDefault() is not TrackRow row) return;
+        if (from < 0 || args.DropResult != DataPackageOperation.Move || args.Items.FirstOrDefault() is not TrackRow row) return;
         if (_rows is not IList<TrackRow> list) return;
         var to = list.IndexOf(row);
-        if (to >= 0 && to != from) App.Services.Mixes.Move(mix, from, to);
+        if (to < 0 || to == from) return;
+        if (_mix is { } mix) App.Services.Mixes.Move(mix, from, to);
+        // A service playlist: saved there; the row goes back when that fails.
+        else if (_playlist is { } playlist) _ = MoveOnServiceAsync(playlist, row, from, to, list);
+    }
+
+    private static async Task MoveOnServiceAsync(Playlist playlist, TrackRow row, int from, int to, IList<TrackRow> list)
+    {
+        if (await MediaMenus.MoveInPlaylistAsync(row.Track, playlist, from, to)) return;
+        var now = list.IndexOf(row);
+        if (now < 0 || from > list.Count - 1) return;
+        if (list is ObservableCollection<TrackRow> rows) rows.Move(now, from);
     }
 }

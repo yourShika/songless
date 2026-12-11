@@ -4,6 +4,20 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <!-- playlist-order -->
+  <data name="T_A333843F" xml:space="preserve">
+    <value>Nie udało się przenieść. {0}</value>
+    <comment>Couldn't move it. {0}</comment>
+  </data>
+  <data name="T_DD9A124C" xml:space="preserve">
+    <value>Zmiana kolejności tej playlisty</value>
+    <comment>Changing the order of this playlist</comment>
+  </data>
+  <data name="T_A39D7184" xml:space="preserve">
+    <value>Playlista w międzyczasie się zmieniła. Otwórz ją ponownie i spróbuj jeszcze raz.</value>
+    <comment>The playlist changed in the meantime. Open it again and retry.</comment>
+  </data>
+  <!-- /playlist-order -->
   <!-- win-n-shell -->
   <data name="T_05767C2C" xml:space="preserve">
     <value>Inna aplikacja używa tych klawiszy.</value>

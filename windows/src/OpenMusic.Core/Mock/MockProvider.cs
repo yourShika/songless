@@ -15,7 +15,7 @@ public sealed class MockProvider : IMusicProvider
     public ProviderCapabilities Capabilities { get; set; } =
         ProviderCapabilities.Search | ProviderCapabilities.Home | ProviderCapabilities.Library | ProviderCapabilities.Lyrics
         | ProviderCapabilities.SyncedLyrics | ProviderCapabilities.Radio | ProviderCapabilities.Like | ProviderCapabilities.PlaylistEditing
-        | ProviderCapabilities.PlaylistInsert | ProviderCapabilities.Follow | ProviderCapabilities.Playback | ProviderCapabilities.Explore;
+        | ProviderCapabilities.PlaylistInsert | ProviderCapabilities.PlaylistReorder | ProviderCapabilities.Follow | ProviderCapabilities.Playback | ProviderCapabilities.Explore;
 
     private AuthStatus _authStatus;
 
@@ -543,6 +543,16 @@ public sealed class MockProvider : IMusicProvider
 
     public Task InsertAsync(IReadOnlyList<Track> tracks, string playlistId, int position, PlaylistWriteAccount account, CancellationToken ct = default) =>
         Insert(tracks, playlistId, position, account);
+
+    public async Task MoveAsync(Track track, string playlistId, int from, int to, CancellationToken ct = default)
+    {
+        if (!Capabilities.HasFlag(ProviderCapabilities.PlaylistReorder)) throw ProviderException.NotSupported("Changing the order of this playlist");
+        if (PlaylistEditGate is not null) await PlaylistEditGate("move");
+        RequireWritable();
+        if (from == to) return;
+        NotePlaylistEdit($"move {track.ProviderID} {from}→{to}");
+        if (!Catalog.Move(track.Id, from, to, playlistId)) throw PlaylistEditException.Changed();
+    }
 
     /// <summary>Where a real provider's network side picks a request's credentials: a bound write goes only while the account
     /// they belong to is the one it was checked for.</summary>

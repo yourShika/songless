@@ -129,7 +129,7 @@ public sealed partial class YouTubeMusicProvider : IMusicProvider, IDisposable
         {
             var caps = ProviderCapabilities.Search | ProviderCapabilities.Home | ProviderCapabilities.Explore | ProviderCapabilities.Lyrics |
                        ProviderCapabilities.SyncedLyrics | ProviderCapabilities.Radio | ProviderCapabilities.Playback;
-            if (AuthStatus.IsSignedIn) caps |= ProviderCapabilities.Library | ProviderCapabilities.Like | ProviderCapabilities.PlaylistEditing | ProviderCapabilities.Follow;
+            if (AuthStatus.IsSignedIn) caps |= ProviderCapabilities.Library | ProviderCapabilities.Like | ProviderCapabilities.PlaylistEditing | ProviderCapabilities.PlaylistReorder | ProviderCapabilities.Follow;
             return caps;
         }
     }
@@ -1066,6 +1066,29 @@ public sealed partial class YouTubeMusicProvider : IMusicProvider, IDisposable
         var edits = RemovalEdits(tracks, await EntriesAsync(playlistId, ct).ConfigureAwait(false));
         if (edits.Count == 0) throw ProviderException.NotFound();
         await Client.EditPlaylistAsync(playlistId, edits, binding, ct).ConfigureAwait(false);
+    }
+
+    public async Task MoveAsync(Track track, string playlistId, int from, int to, CancellationToken ct = default)
+    {
+        if (from == to) return;
+        var binding = InstalledWrite().Binding;
+        var edit = MoveEdit(track, from, to, await EntriesAsync(playlistId, ct).ConfigureAwait(false));
+        await Client.EditPlaylistAsync(playlistId, [edit], binding, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>The edit that moves the entry at <paramref name="from"/> to end up at <paramref name="to"/>: it goes in
+    /// front of the entry that will follow it. <see cref="PlaylistEditException.Changed"/> when <paramref name="track"/>
+    /// isn't at <paramref name="from"/> any more, or an entry has no <c>setVideoId</c>.</summary>
+    public static PlaylistEdit MoveEdit(Track track, int from, int to, IReadOnlyList<Track> entries)
+    {
+        if (from < 0 || from >= entries.Count || entries[from].ProviderID != track.ProviderID || to < 0 || to >= entries.Count ||
+            entries[from].Extra.GetValueOrDefault("setVideoId") is not { Length: > 0 } moving)
+            throw PlaylistEditException.Changed();
+        var rest = entries.ToList();
+        rest.RemoveAt(from);
+        if (to >= rest.Count) return new PlaylistEdit.Move(moving, null);
+        if (rest[to].Extra.GetValueOrDefault("setVideoId") is not { Length: > 0 } successor) throw PlaylistEditException.Changed();
+        return new PlaylistEdit.Move(moving, successor);
     }
 
     /// <summary>Not supported, as in the Swift provider (no <see cref="ProviderCapabilities.PlaylistInsert"/>).</summary>

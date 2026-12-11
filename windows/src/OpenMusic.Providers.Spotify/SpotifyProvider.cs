@@ -63,7 +63,7 @@ public sealed class SpotifyProvider : IMusicProvider
     public ProviderCapabilities Capabilities => _status.IsSignedIn
         ? ProviderCapabilities.Search | ProviderCapabilities.Home | ProviderCapabilities.Explore | ProviderCapabilities.Library | ProviderCapabilities.Lyrics
           | ProviderCapabilities.SyncedLyrics | ProviderCapabilities.Radio | ProviderCapabilities.Like | ProviderCapabilities.PlaylistEditing
-          | ProviderCapabilities.Follow | ProviderCapabilities.Playback | ProviderCapabilities.PlaylistInsert
+          | ProviderCapabilities.Follow | ProviderCapabilities.Playback | ProviderCapabilities.PlaylistInsert | ProviderCapabilities.PlaylistReorder
         : ProviderCapabilities.None;
 
     public int? PlaylistEditBatchSize => 100;
@@ -612,6 +612,23 @@ public sealed class SpotifyProvider : IMusicProvider
     {
         Check(account);
         return InsertAsync(tracks, playlistId, position, ct);
+    }
+
+    /// <summary>Moves the song at <paramref name="from"/> to end up at <paramref name="to"/>, after checking it's still
+    /// <paramref name="track"/> there (one item read).</summary>
+    public async Task MoveAsync(Track track, string playlistId, int from, int to, CancellationToken ct = default)
+    {
+        if (from == to) return;
+        var here = await Api.GetAsync($"playlists/{playlistId}/items",
+            Q(("offset", from.ToString(CultureInfo.InvariantCulture)), ("limit", "1"), ("fields", "items(item(uri),track(uri))")), ct).ConfigureAwait(false);
+        JsonElement? first = null;
+        if (here.Prop("items") is { ValueKind: JsonValueKind.Array } items)
+            foreach (var i in items.EnumerateArray()) { first = i; break; }
+        var uri = first is { ValueKind: JsonValueKind.Object } f ? (f.Prop("item") ?? f.Prop("track"))?.Str("uri") : null;
+        if (uri != SpotifyMapping.Uri(track)) throw PlaylistEditException.Changed();
+        // insert_before counts in the list before the move.
+        var json = $"{{\"range_start\":{from},\"range_length\":1,\"insert_before\":{(to > from ? to + 1 : to)}}}";
+        await Api.SendAsync(HttpMethod.Put, $"playlists/{playlistId}/items", json: json, ct: ct).ConfigureAwait(false);
     }
 
     public async Task RemoveAsync(IReadOnlyList<Track> tracks, string playlistId, CancellationToken ct = default)
