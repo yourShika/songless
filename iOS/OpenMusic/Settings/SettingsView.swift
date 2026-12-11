@@ -51,6 +51,12 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    PrivateSessionMenu()
+                } footer: {
+                    Text("While it's on, songs you play don't go to History, Stats or your Discord status.")
+                        .foregroundStyle(.secondaryText)
+                }
+                Section {
                     NavigationLink(value: SettingsRoute.language) {
                         SettingsTile(title: "Language", symbol: "globe", color: .blue,
                                      value: LanguageSettingsPage.name(of: model.language))

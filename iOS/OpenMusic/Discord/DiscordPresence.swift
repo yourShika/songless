@@ -67,6 +67,9 @@ final class DiscordPresence {
         if tokens != nil { connect() }
     }
 
+    /// Private Session started or ended: clear the status now, or show it again.
+    func privacyChanged() { scheduleUpdate(after: 0) }
+
     /// Settings › Discord › Connect: sign in through the Discord app, then connect.
     func link() {
         #if DISCORD_SDK
@@ -199,7 +202,7 @@ final class DiscordPresence {
     private func sendPresence() {
         #if DISCORD_SDK
         guard phase == .ready, let player = model?.player else { return }
-        guard player.isPlaying, let track = player.currentEntry?.track else {
+        guard player.isPlaying, model?.privateSession.isOn != true, let track = player.currentEntry?.track else {
             if lastSent != "" {
                 engine.clearPresence()
                 lastSent = ""

@@ -52,6 +52,8 @@ final class AppModel {
     let downloads = DownloadCenter()
     /// Every play, for Stats and the yearly Recap (sample-data runs keep none).
     let playLog: PlayLog
+    /// Private Session: no History, Stats or Discord status for a while.
+    let privateSession = PrivateSession()
     /// The last activity offered to Siri Suggestions (kept so it stays current).
     @ObservationIgnored var donatedActivity: NSUserActivity?
     /// OpenMusic Sync (the account, handoff, sign-ins, settings). Nil in sample-data runs.
@@ -228,6 +230,12 @@ final class AppModel {
         let log = playLog
         player.onTrackPlayed = { log.record($0) }
         log.merge(player.recentlyPlayed)
+        player.isPrivate = privateSession.isOn
+        privateSession.onChange = { [weak self] in
+            guard let self else { return }
+            self.player.isPrivate = self.privateSession.isOn
+            self.discord?.privacyChanged()
+        }
         // The first-run flow, decided from what is on this iPhone before any network: a fresh install shows it, one
         // that answered it (or the welcome before it) or restored a service sign-in doesn't. Snapshot runs choose
         // their own screen.
