@@ -351,12 +351,17 @@ private struct PlainLyrics: View {
 /// Not a `List`: its reorder lifts a snapshot of the cell on an opaque background, a dark slab over this backdrop.
 struct QueuePane: View {
     @Environment(AppModel.self) private var model
+    @State private var showsPlayed = false
 
     var body: some View {
         let player = model.player
         let upNext = Array(player.upNext)
+        let played = Array(player.queue.prefix(player.currentIndex ?? 0).suffix(50))
         VStack(spacing: 10) {
             QueueToggles()
+            if !played.isEmpty {
+                PlayedBefore(entries: played, expanded: $showsPlayed)
+            }
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Playing Next").font(.headline).foregroundStyle(.white)
@@ -376,6 +381,25 @@ struct QueuePane: View {
                         .foregroundStyle(.white.opacity(0.8))
                         .frame(width: 36, height: 30)
                         .accessibilityLabel("Transition into the Next Song")
+                }
+                if let current = player.current {
+                    Menu {
+                        // The current song and what follows; with Played Before shown, those too.
+                        Button("Save Queue as Playlist", systemImage: "text.badge.plus") {
+                            let tracks = (showsPlayed ? played.map(\.track) : []) + [current] + upNext.map(\.track)
+                            let title = player.currentContext.flatMap { $0.kind == .autoplay || $0.title.isEmpty ? nil : String(localized: "\($0.title) Queue", bundle: .app) }
+                                ?? String(localized: "Queue of \(Date().formatted(date: .abbreviated, time: .omitted))", bundle: .app)
+                            let mix = model.mixes.create(title: title, tracks: tracks)
+                            model.show(AppModel.Toast(text: String(localized: "Saved as \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .frame(width: 32, height: 30)
+                            .contentShape(.rect)
+                    }
+                    .accessibilityLabel("Queue Options")
                 }
                 if !upNext.isEmpty {
                     Button("Clear") {
@@ -400,6 +424,70 @@ struct QueuePane: View {
             }
         }
         .frame(maxHeight: .infinity)
+    }
+}
+
+/// The songs before the current one in this queue, folded away by default; tap one to go back to it.
+private struct PlayedBefore: View {
+    let entries: [QueueEntry]
+    @Binding var expanded: Bool
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                withAnimation(.snappy) { expanded.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Text("Played Before").font(.headline).foregroundStyle(.white)
+                    Text(verbatim: "\(entries.count)").font(.subheadline).foregroundStyle(.white.opacity(0.5))
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .rotationEffect(.degrees(expanded ? 180 : 0))
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(expanded ? Text("Shown") : Text("Hidden"))
+            if expanded {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(entries, id: \.uid) { entry in
+                                Button {
+                                    model.player.jump(to: entry.uid)
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        ArtworkView(artwork: entry.track.artwork, points: 36)
+                                            .frame(width: 36, height: 36)
+                                            .clipShape(.rect(cornerRadius: 5))
+                                        VStack(alignment: .leading, spacing: 0) {
+                                            Text(entry.track.title).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                                            Text(entry.track.artistLine).font(.footnote).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
+                                        }
+                                        Spacer(minLength: 0)
+                                    }
+                                    .padding(.vertical, 5)
+                                    .contentShape(.rect)
+                                }
+                                .buttonStyle(.plain)
+                                .id(entry.uid)
+                                .contextMenu {
+                                    Button("Play Now", systemImage: "play") { model.player.jump(to: entry.uid) }
+                                }
+                            }
+                        }
+                    }
+                    .frame(maxHeight: 190)
+                    .scrollIndicators(.hidden)
+                    // The latest one, right above the current song, in view.
+                    .onAppear { if let last = entries.last { proxy.scrollTo(last.uid, anchor: .bottom) } }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
     }
 }
 

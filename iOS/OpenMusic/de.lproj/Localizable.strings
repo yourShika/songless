@@ -1164,3 +1164,13 @@
 "Jazz" = "Jazz";
 "Late Night" = "Spät abends";
 "Small Speakers" = "Kleine Lautsprecher";
+
+/* Queue */
+"Save Queue as Playlist" = "Warteschlange als Playlist sichern";
+"%@ Queue" = "Warteschlange: %@";
+"Queue of %@" = "Warteschlange vom %@";
+"Saved as %@" = "Gesichert als „%@“";
+"Queue Options" = "Warteschlangen-Optionen";
+"Played Before" = "Zuvor gespielt";
+"Shown" = "Eingeblendet";
+"Hidden" = "Ausgeblendet";
