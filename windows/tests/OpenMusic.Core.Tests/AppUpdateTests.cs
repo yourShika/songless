@@ -71,7 +71,24 @@ public class AppUpdateTests
         Assert.Equal(V("1.2.0"), V("1.2.0.7"));
         Assert.Equal(V("1.1.0"), AppVersion.From(new Version(1, 1, 0, 0)));
         Assert.Equal(V("1.1.0"), AppVersion.From(new Version(1, 1)));
-        Assert.Equal("1.10.3", V("1.10.3").ToString());
+        Assert.Equal("1.10.03", V("1.10.3").ToString());
+        Assert.Equal("1.35.00", V("1.35.00").ToString());
+    }
+
+    [Fact]
+    public void ComparesTheXXxXXSchemeNumberByNumber()
+    {
+        // x.xx.xx = major . features . fixes; the feature number can pass 99 (and MSI's 255: build-msi.ps1 maps it).
+        Assert.Equal(new AppVersion(1, 35, 0), V("1.35.00"));
+        Assert.Equal(new AppVersion(1, 135, 7), V("1.135.07"));
+        Assert.True(V("1.35.01") > V("1.35.00"));
+        Assert.True(V("1.36.00") > V("1.35.99"));
+        Assert.True(V("1.135.07") > V("1.35.01"));
+        Assert.True(V("1.300.00") > V("1.255.99"));
+        Assert.True(V("2.00.00") > V("1.999.99"));
+        // The MSIs before this scheme were named 1.1.0, 1.2.0 and 1.35.0.
+        Assert.True(V("1.35.01") > V("1.35.0"));
+        Assert.Equal(V("1.35.0"), V("1.35.00"));
     }
 
     [Fact]
@@ -85,7 +102,54 @@ public class AppUpdateTests
         Assert.Null(AppUpdates.InstallerVersion("Songless-1.2.0-x64.msi.sha256"));
         Assert.Null(AppUpdates.InstallerVersion("../Songless-1.2.0-x64.msi"));
         Assert.Null(AppUpdates.InstallerVersion("Other-1.2.0-x64.msi"));
-        Assert.Equal("Songless-1.3.0-x64.msi", AppUpdates.InstallerFileName(V("1.3")));
+        Assert.Equal("Songless-1.03.00-x64.msi", AppUpdates.InstallerFileName(V("1.3")));
+        // As build-msi.ps1 names it.
+        Assert.Equal(V("1.35.0"), AppUpdates.InstallerVersion("Songless-1.35.00-x64.msi"));
+        Assert.Equal(V("1.135.7"), AppUpdates.InstallerVersion("Songless-1.135.07-x64.msi"));
+        Assert.Equal("Songless-1.35.00-x64.msi", AppUpdates.InstallerFileName(V("1.35.00")));
+        Assert.Equal("Songless-1.135.07-x64.msi", AppUpdates.InstallerFileName(V("1.135.07")));
+    }
+
+    // The tag convention (docs/maintainers.md#releasing): windows-v<x.xx.xx> for Windows, ios-v<x.xx.xx> for the iPhone,
+    // both in the same repository.
+    private const string TaggedSample = """
+    [
+      { "tag_name": "ios-v1.67.00", "name": "Songless for iPhone 1.67.00", "draft": false, "prerelease": false, "body": "",
+        "assets": [ { "name": "Songless.ipa", "size": 5005959, "state": "uploaded",
+          "browser_download_url": "https://github.com/yourShika/songless/releases/download/ios-v1.67.00/Songless.ipa" } ] },
+      { "tag_name": "ios-v1.68.00", "name": "An MSI attached to an iPhone release by mistake", "draft": false, "prerelease": false, "body": "",
+        "assets": [ { "name": "Songless-1.68.00-x64.msi", "size": 100, "state": "uploaded",
+          "browser_download_url": "https://github.com/yourShika/songless/releases/download/ios-v1.68.00/Songless-1.68.00-x64.msi" } ] },
+      { "tag_name": "windows-v1.135.07", "name": "Songless for Windows 1.135.07", "draft": false, "prerelease": true, "body": "",
+        "assets": [ { "name": "Songless-1.135.07-x64.msi", "size": 100, "state": "uploaded",
+          "browser_download_url": "https://github.com/yourShika/songless/releases/download/windows-v1.135.07/Songless-1.135.07-x64.msi" } ] },
+      { "tag_name": "windows-v1.35.01", "name": "Songless for Windows 1.35.01", "draft": false, "prerelease": false, "body": "",
+        "assets": [ { "name": "Songless-1.35.01-x64.msi", "size": 100, "state": "uploaded",
+          "browser_download_url": "https://github.com/yourShika/songless/releases/download/windows-v1.35.01/Songless-1.35.01-x64.msi" } ] },
+      { "tag_name": "windows-v1.35.00", "name": "Songless for Windows 1.35.00", "draft": false, "prerelease": false, "body": "",
+        "assets": [ { "name": "Songless-1.35.00-x64.msi", "size": 100, "state": "uploaded",
+          "browser_download_url": "https://github.com/yourShika/songless/releases/download/windows-v1.35.00/Songless-1.35.00-x64.msi" } ] }
+    ]
+    """;
+
+    [Fact]
+    public void ReadsWindowsTagsAndIgnoresTheIPhonesOnes()
+    {
+        var releases = AppUpdates.ParseReleases(TaggedSample);
+        Assert.Equal(["windows-v1.135.07", "windows-v1.35.01", "windows-v1.35.00"], releases.Select(r => r.Tag));
+        Assert.Equal([V("1.135.07"), V("1.35.01"), V("1.35.00")], releases.Select(r => r.Version));
+        Assert.True(AppUpdates.IsOtherAppsTag("ios-v1.67.00"));
+        Assert.True(AppUpdates.IsOtherAppsTag("IOS-v1.67.00"));
+        Assert.False(AppUpdates.IsOtherAppsTag("windows-v1.35.00"));
+        Assert.False(AppUpdates.IsOtherAppsTag("v1.2.0"));
+        Assert.False(AppUpdates.IsOtherAppsTag(null));
+        // This is 1.35.00 (ProductInfo.Version's form): 1.35.01 is offered, the 1.135.07 prerelease only when asked for,
+        // the iPhone's 1.68.00 never.
+        var current = V("1.35.00");
+        Assert.Equal("windows-v1.35.01", AppUpdates.Newest(releases, current, includePrereleases: false)?.Tag);
+        Assert.Equal("windows-v1.135.07", AppUpdates.Newest(releases, current, includePrereleases: true)?.Tag);
+        Assert.Null(AppUpdates.Newest(releases, V("1.135.07"), includePrereleases: true));
+        Assert.Equal("1.35.01", AppUpdates.Newest(releases, current, includePrereleases: false)?.Version.ToString());
     }
 
     [Fact]
