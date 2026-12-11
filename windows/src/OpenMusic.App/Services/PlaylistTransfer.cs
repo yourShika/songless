@@ -216,7 +216,8 @@ public static class PlaylistTransfer
     /// <summary>What came of it, with the songs that weren't found listed (they can be copied as text).</summary>
     private static async Task SummaryAsync(string title, string message, IReadOnlyList<MatchResult> results, Action? open)
     {
-        var missing = results.Where(r => r.Track is null).Select(r => r.Entry.Artist.Length > 0 ? $"{r.Entry.Artist} – {r.Entry.Title}" : r.Entry.Title).ToList();
+        var missing = results.Where(r => r.Track is null).Select(r => (Title: OpenMusic.Core.Support.TitleNoise.Display(r.Entry.Title), r.Entry.Artist))
+            .Select(e => e.Artist.Length > 0 ? $"{e.Artist} – {e.Title}" : e.Title).ToList();
         var panel = new StackPanel { Spacing = 12 };
         panel.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
         if (missing.Count > 0)

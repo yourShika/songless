@@ -185,7 +185,7 @@ public sealed partial class DownloadsPage : Page
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = track.Title, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Text = track.DisplayTitle, TextTrimming = TextTrimming.CharacterEllipsis });
         var detail = string.Join(" · ", new[] { track.ArtistLine, track.Provider.DisplayName(), status }.Where(s => s.Length > 0));
         text.Children.Add(new TextBlock { Text = detail, Style = Style("OpenMusicSecondaryCaptionStyle"), TextTrimming = TextTrimming.CharacterEllipsis });
         grid.Children.Add(text);

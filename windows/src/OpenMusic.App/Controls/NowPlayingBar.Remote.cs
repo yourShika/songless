@@ -67,7 +67,7 @@ public sealed partial class NowPlayingBar
         _remoteLeft!.Visibility = Visibility.Visible;
         _remoteCenter!.Visibility = Visibility.Visible;
         ShowLocalOnly(false);
-        _remoteTitle!.Text = track.Title;
+        _remoteTitle!.Text = OpenMusic.Core.Support.TitleNoise.Display(track.Title);
         _remoteArtist!.Text = string.Join(", ", track.Artists.Select(a => a.Name));
         _remoteDevice!.Text = Strings.F("Playing on {0}", device.Name);
         if (track.ArtworkUrl != _remoteArtUrl)

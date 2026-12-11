@@ -680,6 +680,8 @@
 "%@ wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices." = "%@ möchte deine Anmeldedaten für YouTube Music und Spotify verwenden. Erlaube es nur, wenn dort derselbe Code angezeigt wird. Deine Anmeldedaten bleiben zwischen deinen Geräten Ende-zu-Ende-verschlüsselt.";
 "Song-Colored Progress Bar" = "Fortschrittsbalken in Songfarbe";
 "The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white." = "Der Fortschrittsbalken nimmt eine Farbe aus dem Cover des Titels an, hell genug, um gut sichtbar zu sein. Ausgeschaltet ist er weiß.";
+"Clean Up Song Titles" = "Songtitel aufräumen";
+"Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same." = "Blendet Zusätze wie (Official Video) oder [Lyrics] in Songtiteln aus. Die Songs selbst bleiben unverändert.";
 "Canvas On" = "Canvas an";
 "Canvas Off" = "Canvas aus";
 "Turns Canvas off." = "Schaltet Canvas aus.";

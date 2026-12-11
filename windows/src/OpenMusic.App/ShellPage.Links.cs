@@ -123,7 +123,7 @@ public sealed partial class ShellPage
     private void PlayLinked(Track track)
     {
         App.Services.Player.Play(track);
-        ShowNotice(Strings.F("Playing {0}", track.Title), InfoBarSeverity.Informational);
+        ShowNotice(Strings.F("Playing {0}", track.DisplayTitle), InfoBarSeverity.Informational);
     }
 
     /// <summary>Search: a pasted Spotify, YouTube or SoundCloud link opens what it points at (iOS SearchPage). True when

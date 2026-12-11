@@ -71,7 +71,7 @@ struct LyricsCardSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if let shareImage, !picked.isEmpty {
-                        ShareLink(item: shareImage, preview: SharePreview(Text(verbatim: track.title), image: shareImage)) {
+                        ShareLink(item: shareImage, preview: SharePreview(Text(verbatim: track.displayTitle), image: shareImage)) {
                             Text("Share")
                         }
                     } else {
@@ -124,7 +124,7 @@ struct LyricsShareCard: View {
                 .frame(width: 48, height: 48)
                 .clipShape(.rect(cornerRadius: 8))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: track.title).font(.headline).lineLimit(1)
+                    Text(verbatim: track.displayTitle).font(.headline).lineLimit(1)
                     Text(verbatim: track.artistLine).font(.subheadline).opacity(0.7).lineLimit(1)
                 }
             }

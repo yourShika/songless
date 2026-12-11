@@ -214,6 +214,11 @@ struct NowPlayingSettingsPage: View {
                 Text("The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white.")
             }
             Section {
+                Toggle("Clean Up Song Titles", isOn: $model.cleanTitles)
+            } footer: {
+                Text("Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same.")
+            }
+            Section {
                 Picker("Keep Screen On", selection: $model.keepScreenOnMinutes) {
                     ForEach(ScreenKeeper.choices, id: \.self) { minutes in
                         Text(minutes == 0 ? "Off" : minutes == ScreenKeeper.always ? "Always" : minutes == 60 ? "1 Hour" : "\(minutes) Minutes").tag(minutes)

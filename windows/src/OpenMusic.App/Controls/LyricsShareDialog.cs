@@ -87,7 +87,7 @@ internal static class LyricsShareDialog
         actions.Children.Add(Action("\uE74E", T("Save…"), "ShareSave", async () =>
         {
             if (await PngAsync(cardHost, picked) is not { } png) return;
-            var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedFileName = $"{track.Title} – {T("Lyrics")}" };
+            var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedFileName = $"{track.DisplayTitle} – {T("Lyrics")}" };
             picker.FileTypeChoices.Add("PNG", [".png"]);
             WinRT.Interop.InitializeWithWindow.Initialize(picker, App.MainWindow!.Hwnd);
             var file = await picker.PickSaveFileAsync();
@@ -103,7 +103,7 @@ internal static class LyricsShareDialog
             var path = Path.Combine(folder, "Lyrics.png");
             await File.WriteAllBytesAsync(path, png);
             var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
-            ShareSheet.Show(App.MainWindow!.Hwnd, track.Title, file);
+            ShareSheet.Show(App.MainWindow!.Hwnd, track.DisplayTitle, file);
         }));
 
         var side = new StackPanel { Spacing = 10 };
@@ -174,7 +174,7 @@ internal static class LyricsShareDialog
         if (cover is not null) art.Children.Add(new ArtworkView { Source = cover, Pixels = 144 });
         header.Children.Add(art);
         var titles = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        titles.Children.Add(new TextBlock { Text = track.Title, FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = ink, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 });
+        titles.Children.Add(new TextBlock { Text = track.DisplayTitle, FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = ink, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 });
         titles.Children.Add(new TextBlock { Text = track.ArtistLine, FontSize = 14, Foreground = ink, Opacity = 0.7, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 });
         Grid.SetColumn(titles, 1);
         header.Children.Add(titles);

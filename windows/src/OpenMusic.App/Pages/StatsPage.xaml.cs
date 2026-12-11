@@ -287,7 +287,7 @@ public sealed partial class StatsPage : Page
             Grid.SetColumn(art, 1);
             row.Children.Add(art);
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            text.Children.Add(new TextBlock { Text = song.Track.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            text.Children.Add(new TextBlock { Text = song.Track.DisplayTitle, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             text.Children.Add(new TextBlock { Text = song.Track.ArtistLine, Style = Style("CardSubtitleTextStyle"), TextTrimming = TextTrimming.CharacterEllipsis });
             Grid.SetColumn(text, 2);
             row.Children.Add(text);
@@ -300,7 +300,7 @@ public sealed partial class StatsPage : Page
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             };
-            AutomationProperties.SetName(button, $"{i + 1}. {song.Track.Title}, {song.Track.ArtistLine}, {song.Plays}×");
+            AutomationProperties.SetName(button, $"{i + 1}. {song.Track.DisplayTitle}, {song.Track.ArtistLine}, {song.Plays}×");
             button.Click += (_, _) => App.Services.Player.Play(songs, startAt: index, context: context);
             button.ContextFlyout = MediaMenus.ForTrack(song.Track, () => (songs, index, context));
             list.Children.Add(Motion.Rise(button, 0.15 + i * 0.04));

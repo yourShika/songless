@@ -395,7 +395,7 @@ public sealed partial class RecapView : Grid
         stack.Children.Add(Motion.Rise(Text(Strings.T("Your song of the year"), 26, FontWeights.Bold, 0.9, TextAlignment.Center), 0));
         stack.Children.Add(Vinyl(song.Track.Artwork, 0.2));
         var titles = Column(6, HorizontalAlignment.Center);
-        titles.Children.Add(Text(song.Track.Title, 40, FontWeights.Black, align: TextAlignment.Center));
+        titles.Children.Add(Text(song.Track.DisplayTitle, 40, FontWeights.Black, align: TextAlignment.Center));
         titles.Children.Add(Text(song.Track.ArtistLine, 20, FontWeights.SemiBold, 0.85, TextAlignment.Center));
         stack.Children.Add(Motion.Rise(titles, 0.8));
         stack.Children.Add(Motion.Rise(Text(Strings.F("You played it {0} times.", song.Plays), 18, FontWeights.SemiBold, 0.85, TextAlignment.Center), 1.1));
@@ -457,7 +457,7 @@ public sealed partial class RecapView : Grid
         foreach (var song in _stats.TopSongs.Take(5))
         {
             var row = Ranked(++i, new ArtworkView { Width = 62, Height = 62, CornerRadius = new CornerRadius(8), Source = song.Track.Artwork?.Url(124), Pixels = 124 },
-                song.Track.Title, song.Track.ArtistLine);
+                song.Track.DisplayTitle, song.Track.ArtistLine);
             stack.Children.Add(Motion.Rise(row, 0.25 + (i - 1) * 0.18, fromX: -60));
         }
         stack.Children.Add(Motion.Rise(Pill("", Strings.T("Play Your Top Songs"), PlayTopSongs, "RecapPlayTopSongs"), 1.4));
@@ -578,7 +578,7 @@ public sealed partial class RecapView : Grid
         lists.ColumnDefinitions.Add(new ColumnDefinition());
         lists.ColumnDefinitions.Add(new ColumnDefinition());
         lists.Children.Add(Top(Strings.T("Top Artists"), stats.TopArtists.Take(5).Select(a => a.Name)));
-        var songs = Top(Strings.T("Top Songs"), stats.TopSongs.Take(5).Select(s => s.Track.Title));
+        var songs = Top(Strings.T("Top Songs"), stats.TopSongs.Take(5).Select(s => s.Track.DisplayTitle));
         Grid.SetColumn(songs, 1);
         lists.Children.Add(songs);
         stack.Children.Add(lists);

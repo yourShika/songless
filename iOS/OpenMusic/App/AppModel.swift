@@ -118,6 +118,16 @@ final class AppModel {
     var songColoredProgress = UserDefaults.standard.object(forKey: "nowPlaying.songColoredProgress") as? Bool ?? true {
         didSet { UserDefaults.standard.set(songColoredProgress, forKey: "nowPlaying.songColoredProgress") }
     }
+    /// Settings › Now Playing › Clean Up Song Titles: shown titles drop upload noise such as "(Official Video)"
+    /// (`Track.displayTitle`, `TitleNoise`). `TitleNoise.isEnabled` is observable itself, so views showing
+    /// `displayTitle` redraw when this changes.
+    var cleanTitles = TitleNoise.isEnabled {
+        didSet {
+            UserDefaults.standard.set(cleanTitles, forKey: TitleNoise.defaultsKey)
+            TitleNoise.isEnabled = cleanTitles
+            playback.nowPlaying.republish()
+        }
+    }
     /// Settings › Now Playing › Lyrics Style.
     var lyricsStyle = LyricsStyle(rawValue: UserDefaults.standard.string(forKey: "nowPlaying.lyricsStyle") ?? "") ?? .classic {
         didSet { UserDefaults.standard.set(lyricsStyle.rawValue, forKey: "nowPlaying.lyricsStyle") }
@@ -403,7 +413,7 @@ final class AppModel {
                 case .track(_, let id):
                     let track = try await provider.track(id: id)
                     play([track], from: nil)
-                    show(Toast(text: String(localized: "Playing \(track.title)", bundle: .app), symbol: "play.fill"))
+                    show(Toast(text: String(localized: "Playing \(track.displayTitle)", bundle: .app), symbol: "play.fill"))
                 case .album(let service, let id):
                     open(.album(Album(providerID: id, provider: service, title: "")))
                 case .playlist(let service, let id):
@@ -415,7 +425,7 @@ final class AppModel {
                     let item = try await soundcloud.resolve(link: url)
                     if case .track(let track) = item {
                         play([track], from: nil)
-                        show(Toast(text: String(localized: "Playing \(track.title)", bundle: .app), symbol: "play.fill"))
+                        show(Toast(text: String(localized: "Playing \(track.displayTitle)", bundle: .app), symbol: "play.fill"))
                     } else {
                         open(item: item)
                     }
@@ -461,12 +471,12 @@ final class AppModel {
         isNowPlayingPresented = true
     }
 
-    /// `openmusic://` links. Extension handlers (sync's links) get the first look. Links that arrive before
+    /// `openmusic://` links. Extension handlers get the first look. Links that arrive before
     /// `launch()` installed the handlers (a cold start from a link) wait for it.
     func handle(url: URL) {
         guard isLaunched else {
             if pendingURLs.count < 8 { pendingURLs.append(url) }
-            sync?.log?.write("URL queued until launch finishes")
+            diag("links", "URL queued until launch finishes")
             return
         }
         // Controls for Shortcuts and the Action Button ("Open URL"): songless://play, pause, toggle, next, previous,

@@ -82,6 +82,7 @@ enum BackupService {
         .init("playback.pairTransitions", .data),
         .init("playback.flowPlaylists", .strings),
         .init("nowPlaying.songColoredProgress", .bool),
+        .init("nowPlaying.cleanTitles", .bool),
         .init("nowPlaying.lyricsStyle", .text),
         .init("eq.on", .bool),
         .init("eq.preset", .text),
@@ -144,6 +145,7 @@ enum BackupService {
             "playback.flow": .bool(playback.flow),
             "playback.flowMarker": .bool(playback.flowMarker),
             "nowPlaying.songColoredProgress": .bool(model.songColoredProgress),
+            "nowPlaying.cleanTitles": .bool(model.cleanTitles),
             "nowPlaying.lyricsStyle": .text(model.lyricsStyle.rawValue),
             "eq.on": .bool(eq.isOn),
             "downloads.liked": .bool(model.downloads.downloadLiked),
@@ -359,6 +361,8 @@ extension AppModel {
         if canvasEnabled != canvas { canvasEnabled = canvas }
         let colored = defaults.object(forKey: "nowPlaying.songColoredProgress") as? Bool ?? true
         if songColoredProgress != colored { songColoredProgress = colored }
+        let clean = defaults.object(forKey: "nowPlaying.cleanTitles") as? Bool ?? true
+        if cleanTitles != clean { cleanTitles = clean }
         let style = LyricsStyle(rawValue: defaults.string(forKey: "nowPlaying.lyricsStyle") ?? "") ?? .classic
         if lyricsStyle != style { lyricsStyle = style }
         let liked = defaults.bool(forKey: "downloads.liked")

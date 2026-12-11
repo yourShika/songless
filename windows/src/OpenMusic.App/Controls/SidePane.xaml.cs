@@ -115,7 +115,7 @@ public sealed partial class SidePane : UserControl
     private void Remove(QueueRow row)
     {
         Player.Player.RemoveUpNext([row.Entry.Uid], App.Services.Undo);
-        App.MainWindow?.Shell.ShowNotice(Strings.F("Removed “{0}” from the queue", row.Entry.Track.Title), InfoBarSeverity.Informational,
+        App.MainWindow?.Shell.ShowNotice(Strings.F("Removed “{0}” from the queue", row.Title), InfoBarSeverity.Informational,
             Strings.T("Undo"), () => ShellPage.Current.Undo());
     }
 

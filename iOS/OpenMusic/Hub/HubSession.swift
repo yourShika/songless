@@ -526,6 +526,9 @@ extension HubTrack {
     }
 
     var artwork: Artwork? { Artwork(url: artworkUrl.flatMap(URL.init(string:))) }
+
+    /// The title as the listener reads it, as `Track.displayTitle` (`TitleNoise`); what travels keeps `title`.
+    var displayTitle: String { TitleNoise.display(title) }
 }
 
 extension Track {

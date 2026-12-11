@@ -118,7 +118,7 @@ public sealed partial class DevicesView : UserControl
         }
         var me = HubService.ThisDevice(App.Services.Settings).Name;
         var mine = DeviceCard("\uE770", Strings.F("{0} (this PC)", me),
-            player.Current is { } t ? $"{(player.IsPlaying ? Strings.T("Playing") : Strings.T("Paused"))} · {t.Title}" : Strings.T("Not playing"), null, []);
+            player.Current is { } t ? $"{(player.IsPlaying ? Strings.T("Playing") : Strings.T("Paused"))} · {t.DisplayTitle}" : Strings.T("Not playing"), null, []);
         var cards = CardPanel();
         cards.Children.Add(mine);
         var others = hub.OtherDevices.OrderByDescending(d => d.Online).ThenByDescending(d => d.LastSeenAt).ToList();
@@ -135,7 +135,7 @@ public sealed partial class DevicesView : UserControl
     {
         var state = hub.StateOf(device.Id);
         var player = App.Services.Player;
-        var detail = state?.Track is { } t ? $"{t.Title} · {string.Join(", ", t.Artists.Select(a => a.Name))}" : device.Online ? Strings.T("Not playing") : Strings.T("Offline");
+        var detail = state?.Track is { } t ? $"{OpenMusic.Core.Support.TitleNoise.Display(t.Title)} · {string.Join(", ", t.Artists.Select(a => a.Name))}" : device.Online ? Strings.T("Not playing") : Strings.T("Offline");
         var buttons = new List<FrameworkElement>();
         var idPart = Id(device.Name);
         if (state?.Track is not null && device.Online)

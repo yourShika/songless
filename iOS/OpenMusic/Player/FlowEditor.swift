@@ -558,7 +558,7 @@ private struct SongHeader: View {
                 .frame(width: 52, height: 52)
                 .clipShape(.rect(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 3) {
-                Text(track.title).font(.title3.weight(.medium)).lineLimit(1)
+                Text(track.displayTitle).font(.title3.weight(.medium)).lineLimit(1)
                 Text(track.artistLine).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
             }
             Spacer(minLength: 8)

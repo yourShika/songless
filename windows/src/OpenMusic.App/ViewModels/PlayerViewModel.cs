@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using OpenMusic.App.Services;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 
 namespace OpenMusic.App.ViewModels;
 
@@ -43,7 +44,15 @@ public sealed partial class PlayerViewModel : ObservableObject
         _player = player;
         _lyrics = lyrics;
         _player.PropertyChanged += OnPlayerChanged;
+        // Settings › Now Playing › Clean Up Song Titles: the bar, Now Playing and the queue show the other title at once.
+        TitleNoise.EnabledChanged += OnTitleNoiseChanged;
         SyncAll();
+    }
+
+    private void OnTitleNoiseChanged()
+    {
+        Title = _player.Current?.DisplayTitle ?? Strings.T("Not Playing");
+        SyncQueue();
     }
 
     [ObservableProperty] public partial string Title { get; set; } = Strings.T("Not Playing");
@@ -86,11 +95,16 @@ public sealed partial class PlayerViewModel : ObservableObject
         null => "",
         { Kind: PlaybackContextKind.Autoplay } => Strings.T("Autoplay"),
         { Kind: PlaybackContextKind.Search } c => Strings.F("Playing from search “{0}”", c.Title),
-        { Kind: PlaybackContextKind.Radio } c => c.Title.EndsWith("Radio", StringComparison.Ordinal)
-            ? Strings.F("Playing from {0}", c.Title) : Strings.F("Playing from {0} Radio", c.Title),
+        { Kind: PlaybackContextKind.Radio } c => ContextTitle(c) is var name && name.EndsWith("Radio", StringComparison.Ordinal)
+            ? Strings.F("Playing from {0}", name) : Strings.F("Playing from {0} Radio", name),
         { Kind: PlaybackContextKind.LikedSongs } => Strings.F("Playing from {0}", Strings.T("Liked Songs")),
         var c => Strings.F("Playing from {0}", c.Title),
     };
+
+    /// <summary>The context's name as shown: a song's radio is named after the song, so it reads the song's
+    /// <see cref="Track.DisplayTitle"/> (<see cref="TitleNoise"/>); the context itself keeps the title as sent.</summary>
+    public static string ContextTitle(PlaybackContext context) =>
+        context.Kind == PlaybackContextKind.Radio ? TitleNoise.Display(context.Title) : context.Title;
 
     /// <summary>The current cover's colors (the Songless palette when nothing plays or before the cover is sampled).</summary>
     public ArtworkPalette Palette { get; private set; } = ArtworkPalette.Songless;
@@ -265,7 +279,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         var track = _player.Current;
         HasTrack = track is not null;
-        Title = track?.Title ?? Strings.T("Not Playing");
+        Title = track?.DisplayTitle ?? Strings.T("Not Playing");
         Artist = track?.ArtistLine ?? "";
         AlbumTitle = track?.Album?.Title ?? "";
         Artwork = track?.Artwork?.Url(600);
@@ -342,7 +356,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         SourceLabel = ContextLabel(_player.CurrentContext);
         var next = _player.UpNext.FirstOrDefault();
         UpNextHeader = next?.IsAutoplay == true ? Strings.T("Autoplay")
-            : _player.CurrentContext is { Kind: not PlaybackContextKind.Autoplay } context ? $"{Strings.T("Playing Next")} · {context.Title}"
+            : _player.CurrentContext is { Kind: not PlaybackContextKind.Autoplay } context ? $"{Strings.T("Playing Next")} · {ContextTitle(context)}"
             : Strings.T("Playing Next");
     }
 

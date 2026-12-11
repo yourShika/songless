@@ -396,7 +396,7 @@ struct QueuePane: View {
                         // The current song and what follows; with Played Before shown, those too.
                         Button("Save Queue as Playlist", systemImage: "text.badge.plus") {
                             let tracks = (showsPlayed ? played.map(\.track) : []) + [current] + upNext.map(\.track)
-                            let title = player.currentContext.flatMap { $0.kind == .autoplay || $0.title.isEmpty ? nil : String(localized: "\($0.title) Queue", bundle: .app) }
+                            let title = player.currentContext.flatMap { $0.kind == .autoplay || $0.title.isEmpty ? nil : String(localized: "\($0.kind == .radio ? TitleNoise.display($0.title) : $0.title) Queue", bundle: .app) }
                                 ?? String(localized: "Queue of \(Date().formatted(date: .abbreviated, time: .omitted))", bundle: .app)
                             let mix = model.mixes.create(title: title, tracks: tracks)
                             model.show(AppModel.Toast(text: String(localized: "Saved as \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
@@ -473,7 +473,7 @@ private struct PlayedBefore: View {
                                             .frame(width: 36, height: 36)
                                             .clipShape(.rect(cornerRadius: 5))
                                         VStack(alignment: .leading, spacing: 0) {
-                                            Text(entry.track.title).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                                            Text(entry.track.displayTitle).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
                                             Text(entry.track.artistLine).font(.footnote).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
                                         }
                                         Spacer(minLength: 0)
@@ -584,7 +584,7 @@ private struct ReorderableQueue: View {
     /// Takes the song out of the queue and offers Undo.
     private func remove(_ uid: UUID) {
         let player = model.player
-        let title = entries.first { $0.uid == uid }?.track.title ?? ""
+        let title = entries.first { $0.uid == uid }?.track.displayTitle ?? ""
         guard let removed = withAnimation(reduceMotion ? nil : .snappy(duration: 0.25), { player.removeUpNext([uid], undoManager: nil) })
         else { return }
         model.show(AppModel.Toast(text: String(localized: "Removed “\(title)”", bundle: .app), symbol: "minus.circle.fill",
@@ -697,7 +697,7 @@ private struct QueueRow<Handle: Gesture>: View {
                 .frame(width: 44, height: 44)
                 .clipShape(.rect(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 1) {
-                Text(entry.track.title).foregroundStyle(.white).lineLimit(1)
+                Text(entry.track.displayTitle).foregroundStyle(.white).lineLimit(1)
                 Text(entry.track.artistLine).font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
             }
             Spacer(minLength: 0)

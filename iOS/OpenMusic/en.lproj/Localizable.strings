@@ -680,6 +680,8 @@
 "%@ wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices." = "%@ wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices.";
 "Song-Colored Progress Bar" = "Song-Colored Progress Bar";
 "The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white." = "The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white.";
+"Clean Up Song Titles" = "Clean Up Song Titles";
+"Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same." = "Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same.";
 "Canvas On" = "Canvas On";
 "Canvas Off" = "Canvas Off";
 "Turns Canvas off." = "Turns Canvas off.";

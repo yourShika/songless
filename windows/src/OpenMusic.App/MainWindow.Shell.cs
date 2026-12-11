@@ -76,7 +76,7 @@ public sealed partial class MainWindow
     {
         var player = App.Services.Player;
         return player.Current is { } t
-            ? TrayIcon.Tip(t.ArtistLine.Length > 0 ? $"{t.Title} – {t.ArtistLine}" : t.Title)
+            ? TrayIcon.Tip(t.ArtistLine.Length > 0 ? $"{t.DisplayTitle} – {t.ArtistLine}" : t.DisplayTitle)
             : ProductInfo.Name;
     }
 

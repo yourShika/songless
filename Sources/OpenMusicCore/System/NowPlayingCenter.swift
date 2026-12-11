@@ -101,7 +101,7 @@ public final class NowPlayingCenter {
     /// The `nowPlayingInfo` dictionary for a track, without artwork.
     static func makeInfo(track: Track, elapsed: TimeInterval, duration: TimeInterval?, isPlaying: Bool, queueIndex: Int?, queueCount: Int) -> [String: Any] {
         var info: [String: Any] = [
-            MPMediaItemPropertyTitle: track.title,
+            MPMediaItemPropertyTitle: shownTitle(track),
             MPMediaItemPropertyArtist: track.artistLine,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
@@ -117,6 +117,22 @@ public final class NowPlayingCenter {
             info[MPNowPlayingInfoPropertyPlaybackQueueCount] = queueCount
         }
         return info
+    }
+
+    /// The title on the Lock Screen and in Control Center: on iPhone without upload noise while Clean Up Song Titles is
+    /// on (`Track.displayTitle`); the Mac has no such setting and shows the service's title.
+    static func shownTitle(_ track: Track) -> String {
+        #if os(iOS)
+        return track.displayTitle
+        #else
+        return track.title
+        #endif
+    }
+
+    /// Publishes the current track again, for a change that alters what it shows (Clean Up Song Titles).
+    public func republish() {
+        guard handlerID != nil else { return }
+        publish(includeArtwork: false)
     }
 
     /// `MPNowPlayingInfoCenter.playbackState` drives the menu bar widget on macOS. iOS reads the playback

@@ -546,7 +546,7 @@ final class DownloadCenter {
         if !job.liked {
             failures.removeAll { $0.track.id == job.track.id }
             failures.insert((job.track, message), at: 0)
-            hooks?.report(String(localized: "Couldn't download \(job.track.title): \(message)", bundle: .app))
+            hooks?.report(String(localized: "Couldn't download \(job.track.displayTitle): \(message)", bundle: .app))
         }
         pump()
     }

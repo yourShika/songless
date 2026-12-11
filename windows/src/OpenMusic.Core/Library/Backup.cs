@@ -181,6 +181,7 @@ public static class BackupKeys
         new("playback.pairTransitions", BackupValueKind.Data),
         new("playback.flowPlaylists", BackupValueKind.Strings),
         new("nowPlaying.songColoredProgress", BackupValueKind.Bool),
+        new("nowPlaying.cleanTitles", BackupValueKind.Bool),
         new("nowPlaying.lyricsStyle", BackupValueKind.Text),
         new("eq.on", BackupValueKind.Bool),
         new("eq.preset", BackupValueKind.Text),
@@ -223,6 +224,7 @@ public sealed class BackupState
     public bool FlowMarker { get; set; } = true;
     public FlowSettings Flow { get; set; } = new();
     public bool SongColoredProgress { get; set; } = true;
+    public bool CleanTitles { get; set; } = true;
     public string LyricsStyle { get; set; } = "classic";
     public EqualizerSettings Equalizer { get; set; } = new();
     public bool DownloadLiked { get; set; }
@@ -269,6 +271,7 @@ public static class BackupSettings
             ["playback.pairTransitions"] = JsonSerializer.Serialize(flow.PairTransitions, FlowJsonContext.Relaxed.DictionaryStringTransitionChoice),
             ["playback.flowPlaylists"] = Strings(flow.FlowPlaylists),
             ["nowPlaying.songColoredProgress"] = state.SongColoredProgress,
+            ["nowPlaying.cleanTitles"] = state.CleanTitles,
             ["nowPlaying.lyricsStyle"] = state.LyricsStyle,
             ["eq.on"] = eq.IsOn,
             ["eq.gains"] = Numbers(eq.Gains),
@@ -364,6 +367,7 @@ public static class BackupSettings
                     break;
                 case "playback.flowPlaylists": ok = ParseStrings(value) is { } lists && Apply(() => MergePlaylists(state.Flow.FlowPlaylists, lists)); break;
                 case "nowPlaying.songColoredProgress": ok = Bool(value, v => state.SongColoredProgress = v); break;
+                case "nowPlaying.cleanTitles": ok = Bool(value, v => state.CleanTitles = v); break;
                 case "nowPlaying.lyricsStyle": ok = Text(value, v => state.LyricsStyle = v.Length > 0 ? v : "classic"); break;
                 case "eq.on": ok = Bool(value, v => state.Equalizer.IsOn = v); break;
                 case "eq.preset": ok = Text(value, v => preset = v); break;

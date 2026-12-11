@@ -62,7 +62,7 @@ public sealed partial class RadioPage : Page
     private static CardItem Station(AppSettings.RecentStation s)
     {
         Uri? art = s.Artwork is { } a && Uri.TryCreate(a, UriKind.Absolute, out var u) ? u : null;
-        var playlist = new Playlist { ProviderID = s.Seed, Provider = App.Services.Provider.Id, Title = s.Name, Artwork = Artwork.FromUrl(art) };
+        var playlist = new Playlist { ProviderID = s.Seed, Provider = App.Services.Provider.Id, Title = s.Kind == "track" ? OpenMusic.Core.Support.TitleNoise.Display(s.Name) : s.Name, Artwork = Artwork.FromUrl(art) };
         var card = new CardItem(MediaItem.Of(playlist), s.Kind switch { "track" => Strings.T("Song Station") + (s.Detail is { } d ? " · " + d : ""), "artist" => Strings.T("Artist Station"), _ => Strings.T("Mix Station") })
         {
             Station = s,

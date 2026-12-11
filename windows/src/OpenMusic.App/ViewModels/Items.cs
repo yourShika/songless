@@ -49,7 +49,7 @@ public sealed class CardItem
     public CardItem(MediaItem item)
     {
         Item = item;
-        Title = item.Title;
+        Title = item.DisplayTitle;
         Subtitle = item switch
         {
             MediaItem.AlbumItem a => a.Album.Kind == AlbumKind.Album
@@ -92,7 +92,7 @@ public sealed partial class TrackRow : ObservableObject
         Track = track;
         Index = index;
         Number = showNumber ? (track.TrackNumber ?? index + 1).ToString(CultureInfo.InvariantCulture) : "";
-        Title = track.Title;
+        Title = track.DisplayTitle;
         Artist = track.ArtistLine;
         Album = track.Album?.Title ?? "";
         DurationText = Format.Time(track.Duration);
@@ -203,7 +203,7 @@ public sealed partial class QueueRow : ObservableObject
     public QueueRow(QueueEntry entry)
     {
         Entry = entry;
-        Title = entry.Track.Title;
+        Title = entry.Track.DisplayTitle;
         Artist = entry.Track.ArtistLine;
         Artwork = entry.Track.Artwork?.Url(120);
         DurationText = Format.Time(entry.Track.Duration);
@@ -240,7 +240,7 @@ public sealed class SearchSuggestion
     public static SearchSuggestion ForItem(MediaItem item) => new()
     {
         Item = item,
-        Text = item.Title,
+        Text = item.DisplayTitle,
         Detail = item switch
         {
             MediaItem.ArtistItem => "Artist",

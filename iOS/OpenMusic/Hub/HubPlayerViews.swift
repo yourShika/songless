@@ -102,7 +102,7 @@ struct HubDevicesSheet: View {
                 Text("This iPhone").foregroundStyle(here ? Color.songless : .primary)
                 Group {
                     if let track = player.current {
-                        let line = track.artistLine.isEmpty ? track.title : "\(track.title) · \(track.artistLine)"
+                        let line = track.artistLine.isEmpty ? track.displayTitle : "\(track.displayTitle) · \(track.artistLine)"
                         player.isPlaying ? Text(verbatim: line) : Text("Paused: \(line)")
                     } else {
                         Text("Not playing")
@@ -203,11 +203,11 @@ struct RemoteNowPlayingView: View {
                         .scaleEffect(remote.state.isPlaying ? 1 : 0.9)
                         .animation(.spring(response: 0.45, dampingFraction: 0.72), value: remote.state.isPlaying)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .accessibilityLabel("Artwork for \(remote.track.title)")
+                        .accessibilityLabel("Artwork for \(remote.track.displayTitle)")
                 }
                 .padding(.vertical, 24)
                 VStack(alignment: .leading, spacing: 2) {
-                    MarqueeText(text: remote.track.title, font: .title2.weight(.heavy))
+                    MarqueeText(text: remote.track.displayTitle, font: .title2.weight(.heavy))
                     Text(remote.track.artistLine)
                         .font(.body.weight(.medium))
                         .foregroundStyle(.white.opacity(0.65))

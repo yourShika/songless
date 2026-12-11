@@ -62,6 +62,7 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID.
 | `playback.pairTransitions` | data | | Transitions made in the editor, by `"<song id>><song id>"`. Joins the device's; the backup's wins for the same pair. |
 | `playback.flowPlaylists` | strings | | Playlists played in Flow, `"<service>\|<id>"`. Joins the device's. |
 | `nowPlaying.songColoredProgress` | bool | | |
+| `nowPlaying.cleanTitles` | bool | | Clean Up Song Titles: hides tags such as (Official Video) in shown titles. |
 | `nowPlaying.lyricsStyle` | text | | `classic`, `glow`, `focus`, `bounce` or `wave`. |
 | `eq.on` | bool | | |
 | `eq.preset` | text | | The preset the gains came from; missing when they were set by hand. Without `eq.gains`, the preset's gains are taken. |

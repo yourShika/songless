@@ -804,6 +804,10 @@
     <value>Du hast gewählt, deine eigene Client-ID zu verwenden. Füge sie unter „Einstellungen“ › „Spotify“ › „Erweitert“ ein oder schalte die Option aus.</value>
     <comment>You chose to use your own Client ID. Paste it in Settings › Spotify › Advanced, or turn that option off.</comment>
   </data>
+  <data name="T_1B8882C0" xml:space="preserve">
+    <value>Blendet Zusätze wie (Official Video) oder [Lyrics] in Songtiteln aus. Die Songs selbst bleiben unverändert.</value>
+    <comment>Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same.</comment>
+  </data>
   <data name="T_1B8A71B8" xml:space="preserve">
     <value>Von SoundCloud abmelden?</value>
     <comment>Sign out of SoundCloud?</comment>
@@ -3899,6 +3903,10 @@
   <data name="T_87DDF419" xml:space="preserve">
     <value>Dieses Gerät synchronisiert nicht mehr.</value>
     <comment>This device stopped syncing.</comment>
+  </data>
+  <data name="T_87E1DCDB" xml:space="preserve">
+    <value>Songtitel aufräumen</value>
+    <comment>Clean Up Song Titles</comment>
   </data>
   <data name="T_87F62CB7" xml:space="preserve">
     <value>Wird geprüft …</value>

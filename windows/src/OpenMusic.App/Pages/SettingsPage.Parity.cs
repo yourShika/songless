@@ -232,6 +232,7 @@ public sealed partial class SettingsPage
             FlowMarker = v.FlowMarker,
             Flow = v.Flow,
             SongColoredProgress = v.SongColoredProgress,
+            CleanTitles = v.CleanTitles,
             LyricsStyle = v.LyricsStyle,
             Equalizer = v.Equalizer,
             DownloadLiked = v.DownloadLiked,
@@ -263,6 +264,7 @@ public sealed partial class SettingsPage
         v.Canvas = state.Canvas;
         v.FlowMarker = state.FlowMarker;
         v.SongColoredProgress = state.SongColoredProgress;
+        v.CleanTitles = state.CleanTitles;
         v.LyricsStyle = state.LyricsStyle;
         v.Language = state.Language;
         v.BackupCarried = state.Carried.Select(p => (p.Key, Value: CarriedElement(p.Value)))
