@@ -1430,5 +1430,21 @@
   "kind": "feature",
   "commit": "",
   "text": "Parity with the iPhone: lyrics styles (Classic, Focus, Glow, Wave, Bounce), karaoke, Reduce Vocals, Share Lyrics card, Canvas menu, Choose Canvas editor and black-bar zoom"
+ },
+ {
+  "app": "ios",
+  "version": "1.68.00",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "commit": "",
+  "text": "Song titles without (Official Video), [Lyrics] and the like (Settings › Now Playing › Clean Up Song Titles, on); audit fixes: pairing links ask first, sharing the library is per hub, one backup format with Windows (transitions included), damaged saved files set aside and the last good copy used; Canvas: no cover over it on a sideways swipe, a stuck loop is loaded again; swiping up scrolls to the lyrics, only down closes the player; artist page buttons no longer break words"
+ },
+ {
+  "app": "windows",
+  "version": "1.36.00",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "commit": "",
+  "text": "Song titles without (Official Video), [Lyrics] and the like (Settings › Now Playing › Clean Up Song Titles, on); audit fixes: first-run setup, pairing links ask first and pin the hub, sharing the library is per hub, one backup format with the iPhone, damaged saved files set aside, a failed start says so and exits, old hosted sync removed; Canvas: a stuck loop is loaded again"
  }
 ]

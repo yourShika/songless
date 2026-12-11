@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.68.00** · 2026-12-11 · New: Song titles without (Official Video), [Lyrics] and the like (Settings › Now Playing › Clean Up Song Titles, on); audit fixes: pairing links ask first, sharing the library is per hub, one backup format with Windows (transitions included), damaged saved files set aside and the last good copy used; Canvas: no cover over it on a sideways swipe, a stuck loop is loaded again; swiping up scrolls to the lyrics, only down closes the player; artist page buttons no longer break words
 - **1.67.00** · 2026-12-11 · New: Fewer YouTube requests: after its bot check YouTube is asked for one song every 3 min (the first answer ends the pause), downloads, Canvas and Flow wait; Flow's streams are cached, songs YouTube refused and failed measurements aren't asked again for 30 min
 - **1.66.00** · 2026-12-11 · New: iPhone: the progress bar marks where Flow's transition into the next song starts and how long it lasts (Settings › Flow, on by default) (e723559)
 - **1.65.00** · 2026-12-11 · New: Transition editor (iPhone): tap the box to add a curve point, tap a point to remove it (870674c)
@@ -136,6 +137,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.36.00** · 2026-12-11 · New: Song titles without (Official Video), [Lyrics] and the like (Settings › Now Playing › Clean Up Song Titles, on); audit fixes: first-run setup, pairing links ask first and pin the hub, sharing the library is per hub, one backup format with the iPhone, damaged saved files set aside, a failed start says so and exits, old hosted sync removed; Canvas: a stuck loop is loaded again
 - **1.35.00** · 2026-12-11 · New: Parity with the iPhone: lyrics styles (Classic, Focus, Glow, Wave, Bounce), karaoke, Reduce Vocals, Share Lyrics card, Canvas menu, Choose Canvas editor and black-bar zoom
 - **1.34.00** · 2026-12-11 · New: Parity with the iPhone: Home, New and Library merge every service (find, sort, one service), artist across services, album chips, Follow and Add to Library; songless:// commands and pasted links, Play from SoundCloud Instead, Spotify history, Keep Screen On, Spotify wake, Download Liked, Keep Downloaded, offline banner, Save Queue as Playlist, Share
 - **1.33.01** · 2026-12-11 · Fix: Canvas: songs without a music video aren't searched again for 3 days
