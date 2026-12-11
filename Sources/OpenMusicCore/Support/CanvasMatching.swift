@@ -13,6 +13,12 @@ public enum CanvasMatching {
         public var video: Track
         public var score: Int
         public var why: String
+
+        public init(video: Track, score: Int, why: String) {
+            self.video = video
+            self.score = score
+            self.why = why
+        }
     }
 
     /// A video that was turned down, and why (for the diagnostics log).
