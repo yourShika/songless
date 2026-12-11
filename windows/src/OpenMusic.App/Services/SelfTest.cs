@@ -176,6 +176,7 @@ public static class SelfTest
                 Application.Current.Exit();
                 return false;
             default:
+                if (await SelfTestData.Run(parts[0], arg)) break; // win-n-data
                 Log.Error($"selftest: unknown command {line}");
                 break;
         }
