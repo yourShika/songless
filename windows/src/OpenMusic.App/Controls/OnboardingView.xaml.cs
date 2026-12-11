@@ -1,8 +1,7 @@
 using System.ComponentModel;
 using OpenMusic.App.Services;
 using OpenMusic.Core;
-using OpenMusic.Sync;
-using OpenMusic.Sync.Account;
+using OpenMusic.Providers.SoundCloud;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -15,42 +14,24 @@ using VirtualKey = Windows.System.VirtualKey;
 namespace OpenMusic.App.Controls;
 
 /// <summary>
-/// The first run (onboarding/flow.md): Welcome, Your music, Sync (optional), Approve this PC (only when another device
-/// holds the account's key), then Home. It shows once: finishing or skipping any step sets
-/// <see cref="AppSettings.Data.WelcomeDone"/>, which no update resets. UI thread only.
-/// <para>Sign-ins go through <see cref="AccountService"/> as everywhere else; whatever is in flight when the listener moves
-/// on is ignored here (each step's work checks <see cref="_generation"/> after every await) but a sign-in that finishes
-/// still counts: the account connects as if it had finished on screen.</para>
+/// The first-run setup (docs/onboarding.md): Welcome, Your Music (sign in to YouTube Music, Spotify and SoundCloud, all
+/// optional), Your iPhone (the Songless Hub, optional), then Home. It shows once: finishing or skipping any step sets
+/// <see cref="AppSettings.Data.WelcomeDone"/>, which no update resets. Nothing here needs an account of Songless's own:
+/// sign-ins go to the services themselves, and the hub is the listener's own. UI thread only.
 /// </summary>
 public sealed partial class OnboardingView : UserControl
 {
-    public enum Step { Welcome, Music, Sync, Approve }
+    public enum Step { Welcome, Services, Devices }
 
-    private static string Here => Strings.T("this PC");
-    private static string Name => ProductInfo.Name;
-
-    /// <summary>The listener finished or skipped the flow: the shell shows Home.</summary>
+    /// <summary>The listener finished or skipped the setup: the shell shows Home.</summary>
     public event Action? Finished;
 
     public Step Current { get; private set; }
-    public bool CanGoBack => Current is Step.Music or Step.Sync && !_busy;
+    public bool CanGoBack => Current is Step.Services or Step.Devices;
 
-    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _resendTimer;
-    private int _resendLeft;
-    private int _generation;
-    private bool _busy;
     private bool _youTubeChosen;
-    private bool _approveNeeded;
     private bool _finished;
-    private bool _serverSwitched;
-    private bool _approvedShown;
-    private string? _approveShape;
-    /// <summary>The server was switched but this process couldn't restart: sync still points at the old server.</summary>
-    private bool _restartRequired;
-    private ClerkEmailChallenge? _challenge;
-    private Uri? _checkedServer;
-    private KeyComparison? _shownComparison;
-    private SyncHub? _sync;
+    private bool _watching;
 
     public OnboardingView()
     {
@@ -58,66 +39,57 @@ public sealed partial class OnboardingView : UserControl
         OpenMusic.App.Services.Strings.Localize(this);
         YouTubeArt.Content = BrandMarks.YouTubeMusic(64);
         SpotifyArt.Content = BrandMarks.Spotify(64);
+        SoundCloudArt.Content = BrandMarks.SoundCloud(44);
         YouTubeMark.Content = BrandMarks.YouTubeMusic(40);
         SpotifyMark.Content = BrandMarks.Spotify(40);
+        SoundCloudMark.Content = BrandMarks.SoundCloud(40);
         YouTubeGoogleMark.Content = BrandMarks.Google(14);
-        AppleMark.Content = BrandMarks.Apple(17);
-        GoogleMark.Content = BrandMarks.Google(16);
-        WelcomeTitle.Text = Name;
-        StepEyebrow.Text = Strings.F("Optional {0} account", Name);
-        _resendTimer = DispatcherQueue.CreateTimer();
-        _resendTimer.Interval = TimeSpan.FromSeconds(1);
-        _resendTimer.Tick += (_, _) => TickResend();
+        WelcomeTitle.Text = ProductInfo.Name;
         Card.Shadow = new ThemeShadow();
-        BrowserSignIn.Completing += () =>
-        {
-            BrowserCancelButton.IsEnabled = BrowserReopenButton.IsEnabled = false;
-            BrowserBar.Message = Strings.T("Finishing sign-in…");
-        };
         SizeChanged += (_, e) => Layout(e.NewSize);
         AddHandler(KeyDownEvent, new KeyEventHandler(Root_KeyDown), true);
     }
 
     // MARK: Showing
 
-    /// <summary>Shows the flow at <paramref name="step"/> (Welcome on a first launch; Sync after a restart to switch servers).</summary>
+    /// <summary>Shows the setup at <paramref name="step"/> (Welcome on a first launch).</summary>
     public void Start(Step step)
     {
         _finished = false;
-        _sync = App.Services.Sync;
-        App.Services.Provider.PropertyChanged -= Provider_PropertyChanged;
-        App.Services.Provider.PropertyChanged += Provider_PropertyChanged;
-        if (_sync is { } sync)
-        {
-            sync.Account.PropertyChanged -= Account_PropertyChanged;
-            sync.Account.PropertyChanged += Account_PropertyChanged;
-            sync.Service.PropertyChanged -= Service_PropertyChanged;
-            sync.Service.PropertyChanged += Service_PropertyChanged;
-        }
+        Watch(true);
         Show(step);
+    }
+
+    /// <summary>Follows the services' sign-ins and the hub while the setup is on screen.</summary>
+    private void Watch(bool on)
+    {
+        if (on == _watching) return;
+        _watching = on;
+        var services = App.Services;
+        foreach (var provider in services.Providers)
+        {
+            provider.PropertyChanged -= Provider_PropertyChanged;
+            if (on) provider.PropertyChanged += Provider_PropertyChanged;
+        }
+        services.Hub.Changed -= Hub_Changed;
+        if (on) services.Hub.Changed += Hub_Changed;
     }
 
     private void Show(Step step)
     {
-        _generation++;
         Current = step;
         WelcomeStep.Visibility = Visible(step == Step.Welcome);
-        MusicStep.Visibility = Visible(step == Step.Music);
-        SyncStep.Visibility = Visible(step == Step.Sync);
-        ApproveStep.Visibility = Visible(step == Step.Approve);
+        MusicStep.Visibility = Visible(step == Step.Services);
+        DevicesStep.Visibility = Visible(step == Step.Devices);
         WelcomeArt.Visibility = Visible(step == Step.Welcome);
-        MusicArt.Visibility = Visible(step == Step.Music);
-        SyncArt.Visibility = Visible(step == Step.Sync);
-        ApproveArt.Visibility = Visible(step == Step.Approve);
+        MusicArt.Visibility = Visible(step == Step.Services);
+        DevicesArt.Visibility = Visible(step == Step.Devices);
         StepHost.VerticalAlignment = step == Step.Welcome ? VerticalAlignment.Center : VerticalAlignment.Top;
         StepHeader.Visibility = Visible(step != Step.Welcome);
-        StepEyebrow.Visibility = Visible(step == Step.Sync);
-        StepNote.Visibility = Visible(step == Step.Sync);
         (StepTitle.Text, StepBody.Text) = step switch
         {
-            Step.Music => (Strings.T("Your music"), Strings.T("Choose where your music comes from. You can change this later in Settings.")),
-            Step.Sync => (Strings.T("Pick up where you left off."), Strings.T("Sign in to see what's playing on your other devices and move it here with one tap.")),
-            Step.Approve => (Strings.T("Approve this PC"), StepBody.Text),
+            Step.Services => (Strings.T("Your music"), Strings.T("Choose where your music comes from. You can change this later in Settings.")),
+            Step.Devices => (Strings.T("Connect to your iPhone"), Strings.T("With a Songless Hub, this PC and your iPhone see what the other plays, control it, and move playback between them.")),
             _ => ("", ""),
         };
         LayoutPadding();
@@ -125,36 +97,20 @@ public sealed partial class OnboardingView : UserControl
         switch (step)
         {
             case Step.Welcome:
-                SetFooter(Strings.T("Get Started"), accent: true, enabled: true);
+                SetFooter(Strings.T("Get Started"), accent: true);
                 break;
-            case Step.Music:
-                UpdateYouTube();
+            case Step.Services:
+                UpdateServices();
                 break;
-            case Step.Sync:
-                SetFooter(Strings.T("Not Now"), accent: false, enabled: true);
-                UpdateSync();
-                break;
-            case Step.Approve:
-                SetFooter(Strings.T("Do This Later"), accent: false, enabled: true);
-                UpdateApprove();
+            case Step.Devices:
+                UpdateHub();
                 break;
         }
         UpdatePips();
         ShellPage.Current.OnboardingStepChanged();
         Animate();
-        // Focus the step's first choice, quietly (programmatic focus draws no focus box).
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-        {
-            Control? first = step switch
-            {
-                Step.Welcome => PrimaryButton,
-                Step.Music => PrimaryButton,
-                Step.Sync => AppleButton.Visibility == Visibility.Visible ? AppleButton : GoogleButton.Visibility == Visibility.Visible ? GoogleButton : EmailBox,
-                _ => CodesMatchButton.Visibility == Visibility.Visible && ApproveCompare.Visibility == Visibility.Visible ? CodesMatchButton : PrimaryButton,
-            };
-            // Pointer focus: Enter and Space work at once, and no focus box shows until the keyboard moves it.
-            first?.Focus(FocusState.Pointer);
-        });
+        // Focus the step's main button, quietly (pointer focus draws no focus box until the keyboard moves it).
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => PrimaryButton.Focus(FocusState.Pointer));
     }
 
     private void Animate()
@@ -177,15 +133,15 @@ public sealed partial class OnboardingView : UserControl
 
     private static Visibility Visible(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
 
-    private void SetFooter(string text, bool accent, bool enabled)
+    private void SetFooter(string text, bool accent)
     {
         PrimaryButton.Content = text;
         PrimaryButton.Style = (Style)Resources[accent ? "FooterAccentButtonStyle" : "FooterButtonStyle"];
-        PrimaryButton.IsEnabled = enabled;
+        PrimaryButton.IsEnabled = true;
         SecondaryButton.Visibility = Visibility.Collapsed;
     }
 
-    /// <summary>Where you are: Your music, Sync, and Approve when this PC needs it. Welcome shows none.</summary>
+    /// <summary>Where you are: Your music, then Your iPhone. Welcome shows none.</summary>
     private void UpdatePips()
     {
         Pips.Children.Clear();
@@ -194,8 +150,8 @@ public sealed partial class OnboardingView : UserControl
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Pips, "");
             return;
         }
-        var count = _approveNeeded ? 3 : 2;
-        var index = Current switch { Step.Music => 0, Step.Sync => 1, _ => 2 };
+        const int count = 2;
+        var index = Current == Step.Services ? 0 : 1;
         for (var i = 0; i < count; i++)
         {
             Pips.Children.Add(new Rectangle { Style = (Style)Resources[i == index ? "PipOnStyle" : "PipOffStyle"] });
@@ -215,14 +171,7 @@ public sealed partial class OnboardingView : UserControl
         Footer.Padding = narrow ? new Thickness(28, 12, 28, 20) : new Thickness(44, 12, 44, 28);
     }
 
-    /// <summary>The sign-in column is as wide as the step allows, up to 480: a form, not a banner.</summary>
-    private void SyncStep_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        var width = Math.Min(480, e.NewSize.Width);
-        SignInChoices.Width = PrivacyRow.Width = ServerSection.Width = width;
-    }
-
-    /// <summary>Welcome has no header (its content is centered); other steps' forms start just under their heading.</summary>
+    /// <summary>Welcome has no header (its content is centered); other steps' rows start just under their heading.</summary>
     private void LayoutPadding()
     {
         var narrow = ActualWidth > 0 && ActualWidth < 860;
@@ -241,38 +190,25 @@ public sealed partial class OnboardingView : UserControl
     {
         switch (Current)
         {
-            case Step.Welcome: Show(Step.Music); break;
-            case Step.Music when !App.Services.Provider.AuthStatus.IsSignedIn && !_youTubeChosen: UseYouTubeSignedOut(); break;
-            case Step.Music: Show(Step.Sync); break;
-            case Step.Sync: Finish("not now"); break;
-            case Step.Approve: Finish("approve later"); break;
+            case Step.Welcome: Show(Step.Services); break;
+            case Step.Services when !App.Services.Provider.AuthStatus.IsSignedIn && !_youTubeChosen: UseYouTubeSignedOut(); break;
+            case Step.Services: Show(Step.Devices); break;
+            case Step.Devices: Finish(App.Services.Hub.IsPaired ? "done" : "not now"); break;
         }
     }
 
     private void Secondary_Click(object sender, RoutedEventArgs e) => GoBack();
 
-    /// <summary>Spotify signs in through the listener's own Spotify app, a few steps that Settings › Services shows: leave
-    /// the welcome for them (YouTube Music works meanwhile).</summary>
-    private void SpotifySetUp_Click(object sender, RoutedEventArgs e)
-    {
-        Finish("spotify setup");
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => ShellPage.Current.Navigate("settings", "services"));
-    }
-
     public void GoBack()
     {
         if (!CanGoBack) return;
-        BrowserSignIn.Cancel();
-        Show(Current == Step.Sync ? Step.Music : Step.Welcome);
+        Show(Current == Step.Devices ? Step.Services : Step.Welcome);
     }
 
     private void Root_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key != VirtualKey.Escape) return;
-        if (BrowserSignIn.IsWaiting) BrowserSignIn.Cancel();
-        else if (ServerPanel.Visibility == Visibility.Visible) ToggleServer(false);
-        else if (CanGoBack) GoBack();
-        else return;
+        if (e.Key != VirtualKey.Escape || !CanGoBack) return;
+        GoBack();
         e.Handled = true;
     }
 
@@ -280,28 +216,33 @@ public sealed partial class OnboardingView : UserControl
     {
         if (_finished) return;
         _finished = true;
-        _generation++;
-        BrowserSignIn.Cancel();
-        _resendTimer.Stop();
-        App.Services.Provider.PropertyChanged -= Provider_PropertyChanged;
-        if (_sync is { } sync)
-        {
-            sync.Account.PropertyChanged -= Account_PropertyChanged;
-            sync.Service.PropertyChanged -= Service_PropertyChanged;
-        }
+        Watch(false);
         var settings = App.Services.Settings;
         settings.Values.WelcomeDone = true;
-        settings.Values.OnboardingResume = null;
         settings.SaveNow();
         Log.Info($"onboarding: finished at {Current} ({how})");
         Finished?.Invoke();
+    }
+
+    /// <summary>Leaves the setup for a page of Settings that finishes a step (Spotify's own app, the hub's pairing).</summary>
+    private void FinishThenOpen(string how, string settingsSection)
+    {
+        Finish(how);
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => ShellPage.Current.Navigate("settings", settingsSection));
     }
 
     // MARK: Your music
 
     private void Provider_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(IMusicProvider.AuthStatus)) DispatcherQueue.TryEnqueue(UpdateYouTube);
+        if (e.PropertyName == nameof(IMusicProvider.AuthStatus)) DispatcherQueue.TryEnqueue(UpdateServices);
+    }
+
+    private void UpdateServices()
+    {
+        UpdateYouTube();
+        UpdateSpotify();
+        UpdateSoundCloud();
     }
 
     private void UpdateYouTube()
@@ -316,9 +257,39 @@ public sealed partial class OnboardingView : UserControl
                 ? Strings.T("Ready to play without an account. You can sign in any time.")
                 : Strings.T("Works without an account. Sign in to bring your library, likes and playlists.");
         YouTubeButtons.Visibility = Visible(!signedIn);
-        // Signed-out YouTube Music counts as ready (flow.md), so the step never blocks: its footer goes on without an account.
-        // flow.md's "Use without an account" is the step's one guest action, in the footer; after a sign-in it reads Continue.
-        if (Current == Step.Music) SetFooter(ready ? Strings.T("Continue") : Strings.T("Use without an account"), accent: true, enabled: true);
+        // Signed-out YouTube Music counts as ready, so the step never blocks: its footer goes on without an account.
+        if (Current == Step.Services) SetFooter(ready ? Strings.T("Continue") : Strings.T("Use without an account"), accent: true);
+    }
+
+    /// <summary>Spotify's sign-in needs the listener's own Spotify app (Settings › Services walks through it); signed in,
+    /// the row says so.</summary>
+    private void UpdateSpotify()
+    {
+        var services = App.Services;
+        SpotifyRow.Visibility = Visible(services.Has(ProviderId.Spotify));
+        if (!services.Has(ProviderId.Spotify)) return;
+        var status = services.ProviderFor(ProviderId.Spotify).AuthStatus;
+        SpotifySetUpButton.Visibility = Visible(!status.IsSignedIn);
+        SpotifyDoneIcon.Visibility = Visible(status.IsSignedIn);
+        if (status.IsSignedIn) SpotifyStatus.Text = Strings.F("Signed in as {0}", status.Account?.Name ?? "Spotify");
+    }
+
+    private void UpdateSoundCloud()
+    {
+        var services = App.Services;
+        SoundCloudRow.Visibility = Visible(services.Has(ProviderId.SoundCloud));
+        if (!services.Has(ProviderId.SoundCloud)) return;
+        var provider = services.ProviderFor(ProviderId.SoundCloud);
+        var status = provider.AuthStatus;
+        SoundCloudDoneIcon.Visibility = Visible(status.IsSignedIn);
+        SoundCloudStatus.Text = status.IsSignedIn
+            ? Strings.F("Signed in as {0}", status.Account?.Name ?? "SoundCloud")
+            : status.State == AuthState.Failed && status.Message is { } why
+                ? why
+                : Strings.T("Search and play without an account. Sign in for your likes, playlists and the artists you follow.");
+        // The demo's SoundCloud is the mock catalog: nothing to sign in to.
+        SoundCloudSignInButton.Visibility = Visible(!status.IsSignedIn && provider is SoundCloudProvider);
+        SoundCloudSignInButton.Content = status.State == AuthState.SigningIn ? Strings.T("Signing In…") : Strings.T("Sign In");
     }
 
     /// <summary>The two buttons sit side by side while they fit (large text sizes stack them).</summary>
@@ -337,619 +308,47 @@ public sealed partial class OnboardingView : UserControl
         ShellPage.Current.SignInToYouTube();
     }
 
-    /// <summary>YouTube Music without an account: ready, and on to Sync in the same tap.</summary>
+    /// <summary>YouTube Music without an account: ready, and on to the next step in the same tap.</summary>
     private void UseYouTubeSignedOut()
     {
         _youTubeChosen = true;
         Log.Info("onboarding: YouTube Music without an account");
         UpdateYouTube();
-        Show(Step.Sync);
+        Show(Step.Devices);
     }
 
-    // MARK: Sync
+    /// <summary>Spotify signs in through the listener's own Spotify app, a few steps that Settings › Services shows: leave
+    /// the setup for them (YouTube Music and SoundCloud work meanwhile).</summary>
+    private void SpotifySetUp_Click(object sender, RoutedEventArgs e) => FinishThenOpen("spotify setup", "services");
 
-    private AccountService? Account => _sync?.Account;
-
-    private void Account_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    /// <summary>SoundCloud signs in on soundcloud.com in a window of its own; the row follows the provider's status.</summary>
+    private void SoundCloudSignIn_Click(object sender, RoutedEventArgs e)
     {
-        if (Current == Step.Sync && e.PropertyName is nameof(AccountService.SocialProviders) or nameof(AccountService.Server) or nameof(AccountService.ServerProblem))
-            UpdateSync();
+        if (App.Services.SoundCloud is not { } soundCloud) return;
+        Log.Info("onboarding: SoundCloud sign-in");
+        SoundCloudSignInWindow.Show(soundCloud, ActualTheme);
     }
 
-    private void UpdateSync()
+    // MARK: Your iPhone (the Songless Hub)
+
+    private void Hub_Changed()
     {
-        if (Account is not { } account)
-        {
-            SignInChoices.Visibility = Visibility.Collapsed;
-            return;
-        }
-        // Before the server's sign-in settings load, both buttons show (the hosted server has both); after, only what it has on.
-        UpdateChoices();
-        var server = account.Server;
-        ServerInUse.Visibility = Visible(server.IsCustom || _serverSwitched);
-        ServerInUse.Text = Strings.F("Signing in on {0}", server.Url.Host);
-        // flow.md's line, naming the server actually in use, and who handles sign-in.
-        PrivacyLine.Text = server.IsCustom || _serverSwitched
-            ? Strings.F("{0} sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices.", server.Url.Host)
-            : Strings.F("{0}'s server sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices.", Name);
-        ServerLinkText.Text = server.IsCustom || _serverSwitched ? Strings.T("Use a different server") : Strings.T("Use your own server");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ServerLink, ServerLinkText.Text);
-        if (account.ServerProblem is { } problem && !_busy && !SignInError.IsOpen)
-            ShowError(account.Server.IsCustom ? Strings.F("Can't reach {0}", account.Server.Url.Host) : Strings.F("Can't reach {0}'s server", Name), problem, warning: true);
-        SetBusy(_busy);
+        if (Current == Step.Devices) UpdateHub();
     }
 
-    private bool _signedInShown;
-
-    /// <summary>
-    /// Which sign-in parts show: one thing at a time, so the form fits without scrolling half a button out of view. While
-    /// a code is on its way the Apple and Google buttons step aside (Use a different email brings them back); while the
-    /// server panel is open, so does the whole sign-in (closing it brings it back).
-    /// </summary>
-    private void UpdateChoices()
+    private void UpdateHub()
     {
-        if (Account is not { } account) return;
-        IReadOnlyList<ClerkOAuthProvider> social = account.IsReady ? account.SocialProviders : [ClerkOAuthProvider.Apple, ClerkOAuthProvider.Google];
-        var serverOpen = ServerPanel.Visibility == Visibility.Visible;
-        var choosing = !_signedInShown && !serverOpen && _challenge is null;
-        // While the browser sign-in waits, the email row steps aside too (the buttons stay, dimmed, to show what's running).
-        var browserWaiting = BrowserBar.IsOpen;
-        AppleButton.Visibility = Visible(choosing && social.Contains(ClerkOAuthProvider.Apple));
-        GoogleButton.Visibility = Visible(choosing && social.Contains(ClerkOAuthProvider.Google));
-        OrDivider.Visibility = Visible(choosing && !browserWaiting && social.Count > 0);
-        EmailPanel.Visibility = Visible(choosing && !browserWaiting);
-        CodePanel.Visibility = Visible(!_signedInShown && !serverOpen && _challenge is not null);
+        var hub = App.Services.Hub;
+        HubDoneIcon.Visibility = Visible(hub.IsPaired);
+        HubStatus.Text = hub.IsPaired
+            ? hub.StatusText
+            : hub.IsAllowed
+                ? Strings.T("A small relay you run yourself, on this PC or another computer at home. Nothing goes through a cloud.")
+                : hub.StatusText;
+        HubSetUpButton.Visibility = Visible(hub.IsAllowed && !hub.IsPaired);
+        SetFooter(hub.IsPaired ? Strings.T("Done") : Strings.T("Not Now"), accent: hub.IsPaired);
     }
 
-    private void SetBusy(bool busy)
-    {
-        _busy = busy;
-        foreach (var control in new Control[] { AppleButton, GoogleButton, EmailBox, ResendButton, ChangeEmailButton, CodeBox, ServerLink, CheckServerButton, ServerBox, UseServerButton })
-            control.IsEnabled = !busy;
-        if (_restartRequired)
-        {
-            // Signing in now would sign the account in on a server this PC's sync isn't using.
-            foreach (var control in new Control[] { AppleButton, GoogleButton, EmailBox, SendCodeButton, CodeBox, VerifyButton, ServerLink })
-                control.IsEnabled = false;
-            return;
-        }
-        SendCodeButton.IsEnabled = !busy && LooksLikeEmail(EmailBox.Text);
-        VerifyButton.IsEnabled = !busy && Digits(CodeBox.Text).Length == 6;
-        CheckServerButton.IsEnabled = !busy && ServerBox.Text.Trim().Length > 0;
-        ResendButton.IsEnabled = !busy && _resendLeft == 0;
-        SignInProgress.Visibility = Visible(busy && !BrowserBar.IsOpen);
-        ShellPage.Current.OnboardingStepChanged();
-    }
-
-    private static bool LooksLikeEmail(string text)
-    {
-        var t = text.Trim();
-        var at = t.IndexOf('@');
-        return at > 0 && t.IndexOf('.', at) > at + 1 && !t.EndsWith('.') && !t.Contains(' ');
-    }
-
-    private static string Digits(string text) => new(text.Where(char.IsAsciiDigit).ToArray());
-
-    private void ShowError(string title, string message, bool warning = false)
-    {
-        SignInError.Severity = warning ? InfoBarSeverity.Warning : InfoBarSeverity.Error;
-        SignInError.Title = title;
-        SignInError.Message = message;
-        SignInError.IsOpen = true;
-    }
-
-    private void EmailBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        SendCodeButton.IsEnabled = !_busy && LooksLikeEmail(EmailBox.Text);
-        if (SignInError.IsOpen && SignInError.Severity == InfoBarSeverity.Error) SignInError.IsOpen = false;
-    }
-
-    private void EmailBox_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key != VirtualKey.Enter) return;
-        e.Handled = true;
-        if (SendCodeButton.IsEnabled) _ = SendCodeAsync();
-        else if (EmailBox.Text.Trim().Length > 0) ShowError(Strings.T("Check the email address"), Strings.T("Enter the whole address, like name@example.com."));
-    }
-
-    private void SendCode_Click(object sender, RoutedEventArgs e) => _ = SendCodeAsync();
-
-    private async Task SendCodeAsync()
-    {
-        if (Account is not { } account || _busy) return;
-        var generation = _generation;
-        var email = EmailBox.Text.Trim();
-        SignInError.IsOpen = false;
-        SetBusy(true);
-        try
-        {
-            var challenge = await account.StartEmailAsync(email);
-            if (generation != _generation) return;
-            _challenge = challenge;
-            ShowCodeStep(challenge.Email);
-            Log.Info($"onboarding: email code sent ({challenge.Kind})");
-        }
-        catch (Exception e)
-        {
-            if (generation != _generation) return;
-            Log.Error($"onboarding: send code: {e.GetType().Name}");
-            ShowError(Strings.T("Couldn't send a code"), Explain(e));
-        }
-        finally
-        {
-            if (generation == _generation) SetBusy(false);
-        }
-        if (generation == _generation && _challenge is not null) CodeBox.Focus(FocusState.Programmatic);
-    }
-
-    private void ShowCodeStep(string email)
-    {
-        UpdateChoices();
-        CodeSentText.Text = Strings.F("Enter the 6-digit code sent to {0}.", email);
-        CodeBox.Text = "";
-        StartResendCountdown();
-    }
-
-    private void StartResendCountdown()
-    {
-        _resendLeft = 30;
-        TickResend(start: true);
-        _resendTimer.Start();
-    }
-
-    private void TickResend(bool start = false)
-    {
-        if (!start) _resendLeft = Math.Max(0, _resendLeft - 1);
-        ResendButton.Content = _resendLeft > 0 ? Strings.F("Resend code in {0} s", _resendLeft) : Strings.T("Resend code");
-        ResendButton.IsEnabled = _resendLeft == 0 && !_busy;
-        if (_resendLeft == 0) _resendTimer.Stop();
-    }
-
-    private void CodeBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        var digits = Digits(CodeBox.Text);
-        VerifyButton.IsEnabled = !_busy && digits.Length == 6;
-        if (SignInError.IsOpen && SignInError.Severity == InfoBarSeverity.Error && digits.Length > 0) SignInError.IsOpen = false;
-        // Six digits typed or pasted ("482 913" too): sign in at once.
-        if (digits.Length == 6 && !_busy && CodeBox.Text.Trim().Length <= 7) _ = VerifyAsync();
-    }
-
-    private void CodeBox_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key != VirtualKey.Enter) return;
-        e.Handled = true;
-        if (VerifyButton.IsEnabled) _ = VerifyAsync();
-    }
-
-    private void Verify_Click(object sender, RoutedEventArgs e) => _ = VerifyAsync();
-
-    private async Task VerifyAsync()
-    {
-        if (Account is not { } account || _challenge is not { } challenge || _busy) return;
-        var generation = _generation;
-        SignInError.IsOpen = false;
-        SetBusy(true);
-        try
-        {
-            var user = await account.VerifyEmailAsync(challenge, Digits(CodeBox.Text));
-            Log.Info("onboarding: signed in with an email code");
-            await AfterSignInAsync(user, generation);
-        }
-        catch (Exception e)
-        {
-            if (generation != _generation || _finished) return;
-            Log.Error($"onboarding: verify: {e.GetType().Name} {(e as ClerkException)?.Code}");
-            var (title, message) = e switch
-            {
-                ClerkException { Code: "form_code_incorrect" } => (Strings.T("That code isn't right"), Strings.T("Check the latest email and try again, or send a new code.")),
-                ClerkException { Code: "verification_expired" } => (Strings.T("That code expired"), Strings.T("Send a new code and enter it within ten minutes.")),
-                ClerkException { Code: "verification_failed" } => (Strings.T("Too many tries"), Strings.T("Send a new code, then enter it.")),
-                _ => (Strings.T("Couldn't sign in"), Explain(e)),
-            };
-            ShowError(title, message);
-            SetBusy(false);
-            CodeBox.SelectAll();
-            CodeBox.Focus(FocusState.Programmatic);
-        }
-    }
-
-    private void Resend_Click(object sender, RoutedEventArgs e) => _ = ResendAsync();
-
-    private async Task ResendAsync()
-    {
-        if (Account is not { } account || _challenge is not { } challenge || _busy) return;
-        var generation = _generation;
-        SignInError.IsOpen = false;
-        SetBusy(true);
-        try
-        {
-            _challenge = await account.StartEmailAsync(challenge.Email);
-            if (generation != _generation) return;
-            CodeSentText.Text = Strings.F("A new code is on its way to {0}.", challenge.Email);
-            CodeBox.Text = "";
-            StartResendCountdown();
-        }
-        catch (Exception e)
-        {
-            if (generation == _generation) ShowError(Strings.T("Couldn't send a new code"), Explain(e));
-        }
-        finally
-        {
-            if (generation == _generation) SetBusy(false);
-        }
-        if (generation == _generation) CodeBox.Focus(FocusState.Programmatic);
-    }
-
-    private void ChangeEmail_Click(object sender, RoutedEventArgs e)
-    {
-        _challenge = null;
-        _resendTimer.Stop();
-        _resendLeft = 0;
-        SignInError.IsOpen = false;
-        UpdateChoices();
-        EmailBox.Focus(FocusState.Programmatic);
-        EmailBox.SelectAll();
-    }
-
-    private void Apple_Click(object sender, RoutedEventArgs e) => _ = BrowserAsync(ClerkOAuthProvider.Apple);
-
-    private void Google_Click(object sender, RoutedEventArgs e) => _ = BrowserAsync(ClerkOAuthProvider.Google);
-
-    private async Task BrowserAsync(ClerkOAuthProvider provider)
-    {
-        if (Account is not { } account || _busy) return;
-        var generation = _generation;
-        SignInError.IsOpen = false;
-        SetBusy(true);
-        try
-        {
-            var user = await BrowserSignIn.RunAsync(account, provider, opened: () =>
-            {
-                if (generation != _generation) return;
-                BrowserBar.Title = Strings.F("Finish signing in with {0} in your browser", provider.Name);
-                BrowserBar.Message = Strings.F("{0} continues when you're done.", Name);
-                BrowserBar.IsOpen = true;
-                UpdateChoices();
-                BrowserCancelButton.IsEnabled = BrowserReopenButton.IsEnabled = true;
-                SignInProgress.Visibility = Visibility.Collapsed;
-                BrowserCancelButton.Focus(FocusState.Programmatic);
-            });
-            BrowserBar.IsOpen = false;
-            App.MainWindow?.BringToFront();
-            await AfterSignInAsync(user, generation);
-        }
-        catch (Exception e)
-        {
-            BrowserBar.IsOpen = false;
-            UpdateChoices();
-            if (generation != _generation || _finished) return;
-            Log.Info($"onboarding: {provider.Name} sign-in ended: {e.GetType().Name} {(e as ClerkException)?.Code}");
-            App.MainWindow?.BringToFront();
-            if (BrowserSignIn.Describe(e, provider) is { } message) ShowError(Strings.F("Couldn't sign in with {0}", provider.Name), message);
-            SetBusy(false);
-            (provider == ClerkOAuthProvider.Apple ? AppleButton : GoogleButton).Focus(FocusState.Programmatic);
-        }
-    }
-
-    private void BrowserCancel_Click(object sender, RoutedEventArgs e) => BrowserSignIn.Cancel();
-
-    /// <summary>The browser page was closed or lost: the same sign-in, opened again.</summary>
-    private void BrowserReopen_Click(object sender, RoutedEventArgs e) => _ = BrowserSignIn.ReopenAsync();
-
-    private static string Explain(Exception e) => BrowserSignIn.Describe(e) ?? Strings.T("Try again.");
-
-    /// <summary>Signed in: connect this PC, then Approve when another device holds the key, else Home.</summary>
-    private async Task AfterSignInAsync(ClerkUser user, int generation)
-    {
-        var sync = _sync!;
-        if (generation == _generation && !_finished)
-        {
-            SignedInBar.Title = Strings.F("Signed in as {0}", user.DisplayName);
-            SignedInBar.Message = Strings.T("Connecting this PC…");
-            SignedInBar.IsOpen = true;
-            BrowserBar.IsOpen = false;
-            _signedInShown = true;
-            UpdateChoices();
-        }
-        // The sign-in counts even if the listener moved on meanwhile.
-        await sync.DidSignInAsync();
-        if (generation != _generation || _finished) return;
-        var service = sync.Service;
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        // The first device of an account makes the key at once; a later one asks the device that has it.
-        while (DateTime.UtcNow < deadline && service.KeyStatus is not KeyStatus.Available && !(service.IsRegistered && service.KeyHolders.Count > 0))
-        {
-            await Task.Delay(250);
-            if (generation != _generation || _finished) return;
-        }
-        Log.Info($"onboarding: after sign-in, key {SyncHub.Describe(service.KeyStatus)}, {service.KeyHolders.Count} holder(s)");
-        if (service.KeyStatus is KeyStatus.Available || service.KeyHolders.Count == 0)
-        {
-            Finish("signed in");
-            return;
-        }
-        _approveNeeded = true;
-        SetBusy(false);
-        Show(Step.Approve);
-    }
-
-    // MARK: Use your own server
-
-    private void ServerLink_Click(object sender, RoutedEventArgs e) => ToggleServer(ServerPanel.Visibility != Visibility.Visible);
-
-    private void ToggleServer(bool open)
-    {
-        ServerPanel.Visibility = Visible(open);
-        UpdateChoices();
-        ServerChevron.Glyph = open ? "" : "";
-        if (open)
-        {
-            if (ServerBox.Text.Length == 0 && Account?.Server is { IsCustom: true } custom) ServerBox.Text = custom.Url.AbsoluteUri;
-            ServerBox.Focus(FocusState.Programmatic);
-            _ = BringIntoViewSoonAsync(ServerPanel);
-        }
-        else
-        {
-            ServerLink.Focus(FocusState.Programmatic);
-            StepScroller.ChangeView(null, 0, null);
-        }
-    }
-
-    private void ServerBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        CheckServerButton.IsEnabled = !_busy && ServerBox.Text.Trim().Length > 0;
-        if (_checkedServer is not null || ServerResult.IsOpen)
-        {
-            _checkedServer = null;
-            ServerResult.IsOpen = false;
-        }
-    }
-
-    private void ServerBox_KeyDown(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key != VirtualKey.Enter) return;
-        e.Handled = true;
-        if (_checkedServer is not null && UseServerButton.IsEnabled) _ = UseServerAsync();
-        else if (CheckServerButton.IsEnabled) _ = CheckServerAsync();
-    }
-
-    private void CheckServer_Click(object sender, RoutedEventArgs e) => _ = CheckServerAsync();
-
-    private async Task CheckServerAsync()
-    {
-        if (Account is not { } account || _busy) return;
-        var generation = _generation;
-        var text = ServerBox.Text.Trim();
-        ServerResult.IsOpen = false;
-        _checkedServer = null;
-        ServerCheckingText.Text = Strings.F("Checking {0}…", (SyncServer.Parse(text)?.Host ?? text));
-        ServerChecking.Visibility = Visibility.Visible;
-        SetBusy(true);
-        try
-        {
-            var url = await account.CheckServerAsync(text);
-            if (generation != _generation) return;
-            _checkedServer = url;
-            ServerResult.Severity = InfoBarSeverity.Success;
-            ServerResult.Title = Strings.T("Ready to use");
-            ServerResult.Message = Strings.F("{0} is reachable and set up for sign-in.", url.Host);
-            UseServerButton.Visibility = Visibility.Visible;
-            Log.Info("onboarding: server check passed");
-        }
-        catch (Exception e)
-        {
-            if (generation != _generation) return;
-            ServerResult.Severity = InfoBarSeverity.Error;
-            ServerResult.Title = Strings.T("Can't use this server");
-            ServerResult.Message = Log.Redact(e.Message.Split('\n', 2)[0]);
-            UseServerButton.Visibility = Visibility.Collapsed;
-            Log.Info($"onboarding: server check failed: {e.GetType().Name}");
-        }
-        finally
-        {
-            if (generation == _generation)
-            {
-                ServerChecking.Visibility = Visibility.Collapsed;
-                ServerResult.IsOpen = true;
-                SetBusy(false);
-                // The result (and its Use This Server button) can land below the fold: bring it up once it has its height.
-                _ = BringIntoViewSoonAsync(ServerPanel);
-            }
-        }
-        if (generation == _generation) (_checkedServer is not null ? (Control)UseServerButton : ServerBox).Focus(FocusState.Programmatic);
-    }
-
-    private async Task BringIntoViewSoonAsync(FrameworkElement element)
-    {
-        await Task.Delay(120);
-        var bottom = element.TransformToVisual(StepHost).TransformPoint(new Windows.Foundation.Point(0, element.ActualHeight)).Y + 16;
-        var overflow = bottom - (StepScroller.VerticalOffset + StepScroller.ViewportHeight);
-        if (overflow > 0) StepScroller.ChangeView(null, StepScroller.VerticalOffset + overflow, null);
-    }
-
-    /// <summary>Stops waiting for a slow server (its answer, when it comes, is ignored).</summary>
-    private void CancelCheck_Click(object sender, RoutedEventArgs e)
-    {
-        _generation++;
-        ServerChecking.Visibility = Visibility.Collapsed;
-        SetBusy(false);
-        ServerBox.Focus(FocusState.Programmatic);
-        Log.Info("onboarding: server check cancelled");
-    }
-
-    private void UseServer_Click(object sender, RoutedEventArgs e) => _ = UseServerAsync();
-
-    private async Task UseServerAsync()
-    {
-        if (_sync is not { } sync || _checkedServer is not { } url || _busy) return;
-        var generation = _generation;
-        SetBusy(true);
-        try
-        {
-            if (sync.NeedsRestartToUse(url))
-            {
-                // Sync on this PC is tied to one server for the life of the process: switch, then start again on this step.
-                // The switch is committed once it starts: leaving now would strand the account on a server sync can't use.
-                PrimaryButton.IsEnabled = false;
-                App.Services.Settings.Values.OnboardingResume = "sync";
-                App.Services.Settings.SaveNow();
-                await sync.SwitchServerAsync(url, quiet: true);
-                if (_finished) return;
-                Log.Info("onboarding: switched servers; restarting to use it");
-                var failure = Microsoft.Windows.AppLifecycle.AppInstance.Restart("");
-                // Still here: Restart failed. Sign-in stays off until the app is reopened on the new server; Not Now still works.
-                _restartRequired = true;
-                PrimaryButton.IsEnabled = true;
-                Log.Error($"onboarding: restart failed ({failure})");
-                ServerResult.Severity = InfoBarSeverity.Informational;
-                ServerResult.Title = Strings.F("Restart {0} to finish", Name);
-                ServerResult.Message = Strings.F("{0} couldn't restart by itself ({1}). Close it and open it again; setup continues here.", Name, failure);
-                UseServerButton.Visibility = Visibility.Collapsed;
-                return;
-            }
-            await sync.SwitchServerAsync(url, quiet: true);
-            if (generation != _generation) return;
-            _serverSwitched = true;
-            _checkedServer = null;
-            ServerResult.IsOpen = false;
-            ServerBox.Text = "";
-            ToggleServer(false);
-            UpdateSync();
-            Log.Info("onboarding: using the checked server");
-        }
-        catch (Exception e)
-        {
-            if (generation != _generation) return;
-            ServerResult.Severity = InfoBarSeverity.Error;
-            ServerResult.Title = Strings.T("Couldn't switch servers");
-            ServerResult.Message = Log.Redact(e.Message.Split('\n', 2)[0]);
-            ServerResult.IsOpen = true;
-        }
-        finally
-        {
-            if (generation == _generation) SetBusy(false);
-        }
-        if (generation == _generation && ServerPanel.Visibility != Visibility.Visible)
-            (AppleButton.Visibility == Visibility.Visible ? (Control)AppleButton : EmailBox).Focus(FocusState.Programmatic);
-    }
-
-    // MARK: Approve this PC
-
-    private void Service_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (Current == Step.Approve && !_finished) UpdateApprove();
-    }
-
-    private string HolderName(SyncService service, KeyComparison? comparison = null) =>
-        comparison?.HolderName ?? (service.KeyHolders is { Count: 1 } one ? one[0].Name : "your other device");
-
-    private void UpdateApprove()
-    {
-        if (_sync?.Service is not { } service) return;
-        var status = service.KeyStatus;
-        var comparison = (status as KeyStatus.Comparing)?.Comparison;
-        var holder = HolderName(service, comparison);
-        // Service changes come for many reasons (devices, playback): redraw only when what this step shows changes, so the
-        // buttons keep their focus.
-        var shape = $"{SyncHub.Describe(status)}|{holder}";
-        if (shape == _approveShape) return;
-        _approveShape = shape;
-        StepBody.Text = Strings.F("Open {0} on {1} to approve {2}.", Name, holder, Here);
-        ApproveProblem.IsOpen = false;
-        ApproveWaiting.Visibility = Visibility.Collapsed;
-        ApproveWaitingHint.Visibility = Visibility.Collapsed;
-        ApproveCompare.Visibility = Visibility.Collapsed;
-        switch (status)
-        {
-            case KeyStatus.Available:
-                ApproveWaitingText.Text = Strings.T("This PC is approved.");
-                ApproveWaiting.Visibility = Visibility.Visible;
-                if (_approvedShown) break;
-                _approvedShown = true;
-                var generation = _generation;
-                DispatcherQueue.TryEnqueue(async () =>
-                {
-                    await Task.Delay(900);
-                    if (generation == _generation) Finish("approved");
-                });
-                break;
-            case KeyStatus.Comparing c:
-                _shownComparison = c.Comparison;
-                ApproveCode.Text = KeyDialogs.FormatCode(c.Comparison.Code);
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ApproveCode, Strings.F("Code {0}", string.Join(' ', c.Comparison.Code.ToCharArray())));
-                ApproveCompare.Visibility = Visibility.Visible;
-                var answered = c.Comparison.Confirmed;
-                ApproveAnswers.Visibility = Visible(!answered);
-                ApproveSpinner.Visibility = Visible(answered);
-                ApproveSpinner.IsActive = answered;
-                ApproveInstructions.Text = (c.Comparison.Allowed, answered) switch
-                {
-                    (false, false) => Strings.F("{0} shows a code too. If it's the same, choose Allow there and Codes Match here.", holder),
-                    (false, true) => Strings.F("Now choose Allow on {0}.", holder),
-                    (true, false) => Strings.F("{0} allowed {1}. Choose Codes Match if it showed this same code.", holder, Here),
-                    _ => Strings.T("Your YouTube Music and Spotify sign-ins arrive in a moment."),
-                };
-                break;
-            case KeyStatus.Denied:
-                ShowApproveProblem(Strings.F("{0} didn't allow {1}", holder, Here), Strings.T("Ask again, then choose Allow on the other device when both show the same code."));
-                break;
-            case KeyStatus.Failed f:
-                ShowApproveProblem(Strings.T("This PC wasn't approved"), f.Message);
-                break;
-            case KeyStatus.Mismatch or KeyStatus.Outdated:
-                ShowApproveProblem(Strings.T("This PC has an old key"), Strings.T("Ask again to replace it with your account's current key."));
-                break;
-            default:
-                ApproveWaitingText.Text = Strings.F("Waiting for {0}…", holder);
-                ApproveWaiting.Visibility = Visibility.Visible;
-                ApproveWaitingHint.Text = Strings.F("Nothing on {0}? Open {1} there and keep it online; it asks you to allow this PC.", holder, Name);
-                ApproveWaitingHint.Visibility = Visibility.Visible;
-                break;
-        }
-    }
-
-    private void ShowApproveProblem(string title, string message)
-    {
-        ApproveProblem.Title = title;
-        ApproveProblem.Message = message;
-        ApproveProblem.IsOpen = true;
-    }
-
-    private void CodesMatch_Click(object sender, RoutedEventArgs e)
-    {
-        if (_sync?.Service is not { } service || _shownComparison is not { } shown) return;
-        service.ConfirmKeyCode(shown);
-        Log.Info($"onboarding: codes match ({shown.Code})");
-    }
-
-    private void CodesDontMatch_Click(object sender, RoutedEventArgs e)
-    {
-        if (_sync?.Service is not { } service || _shownComparison is not { } shown) return;
-        service.RejectKeyCode(shown);
-        Log.Info("onboarding: codes don't match");
-    }
-
-    private async void AskAgain_Click(object sender, RoutedEventArgs e)
-    {
-        if (_sync?.Service is not { } service) return;
-        AskAgainButton.IsEnabled = false;
-        try { await service.RequestKeyAgainAsync(); }
-        catch (Exception ex) { ShowApproveProblem("Couldn't ask again", Log.Redact(ex.Message.Split('\n', 2)[0])); }
-        finally { AskAgainButton.IsEnabled = true; }
-    }
-
-#if DEBUG
-    /// <summary>Debug self-test: the approve step with sample data, for screenshots without a second device.</summary>
-    public void PreviewApprove(string holder, string code)
-    {
-        _approveNeeded = true;
-        Show(Step.Approve);
-        StepBody.Text = Strings.F("Open {0} on {1} to approve {2}.", Name, holder, Here);
-        ApproveCode.Text = KeyDialogs.FormatCode(code);
-        ApproveInstructions.Text = Strings.F("{0} shows a code too. If it's the same, choose Allow there and Codes Match here.", holder);
-        ApproveWaiting.Visibility = Visibility.Collapsed;
-        ApproveCompare.Visibility = Visibility.Visible;
-        ApproveAnswers.Visibility = Visibility.Visible;
-    }
-#endif
+    /// <summary>Pairing is in Settings › Devices (run the hub here, or enter another hub's code): leave the setup for it.</summary>
+    private void HubSetUp_Click(object sender, RoutedEventArgs e) => FinishThenOpen("hub setup", "devices");
 }

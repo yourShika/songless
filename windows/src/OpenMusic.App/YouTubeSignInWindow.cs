@@ -96,9 +96,7 @@ public sealed class YouTubeSignInWindow : Window
         header.Children.Add(new TextBlock { Text = Strings.T("Sign in to YouTube Music"), Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
         header.Children.Add(new TextBlock
         {
-            Text = App.Services.Sync?.CanSignOutEverywhere == true
-                ? Strings.F("Sign in with Google. {0} encrypts this sign-in and shares it with the devices you approve.", ProductInfo.Name)
-                : Strings.F("Sign in with Google. Windows protects the sign-in {0} saves on this PC.", ProductInfo.Name),
+            Text = Strings.F("Sign in with Google. Windows protects the sign-in {0} saves on this PC.", ProductInfo.Name),
             Style = Ui.Style("OpenMusicSecondaryCaptionStyle"),
             TextWrapping = TextWrapping.Wrap,
         });

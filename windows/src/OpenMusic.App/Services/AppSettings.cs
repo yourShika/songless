@@ -4,10 +4,9 @@ using System.Text.Json.Serialization;
 namespace OpenMusic.App.Services;
 
 /// <summary>
-/// This PC's preferences, in %LOCALAPPDATA%\OpenMusic\settings.json: theme, whether the welcome page was seen, the stream
-/// preference, the device name sync shows, recent searches and recent radio stations. Nothing secret lives here.
-/// Synced settings (autoplay, recent searches…) are also written through OpenMusic Sync when it's on (<see cref="SyncHub"/>).
-/// UI thread only; saves are debounced.
+/// This PC's preferences, in %LOCALAPPDATA%\OpenMusic\settings.json: theme, whether the first-run setup was finished, the
+/// stream preference, the name this PC shows on the Songless Hub, recent searches and recent radio stations. Nothing secret
+/// lives here. UI thread only; saves are debounced.
 /// </summary>
 public sealed partial class AppSettings
 {
@@ -31,10 +30,9 @@ public sealed partial class AppSettings
         [JsonPropertyName("lyricsStyle")] public string LyricsStyle { get; set; } = "classic";
         /// <summary>Full-screen lyrics show the cover, the song and its controls on the left.</summary>
         [JsonPropertyName("fullscreenCover")] public bool FullscreenCover { get; set; } = true;
-        /// <summary>The first run was finished or skipped; it never shows again (an update doesn't reset it).</summary>
+        /// <summary>The first-run setup was finished or skipped, or this install was in use before it existed; it never
+        /// shows again by itself (an update doesn't reset it).</summary>
         [JsonPropertyName("welcomeDone")] public bool WelcomeDone { get; set; }
-        /// <summary>The first-run step to reopen at the next launch ("sync" after restarting to switch servers).</summary>
-        [JsonPropertyName("onboardingResume")] public string? OnboardingResume { get; set; }
         [JsonPropertyName("streamPreference")] public string StreamPreference { get; set; } = "direct";
         [JsonPropertyName("autoplay")] public bool Autoplay { get; set; } = true;
         [JsonPropertyName("normalize")] public bool Normalize { get; set; } = true;
@@ -107,6 +105,10 @@ public sealed partial class AppSettings
 
     public Data Values { get; }
 
+    /// <summary>A new install: when this run started there was no settings file and nothing else of the app's in its
+    /// folder but logs (a listener who used the app before has at least a window position or a queue saved).</summary>
+    public bool IsNew { get; }
+
     public event Action? RecentSearchesChanged;
 
     /// <summary>Any value changed (raised by <see cref="Save"/>, on the UI thread).</summary>
@@ -115,7 +117,21 @@ public sealed partial class AppSettings
     public AppSettings(string path)
     {
         _path = path;
+        IsNew = !File.Exists(path) && !HasOtherData(Path.GetDirectoryName(path));
         Values = Load(path);
+    }
+
+    private static bool HasOtherData(string? directory)
+    {
+        try
+        {
+            return directory is not null && Directory.Exists(directory)
+                && Directory.EnumerateFileSystemEntries(directory).Any(e => !string.Equals(Path.GetFileName(e), "logs", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 
     private static Data Load(string path)
@@ -166,13 +182,6 @@ public sealed partial class AppSettings
         if (list.Count > MaxRecentSearches) list.RemoveRange(MaxRecentSearches, list.Count - MaxRecentSearches);
         Save();
         RecentSearchesChanged?.Invoke();
-    }
-
-    /// <summary>Another device's list (OpenMusic Sync). Doesn't echo back.</summary>
-    public void ReplaceRecentSearches(IReadOnlyList<string> list)
-    {
-        Values.RecentSearches = [.. list.Take(MaxRecentSearches)];
-        Save();
     }
 
     public void RemoveRecentSearch(string query)

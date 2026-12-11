@@ -23,8 +23,8 @@
     <SelfContained>true</SelfContained>
     <PublishReadyToRun Condition="'$(Configuration)' == 'Release'">true</PublishReadyToRun>
     <!-- Release publishes are trimmed, partially: the framework, the Windows and WinUI projections, and the libraries
-         marked trimmable (OpenMusic.Core and the YouTube provider are IsAotCompatible); the app and OpenMusic.Sync keep
-         everything. OpenMusic.Sync's JSON is reflection-based and the taskbar buttons and app identity use built-in COM
+         marked trimmable (OpenMusic.Core and the YouTube provider are IsAotCompatible); the app keeps everything. Some
+         of the app's JSON is still reflection-based and the taskbar buttons and app identity use built-in COM
          ([ComImport]), so both stay on. See windows/AGENTS.md "Publish size". -->
     <PublishTrimmed Condition="'$(Configuration)' == 'Release' and '$(PublishTrimmed)' == ''">true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
@@ -46,7 +46,6 @@
     <ProjectReference Include="..\OpenMusic.Providers.YouTube\OpenMusic.Providers.YouTube.csproj" />
     <ProjectReference Include="..\OpenMusic.Providers.SoundCloud\OpenMusic.Providers.SoundCloud.csproj" />
     <ProjectReference Include="..\OpenMusic.Providers.Spotify\OpenMusic.Providers.Spotify.csproj" />
-    <ProjectReference Include="..\OpenMusic.Sync\OpenMusic.Sync.csproj" />
     <!-- Songless Hub: the client (pairing, presence, remote control) and the hub itself, which this app can host. -->
     <ProjectReference Include="..\..\..\hub\src\Songless.Hub.Client\Songless.Hub.Client.csproj" />
     <ProjectReference Include="..\..\..\hub\src\Songless.Hub\Songless.Hub.csproj" />
@@ -60,11 +59,11 @@
   <ItemGroup>
     <Content Include="Assets\**\*.png;Assets\**\*.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <!-- ReadyToRun doubles an assembly's size. The three largest are mostly projections OpenMusic calls a little of (the
-       Windows SDK projection, 25 MB of IL, 55 MB compiled; WinUI's, 7 → 16 MB) and BouncyCastle (X25519 at sign-in,
-       5 → 11 MB): they stay IL and the few methods used are compiled on first use. -->
+  <!-- ReadyToRun doubles an assembly's size. The two largest are projections OpenMusic calls a little of (the Windows
+       SDK projection, 25 MB of IL, 55 MB compiled; WinUI's, 7 → 16 MB): they stay IL and the few methods used are
+       compiled on first use. -->
   <ItemGroup>
-    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll;Microsoft.WinUI.dll;BouncyCastle.Cryptography.dll" />
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll;Microsoft.WinUI.dll" />
   </ItemGroup>
   <!-- The 1.8 metapackage ships the Windows AI runtime (onnxruntime, DirectML: 38 MB), the AI and ML projections, Widgets
        and workload components into every self-contained publish, plus a PDB reader. OpenMusic uses none of them (none is

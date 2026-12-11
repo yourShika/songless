@@ -152,24 +152,8 @@
                     </Grid.RowDefinitions>
                     <!-- A soft glow of the playing song's colors at the top of the page (strongest on Home). -->
                     <controls:ColorGlow x:Name="PageGlow" Grid.RowSpan="2" />
-                    <!-- Messages above the page: "Continue from <device>", a page that couldn't load, short notices. Never dialogs. -->
+                    <!-- Messages above the page: a page that couldn't load, short notices, updates. Never dialogs. -->
                     <StackPanel x:Name="InfoBars" Padding="28,10,28,0" Spacing="8">
-                        <InfoBar x:Name="ContinueBar" AutomationProperties.AutomationId="ContinueBar" Severity="Informational" IsClosable="True"
-                                 CloseButtonClick="ContinueBar_CloseButtonClick">
-                            <InfoBar.IconSource><FontIconSource Glyph="&#xE8AF;" /></InfoBar.IconSource>
-                            <InfoBar.ActionButton>
-                                <Button x:Name="ContinuePlayHere" Content="Continue on This PC" Style="{StaticResource AccentButtonStyle}" Click="ContinuePlayHere_Click"
-                                        AutomationProperties.AutomationId="ContinuePlayHere" />
-                            </InfoBar.ActionButton>
-                        </InfoBar>
-                        <!-- Signed in, but another device still has to approve this PC ("Do This Later" in the first run). -->
-                        <InfoBar x:Name="ApproveBar" AutomationProperties.AutomationId="ApproveBar" Severity="Informational" IsClosable="True"
-                                 CloseButtonClick="ApproveBar_CloseButtonClick">
-                            <InfoBar.IconSource><FontIconSource Glyph="&#xE8D7;" /></InfoBar.IconSource>
-                            <InfoBar.ActionButton>
-                                <Button x:Name="ApproveBarAction" Content="Approve" Click="ApproveBarAction_Click" AutomationProperties.AutomationId="ApproveBarAction" />
-                            </InfoBar.ActionButton>
-                        </InfoBar>
                         <InfoBar x:Name="PageErrorBar" AutomationProperties.AutomationId="PageErrorBar" Severity="Warning" IsClosable="True">
                             <InfoBar.ActionButton>
                                 <Button x:Name="PageErrorAction" Content="Try Again" Click="PageErrorAction_Click" AutomationProperties.AutomationId="PageErrorAction" />

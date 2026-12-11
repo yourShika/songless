@@ -13,10 +13,10 @@ namespace OpenMusic.App.Services;
 
 /// <summary>
 /// The app's long-lived objects, created once at launch on the UI thread: the provider, the player and its MediaPlayer
-/// engine, queue persistence, lyrics, the browse caches, settings, OpenMusic Sync and the view models the shell shares.
+/// engine, queue persistence, lyrics, the browse caches, settings, the Songless Hub and the view models the shell shares.
 /// Pages reach it through <see cref="App.Services"/>.
 /// <para>Normal runs use YouTube Music (<see cref="YouTube"/>), its sign-in saved with DPAPI. <c>--demo</c> and
-/// <c>--snapshot</c> run on the mock catalog instead (<see cref="Mock"/>), with no network, sign-in or sync.</para>
+/// <c>--snapshot</c> run on the mock catalog instead (<see cref="Mock"/>), with no network or sign-in.</para>
 /// </summary>
 public sealed partial class AppServices
 {
@@ -72,10 +72,6 @@ public sealed partial class AppServices
     public PlayerViewModel PlayerViewModel { get; }
     public UndoStack Undo { get; } = new();
     public DpapiSecretStore Secrets { get; } = new(Dpapi.SecretsDirectory);
-    /// <summary>OpenMusic Sync against the hosted OpenMusic backend. Songless is local first: off unless
-    /// <c>SONGLESS_HOSTED_SYNC=1</c> (the code stays for later; nothing talks to the hosted server by default).</summary>
-    public SyncHub? Sync { get; private set; }
-
     /// <summary>What plays, for things that show it elsewhere (the local player; a remote device later).</summary>
     public INowPlayingSource NowPlaying { get; }
 
@@ -98,10 +94,7 @@ public sealed partial class AppServices
     /// (private-session.json keeps its end and the earlier private times).</summary>
     public OpenMusic.Core.Library.PrivateSession Private { get; }
 
-    /// <summary>Hosted sync was asked for explicitly.</summary>
-    public static bool HostedSyncEnabled => LaunchEnvironment.Get("SONGLESS_HOSTED_SYNC") == "1";
-
-    /// <summary>The account requests are sent as changed (sign-in, sign-out, a switch, a synced sign-in arriving). Raised
+    /// <summary>The account requests are sent as changed (sign-in, sign-out, a switch). Raised
     /// on the UI thread after the caches were emptied.</summary>
     public event Action? SessionChanged;
 
@@ -224,6 +217,7 @@ public sealed partial class AppServices
         if (!options.NoRestore)
             Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(DataDirectory, options.IsDemo ? "queue-demo.json" : "queue.json")));
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
+        if (options.DeviceName is { Length: > 0 } deviceName) HubService.NameOverride = deviceName;
         Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog);
         NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
@@ -487,7 +481,7 @@ public sealed partial class AppServices
 
     /// <summary>
     /// Restores the saved sign-in (its first, local step: the network check runs on behind it) and the saved queue
-    /// (paused, nothing loaded), then starts OpenMusic Sync. In demo runs, cues the demo song instead.
+    /// (paused, nothing loaded). In demo runs, cues the demo song instead.
     /// </summary>
     public async Task StartAsync()
     {
@@ -554,11 +548,6 @@ public sealed partial class AppServices
             Player.Resume();
         }
         Persistence?.Start();
-        if (!IsDemo && HostedSyncEnabled)
-        {
-            Sync = new SyncHub(this);
-            Sync.Start();
-        }
     }
 }
 

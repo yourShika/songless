@@ -268,6 +268,10 @@
     <value>You played it {0} times.</value>
     <comment>You played it {0} times.</comment>
   </data>
+  <data name="T_0DAFEF24" xml:space="preserve">
+    <value>Sign in to SoundCloud</value>
+    <comment>Sign in to SoundCloud</comment>
+  </data>
   <data name="T_0DC6B4AA" xml:space="preserve">
     <value>Off</value>
     <comment>Off</comment>
@@ -455,6 +459,10 @@
   <data name="T_15C211BD" xml:space="preserve">
     <value>Point the camera at the QR code.</value>
     <comment>Point the camera at the QR code.</comment>
+  </data>
+  <data name="T_15D0C057" xml:space="preserve">
+    <value>Your Other Devices</value>
+    <comment>Your Other Devices</comment>
   </data>
   <data name="T_16080CC5" xml:space="preserve">
     <value>Check the spelling or try a new search.</value>
@@ -1068,6 +1076,10 @@
     <value>Previous Page</value>
     <comment>Previous Page</comment>
   </data>
+  <data name="T_33966FCD" xml:space="preserve">
+    <value>Optional. Songless works fully without it; you can set it up any time in Settings › Devices &amp; Hub.</value>
+    <comment>Optional. Songless works fully without it; you can set it up any time in Settings › Devices &amp; Hub.</comment>
+  </data>
   <data name="T_349F9818" xml:space="preserve">
     <value>With Reduce Motion on, Bounce and Wave fade like Classic. Karaoke, in the full lyrics, fills each line word by word in any style.</value>
     <comment>With Reduce Motion on, Bounce and Wave fade like Classic. Karaoke, in the full lyrics, fills each line word by word in any style.</comment>
@@ -1079,6 +1091,10 @@
   <data name="T_34DC23A3" xml:space="preserve">
     <value>Discord isn't part of this build of Songless.</value>
     <comment>Discord isn't part of this build of Songless.</comment>
+  </data>
+  <data name="T_34ECA435" xml:space="preserve">
+    <value>With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them.</value>
+    <comment>With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them.</comment>
   </data>
   <data name="T_34FEE8A4" xml:space="preserve">
     <value>When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one.</value>
@@ -2848,6 +2864,10 @@
     <value>Playback and settings already sync. Open {0} on {1} and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here.</value>
     <comment>Playback and settings already sync. Open {0} on {1} and allow this iPhone to use your YouTube Music and Spotify sign-ins, or sign in to them here.</comment>
   </data>
+  <data name="T_9D3ACD6D" xml:space="preserve">
+    <value>Search and play without an account. Sign in for your likes, playlists and the artists you follow.</value>
+    <comment>Search and play without an account. Sign in for your likes, playlists and the artists you follow.</comment>
+  </data>
   <data name="T_9DE04614" xml:space="preserve">
     <value>{0} didn't answer. Check the address, or try again once the server is running.</value>
     <comment>{0} didn't answer. Check the address, or try again once the server is running.</comment>
@@ -3476,6 +3496,10 @@
     <value>That's {0} hours of music.</value>
     <comment>That's {0} hours of music.</comment>
   </data>
+  <data name="T_C255B228" xml:space="preserve">
+    <value>Paired</value>
+    <comment>Paired</comment>
+  </data>
   <data name="T_C26730FB" xml:space="preserve">
     <value>Cancel Download (Waiting)</value>
     <comment>Cancel Download (Waiting)</comment>
@@ -4080,6 +4104,10 @@
     <value>The sign-in changed before the request went out.</value>
     <comment>The sign-in changed before the request went out.</comment>
   </data>
+  <data name="T_E944958C" xml:space="preserve">
+    <value>Set Up the Hub</value>
+    <comment>Set Up the Hub</comment>
+  </data>
   <data name="T_E9780F27" xml:space="preserve">
     <value>This sign-in syncs to your other devices.</value>
     <comment>This sign-in syncs to your other devices.</comment>
@@ -4179,6 +4207,10 @@
   <data name="T_F0A54D3E" xml:space="preserve">
     <value>Signed in as {0}</value>
     <comment>Signed in as {0}</comment>
+  </data>
+  <data name="T_F175CB1E" xml:space="preserve">
+    <value>A small relay you run yourself, on a computer at home. Nothing goes through a cloud.</value>
+    <comment>A small relay you run yourself, on a computer at home. Nothing goes through a cloud.</comment>
   </data>
   <data name="T_F1776509" xml:space="preserve">
     <value>Single</value>

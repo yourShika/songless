@@ -4,7 +4,6 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using OpenMusic.Core.Sync;
 
 namespace OpenMusic.Core.Support;
 
@@ -30,10 +29,6 @@ public static class OpenMusicJson
     public static T? Deserialize<T>(string json, JsonTypeInfo<T> typeInfo) => JsonSerializer.Deserialize(json, typeInfo);
 
     public static T? Deserialize<T>(ReadOnlySpan<byte> utf8, JsonTypeInfo<T> typeInfo) => JsonSerializer.Deserialize(utf8, typeInfo);
-
-    /// <summary>A synced setting's value text (<see cref="SettingEntry.Value"/>): <c>true</c>, <c>2.5</c>,
-    /// <c>["daft punk"]</c>, as Swift writes them.</summary>
-    public static string EncodeSetting<T>(T value, JsonTypeInfo<T> typeInfo) => Serialize(value, typeInfo);
 
     /// <summary>
     /// Rewrites STJ's relaxed-escaping output into exactly what Swift's JSONEncoder writes. Inside strings: "/" is
@@ -124,15 +119,6 @@ public static class OpenMusicJson
 [JsonSerializable(typeof(List<QueueEntry>))]
 [JsonSerializable(typeof(PlayedTrack))]
 [JsonSerializable(typeof(PlayerSnapshot))]
-[JsonSerializable(typeof(PlaybackAnchor))]
-[JsonSerializable(typeof(QueueWindow))]
-[JsonSerializable(typeof(HandoffState))]
-[JsonSerializable(typeof(SyncCommand))]
-[JsonSerializable(typeof(SyncCommandKind))]
-[JsonSerializable(typeof(CommandResult))]
-[JsonSerializable(typeof(DeviceInfo))]
-[JsonSerializable(typeof(SettingEntry))]
-[JsonSerializable(typeof(List<SettingEntry>))]
 [JsonSerializable(typeof(bool))]
 [JsonSerializable(typeof(double))]
 [JsonSerializable(typeof(int))]

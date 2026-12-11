@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The first run, over the whole window below the title bar, in the shape of Windows 11's setup screens: one card on
-     Mica with art on the left and the step on the right, the step's buttons at its bottom right. Steps: Welcome, Your
-     music, Sync (optional), Approve this PC (only when another device holds the account's key), then Home. Every step
-     has a way past it. The flow and its words are shared with the Mac and iPhone apps (onboarding/flow.md). -->
+<!-- The first-run setup, over the whole window below the title bar, in the shape of Windows 11's setup screens: one card
+     on Mica with art on the left and the step on the right, the step's buttons at its bottom right. Steps: Welcome, Your
+     Music (YouTube Music, Spotify, SoundCloud), Your iPhone (the Songless Hub, optional), then Home. Every step has a way
+     past it. The iPhone app has the same steps (docs/onboarding.md). -->
 <UserControl
     x:Class="OpenMusic.App.Controls.OnboardingView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -25,12 +25,6 @@
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="Padding" Value="16,14,16,16" />
             <Setter Property="ColumnSpacing" Value="16" />
-        </Style>
-        <Style x:Key="SignInButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="MinHeight" Value="36" />
-            <Setter Property="Padding" Value="12,6" />
         </Style>
         <Style x:Key="FooterButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
             <Setter Property="MinWidth" Value="120" />
@@ -84,22 +78,20 @@
                     <Border Style="{StaticResource ArtPlateStyle}" Width="120" Height="120" CornerRadius="60" HorizontalAlignment="Right" VerticalAlignment="Bottom">
                         <ContentPresenter x:Name="SpotifyArt" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
+                    <Border Style="{StaticResource ArtPlateStyle}" Width="84" Height="84" CornerRadius="42" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,0">
+                        <ContentPresenter x:Name="SoundCloudArt" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
                 </Grid>
-                <Grid x:Name="SyncArt" Visibility="Collapsed" Width="240" Height="190">
+                <Grid x:Name="DevicesArt" Visibility="Collapsed" Width="240" Height="190">
                     <Border Style="{StaticResource ArtPlateStyle}" Width="150" Height="150" CornerRadius="75" HorizontalAlignment="Left" VerticalAlignment="Top">
-                        <FontIcon Glyph="&#xE7F8;" FontSize="64" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                        <FontIcon Glyph="&#xE977;" FontSize="64" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                     </Border>
                     <Border Style="{StaticResource ArtPlateStyle}" Width="104" Height="104" CornerRadius="52" HorizontalAlignment="Right" VerticalAlignment="Bottom">
                         <FontIcon Glyph="&#xE8EA;" FontSize="44" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                     </Border>
                     <Border Width="44" Height="44" CornerRadius="22" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="40,52,0,0"
                             Background="{ThemeResource OnboardingAccentBrush}" BorderBrush="{ThemeResource OnboardingPlateBrush}" BorderThickness="3">
-                        <FontIcon Glyph="&#xE72E;" FontSize="18" Foreground="{ThemeResource OnboardingOnAccentBrush}" />
-                    </Border>
-                </Grid>
-                <Grid x:Name="ApproveArt" Visibility="Collapsed">
-                    <Border Style="{StaticResource ArtPlateStyle}">
-                        <FontIcon Glyph="&#xE8D7;" FontSize="68" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                        <FontIcon Glyph="&#xE71B;" FontSize="18" Foreground="{ThemeResource OnboardingOnAccentBrush}" />
                     </Border>
                 </Grid>
             </Grid>
@@ -112,12 +104,8 @@
                 </Grid.RowDefinitions>
                 <!-- The step's heading stays put; only the form below it scrolls. -->
                 <StackPanel x:Name="StepHeader" Padding="44,48,44,0" Visibility="Collapsed">
-                    <TextBlock x:Name="StepEyebrow" Text="Optional Songless account" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                               FontWeight="SemiBold" Margin="0,0,0,4" Visibility="Collapsed" AutomationProperties.AutomationId="OnboardingEyebrow" />
                     <TextBlock x:Name="StepTitle" Style="{StaticResource StepTitleStyle}" AutomationProperties.HeadingLevel="Level1" AutomationProperties.AutomationId="OnboardingTitle" />
                     <TextBlock x:Name="StepBody" Style="{StaticResource StepBodyStyle}" Margin="0,0,0,16" AutomationProperties.AutomationId="OnboardingBody" />
-                    <TextBlock x:Name="StepNote" Style="{StaticResource OpenMusicSecondaryTextStyle}" Margin="0,-8,0,16" Visibility="Collapsed"
-                               AutomationProperties.AutomationId="OnboardingNote" Text="This account is for sync, separate from your music sign-in." />
                 </StackPanel>
                 <!-- A hairline under the heading while the form is scrolled, so the form reads as passing under it. -->
                 <Rectangle x:Name="HeaderDivider" Grid.Row="1" Height="1" VerticalAlignment="Top" Margin="44,0,44,0" Fill="{ThemeResource DividerStrokeColorDefaultBrush}"
@@ -132,10 +120,10 @@
                                    Margin="0,0,0,8" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock x:Name="WelcomeTitle" Text="Songless" Style="{StaticResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
                             <TextBlock x:Name="WelcomeLine" Style="{StaticResource StepBodyStyle}" FontSize="18" MaxWidth="440" HorizontalAlignment="Left"
-                                       Text="YouTube Music in one fast player, on all your devices." />
+                                       Text="YouTube Music, Spotify and SoundCloud in one fast player, with your own playlists across all of them." />
                         </StackPanel>
 
-                        <!-- 2. Your music -->
+                        <!-- 2. Your Music -->
                         <StackPanel x:Name="MusicStep" Visibility="Collapsed" Spacing="0">
 
                             <Grid x:Name="YouTubeRow" Style="{StaticResource ServiceRowStyle}" AutomationProperties.Name="YouTube Music">
@@ -146,13 +134,13 @@
                                 <ContentPresenter x:Name="YouTubeMark" VerticalAlignment="Top" Margin="0,2,0,0" />
                                 <StackPanel Grid.Column="1" Spacing="2">
                                     <TextBlock Text="YouTube Music" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                    <Grid ColumnSpacing="6">
+                                    <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <FontIcon x:Name="YouTubeDoneIcon" Glyph="&#xEC61;" FontSize="14" Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="Collapsed"
-                                                  VerticalAlignment="Top" Margin="0,2,0,0" AutomationProperties.AccessibilityView="Raw" />
+                                                  VerticalAlignment="Top" Margin="0,2,6,0" AutomationProperties.AccessibilityView="Raw" />
                                         <TextBlock x:Name="YouTubeStatus" Grid.Column="1" Style="{StaticResource OpenMusicSecondaryCaptionStyle}" FontSize="13" AutomationProperties.LiveSetting="Polite"
                                                    AutomationProperties.AutomationId="OnboardingYouTubeStatus"
                                                    Text="Works without an account. Sign in to bring your library, likes and playlists." />
@@ -178,186 +166,85 @@
                                 <ContentPresenter x:Name="SpotifyMark" VerticalAlignment="Top" Margin="0,2,0,0" />
                                 <StackPanel Grid.Column="1" Spacing="2">
                                     <TextBlock Text="Spotify" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                    <TextBlock Style="{StaticResource OpenMusicSecondaryCaptionStyle}" FontSize="13" AutomationProperties.AutomationId="OnboardingSpotifyStatus"
-                                               TextWrapping="Wrap" Text="Plays through Spotify Connect (Premium). Spotify needs an app of your own for that, set up once in Settings." />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon x:Name="SpotifyDoneIcon" Glyph="&#xEC61;" FontSize="14" Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="Collapsed"
+                                                  VerticalAlignment="Top" Margin="0,2,6,0" AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock x:Name="SpotifyStatus" Grid.Column="1" Style="{StaticResource OpenMusicSecondaryCaptionStyle}" FontSize="13" AutomationProperties.AutomationId="OnboardingSpotifyStatus"
+                                                   AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap"
+                                                   Text="Plays through Spotify Connect (Premium). Spotify needs an app of your own for that, set up once in Settings." />
+                                    </Grid>
                                 </StackPanel>
                                 <!-- Spotify's sign-in needs the listener's own Client ID (Settings › Services walks through it). -->
                                 <Button x:Name="SpotifySetUpButton" Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0" Content="Set Up in Settings"
                                         Click="SpotifySetUp_Click" AutomationProperties.AutomationId="OnboardingSpotifySetUp" />
                             </Grid>
+
+                            <Grid x:Name="SoundCloudRow" Style="{StaticResource ServiceRowStyle}" Margin="0,8,0,0" AutomationProperties.Name="SoundCloud">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter x:Name="SoundCloudMark" VerticalAlignment="Top" Margin="0,2,0,0" />
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock Text="SoundCloud" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <FontIcon x:Name="SoundCloudDoneIcon" Glyph="&#xEC61;" FontSize="14" Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="Collapsed"
+                                                  VerticalAlignment="Top" Margin="0,2,6,0" AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock x:Name="SoundCloudStatus" Grid.Column="1" Style="{StaticResource OpenMusicSecondaryCaptionStyle}" FontSize="13" TextWrapping="Wrap"
+                                                   AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="OnboardingSoundCloudStatus"
+                                                   Text="Search and play without an account. Sign in for your likes, playlists and the artists you follow." />
+                                    </Grid>
+                                </StackPanel>
+                                <Button x:Name="SoundCloudSignInButton" Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0" Content="Sign In"
+                                        Click="SoundCloudSignIn_Click" AutomationProperties.AutomationId="OnboardingSoundCloudSignIn"
+                                        AutomationProperties.Name="Sign in to SoundCloud" />
+                            </Grid>
                         </StackPanel>
 
-                        <!-- 3. Sync (optional) -->
-                        <StackPanel x:Name="SyncStep" Visibility="Collapsed" SizeChanged="SyncStep_SizeChanged">
-
-                            <StackPanel x:Name="SignInChoices" HorizontalAlignment="Left" Spacing="8">
-                                <Button x:Name="AppleButton" Style="{StaticResource SignInButtonStyle}" Click="Apple_Click" AutomationProperties.AutomationId="OnboardingApple" AutomationProperties.Name="Continue with Apple">
-                                    <Grid>
-                                        <ContentPresenter x:Name="AppleMark" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,1" />
-                                        <TextBlock Text="Continue with Apple" HorizontalAlignment="Center" />
-                                    </Grid>
-                                </Button>
-                                <Button x:Name="GoogleButton" Style="{StaticResource SignInButtonStyle}" Click="Google_Click" AutomationProperties.AutomationId="OnboardingGoogle" AutomationProperties.Name="Continue with Google">
-                                    <Grid>
-                                        <ContentPresenter x:Name="GoogleMark" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,0,0,0" />
-                                        <TextBlock Text="Continue with Google" HorizontalAlignment="Center" />
-                                    </Grid>
-                                </Button>
-                                <Grid x:Name="OrDivider" ColumnSpacing="12" Margin="0,6,0,2" AutomationProperties.AccessibilityView="Raw">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="or" Style="{StaticResource OpenMusicTertiaryCaptionStyle}" />
-                                    <Rectangle Grid.Column="2" Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" VerticalAlignment="Center" />
-                                </Grid>
-
-                                <!-- Email: the address, then the code on the same spot. -->
-                                <Grid x:Name="EmailPanel" ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBox x:Name="EmailBox" Header="Email address" PlaceholderText="name@example.com" AutomationProperties.Name="Email address" AutomationProperties.AutomationId="OnboardingEmail"
-                                             TextChanged="EmailBox_TextChanged" KeyDown="EmailBox_KeyDown" IsSpellCheckEnabled="False" />
-                                    <Button x:Name="SendCodeButton" Grid.Column="1" Content="Send Code" MinWidth="104" IsEnabled="False" VerticalAlignment="Bottom" Click="SendCode_Click"
-                                            AutomationProperties.AutomationId="OnboardingSendCode" />
-                                </Grid>
-                                <StackPanel x:Name="CodePanel" Visibility="Collapsed" Spacing="8">
-                                    <TextBlock x:Name="CodeSentText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="OnboardingCodeSent" />
-                                    <Grid ColumnSpacing="8">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox x:Name="CodeBox" Header="6-digit code" PlaceholderText="000 000" MaxLength="12" AutomationProperties.Name="6-digit code" AutomationProperties.AutomationId="OnboardingCode"
-                                                 TextChanged="CodeBox_TextChanged" KeyDown="CodeBox_KeyDown" IsSpellCheckEnabled="False" FontSize="16" CharacterSpacing="120" />
-                                        <Button x:Name="VerifyButton" Grid.Column="1" Content="Sign In" MinWidth="104" Style="{StaticResource AccentButtonStyle}" IsEnabled="False" VerticalAlignment="Bottom" Click="Verify_Click"
-                                                AutomationProperties.AutomationId="OnboardingVerify" />
-                                    </Grid>
-                                    <StackPanel Orientation="Horizontal" Spacing="4">
-                                        <HyperlinkButton x:Name="ResendButton" Content="Resend code" Padding="0,2" Click="Resend_Click" AutomationProperties.AutomationId="OnboardingResend" />
-                                        <TextBlock Text="·" Style="{StaticResource OpenMusicTertiaryCaptionStyle}" VerticalAlignment="Center" Margin="6,0" AutomationProperties.AccessibilityView="Raw" />
-                                        <HyperlinkButton x:Name="ChangeEmailButton" Content="Use a different email" Padding="0,2" Click="ChangeEmail_Click" AutomationProperties.AutomationId="OnboardingChangeEmail" />
-                                    </StackPanel>
-                                </StackPanel>
-
-                                <ProgressBar x:Name="SignInProgress" IsIndeterminate="True" Visibility="Collapsed" Margin="0,2,0,0" AutomationProperties.Name="Signing in" />
-                                <InfoBar x:Name="BrowserBar" Severity="Informational" IsClosable="False" IsOpen="False" AutomationProperties.AutomationId="OnboardingBrowserBar">
-                                    <InfoBar.Content>
-                                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
-                                            <Button x:Name="BrowserReopenButton" Content="Open Again" Click="BrowserReopen_Click" AutomationProperties.AutomationId="OnboardingBrowserReopen" />
-                                            <Button x:Name="BrowserCancelButton" Content="Cancel" Click="BrowserCancel_Click" AutomationProperties.AutomationId="OnboardingBrowserCancel" />
-                                        </StackPanel>
-                                    </InfoBar.Content>
-                                </InfoBar>
-                                <InfoBar x:Name="SignInError" Severity="Error" IsClosable="True" IsOpen="False" AutomationProperties.AutomationId="OnboardingSignInError" />
-                                <InfoBar x:Name="SignedInBar" Severity="Success" IsClosable="False" IsOpen="False" AutomationProperties.AutomationId="OnboardingSignedIn" />
-                            </StackPanel>
-
-                            <!-- What the server sees, in one line. -->
-                            <Grid x:Name="PrivacyRow" HorizontalAlignment="Left" ColumnSpacing="10" Margin="0,20,0,0">
+                        <!-- 3. Your iPhone: the Songless Hub (optional) -->
+                        <StackPanel x:Name="DevicesStep" Visibility="Collapsed" Spacing="16" MaxWidth="520" HorizontalAlignment="Left">
+                            <Grid x:Name="HubRow" Style="{StaticResource ServiceRowStyle}" AutomationProperties.Name="Songless Hub">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <FontIcon Glyph="&#xE72E;" FontSize="16" Margin="0,2,0,0" VerticalAlignment="Top" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
-                                <TextBlock x:Name="PrivacyLine" Grid.Column="1" Style="{StaticResource OpenMusicSecondaryTextStyle}" AutomationProperties.AutomationId="OnboardingPrivacy"
-                                           Text="Songless's server sees when you play and pause, never what you play. Songs, queues and searches are encrypted on your devices." />
-                            </Grid>
-
-                            <!-- Use your own server: one field, checked before anything switches. -->
-                            <StackPanel x:Name="ServerSection" HorizontalAlignment="Left" Margin="0,12,0,0" Spacing="8">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <HyperlinkButton x:Name="ServerLink" Padding="0,2" Click="ServerLink_Click" AutomationProperties.AutomationId="OnboardingServerLink"
-                                                     AutomationProperties.Name="Use your own server">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <TextBlock x:Name="ServerLinkText" Text="Use your own server" />
-                                            <FontIcon x:Name="ServerChevron" Glyph="&#xE70D;" FontSize="10" AutomationProperties.AccessibilityView="Raw" />
-                                        </StackPanel>
-                                    </HyperlinkButton>
-                                </StackPanel>
-                                <TextBlock x:Name="ServerInUse" Style="{StaticResource OpenMusicSecondaryCaptionStyle}" Visibility="Collapsed" AutomationProperties.AutomationId="OnboardingServerInUse" />
-                                <StackPanel x:Name="ServerPanel" Visibility="Collapsed" Spacing="8">
-                                    <Grid ColumnSpacing="8">
+                                <FontIcon Glyph="&#xE703;" FontSize="28" VerticalAlignment="Top" Margin="4,4,4,0" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock Text="Songless Hub" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBox x:Name="ServerBox" Header="Sync server address" PlaceholderText="https://sync.example.com" AutomationProperties.Name="Sync server address"
-                                                 AutomationProperties.AutomationId="OnboardingServerUrl" TextChanged="ServerBox_TextChanged" KeyDown="ServerBox_KeyDown" IsSpellCheckEnabled="False" />
-                                        <Button x:Name="CheckServerButton" Grid.Column="1" Content="Check" MinWidth="80" IsEnabled="False" VerticalAlignment="Bottom" Click="CheckServer_Click"
-                                                AutomationProperties.AutomationId="OnboardingCheckServer" />
+                                        <FontIcon x:Name="HubDoneIcon" Glyph="&#xEC61;" FontSize="14" Foreground="{ThemeResource SystemFillColorSuccessBrush}" Visibility="Collapsed"
+                                                  VerticalAlignment="Top" Margin="0,2,6,0" AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock x:Name="HubStatus" Grid.Column="1" Style="{StaticResource OpenMusicSecondaryCaptionStyle}" FontSize="13" TextWrapping="Wrap"
+                                                   AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="OnboardingHubStatus"
+                                                   Text="A small relay you run yourself, on this PC or another computer at home. Nothing goes through a cloud." />
                                     </Grid>
-                                    <StackPanel x:Name="ServerChecking" Orientation="Horizontal" Spacing="10" Visibility="Collapsed">
-                                        <ProgressRing IsActive="True" Width="16" Height="16" AutomationProperties.AccessibilityView="Raw" />
-                                        <TextBlock x:Name="ServerCheckingText" Style="{StaticResource OpenMusicSecondaryCaptionStyle}" FontSize="13" AutomationProperties.LiveSetting="Polite"
-                                                   VerticalAlignment="Center" AutomationProperties.AutomationId="OnboardingServerChecking" />
-                                        <HyperlinkButton x:Name="CancelCheckButton" Content="Cancel" Padding="4,0" FontSize="13" Click="CancelCheck_Click"
-                                                         AutomationProperties.AutomationId="OnboardingCancelCheck" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
+                                        <Button x:Name="HubSetUpButton" Content="Set Up the Hub" Click="HubSetUp_Click" AutomationProperties.AutomationId="OnboardingHubSetUp" />
                                     </StackPanel>
-                                    <InfoBar x:Name="ServerResult" IsClosable="False" IsOpen="False" AutomationProperties.AutomationId="OnboardingServerResult">
-                                        <InfoBar.ActionButton>
-                                            <Button x:Name="UseServerButton" Content="Use This Server" Click="UseServer_Click" AutomationProperties.AutomationId="OnboardingUseServer" />
-                                        </InfoBar.ActionButton>
-                                    </InfoBar>
-                                    <TextBlock Style="{StaticResource OpenMusicTertiaryCaptionStyle}" TextWrapping="Wrap"
-                                               Text="Everyone on your server signs in there. Songless's server isn't used." />
                                 </StackPanel>
-                            </StackPanel>
-                        </StackPanel>
-
-                        <!-- 4. Approve this PC -->
-                        <StackPanel x:Name="ApproveStep" Visibility="Collapsed">
-                            <TextBlock x:Name="ApproveWhy" Style="{StaticResource OpenMusicSecondaryTextStyle}" MaxWidth="460" HorizontalAlignment="Left" Margin="0,0,0,24"
-                                       AutomationProperties.AutomationId="OnboardingApproveWhy"
-                                       Text="Your YouTube Music and Spotify sign-ins are encrypted with a key only your devices hold. Approving gives this PC that key." />
-                            <StackPanel x:Name="ApproveWaiting" Orientation="Horizontal" Spacing="12" Visibility="Collapsed">
-                                <ProgressRing IsActive="True" Width="20" Height="20" AutomationProperties.AccessibilityView="Raw" />
-                                <TextBlock x:Name="ApproveWaitingText" Style="{StaticResource OpenMusicSecondaryTextStyle}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"
-                                           AutomationProperties.AutomationId="OnboardingApproveWaiting" />
-                            </StackPanel>
-                            <TextBlock x:Name="ApproveWaitingHint" Style="{StaticResource OpenMusicSecondaryCaptionStyle}" MaxWidth="460" HorizontalAlignment="Left" Margin="32,8,0,0"
-                                       Visibility="Collapsed" AutomationProperties.AutomationId="OnboardingApproveHint" />
-                            <StackPanel x:Name="ApproveCompare" Visibility="Collapsed" Spacing="16" MaxWidth="420" HorizontalAlignment="Left">
-                                <Border Style="{StaticResource OpenMusicCodeCardStyle}" Padding="24,14" HorizontalAlignment="Left">
-                                    <TextBlock x:Name="ApproveCode" FontFamily="Segoe UI Variable Display" FontSize="48" FontWeight="SemiBold" CharacterSpacing="80"
-                                               AutomationProperties.AutomationId="OnboardingApproveCode" />
-                                </Border>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <ProgressRing x:Name="ApproveSpinner" IsActive="False" Width="16" Height="16" Visibility="Collapsed" VerticalAlignment="Top" Margin="0,2,10,0"
-                                                  AutomationProperties.AccessibilityView="Raw" />
-                                    <TextBlock x:Name="ApproveInstructions" Grid.Column="1" Style="{StaticResource OpenMusicSecondaryTextStyle}" AutomationProperties.LiveSetting="Polite"
-                                               AutomationProperties.AutomationId="OnboardingApproveInstructions" />
-                                </Grid>
-                                <StackPanel x:Name="ApproveAnswers" Orientation="Horizontal" Spacing="8">
-                                    <Button x:Name="CodesMatchButton" Content="Codes Match" Style="{StaticResource AccentButtonStyle}" MinWidth="140" Click="CodesMatch_Click"
-                                            AutomationProperties.AutomationId="OnboardingCodesMatch" />
-                                    <Button x:Name="CodesDontMatchButton" Content="Codes Don't Match" MinWidth="140" Click="CodesDontMatch_Click"
-                                            AutomationProperties.AutomationId="OnboardingCodesDontMatch" />
-                                </StackPanel>
-                            </StackPanel>
-                            <InfoBar x:Name="ApproveProblem" Severity="Warning" IsClosable="False" IsOpen="False" MaxWidth="420" HorizontalAlignment="Left" Margin="0,16,0,0"
-                                     AutomationProperties.AutomationId="OnboardingApproveProblem">
-                                <InfoBar.ActionButton>
-                                    <Button x:Name="AskAgainButton" Content="Ask Again" Click="AskAgain_Click" AutomationProperties.AutomationId="OnboardingAskAgain" />
-                                </InfoBar.ActionButton>
-                            </InfoBar>
-                            <!-- What Do This Later means. -->
-                            <Grid x:Name="ApproveLaterNote" ColumnSpacing="10" Margin="0,28,0,0" MaxWidth="460" HorizontalAlignment="Left">
+                            </Grid>
+                            <Grid ColumnSpacing="10">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE946;" FontSize="14" Margin="0,2,0,0" VerticalAlignment="Top" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
-                                <TextBlock Grid.Column="1" Style="{StaticResource OpenMusicSecondaryCaptionStyle}" AutomationProperties.AutomationId="OnboardingApproveLater"
-                                           Text="Choose Do This Later to start listening. Until this PC is approved, your sign-ins and what plays on your other devices stay locked here; a banner on Home and Settings › Devices let you finish." />
+                                <TextBlock Grid.Column="1" Style="{StaticResource OpenMusicSecondaryCaptionStyle}" TextWrapping="Wrap" AutomationProperties.AutomationId="OnboardingHubLater"
+                                           Text="Optional. Songless works fully without it; you can set it up any time in Settings › Devices." />
                             </Grid>
                         </StackPanel>
                     </Grid>

@@ -3,14 +3,13 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using OpenMusic.Core.Mock;
 using OpenMusic.Core.Support;
-using OpenMusic.Core.Sync;
 using static OpenMusic.Core.Tests.T;
 
 namespace OpenMusic.Core.Tests;
 
 /// <summary>
-/// The JSON the sync server stores and relays must be exactly what the Swift apps write. The fixtures are written by
-/// scripts/windows-fixtures/generate.sh with the real Swift model sources and JSONEncoder; each test decodes one,
+/// The JSON the apps store and exchange (queues, snapshots, library backups) must be exactly what the Swift apps write.
+/// The fixtures are written by scripts/windows-fixtures/generate.sh with the real Swift model sources and JSONEncoder; each test decodes one,
 /// encodes it again, and builds the same value in C#, and both encodings must equal the fixture as JSON (Swift's key
 /// order is unspecified, so the comparison is structural, with no extra or missing keys and the same number values).
 /// </summary>
@@ -44,14 +43,6 @@ public class WireFormatTests
 
     private static readonly QueueEntry Entry = new(Full, isUserQueued: true, context: PlaybackContext.ForAlbum(AlbumValue), uid: Uid);
     private static readonly QueueEntry AutoEntry = new(Minimal, isAutoplay: true, context: PlaybackContext.Autoplay, uid: Uid2);
-
-    private static readonly PlaybackAnchor Anchor = new()
-    {
-        PositionMs = 72000, PositionAt = 1_800_000_000_123, IsPlaying = true, Rate = 1, DurationMs = 297000, Volume = 0.8,
-        Shuffle = false, Repeat = RepeatMode.All,
-    };
-
-    private static readonly QueueWindow Window = new() { Entries = [Entry, AutoEntry], Index = 1 };
 
     /// <summary>Decode the fixture, re-encode it, and encode <paramref name="built"/>: all three must be the same JSON.</summary>
     private static T RoundTrip<T>(string fixture, JsonTypeInfo<T> info, T built)
@@ -135,7 +126,6 @@ public class WireFormatTests
         var snapshot = OpenMusicJson.Deserialize("""{"version":1,"position":0,"shuffle":false,"repeatMode":"off","savedAt":0}""", Ctx.PlayerSnapshot)!;
         Assert.Empty(snapshot.Queue);
         Assert.Empty(snapshot.RecentlyPlayed);
-        Assert.Empty(OpenMusicJson.Deserialize("""{"index":0}""", Ctx.QueueWindow)!.Entries);
         Assert.Empty(OpenMusicJson.Deserialize("""{}""", Ctx.Lyrics)!.Lines);
     }
 
@@ -143,47 +133,6 @@ public class WireFormatTests
     public void QueueEntryWithoutUidIsRejected() =>
         Assert.ThrowsAny<JsonException>(() => OpenMusicJson.Deserialize("""{"track":{"providerID":"a","provider":"spotify","title":"x"}}""", Ctx.QueueEntry));
 
-    [Fact] public void Anchor_() => RoundTrip("anchor", Ctx.PlaybackAnchor, Anchor);
-
-    [Fact]
-    public void AnchorWithoutDuration() => RoundTrip("anchor-no-duration", Ctx.PlaybackAnchor, new PlaybackAnchor
-    {
-        PositionMs = 1500.5, PositionAt = 1_800_000_000_000, IsPlaying = false, Volume = 1, Shuffle = true, Repeat = RepeatMode.Off,
-    });
-
-    [Fact]
-    public void AnchorLivePosition()
-    {
-        Assert.Equal(74, Anchor.Position(Anchor.PositionAt + 2000), 3);
-        Assert.Equal(297, Anchor.Position(Anchor.PositionAt + 10_000_000), 3);
-        Assert.Equal(72, (Anchor with { IsPlaying = false }).Position(Anchor.PositionAt + 5000), 3);
-    }
-
-    [Fact] public void QueueWindow_() => RoundTrip("queue-window", Ctx.QueueWindow, Window);
-
-    [Fact]
-    public void QueueWindowAroundTheCurrentEntry()
-    {
-        var queue = MakeTracks(200).Select(t => new QueueEntry(t)).ToList();
-        var w = QueueWindow.Around(queue, 50)!;
-        Assert.Equal(20 + 1 + 100, w.Entries.Count);
-        Assert.Equal(20, w.Index);
-        Assert.Equal(queue[50], w.Current);
-        Assert.Null(QueueWindow.Around(queue, null));
-        Assert.Equal(0, QueueWindow.Around(queue, 0)!.Index);
-    }
-
-    [Fact] public void CommandPlay() => RoundTrip("command-play", Ctx.SyncCommand, SyncCommand.Play);
-    [Fact] public void CommandSeek() => RoundTrip("command-seek", Ctx.SyncCommand, SyncCommand.Seek(12345));
-    [Fact] public void CommandVolume() => RoundTrip("command-volume", Ctx.SyncCommand, SyncCommand.SetVolumeTo(0.25));
-
-    [Fact]
-    public void CommandTakeOver() =>
-        RoundTrip("command-takeover", Ctx.SyncCommand, SyncCommand.TakeOver(new HandoffState { Queue = Window.Entries, Index = Window.Index, Anchor = Anchor }));
-
-    [Fact] public void CommandResultOk() => RoundTrip("command-result-ok", Ctx.CommandResult, CommandResult.Success);
-    [Fact] public void CommandResultMessage() => RoundTrip("command-result-message", Ctx.CommandResult, new CommandResult(false, "Nothing to play"));
-    [Fact] public void DeviceInfo_() => RoundTrip("device-info", Ctx.DeviceInfo, new DeviceInfo("Leo's Mac", DevicePlatform.Mac, "Mac16,10", "0.1"));
     [Fact] public void Lyrics_() => RoundTrip("lyrics", Ctx.Lyrics, new Lyrics([new LyricLine(12.5, "First line"), new LyricLine(null, "")], "LRCLIB"));
     [Fact] public void MediaItemAlbum() => RoundTrip("media-item-album", Ctx.MediaItem, MediaItem.Of(AlbumValue));
     [Fact] public void MediaItemTrack() => RoundTrip("media-item-track", Ctx.MediaItem, MediaItem.Of(Minimal));
@@ -209,20 +158,20 @@ public class WireFormatTests
         Position = 0, SavedAt = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000),
     });
 
-    // Settings are JSON text compared as text by SettingsSync, so these must match Swift byte for byte.
+    // Scalars and string lists, written exactly as Swift writes them (escapes, number formats).
 
-    [Fact] public void SettingBool() => Assert.Equal(Fixture("setting-bool"), OpenMusicJson.EncodeSetting(true, Ctx.Boolean));
-    [Fact] public void SettingDouble() => Assert.Equal(Fixture("setting-double"), OpenMusicJson.EncodeSetting(2.5, Ctx.Double));
-    [Fact] public void SettingWholeDouble() => Assert.Equal(Fixture("setting-double-whole"), OpenMusicJson.EncodeSetting(12.0, Ctx.Double));
-    [Fact] public void SettingInt() => Assert.Equal(Fixture("setting-int"), OpenMusicJson.EncodeSetting(30, Ctx.Int32));
+    [Fact] public void SettingBool() => Assert.Equal(Fixture("setting-bool"), OpenMusicJson.Serialize(true, Ctx.Boolean));
+    [Fact] public void SettingDouble() => Assert.Equal(Fixture("setting-double"), OpenMusicJson.Serialize(2.5, Ctx.Double));
+    [Fact] public void SettingWholeDouble() => Assert.Equal(Fixture("setting-double-whole"), OpenMusicJson.Serialize(12.0, Ctx.Double));
+    [Fact] public void SettingInt() => Assert.Equal(Fixture("setting-int"), OpenMusicJson.Serialize(30, Ctx.Int32));
 
     [Fact]
     public void SettingRecentSearchesEscapeLikeSwift() =>
-        Assert.Equal(Fixture("setting-recent-searches"), OpenMusicJson.EncodeSetting(new List<string> { "daft punk", "AC/DC", "Beyoncé", "say \"hi\"" }, Ctx.ListString));
+        Assert.Equal(Fixture("setting-recent-searches"), OpenMusicJson.Serialize(new List<string> { "daft punk", "AC/DC", "Beyoncé", "say \"hi\"" }, Ctx.ListString));
 
     [Fact]
     public void SettingStringsEscapeExactlyLikeSwift() =>
-        Assert.Equal(Fixture("setting-tricky-strings"), OpenMusicJson.EncodeSetting(
+        Assert.Equal(Fixture("setting-tricky-strings"), OpenMusicJson.Serialize(
             new List<string> { "line\u2028sep", "para\u2029sep", "tab\tend", "ctl\u0001\u001f", "bs\bff\f", "nl\nret\r", "del\u007f", "é🎧", "<a&b>'" },
             Ctx.ListString));
 
@@ -231,17 +180,17 @@ public class WireFormatTests
     [InlineData("setting-big-double", 1.5e20)]
     [InlineData("setting-fraction-double", 0.1)]
     public void SettingNumbersWriteLikeSwift(string fixture, double value) =>
-        Assert.Equal(Fixture(fixture), OpenMusicJson.EncodeSetting(value, Ctx.Double));
+        Assert.Equal(Fixture(fixture), OpenMusicJson.Serialize(value, Ctx.Double));
 
     [Fact]
     public void ExponentCaseIsOnlyChangedOutsideStrings() =>
-        Assert.Equal("[\"E=mc2\"]", OpenMusicJson.EncodeSetting(new List<string> { "E=mc2" }, Ctx.ListString));
+        Assert.Equal("[\"E=mc2\"]", OpenMusicJson.Serialize(new List<string> { "E=mc2" }, Ctx.ListString));
 
     [Fact]
     public void SwiftEscapesKeepEmojiAndEscapedBackslashes()
     {
-        Assert.Equal("[\"🎧 mix\"]", OpenMusicJson.EncodeSetting(new List<string> { "🎧 mix" }, Ctx.ListString));
-        Assert.Equal("[\"a\\\\\\/b\"]", OpenMusicJson.EncodeSetting(new List<string> { "a\\/b" }, Ctx.ListString));
+        Assert.Equal("[\"🎧 mix\"]", OpenMusicJson.Serialize(new List<string> { "🎧 mix" }, Ctx.ListString));
+        Assert.Equal("[\"a\\\\\\/b\"]", OpenMusicJson.Serialize(new List<string> { "a\\/b" }, Ctx.ListString));
     }
 }
 
