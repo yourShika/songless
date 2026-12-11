@@ -64,7 +64,26 @@ public sealed partial class YouTubeMusicProvider
     /// </summary>
     public async Task<CanvasClip?> CanvasClipAsync(Track track, string folder, CancellationToken ct = default)
     {
-        var key = track.Extra.GetValueOrDefault("substituteFor") ?? track.Id;
+        var key = CanvasKey(track);
+        // The listener's own choice: none at all, or their stretch of a video (cut again when the cache lost it).
+        switch (CanvasChoices?.Choice(key))
+        {
+            case CanvasChoice.Off:
+                Diag($"{track.Title}: no Canvas (chosen)");
+                return null;
+            case CanvasChoice.Video video:
+                var chosen = ChosenFile(folder, video);
+                if (System.IO.File.Exists(chosen)) return new CanvasClip.File(chosen);
+                try
+                {
+                    return new CanvasClip.File(await CutChosenCanvasAsync(video, folder, null, ct).ConfigureAwait(false));
+                }
+                catch (Exception e) when (e is ProviderException or HttpRequestException or IOException or InvalidDataException)
+                {
+                    Diag($"{track.Title}: cutting the chosen Canvas {video.Id} again failed ({e.Message})");
+                    return null;
+                }
+        }
         var index = new CanvasIndex(Path.Combine(folder, "index.json"));
         // Video id → "ok" or "lyrics": clips read for burnt-in lyrics.
         var checkedText = new CanvasIndex(Path.Combine(folder, "text-checked.json"));
@@ -264,6 +283,12 @@ public static class CanvasSegments
 
     /// <summary>Returns the seconds the saved file covers.</summary>
     public static async Task<double> SaveAsync(Uri url, string userAgent, (long Start, long End) initRange, (long Start, long End) indexRange,
+        double start, double length, string file, CancellationToken ct) =>
+        (await SaveRangeAsync(url, userAgent, initRange, indexRange, start, length, file, ct).ConfigureAwait(false)).Covered;
+
+    /// <summary>Like <see cref="SaveAsync"/>; also says where <paramref name="start"/> falls in the saved file (it begins at
+    /// the first segment's start, a little before).</summary>
+    public static async Task<(double Covered, double Offset)> SaveRangeAsync(Uri url, string userAgent, (long Start, long End) initRange, (long Start, long End) indexRange,
         double start, double length, string file, CancellationToken ct)
     {
         var head = await FetchAsync(url, userAgent, 0, indexRange.End, ct).ConfigureAwait(false);
@@ -301,7 +326,7 @@ public static class CanvasSegments
         // A plain MP4: Media Foundation won't play the fragments on their own.
         var progressive = Mp4Remux.ToProgressive(head.AsSpan(0, (int)initRange.End + 1), body);
         await System.IO.File.WriteAllBytesAsync(file, progressive, ct).ConfigureAwait(false);
-        return covered;
+        return (covered, Math.Max(0, start - firstTime));
     }
 
     private static async Task<byte[]> FetchAsync(Uri url, string userAgent, long from, long to, CancellationToken ct)
