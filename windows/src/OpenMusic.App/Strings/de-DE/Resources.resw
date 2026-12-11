@@ -3492,6 +3492,10 @@
     <value>Anmeldungen</value>
     <comment>Sign-ins</comment>
   </data>
+  <data name="T_77BAA94F" xml:space="preserve">
+    <value>Das Canvas läuft nicht mehr</value>
+    <comment>The Canvas stopped playing</comment>
+  </data>
   <data name="T_77CE7343" xml:space="preserve">
     <value>Zuckerwatte</value>
     <comment>Cotton Candy</comment>

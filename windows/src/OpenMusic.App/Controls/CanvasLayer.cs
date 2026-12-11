@@ -25,7 +25,7 @@ namespace OpenMusic.App.Controls;
 /// </summary>
 internal sealed class CanvasLayer
 {
-    private enum Phase { Looking, Loading, Showing, None, Off }
+    private enum Phase { Looking, Loading, Showing, None, Off, Stopped }
 
     private readonly Grid _host;
     private readonly Border _scrim;
@@ -341,7 +341,7 @@ internal sealed class CanvasLayer
             Log.Info("canvas: the loop stalled for good, dropping it");
             _clip = null;
             _clipTrack = null;
-            SetPhase(Phase.None);
+            SetPhase(Phase.Stopped);
         }
     }
 
@@ -384,6 +384,7 @@ internal sealed class CanvasLayer
             Phase.Loading => T("Loading the Canvas…"),
             Phase.Showing => T("Canvas from the music video"),
             Phase.Off => T("Canvas is off in Settings"),
+            Phase.Stopped => T("The Canvas stopped playing"),
             _ => T("No Canvas for this song"),
         };
         _mark.Visibility = show && _visible ? Visibility.Visible : Visibility.Collapsed;
