@@ -860,6 +860,10 @@
     <value>A straight fade, a little quieter in the middle.</value>
     <comment>A straight fade, a little quieter in the middle.</comment>
   </data>
+  <data name="T_2999FEF8" xml:space="preserve">
+    <value>Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.</value>
+    <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.</comment>
+  </data>
   <data name="T_29AB6F83" xml:space="preserve">
     <value>Play</value>
     <comment>Play</comment>
@@ -1424,6 +1428,10 @@
     <value>Nothing is playing there.</value>
     <comment>Nothing is playing there.</comment>
   </data>
+  <data name="T_49846DA7" xml:space="preserve">
+    <value>Share Playlists, Plays and Transitions</value>
+    <comment>Share Playlists, Plays and Transitions</comment>
+  </data>
   <data name="T_49F5063B" xml:space="preserve">
     <value>Late Night</value>
     <comment>Late Night</comment>
@@ -1731,6 +1739,10 @@
   <data name="T_5969D369" xml:space="preserve">
     <value>Saving SoundCloud's own mixes</value>
     <comment>Saving SoundCloud's own mixes</comment>
+  </data>
+  <data name="T_597642DF" xml:space="preserve">
+    <value>Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay on this iPhone.</value>
+    <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay on this iPhone.</comment>
   </data>
   <data name="T_59E505AC" xml:space="preserve">
     <value>Offline · seen {0}</value>
@@ -3331,6 +3343,10 @@
   <data name="T_B6019D23" xml:space="preserve">
     <value>Recently Added</value>
     <comment>Recently Added</comment>
+  </data>
+  <data name="T_B6130C86" xml:space="preserve">
+    <value>Your Songless playlists, your listening for Stats and your transitions go to this hub and stay the same on its other devices. You can change this later in Devices &amp; Hub.</value>
+    <comment>Your Songless playlists, your listening for Stats and your transitions go to this hub and stay the same on its other devices. You can change this later in Devices &amp; Hub.</comment>
   </data>
   <data name="T_B6386070" xml:space="preserve">
     <value>Pop</value>

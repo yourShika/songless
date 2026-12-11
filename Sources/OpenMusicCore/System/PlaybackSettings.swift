@@ -102,6 +102,29 @@ public final class PlaybackSettings {
         if pairTransitions.count > 5000, let first = pairTransitions.keys.first { pairTransitions[first] = nil }
     }
 
+    /// Sets several transitions at once, by song id and by pair key (`pairKey`); nil resets one. One save each (another
+    /// device's through the hub). Past the caps the oldest others go first, as in `setTransition`.
+    public func setTransitions(songs: [String: TransitionChoice?], pairs: [String: TransitionChoice?]) {
+        if !songs.isEmpty {
+            let merged = Self.merged(transitions, songs, cap: 2000)
+            if merged != transitions { transitions = merged }
+        }
+        if !pairs.isEmpty {
+            let merged = Self.merged(pairTransitions, pairs, cap: 5000)
+            if merged != pairTransitions { pairTransitions = merged }
+        }
+    }
+
+    private static func merged(_ base: [String: TransitionChoice], _ changes: [String: TransitionChoice?],
+                               cap: Int) -> [String: TransitionChoice] {
+        var all = base
+        for (key, choice) in changes { all[key] = choice }
+        while all.count > cap, let first = all.keys.first(where: { changes.index(forKey: $0) == nil }) ?? all.keys.first {
+            all[first] = nil
+        }
+        return all
+    }
+
     /// Whether a song has an edited transition into any other.
     public func hasPairTransition(from a: String) -> Bool {
         let prefix = a + ">"

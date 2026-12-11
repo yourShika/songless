@@ -1292,6 +1292,10 @@
 "This replaces the pairing with %@." = "This replaces the pairing with %@.";
 "Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices & Hub." = "Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices & Hub.";
 "A QR code from the hub or from a paired device fills in everything, without typing." = "A QR code from the hub or from a paired device fills in everything, without typing.";
+"Share Playlists, Plays and Transitions" = "Share Playlists, Plays and Transitions";
+"Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub." = "Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.";
+"Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay on this iPhone." = "Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay on this iPhone.";
+"Your Songless playlists, your listening for Stats and your transitions go to this hub and stay the same on its other devices. You can change this later in Devices & Hub." = "Your Songless playlists, your listening for Stats and your transitions go to this hub and stay the same on its other devices. You can change this later in Devices & Hub.";
 /* Library lists */
 "Loading the whole list…" = "Loading the whole list…";
 /* Damaged saved files (SafeJSONFile, AppModel.FileProblem) */

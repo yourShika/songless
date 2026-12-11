@@ -1292,6 +1292,10 @@
 "This replaces the pairing with %@." = "To zastąpi parowanie z %@.";
 "Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices & Hub." = "Twoje playlisty Songless i historia słuchania do statystyk trafią do tego huba i będą takie same na jego innych urządzeniach. Możesz to później zmienić w „Urządzenia i hub”.";
 "A QR code from the hub or from a paired device fills in everything, without typing." = "Kod QR z huba lub ze sparowanego urządzenia wypełnia wszystko bez wpisywania.";
+"Share Playlists, Plays and Transitions" = "Udostępniaj playlisty, odtworzenia i przejścia";
+"Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub." = "Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless, historia słuchania do statystyk i przejścia są takie same na wszystkich urządzeniach połączonych z tym hubem.";
+"Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay on this iPhone." = "Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless, historia słuchania do statystyk i przejścia zostają na tym iPhonie.";
+"Your Songless playlists, your listening for Stats and your transitions go to this hub and stay the same on its other devices. You can change this later in Devices & Hub." = "Twoje playlisty Songless, historia słuchania do statystyk i przejścia trafią do tego huba i będą takie same na jego innych urządzeniach. Możesz to później zmienić w „Urządzenia i hub”.";
 /* Library lists */
 "Loading the whole list…" = "Wczytywanie całej listy…";
 /* Damaged saved files (SafeJSONFile, AppModel.FileProblem) */

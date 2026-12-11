@@ -40,15 +40,15 @@ struct HubSettingsPage: View {
                         .submitLabel(.done)
                         .onSubmit { Task { await hub.rename(client.deviceId, to: myName) } }
                         .disabled(!hub.isConnected)
-                    Toggle("Share Playlists and Plays", isOn: Binding(get: { hub.sharesLibrary }, set: { hub.setSharesLibrary($0) }))
+                    Toggle("Share Playlists, Plays and Transitions", isOn: Binding(get: { hub.sharesLibrary }, set: { hub.setSharesLibrary($0) }))
                 } header: {
                     Text("This iPhone").foregroundStyle(.secondaryText)
                 } footer: {
                     if hub.sharesLibrary {
-                        Text("Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.")
+                        Text("Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.")
                             .foregroundStyle(.secondaryText)
                     } else {
-                        Text("Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone.")
+                        Text("Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay on this iPhone.")
                             .foregroundStyle(.secondaryText)
                     }
                 }
@@ -447,9 +447,9 @@ struct HubPairingSheet: View {
 
     private var shareSection: some View {
         Section {
-            Toggle("Share Playlists and Plays", isOn: $shareLibrary)
+            Toggle("Share Playlists, Plays and Transitions", isOn: $shareLibrary)
         } footer: {
-            Text("Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices & Hub.")
+            Text("Your Songless playlists, your listening for Stats and your transitions go to this hub and stay the same on its other devices. You can change this later in Devices & Hub.")
                 .foregroundStyle(.secondaryText)
         }
     }

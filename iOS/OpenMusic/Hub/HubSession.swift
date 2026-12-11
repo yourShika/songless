@@ -40,7 +40,7 @@ final class HubSession {
     /// A `songless://pair` link that arrived, for Settings › Devices & Hub to show and pair with once the listener
     /// confirms it (a link can come from anywhere; it never pairs by itself).
     var pendingLink: PendingLink?
-    /// This iPhone shares its Songless playlists and plays with the hub (Settings › Devices & Hub).
+    /// This iPhone shares its Songless playlists, plays and transitions with the hub (Settings › Devices & Hub).
     private(set) var sharesLibrary = false
 
     struct PendingLink: Identifiable {
@@ -65,8 +65,10 @@ final class HubSession {
     @ObservationIgnored private var wasPlaying = false
     /// Commands from other devices under way: playback they start doesn't pause the others.
     @ObservationIgnored private var runningCommands = 0
-    /// Songless playlists and plays shared with the other devices.
+    /// Songless playlists, plays and transitions shared with the other devices.
     @ObservationIgnored private var library: HubLibrarySync?
+    /// When each of Flow's transitions changed here, watched from launch on (paired or not), for `library`.
+    @ObservationIgnored private var transitions: HubTransitions?
 
     init(model: AppModel) {
         self.model = model
@@ -87,6 +89,10 @@ final class HubSession {
         }
         monitor.start(queue: .main)
         pathMonitor = monitor
+        let transitions = HubTransitions(settings: model.playback.settings)
+        transitions.onLocalChange = { [weak self] in self?.library?.localChange(self?.client) }
+        transitions.start()
+        self.transitions = transitions
         if let credentials = Keychain.codable(HubCredentials.self, for: Self.credentialsKey) {
             attach(credentials)
         }
@@ -143,7 +149,7 @@ final class HubSession {
         client.onRevoked = { [weak self] reason in self?.revoked(reason) }
         // A mixes.json that couldn't be opened at launch is left alone this run, and so is the hub's library.
         let library: HubLibrarySync? = model.flatMap { model in
-            model.mixes.loadProblem?.savesBlocked == true ? nil : HubLibrarySync(model: model, hubID: credentials.hubId)
+            model.mixes.loadProblem?.savesBlocked == true ? nil : HubLibrarySync(model: model, hubID: credentials.hubId, transitions: transitions)
         }
         self.library = library
         sharesLibrary = library?.isSharing ?? false
@@ -170,7 +176,7 @@ final class HubSession {
     }
 
     /// Paired (after the listener confirmed it): keeps the credentials and connects. `sharesLibrary` is the listener's
-    /// answer to sharing the playlists and plays with this hub; nothing is shared without it.
+    /// answer to sharing the playlists, plays and transitions with this hub; nothing is shared without it.
     func paired(_ credentials: HubCredentials, sharesLibrary: Bool) throws {
         try Keychain.storeCodable(credentials, for: Self.credentialsKey)
         HubLibrarySync.setSharing(sharesLibrary, hubID: credentials.hubId)
@@ -180,7 +186,8 @@ final class HubSession {
         attach(credentials)
     }
 
-    /// Turns sharing the playlists and plays with the paired hub on or off. On catches up at once when connected.
+    /// Turns sharing the playlists, plays and transitions with the paired hub on or off. On catches up at once when
+    /// connected.
     func setSharesLibrary(_ on: Bool) {
         guard let library else { return }
         library.isSharing = on

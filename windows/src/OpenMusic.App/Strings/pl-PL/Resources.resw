@@ -1216,6 +1216,10 @@
     <value>Równomierne przejście, w środku nieco ciszej.</value>
     <comment>A straight fade, a little quieter in the middle.</comment>
   </data>
+  <data name="T_2999FEF8" xml:space="preserve">
+    <value>Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless, historia słuchania do statystyk i przejścia są takie same na wszystkich urządzeniach połączonych z tym hubem.</value>
+    <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.</comment>
+  </data>
   <data name="T_29AB6F83" xml:space="preserve">
     <value>Odtwórz</value>
     <comment>Play</comment>
@@ -2140,6 +2144,10 @@
     <value>Tam nic nie jest odtwarzane.</value>
     <comment>Nothing is playing there.</comment>
   </data>
+  <data name="T_49846DA7" xml:space="preserve">
+    <value>Udostępniaj playlisty, odtworzenia i przejścia</value>
+    <comment>Share Playlists, Plays and Transitions</comment>
+  </data>
   <data name="T_49DA0CF5" xml:space="preserve">
     <value>Kod parowania ma 8 cyfr.</value>
     <comment>The pairing code has 8 digits.</comment>
@@ -2628,6 +2636,10 @@
     <value>Zapisywanie własnych miksów SoundCloud</value>
     <comment>Saving SoundCloud's own mixes</comment>
   </data>
+  <data name="T_597642DF" xml:space="preserve">
+    <value>Inne urządzenia widzą ten iPhone, gdy Songless jest otwarty lub gra. Twoje playlisty Songless, historia słuchania do statystyk i przejścia zostają na tym iPhonie.</value>
+    <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay on this iPhone.</comment>
+  </data>
   <data name="T_59E505AC" xml:space="preserve">
     <value>Offline · ostatnio aktywne {0}</value>
     <comment>Offline · seen {0}</comment>
@@ -2939,6 +2951,10 @@
   <data name="T_64EDBB31" xml:space="preserve">
     <value>Włącz Canvas</value>
     <comment>Turn On Canvas</comment>
+  </data>
+  <data name="T_6522B39C" xml:space="preserve">
+    <value>Twoje playlisty Songless, historia słuchania do statystyk i przejścia trafią do tego huba i będą takie same na jego innych urządzeniach.</value>
+    <comment>Your Songless playlists, your listening for Stats and your transitions go to this hub and stay the same on its other devices.</comment>
   </data>
   <data name="T_655D8AC5" xml:space="preserve">
     <value>Utwory</value>
@@ -4128,6 +4144,10 @@
     <value>Brak polubionych utworów</value>
     <comment>No Liked Songs</comment>
   </data>
+  <data name="T_910121F4" xml:space="preserve">
+    <value>Twoje playlisty Songless, historia słuchania do statystyk i przejścia zostają na tym komputerze.</value>
+    <comment>Your Songless playlists, your listening for Stats and your transitions stay on this PC.</comment>
+  </data>
   <data name="T_913BF2D8" xml:space="preserve">
     <value>Szukaj w</value>
     <comment>Search In</comment>
@@ -5147,6 +5167,10 @@
   <data name="T_B6019D23" xml:space="preserve">
     <value>Ostatnio dodane</value>
     <comment>Recently Added</comment>
+  </data>
+  <data name="T_B6130C86" xml:space="preserve">
+    <value>Twoje playlisty Songless, historia słuchania do statystyk i przejścia trafią do tego huba i będą takie same na jego innych urządzeniach. Możesz to później zmienić w „Urządzenia i hub”.</value>
+    <comment>Your Songless playlists, your listening for Stats and your transitions go to this hub and stay the same on its other devices. You can change this later in Devices &amp; Hub.</comment>
   </data>
   <data name="T_B6386070" xml:space="preserve">
     <value>Pop</value>
@@ -6435,6 +6459,10 @@
   <data name="T_E8E58C55" xml:space="preserve">
     <value>1 utwór</value>
     <comment>1 song</comment>
+  </data>
+  <data name="T_E90E30E1" xml:space="preserve">
+    <value>Twoje playlisty Songless, historia słuchania do statystyk i przejścia są takie same na wszystkich urządzeniach połączonych z tym hubem.</value>
+    <comment>Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.</comment>
   </data>
   <data name="T_E9152162" xml:space="preserve">
     <value>Bezpośrednio (zalecane)</value>

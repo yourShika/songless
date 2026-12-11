@@ -87,9 +87,9 @@ public sealed partial class SettingsPage
         if (credentials.Fingerprint is { } fp) details.Children.Add(CertificateLink(fp));
         panel.Children.Add(Card("", hub.HubName.Length > 0 ? hub.HubName : T("Songless Hub"), details, forget, "HubStatus"));
         var share = Toggle(hub.SharesLibrary, on => hub.SetSharesLibrary(on), "HubShareLibrary");
-        panel.Children.Add(Card("\uE8F1", T("Share Playlists and Plays"), hub.SharesLibrary
-            ? T("Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.")
-            : T("Your Songless playlists and your listening for Stats stay on this PC."), share, "HubShareCard"));
+        panel.Children.Add(Card("\uE8F1", T("Share Playlists, Plays and Transitions"), hub.SharesLibrary
+            ? T("Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.")
+            : T("Your Songless playlists, your listening for Stats and your transitions stay on this PC."), share, "HubShareCard"));
         var others = hub.OtherDevices;
         if (others.Count > 0)
         {
@@ -153,9 +153,9 @@ public sealed partial class SettingsPage
         // Shown after Check Hub: what pairing means, and the pairing it replaces.
         var confirm = new InfoBar { Severity = InfoBarSeverity.Warning, IsClosable = false, IsOpen = false };
         AutomationProperties.SetAutomationId(confirm, "HubPairConfirm");
-        var share = new CheckBox { Content = T("Share Playlists and Plays"), IsChecked = false };
+        var share = new CheckBox { Content = T("Share Playlists, Plays and Transitions"), IsChecked = false };
         AutomationProperties.SetAutomationId(share, "HubPairShare");
-        var shareNote = Caption(T("Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices."));
+        var shareNote = Caption(T("Your Songless playlists, your listening for Stats and your transitions go to this hub and stay the same on its other devices."));
         Uri? confirmedUrl = null;
         var found = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         string? checkedPin = null;
