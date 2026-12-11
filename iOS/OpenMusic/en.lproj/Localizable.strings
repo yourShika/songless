@@ -1107,3 +1107,19 @@
 "This link doesn't lead to music Songless can open." = "This link doesn't lead to music Songless can open.";
 "%@ isn't set up." = "%@ isn't set up.";
 "Opening songs by link" = "Opening songs by link";
+
+/* Shortcuts */
+"No Songless playlist called “%@”" = "No Songless playlist called “%@”";
+
+/* Shortcuts */
+"Play %@" = "Play %@";
+
+/* Shortcuts */
+"Shortcuts & Action Button" = "Shortcuts & Action Button";
+"Play or pause" = "Play or pause";
+"Next song" = "Next song";
+"Previous song" = "Previous song";
+"Like the song that's playing" = "Like the song that's playing";
+"Play a Songless playlist by name (add &shuffle=1 to shuffle)" = "Play a Songless playlist by name (add &shuffle=1 to shuffle)";
+"Open a Spotify, YouTube or SoundCloud link (put the link after url=)" = "Open a Spotify, YouTube or SoundCloud link (put the link after url=)";
+"In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions." = "In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions.";

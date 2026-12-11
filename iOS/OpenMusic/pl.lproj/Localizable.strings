@@ -1107,3 +1107,19 @@
 "This link doesn't lead to music Songless can open." = "Ten link nie prowadzi do muzyki, którą Songless może otworzyć.";
 "%@ isn't set up." = "%@ nie jest skonfigurowany.";
 "Opening songs by link" = "Otwieranie utworów z linku";
+
+/* Shortcuts */
+"No Songless playlist called “%@”" = "Brak playlisty Songless o nazwie „%@”";
+
+/* Shortcuts */
+"Play %@" = "Odtwórz %@";
+
+/* Shortcuts */
+"Shortcuts & Action Button" = "Skróty i przycisk czynności";
+"Play or pause" = "Odtwórz lub wstrzymaj";
+"Next song" = "Następny utwór";
+"Previous song" = "Poprzedni utwór";
+"Like the song that's playing" = "Polub odtwarzany utwór";
+"Play a Songless playlist by name (add &shuffle=1 to shuffle)" = "Odtwórz playlistę Songless po nazwie (dodaj &shuffle=1, by losować)";
+"Open a Spotify, YouTube or SoundCloud link (put the link after url=)" = "Otwórz link Spotify, YouTube lub SoundCloud (wstaw link po url=)";
+"In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions." = "W aplikacji Skróty utwórz skrót z czynnością „Otwórz URL” i jednym z tych linków, a potem przypisz go do przycisku czynności, ekranu początkowego albo poproś o niego Siri po nazwie. Odtwarzane playlisty Songless pojawiają się też w sugestiach Siri.";

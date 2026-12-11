@@ -82,6 +82,11 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    NavigationLink(value: SettingsRoute.shortcuts) {
+                        SettingsTile(title: "Shortcuts & Action Button", symbol: "square.2.layers.3d.fill", color: .indigo)
+                    }
+                }
+                Section {
                     // The Diagnostics Log is under About, with the other help.
                     NavigationLink(value: SettingsRoute.about) {
                         SettingsTile(title: "About \(ProductInfo.name)", symbol: "info", color: .gray)
@@ -106,6 +111,7 @@ struct SettingsView: View {
                 case .language: LanguageSettingsPage()
                 case .downloads: DownloadsSettingsPage()
                 case .lyricsStyle: LyricsStyleSettingsPage()
+                case .shortcuts: ShortcutsHelpPage()
                 }
             }
             .toolbar {

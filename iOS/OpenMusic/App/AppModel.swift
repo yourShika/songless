@@ -52,6 +52,8 @@ final class AppModel {
     let downloads = DownloadCenter()
     /// Every play, for Stats and the yearly Recap (sample-data runs keep none).
     let playLog: PlayLog
+    /// The last activity offered to Siri Suggestions (kept so it stays current).
+    @ObservationIgnored var donatedActivity: NSUserActivity?
     /// OpenMusic Sync (the account, handoff, sign-ins, settings). Nil in sample-data runs.
     private(set) var sync: SyncHub?
     /// The listener's own Songless Hub (Settings › Devices & Hub): other devices, remote control, transfer. Nil in
@@ -432,6 +434,33 @@ final class AppModel {
             sync?.log?.write("URL queued until launch finishes")
             return
         }
+        // Controls for Shortcuts and the Action Button ("Open URL"): songless://play, pause, toggle, next, previous,
+        // like, and songless://playlist?name=<a Songless playlist> (shuffle=1 to shuffle).
+        if url.scheme == "songless" || url.scheme == "openmusic", let command = url.host() {
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            switch command {
+            case "play": return player.resume()
+            case "pause": return player.pause()
+            case "toggle", "playpause": return player.togglePlayPause()
+            case "next": return player.next()
+            case "previous", "back": return player.previous()
+            case "like":
+                if let track = player.current, !isLiked(track) { toggleLike(track) }
+                return
+            case "playlist":
+                let name = items.first { $0.name == "name" }?.value ?? ""
+                let shuffle = items.contains { $0.name == "shuffle" && $0.value == "1" }
+                if let mix = mixes.mixes.first(where: { $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame })
+                    ?? mixes.mixes.first(where: { $0.title.localizedCaseInsensitiveContains(name) && !name.isEmpty }) {
+                    play(mix, shuffled: shuffle)
+                } else {
+                    show(Toast(text: String(localized: "No Songless playlist called “\(name)”", bundle: .app), symbol: "music.note.list"))
+                }
+                return
+            default:
+                break
+            }
+        }
         // songless://open?url=<a Spotify, YouTube or SoundCloud link> (a Shortcut in the share sheet can send links here).
         if url.host() == "open", let shared = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "url" })?.value,
            let link = ServiceLink.find(in: shared) {
@@ -558,6 +587,7 @@ final class AppModel {
 
     /// Plays one of the listener's own playlists. Each song plays through its own service.
     func play(_ mix: Mix, startAt index: Int = 0, shuffled: Bool = false) {
+        donate(mix)
         let playable = mix.tracks.filter(\.isPlayable)
         guard !playable.isEmpty else { return show(Toast(text: String(localized: "This playlist is empty", bundle: .app), symbol: "music.note.list")) }
         let start = index < mix.tracks.count ? playable.firstIndex { $0.id == mix.tracks[index].id } ?? 0 : 0
