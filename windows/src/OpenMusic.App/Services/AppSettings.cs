@@ -27,6 +27,8 @@ public sealed partial class AppSettings
         [JsonPropertyName("lyricsSize")] public string LyricsSize { get; set; } = "medium";
         /// <summary>Lyrics lines: left or center.</summary>
         [JsonPropertyName("lyricsAlign")] public string LyricsAlign { get; set; } = "left";
+        /// <summary>How the lyrics move from line to line: classic, glow, focus, bounce or wave (iOS "nowPlaying.lyricsStyle").</summary>
+        [JsonPropertyName("lyricsStyle")] public string LyricsStyle { get; set; } = "classic";
         /// <summary>Full-screen lyrics show the cover, the song and its controls on the left.</summary>
         [JsonPropertyName("fullscreenCover")] public bool FullscreenCover { get; set; } = true;
         /// <summary>The first run was finished or skipped; it never shows again (an update doesn't reset it).</summary>

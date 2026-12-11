@@ -54,7 +54,7 @@
                 ToolTipService.ToolTip="Close" />
         </Grid>
 
-        <local:LyricsView x:Name="Lyrics" Grid.Row="1" Margin="8,12,0,0" />
+        <local:LyricsView x:Name="Lyrics" Grid.Row="1" Margin="8,12,0,0" IdPrefix="Pane" />
 
         <ScrollViewer x:Name="UpNextPanel" Grid.Row="1" Visibility="Collapsed" Padding="8,0,8,16">
             <StackPanel Spacing="2">

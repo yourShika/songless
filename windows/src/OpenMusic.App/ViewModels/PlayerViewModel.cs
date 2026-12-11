@@ -28,6 +28,9 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     public PlayerController Player => _player;
 
+    /// <summary>The current song's lyrics, once loaded (karaoke times its words from them).</summary>
+    public Lyrics? CurrentLyrics => _currentLyrics;
+
     public ObservableCollection<LyricRow> LyricLines { get; } = [];
     public ObservableCollection<QueueRow> UpNext { get; } = [];
     public ObservableCollection<QueueRow> History { get; } = [];

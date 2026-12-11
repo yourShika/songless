@@ -633,7 +633,9 @@
     "Spotify didn't issue a token: {0}": "Spotify hat kein Token ausgestellt: {0}",
     "Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play & Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.": "„Lückenlose Alben“ spielt die Titel eines Albums ohne Pause nacheinander, so wie die Platte gemacht wurde. „Weich starten & pausieren“ macht Start und Stopp sanfter. Überblenden funktioniert bei Titeln von YouTube Music; Spotify nutzt die eigene Einstellung in der Spotify-App.",
     "YouTube Music and Spotify in one fast player, on all your devices.": "YouTube Music und Spotify in einem schnellen Player, auf all deinen Geräten.",
-    "Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts.": "Songs beginnen dort, wo ihr Ton beginnt, und der nächste Song (oder die Überblendung) startet dort, wo ein langes leises Ende beginnt."
+    "Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts.": "Songs beginnen dort, wo ihr Ton beginnt, und der nächste Song (oder die Überblendung) startet dort, wo ein langes leises Ende beginnt.",
+    "Shorter": "Kürzer",
+    "Longer": "Länger"
   },
   "pl": {
     "Couldn't move it. {0}": "Nie udało się przenieść. {0}",
@@ -1269,6 +1271,8 @@
     "Spotify didn't issue a token: {0}": "Spotify nie wydał tokenu: {0}",
     "Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play & Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.": "„Albumy bez przerw” odtwarza utwory z jednego albumu jeden po drugim, tak jak powstała płyta. „Płynny start i pauza” łagodzi rozpoczynanie i zatrzymywanie. Płynne przejście działa dla utworów z YouTube Music; Spotify używa własnego ustawienia w aplikacji Spotify.",
     "YouTube Music and Spotify in one fast player, on all your devices.": "YouTube Music i Spotify w jednym szybkim odtwarzaczu, na wszystkich Twoich urządzeniach.",
-    "Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts.": "Utwory zaczynają się tam, gdzie zaczyna się dźwięk, a następny utwór (lub przenikanie) startuje tam, gdzie zaczyna się długie ciche zakończenie."
+    "Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts.": "Utwory zaczynają się tam, gdzie zaczyna się dźwięk, a następny utwór (lub przenikanie) startuje tam, gdzie zaczyna się długie ciche zakończenie.",
+    "Shorter": "Krócej",
+    "Longer": "Dłużej"
   }
 }
