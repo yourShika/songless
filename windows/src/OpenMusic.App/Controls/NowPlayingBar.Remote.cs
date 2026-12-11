@@ -55,6 +55,7 @@ public sealed partial class NowPlayingBar
             _remoteLeft!.Visibility = Visibility.Collapsed;
             _remoteCenter!.Visibility = Visibility.Collapsed;
             _remoteTick?.Stop();
+            ShellPage.Current?.ShowRemoteNowPlaying(false);
             ShowLocalOnly(true);
             SyncVolume();
             return;
@@ -127,7 +128,13 @@ public sealed partial class NowPlayingBar
         text.Children.Add(deviceLine);
         Grid.SetColumn(text, 1);
         _remoteLeft.Children.Add(text);
-        _remoteLeft.Tapped += (_, _) => ShowDevices();
+        // The song opens its Now Playing; the device line opens Devices.
+        _remoteLeft.Tapped += (_, _) => ShellPage.Current.ShowRemoteNowPlaying(!ShellPage.Current.IsRemoteNowPlayingOpen);
+        deviceLine.Tapped += (_, e) =>
+        {
+            e.Handled = true;
+            ShowDevices();
+        };
         BarRoot.Children.Add(_remoteLeft);
 
         // Center: the device's transport and position.

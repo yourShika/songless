@@ -34,6 +34,28 @@ public sealed partial class ShellPage : Page
     public UIElement TitleBarElement => AppTitleBar;
 
     public Border SchemeLayerElement => SchemeLayer;
+
+    private RemoteNowPlaying? _remoteNowPlaying;
+
+    /// <summary>Now Playing for the song another device plays (from the bar while it remote-controls one).</summary>
+    public void ShowRemoteNowPlaying(bool show)
+    {
+        if (show && _remoteNowPlaying is null)
+        {
+            _remoteNowPlaying = new RemoteNowPlaying();
+            Grid.SetRow(_remoteNowPlaying, 1);
+            Root.Children.Add(_remoteNowPlaying);
+        }
+        if (_remoteNowPlaying is null || show == _remoteNowPlaying.IsOpen) return;
+        if (show)
+        {
+            if (IsNowPlayingOpen) ShowNowPlaying(false);
+            _remoteNowPlaying.Open();
+        }
+        else _remoteNowPlaying.Close();
+    }
+
+    public bool IsRemoteNowPlayingOpen => _remoteNowPlaying?.IsOpen == true;
     public Frame ContentFrameElement => ContentFrame;
     public NowPlayingBarAccess BarAccess => new(Bar);
 
