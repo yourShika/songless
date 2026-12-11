@@ -28,12 +28,24 @@ internal static partial class AppIdentity
             }
             // Demo and snapshot runs (screenshots, a build folder) leave the Start menu alone.
             var args = Environment.GetCommandLineArgs();
-            if (!args.Any(a => a is "--demo" or "--snapshot")) EnsureShortcut();
+            if (!args.Any(a => a is "--demo" or "--snapshot") && !InstalledByInstaller()) EnsureShortcut();
         }
         catch (Exception e)
         {
             Services.Log.Error("app identity", e);
         }
+    }
+
+    /// <summary>
+    /// True when the MSI installed this copy: it writes its folder to HKCU\Software\Songless\InstallDir and makes the
+    /// Start menu shortcut (with the same AppUserModelID) itself, and removes it on uninstall.
+    /// </summary>
+    private static bool InstalledByInstaller()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Songless");
+        if (key?.GetValue("InstallDir") is not string dir) return false;
+        return string.Equals(Path.GetFullPath(dir).TrimEnd('\\'), Path.GetFullPath(AppContext.BaseDirectory).TrimEnd('\\'),
+                             StringComparison.OrdinalIgnoreCase);
     }
 
     private static void EnsureShortcut()

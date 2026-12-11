@@ -1,0 +1,69 @@
+<!-- Songless for Windows as an MSI (WiX 6). Per user: installs to %LOCALAPPDATA%\Programs\Songless without admin
+     rights, like most music apps. Built by windows/scripts/build-msi.ps1, which publishes the app first. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="Songless"
+           Manufacturer="Songless"
+           Version="$(Version)"
+           UpgradeCode="6B1F3C52-9E0A-4D7B-8C21-5A4E2F9D1B07"
+           Scope="perUser"
+           Compressed="yes">
+    <SummaryInformation Description="Songless for Windows" />
+    <MajorUpgrade DowngradeErrorMessage="A newer Songless is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="Songless.ico" SourceFile="$(PublishDir)\Assets\Songless.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Songless.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/yourShika/songless" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/yourShika/songless/issues" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Songless" />
+      </Directory>
+    </StandardDirectory>
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(PublishDir)\**" />
+    </ComponentGroup>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut">
+        <Shortcut Id="StartMenu" Name="Songless" Description="Songless"
+                  Target="[INSTALLFOLDER]Songless.exe" WorkingDirectory="INSTALLFOLDER" Icon="Songless.ico">
+          <!-- The same ID the app gives its process, so the taskbar, media flyout and notifications say Songless. -->
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="Songless" />
+        </Shortcut>
+        <RegistryValue Root="HKCU" Key="Software\Songless" Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+        <!-- What the app registers for itself on first start (songless: links, its name in the media flyout). -->
+        <RemoveRegistryKey Root="HKCU" Key="Software\Classes\songless" Action="removeOnUninstall" />
+        <RemoveRegistryKey Root="HKCU" Key="Software\Classes\AppUserModelId\Songless" Action="removeOnUninstall" />
+        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+        <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+      </Component>
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="DesktopShortcut" Condition="DESKTOPSHORTCUT">
+        <Shortcut Id="Desktop" Name="Songless" Description="Songless"
+                  Target="[INSTALLFOLDER]Songless.exe" WorkingDirectory="INSTALLFOLDER" Icon="Songless.ico">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="Songless" />
+        </Shortcut>
+        <RegistryValue Root="HKCU" Key="Software\Songless" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <!-- A desktop shortcut unless installed with DESKTOPSHORTCUT=0. -->
+    <Property Id="DESKTOPSHORTCUT" Value="1" />
+
+    <Feature Id="Main" Title="Songless" AllowAbsent="no">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+
+    <WixVariable Id="WixUILicenseRtf" Value="$(LicenseRtf)" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(DialogBmp)" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(BannerBmp)" />
+    <ui:WixUI Id="WixUI_Minimal" />
+  </Package>
+</Wix>

@@ -51,6 +51,8 @@ dotnet publish src\OpenMusic.App\OpenMusic.App.csproj -c Release -r win-x64 -p:P
 dotnet publish src\OpenMusic.App\OpenMusic.App.csproj -c Release -r win-arm64 -p:Platform=ARM64 -o publish-arm64
 ```
 
+**Installer:** `powershell -File windows\scripts\build-msi.ps1` publishes x64 and packs `windows\dist\Songless-<version>-x64.msi` with WiX 6 (`dotnet tool install --global wix --version 6.0.2`, `wix extension add -g WixToolset.UI.wixext/6.0.2`). It installs per user to `%LOCALAPPDATA%\Programs\Songless` without admin rights, with Start menu and desktop shortcuts (`DESKTOPSHORTCUT=0` skips the desktop one), and upgrades in place. The dialog pictures and license page come from `windows/scripts/msi-art.py`.
+
 The publish folder runs as is on Windows 10 2004 (build 19041) or later and Windows 11: `publish\OpenMusic.exe`. Release publishes are trimmed and ReadyToRun-compiled for a fast start, except the three biggest projection and crypto assemblies; 99.9 MB for x64 (41.5 MB zipped). See AGENTS.md "Publish size" for what was tried. `EnableMsixTooling` stays on even though the app is unpackaged: without it `dotnet publish` leaves out `OpenMusic.pri`, which holds the compiled XAML, and the window fails to load.
 
 The maintainers build and package the app from Linux in a Windows VM (`scripts/windows-vm.sh`, `scripts/package-windows.sh`): [docs/maintainers.md](../docs/maintainers.md#windows-vm). Release zips extract to one `OpenMusic/` folder holding the publish, `LICENSE` and `THIRD-PARTY-NOTICES.txt`.
