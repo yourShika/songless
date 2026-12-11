@@ -157,9 +157,12 @@ final class HubSession {
         updateConnection()
     }
 
-    /// The hub this iPhone is paired with now, by name: a new pairing replaces it.
+    /// The hub this iPhone is paired with now, by name ("Songless Hub" when it has none): a new pairing replaces it.
     var pairedHubName: String? {
-        client.map { $0.hub?.name ?? $0.credentials.hubName }
+        client.map { client in
+            let name = client.hub?.name ?? client.credentials.hubName
+            return name.isEmpty ? String(localized: "Songless Hub", bundle: .app) : name
+        }
     }
 
     /// Paired (after the listener confirmed it): keeps the credentials and connects. `sharesLibrary` is the listener's

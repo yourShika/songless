@@ -214,8 +214,6 @@ public sealed partial class SettingsPage
                 if (url.Scheme == "https" && (checkedPin is null || checkedUrl != url))
                 {
                     var pin = await HubPairing.FetchPinAsync(url);
-                    checkedPin = pin;
-                    checkedUrl = url;
                     var matches = link?.Fingerprint is not { } expected ? (bool?)null : expected == pin;
                     fingerprint.Text = matches switch
                     {
@@ -224,7 +222,17 @@ public sealed partial class SettingsPage
                         null => F("Certificate {0}. Compare it with the one your hub shows, then pair.", FormatFingerprint(pin)),
                     };
                     fingerprint.Visibility = Visibility.Visible;
-                    if (matches == false) return;
+                    // A certificate that doesn't match the link is never kept: every click checks again and stops here,
+                    // so it can't go on to the confirmation and Pair.
+                    if (matches == false)
+                    {
+                        confirmedUrl = null;
+                        confirm.IsOpen = false;
+                        pair!.Content = T("Check Hub");
+                        return;
+                    }
+                    checkedPin = pin;
+                    checkedUrl = url;
                 }
                 // Step 2: say where this leads and what it replaces; only the next click (Pair) pairs.
                 if (confirmedUrl != url)
@@ -232,14 +240,17 @@ public sealed partial class SettingsPage
                     confirmedUrl = url;
                     var name = link?.HubName is { Length: > 0 } n ? n : T("Songless Hub");
                     confirm.Title = F("Pair with {0} at {1}?", name, url.GetLeftPart(UriPartial.Authority));
-                    var replaces = S.Hub.IsPaired ? F("This replaces the pairing with {0}.", S.Hub.HubName) + " " : "";
+                    var current = S.Hub.HubName.Length > 0 ? S.Hub.HubName : T("Songless Hub");
+                    var replaces = S.Hub.IsPaired ? F("This replaces the pairing with {0}.", current) + " " : "";
                     confirm.Message = replaces + T("Pair only with a hub you run yourself. A paired hub sees what this PC plays and can control it.");
                     confirm.IsOpen = true;
                     pair!.Content = T("Pair");
                     return;
                 }
-                // Step 3: pair, pinning the certificate just compared (none over plain http).
-                await S.Hub.PairAsync(url, normalized, url.Scheme == "https" ? checkedPin : null, share.IsChecked == true);
+                // Step 3: pair, pinning what the link says when it carries a fingerprint (as the iPhone does), else
+                // the certificate just compared (none over plain http).
+                var pinned = url.Scheme == "https" ? link?.Fingerprint ?? checkedPin : null;
+                await S.Hub.PairAsync(url, normalized, pinned, share.IsChecked == true);
                 address.Text = "";
                 code.Text = "";
                 share.IsChecked = false;
