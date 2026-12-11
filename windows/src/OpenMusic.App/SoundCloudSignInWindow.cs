@@ -55,7 +55,8 @@ public sealed class SoundCloudSignInWindow : Window
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "Songless.ico");
         if (File.Exists(icon)) AppWindow.SetIcon(icon);
         var scale = Interop.Native.GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
-        AppWindow.Resize(new SizeInt32((int)(520 * scale), (int)(760 * scale)));
+        // Wide enough for soundcloud.com's sign-in box without scrolling sideways.
+        AppWindow.Resize(new SizeInt32((int)(980 * scale), (int)(820 * scale)));
 
         var root = new Grid { RequestedTheme = theme };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

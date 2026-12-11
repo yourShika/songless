@@ -172,13 +172,22 @@ public sealed partial class SettingsPage : Page
         // Stream formats are for troubleshooting: tucked away under Advanced.
         var advanced = new StackPanel { Spacing = 4 };
         advanced.Children.Add(Card("", T("Stream Format"), T("Which kind of YouTube stream to try first. Applies the next time Songless starts."), stream));
+        // A plain row in the expander, not a card in a card.
+        var row = (Grid)advanced.Children[0];
+        row.Background = null;
+        row.BorderThickness = new Thickness(0);
+        row.Padding = new Thickness(0);
+        row.MinHeight = 0;
+        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        header.Children.Add(new FontIcon { Glyph = "", FontSize = 16 });
+        header.Children.Add(new TextBlock { Text = T("Advanced"), VerticalAlignment = VerticalAlignment.Center });
         Body.Children.Add(new Expander
         {
-            Header = T("Advanced"),
+            Header = header,
             Content = advanced,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Margin = new Thickness(0, 8, 0, 0),
+            MinHeight = 64,
         });
         BuildOtherServices();
     }

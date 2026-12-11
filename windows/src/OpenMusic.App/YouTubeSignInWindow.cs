@@ -85,7 +85,7 @@ public sealed class YouTubeSignInWindow : Window
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "Songless.ico");
         if (File.Exists(icon)) AppWindow.SetIcon(icon);
         var scale = Interop.Native.GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
-        AppWindow.Resize(new SizeInt32((int)(560 * scale), (int)(760 * scale)));
+        AppWindow.Resize(new SizeInt32((int)(680 * scale), (int)(820 * scale)));
 
         var root = new Grid { RequestedTheme = theme };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

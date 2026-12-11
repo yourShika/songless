@@ -154,9 +154,18 @@ public sealed partial class MainWindow : Window
     {
         var hwnd = WindowNative.GetWindowHandle(child);
         Native.SetWindowLongPtr(hwnd, Native.GWLP_HWNDPARENT, Hwnd);
-        var size = child.AppWindow.Size;
-        var (x, y) = (AppWindow.Position.X + (AppWindow.Size.Width - size.Width) / 2, AppWindow.Position.Y + (AppWindow.Size.Height - size.Height) / 2);
         var work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        // Never bigger than the screen it opens on (a margin left around it).
+        var size = child.AppWindow.Size;
+        var margin = (int)(24 * Native.GetDpiForWindow(Hwnd) / 96.0);
+        var fitted = new SizeInt32(Math.Min(size.Width, work.Width - 2 * margin), Math.Min(size.Height, work.Height - 2 * margin));
+        if (fitted.Width != size.Width || fitted.Height != size.Height)
+        {
+            child.AppWindow.Resize(fitted);
+            size = fitted;
+        }
+        // Centered over Songless, kept on its screen.
+        var (x, y) = (AppWindow.Position.X + (AppWindow.Size.Width - size.Width) / 2, AppWindow.Position.Y + (AppWindow.Size.Height - size.Height) / 2);
         x = Math.Clamp(x, work.X, Math.Max(work.X, work.X + work.Width - size.Width));
         y = Math.Clamp(y, work.Y, Math.Max(work.Y, work.Y + work.Height - size.Height));
         child.AppWindow.Move(new PointInt32(x, y));

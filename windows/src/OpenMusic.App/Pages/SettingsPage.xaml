@@ -7,7 +7,13 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer x:Name="Scroller">
-        <StackPanel Padding="{StaticResource PagePadding}" Spacing="4" MaxWidth="1000" HorizontalAlignment="Left">
+        <!-- As wide as the window up to 1000, kept to the left: the cards stay one width whatever is in them. -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="1000" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+        <StackPanel Padding="{StaticResource PagePadding}" Spacing="4">
             <BreadcrumbBar x:Name="Crumbs" Margin="0,4,0,16" ItemClicked="Crumbs_ItemClicked" AutomationProperties.AutomationId="SettingsCrumbs">
                 <BreadcrumbBar.Resources>
                     <x:Double x:Key="BreadcrumbBarItemThemeFontSize">28</x:Double>
@@ -17,5 +23,6 @@
             </BreadcrumbBar>
             <StackPanel x:Name="Body" Spacing="4" AutomationProperties.AutomationId="SettingsBody" />
         </StackPanel>
+        </Grid>
     </ScrollViewer>
 </Page>
