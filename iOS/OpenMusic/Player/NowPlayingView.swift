@@ -67,9 +67,8 @@ struct NowPlayingView: View {
             // black screen waiting for a new player) when the artwork returns.
             let shown = model.nowPlayingMode == .artwork && !landscape
             ForEach(canvases) { slot in
-                CanvasLayer(clip: slot.clip, isPlaying: player.isPlaying && shown, isReady: slot.ready && shown) {
-                    canvasFrameReady(slot.id)
-                }
+                CanvasLayer(clip: slot.clip, isPlaying: player.isPlaying && shown, isReady: slot.ready && shown,
+                            onReady: { canvasFrameReady(slot.id) }, onStuck: { canvasStuck(slot.id) })
                 // A sideways swipe moves the loop itself, like the cover without one.
                 .offset(x: canvasSwipeOffset)
                 .opacity(canvasGone.contains(slot.id) ? 0 : 1 - (reduceMotion ? 0.6 : 0.25) * Double(coverDrag.axis == .horizontal ? coverDrag.progress : 0))
@@ -279,18 +278,20 @@ struct NowPlayingView: View {
             flying.fling = next ? -1 : 1
             // Over a Canvas the loop flies out instead of the cover; it stays hidden after, and the cover with it,
             // until the next song's loop is there (or it has none).
-            let canvasSwiped = canvasShowing
+            let canvasSwiped = canvasShowing || awaitingCanvas
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                 coverDrag = flying
             } completion: {
                 var quiet = Transaction()
                 quiet.disablesAnimations = true
                 withTransaction(quiet) {
+                    // A loop once swiped away never comes back (it is only on its way out); the set keeps just those
+                    // still there.
                     if canvasSwiped {
                         canvasGone = Set(canvases.map(\.id))
                         awaitingCanvas = true
                     } else {
-                        canvasGone.removeAll()
+                        canvasGone = canvasGone.filter { id in canvases.contains { $0.id == id } }
                     }
                     skipForward = next
                     swipedSkip = true
@@ -343,6 +344,11 @@ struct NowPlayingView: View {
     /// A loop's first frame is on screen: it fades in over the one before, which then goes.
     private func canvasFrameReady(_ id: UUID) {
         guard let index = canvases.firstIndex(where: { $0.id == id }), !canvases[index].ready else { return }
+        // A loop for a song already skipped past finished loading late: it never shows over another song.
+        guard canvases[index].trackID == model.player.current?.id else {
+            canvases.remove(at: index)
+            return
+        }
         withAnimation(.easeInOut(duration: 0.6)) {
             canvases[index].ready = true
             awaitingCanvas = false
@@ -352,6 +358,15 @@ struct NowPlayingView: View {
         Task {
             try? await Task.sleep(for: .milliseconds(650))
             canvases.removeAll { older.contains($0.id) }
+        }
+    }
+
+    /// A loop stopped moving for good: it goes, and the cover comes back unless another loop is there.
+    private func canvasStuck(_ id: UUID) {
+        guard canvases.contains(where: { $0.id == id }) else { return }
+        withAnimation(.easeInOut(duration: 0.5)) {
+            canvases.removeAll { $0.id == id }
+            awaitingCanvas = false
         }
     }
 
@@ -557,10 +572,11 @@ private struct CanvasLayer: View {
     let isPlaying: Bool
     let isReady: Bool
     let onReady: () -> Void
+    let onStuck: () -> Void
 
     var body: some View {
         ZStack {
-            CanvasVideo(clip: clip, isPlaying: isPlaying, onReady: onReady)
+            CanvasVideo(clip: clip, isPlaying: isPlaying, onReady: onReady, onStuck: onStuck)
             LinearGradient(stops: [
                 .init(color: .black.opacity(0.55), location: 0),
                 .init(color: .black.opacity(0.0), location: 0.22),

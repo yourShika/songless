@@ -196,16 +196,20 @@ struct CanvasVideo: UIViewRepresentable {
     let clip: CanvasClip
     let isPlaying: Bool
     var onReady: () -> Void = {}
+    /// The loop stopped moving and reloading it didn't help: the screen should drop it.
+    var onStuck: () -> Void = {}
 
     func makeUIView(context: Context) -> CanvasPlayerView {
         let view = CanvasPlayerView()
         view.onReady = onReady
+        view.onStuck = onStuck
         view.load(clip)
         return view
     }
 
     func updateUIView(_ view: CanvasPlayerView, context: Context) {
         view.onReady = onReady
+        view.onStuck = onStuck
         if view.clip != clip { view.load(clip) }
         view.setPlaying(isPlaying)
     }
@@ -230,6 +234,13 @@ final class CanvasPlayerView: UIView {
     private var reloads = 0
     private(set) var clip: CanvasClip?
     var onReady: () -> Void = {}
+    var onStuck: () -> Void = {}
+    /// The loop's first frame was on screen once: only then can it be stuck (a reload that never shows counts too).
+    private var displayed = false
+    /// Notices a loop whose picture stopped moving while it should play (a stalled stream, mostly when several songs
+    /// were skipped in a row and their loops all loaded at once).
+    private var watchTask: Task<Void, Never>?
+    private var stalls = 0
     /// Black bars found in the clip's picture, and the picture's size: zoomed away in `layoutSubviews`.
     private var letterbox: CanvasLetterbox.Box?
     private var videoSize: CGSize = .zero
@@ -260,6 +271,7 @@ final class CanvasPlayerView: UIView {
     /// Back from the background or from another screen: play again, and rebuild the loop if it stopped for good.
     private func resume() {
         guard let clip, wantsPlaying else { return }
+        watch()
         // Only a loop that really stopped: right after `load` the looper hasn't queued its items yet.
         if looper == nil || looper?.status == .failed || player.currentItem?.status == .failed {
             guard reloads < 3 else { return }
@@ -361,8 +373,12 @@ final class CanvasPlayerView: UIView {
         // KVO may call from any thread.
         readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { @Sendable [weak self] layer, _ in
             guard layer.isReadyForDisplay else { return }
-            Task { @MainActor in self?.onReady() }
+            Task { @MainActor in
+                self?.displayed = true
+                self?.onReady()
+            }
         }
+        if wantsPlaying { watch() }
         statusObservation = looper?.observe(\.status, options: [.new]) { @Sendable [weak self] looper, _ in
             guard looper.status == .failed else { return }
             let reason = looper.error?.localizedDescription ?? "unknown"
@@ -380,12 +396,60 @@ final class CanvasPlayerView: UIView {
         wantsPlaying = playing
         if playing {
             if changed || player.rate == 0 { resume() }
-        } else if player.rate != 0 {
-            player.pause()
+        } else {
+            watchTask?.cancel()
+            if player.rate != 0 { player.pause() }
+        }
+    }
+
+    /// Once a second while the loop plays on screen and the app is in front: four seconds without its time moving (a
+    /// loop jumping back to its start counts as moving) is a stall. The loop is loaded again, twice at most; after that
+    /// the screen drops it and the cover comes back.
+    private func watch() {
+        watchTask?.cancel()
+        watchTask = Task { [weak self] in
+            var last = -1.0
+            var still = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled else { return }
+                // Not watched while paused or in the background (`resume` starts it again on the way back).
+                guard self.wantsPlaying, UIApplication.shared.applicationState == .active else { return }
+                guard self.displayed, self.window != nil else {
+                    still = 0
+                    last = -1
+                    continue
+                }
+                let now = self.player.currentTime().seconds
+                if now.isFinite, abs(now - last) > 0.05 {
+                    last = now
+                    still = 0
+                    continue
+                }
+                still += 1
+                guard still >= 4 else { continue }
+                still = 0
+                last = -1
+                self.stalled()
+            }
+        }
+    }
+
+    private func stalled() {
+        guard let clip else { return }
+        if stalls < 2 {
+            stalls += 1
+            diag("canvas", "loop stalled, loading it again")
+            load(clip)
+        } else {
+            diag("canvas", "loop stalled for good, dropping it")
+            watchTask?.cancel()
+            onStuck()
         }
     }
 
     func unload() {
+        watchTask?.cancel()
         letterboxTask?.cancel()
         lengthTask?.cancel()
         readyObservation = nil
