@@ -18,7 +18,7 @@ namespace OpenMusic.App.Services;
 /// <para>Normal runs use YouTube Music (<see cref="YouTube"/>), its sign-in saved with DPAPI. <c>--demo</c> and
 /// <c>--snapshot</c> run on the mock catalog instead (<see cref="Mock"/>), with no network, sign-in or sync.</para>
 /// </summary>
-public sealed class AppServices
+public sealed partial class AppServices
 {
     public static string DataDirectory => AppPaths.Root;
 
@@ -186,6 +186,7 @@ public sealed class AppServices
                 Store = new SpotifyTokenStore(Secrets),
                 UseConnect = () => Settings.Values.SpotifyPlayback != "youtube",
                 Log = text => Log.Info(text),
+                WakeApp = WakeSpotifyAsync,
             });
             _providers.Add(Spotify);
         }
@@ -362,6 +363,8 @@ public sealed class AppServices
     /// <c>substitute</c>). Null leaves the player to skip it.</summary>
     private async Task<Track?> StandInAsync(Track track, Exception error)
     {
+        // YouTube refused it (age, removed, blocked, bot check): its SoundCloud copy (Play from SoundCloud Instead).
+        if (track.Provider == ProviderId.YouTubeMusic) return await SoundCloudCopyAsync(track, error);
         var values = Settings.Values;
         var allowed = track.Provider switch
         {

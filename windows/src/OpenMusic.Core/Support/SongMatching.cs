@@ -4,23 +4,29 @@ using System.Text;
 namespace OpenMusic.Core.Support;
 
 /// <summary>
-/// Song and release names made comparable across services (the services share no ids). The part of SongMatching.swift
-/// the cross-service pages use: <see cref="Normalize"/> and <see cref="Parts"/> (a title's name and its kind of recording).
+/// Tells whether a song on one service is the same recording as a song on another, from title, artists and length
+/// alone (Swift: <c>SongMatching</c> and <c>SongMatching.Upload</c>, same numbers). Used by the SoundCloud stand-in.
 /// </summary>
 public static class SongMatching
 {
-    /// <summary>Case and accents folded, as Swift's <c>folding([.caseInsensitive, .diacriticInsensitive])</c>.</summary>
+    /// <summary>Lowercased, accents folded.</summary>
     public static string Fold(string text)
     {
-        var d = text.Normalize(NormalizationForm.FormD);
+        var d = text.Normalize(NormalizationForm.FormKD);
         var b = new StringBuilder(d.Length);
         foreach (var c in d)
             if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) b.Append(c);
-        return b.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant().Replace('ł', 'l');
+        return b.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant().Replace('ł', 'l').Replace('ø', 'o').Replace('ß', 's');
     }
 
-    /// <summary>Lowercased, accents folded, without bracketed extras ("(Official Video)", "[Remastered]", "(feat. …)") and
-    /// punctuation.</summary>
+    /// <summary>Letters and digits only, split into words.</summary>
+    public static List<string> Words(string text)
+    {
+        var kept = new string(text.Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray());
+        return [.. kept.Split(' ', StringSplitOptions.RemoveEmptyEntries)];
+    }
+
+    /// <summary>Lowercased, accents folded, without bracketed extras and featured artists, letters and digits only.</summary>
     public static string Normalize(string text)
     {
         var s = Fold(text);
@@ -31,12 +37,12 @@ public static class SongMatching
         return string.Join(' ', Words(s));
     }
 
-    /// <summary>Letters and digits only, split into words.</summary>
-    public static List<string> Words(string text) =>
-        new string(text.Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray()).Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+    // MARK: Versions
 
     /// <summary>A kind of recording that is a different song for the listener: a live take is not the studio one.</summary>
     public enum Version { Live, Remix, Acoustic, SpedUp, Slowed, Instrumental, Demo, Cover, Extended, RadioEdit }
+
+    private static readonly Version[] AllVersions = Enum.GetValues<Version>();
 
     /// <summary>Swift's raw value, for keys that must read the same on both platforms.</summary>
     public static string RawValue(this Version v) => v switch
@@ -46,7 +52,8 @@ public static class SongMatching
         _ => v.ToString().ToLowerInvariant(),
     };
 
-    private static string[][] Marks(Version v) => v switch
+    /// <summary>Word sequences (normalized) that mark it.</summary>
+    public static string[][] Marks(Version v) => v switch
     {
         Version.Live => [["live"], ["en", "vivo"], ["ao", "vivo"]],
         Version.Remix => [["remix"], ["rmx"], ["bootleg"], ["vip", "mix"], ["club", "mix"], ["flip"]],
@@ -63,56 +70,303 @@ public static class SongMatching
     /// <summary>Marks that only count in a title's extras (brackets, after " - "): "Live Forever" is not a live take.</summary>
     private static bool NeedsExtras(Version v) => v is Version.Live or Version.Demo or Version.Cover or Version.Extended or Version.RadioEdit or Version.Slowed;
 
-    /// <summary>A title split into the song's name (normalized, without extras and version words) and its kinds of recording.</summary>
-    public sealed record TitleParts(string Base, IReadOnlySet<Version> Versions);
+    /// <summary>A title split into the song's name and what kind of recording it is.</summary>
+    public sealed record TitleParts(string Base, HashSet<Version> Versions);
 
     public static TitleParts Parts(string title)
     {
         var main = Fold(title);
-        // Extras: everything in brackets, and after " - " ("Song - Live at Wembley", "Song - Acoustic Version").
         var extras = new List<string>();
         foreach (var (open, close) in new[] { ('(', ')'), ('[', ']'), ('{', '}') })
-        {
             while (main.IndexOf(open) is var a and >= 0 && main.IndexOf(close, a) is var z and >= 0)
             {
                 extras.Add(main[(a + 1)..z]);
                 main = main.Remove(a, z - a + 1);
             }
-        }
         foreach (var dash in new[] { " - ", " – ", " — " })
-        {
             if (main.IndexOf(dash, StringComparison.Ordinal) is var at and >= 0)
             {
                 extras.Add(main[(at + dash.Length)..]);
                 main = main[..at];
             }
-        }
         foreach (var marker in new[] { " feat. ", " feat ", " ft. ", " ft ", " featuring " })
             if (main.IndexOf(marker, StringComparison.Ordinal) is var at and >= 0) main = main[..at];
         var extraWords = extras.Select(Words).ToList();
         var mainWords = Words(main);
         var versions = new HashSet<Version>();
-        foreach (var version in Enum.GetValues<Version>())
-        {
+        foreach (var version in AllVersions)
             foreach (var mark in Marks(version))
             {
-                if (extraWords.Any(w => Find(mark, w) is not null)) versions.Add(version);
-                if (!NeedsExtras(version) && Find(mark, mainWords) is { } at && at > 0)
+                if (extraWords.Any(w => Find(mark, w) >= 0)) versions.Add(version);
+                if (!NeedsExtras(version) && Find(mark, mainWords) is var i and > 0)
                 {
                     // "Song Remix", "Song sped up": a version word after the name.
                     versions.Add(version);
-                    mainWords.RemoveRange(at, mark.Length);
+                    mainWords.RemoveRange(i, mark.Length);
                 }
             }
-        }
         return new TitleParts(string.Join(' ', mainWords), versions);
     }
 
-    private static int? Find(string[] mark, List<string> words)
+    internal static int Find(IReadOnlyList<string> mark, IReadOnlyList<string> words)
     {
-        if (words.Count < mark.Length || mark.Length == 0) return null;
-        for (var i = 0; i <= words.Count - mark.Length; i++)
-            if (mark.Select((m, k) => words[i + k] == m).All(x => x)) return i;
+        if (mark.Count == 0 || words.Count < mark.Count) return -1;
+        for (var i = 0; i <= words.Count - mark.Count; i++)
+        {
+            var same = true;
+            for (var j = 0; j < mark.Count && same; j++) same = words[i + j] == mark[j];
+            if (same) return i;
+        }
+        return -1;
+    }
+
+    // MARK: Scoring
+
+    /// <summary>How well a candidate stands for a song, 0 to 100, and why.</summary>
+    public sealed record Score(int Value, bool TitleMatches, bool ArtistMatches, double? LengthDifference,
+        HashSet<Version> VersionDifference, HashSet<Version> CandidateVersions);
+
+    /// <summary>Scores at or above this are taken without asking.</summary>
+    public const int ConfidentScore = 80;
+
+    public static Score ScoreOf(Track candidate, Track song)
+    {
+        var want = Parts(song.Title);
+        var have = Parts(candidate.Title);
+        var value = 0;
+
+        // Title: up to 45.
+        var titleMatches = false;
+        if (want.Base.Length > 0 && have.Base.Length > 0)
+        {
+            if (want.Base == have.Base)
+            {
+                value += 45;
+                titleMatches = true;
+            }
+            else if ((want.Base.Contains(have.Base, StringComparison.Ordinal) || have.Base.Contains(want.Base, StringComparison.Ordinal))
+                     && (double)Math.Min(want.Base.Length, have.Base.Length) / Math.Max(want.Base.Length, have.Base.Length) >= 0.5)
+            {
+                value += 32;
+                titleMatches = true;
+            }
+            else
+            {
+                var a = want.Base.Split(' ').ToHashSet();
+                var b = have.Base.Split(' ').ToHashSet();
+                var jaccard = (double)a.Intersect(b).Count() / Math.Max(1, a.Union(b).Count());
+                if (jaccard >= 0.5) value += (int)(30 * jaccard);
+            }
+        }
+
+        // Artists: up to 30. Uploads often name the artist in the title or the channel.
+        var artists = song.Artists.Select(a => Normalize(a.Name)).Where(a => a.Length > 0).ToList();
+        var line = " " + Normalize(string.Join(' ', candidate.Artists.Select(a => a.Name)) + " " + candidate.Title) + " ";
+        var squashed = line.Replace(" ", "");
+        var channels = candidate.Artists.Select(a => Normalize(a.Name).Replace(" ", "")).ToList();
+        bool Appears(string name)
+        {
+            var glued = name.Replace(" ", "");
+            return line.Contains($" {name} ", StringComparison.Ordinal) || (glued.Length >= 5 && squashed.Contains(glued, StringComparison.Ordinal))
+                || (glued.Length >= 3 && channels.Any(c => c.StartsWith(glued, StringComparison.Ordinal)));
+        }
+        var artistMatches = false;
+        if (artists.Count > 0 && Appears(artists[0]))
+        {
+            value += 30;
+            artistMatches = true;
+        }
+        else if (artists.Skip(1).Any(Appears))
+        {
+            value += 18;
+            artistMatches = true;
+        }
+        else if (artists.Count == 0) value += 10;
+
+        // Length: up to 25, and a penalty for a clearly different cut.
+        double? difference = null;
+        if (candidate.Duration is { } x && song.Duration is { } y && x > 0 && y > 0)
+        {
+            var d = x - y;
+            difference = d;
+            value += Math.Abs(d) switch
+            {
+                <= 2 => 25,
+                <= 5 => 20,
+                <= 10 => 12,
+                <= 20 => 4,
+                <= 45 => -10,
+                _ => -25,
+            };
+        }
+        else value += 10;
+
+        if (!titleMatches) value = Math.Min(value, 30);
+        if (!artistMatches && artists.Count > 0) value = Math.Min(value, 60);
+
+        var versionDifference = new HashSet<Version>(want.Versions);
+        versionDifference.SymmetricExceptWith(have.Versions);
+        value -= 35 * Math.Min(2, versionDifference.Count);
+
+        return new Score(Math.Clamp(value, 0, 100), titleMatches, artistMatches, difference, versionDifference, have.Versions);
+    }
+
+    // MARK: Uploads
+
+    /// <summary>
+    /// A song as uploaders on SoundCloud title it ("Artist - Title (sped up) [Free DL]"): finds the same song by words
+    /// rather than by fields (Swift: <c>SongMatching.Upload</c>).
+    /// </summary>
+    public sealed class Upload
+    {
+        private readonly List<string> _titleWords;
+        private readonly HashSet<string> _coreWords;
+        private readonly HashSet<string> _styles;
+        private readonly List<List<string>> _names;
+        private readonly double? _duration;
+        public HashSet<Version> Versions { get; }
+
+        /// <summary>A score at or above this is the same kind of recording at about the same length.</summary>
+        public const int SureScore = 90;
+
+        public Upload(Track track)
+        {
+            var title = track.Title.Normalize(NormalizationForm.FormKC).Replace("|", " - ").Replace('_', ' ');
+            Versions = VersionsOf(title);
+            var raw = Words(title.ToLowerInvariant());
+            var folded = raw.Select(FoldWord).ToList();
+            var junk = JunkPositions(folded);
+            var kept = folded.Where((_, i) => !junk.Contains(i)).ToList();
+            _titleWords = kept;
+            var versionWords = Versions.SelectMany(v => Marks(v).SelectMany(m => m)).ToHashSet();
+            _coreWords = kept.ToHashSet();
+            _coreWords.ExceptWith(versionWords);
+            _coreWords.ExceptWith(StyleWords);
+            _coreWords.ExceptWith(Joining);
+            _styles = kept.Where(StyleWords.Contains).ToHashSet();
+            _names = [.. track.Artists.SelectMany(a => Split(a.Name)).Select(n => Words(FoldWord(n))).Where(w => w.Count > 0)];
+            _duration = track.Duration;
+        }
+
+        private static string FoldWord(string s) => Fold(s.Normalize(NormalizationForm.FormKC));
+
+        /// <summary>How well <paramref name="candidate"/> stands for the upload, higher is better; null when it isn't the same song.</summary>
+        public int? ScoreOf(Track candidate)
+        {
+            var candidateVersions = VersionsOf(candidate.Title);
+            var candidateWords = Words(FoldWord(candidate.Title));
+            var candidateJunk = JunkPositions(candidateWords);
+            var versionWords = candidateVersions.Union(Versions).SelectMany(v => Marks(v).SelectMany(m => m)).ToHashSet();
+            var words = candidateWords.Where((_, i) => !candidateJunk.Contains(i)).ToHashSet();
+            words.ExceptWith(versionWords);
+            words.ExceptWith(StyleWords);
+            words.ExceptWith(Joining);
+            var artists = candidate.Artists.SelectMany(a => Split(a.Name)).Select(n => Words(FoldWord(n))).Where(w => w.Count > 0).ToList();
+
+            var named = artists.Where(artist => Find(artist, _titleWords) >= 0 || _names.Any(n => Find(artist, n) >= 0)
+                || (Glued(artist).Length >= 4 && _names.Any(n => Glued(n) == Glued(artist)))).ToList();
+            if (named.Count == 0) return null;
+            var artistWords = named.SelectMany(a => a).ToHashSet();
+            var nameWords = new HashSet<string>(words);
+            nameWords.ExceptWith(artists.SelectMany(a => a));
+            if (nameWords.Count == 0) return null;
+            var known = _titleWords.Concat(_names.SelectMany(n => n)).ToHashSet();
+            var strays = words.Count(w => !known.Contains(w));
+            if (strays > (words.Count >= 4 ? 1 : 0)) return null;
+            var accounted = words.Union(artistWords).ToHashSet();
+            var coverage = _coreWords.Count == 0 ? 1 : (double)_coreWords.Count(accounted.Contains) / _coreWords.Count;
+            if (coverage < 0.5) return null;
+
+            var value = 60 + (int)(10 * coverage);
+            var candidateStyles = candidateWords.Where(StyleWords.Contains).ToHashSet();
+            value += 5 * _styles.Count(candidateStyles.Contains) - 3 * candidateStyles.Count(s => !_styles.Contains(s));
+            var differs = new HashSet<Version>(Versions);
+            differs.SymmetricExceptWith(candidateVersions);
+            if (differs.Count == 0)
+            {
+                value += 20;
+                if (candidate.Duration is { } a && _duration is { } b && a > 0 && b > 0)
+                    value += Math.Abs(a - b) switch { <= 3 => 15, <= 10 => 8, <= 30 => 0, _ => -10 };
+            }
+            else value -= 15 * differs.Count;
+            return value;
+        }
+
+        /// <summary><see cref="Parts"/>' versions, and "slowed" or "sped up" anywhere.</summary>
+        public static HashSet<Version> VersionsOf(string title)
+        {
+            var found = Parts(title).Versions;
+            var words = Words(FoldWord(title));
+            foreach (var version in new[] { Version.Slowed, Version.SpedUp })
+                if (Marks(version).Any(m => Find(m, words) >= 0)) found.Add(version);
+            return found;
+        }
+
+        /// <summary>"A, B &amp; C feat. D" → ["A", "B", "C", "D"].</summary>
+        internal static List<string> Split(string names)
+        {
+            var parts = new List<string> { names };
+            foreach (var separator in new[] { ",", "&", "/", " x ", " X ", " feat. ", " feat ", " ft. ", " ft ", " and ", " vs. ", " vs " })
+                parts = [.. parts.SelectMany(p => p.Split(separator))];
+            return [.. parts.Select(p => p.Trim()).Where(p => p.Length > 0)];
+        }
+
+        private static string Glued(List<string> words)
+        {
+            var name = string.Concat(words);
+            foreach (var suffix in new[] { "vevo", "official", "music", "topic" })
+                if (name.EndsWith(suffix, StringComparison.Ordinal) && name.Length > suffix.Length + 2) name = name[..^suffix.Length];
+            return name;
+        }
+
+        private static HashSet<int> JunkPositions(List<string> words)
+        {
+            var output = new HashSet<int>();
+            foreach (var phrase in Junk)
+            {
+                if (words.Count < phrase.Length) continue;
+                for (var i = 0; i <= words.Count - phrase.Length; i++)
+                {
+                    var same = true;
+                    for (var j = 0; j < phrase.Length && same; j++) same = words[i + j] == phrase[j];
+                    if (same) for (var j = 0; j < phrase.Length; j++) output.Add(i + j);
+                }
+            }
+            return output;
+        }
+
+        private static readonly string[][] Junk =
+        [
+            ["free", "dl"], ["free", "download"], ["out", "now"], ["official", "music", "video"], ["official", "video"],
+            ["official", "audio"], ["music", "video"], ["lyric", "video"], ["lyrics"], ["visualizer"], ["premiere"],
+            ["audio"], ["hq"], ["hd"], ["4k"], ["prod"], ["prod", "by"], ["clip"], ["tiktok"], ["version"], ["ver"],
+        ];
+
+        private static readonly HashSet<string> StyleWords =
+        [
+            "hardstyle", "phonk", "funk", "brazil", "brazilian", "edit", "mashup", "mix", "bass", "boosted", "8d",
+            "jersey", "club", "house", "techno", "drill", "trap", "lofi", "super", "ultra", "rework", "remake", "vip",
+        ];
+
+        private static readonly HashSet<string> Joining = ["feat", "ft", "featuring", "x", "vs", "and", "with", "by", "the"];
+    }
+}
+
+/// <summary>Why YouTube refused a song (Swift: <c>YouTubeRefusal</c>), read from the failure's message. YouTube's own
+/// words stay in it, in English, so this reads the same whatever language the app shows.</summary>
+public enum YouTubeRefusal { BotCheck, AgeRestricted, Unavailable }
+
+public static class YouTubeRefusals
+{
+    public static YouTubeRefusal? From(string message)
+    {
+        var text = message.ToLowerInvariant();
+        if (text.Contains("not a bot", StringComparison.Ordinal)) return YouTubeRefusal.BotCheck;
+        if (new[] { "confirm your age", "age-restricted", "inappropriate for some users", "age_check_required", "age_verification_required" }
+            .Any(s => text.Contains(s, StringComparison.Ordinal))) return YouTubeRefusal.AgeRestricted;
+        if (new[] { "video unavailable", "video is unavailable", "not available", "no longer available", "has been removed",
+                "video is private", "private video", "has been terminated" }.Any(s => text.Contains(s, StringComparison.Ordinal)))
+            return YouTubeRefusal.Unavailable;
         return null;
     }
 }

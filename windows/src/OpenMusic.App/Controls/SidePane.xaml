@@ -76,9 +76,15 @@
                               Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                 </Grid>
                 <Grid Margin="12,16,4,4">
-                    <TextBlock Text="{x:Bind Player.UpNextHeader, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,64,0" />
-                    <HyperlinkButton x:Name="ClearButton" Content="Clear" HorizontalAlignment="Right" Padding="8,2" Click="Clear_Click" AutomationProperties.AutomationId="UpNextClear"
-                                     Visibility="{x:Bind local:SidePane.CountVisibility(Player.UpNext.Count), Mode=OneWay}" ToolTipService.ToolTip="Clear Playing Next" />
+                    <TextBlock Text="{x:Bind Player.UpNextHeader, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,104,0" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="2">
+                        <Button x:Name="SaveQueueButton" Padding="6,4" Background="Transparent" BorderThickness="0" Click="SaveQueue_Click" AutomationProperties.AutomationId="UpNextSaveQueue"
+                                ToolTipService.ToolTip="Save Queue as Playlist" AutomationProperties.Name="Save Queue as Playlist">
+                            <FontIcon Glyph="&#xE710;" FontSize="14" />
+                        </Button>
+                        <HyperlinkButton x:Name="ClearButton" Content="Clear" Padding="8,2" Click="Clear_Click" AutomationProperties.AutomationId="UpNextClear"
+                                         Visibility="{x:Bind local:SidePane.CountVisibility(Player.UpNext.Count), Mode=OneWay}" ToolTipService.ToolTip="Clear Playing Next" />
+                    </StackPanel>
                 </Grid>
                 <ListView
                     x:Name="UpNextList"

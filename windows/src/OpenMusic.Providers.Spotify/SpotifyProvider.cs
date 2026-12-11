@@ -15,6 +15,9 @@ public sealed class SpotifyProviderOptions
     public Func<bool>? UseConnect { get; init; }
     public Action<string>? Log { get; init; }
     public HttpMessageHandler? Handler { get; init; }
+    /// <summary>Opens the Spotify app on this PC on a <c>spotify:track:…</c> link, so it joins Connect when no device is
+    /// active (iOS <c>SpotifyWaker</c>). True when it opened.</summary>
+    public Func<string, Task<bool>>? WakeApp { get; init; }
 }
 
 /// <summary>
@@ -46,6 +49,7 @@ public sealed class SpotifyProvider : IMusicProvider
         _store = options.Store;
         _log = options.Log;
         _lrcLib = options.LrcLib ?? new LrcLibClient();
+        WakeApp = options.WakeApp;
         _context = SynchronizationContext.Current;
         Api = new SpotifyApi(_store, _log, options.Handler);
         Api.Revoked = () => SetStatus(AuthStatus.SignedOut);
@@ -54,6 +58,7 @@ public sealed class SpotifyProvider : IMusicProvider
 
     public ProviderId Id => ProviderId.Spotify;
     public SpotifyApi Api { get; }
+    internal Func<string, Task<bool>>? WakeApp { get; }
     public SpotifyConnectEngine Engine { get; }
     public IPlaybackEngine PlaybackEngine => Engine;
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -744,6 +749,18 @@ public sealed class SpotifyProvider : IMusicProvider
     {
         if (track.Artists.FirstOrDefault()?.Name is not { } artist) return null;
         return await _lrcLib.LyricsAsync(track.Title, artist, track.Album?.Title, track.Duration, ct).ConfigureAwait(false);
+    }
+
+    public async Task<Track> TrackAsync(string id, CancellationToken ct = default) =>
+        SpotifyMapping.Track(await Api.GetAsync("tracks/" + id, Q(("market", "from_token")), ct).ConfigureAwait(false)) ?? throw ProviderException.NotFound();
+
+    /// <summary>Spotify's recently played songs with when each played (Swift: <c>recentPlays</c>), for History.</summary>
+    public async Task<IReadOnlyList<PlayedTrack>> RecentPlaysAsync(int limit = 50, CancellationToken ct = default)
+    {
+        var page = await Api.GetAsync("me/player/recently-played", Q(("limit", N(limit))), ct).ConfigureAwait(false);
+        return Items(page, i => i.Prop("track") is { } t && SpotifyMapping.Track(t) is { } track && i.Str("played_at") is { } text
+            && DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var at)
+            ? new PlayedTrack { Track = track, PlayedAt = at } : null);
     }
 
     // MARK: Building blocks

@@ -81,6 +81,8 @@ public interface IMusicProvider : INotifyPropertyChanged
     Task<Page<Track>> UncachedPlaylistTracksAsync(string continuation, CancellationToken ct = default) => PlaylistTracksAsync(continuation, ct);
     /// <summary>The track with its album and artist links filled in, for "Go to Album" and "Go to Artist".</summary>
     Task<Track> LinkedTrackAsync(Track track, CancellationToken ct = default) => Task.FromResult(track);
+    /// <summary>One song by its id, for a pasted or shared link (Swift: <c>track(id:)</c>).</summary>
+    Task<Track> TrackAsync(string id, CancellationToken ct = default) => throw ProviderException.NotSupported("Opening songs by link");
 
     // Library (requires sign-in)
 

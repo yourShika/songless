@@ -146,6 +146,7 @@ public sealed partial class ShellPage : Page
         if (services.Options.Pane == "queue") ShowPane(SidePaneTab.UpNext);
         if (services.Options.Link is { } link) HandleLink(link);
         InitUpdates();
+        InitOfflineBar();
     }
 
     /// <summary>Opens a screen by its command-line name (<c>--screen</c>): a tag, or <c>album:&lt;id&gt;</c>,
@@ -446,10 +447,12 @@ public sealed partial class ShellPage : Page
 
     private void ContinueBar_CloseButtonClick(InfoBar sender, object args) => App.Services.Sync?.Coordinator.DismissSuggestion();
 
-    /// <summary><c>openmusic://</c> links (the sign-in callback from the browser).</summary>
+    /// <summary><c>songless://</c> links: the commands (ShellPage.Links.cs), a hub's pairing link, the sign-in callback
+    /// from the browser.</summary>
     public void HandleLink(Uri link)
     {
         Log.Info($"link: {link.Scheme}://{link.Host}");
+        if (HandleCommandLink(link)) return;
         // songless://pair?hub=…&code=… (a hub's pairing link): Settings › Devices with it filled in.
         if (link.Host == "pair" && Songless.Hub.Protocol.PairingUri.TryParse(link.OriginalString, out _))
         {
@@ -675,7 +678,7 @@ public sealed partial class ShellPage : Page
     }
 
     private void UpdateInfoBars() =>
-        InfoBars.Visibility = ContinueBar.IsOpen || ApproveBar.IsOpen || PageErrorBar.IsOpen || NoticeBar.IsOpen || UpdateBar.IsOpen ? Visibility.Visible : Visibility.Collapsed;
+        InfoBars.Visibility = ContinueBar.IsOpen || ApproveBar.IsOpen || PageErrorBar.IsOpen || NoticeBar.IsOpen || UpdateBar.IsOpen || _offlineBar?.IsOpen == true ? Visibility.Visible : Visibility.Collapsed;
 
     // MARK: Playlists in the pane
 
@@ -1026,6 +1029,7 @@ public sealed partial class ShellPage : Page
         else NowPlaying.OnHidden();
         Bar.SetNowPlayingOpen(show);
         AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack || show;
+        ScreenKeeper.Update();
     }
 
     public SidePaneTab? OpenPane => SidePane.Visibility == Visibility.Visible ? SidePane.Tab : null;
@@ -1109,6 +1113,7 @@ public sealed partial class ShellPage : Page
     private async void SearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
         if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
+        if (OpenPastedLink(sender, sender.Text)) return;
         await UpdateSuggestionsAsync(sender, sender.Text);
     }
 
@@ -1160,7 +1165,7 @@ public sealed partial class ShellPage : Page
             return;
         }
         var query = (args.ChosenSuggestion as SearchSuggestion)?.Text ?? args.QueryText;
-        if (string.IsNullOrWhiteSpace(query)) return;
+        if (string.IsNullOrWhiteSpace(query) || OpenPastedLink(sender, query)) return;
         App.Services.Settings.AddRecentSearch(query);
         Navigate("search", query.Trim());
     }

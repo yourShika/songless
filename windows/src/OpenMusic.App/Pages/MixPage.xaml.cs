@@ -107,6 +107,8 @@ public sealed partial class MixPage : Page
         more.Click += (_, _) => MediaMenus.ForMix(mix).ShowAt(more);
         buttons.Children.Add(more);
         text.Children.Add(buttons);
+        text.Children.Add(new CollectionDownloadRow(OpenMusic.Core.Library.KeptCollection.Of(mix), () => mix.Tracks.ToList(),
+            () => Task.FromResult<IReadOnlyList<OpenMusic.Core.Track>?>(mix.Tracks.ToList())));
         _header.Children.Add(text);
 
         _list.Context = mix.Context;

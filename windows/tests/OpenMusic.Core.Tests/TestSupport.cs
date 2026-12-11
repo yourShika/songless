@@ -202,7 +202,14 @@ internal sealed class FakeProvider(ProviderId id = ProviderId.YouTubeMusic) : IM
     public Task<IReadOnlyList<Shelf>> HomeAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Shelf>>([]);
     public Task<IReadOnlyList<Shelf>> ExploreAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<Shelf>>([]);
     public Task<Shelf> ShelfAsync(string moreToken, CancellationToken ct = default) => throw ProviderException.NotSupported("shelf");
-    public Task<SearchResults> SearchAsync(string query, SearchScope scope, CancellationToken ct = default) => Task.FromResult(new SearchResults());
+    /// <summary>What every search answers, and how many were made.</summary>
+    public SearchResults SearchResult { get; set; } = new();
+    public int Searches { get; private set; }
+    public Task<SearchResults> SearchAsync(string query, SearchScope scope, CancellationToken ct = default)
+    {
+        Searches++;
+        return Task.FromResult(SearchResult);
+    }
     public Task<IReadOnlyList<string>> SearchSuggestionsAsync(string query, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
     public Task<AlbumDetail> AlbumAsync(string id, CancellationToken ct = default) => throw ProviderException.NotFound();
     public Task<ArtistDetail> ArtistAsync(string id, CancellationToken ct = default) => throw ProviderException.NotFound();

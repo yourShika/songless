@@ -34,6 +34,12 @@ public sealed partial class ShellPage
     public void ShowFullscreenLyrics(bool show)
     {
         if (show == IsFullscreenLyricsOpen) return;
+        try { ShowFullscreenLyricsCore(show); }
+        finally { ScreenKeeper.Update(); }
+    }
+
+    private void ShowFullscreenLyricsCore(bool show)
+    {
         if (show)
         {
             if (_fullscreenLyrics is null)

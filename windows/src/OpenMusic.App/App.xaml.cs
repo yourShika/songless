@@ -75,6 +75,8 @@ public partial class App : Application
             early = [.. Pending];
             Pending.Clear();
         }
+        SpotifyHistory.Start(Services, _window);
+        ScreenKeeper.Start(Services);
         foreach (var link in early) _window.Shell.HandleLink(link);
         if (OpenMusic.Core.Support.JumpCommand.Find(Environment.GetCommandLineArgs()) is { } jump) _window.Shell.HandleJump(jump);
         if (options.IsSnapshot) await new Snapshotter(_window, options.SnapshotDirectory!).RunAsync();
@@ -98,9 +100,7 @@ public partial class App : Application
         if (activation.Kind == ExtendedActivationKind.Protocol && activation.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protocol)
             link = protocol.Uri;
         else if (activation.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs launch)
-            link = launch.Arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(a => a.Trim('"'))
-                .Where(a => a.StartsWith(OpenMusic.Core.ProductInfo.UrlScheme + ":", StringComparison.OrdinalIgnoreCase))
-                .Select(a => Uri.TryCreate(a, UriKind.Absolute, out var u) ? u : null).FirstOrDefault(u => u is not null);
+            link = OpenMusic.Core.Support.SonglessCommand.FindLink(launch.Arguments);
         lock (Pending)
         {
             if (_dispatcher is null || MainWindow is null)
@@ -110,9 +110,11 @@ public partial class App : Application
                 return;
             }
         }
+        // songless://next and the like work the player without bringing the window up.
+        var background = link is not null && OpenMusic.Core.Support.SonglessCommand.Parse(link) is { StaysInBackground: true };
         _dispatcher.TryEnqueue(() =>
         {
-            MainWindow?.BringToFront();
+            if (!background) MainWindow?.BringToFront();
             if (link is not null) MainWindow?.Shell.HandleLink(link);
         });
     }

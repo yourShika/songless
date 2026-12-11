@@ -78,11 +78,13 @@ public sealed partial class SettingsPage : Page
         yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}");
         yield return new("crossfade", "", T("Crossfade"), CrossfadeSummary());
         yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()); // win-eq
-        yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}");
+        yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}");
+        yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary());
         yield return new("devices", "", T("Devices"), DevicesSummary());
         yield return new("discord", "", T("Discord Status"), S.Overtone.StatusText);
         yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows"));
         yield return new("language", "", T("Language"), LanguageName(S.Settings.Values.Language));
+        yield return new("shortcuts", "\uE71B", T("Shortcuts & Links"), T("songless:// links for desktop shortcuts, hotkeys and the Stream Deck"));
         yield return new("backup", "", T("Backup"), T("Save a backup of your playlists, history and settings as a file."));
         yield return new("log", "", T("Diagnostics Log"), T("The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play."));
         yield return new("about", "", F("About {0}", ProductInfo.Name), F("Version {0}", ProductInfo.Version));
@@ -111,6 +113,8 @@ public sealed partial class SettingsPage : Page
             case "crossfade": BuildCrossfadePage(); break;
             case "equalizer": BuildEqualizerPage(); break; // win-eq
             case "nowplaying": BuildNowPlayingPage(); break;
+            case "downloads": BuildDownloadsSettingsPage(); break;
+            case "shortcuts": BuildShortcutsPage(); break;
             case "devices":
                 BuildDevicesPage();
                 BuildSyncSection();
@@ -172,6 +176,7 @@ public sealed partial class SettingsPage : Page
         // Stream formats are for troubleshooting: tucked away under Advanced.
         var advanced = new StackPanel { Spacing = 4 };
         advanced.Children.Add(Card("", T("Stream Format"), T("Which kind of YouTube stream to try first. Applies the next time Songless starts."), stream));
+        advanced.Children.Add(CookieSignIn());
         // A plain row in the expander, not a card in a card.
         var row = (Grid)advanced.Children[0];
         row.Background = null;
@@ -227,6 +232,7 @@ public sealed partial class SettingsPage : Page
             spotify));
         Body.Children.Add(Card("", T("SoundCloud Previews"), T("When SoundCloud only plays a preview (Go+), play the full song from YouTube Music."),
             Toggle(values.SoundCloudPreviewFallback ?? values.SpotifyFallback, on => { values.SoundCloudPreviewFallback = on; S.Settings.Save(); }, "SoundCloudFallbackSwitch")));
+        Body.Children.Add(SoundCloudStandInCard());
     }
 
     /// <summary>The speakers or headphones Songless plays on (the volume panel has the same list).</summary>
@@ -393,6 +399,7 @@ public sealed partial class SettingsPage : Page
             Toggle(values.Canvas, on => { values.Canvas = on; S.Settings.Save(); }, "CanvasSwitch")));
         Body.Children.Add(Card("", T("Song-Colored Progress Bar"), T("The progress bar takes the color of the song's artwork."),
             Toggle(values.SongColoredProgress, on => { values.SongColoredProgress = on; S.Settings.Save(); }, "SongColoredSwitch")));
+        Body.Children.Add(KeepScreenOnCard());
     }
 
     private void BuildDiscordPage()
@@ -477,7 +484,7 @@ public sealed partial class SettingsPage : Page
     internal static Dictionary<string, object> BackupSettings()
     {
         var v = S.Settings.Values;
-        return new Dictionary<string, object>
+        var settings = new Dictionary<string, object>
         {
             ["playback.autoplay"] = S.Player.Autoplay,
             ["playback.normalizeVolume"] = S.Player.NormalizationEnabled,
@@ -492,6 +499,8 @@ public sealed partial class SettingsPage : Page
             ["playback.youtubeStandIn"] = v.SpotifyFallback,
             ["playback.canvas"] = v.Canvas,
         };
+        AddParityBackupSettings(settings);
+        return settings;
     }
 
     internal static void ApplyBackupSettings(IReadOnlyDictionary<string, object> settings)
@@ -515,6 +524,7 @@ public sealed partial class SettingsPage : Page
                 case ("playback.canvas", bool b): v.Canvas = b; break;
             }
         }
+        ApplyParityBackupSettings(settings);
         S.Settings.Save();
     }
 
@@ -630,6 +640,7 @@ public sealed partial class SettingsPage : Page
         text.Children.Add(new TextBlock { Text = $"{F("Version {0}", ProductInfo.Version)} · Windows App SDK 1.8 · .NET {Environment.Version}", Style = Ui.Style("OpenMusicSecondaryCaptionStyle") });
         var icon = new Image { Source = new BitmapImage(new Uri("ms-appx:///Assets/Songless.png")), Width = 48, Height = 48 };
         Body.Children.Add(Card(icon, ProductInfo.Name, text, null, "AboutCard"));
+        AddAboutLinks();
         Body.Children.Add(Card("", T("Open Source"),
             F("{0} is open source: a fork of {1}, under the MIT License. Not affiliated with YouTube, Google, Spotify or SoundCloud.", ProductInfo.Name, ProductInfo.UpstreamName), null));
         BuildUpdatesSection(); // win-update

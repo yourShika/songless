@@ -144,6 +144,10 @@
     <value>Der Fingerabdruck des Hubs ist nicht der, den er angekündigt hat. Vergleiche ihn genau.</value>
     <comment>The hub's fingerprint isn't the one it announced. Compare it carefully.</comment>
   </data>
+  <data name="T_06C78550" xml:space="preserve">
+    <value>Die geladenen Songs, ihre Songtexte und Canvas-Clips werden von diesem PC gelöscht. Deine Lieblingssongs und Playlists bleiben.</value>
+    <comment>The saved songs, their lyrics and Canvas clips are deleted from this PC. Your liked songs and playlists stay.</comment>
+  </data>
   <data name="T_06F527B2" xml:space="preserve">
     <value>Farbe {0}</value>
     <comment>Color {0}</comment>
@@ -1156,6 +1160,10 @@
     <value>Eigener Server</value>
     <comment>Your Own Server</comment>
   </data>
+  <data name="T_2931DA38" xml:space="preserve">
+    <value>Lädt jeden Song, den du likest, und die, die du schon gelikt hast, aus allen angemeldeten Diensten, ein paar auf einmal. Spotify-Songs werden von YouTube Music geladen, da sich Spotifys eigener Ton nicht speichern lässt.</value>
+    <comment>Saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved.</comment>
+  </data>
   <data name="T_29411D11" xml:space="preserve">
     <value>Wenn der Song wechselt, während {0} minimiert oder im Infobereich ist, zeig ihn in einer Benachrichtigung.</value>
     <comment>When the song changes while {0} is minimized or in the tray, show it in a notification.</comment>
@@ -1544,6 +1552,10 @@
     <value>Anmeldung läuft</value>
     <comment>Signing in</comment>
   </data>
+  <data name="T_3441F316" xml:space="preserve">
+    <value>Neue Songs in diesen Alben und Playlists werden automatisch geladen.</value>
+    <comment>New songs added to these albums and playlists download by themselves.</comment>
+  </data>
   <data name="T_349F9818" xml:space="preserve">
     <value>Mit „Bewegung reduzieren“ blenden Hüpfen und Welle nur über, wie Klassisch. Karaoke im ganzen Songtext füllt jede Zeile Wort für Wort, egal welcher Stil.</value>
     <comment>With Reduce Motion on, Bounce and Wave fade like Classic. Karaoke, in the full lyrics, fills each line word by word in any style.</comment>
@@ -1643,6 +1655,10 @@
   <data name="T_3803BD7F" xml:space="preserve">
     <value>Auf YouTube Music gibt es keine Kopie dieses Songs zum Laden.</value>
     <comment>No copy of this song on YouTube Music to download.</comment>
+  </data>
+  <data name="T_380AFF76" xml:space="preserve">
+    <value>Keiner dieser Songs ist geladen.</value>
+    <comment>None of these songs are downloaded.</comment>
   </data>
   <data name="T_381D190F" xml:space="preserve">
     <value>Benachrichtigungen</value>
@@ -1896,6 +1912,10 @@
     <value>Bei YouTube Music anmelden</value>
     <comment>Sign In to YouTube Music</comment>
   </data>
+  <data name="T_419A380C" xml:space="preserve">
+    <value>Leg einen dieser Links in eine Desktop-Verknüpfung, ein Hotkey-Tool, eine Stream-Deck-Taste oder ein Browser-Lesezeichen: Beim Öffnen führt Songless den Befehl aus. Wiedergabe, Pause, Weiter, Zurück und „Gefällt mir“ lassen das Fenster, wo es ist. Klick auf einen Link, um ihn zu kopieren.</value>
+    <comment>Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Play, pause, next, previous and Like leave the window where it is. Click a link to copy it.</comment>
+  </data>
   <data name="T_41A68F32" xml:space="preserve">
     <value>Kleine Lautsprecher</value>
     <comment>Small Speakers</comment>
@@ -2111,6 +2131,10 @@
   <data name="T_4A94A389" xml:space="preserve">
     <value>Adresse des Sync-Servers</value>
     <comment>Sync server address</comment>
+  </data>
+  <data name="T_4A957CCB" xml:space="preserve">
+    <value>Downloads von „{0}“ entfernt</value>
+    <comment>Removed the downloads of “{0}”</comment>
   </data>
   <data name="T_4AA008B7" xml:space="preserve">
     <value>Deine {0} Playlists, {1} Titel im Verlauf und deine Einstellungen in einer Datei. Die iPhone-App öffnet sie auch. Anmeldungen sind nicht enthalten.</value>
@@ -2648,6 +2672,10 @@
     <value>Keine Wiedergabe</value>
     <comment>Not Playing</comment>
   </data>
+  <data name="T_5DED152A" xml:space="preserve">
+    <value>Gerade läuft nichts.</value>
+    <comment>Nothing is playing.</comment>
+  </data>
   <data name="T_5E0A6295" xml:space="preserve">
     <value>Wie der ganze Songtext von Zeile zu Zeile wechselt.</value>
     <comment>How the full lyrics move from line to line.</comment>
@@ -2723,6 +2751,10 @@
   <data name="T_611D4375" xml:space="preserve">
     <value>E-Mail ändern</value>
     <comment>Change Email</comment>
+  </data>
+  <data name="T_61330507" xml:space="preserve">
+    <value>Kurzbefehle &amp; Links</value>
+    <comment>Shortcuts &amp; Links</comment>
   </data>
   <data name="T_613435ED" xml:space="preserve">
     <value>{0} Min.</value>
@@ -3936,6 +3968,10 @@
     <value>Fertig</value>
     <comment>Done</comment>
   </data>
+  <data name="T_8E3C505A" xml:space="preserve">
+    <value>Öffne in einem Browser, der bei music.youtube.com angemeldet ist, die Entwicklertools, kopiere den Cookie-Header einer beliebigen Anfrage an music.youtube.com und füge ihn hier ein. Er wird nur auf diesem PC gespeichert, verschlüsselt für dein Windows-Konto.</value>
+    <comment>In a browser signed in to music.youtube.com, open the developer tools, copy the Cookie request header from any request to music.youtube.com, and paste it here. It's stored only on this PC, encrypted for your Windows account.</comment>
+  </data>
   <data name="T_8E6A1B77" xml:space="preserve">
     <value>Andere Geräte sehen dieses iPhone, solange Songless geöffnet ist oder spielt. Deine Songless-Playlists und dein Hörverlauf für die Statistik sind auf allen Geräten an diesem Hub gleich.</value>
     <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.</comment>
@@ -4700,6 +4736,10 @@
     <value>Entfernen fehlgeschlagen. {0}</value>
     <comment>Couldn't remove it. {0}</comment>
   </data>
+  <data name="T_AB47872A" xml:space="preserve">
+    <value>songless://-Links für Desktop-Verknüpfungen, Hotkeys und das Stream Deck</value>
+    <comment>songless:// links for desktop shortcuts, hotkeys and the Stream Deck</comment>
+  </data>
   <data name="T_AB5BAE88" xml:space="preserve">
     <value>Nach unten</value>
     <comment>Move Down</comment>
@@ -4855,6 +4895,10 @@
   <data name="T_B21ADB2C" xml:space="preserve">
     <value>Abmelden …</value>
     <comment>Sign Out…</comment>
+  </data>
+  <data name="T_B21C2952" xml:space="preserve">
+    <value>Nicht mehr laden</value>
+    <comment>Stop Keeping</comment>
   </data>
   <data name="T_B220CBD2" xml:space="preserve">
     <value>Für 3 Stunden</value>
@@ -5211,6 +5255,10 @@
   <data name="T_BDB07419" xml:space="preserve">
     <value>Zu Playlist hinzufügen</value>
     <comment>Add to Playlist</comment>
+  </data>
+  <data name="T_BDBABADF" xml:space="preserve">
+    <value>Cookie</value>
+    <comment>Cookie</comment>
   </data>
   <data name="T_BDC959EA" xml:space="preserve">
     <value>{0} Playlists</value>
@@ -5980,6 +6028,10 @@
     <value>Nächster</value>
     <comment>Next</comment>
   </data>
+  <data name="T_DCEE1685" xml:space="preserve">
+    <value>Solange „Jetzt läuft“ oder der Songtext im Vollbild offen ist und Musik läuft, bleibt der Bildschirm an.</value>
+    <comment>While Now Playing or full-screen lyrics is open and music plays, the screen doesn't turn off.</comment>
+  </data>
   <data name="T_DCF35875" xml:space="preserve">
     <value>Nicht verfügbar</value>
     <comment>Not available</comment>
@@ -6199,6 +6251,10 @@
   <data name="T_E66B3AC8" xml:space="preserve">
     <value>„{0}“ konnte nicht geladen werden: {1}</value>
     <comment>Couldn't download {0}: {1}</comment>
+  </data>
+  <data name="T_E680B7CB" xml:space="preserve">
+    <value>{0} von {1} auf diesem PC</value>
+    <comment>{0} of {1} on this PC</comment>
   </data>
   <data name="T_E6875021" xml:space="preserve">
     <value>Nach oben</value>
@@ -6471,6 +6527,10 @@
   <data name="T_F1ECFEEF" xml:space="preserve">
     <value>Letzte Suchen löschen</value>
     <comment>Clear Recent Searches</comment>
+  </data>
+  <data name="T_F215C1DC" xml:space="preserve">
+    <value>Neue Songs werden automatisch geladen.</value>
+    <comment>New songs download by themselves.</comment>
   </data>
   <data name="T_F244CB40" xml:space="preserve">
     <value>Songtext-Stil</value>

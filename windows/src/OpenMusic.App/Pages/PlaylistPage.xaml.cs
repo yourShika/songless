@@ -51,6 +51,9 @@ public sealed partial class PlaylistPage : Page
         if (e.Parameter is not string id) return;
         await ViewModel.LoadAsync(id);
         DrawLibraryButton();
+        if (ViewModel.Playlist is { } playlist)
+            HeaderText.Children.Add(new Controls.CollectionDownloadRow(OpenMusic.Core.Library.KeptCollection.Of(playlist),
+                () => ViewModel.Tracks.Select(r => r.Track).ToList(), () => Services.MediaMenus.AllTracksAsync(playlist)));
     }
 
     private void Play_Click(object sender, RoutedEventArgs e) => ViewModel.PlayState.Press();

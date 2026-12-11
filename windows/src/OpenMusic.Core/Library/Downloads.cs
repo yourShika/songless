@@ -18,6 +18,8 @@ public sealed record DownloadedSong
     public long Bytes { get; init; }
     public DateTimeOffset Date { get; init; }
     public double? Duration { get; init; }
+    /// <summary>The Canvas clip saved with it (a file in the Downloads folder; iOS <c>canvasFile</c>).</summary>
+    public string? CanvasFile { get; init; }
 
     public string Id => Track.Id;
 
@@ -129,6 +131,14 @@ public sealed class DownloadStore
         return safe + "." + extension.TrimStart('.');
     }
 
+    /// <summary>The saved Canvas clip of <paramref name="track"/> (the song, or a stand-in for it), if it's still there.</summary>
+    public string? CanvasPath(Track track)
+    {
+        if (Get(SongId(track)) is not { CanvasFile: { } canvas }) return null;
+        var path = Path.Combine(Folder, canvas);
+        return System.IO.File.Exists(path) ? path : null;
+    }
+
     /// <summary>Adds (or replaces) a saved song; its file must already be in <see cref="Folder"/>.</summary>
     public void Save(DownloadedSong song)
     {
@@ -150,6 +160,7 @@ public sealed class DownloadStore
             WriteLocked();
         }
         TryDelete(PathOf(song));
+        if (song.CanvasFile is { } canvas) TryDelete(Path.Combine(Folder, canvas));
         Changed?.Invoke();
         return true;
     }
@@ -163,7 +174,11 @@ public sealed class DownloadStore
             _songs.Clear();
             WriteLocked();
         }
-        foreach (var song in songs) TryDelete(PathOf(song));
+        foreach (var song in songs)
+        {
+            TryDelete(PathOf(song));
+            if (song.CanvasFile is { } canvas) TryDelete(Path.Combine(Folder, canvas));
+        }
         Changed?.Invoke();
     }
 
@@ -200,6 +215,7 @@ public sealed class DownloadStore
             };
             if (s.Source is { } source) node["source"] = JsonNode.Parse(OpenMusicJson.Serialize(source, OpenMusicJsonContext.Default.Track));
             if (s.Duration is { } d) node["duration"] = d;
+            if (s.CanvasFile is { } canvas) node["canvasFile"] = canvas;
             array.Add((JsonNode)node);
         }
         return array.ToJsonString(MixStore.Indented);
@@ -223,6 +239,7 @@ public sealed class DownloadStore
                 Bytes = node["bytes"]?.GetValue<long>() ?? 0,
                 Date = MixStore.ParseIso(node["date"]),
                 Duration = node["duration"]?.GetValue<double>(),
+                CanvasFile = node["canvasFile"]?.GetValue<string>(),
             });
         }
         return list;

@@ -48,7 +48,18 @@ public sealed partial class AlbumPage : Page
         MoreBy.Shelf = ViewModel.MoreByArtist;
         MoreBy.Visibility = ViewModel.MoreByArtist is null ? Visibility.Collapsed : Visibility.Visible;
         DrawLibraryButton();
+        // The download row (n of m on this PC, Keep Downloaded) for the copy shown.
+        if (_downloadRow is not null) HeaderText.Children.Remove(_downloadRow);
+        _downloadRow = null;
+        if (ViewModel.Album is { } album)
+        {
+            _downloadRow = new Controls.CollectionDownloadRow(OpenMusic.Core.Library.KeptCollection.Of(album),
+                () => ViewModel.Tracks.Select(r => r.Track).ToList(), () => Services.MediaMenus.AllTracksAsync(album));
+            HeaderText.Children.Add(_downloadRow);
+        }
     }
+
+    private Controls.CollectionDownloadRow? _downloadRow;
 
     private void DrawChips()
     {

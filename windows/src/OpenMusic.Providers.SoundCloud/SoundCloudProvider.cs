@@ -370,6 +370,12 @@ public sealed class SoundCloudProvider : IMusicProvider
 
     // MARK: Entities
 
+    public async Task<Track> TrackAsync(string id, CancellationToken ct = default) =>
+        SCMap.Track(await _client.TrackAsync(id, ct).ConfigureAwait(false)) ?? throw ProviderException.NotFound();
+
+    /// <summary>What a soundcloud.com link points at: a song, a playlist or album, or an artist.</summary>
+    public Task<MediaItem> ResolveLinkAsync(Uri link, CancellationToken ct = default) => _client.ResolveAsync(link, ct);
+
     public async Task<AlbumDetail> AlbumAsync(string id, CancellationToken ct = default)
     {
         var set = await _client.PlaylistAsync(id, ct).ConfigureAwait(false);
