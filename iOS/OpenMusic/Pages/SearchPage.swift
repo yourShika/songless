@@ -224,6 +224,7 @@ private struct RecentSearches: View {
                                 Image(systemName: "clock.arrow.circlepath").foregroundStyle(.secondaryText)
                             }
                         }
+                        .swipeActions { Button("Remove", role: .destructive) { model.forgetRecentSearch(query) } }
                     }
                 } header: {
                     HStack {
@@ -429,10 +430,17 @@ private struct ScopedResults: View {
     }
 }
 
+extension Track {
+    /// The other services a search found this same song on.
+    var alsoOn: [ProviderID] {
+        (extra["alsoOn"] ?? "").split(separator: ",").compactMap { ProviderID(rawValue: String($0)) }
+    }
+}
+
 extension SearchResults {
     /// Results from more than one service: rows and cards say which.
     var isMixed: Bool {
-        let services = Set(tracks.map(\.provider) + albums.map(\.provider) + artists.map(\.provider) + playlists.map(\.provider))
+        let services = Set(tracks.flatMap { [$0.provider] + $0.alsoOn } + albums.map(\.provider) + artists.map(\.provider) + playlists.map(\.provider))
         return services.count > 1
     }
 }

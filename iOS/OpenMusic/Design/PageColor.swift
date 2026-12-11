@@ -189,7 +189,11 @@ struct SongRow: View {
                     }
                     if service != nil || !(subtitle ?? "").isEmpty {
                         HStack(spacing: 5) {
-                            if let service { ServiceTag(provider: service) }
+                            if let service {
+                                ServiceTag(provider: service)
+                                // The same song on other services (a search lists it once).
+                                ForEach(track.alsoOn, id: \.self) { ServiceTag(provider: $0) }
+                            }
                             if let subtitle, !subtitle.isEmpty {
                                 Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                             }
@@ -287,7 +291,7 @@ struct ReleaseCard: View {
                     }
                     .shadow(color: .black.opacity(0.22), radius: 10, y: 6)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(album.title).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
+                    Text(album.title).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(2, reservesSpace: false)
                     if let line = subtitle ?? releaseLine, !line.isEmpty {
                         Text(line).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                     }

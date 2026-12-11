@@ -167,6 +167,14 @@ struct AddToMixMenu: View {
                     }
                 }
             }
+            // A service's playlist holds only that service's songs.
+            if case .artist = item {} else if let own = model.editablePlaylists[item.provider], !own.isEmpty {
+                Section(String(localized: "Your \(item.provider.displayName) Playlists", bundle: .app)) {
+                    ForEach(own) { playlist in
+                        Button(playlist.title) { model.add(item, toServicePlaylist: playlist) }
+                    }
+                }
+            }
         }
     }
 }
@@ -207,6 +215,7 @@ private struct MixNameSheet: View {
     let initial: String
     let done: (String) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var name = ""
     @FocusState private var focused: Bool
 
@@ -227,7 +236,8 @@ private struct MixNameSheet: View {
                 }
             }
         }
-        .presentationDetents([.height(220)])
+        // Room for the field at the largest text sizes too.
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(220), .medium])
         .onAppear {
             name = initial
             focused = true

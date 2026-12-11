@@ -451,16 +451,18 @@ final class AppModel {
     func playNext(_ item: MediaItem) {
         Task {
             guard let (tracks, context) = await tracks(for: item) else { return }
-            player.playNext(tracks, from: context)
-            show(Toast(text: String(localized: "Playing Next", bundle: .app), symbol: "text.line.first.and.arrowtriangle.forward"))
+            let added = player.playNext(tracks, from: context)
+            show(Toast(text: String(localized: "Playing Next", bundle: .app), symbol: "text.line.first.and.arrowtriangle.forward",
+                       undo: added.isEmpty ? nil : { [player] in player.unqueue(added) }))
         }
     }
 
     func addToQueue(_ item: MediaItem) {
         Task {
             guard let (tracks, context) = await tracks(for: item) else { return }
-            player.addToQueue(tracks, from: context)
-            show(Toast(text: String(localized: "Added to Queue", bundle: .app), symbol: "text.line.last.and.arrowtriangle.forward"))
+            let added = player.addToQueue(tracks, from: context)
+            show(Toast(text: String(localized: "Added to Queue", bundle: .app), symbol: "text.line.last.and.arrowtriangle.forward",
+                       undo: added.isEmpty ? nil : { [player] in player.unqueue(added) }))
         }
     }
 
@@ -495,6 +497,22 @@ final class AppModel {
     }
 
     /// Adds a song, or everything behind an album, playlist or artist, to one of the listener's own playlists.
+    /// Adds the item's songs to one of the listener's playlists on its own service.
+    func add(_ item: MediaItem, toServicePlaylist playlist: Playlist) {
+        Task {
+            guard let provider = provider(playlist.provider), let (tracks, _) = await tracks(for: item), !tracks.isEmpty else { return }
+            do {
+                try await provider.add(tracks, toPlaylist: playlist.providerID)
+                cache.invalidate(prefix: "playlist:\(playlist.id)")
+                show(Toast(text: tracks.count == 1 ? String(localized: "Added to \(playlist.title)", bundle: .app)
+                                                   : String(localized: "Added \(tracks.count) songs to \(playlist.title)", bundle: .app),
+                           symbol: "text.badge.plus"))
+            } catch {
+                report(error)
+            }
+        }
+    }
+
     func add(_ item: MediaItem, toMix id: UUID) {
         Task {
             guard let (tracks, _) = await tracks(for: item), let mix = mixes.mix(id) else { return }
@@ -627,6 +645,8 @@ final class AppModel {
     /// What the listener added to or removed from a library in this session (`MediaItem.id`), so menus offer the
     /// opposite at once.
     var savedOverrides: [String: Bool] = [:]
+    /// The playlists the listener can add songs to on each service (loaded with the library state).
+    var editablePlaylists: [ProviderID: [Playlist]] = [:]
 
     func setSaved(_ item: MediaItem, saved: Bool) {
         guard let provider = provider(item.provider) else { return }
@@ -653,6 +673,21 @@ final class AppModel {
             }
         }
         likedTrackIDs = liked
+        // The listener's own playlists on each service, offered in Add to Playlist next to Songless Playlists.
+        var editable: [ProviderID: [Playlist]] = [:]
+        for provider in libraryProviders where provider.capabilities.contains(.playlistEditing) {
+            var found: [Playlist] = []
+            var continuation: String?
+            var pages = 0
+            repeat {
+                guard let page = try? await provider.library(.playlists, continuation: continuation) else { break }
+                for case .playlist(let p) in page.items where p.isEditable { found.append(p) }
+                continuation = page.continuation
+                pages += 1
+            } while continuation != nil && pages < 5
+            if !found.isEmpty { editable[provider.id] = found }
+        }
+        editablePlaylists = editable
         currentTrackChanged()
         refreshTick += 1
     }
@@ -681,6 +716,12 @@ final class AppModel {
         recentSearches.removeAll { $0.caseInsensitiveCompare(q) == .orderedSame }
         recentSearches.insert(q, at: 0)
         if recentSearches.count > 12 { recentSearches.removeLast(recentSearches.count - 12) }
+        if !options.mock { UserDefaults.standard.set(recentSearches, forKey: Keys.recentSearches) }
+        onRecentSearchesChanged?(recentSearches)
+    }
+
+    func forgetRecentSearch(_ query: String) {
+        recentSearches.removeAll { $0 == query }
         if !options.mock { UserDefaults.standard.set(recentSearches, forKey: Keys.recentSearches) }
         onRecentSearchesChanged?(recentSearches)
     }
@@ -718,10 +759,45 @@ final class AppModel {
             }
             try Task.checkCancellation()
             if merged.isEmpty, let firstError { throw firstError }
+            merged.tracks = Self.combineSameSongs(merged.tracks)
             return merged
         } onCancel: {
             for task in tasks { task.cancel() }
         }
+    }
+
+    /// One row for a song several services have: the first service's copy (the order services are searched in),
+    /// with the others named in `extra["alsoOn"]` for its marks. Same song: the same title and first artist, once
+    /// "(feat. …)", "- Remastered" and the like are taken off, and lengths no more than 4 s apart when both are known.
+    static func combineSameSongs(_ tracks: [Track]) -> [Track] {
+        func key(_ t: Track) -> String {
+            var title = t.title.lowercased()
+            for cut in [" (", " [", " - ", " – "] {
+                if let r = title.range(of: cut) { title = String(title[..<r.lowerBound]) }
+            }
+            let artist = t.artists.first?.name.lowercased() ?? ""
+            return title.filter { $0.isLetter || $0.isNumber } + "|" + artist.filter { $0.isLetter || $0.isNumber }
+        }
+        var result: [Track] = []
+        var firstIndex: [String: [Int]] = [:]
+        for track in tracks {
+            let k = key(track)
+            let match = firstIndex[k, default: []].first { i in
+                let kept = result[i]
+                guard kept.provider != track.provider,
+                      !(kept.extra["alsoOn"] ?? "").split(separator: ",").contains(Substring(track.provider.rawValue)) else { return false }
+                if let a = kept.duration, let b = track.duration, a > 0, b > 0 { return abs(a - b) <= 4 }
+                return true
+            }
+            if let i = match {
+                let also = (result[i].extra["alsoOn"].map { $0 + "," } ?? "") + track.provider.rawValue
+                result[i].extra["alsoOn"] = also
+            } else {
+                firstIndex[k, default: []].append(result.count)
+                result.append(track)
+            }
+        }
+        return result
     }
 
     func suggestions(_ query: String) async -> SearchSuggestions {

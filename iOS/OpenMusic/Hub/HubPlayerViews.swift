@@ -256,7 +256,7 @@ struct RemoteNowPlayingView: View {
             .accessibilityLabel("Close Now Playing")
             VStack(spacing: 2) {
                 Text("PLAYING ON")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.caption2.weight(.bold))
                     .tracking(1.4)
                     .foregroundStyle(.white.opacity(0.6))
                 Label(remote.device.name, systemImage: HubDeviceRow.symbol(remote.device.kind))

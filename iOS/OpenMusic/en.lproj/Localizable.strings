@@ -132,7 +132,7 @@
 "Lyrics aren't available for this song." = "Lyrics aren't available for this song.";
 "From %@" = "From %@";
 "Autoplay picks similar songs when the queue ends." = "Autoplay picks similar songs when the queue ends.";
-"Nothing up next." = "Nothing up next.";
+"Nothing playing next." = "Nothing playing next.";
 "Play Now" = "Play Now";
 "Remove from Queue" = "Remove from Queue";
 "Move Up" = "Move Up";
@@ -205,8 +205,7 @@
 
 /* LibraryPages.swift */
 "Your Library" = "Your Library";
-"Sign in to YouTube Music to see your liked songs, playlists, albums and artists here." = "Sign in to YouTube Music to see your liked songs, playlists, albums and artists here.";
-"Sign In to YouTube Music" = "Sign In to YouTube Music";
+"Sign in to YouTube Music, Spotify or SoundCloud to see your liked songs, playlists, albums and artists here." = "Sign in to YouTube Music, Spotify or SoundCloud to see your liked songs, playlists, albums and artists here.";
 "Liked Songs" = "Liked Songs";
 "Songs" = "Songs";
 "Artists" = "Artists";
@@ -816,7 +815,7 @@
 "%@ has nothing to play." = "%@ has nothing to play.";
 "%@ can't do that." = "%@ can't do that.";
 "Not connected to your hub." = "Not connected to your hub.";
-"The hub's certificate isn't the one this iPhone knows. If you set the hub up again, pair again." = "The hub's certificate isn't the one this iPhone knows. If you set the hub up again, pair again.";
+"This hub isn't the one this iPhone was paired with. If you set the hub up again, pair again." = "This hub isn't the one this iPhone was paired with. If you set the hub up again, pair again.";
 "Outside your local network the hub needs https." = "Outside your local network the hub needs https.";
 "That code is wrong or has expired." = "That code is wrong or has expired.";
 "Too many tries. Wait a moment and try again." = "Too many tries. Wait a moment and try again.";
@@ -996,3 +995,26 @@
 /* Mini player, Home */
 "Pick a song to start" = "Pick a song to start";
 "New" = "New";
+
+/* Queue undo */
+"Queue cleared" = "Queue cleared";
+"Removed “%@”" = "Removed “%@”";
+
+/* Library find and sort */
+"Find in %@" = "Find in %@";
+"Sort By" = "Sort By";
+"Recently Added" = "Recently Added";
+"Title" = "Title";
+"All Services" = "All Services";
+"Sort and Filter" = "Sort and Filter";
+
+/* Album/playlist downloads */
+"Remove Downloads" = "Remove Downloads";
+"Downloading: %lld of %lld" = "Downloading: %lld of %lld";
+"Download the Rest" = "Download the Rest";
+"%lld of %lld on this iPhone" = "%lld of %lld on this iPhone";
+"Remove these downloads?" = "Remove these downloads?";
+"The songs stay in the album or playlist and play online." = "The songs stay in the album or playlist and play online.";
+
+/* Add to service playlist */
+"Your %@ Playlists" = "Your %@ Playlists";

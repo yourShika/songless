@@ -343,7 +343,7 @@ struct NowPlayingView: View {
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)
             }
-            .accessibilityLabel("More")
+            .accessibilityLabel(String(localized: "More for \(track.title)", bundle: .app))
         }
         .padding(.top, 4)
         // The two outer buttons sit closer to the screen edges than the content.

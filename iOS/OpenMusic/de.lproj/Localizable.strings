@@ -132,7 +132,7 @@
 "Lyrics aren't available for this song." = "Für diesen Titel gibt es keinen Songtext.";
 "From %@" = "Aus %@";
 "Autoplay picks similar songs when the queue ends." = "Autoplay wählt ähnliche Titel, wenn die Warteliste endet.";
-"Nothing up next." = "Als Nächstes kommt nichts.";
+"Nothing playing next." = "Als Nächstes läuft nichts.";
 "Play Now" = "Jetzt wiedergeben";
 "Remove from Queue" = "Aus Warteliste entfernen";
 "Move Up" = "Nach oben";
@@ -205,8 +205,7 @@
 
 /* LibraryPages.swift */
 "Your Library" = "Deine Mediathek";
-"Sign in to YouTube Music to see your liked songs, playlists, albums and artists here." = "Melde dich bei YouTube Music an, um hier deine Lieblingstitel, Playlists, Alben und Künstler zu sehen.";
-"Sign In to YouTube Music" = "Bei YouTube Music anmelden";
+"Sign in to YouTube Music, Spotify or SoundCloud to see your liked songs, playlists, albums and artists here." = "Melde dich bei YouTube Music, Spotify oder SoundCloud an, um hier deine Lieblingssongs, Playlists, Alben und Künstler zu sehen.";
 "Liked Songs" = "Lieblingstitel";
 "Songs" = "Titel";
 "Artists" = "Künstler";
@@ -816,7 +815,7 @@
 "%@ has nothing to play." = "%@ hat nichts zum Abspielen.";
 "%@ can't do that." = "%@ kann das nicht.";
 "Not connected to your hub." = "Nicht mit deinem Hub verbunden.";
-"The hub's certificate isn't the one this iPhone knows. If you set the hub up again, pair again." = "Das Zertifikat des Hubs ist nicht das, das dieses iPhone kennt. Wenn du den Hub neu eingerichtet hast, kopple erneut.";
+"This hub isn't the one this iPhone was paired with. If you set the hub up again, pair again." = "Das ist nicht der Hub, mit dem dieses iPhone gekoppelt wurde. Wenn du den Hub neu eingerichtet hast, kopple erneut.";
 "Outside your local network the hub needs https." = "Außerhalb deines lokalen Netzwerks braucht der Hub https.";
 "That code is wrong or has expired." = "Der Code ist falsch oder abgelaufen.";
 "Too many tries. Wait a moment and try again." = "Zu viele Versuche. Warte kurz und versuch es noch mal.";
@@ -996,3 +995,26 @@
 /* Mini player, Home */
 "Pick a song to start" = "Wähle einen Song zum Starten";
 "New" = "Neu";
+
+/* Queue undo */
+"Queue cleared" = "Warteschlange geleert";
+"Removed “%@”" = "„%@“ entfernt";
+
+/* Library find and sort */
+"Find in %@" = "In %@ suchen";
+"Sort By" = "Sortieren nach";
+"Recently Added" = "Zuletzt hinzugefügt";
+"Title" = "Titel";
+"All Services" = "Alle Dienste";
+"Sort and Filter" = "Sortieren und filtern";
+
+/* Album/playlist downloads */
+"Remove Downloads" = "Downloads entfernen";
+"Downloading: %lld of %lld" = "Wird geladen: %1$lld von %2$lld";
+"Download the Rest" = "Rest laden";
+"%lld of %lld on this iPhone" = "%1$lld von %2$lld auf diesem iPhone";
+"Remove these downloads?" = "Diese Downloads entfernen?";
+"The songs stay in the album or playlist and play online." = "Die Songs bleiben im Album oder in der Playlist und spielen online.";
+
+/* Add to service playlist */
+"Your %@ Playlists" = "Deine %@-Playlists";

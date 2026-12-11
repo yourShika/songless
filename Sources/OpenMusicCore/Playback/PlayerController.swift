@@ -293,17 +293,28 @@ public final class PlayerController {
         startEntry(at: at)
     }
 
-    /// Insert right after the current entry ("Play Next").
-    public func playNext(_ tracks: [Track], from context: PlaybackContext? = nil) {
-        guard currentIndex != nil else { return play(tracks, from: context) }
-        insertUserEntries(tracks, at: upNextStartIndex, context: context)
+    /// Insert right after the current entry ("Play Next"). Returns the new entries' ids (for Undo); none when
+    /// nothing was playing and the songs simply started.
+    @discardableResult
+    public func playNext(_ tracks: [Track], from context: PlaybackContext? = nil) -> [UUID] {
+        guard currentIndex != nil else { play(tracks, from: context); return [] }
+        return insertUserEntries(tracks, at: upNextStartIndex, context: context)
     }
 
     /// Add after everything the user and the context queued, before autoplay entries ("Play Later").
-    public func addToQueue(_ tracks: [Track], from context: PlaybackContext? = nil) {
-        guard currentIndex != nil else { return play(tracks, from: context) }
+    @discardableResult
+    public func addToQueue(_ tracks: [Track], from context: PlaybackContext? = nil) -> [UUID] {
+        guard currentIndex != nil else { play(tracks, from: context); return [] }
         let firstAuto = queue.indices.dropFirst(upNextStartIndex).first { queue[$0].isAutoplay } ?? queue.count
-        insertUserEntries(tracks, at: firstAuto, context: context)
+        return insertUserEntries(tracks, at: firstAuto, context: context)
+    }
+
+    /// Undo for Play Next / Add to Queue: takes those entries out again if they are still waiting (one that
+    /// already started stays).
+    public func unqueue(_ uids: [UUID]) {
+        let waiting = Set(uids).intersection(upNext.map(\.uid))
+        guard !waiting.isEmpty else { return }
+        _ = clearUpNext(where: { waiting.contains($0.uid) })
     }
 
     /// Insert at an absolute `queue` index. Indices at or before the current entry go to the start of Up Next.
@@ -489,13 +500,15 @@ public final class PlayerController {
     /// `undoManager` as "Remove “<song>”" (or "Remove 3 Songs"): Undo puts the same entries (identity, flags,
     /// context) back in their places the way Clear Up Next's Undo does, without touching the current song, and Redo
     /// removes them again. The current song and history aren't removed here (`remove(_:)` covers those).
-    public func removeUpNext(_ uids: some Collection<UUID>, undoManager: UndoManager?) {
+    @discardableResult
+    public func removeUpNext(_ uids: some Collection<UUID>, undoManager: UndoManager?) -> ClearedUpNext? {
         let doomed = Set(uids)
         // The current song or one before it: removed the plain way (no undo).
         let elsewhere = doomed.subtracting(upNext.map(\.uid))
         if !elsewhere.isEmpty { remove(elsewhere) }
-        guard let removed = clearUpNext(where: { doomed.contains($0.uid) }) else { return }
+        guard let removed = clearUpNext(where: { doomed.contains($0.uid) }) else { return nil }
         registerUndo(of: removed, with: undoManager, actionName: Self.removeActionName(for: removed.entries))
+        return removed
     }
 
     /// "Remove “Espresso”", "Remove 3 Songs": the Edit menu's Undo and Redo titles for a queue removal.
@@ -998,13 +1011,15 @@ public final class PlayerController {
 
     // MARK: Internals: queue editing
 
-    private func insertUserEntries(_ tracks: [Track], at index: Int, context: PlaybackContext?) {
+    @discardableResult
+    private func insertUserEntries(_ tracks: [Track], at index: Int, context: PlaybackContext?) -> [UUID] {
         learnCatalogDurations(tracks)
         let entries = tracks.filter(\.isPlayable).map { QueueEntry(track: withKnownDuration($0), isUserQueued: true, context: context) }
-        guard !entries.isEmpty else { return }
+        guard !entries.isEmpty else { return [] }
         queue.insert(contentsOf: entries, at: max(0, min(index, queue.count)))
         if let c = currentIndex, index <= c { currentIndex = c + entries.count }
         queueDidChange()
+        return entries.map(\.uid)
     }
 
     private static func rankMap(_ entries: [QueueEntry]) -> [UUID: Int] {

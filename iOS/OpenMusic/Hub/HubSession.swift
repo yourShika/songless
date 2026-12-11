@@ -303,7 +303,7 @@ final class HubSession {
             }
         case HubErrorCode.disconnected: return String(localized: "Not connected to your hub.", bundle: .app)
         case HubErrorCode.pinMismatch:
-            return String(localized: "The hub's certificate isn't the one this iPhone knows. If you set the hub up again, pair again.", bundle: .app)
+            return String(localized: "This hub isn't the one this iPhone was paired with. If you set the hub up again, pair again.", bundle: .app)
         case HubErrorCode.insecureAddress: return String(localized: "Outside your local network the hub needs https.", bundle: .app)
         case HubErrorCode.invalidCode: return String(localized: "That code is wrong or has expired.", bundle: .app)
         case HubErrorCode.rateLimited: return String(localized: "Too many tries. Wait a moment and try again.", bundle: .app)

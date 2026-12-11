@@ -95,5 +95,7 @@ struct ColorTile: View {
                                startPoint: .topLeading, endPoint: .bottomTrailing),
                 in: .rect(cornerRadius: size * 0.26))
             .shadow(color: color.opacity(0.35), radius: 6, y: 2)
+            // Decoration: the text beside it says what it is.
+            .accessibilityHidden(true)
     }
 }

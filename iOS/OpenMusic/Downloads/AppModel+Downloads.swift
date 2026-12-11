@@ -109,6 +109,55 @@ extension AppModel {
     }
 }
 
+// MARK: Album and playlist pages
+
+/// Under Play / Shuffle on an album or playlist page: whether its songs are on this iPhone, and Download or
+/// Remove Downloads for all of them at once.
+struct CollectionDownloadRow: View {
+    let tracks: [Track]
+    @Environment(AppModel.self) private var model
+    @State private var confirmRemove = false
+
+    var body: some View {
+        let downloads = model.downloads
+        let playable = tracks.filter(\.isPlayable)
+        let done = playable.filter(downloads.isDownloaded).count
+        let busy = playable.filter { downloads.phase($0) != nil && !downloads.isDownloaded($0) }.count
+        if !playable.isEmpty {
+            HStack(spacing: 8) {
+                if done == playable.count {
+                    Label("Downloaded", systemImage: "arrow.down.circle.fill").foregroundStyle(Color.songless)
+                    Spacer()
+                    Button("Remove Downloads", role: .destructive) { confirmRemove = true }
+                        .font(.subheadline)
+                } else if busy > 0 {
+                    ProgressView().controlSize(.small)
+                    Text("Downloading: \(done) of \(playable.count)").foregroundStyle(.secondaryText)
+                    Spacer()
+                } else {
+                    Button {
+                        downloads.download(playable)
+                    } label: {
+                        Label(done == 0 ? "Download" : "Download the Rest", systemImage: "arrow.down.circle")
+                    }
+                    if done > 0 {
+                        Text("\(done) of \(playable.count) on this iPhone").foregroundStyle(.secondaryText)
+                    }
+                    Spacer()
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .confirmationDialog("Remove these downloads?", isPresented: $confirmRemove, titleVisibility: .visible) {
+                Button("Remove Downloads", role: .destructive) {
+                    for track in playable where downloads.isDownloaded(track) { downloads.remove(track) }
+                }
+            } message: {
+                Text("The songs stay in the album or playlist and play online.")
+            }
+        }
+    }
+}
+
 // MARK: Menu items
 
 /// Download, Cancel Download (with progress) or Remove Download, for a song's menu.

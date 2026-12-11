@@ -212,7 +212,7 @@ struct MediaCard: View {
                 .clipShape(.rect(cornerRadius: Metrics.artworkRadius))
                 .overlay { RoundedRectangle(cornerRadius: Metrics.artworkRadius).strokeBorder(.separator.opacity(0.4), lineWidth: 0.5) }
             VStack(alignment: .leading, spacing: 1) {
-                Text(item.title).font(.subheadline).foregroundStyle(.primary).lineLimit(1)
+                Text(item.title).font(.subheadline).foregroundStyle(.primary).lineLimit(2)
                 if let subtitle = item.subtitle, !subtitle.isEmpty {
                     Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                 }

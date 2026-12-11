@@ -77,10 +77,20 @@ private struct SignedOutLibrary: View {
         ScrollView {
             VStack(spacing: 28) {
                 TileUnavailableView(title: "Your Library", symbol: "music.note.house.fill", color: .songless,
-                                    message: Text("Sign in to YouTube Music to see your liked songs, playlists, albums and artists here.")) {
-                    Button("Sign In to YouTube Music") { model.signInProvider = .youtubeMusic }
-                        .buttonStyle(.glassProminent)
-                        .tint(Color.songless)
+                                    message: Text("Sign in to YouTube Music, Spotify or SoundCloud to see your liked songs, playlists, albums and artists here.")) {
+                    // Every service that has a library, not just one.
+                    VStack(spacing: 10) {
+                        ForEach(model.providers.filter { $0.capabilities.contains(.library) }, id: \.id) { provider in
+                            Button {
+                                model.signInProvider = provider.id
+                            } label: {
+                                Label { Text("Sign In to \(provider.id.displayName)") } icon: { ServiceMark(id: provider.id, size: 16) }
+                                    .frame(maxWidth: 260)
+                            }
+                            .buttonStyle(.glassProminent)
+                            .tint(Color.songless)
+                        }
+                    }
                 }
                 .padding(.top, 24)
                 if !model.downloads.songs.isEmpty {
@@ -212,6 +222,12 @@ struct LibraryListPage: View {
     @State private var continuations: [ProviderID: String] = [:]
     @State private var phase: LoadPhase<Void> = .loading
     @State private var loadingMore = false
+    /// Find, sort and the one service to show: all on this page, the list itself stays as the service sent it.
+    @State private var filter = ""
+    @State private var sort: LibrarySort = .recent
+    @State private var onlyService: ProviderID?
+
+    enum LibrarySort: Hashable { case recent, title, artist }
 
     var body: some View {
         Group {
@@ -232,16 +248,54 @@ struct LibraryListPage: View {
         .environment(\.isInLibrary, true)
         .navigationTitle(kind.title)
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $filter, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text("Find in \(kind.title)"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("Sort By", selection: $sort) {
+                        Text("Recently Added").tag(LibrarySort.recent)
+                        Text(kind == .artists ? "Name" : "Title").tag(LibrarySort.title)
+                        if kind != .artists && kind != .playlists { Text("Artist").tag(LibrarySort.artist) }
+                    }
+                    if allServices.count > 1 {
+                        Picker("Service", selection: $onlyService) {
+                            Text("All Services").tag(ProviderID?.none)
+                            ForEach(allServices, id: \.self) { Text(verbatim: $0.displayName).tag(Optional($0)) }
+                        }
+                    }
+                } label: {
+                    Image(systemName: sort == .recent && onlyService == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                }
+                .accessibilityLabel("Sort and Filter")
+            }
+        }
         .refreshable { await reload() }
         .task(id: model.refreshTick) { await reload() }
     }
 
-    private var tracks: [Track] { items.compactMap { if case .track(let t) = $0 { t } else { nil } } }
+    /// The items as shown: found, from the chosen service, in the chosen order.
+    private var shown: [MediaItem] {
+        let words = filter.trimmingCharacters(in: .whitespaces)
+        var list = items.filter { item in
+            (onlyService == nil || item.provider == onlyService)
+                && (words.isEmpty || item.title.localizedStandardContains(words) || (item.subtitle ?? "").localizedStandardContains(words))
+        }
+        switch sort {
+        case .recent: break
+        case .title: list.sort { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        case .artist: list.sort { ($0.subtitle ?? "").localizedStandardCompare($1.subtitle ?? "") == .orderedAscending }
+        }
+        return list
+    }
+
+    private var tracks: [Track] { shown.compactMap { if case .track(let t) = $0 { t } else { nil } } }
     private var context: PlaybackContext { PlaybackContext(kind: kind == .likedSongs ? .likedSongs : .library, title: kind.title) }
-    private var services: [ProviderID] { ProviderID.allCases.filter { id in items.contains { $0.provider == id } } }
+    private var allServices: [ProviderID] { ProviderID.allCases.filter { id in items.contains { $0.provider == id } } }
+    private var services: [ProviderID] { onlyService.map { [$0] } ?? allServices }
 
     private var page: some View {
         let tracks = tracks
+        let items = shown
         let tags = services.count > 1
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {

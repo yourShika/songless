@@ -118,6 +118,21 @@ struct MiniPlayer: View {
         .padding(.trailing, 8)
         .contentShape(.rect)
         .onTapGesture { model.presentNowPlaying() }
+        // Touch and hold: what you'd otherwise open Now Playing for.
+        .contextMenu {
+            if let track {
+                if model.canLike(track) {
+                    let liked = model.isLiked(track)
+                    Button(liked ? "Unlike" : "Like", systemImage: liked ? "heart.slash" : "heart") { model.toggleLike(track) }
+                }
+                AddToMixMenu(item: .track(track))
+                DownloadMenuItem(track: track)
+                Divider()
+                Button("Go to Album", systemImage: "square.stack") { model.goToAlbum(track) }
+                Button("Go to Artist", systemImage: "music.mic") { model.goToArtist(track) }
+                ShareItems(url: track.webURL, title: track.title + (track.artists.isEmpty ? "" : " – " + track.artistLine))
+            }
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: player.isPlaying)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Open Now Playing") { model.presentNowPlaying() }

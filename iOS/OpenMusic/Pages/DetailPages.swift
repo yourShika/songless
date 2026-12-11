@@ -184,7 +184,10 @@ private struct AlbumContent: View {
                     shuffle: { model.play(detail.tracks, shuffled: true, from: context) }
                 )
                 .padding(.horizontal, Metrics.gutter)
-                .padding(.bottom, isShortScreen ? 12 : 22)
+                .padding(.bottom, 12)
+                CollectionDownloadRow(tracks: detail.tracks)
+                    .padding(.horizontal, Metrics.gutter)
+                    .padding(.bottom, isShortScreen ? 12 : 22)
                 if let summary = detail.summary, !summary.isEmpty {
                     ExpandableText(text: summary).padding(.horizontal, Metrics.gutter).padding(.bottom, 16)
                 }
@@ -349,7 +352,11 @@ private struct PlaylistContent: View {
                     shuffle: { Task { await model.playPlaylist(tracks, continuation: continuation, playlist: playlist, shuffled: true) } }
                 )
                 .padding(.horizontal, Metrics.gutter)
-                .padding(.bottom, isShortScreen ? 12 : 22)
+                .padding(.bottom, 12)
+                // The songs loaded so far; Download in the ⋯ menu fetches every page.
+                CollectionDownloadRow(tracks: tracks)
+                    .padding(.horizontal, Metrics.gutter)
+                    .padding(.bottom, isShortScreen ? 12 : 22)
                 if let summary = playlist.summary, !summary.isEmpty {
                     ExpandableText(text: summary).padding(.horizontal, Metrics.gutter).padding(.bottom, 16)
                 }

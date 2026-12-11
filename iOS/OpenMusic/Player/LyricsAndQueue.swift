@@ -369,14 +369,20 @@ struct QueuePane: View {
                 .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if !upNext.isEmpty {
-                    Button("Clear") { withAnimation { _ = player.clearUpNext(includingAutoplay: true) } }
+                    Button("Clear") {
+                        let cleared = withAnimation { player.clearUpNext(includingAutoplay: true) }
+                        if let cleared {
+                            model.show(AppModel.Toast(text: String(localized: "Queue cleared", bundle: .app), symbol: "xmark.circle.fill",
+                                                      undo: { [player] in withAnimation { player.restoreUpNext(cleared) } }))
+                        }
+                    }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white.opacity(0.8))
                 }
             }
             .padding(.top, 4)
             if upNext.isEmpty {
-                Text(model.playback.settings.autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing up next.")
+                Text(model.playback.settings.autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing playing next.")
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.6))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -396,6 +402,8 @@ private struct ReorderableQueue: View {
     /// queue changes mid-drag (playback advances, autoplay adds songs) `from` follows the song, and the drag ends
     /// if the song left Up Next.
     @State private var drag: (uid: UUID, from: Int, dy: CGFloat)?
+    /// The row being swiped sideways to remove it, and how far.
+    @State private var swipe: (uid: UUID, dx: CGFloat)?
     /// 58 pt at the default text size, growing with Dynamic Type so two lines of scaled text fit; the reorder math
     /// uses the same height.
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 58
@@ -410,6 +418,16 @@ private struct ReorderableQueue: View {
                     QueueRow(entry: entry, lifted: lifted, divider: offset < entries.count - 1 && !lifted) {
                         handle(entry, at: offset)
                     }
+                    // Swipe left to remove, as in a list; the row slides out of the way and Undo brings it back.
+                    .offset(x: swipe?.uid == uid ? min(0, swipe?.dx ?? 0) : 0)
+                    .background(alignment: .trailing) {
+                        if swipe?.uid == uid {
+                            Image(systemName: "minus.circle.fill").font(.title3).foregroundStyle(.red)
+                                .padding(.trailing, 18)
+                                .opacity(min(1, Double(-(swipe?.dx ?? 0)) / 90))
+                        }
+                    }
+                    .simultaneousGesture(swipeToRemove(uid), including: drag == nil ? .all : .none)
                     .frame(height: rowHeight)
                     .offset(y: lifted ? drag?.dy ?? 0 : shift(for: offset))
                     .zIndex(lifted ? 1 : 0)
@@ -424,14 +442,12 @@ private struct ReorderableQueue: View {
                             }
                         }
                         Divider()
-                        Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) {
-                            withAnimation { player.removeUpNext([uid], undoManager: nil) }
-                        }
+                        Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) { remove(uid) }
                     }
                     .accessibilityAction(named: "Play Now") { player.jump(to: uid) }
                     .accessibilityAction(named: "Move Up") { player.moveUpNext(uid: uid, by: -1) }
                     .accessibilityAction(named: "Move Down") { player.moveUpNext(uid: uid, by: 1) }
-                    .accessibilityAction(named: "Remove from Queue") { player.removeUpNext([uid], undoManager: nil) }
+                    .accessibilityAction(named: "Remove from Queue") { remove(uid) }
                 }
             }
             .padding(.bottom, 24)
@@ -456,6 +472,34 @@ private struct ReorderableQueue: View {
                 drag = nil
             }
         }
+    }
+
+    /// Takes the song out of the queue and offers Undo.
+    private func remove(_ uid: UUID) {
+        let player = model.player
+        let title = entries.first { $0.uid == uid }?.track.title ?? ""
+        guard let removed = withAnimation(reduceMotion ? nil : .snappy(duration: 0.25), { player.removeUpNext([uid], undoManager: nil) })
+        else { return }
+        model.show(AppModel.Toast(text: String(localized: "Removed “\(title)”", bundle: .app), symbol: "minus.circle.fill",
+                                  undo: { [player] in withAnimation { player.restoreUpNext(removed) } }))
+    }
+
+    /// A sideways swipe on a row: only when it is clearly sideways, so scrolling the queue still works.
+    private func swipeToRemove(_ uid: UUID) -> some Gesture {
+        DragGesture(minimumDistance: 18)
+            .onChanged { value in
+                guard abs(value.translation.width) > abs(value.translation.height) * 1.5 || swipe?.uid == uid else { return }
+                swipe = (uid, value.translation.width)
+            }
+            .onEnded { value in
+                guard swipe?.uid == uid else { return }
+                if value.translation.width < -90 || value.predictedEndTranslation.width < -220 {
+                    swipe = nil
+                    remove(uid)
+                } else {
+                    withAnimation(.snappy(duration: 0.2)) { swipe = nil }
+                }
+            }
     }
 
     /// Where the dragged row would land now, in `entries`.
