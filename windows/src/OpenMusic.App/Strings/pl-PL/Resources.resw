@@ -82,6 +82,172 @@
     <comment>Also offer test versions published before a release.</comment>
   </data>
   <!-- /win-update -->
+  <!-- win-flow -->
+  <data name="T_693FDDB7" xml:space="preserve">
+    <value>Flow (automatycznie)</value>
+    <comment>Flow (Automatic)</comment>
+  </data>
+  <data name="T_DDB6C378" xml:space="preserve">
+    <value>Miksowanie</value>
+    <comment>Blend</comment>
+  </data>
+  <data name="T_1704F113" xml:space="preserve">
+    <value>Przejście filtrem</value>
+    <comment>Filter Sweep</comment>
+  </data>
+  <data name="T_99DFDA70" xml:space="preserve">
+    <value>Wybrzmienie echem</value>
+    <comment>Echo Out</comment>
+  </data>
+  <data name="T_E31E678D" xml:space="preserve">
+    <value>Cięcie na bicie</value>
+    <comment>Cut on the Beat</comment>
+  </data>
+  <data name="T_1EAF833C" xml:space="preserve">
+    <value>Wybiera dla każdej pary utworów: miks, gdy bity pasują, a echo, gdy nie.</value>
+    <comment>Picks for every pair of songs: a blend when their beats fit, an echo when they don't.</comment>
+  </data>
+  <data name="T_09131DE0" xml:space="preserve">
+    <value>Bity się zgrywają, następny utwór wchodzi bez basu, a linie basu zamieniają się na takcie.</value>
+    <comment>The beats line up, the next song comes in without its bass, and the bass lines swap on a bar.</comment>
+  </data>
+  <data name="T_E3061430" xml:space="preserve">
+    <value>Utwór zamyka się opadającym filtrem, a następny otwiera się od cienkiego do pełnego brzmienia.</value>
+    <comment>The song closes through a falling filter while the next one opens from thin to full.</comment>
+  </data>
+  <data name="T_355C31F1" xml:space="preserve">
+    <value>Ostatni bit wybrzmiewa echem, a następny utwór zaczyna się na takcie.</value>
+    <comment>The last beat echoes away while the next song starts on the bar.</comment>
+  </data>
+  <data name="T_87B0BEF2" xml:space="preserve">
+    <value>Prosto w następny utwór, na bicie.</value>
+    <comment>Straight into the next song, on the beat.</comment>
+  </data>
+  <data name="T_D6EE8B7E" xml:space="preserve">
+    <value>Zwykłe przenikanie, bez dopasowania bitów.</value>
+    <comment>A plain crossfade, without matching beats.</comment>
+  </data>
+  <data name="T_B59D4D74" xml:space="preserve">
+    <value>{0} bitów</value>
+    <comment>{0} beats</comment>
+  </data>
+  <data name="T_E69CE202" xml:space="preserve">
+    <value>Przejście</value>
+    <comment>Transition</comment>
+  </data>
+  <data name="T_61CF1174" xml:space="preserve">
+    <value>{0} BPM</value>
+    <comment>{0} BPM</comment>
+  </data>
+  <data name="T_3DF462B5" xml:space="preserve">
+    <value>Flow</value>
+    <comment>Flow</comment>
+  </data>
+  <data name="T_BE57DB3B" xml:space="preserve">
+    <value>Utwory przechodzą jeden w drugi jak w miksie: Flow znajduje bit na końcu utworu i na początku następnego, nakłada je, lekko dopasowuje tempo i przenika z filtrami. Każdy utwór może mieć własne przejście w „Następne”.</value>
+    <comment>Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next.</comment>
+  </data>
+  <data name="T_F9941D7A" xml:space="preserve">
+    <value>Korektor nie działa na tym komputerze, więc Flow przenika bez filtrów i echa.</value>
+    <comment>The equalizer can't run on this PC, so Flow crossfades without filters or echo.</comment>
+  </data>
+  <data name="T_D0109269" xml:space="preserve">
+    <value>Przejście po tym utworze</value>
+    <comment>Transition After This Song</comment>
+  </data>
+  <data name="T_D1D335B3" xml:space="preserve">
+    <value>Jak wszystkie utwory</value>
+    <comment>Like All Songs</comment>
+  </data>
+  <data name="T_D580AC75" xml:space="preserve">
+    <value>Bez przejścia</value>
+    <comment>No Transition</comment>
+  </data>
+  <data name="T_26E5032C" xml:space="preserve">
+    <value>Edytuj przejście</value>
+    <comment>Edit Transition</comment>
+  </data>
+  <data name="T_6657E654" xml:space="preserve">
+    <value>Mierzenie…</value>
+    <comment>Measuring…</comment>
+  </data>
+  <data name="T_CF697D7B" xml:space="preserve">
+    <value>Nie udało się zmierzyć</value>
+    <comment>Couldn't measure</comment>
+  </data>
+  <data name="T_3EF95A31" xml:space="preserve">
+    <value>{0} → {1} BPM</value>
+    <comment>{0} → {1} BPM</comment>
+  </data>
+  <data name="T_03EF03CC" xml:space="preserve">
+    <value>Brak równego bitu</value>
+    <comment>No steady beat</comment>
+  </data>
+  <data name="T_69906393" xml:space="preserve">
+    <value>Utwory z tej playlisty przechodzą jeden w drugi jak w miksie. Każdy wiersz pokazuje tempo i przejście w następny utwór.</value>
+    <comment>Songs in this playlist flow into each other like a mix. Each row shows its tempo and the transition into the next song.</comment>
+  </data>
+  <data name="T_688099C6" xml:space="preserve">
+    <value>Przywróć automatyczne</value>
+    <comment>Reset to Automatic</comment>
+  </data>
+  <data name="T_A2FF933D" xml:space="preserve">
+    <value>Przeciągnij utwór w bok, aby przesunąć go względem drugiego.</value>
+    <comment>Drag a song sideways to move it against the other.</comment>
+  </data>
+  <data name="T_5C8625BB" xml:space="preserve">
+    <value>Kończący się utwór</value>
+    <comment>Ending song</comment>
+  </data>
+  <data name="T_C50CD8BB" xml:space="preserve">
+    <value>Wcześniej</value>
+    <comment>Earlier</comment>
+  </data>
+  <data name="T_594EBA21" xml:space="preserve">
+    <value>Następny utwór</value>
+    <comment>Next song</comment>
+  </data>
+  <data name="T_3F46432C" xml:space="preserve">
+    <value>brak równego bitu</value>
+    <comment>no steady beat</comment>
+  </data>
+  <data name="T_B826075C" xml:space="preserve">
+    <value>Tych utworów nie da się tu zmiksować: utwór kończy się za wcześnie.</value>
+    <comment>These songs can't be mixed here: the song ends too soon.</comment>
+  </data>
+  <data name="T_07CE5359" xml:space="preserve">
+    <value>Brak równego bitu: utwory płynnie się przenikają.</value>
+    <comment>No steady beat: the songs crossfade.</comment>
+  </data>
+  <data name="T_AACD6F46" xml:space="preserve">
+    <value>Bez zmiany tempa: następny utwór gra we własnym tempie.</value>
+    <comment>No tempo bend: the next song plays at its own tempo.</comment>
+  </data>
+  <data name="T_C5722234" xml:space="preserve">
+    <value>Zmiana tempa: następny utwór gra w {0} % ({1} %), żeby pasować, a potem wraca do własnego tempa.</value>
+    <comment>Tempo bend: the next song plays at {0} % ({1} %) to match, then goes back to its own tempo.</comment>
+  </data>
+  <data name="T_77061A21" xml:space="preserve">
+    <value>Zaczyna się w {0} utworu {1}; {2} wchodzi od {3}. Trwa {4} s.</value>
+    <comment>Starts at {0} in {1}; {2} comes in from {3}. Lasts {4} s.</comment>
+  </data>
+  <data name="T_1304F475" xml:space="preserve">
+    <value>Przesunięte o {0} s i {1} s.</value>
+    <comment>Moved by {0} s and {1} s.</comment>
+  </data>
+  <data name="T_23ECEF42" xml:space="preserve">
+    <value>Przesunięte o {0} i {1} bitów.</value>
+    <comment>Moved by {0} and {1} beats.</comment>
+  </data>
+  <data name="T_4B7F7705" xml:space="preserve">
+    <value>Zatrzymaj</value>
+    <comment>Stop</comment>
+  </data>
+  <data name="T_E98AD36A" xml:space="preserve">
+    <value>Nie udało się odtworzyć podglądu.</value>
+    <comment>The preview couldn't play.</comment>
+  </data>
+  <!-- /win-flow -->
   <!-- playlist-order -->
   <data name="T_A333843F" xml:space="preserve">
     <value>Nie udało się przenieść. {0}</value>

@@ -25,7 +25,7 @@
                         <TextBlock Text="{x:Bind ViewModel.Owner, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="Normal" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <TextBlock Text="{x:Bind ViewModel.Summary, Mode=OneWay}" Style="{StaticResource SecondaryBodyTextStyle}" TextWrapping="Wrap" MaxLines="2" />
                         <TextBlock Text="{x:Bind ViewModel.Meta, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
+                        <StackPanel x:Name="Buttons" Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
                             <Button Style="{StaticResource AccentButtonStyle}" Click="Play_Click" MinWidth="112" AutomationProperties.AutomationId="PlaylistPlay"
                                     AutomationProperties.Name="{x:Bind ViewModel.PlayState.Label, Mode=OneWay}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">

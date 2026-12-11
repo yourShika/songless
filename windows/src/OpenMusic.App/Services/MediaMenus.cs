@@ -86,6 +86,7 @@ public static partial class MediaMenus
             else if (signedIn && inPlaylist is { IsEditable: true } playlist && caps.HasFlag(ProviderCapabilities.PlaylistEditing))
                 menu.Items.Add(RemoveFromPlaylistItem(() => _ = RemoveAsync([track], playlist, account, removed)));
             menu.Items.Add(new MenuFlyoutSeparator());
+            menu.Items.Add(TransitionMenu(track)); // win-flow
             menu.Items.Add(CopyLinkItem(MediaItem.Of(track)));
         };
         return WithShellItems(menu, () => TrackShellItems([track]));

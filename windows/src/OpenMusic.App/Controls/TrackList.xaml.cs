@@ -35,6 +35,7 @@ public sealed partial class TrackList : UserControl
         RegisterPropertyChangedCallback(PaddingProperty, (_, _) => List.Padding = Padding);
         ListHelpers.AttachContextMenu(List, item => item is TrackRow row ? MenuFor(row) : null);
         ListHelpers.OnNearEnd(List, () => NearEnd?.Invoke());
+        WatchFlowSettings(); // win-flow
     }
 
     /// <summary>The playlist these rows belong to: its songs' menus offer Remove from Playlist when it's editable, and
@@ -86,7 +87,7 @@ public sealed partial class TrackList : UserControl
         set
         {
             _numbered = value;
-            List.ItemTemplate = (DataTemplate)Resources[value ? "NumberedTemplate" : "CoverTemplate"];
+            List.ItemTemplate = (DataTemplate)Resources[_flow ? "FlowTemplate" : value ? "NumberedTemplate" : "CoverTemplate"];
         }
     }
 
@@ -175,6 +176,7 @@ public sealed partial class TrackList : UserControl
         if (e.NewItems is { } added) NowPlayingMarker.Mark(added.OfType<TrackRow>());
         // A filtered view is a copy: rows loaded later (the next page) join it if they match.
         if (_filter.Length > 0) ApplyFilter();
+        else UpdateFlowRows(); // win-flow
     }
 
     private void ApplyFilter()
@@ -183,6 +185,7 @@ public sealed partial class TrackList : UserControl
             : _rows.Where(r => Contains(r.Title) || Contains(r.Artist) || Contains(r.Album)).ToList();
         List.ItemsSource = _shown;
         UpdateReorder();
+        UpdateFlowRows(); // win-flow
 
         bool Contains(string text) => text.Contains(_filter, StringComparison.CurrentCultureIgnoreCase);
     }

@@ -99,6 +99,9 @@ public sealed partial class MixPage : Page
         var player = App.Services.Player;
         buttons.Children.Add(Action("", Strings.Get("Play", "Play"), () => player.Play(mix.Tracks.ToList(), shuffled: false, context: mix.Context), accent: true));
         buttons.Children.Add(Action("", Strings.Get("Shuffle", "Shuffle"), () => player.Play(mix.Tracks.ToList(), shuffled: true, context: mix.Context)));
+        // win-flow: the playlist's Flow switch.
+        _list.Context = mix.Context;
+        buttons.Children.Add(FlowToggle.Make(_list, () => mix.Context));
         var more = new Button { Content = new FontIcon { Glyph = "", FontSize = 14 } };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(more, Strings.Get("More", "More"));
         more.Click += (_, _) => MediaMenus.ForMix(mix).ShowAt(more);
