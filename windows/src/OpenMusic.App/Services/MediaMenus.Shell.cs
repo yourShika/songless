@@ -28,7 +28,7 @@ public static partial class MediaMenus
         var center = DownloadCenter.Shared;
         var playable = tracks.Where(t => t.IsPlayable).ToList();
         if (playable.Count == 0) yield break;
-        var what = playable.Count == 1 ? playable[0].Title : Strings.F("{0} songs", playable.Count);
+        var what = playable.Count == 1 ? playable[0].DisplayTitle : Strings.F("{0} songs", playable.Count);
         var saved = playable.Where(center.IsDownloaded).ToList();
         if (saved.Count < playable.Count)
             yield return Item(T("Download"), DownloadGlyph, "MenuDownload", () => center.Download(playable, what));
@@ -36,7 +36,7 @@ public static partial class MediaMenus
             yield return Item(T("Remove Download"), RemoveDownloadGlyph, "MenuRemoveDownload", () =>
             {
                 foreach (var t in saved) center.Remove(t);
-                Shell.ShowNotice(Strings.F("Removed the download of “{0}”", saved.Count == 1 ? saved[0].Title : Strings.F("{0} songs", saved.Count)), InfoBarSeverity.Informational);
+                Shell.ShowNotice(Strings.F("Removed the download of “{0}”", saved.Count == 1 ? saved[0].DisplayTitle : Strings.F("{0} songs", saved.Count)), InfoBarSeverity.Informational);
             });
     }
 
@@ -69,7 +69,7 @@ public static partial class MediaMenus
 
     private static async Task DownloadAsync(string title, Func<Task<IReadOnlyList<Track>?>> load)
     {
-        if (await load() is { Count: > 0 } tracks) DownloadCenter.Shared.Download(tracks, tracks.Count == 1 ? tracks[0].Title : title);
+        if (await load() is { Count: > 0 } tracks) DownloadCenter.Shared.Download(tracks, tracks.Count == 1 ? tracks[0].DisplayTitle : title);
     }
 
     /// <summary>All of an album's songs, or null (with a notice) when it couldn't be loaded.</summary>

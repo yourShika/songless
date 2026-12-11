@@ -451,11 +451,11 @@ public sealed partial class LibraryViewModel : PageViewModel
     {
         var words = Filter;
         var list = _items.Where(i => (OnlyService is null || i.Provider == OnlyService)
-            && (words.Length == 0 || Contains(i.Title, words) || Contains(i.Subtitle ?? "", words))).ToList();
+            && (words.Length == 0 || Contains(i.DisplayTitle, words) || Contains(i.Subtitle ?? "", words))).ToList();
         var compare = StringComparer.Create(System.Globalization.CultureInfo.CurrentUICulture, System.Globalization.CompareOptions.IgnoreCase);
         list = Sort switch
         {
-            LibrarySort.Title => list.OrderBy(i => i.Title, compare).ToList(),
+            LibrarySort.Title => list.OrderBy(i => i.DisplayTitle, compare).ToList(),
             LibrarySort.Artist => list.OrderBy(i => i.Subtitle ?? "", compare).ToList(),
             _ => list,
         };

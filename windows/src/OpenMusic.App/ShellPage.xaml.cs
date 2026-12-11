@@ -126,6 +126,7 @@ public sealed partial class ShellPage : Page
         var services = App.Services;
         UpdateAccount();
         services.SessionChanged += OnSessionChanged;
+        OpenMusic.Core.Support.TitleNoise.EnabledChanged += OnTitleNoiseChanged;
         services.Provider.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(IMusicProvider.AuthStatus)) DispatcherQueue.TryEnqueue(UpdateAccount);
@@ -214,6 +215,17 @@ public sealed partial class ShellPage : Page
         _ = LoadPlaylistsAsync();
         // Pages showing the account's things load again for the new one.
         if (ContentFrame.Content is ShelvesPage or SongsPage or LibraryGridPage or PlaylistPage) Reload();
+    }
+
+    /// <summary>Settings › Now Playing › Clean Up Song Titles changed. Rows take their titles when they're made, so the
+    /// pages the frame keeps are dropped (they're made again when shown) and the page on screen loads again; Settings
+    /// itself lists no songs. The bar, Now Playing and the queue follow <see cref="PlayerViewModel"/>.</summary>
+    private void OnTitleNoiseChanged()
+    {
+        var size = ContentFrame.CacheSize;
+        ContentFrame.CacheSize = 0;
+        ContentFrame.CacheSize = size;
+        if (ContentFrame.Content is Page and not SettingsPage) Reload();
     }
 
     /// <summary>Loads the current page again (Try Again, a new account).</summary>
@@ -419,7 +431,7 @@ public sealed partial class ShellPage : Page
         ContinueBar.Title = Strings.F("Continue from {0}", suggestion.Device.Name);
         if (track is not null)
         {
-            ContinueBar.Message = $"{track.Title} · {track.ArtistLine}{(suggestion.IsPlaying ? "" : " (paused)")}";
+            ContinueBar.Message = $"{track.DisplayTitle} · {track.ArtistLine}{(suggestion.IsPlaying ? "" : " (paused)")}";
         }
         else
         {

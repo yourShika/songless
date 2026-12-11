@@ -316,6 +316,9 @@ public abstract record MediaItem
         _ => throw new InvalidOperationException(),
     };
 
+    /// <summary>The title as shown: a song's <see cref="Track.DisplayTitle"/>, any other item's <see cref="Title"/>.</summary>
+    public string DisplayTitle => this is TrackItem t ? t.Track.DisplayTitle : Title;
+
     public string? Subtitle => this switch
     {
         TrackItem t => t.Track.ArtistLine,

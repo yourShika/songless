@@ -82,4 +82,18 @@ public sealed class TitleNoiseTests
         Assert.DoesNotContain("displayTitle", json, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Song (Official Video)", json, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void MediaItemDisplayTitleCleansOnlySongs()
+    {
+        // Same class as the toggle test: xunit runs one class's tests one at a time, so Enabled is true here.
+        var song = MediaItem.Of(new Track { ProviderID = "x", Provider = ProviderId.YouTubeMusic, Title = "Song (Official Video)" });
+        Assert.Equal("Song", song.DisplayTitle);
+        Assert.Equal("Song (Official Video)", song.Title);
+        var album = MediaItem.Of(new Album { ProviderID = "a", Provider = ProviderId.YouTubeMusic, Title = "Live (Official Video)" });
+        Assert.Equal("Live (Official Video)", album.DisplayTitle);
+        var json = OpenMusicJson.Serialize(song, OpenMusicJsonContext.Default.MediaItem);
+        Assert.DoesNotContain("displayTitle", json, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Song (Official Video)", json, StringComparison.Ordinal);
+    }
 }

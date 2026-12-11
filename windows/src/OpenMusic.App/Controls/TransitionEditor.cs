@@ -374,10 +374,10 @@ public sealed class TransitionEditor
     private void Refresh()
     {
         _headerA.Inlines.Clear();
-        _headerA.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = _a.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        _headerA.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = _a.DisplayTitle, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         if (Tempo(_infoA?.Tail ?? _infoA?.Intro) is { } ta) _headerA.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "   " + ta, Foreground = Solid(Colors.Gray) });
         _headerB.Inlines.Clear();
-        _headerB.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = _b.Title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        _headerB.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = _b.DisplayTitle, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
         if (Tempo(_infoB?.Intro ?? _infoB?.Tail) is { } tb) _headerB.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "   " + tb, Foreground = Solid(Colors.Gray) });
         _previewButton.IsEnabled = _plan is not null;
         RefreshPresets();
@@ -604,7 +604,7 @@ public sealed class TransitionEditor
     private string WhereText()
     {
         if (_plan is not { } p) return "";
-        var text = F("Starts at {0} in {1}; {2} comes in from {3}. Lasts {4} s.", Clock(p.OutStart), _a.Title, _b.Title, Clock(p.InStart),
+        var text = F("Starts at {0} in {1}; {2} comes in from {3}. Lasts {4} s.", Clock(p.OutStart), _a.DisplayTitle, _b.DisplayTitle, Clock(p.InStart),
             p.Length.ToString("0.0", CultureInfo.CurrentCulture));
         if (_choice.OutShift != 0 || _choice.InShift != 0)
             text += " " + (NoBeat

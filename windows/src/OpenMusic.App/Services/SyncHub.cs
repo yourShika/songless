@@ -299,7 +299,7 @@ public sealed class SyncHub : INotifyPropertyChanged
         catch (Exception e)
         {
             Log.Error($"sync: play here failed: {e.Message}");
-            var title = Service.Playback.GetValueOrDefault(device)?.Track?.Title;
+            var title = Service.Playback.GetValueOrDefault(device)?.Track?.DisplayTitle;
             if (PlayHereFailed is { } failed) failed(device, title, SyncException.From(e));
             else Notice?.Invoke($"Couldn't play from {DeviceName(device)}. {e.Message}", true);
         }

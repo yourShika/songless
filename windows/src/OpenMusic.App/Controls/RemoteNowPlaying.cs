@@ -158,7 +158,7 @@ internal sealed partial class RemoteNowPlaying : Grid
             ShellPage.Current.ShowRemoteNowPlaying(false);
             return;
         }
-        _title.Text = track.Title;
+        _title.Text = OpenMusic.Core.Support.TitleNoise.Display(track.Title);
         _artist.Text = string.Join(", ", track.Artists.Select(a => a.Name));
         _where.Text = (state.IsPlaying ? Strings.F("Playing on {0}", device.Name) : Strings.F("Paused on {0}", device.Name));
         _playGlyph.Glyph = state.IsPlaying ? "\uE769" : "\uE768";

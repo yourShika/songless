@@ -42,6 +42,8 @@ public sealed class OvertoneClient
         _dispatcher = dispatcher;
         _allowed = allowed;
         _source.Changed += () => _dispatcher.TryEnqueue(() => _ = SendStateAsync(force: false));
+        // Clean Up Song Titles: the status shows the song's other title at once.
+        OpenMusic.Core.Support.TitleNoise.EnabledChanged += () => _dispatcher.TryEnqueue(() => _ = SendStateAsync(force: true));
     }
 
     /// <summary>Discord Status via Overtone: the setting, on unless turned off.</summary>
@@ -256,7 +258,7 @@ public sealed class OvertoneClient
             ["source"] = _supportsSongless ? "songless" : "ytmusic",
             ["service"] = track.Provider.RawValue(),
             ["videoId"] = youtube ? track.ProviderID : "",
-            ["title"] = track.Title,
+            ["title"] = track.DisplayTitle,
             ["artist"] = track.ArtistLine,
             ["album"] = track.Album?.Title ?? "",
             ["channel"] = track.Artists.FirstOrDefault()?.Name ?? "",

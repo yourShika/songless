@@ -72,8 +72,8 @@ public static partial class MediaMenus
                 if (list?.Invoke() is { } l) S.Player.Play(l.Tracks, startAt: l.Index, context: l.Context);
                 else S.Player.Play(track);
             }));
-            menu.Items.Add(PlayNextItem([track], track.Title));
-            menu.Items.Add(AddToQueueItem([track], track.Title));
+            menu.Items.Add(PlayNextItem([track], track.DisplayTitle));
+            menu.Items.Add(AddToQueueItem([track], track.DisplayTitle));
             if (caps.HasFlag(ProviderCapabilities.Radio))
                 menu.Items.Add(Item(T("Start Radio"), RadioGlyph, "MenuStartRadio", () => _ = StartTrackRadioAsync(track)));
             menu.Items.Add(new MenuFlyoutSeparator());
@@ -141,7 +141,7 @@ public static partial class MediaMenus
         foreach (var track in tracks) S.Mixes.Remove(track, mixId);
         removed?.Invoke();
         S.Undo.Register(T("Remove from Playlist"), () => RestoreMix(mixId, before));
-        var what = tracks.Count == 1 ? tracks[0].Title : Strings.F("{0} songs", tracks.Count);
+        var what = tracks.Count == 1 ? tracks[0].DisplayTitle : Strings.F("{0} songs", tracks.Count);
         Shell.ShowNotice(Strings.F("Removed “{0}” from {1}", what, mix.Title), InfoBarSeverity.Success, T("Undo"), () => Shell.Undo());
     }
 
@@ -256,7 +256,7 @@ public static partial class MediaMenus
             // Download Liked Songs: a new like is saved too.
             if (liked) DownloadCenter.Shared.Liked(track);
             S.Cache.RemoveWhere(k => k.StartsWith("library:all:LikedSongs", StringComparison.Ordinal));
-            Shell.ShowNotice(liked ? Strings.F("Added “{0}” to Liked Songs", track.Title) : Strings.F("Removed “{0}” from Liked Songs", track.Title), InfoBarSeverity.Success);
+            Shell.ShowNotice(liked ? Strings.F("Added “{0}” to Liked Songs", track.DisplayTitle) : Strings.F("Removed “{0}” from Liked Songs", track.DisplayTitle), InfoBarSeverity.Success);
             return true;
         }
         catch (PlaylistEditException e) when (e.IsAccountChanged)
@@ -436,7 +436,7 @@ public static partial class MediaMenus
     /// could only be added back at the end).</summary>
     private static async Task RemoveAsync(IReadOnlyList<Track> tracks, Playlist playlist, PlaylistWriteAccount account, Action? removed)
     {
-        var what = tracks.Count == 1 ? tracks[0].Title : Strings.F("{0} songs", tracks.Count);
+        var what = tracks.Count == 1 ? tracks[0].DisplayTitle : Strings.F("{0} songs", tracks.Count);
         var dialog = new ContentDialog
         {
             Title = Strings.F("Remove “{0}” from {1}?", what, playlist.Title),

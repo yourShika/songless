@@ -81,7 +81,7 @@ internal sealed class SongNotifier
         try
         {
             var builder = new AppNotificationBuilder()
-                .AddText(track.Title, new AppNotificationTextProperties().SetMaxLines(1))
+                .AddText(track.DisplayTitle, new AppNotificationTextProperties().SetMaxLines(1))
                 .AddText(track.ArtistLine.Length > 0 ? track.ArtistLine : track.Provider.DisplayName())
                 .MuteAudio();
             if (cover is not null) builder.SetAppLogoOverride(cover, AppNotificationImageCrop.Default);
