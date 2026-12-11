@@ -32,6 +32,8 @@ public sealed partial class ShellPage : Page
     public static ShellPage Current { get; private set; } = null!;
 
     public UIElement TitleBarElement => AppTitleBar;
+
+    public Border SchemeLayerElement => SchemeLayer;
     public Frame ContentFrameElement => ContentFrame;
     public NowPlayingBarAccess BarAccess => new(Bar);
 
@@ -992,6 +994,10 @@ public sealed partial class ShellPage : Page
         // Closing: focus goes back to the page, quietly (programmatic focus draws no focus box), not to whatever
         // control XAML picks next, which was the bar's song tile, left with a keyboard focus box and its tooltip.
         var hadFocus = !show && FocusManager.GetFocusedElement(XamlRoot) is DependencyObject focused && ListHelpers.IsInside(focused, NowPlaying);
+        // The bar's Lyrics and queue buttons follow what shows: Now Playing's card while it's open (the queue there if
+        // the pane had it), the pane again after.
+        if (show) NowPlaying.Panel = OpenPane == SidePaneTab.UpNext ? SidePaneTab.UpNext : SidePaneTab.Lyrics;
+        Bar.SetPaneState(show ? NowPlaying.Panel : OpenPane);
         NowPlaying.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (hadFocus) ContentFrame.Focus(FocusState.Programmatic);
         if (show) NowPlaying.OnShown();
@@ -1005,10 +1011,17 @@ public sealed partial class ShellPage : Page
     /// <summary>Opens the right pane on <paramref name="tab"/>, or closes it (null).</summary>
     public void ShowPane(SidePaneTab? tab)
     {
+        // Now Playing open: its card beside the cover shows the lyrics or the queue instead (no tab: the cover alone).
+        if (IsNowPlayingOpen)
+        {
+            // Closing the queue there goes back to the lyrics.
+            if (tab is null && NowPlaying.Panel == SidePaneTab.UpNext) tab = SidePaneTab.Lyrics;
+            NowPlaying.Panel = tab;
+            Bar.SetPaneState(tab);
+            return;
+        }
         if (tab is { } t)
         {
-            // The pane sits under Now Playing: opening it there would look like nothing happened.
-            if (IsNowPlayingOpen) ShowNowPlaying(false);
             SidePane.Tab = t;
             SidePane.Visibility = Visibility.Visible;
         }
@@ -1020,7 +1033,7 @@ public sealed partial class ShellPage : Page
         LayoutForWidth(ActualWidth);
     }
 
-    public void TogglePane(SidePaneTab tab) => ShowPane(OpenPane == tab ? null : tab);
+    public void TogglePane(SidePaneTab tab) => ShowPane((IsNowPlayingOpen ? NowPlaying.Panel : OpenPane) == tab ? null : tab);
 
     /// <summary>The pane pushes the content aside (pages then lay out for the narrower width); only a window too narrow
     /// to leave a page beside it lays the pane over the content.</summary>

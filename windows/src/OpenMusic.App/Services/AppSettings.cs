@@ -14,6 +14,21 @@ public sealed partial class AppSettings
     public sealed partial class Data
     {
         [JsonPropertyName("theme")] public string Theme { get; set; } = "system";
+        /// <summary>The dark theme's base: songless (deep blue-black), graphite or black.</summary>
+        [JsonPropertyName("darkBase")] public string DarkBase { get; set; } = "songless";
+        /// <summary>The color scheme over the window: "" none, "custom", or a preset's id (Services/Appearance).</summary>
+        [JsonPropertyName("scheme")] public string Scheme { get; set; } = "";
+        [JsonPropertyName("schemeColors")] public List<string> SchemeColors { get; set; } = ["#FF52127A", "#FFC2185B"];
+        /// <summary>The gradient's direction in degrees (0 = upwards, 90 = to the right).</summary>
+        [JsonPropertyName("schemeAngle")] public int SchemeAngle { get; set; } = 135;
+        /// <summary>How strongly the scheme colors the window, 10...100.</summary>
+        [JsonPropertyName("schemeIntensity")] public int SchemeIntensity { get; set; } = 60;
+        /// <summary>Lyrics type: small, medium, large or huge.</summary>
+        [JsonPropertyName("lyricsSize")] public string LyricsSize { get; set; } = "medium";
+        /// <summary>Lyrics lines: left or center.</summary>
+        [JsonPropertyName("lyricsAlign")] public string LyricsAlign { get; set; } = "left";
+        /// <summary>Full-screen lyrics show the cover, the song and its controls on the left.</summary>
+        [JsonPropertyName("fullscreenCover")] public bool FullscreenCover { get; set; } = true;
         /// <summary>The first run was finished or skipped; it never shows again (an update doesn't reset it).</summary>
         [JsonPropertyName("welcomeDone")] public bool WelcomeDone { get; set; }
         /// <summary>The first-run step to reopen at the next launch ("sync" after restarting to switch servers).</summary>

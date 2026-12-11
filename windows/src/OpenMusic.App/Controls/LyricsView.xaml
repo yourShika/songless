@@ -23,20 +23,26 @@
                 Opacity="{x:Bind local:LyricsView.LineOpacity(IsCurrent, IsPast), Mode=OneWay}"
                 Padding="0,10" />
         </DataTemplate>
-        <!-- Full-screen lyrics (F11): big type, centered, light on the song's colors. -->
+        <!-- Full-screen lyrics (F11): big type beside the cover, light on the song's colors. -->
         <DataTemplate x:Key="HugeLineTemplate" x:DataType="vm:LyricRow">
             <TextBlock
                 Text="{x:Bind Text}"
-                FontSize="46"
+                FontSize="42"
                 FontWeight="Bold"
-                LineHeight="58"
+                LineHeight="54"
                 TextWrapping="Wrap"
-                TextAlignment="Center"
-                HorizontalAlignment="Center"
+                TextAlignment="Left"
+                HorizontalAlignment="Left"
                 Foreground="White"
                 Opacity="{x:Bind local:LyricsView.LineOpacity(IsCurrent, IsPast), Mode=OneWay}"
                 Padding="0,14" />
         </DataTemplate>
+        <!-- No list highlight on a line: hovering lights the line itself up (LyricsView.xaml.cs). -->
+        <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="Transparent" />
+        <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="Transparent" />
+        <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="Transparent" />
+        <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="Transparent" />
+        <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="Transparent" />
         <Style x:Key="LyricItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
             <Setter Property="Padding" Value="12,0" />
             <Setter Property="Margin" Value="0" />

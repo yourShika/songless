@@ -33,8 +33,67 @@ public sealed partial class LyricsView : UserControl
             ScrollTo(ViewModel.CurrentLyricIndex, animate: false);
         };
         Unloaded += (_, _) => ViewModel.LyricIndexChanged -= OnLyricIndexChanged;
+        Lines.ContainerContentChanging += (_, args) =>
+        {
+            if (args.ItemContainer is not { } container || container.ContentTemplateRoot is not TextBlock line) return;
+            ApplyLook(line);
+            if (container.Tag is null)
+            {
+                container.Tag = true;
+                container.PointerEntered += (_, _) => Hover(container, true);
+                container.PointerExited += (_, _) => Hover(container, false);
+                container.PointerCanceled += (_, _) => Hover(container, false);
+            }
+        };
+        Loaded += (_, _) => LookChanged += Refresh;
+        Unloaded += (_, _) => LookChanged -= Refresh;
         // Shown or resized (Now Playing opening, the pane switching tabs): put the current line back in place.
         Lines.SizeChanged += (_, _) => ScrollTo(ViewModel.CurrentLyricIndex, animate: false);
+    }
+
+    /// <summary>Settings › Appearance › Lyrics changed the size or alignment: every lyrics view lays out again.</summary>
+    public static event Action? LookChanged;
+
+    public static void NotifyLookChanged() => LookChanged?.Invoke();
+
+    private void Refresh()
+    {
+        var template = Lines.ItemTemplate;
+        Lines.ItemTemplate = null;
+        Lines.ItemTemplate = template;
+        DispatcherQueue.TryEnqueue(() => ScrollTo(ViewModel.CurrentLyricIndex, animate: false));
+    }
+
+    /// <summary>Hovering a line (a click jumps there): it lights up and leans in a little, eased.</summary>
+    private static void Hover(Microsoft.UI.Xaml.Controls.Primitives.SelectorItem container, bool on)
+    {
+        if (container.ContentTemplateRoot is not TextBlock line) return;
+        var row = container.Content as LyricRow;
+        var center = App.Services.Settings.Values.LyricsAlign == "center";
+        line.Opacity = on ? 1 : row is null ? 0.66 : LineOpacity(row.IsCurrent, row.IsPast);
+        line.CenterPoint = new System.Numerics.Vector3((float)line.ActualWidth / 2, (float)line.ActualHeight / 2, 0);
+        line.Scale = on && center ? new System.Numerics.Vector3(1.03f, 1.03f, 1) : System.Numerics.Vector3.One;
+        line.Translation = on && !center ? new System.Numerics.Vector3(8, 0, 0) : System.Numerics.Vector3.Zero;
+    }
+
+    /// <summary>The template's own size, scaled by Settings › Lyrics Size, and the chosen alignment.</summary>
+    private static void ApplyLook(TextBlock line)
+    {
+        line.OpacityTransition ??= new ScalarTransition { Duration = TimeSpan.FromMilliseconds(220) };
+        line.TranslationTransition ??= new Vector3Transition { Duration = TimeSpan.FromMilliseconds(220) };
+        line.ScaleTransition ??= new Vector3Transition { Duration = TimeSpan.FromMilliseconds(220) };
+        var values = App.Services.Settings.Values;
+        if (line.Tag is not double[] baseSize)
+        {
+            baseSize = [line.FontSize, line.LineHeight];
+            line.Tag = baseSize;
+        }
+        var scale = values.LyricsSize switch { "small" => 0.82, "large" => 1.2, "huge" => 1.45, _ => 1.0 };
+        line.FontSize = baseSize[0] * scale;
+        if (baseSize[1] > 0) line.LineHeight = baseSize[1] * scale;
+        var center = values.LyricsAlign == "center";
+        line.TextAlignment = center ? TextAlignment.Center : TextAlignment.Left;
+        line.HorizontalAlignment = center ? HorizontalAlignment.Center : HorizontalAlignment.Left;
     }
 
     public static double LineOpacity(bool isCurrent, bool isPast) => isCurrent ? 1.0 : isPast ? 0.56 : 0.66;

@@ -15,13 +15,17 @@ struct LyricsCard: View {
     private static let window = 7
 
     var body: some View {
-        // Nothing to show: no card at all, rather than an empty one.
-        if case .some(.none) = lyrics {
-            EmptyView()
-        } else {
-            card
-                .task(id: track.id) { await load() }
+        // The card only once lyrics are found: while they load, and for a song without any, nothing (it no longer
+        // flashes up "loading" and vanishes again). The lookup runs either way, so the next song's lyrics show too.
+        Group {
+            if case .some(.some) = lyrics {
+                card.transition(.opacity.combined(with: .offset(y: 24)))
+            } else {
+                Color.clear.frame(height: 0)
+            }
         }
+        .animation(.smooth(duration: 0.4), value: lyrics == nil)
+        .task(id: track.id) { await load() }
     }
 
     private var card: some View {

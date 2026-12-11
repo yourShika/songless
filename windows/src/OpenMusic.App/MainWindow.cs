@@ -51,6 +51,7 @@ public sealed partial class MainWindow : Window
 
         var theme = services.Options.Theme ?? services.Settings.Values.Theme;
         if (theme is "dark" or "light") SetTheme(theme == "dark" ? ElementTheme.Dark : ElementTheme.Light);
+        Shell.Loaded += (_, _) => Appearance.Apply();
         // OpenMusic Sync heartbeats run while the window is in use (or playing): minimized or hidden, it goes quiet.
         AppWindow.Changed += (_, e) =>
         {

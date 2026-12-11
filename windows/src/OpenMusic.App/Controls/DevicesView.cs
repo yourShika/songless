@@ -247,6 +247,15 @@ public sealed partial class DevicesView : UserControl
             Songless.Hub.Protocol.DeviceKinds.Mac => "\uE7F8",
             _ => "\uE770",
         };
+        // A phone paused in the background is put to sleep by iOS and drops off the hub: nothing can wake it from here.
+        if (!device.Online && state?.Track is not null)
+            buttons.Add(new TextBlock
+            {
+                Text = Strings.F("Not reachable right now. Open {0} on it to play there again.", OpenMusic.Core.ProductInfo.Name),
+                Style = Ui.Style("OpenMusicSecondaryCaptionStyle"),
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = 300,
+            });
         var card = DeviceCard(glyph, device.Name + (device.Id == hub.ActiveDeviceId ? $" · {Strings.T("Active")}" : ""), detail, remote, buttons);
         if (state?.Track is not null)
         {

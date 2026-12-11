@@ -406,20 +406,6 @@ public sealed partial class SettingsPage : Page
         Body.Children.Add(Card("", T("Status"), status, null));
     }
 
-    private void BuildAppearancePage()
-    {
-        var theme = Combo([("system", T("Use system setting")), ("light", T("Light")), ("dark", T("Dark"))],
-            S.Settings.Values.Theme is "light" or "dark" ? S.Settings.Values.Theme : "system", tag =>
-            {
-                S.Settings.Values.Theme = tag;
-                S.Settings.Save();
-                App.MainWindow?.SetTheme(tag switch { "light" => ElementTheme.Light, "dark" => ElementTheme.Dark, _ => ElementTheme.Default });
-            }, "ThemeBox");
-        Body.Children.Add(Card("", T("App Theme"), T("Light, dark, or follow Windows"), theme));
-        Body.Children.Add(Card("", T("Keyboard Shortcuts"), T("Ctrl+/ shows them any time"),
-            Plain(T("Show"), "ShowShortcuts", () => Shortcuts.ShowDialogAsync())));
-    }
-
     private static string LanguageName(string tag) => tag switch
     {
         "en" => "English",

@@ -135,7 +135,9 @@ public sealed class ArtworkLoader
                     if (buffer.Length + read > MaxFileBytes) return null;
                     buffer.Write(chunk, 0, read);
                 }
-                var bytes = buffer.ToArray();
+                var raw = buffer.ToArray();
+                // A cover cut from a video: without its black bars (once, here, for every view).
+                var bytes = await Task.Run(() => VideoBars.CropAsync(raw));
                 _files.Put(u.AbsoluteUri, bytes, bytes.Length);
                 return bytes;
             }

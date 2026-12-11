@@ -17,6 +17,8 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+        <!-- Settings › Appearance › Color Scheme: a gradient over the whole window, under everything (Services/Appearance). -->
+        <Border x:Name="SchemeLayer" Grid.RowSpan="3" IsHitTestVisible="False" />
 
         <TitleBar
             x:Name="AppTitleBar"
