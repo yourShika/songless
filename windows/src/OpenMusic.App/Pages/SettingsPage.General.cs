@@ -1,4 +1,5 @@
 using OpenMusic.App.Services;
+using OpenMusic.Core;
 using OpenMusic.Core.Support;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
@@ -19,20 +20,20 @@ public sealed partial class SettingsPage
     {
         var values = S.Settings.Values;
         Body.Children.Add(Header(T("Tray")));
-        Body.Children.Add(Card("", T("Close to Tray"), T("Closing the window keeps Songless playing in the notification area. Quit from the tray icon's menu."),
+        Body.Children.Add(Card("", T("Close to Tray"), F("Closing the window keeps {0} playing in the notification area. Quit from the tray icon's menu.", ProductInfo.Name),
             Toggle(values.CloseToTray, on => { values.CloseToTray = on; S.Settings.Save(); }, "CloseToTraySwitch")));
         Body.Children.Add(Card("", T("Minimize to Tray"), T("Minimizing hides the window to the notification area instead of the taskbar."),
             Toggle(values.MinimizeToTray, on => { values.MinimizeToTray = on; S.Settings.Save(); }, "MinimizeToTraySwitch")));
 
         Body.Children.Add(Header(T("Notifications")));
-        Body.Children.Add(Card("", T("Song Notifications"), T("When the song changes while Songless is minimized or in the tray, show it in a notification."),
+        Body.Children.Add(Card("", T("Song Notifications"), F("When the song changes while {0} is minimized or in the tray, show it in a notification.", ProductInfo.Name),
             Toggle(values.SongNotifications, on => { values.SongNotifications = on; S.Settings.Save(); }, "SongNotificationsSwitch")));
 
         Body.Children.Add(Header(T("Global Hotkeys")));
         var list = new StackPanel { Spacing = 4 };
         var allowed = GlobalHotkeys.Current?.Allowed ?? false;
         var caption = allowed
-            ? T("Control Songless from any app with these keys, also while it's in the background. The media keys on your keyboard work without them.")
+            ? F("Control {0} from any app with these keys, also while it's in the background. The media keys on your keyboard work without them.", ProductInfo.Name)
             : T("Off in demo runs.");
         Body.Children.Add(Card("", T("Global Hotkeys"), caption,
             Toggle(values.GlobalHotkeys, on =>

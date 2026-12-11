@@ -156,7 +156,7 @@ public sealed partial class DownloadsPage : Page
                 ToolTipService.SetToolTip(cancel, Strings.T("Cancel Download"));
                 var t = track;
                 cancel.Click += (_, _) => Center.Cancel(t);
-                _pending.Children.Add(Row(track, running ? Strings.F("{0} %", (int)Math.Round(progress * 100)) : Strings.T("Waiting"), bar, cancel));
+                _pending.Children.Add(Row(track, running ? $"{(int)Math.Round(progress * 100)} %" : Strings.T("Waiting"), bar, cancel));
             }
             if (pending.Count > 30) _pending.Children.Add(Secondary(Strings.F("and {0} more", pending.Count - 30)));
         }

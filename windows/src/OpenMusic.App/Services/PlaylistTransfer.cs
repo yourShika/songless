@@ -104,7 +104,7 @@ public static class PlaylistTransfer
         var choices = new List<(string Tag, string Text)>();
         foreach (var p in Writable().Where(p => p.Id != from)) choices.Add((p.Id.RawValue(), p.Id.DisplayName()));
         choices.Add((SonglessTarget, F("{0} Playlist", ProductInfo.Name)));
-        var combo = new ComboBox { MinWidth = 260, Header = T("Convert to") };
+        var combo = new ComboBox { MinWidth = 260, Header = T("Convert To") };
         AutomationProperties.SetAutomationId(combo, "ConvertTarget");
         foreach (var (tag, text) in choices) combo.Items.Add(new ComboBoxItem { Content = text, Tag = tag });
         combo.SelectedIndex = 0;

@@ -19,7 +19,7 @@ public sealed class Snapshotter(MainWindow window, string directory)
     private static readonly string[] Screens = ["home", "browse", "search", "library", "history", "mix", "album", "artist", "playlist", "songs", "lyrics", "queue", "nowplaying", "settings", "settings:crossfade", "settings:playback", "settings:backup", "settings:devices", "devices"];
 
     /// <summary>The Windows shell's screens (win-n-shell): Settings › General, Downloads, full-screen lyrics.</summary>
-    private static readonly string[] ShellScreens = ["settings:general", "fullscreenlyrics"];
+    private static readonly string[] ShellScreens = ["settings:general", "downloads", "fullscreenlyrics"];
 
     public async Task RunAsync()
     {
@@ -74,6 +74,17 @@ public sealed class Snapshotter(MainWindow window, string directory)
         shell.ShowFullscreenLyrics(false);
         switch (screen)
         {
+            case "downloads":
+                // A few of the demo album's songs, saved for real (the demo's audio files are copied).
+                if (App.Services.Mock is { } mock && DownloadCenter.Shared.Store.Count == 0)
+                {
+                    var albumId = mock.DemoNowPlaying?.Album.ProviderID ?? mock.Catalog.Albums.First().ProviderID;
+                    var detail = await App.Services.Provider.AlbumAsync(albumId);
+                    DownloadCenter.Shared.Download(detail.Tracks.Take(4));
+                    for (var i = 0; i < 150 && DownloadCenter.Shared.Pending.Count > 0; i++) await Task.Delay(100);
+                }
+                shell.Navigate("downloads");
+                break;
             case "fullscreenlyrics":
                 await shell.OpenScreenAsync("album");
                 shell.ShowFullscreenLyrics(true);
