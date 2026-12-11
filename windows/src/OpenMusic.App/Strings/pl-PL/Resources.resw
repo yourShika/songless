@@ -1720,6 +1720,10 @@
     <value>SoundCloud nie odpowiada.</value>
     <comment>SoundCloud didn't answer.</comment>
   </data>
+  <data name="T_397967E6" xml:space="preserve">
+    <value>Krócej</value>
+    <comment>Shorter</comment>
+  </data>
   <data name="T_397CC1A0" xml:space="preserve">
     <value>Inne urządzenie nie zezwoliło temu komputerowi</value>
     <comment>Another device didn't allow this PC</comment>
@@ -3447,6 +3451,10 @@
   <data name="T_78348011" xml:space="preserve">
     <value>Pobieranie: {0} z {1}</value>
     <comment>Downloading: {0} of {1}</comment>
+  </data>
+  <data name="T_78468170" xml:space="preserve">
+    <value>Dłużej</value>
+    <comment>Longer</comment>
   </data>
   <data name="T_78DCE9DB" xml:space="preserve">
     <value>Odtwórz teraz</value>

@@ -101,6 +101,10 @@ public sealed partial class SettingsPage
 
         // Lyrics.
         look.Children.Add(Header(T("Lyrics")));
+        look.Children.Add(Card("\uE8D2", T("Lyrics Style"), T("How the full lyrics move from line to line."),
+            Combo(Karaoke.Styles.Select(s => (s.Id, s.Title)).ToList(), Karaoke.Styles.Any(s => s.Id == values.LyricsStyle) ? values.LyricsStyle : "classic",
+                tag => { values.LyricsStyle = tag; S.Settings.Save(); LyricsView.NotifyLookChanged(); ShowStylePreview(tag); }, "LyricsStyleBox")));
+        look.Children.Add(StylePreview(values.LyricsStyle));
         look.Children.Add(Card("", T("Lyrics Size"), T("In the pane, Now Playing and full screen"),
             Combo([("small", T("Small")), ("medium", T("Medium")), ("large", T("Large")), ("huge", T("Extra Large"))], values.LyricsSize,
                 tag => { values.LyricsSize = tag; S.Settings.Save(); LyricsView.NotifyLookChanged(); }, "LyricsSizeBox")));
@@ -113,6 +117,64 @@ public sealed partial class SettingsPage
         look.Children.Add(Header(T("More")));
         look.Children.Add(Card("", T("Keyboard Shortcuts"), T("Ctrl+/ shows them any time"),
             Plain(T("Show"), "ShowShortcuts", () => Shortcuts.ShowDialogAsync())));
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _styleTimer;
+    private Grid? _stylePreview;
+
+    /// <summary>A few made-up lines on a dark card, sung over and over in the chosen style (iOS <c>LyricsStylePreview</c>),
+    /// with what the style does under them.</summary>
+    private FrameworkElement StylePreview(string style)
+    {
+        _stylePreview = new Grid { CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 2, 0, 6) };
+        AutomationProperties.SetAutomationId(_stylePreview, "LyricsStylePreview");
+        AutomationProperties.SetName(_stylePreview, T("Preview"));
+        ShowStylePreview(style);
+        if (_styleTimer is null)
+        {
+            _styleTimer = DispatcherQueue.CreateTimer();
+            _styleTimer.Interval = TimeSpan.FromSeconds(1.8);
+            _styleTimer.Tick += (_, _) => StepStylePreview();
+            Unloaded += (_, _) => _styleTimer.Stop();
+            Loaded += (_, _) => { if (_stylePreview is not null) _styleTimer.Start(); };
+        }
+        _styleTimer.Start();
+        return _stylePreview;
+    }
+
+    private int _styleActive;
+
+    private void ShowStylePreview(string style)
+    {
+        if (_stylePreview is not { } host) return;
+        host.Children.Clear();
+        var shownStyle = !Motion.Enabled && style is "bounce" or "wave" ? "classic" : style;
+        var fill = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(1, 1) };
+        fill.GradientStops.Add(new GradientStop { Color = Color(0xFF, 0x38, 0x1F, 0x33), Offset = 0 });
+        fill.GradientStops.Add(new GradientStop { Color = Color(0xFF, 0x12, 0x17, 0x29), Offset = 1 });
+        host.Background = fill;
+        host.RequestedTheme = ElementTheme.Dark;
+        var lines = new StackPanel { Padding = new Thickness(22, 18, 22, 10), IsHitTestVisible = false };
+        string[] texts = [T("City lights are calling"), T("We run until the morning"), T("Every word a little louder"), T("Sing it back to me")];
+        for (var i = 0; i < texts.Length; i++)
+        {
+            var line = new LyricLineView { StyleOverride = shownStyle, AccentOverride = Color(0xFF, 0xFF, 0x8F, 0x61), Kind = "preview" };
+            line.SetPreview(texts[i], i);
+            lines.Children.Add(line);
+        }
+        var detail = Karaoke.Styles.FirstOrDefault(s => s.Id == style).Detail ?? "";
+        lines.Children.Add(new TextBlock { Text = detail, Foreground = new SolidColorBrush(Color(0xB3, 0xFF, 0xFF, 0xFF)), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
+        lines.Children.Add(new TextBlock { Text = T("With Reduce Motion on, Bounce and Wave fade like Classic. Karaoke, in the full lyrics, fills each line word by word in any style."),
+            Foreground = new SolidColorBrush(Color(0x80, 0xFF, 0xFF, 0xFF)), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 4) });
+        host.Children.Add(lines);
+        foreach (var line in lines.Children.OfType<LyricLineView>()) line.Update(_styleActive, animate: false);
+    }
+
+    private void StepStylePreview()
+    {
+        if (_stylePreview?.Children.FirstOrDefault() is not StackPanel lines || _stylePreview.XamlRoot is null) return;
+        _styleActive = (_styleActive + 1) % 4;
+        foreach (var line in lines.Children.OfType<LyricLineView>()) line.Update(_styleActive, animate: true);
     }
 
     private static void SetTheme(string tag)

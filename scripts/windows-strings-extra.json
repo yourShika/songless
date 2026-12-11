@@ -651,7 +651,9 @@
     "The saved songs, their lyrics and Canvas clips are deleted from this PC. Your liked songs and playlists stay.": "Die geladenen Songs, ihre Songtexte und Canvas-Clips werden von diesem PC gelöscht. Deine Lieblingssongs und Playlists bleiben.",
     "While Now Playing or full-screen lyrics is open and music plays, the screen doesn't turn off.": "Solange „Jetzt läuft“ oder der Songtext im Vollbild offen ist und Musik läuft, bleibt der Bildschirm an.",
     "songless:// links for desktop shortcuts, hotkeys and the Stream Deck": "songless://-Links für Desktop-Verknüpfungen, Hotkeys und das Stream Deck",
-    "{0} of {1} on this PC": "{0} von {1} auf diesem PC"
+    "{0} of {1} on this PC": "{0} von {1} auf diesem PC",
+    "Shorter": "Kürzer",
+    "Longer": "Länger"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1305,6 +1307,8 @@
     "The saved songs, their lyrics and Canvas clips are deleted from this PC. Your liked songs and playlists stay.": "Pobrane utwory, ich teksty i klipy Canvas zostaną usunięte z tego komputera. Polubione utwory i playlisty zostają.",
     "While Now Playing or full-screen lyrics is open and music plays, the screen doesn't turn off.": "Gdy otwarty jest ekran „Teraz odtwarzane” lub tekst na pełnym ekranie i gra muzyka, ekran się nie wyłącza.",
     "songless:// links for desktop shortcuts, hotkeys and the Stream Deck": "Linki songless:// do skrótów na pulpicie, klawiszy i Stream Decka",
-    "{0} of {1} on this PC": "{0} z {1} na tym komputerze"
+    "{0} of {1} on this PC": "{0} z {1} na tym komputerze",
+    "Shorter": "Krócej",
+    "Longer": "Dłużej"
   }
 }

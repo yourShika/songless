@@ -102,7 +102,7 @@
                     </Border.Background>
                 </Border>
                 <TextBlock x:Name="LyricsHeading" Text="Lyrics" Margin="14,0,0,4" FontSize="16" FontWeight="Bold" Foreground="{ThemeResource NowPlayingTextBrush}" />
-                <local:LyricsView x:Name="Lyrics" Grid.Row="1" Anchor="0.34" />
+                <local:LyricsView x:Name="Lyrics" Grid.Row="1" Anchor="0.34" IdPrefix="NowPlaying" />
                 <!-- Playing Next (the queue button while Now Playing is open): the queue in the card instead of the lyrics. -->
                 <ListView x:Name="UpNextList" Grid.Row="1" Visibility="Collapsed" Margin="0,4,0,0"
                           ItemsSource="{x:Bind Player.UpNext}" SelectionMode="None" IsItemClickEnabled="True" ItemClick="UpNextList_ItemClick"
@@ -131,13 +131,16 @@
         </Grid>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,16,0" Spacing="8">
-            <!-- Whether this song has a Canvas: looking, showing, none, or off in Settings. -->
-            <Border x:Name="CanvasMark" Padding="10,4" CornerRadius="12" Background="#33000000" Visibility="Collapsed" VerticalAlignment="Center">
+            <!-- Whether this song has a Canvas (looking, showing, none, or off), and its menu: Choose Canvas…, none or
+                 automatic for this song, Canvas on or off for all songs (Controls/CanvasLayer). -->
+            <Button x:Name="CanvasMark" Padding="10,4" CornerRadius="12" Background="#33000000" BorderThickness="0" Visibility="Collapsed" VerticalAlignment="Center"
+                    AutomationProperties.AutomationId="CanvasMark">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <FontIcon Glyph="&#xE714;" FontSize="12" Foreground="#CCFFFFFF" />
                     <TextBlock x:Name="CanvasMarkText" FontSize="12" Foreground="#CCFFFFFF" />
+                    <FontIcon Glyph="&#xE70D;" FontSize="9" Foreground="#99FFFFFF" />
                 </StackPanel>
-            </Border>
+            </Button>
             <Button
                 x:Name="FullscreenButton"
                 Style="{StaticResource BarIconButtonStyle}"

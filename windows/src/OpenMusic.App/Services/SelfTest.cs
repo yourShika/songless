@@ -179,6 +179,7 @@ public static class SelfTest
                 if (await SelfTestData.Run(parts[0], arg)) break; // win-n-data
                 if (await SelfTestFlow.Run(parts[0], arg)) break; // win-flow
                 if (await SelfTestParity.Run(parts[0], arg)) break; // win-parity-links
+                if (await SelfTestLyrics.Run(parts[0], arg)) break; // win-par-lyrics
                 Log.Error($"selftest: unknown command {line}");
                 break;
         }
