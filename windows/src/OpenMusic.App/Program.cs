@@ -6,13 +6,13 @@ using Microsoft.Windows.AppLifecycle;
 namespace OpenMusic.App;
 
 /// <summary>
-/// The entry point (XAML's generated Main is off): one OpenMusic at a time. A second launch, and an <c>openmusic://</c> link the
+/// The entry point (XAML's generated Main is off): one Songless at a time. A second launch, and a <c>songless://</c> link the
 /// browser opens (the Google sign-in coming back), is handed to the running instance, which brings its window forward.
 /// Demo and snapshot runs don't take part, so they can run beside a normal one.
 /// </summary>
 public static class Program
 {
-    public const string InstanceKey = "OpenMusic.Main";
+    public const string InstanceKey = "Songless.Main";
 
     [STAThread]
     public static int Main(string[] args)
@@ -40,7 +40,7 @@ public static class Program
         return 0;
     }
 
-    /// <summary>Registers <c>openmusic:</c> for this user (HKCU) to open this exe, so the browser can hand sign-ins back.</summary>
+    /// <summary>Registers <c>songless:</c> for this user (HKCU) to open this exe, so the browser can hand sign-ins back.</summary>
     public static void RegisterUrlScheme()
     {
         try

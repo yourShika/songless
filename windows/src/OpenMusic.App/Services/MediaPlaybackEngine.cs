@@ -10,46 +10,95 @@ namespace OpenMusic.App.Services;
 /// <summary>
 /// <see cref="IPlaybackEngine"/> on <see cref="MediaPlayer"/> (Windows.Media.Playback) for providers that resolve a
 /// direct stream (<see cref="IStreamResolver"/>). The media keys, the Windows media flyout and the lock screen go
-/// through this player's <see cref="MediaPlayer.SystemMediaTransportControls"/>, driven by
-/// <see cref="SystemMediaControls"/> (the player's own command manager is off).
+/// through <see cref="Player"/>'s <see cref="MediaPlayer.SystemMediaTransportControls"/>, driven by
+/// <see cref="SystemMediaControls"/> (the players' own command managers are off).
+/// <para>Crossfade (port of the iPhone's AVPlaybackEngine): two players take turns. Near the end of a song the next
+/// one is opened on the other player; when the remaining time reaches the crossfade length the other player starts,
+/// the two volumes follow the <see cref="CrossfadeCurve"/>, and the engine reports the song finished at once. The
+/// controller's load of the next song then adopts what already plays (<c>_handedOffTrackId</c>) instead of loading it
+/// again. Fade on Play &amp; Pause ramps the volume in 0.4 s and out 0.3 s.</para>
 /// <para>Threading: called on the UI thread; MediaPlayer's events arrive on worker threads and are posted back to the
 /// UI thread's DispatcherQueue before <see cref="OnEvent"/> fires. Time ticks come from a DispatcherQueueTimer that
 /// runs only while playing, so a paused player costs no CPU.</para>
 /// </summary>
 public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationReportingEngine, IDisposable
 {
-    private readonly MediaPlayer _player;
+    private readonly MediaPlayer[] _players = new MediaPlayer[2];
+    private int _active;
     private readonly DispatcherQueue _dispatcher;
     private readonly IStreamResolver _resolver;
     private readonly DispatcherQueueTimer _ticker;
+    private readonly DispatcherQueueTimer _fadeTimer;
     /// <summary>Bumped by every load and stop; a load that finds a newer generation after an await gives up.</summary>
     private int _generation;
-    /// <summary>The item this engine loaded last. The player's events are matched to the item they came from (read on
-    /// the event's thread), so a late callback from a replaced item never lands on its successor.</summary>
+    /// <summary>The item playing now. The players' events are matched to the item they came from (read on the event's
+    /// thread), so a late callback from a replaced item (or the song fading out) never lands on its successor.</summary>
     private MediaPlaybackItem? _item;
     /// <summary>True once <see cref="_item"/> has opened, until a stop, a new load or a failure.</summary>
     private bool _opened;
     /// <summary>Set when the item played to its end; the player's own state changes are ignored until Play or Seek.</summary>
     private bool _ended;
-    /// <summary>What the controller last asked for: play or pause. A load in progress follows it when the item opens, as
-    /// Swift's AVPlaybackEngine does with wantsToPlay, so a Pause or Play during the load wins over its autoplay.</summary>
+    /// <summary>What the controller last asked for: play or pause. A load in progress follows it when the item opens.</summary>
     private bool _wantsToPlay;
     private string? _outputDeviceId;
+    private float _volume = 1;
+    private Track? _track;
+
+    // The next song, opened early on the other player for a crossfade.
+    private Track? _next;
+    private Standby? _standby;
+    private int _standbyGeneration;
+    /// <summary>The song being opened early (one try per song).</summary>
+    private string? _standbyFor;
+    /// <summary>The song that took over in a crossfade: the controller's next load of it adopts it.</summary>
+    private string? _handedOffTrackId;
+
+    // A fade in progress: the crossfade (two players) or a play/pause ramp (the active one).
+    private Fade? _fade;
+
+    private sealed record Standby(string TrackId, MediaPlaybackItem Item, MediaSource Source, double? Duration)
+    {
+        public bool Ready { get; set; }
+    }
+
+    private sealed class Fade
+    {
+        public required DateTime Start { get; init; }
+        public required double Seconds { get; init; }
+        /// <summary>The player fading out in a crossfade (null for a play/pause ramp).</summary>
+        public MediaPlayer? Outgoing { get; init; }
+        public MediaSource? OutgoingSource { get; init; }
+        public CrossfadeCurve Curve { get; init; }
+        /// <summary>A play/pause ramp: from and to gain of the active player.</summary>
+        public double From { get; init; }
+        public double To { get; init; } = 1;
+        public Action? Done { get; init; }
+    }
 
     public Action<PlaybackEvent>? OnEvent { get; set; }
     public Action<string, double>? OnDurationResolved { get; set; }
 
-    public MediaPlayer Player => _player;
+    /// <summary>The player the system media controls belong to (it doesn't change; which player sounds does).</summary>
+    public MediaPlayer Player => _players[0];
+    public MediaPlayer ActivePlayer => Active;
+    private MediaPlayer Active => _players[_active];
+    private MediaPlayer Other => _players[1 - _active];
+
     public double CurrentTime { get; private set; }
     public double? Duration { get; private set; }
     public bool NormalizationEnabled { get; set; } = true;
-    /// <summary>Not implemented yet (one MediaPlayer has no overlap); kept so settings round-trip.</summary>
+    /// <summary>Seconds of overlap between songs (0 = none).</summary>
     public double CrossfadeDuration { get; set; }
+    public CrossfadeStyle Style { get; set; } = new();
 
     public float Volume
     {
-        get => (float)_player.Volume;
-        set => _player.Volume = Math.Clamp(value, 0, 1);
+        get => _volume;
+        set
+        {
+            _volume = Math.Clamp(value, 0, 1);
+            if (_fade is null) Active.Volume = _volume;
+        }
     }
 
     public string? OutputDeviceId
@@ -58,7 +107,7 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
         set
         {
             _outputDeviceId = value;
-            _ = ApplyOutputDevice(value);
+            foreach (var p in _players) _ = ApplyOutputDevice(p, value);
         }
     }
 
@@ -66,39 +115,60 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     {
         _resolver = resolver;
         _dispatcher = dispatcher;
-        _player = new MediaPlayer
+        for (var i = 0; i < 2; i++) _players[i] = MakePlayer();
+        _ticker = dispatcher.CreateTimer();
+        _ticker.Interval = TimeSpan.FromMilliseconds(250);
+        _ticker.IsRepeating = true;
+        _ticker.Tick += (_, _) => Tick();
+        _fadeTimer = dispatcher.CreateTimer();
+        _fadeTimer.Interval = TimeSpan.FromMilliseconds(33);
+        _fadeTimer.IsRepeating = true;
+        _fadeTimer.Tick += (_, _) => FadeStep();
+    }
+
+    private MediaPlayer MakePlayer()
+    {
+        var player = new MediaPlayer
         {
             AutoPlay = false,
             AudioCategory = MediaPlayerAudioCategory.Media,
             IsLoopingEnabled = false,
         };
-        _player.CommandManager.IsEnabled = false;
-        _player.MediaEnded += (p, _) =>
+        player.CommandManager.IsEnabled = false;
+        player.MediaEnded += (p, _) =>
         {
             var from = p.Source;
             _dispatcher.TryEnqueue(() => Ended(from));
         };
-        _player.MediaFailed += (p, e) =>
+        player.MediaFailed += (p, e) =>
         {
             var from = p.Source;
             var message = string.IsNullOrEmpty(e.ErrorMessage) ? e.Error.ToString() : e.ErrorMessage;
             Log.Error($"engine: media failed: {e.Error} 0x{e.ExtendedErrorCode?.HResult:X8} {message}");
             _dispatcher.TryEnqueue(() => Failed(from, message));
         };
-        _player.PlaybackSession.PlaybackStateChanged += (s, _) =>
+        player.PlaybackSession.PlaybackStateChanged += (s, _) =>
         {
             var state = s.PlaybackState;
             var from = s.MediaPlayer.Source;
             _dispatcher.TryEnqueue(() => SessionStateChanged(from, state));
         };
-        _ticker = dispatcher.CreateTimer();
-        _ticker.Interval = TimeSpan.FromMilliseconds(250);
-        _ticker.IsRepeating = true;
-        _ticker.Tick += (_, _) => EmitTime();
+        return player;
     }
 
     public async Task LoadAsync(Track track, double startAt, bool autoplay, CancellationToken ct)
     {
+        // The song a crossfade already started: it plays; only the controller catches up.
+        if (_handedOffTrackId == track.Id && startAt <= 0 && _opened)
+        {
+            _handedOffTrackId = null;
+            _track = track;
+            _wantsToPlay = autoplay || _wantsToPlay;
+            OnEvent?.Invoke(new PlaybackEvent.Time(CurrentTime, Duration));
+            OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Playing));
+            if (!autoplay) Pause();
+            return;
+        }
         try
         {
             await LoadCoreAsync(track, startAt, autoplay, ct);
@@ -113,17 +183,34 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     private async Task LoadCoreAsync(Track track, double startAt, bool autoplay, CancellationToken ct)
     {
         var gen = ++_generation;
+        _handedOffTrackId = null;
+        EndFade();
         _opened = false;
         _ended = false;
         _wantsToPlay = autoplay;
+        _track = track;
         _ticker.Stop();
-        _player.Pause();
+        Active.Pause();
+
+        // The song opened early for a crossfade that didn't happen (a skip at the end): use it.
+        if (_standby is { Ready: true } ready && ready.TrackId == track.Id)
+        {
+            _standby = null;
+            Active.Source = null;
+            _active = 1 - _active;
+            _item = ready.Item;
+            ReplaceSource(ready.Source);
+            Duration = ready.Duration ?? track.Duration;
+            Opened(startAt);
+            return;
+        }
+        DropStandby();
+
         var stream = await _resolver.ResolveStreamAsync(track, false, ct);
         ct.ThrowIfCancellationRequested();
         if (gen != _generation) throw new OperationCanceledException();
         if (stream.Duration is { } known) OnDurationResolved?.Invoke(track.Id, known);
 
-        var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         MediaSource source;
         try
         {
@@ -141,7 +228,33 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
         }
         ReplaceSource(source);
         var item = new MediaPlaybackItem(source);
-        // Only this item's open counts: the handlers see every item the shared player opens.
+        _item = item;
+        await OpenAsync(Active, item, ct);
+        // The open may have completed just before a cancellation arrived: the task can't be cancelled any more, so check.
+        ct.ThrowIfCancellationRequested();
+        if (gen != _generation) throw new OperationCanceledException();
+        var natural = Active.PlaybackSession.NaturalDuration.TotalSeconds;
+        Duration = natural > 0 ? natural : stream.Duration ?? track.Duration;
+        Opened(startAt);
+    }
+
+    private void Opened(double startAt)
+    {
+        var session = Active.PlaybackSession;
+        if (startAt > 0) session.Position = TimeSpan.FromSeconds(startAt);
+        CurrentTime = startAt;
+        Active.Volume = _volume;
+        _opened = true;
+        OnEvent?.Invoke(new PlaybackEvent.Time(CurrentTime, Duration));
+        if (_wantsToPlay) Play();
+        else OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Paused));
+    }
+
+    /// <summary>Sets <paramref name="item"/> on <paramref name="player"/> and waits until it opened (or failed).</summary>
+    private static async Task OpenAsync(MediaPlayer player, MediaPlaybackItem item, CancellationToken ct)
+    {
+        var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Only this item's open counts: the handlers see every item the player opens.
         void OnOpened(MediaPlayer p, object e)
         {
             if (ReferenceEquals(p.Source, item)) opened.TrySetResult();
@@ -151,33 +264,19 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
             if (ReferenceEquals(p.Source, item))
                 opened.TrySetException(ProviderException.Unplayable(string.IsNullOrEmpty(e.ErrorMessage) ? e.Error.ToString() : e.ErrorMessage));
         }
-        _player.MediaOpened += OnOpened;
-        _player.MediaFailed += OnFailed;
+        player.MediaOpened += OnOpened;
+        player.MediaFailed += OnFailed;
         try
         {
-            _item = item;
-            _player.Source = item;
+            player.Source = item;
             using (ct.Register(() => opened.TrySetCanceled()))
                 await opened.Task;
         }
         finally
         {
-            _player.MediaOpened -= OnOpened;
-            _player.MediaFailed -= OnFailed;
+            player.MediaOpened -= OnOpened;
+            player.MediaFailed -= OnFailed;
         }
-        // The open may have completed just before a cancellation arrived: the task can't be cancelled any more, so check.
-        ct.ThrowIfCancellationRequested();
-        if (gen != _generation) throw new OperationCanceledException();
-
-        var session = _player.PlaybackSession;
-        var natural = session.NaturalDuration.TotalSeconds;
-        Duration = natural > 0 ? natural : stream.Duration ?? track.Duration;
-        if (startAt > 0) session.Position = TimeSpan.FromSeconds(startAt);
-        CurrentTime = startAt;
-        _opened = true;
-        OnEvent?.Invoke(new PlaybackEvent.Time(CurrentTime, Duration));
-        if (_wantsToPlay) Play();
-        else OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Paused));
     }
 
     /// <summary>
@@ -222,16 +321,32 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     {
         var old = _source;
         _source = source;
-        if (old is not null) _dispatcher.TryEnqueue(DispatcherQueuePriority.Low, () => old.Dispose());
+        if (old is not null) Dispose(old);
     }
+
+    private void Dispose(MediaSource source) => _dispatcher.TryEnqueue(DispatcherQueuePriority.Low, () => source.Dispose());
 
     public void Play()
     {
+        var resuming = !_wantsToPlay;
         _wantsToPlay = true;
         // While loading, only the intent changes: the load starts playback when the item opens.
         if (!_opened) return;
         _ended = false;
-        _player.Play();
+        if (_fade is { Outgoing: null } ramp)
+        {
+            // Play during a pause's fade-out: back up from where the volume is.
+            var gain = CurrentGain(ramp);
+            _fade = null;
+            if (Style.FadeOnPause) Ramp(gain, 1, 0.4, null);
+            else Active.Volume = _volume;
+        }
+        else if (Style.FadeOnPause && resuming && _fade is null)
+        {
+            Active.Volume = 0;
+            Ramp(0, 1, 0.4, null);
+        }
+        Active.Play();
         _ticker.Start();
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Playing));
     }
@@ -240,22 +355,39 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     {
         _wantsToPlay = false;
         if (!_opened) return; // the load cues it paused when it opens
-        _player.Pause();
+        // A crossfade in progress ends now: the song fading out stops, the new one stays.
+        if (_fade?.Outgoing is not null) EndFade();
         _ticker.Stop();
         EmitTime();
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Paused));
+        if (Style.FadeOnPause && Active.PlaybackSession.PlaybackState == MediaPlaybackState.Playing)
+        {
+            var item = _item;
+            Ramp(_fade is { Outgoing: null } r ? CurrentGain(r) : 1, 0, 0.3, () =>
+            {
+                if (ReferenceEquals(item, _item) && !_wantsToPlay) Active.Pause();
+                Active.Volume = _volume;
+            });
+            return;
+        }
+        EndFade();
+        Active.Pause();
     }
 
     public void Stop()
     {
         _generation++;
+        _handedOffTrackId = null;
+        EndFade();
+        DropStandby();
         _item = null;
+        _track = null;
         _opened = false;
         _ended = false;
         _wantsToPlay = false;
         _ticker.Stop();
-        _player.Pause();
-        _player.Source = null;
+        Active.Pause();
+        Active.Source = null;
         ReplaceSource(null);
         CurrentTime = 0;
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Idle));
@@ -265,12 +397,16 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     {
         CurrentTime = seconds;
         _ended = false;
-        if (_player.Source is not null) _player.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(0, seconds));
+        if (_fade?.Outgoing is not null) EndFade();
+        if (Active.Source is not null) Active.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(0, seconds));
     }
 
-    /// <summary>Resolves the next song early so its length is known before it plays (the queue row shows it).</summary>
+    /// <summary>The song after this one: its length is resolved early (the queue row shows it), and with a crossfade it
+    /// opens on the other player as the end comes near.</summary>
     public void PrepareNext(Track? track)
     {
+        if (_next?.Id != track?.Id) DropStandby();
+        _next = track;
         if (track is null || OnDurationResolved is null) return;
         _ = Prepare(track);
     }
@@ -288,10 +424,153 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
         }
     }
 
+    // MARK: Crossfade
+
+    private void Tick()
+    {
+        EmitTime();
+        if (CrossfadeDuration <= 0 || !_opened || !_wantsToPlay || _next is not { } next || _track is not { } current) return;
+        if (Duration is not { } duration) return;
+        var remaining = duration - CurrentTime;
+        if (!Style.Blends(current, next, CrossfadeDuration, duration)) return;
+        // Open the next song on the other player a while before it's needed (as the iPhone: 30 s, or the fade + 10 s).
+        if (_standby is null && _standbyFor != next.Id && remaining <= Math.Max(30, CrossfadeDuration + 10))
+        {
+            _standbyFor = next.Id;
+            _ = OpenStandby(next);
+        }
+        if (remaining <= CrossfadeDuration && _standby is { Ready: true } standby && standby.TrackId == next.Id && _fade is null)
+            StartCrossfade(standby, Math.Max(0.5, remaining));
+    }
+
+    private async Task OpenStandby(Track track)
+    {
+        var gen = ++_standbyGeneration;
+        var player = Other;
+        try
+        {
+            var stream = await _resolver.ResolveStreamAsync(track, false, CancellationToken.None);
+            if (gen != _standbyGeneration) return;
+            var source = await CreateSourceAsync(stream, CancellationToken.None);
+            if (gen != _standbyGeneration || !ReferenceEquals(player, Other) || _fade?.Outgoing is not null)
+            {
+                source.Dispose();
+                return;
+            }
+            var item = new MediaPlaybackItem(source);
+            var standby = new Standby(track.Id, item, source, stream.Duration);
+            _standby = standby;
+            player.Volume = 0;
+            await OpenAsync(player, item, CancellationToken.None);
+            if (!ReferenceEquals(_standby, standby)) return;
+            var natural = player.PlaybackSession.NaturalDuration.TotalSeconds;
+            _standby = standby with { Duration = natural > 0 ? natural : stream.Duration ?? track.Duration, Ready = true };
+            Log.Info($"engine: crossfade: next song ready ({track.Title})");
+        }
+        catch (Exception e)
+        {
+            // No crossfade this time: the song loads as usual when its turn comes.
+            Log.Info($"engine: crossfade: couldn't open the next song early ({e.GetType().Name})");
+            if (gen == _standbyGeneration) _standby = null;
+        }
+    }
+
+    private void DropStandby()
+    {
+        _standbyGeneration++;
+        _standbyFor = null;
+        if (_standby is not { } standby) return;
+        _standby = null;
+        if (_fade?.Outgoing is null && ReferenceEquals(Other.Source, standby.Item)) Other.Source = null;
+        Dispose(standby.Source);
+    }
+
+    private void StartCrossfade(Standby standby, double seconds)
+    {
+        var outgoing = Active;
+        var outgoingSource = _source;
+        _standby = null;
+        _active = 1 - _active;
+        _source = standby.Source;
+        _item = standby.Item;
+        var finishedTrack = _track;
+        _track = _next;
+        _next = null;
+        _handedOffTrackId = standby.TrackId;
+        Duration = standby.Duration;
+        CurrentTime = 0;
+        _ended = false;
+        Active.Volume = 0;
+        Active.Play();
+        Log.Info($"engine: crossfade {seconds:F1}s ({Style.Curve.RawValue()}) from {finishedTrack?.Title} to {_track?.Title}");
+        _fade = new Fade { Start = DateTime.UtcNow, Seconds = seconds, Outgoing = outgoing, OutgoingSource = outgoingSource, Curve = Style.Curve };
+        _fadeTimer.Start();
+        // The controller moves on to the next song (and adopts it in LoadAsync).
+        OnEvent?.Invoke(PlaybackEvent.Finished.Instance);
+    }
+
+    private void Ramp(double from, double to, double seconds, Action? done)
+    {
+        _fade = new Fade { Start = DateTime.UtcNow, Seconds = seconds, From = from, To = to, Done = done };
+        _fadeTimer.Start();
+    }
+
+    private double CurrentGain(Fade fade)
+    {
+        var p = Math.Clamp((DateTime.UtcNow - fade.Start).TotalSeconds / fade.Seconds, 0, 1);
+        return fade.From + (fade.To - fade.From) * p;
+    }
+
+    private void FadeStep()
+    {
+        if (_fade is not { } fade)
+        {
+            _fadeTimer.Stop();
+            return;
+        }
+        var p = Math.Clamp((DateTime.UtcNow - fade.Start).TotalSeconds / fade.Seconds, 0, 1);
+        if (fade.Outgoing is { } outgoing)
+        {
+            var (incoming, outgoingGain) = fade.Curve.Gains(p);
+            Active.Volume = _volume * incoming;
+            outgoing.Volume = _volume * outgoingGain;
+        }
+        else
+        {
+            Active.Volume = _volume * CurrentGain(fade);
+        }
+        if (p >= 1) EndFade();
+    }
+
+    /// <summary>Ends a fade where it should end: the outgoing song stops, the active player at full volume (or the ramp's
+    /// own end).</summary>
+    private void EndFade()
+    {
+        if (_fade is not { } fade) return;
+        _fade = null;
+        _fadeTimer.Stop();
+        if (fade.Outgoing is { } outgoing)
+        {
+            outgoing.Pause();
+            outgoing.Source = null;
+            outgoing.Volume = 0;
+            if (fade.OutgoingSource is { } source) Dispose(source);
+            Active.Volume = _volume;
+        }
+        else
+        {
+            Active.Volume = _volume * fade.To;
+            fade.Done?.Invoke();
+            if (fade.Done is null) Active.Volume = _volume;
+        }
+    }
+
+    // MARK: Events
+
     private void EmitTime()
     {
-        if (_player.Source is null) return;
-        var session = _player.PlaybackSession;
+        if (Active.Source is null) return;
+        var session = Active.PlaybackSession;
         CurrentTime = session.Position.TotalSeconds;
         var natural = session.NaturalDuration.TotalSeconds;
         if (natural > 0) Duration = natural;
@@ -300,7 +579,7 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
 
     private bool AtEnd()
     {
-        var session = _player.PlaybackSession;
+        var session = Active.PlaybackSession;
         var total = session.NaturalDuration.TotalSeconds;
         return total > 0 && session.Position.TotalSeconds >= total - 0.75;
     }
@@ -310,7 +589,7 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     private void Ended(object? from)
     {
         if (!IsCurrent(from) || _ended) return;
-        var session = _player.PlaybackSession;
+        var session = Active.PlaybackSession;
         Log.Info($"engine: ended at {session.Position.TotalSeconds:F1}s of {session.NaturalDuration.TotalSeconds:F1}s");
         _ended = true;
         _ticker.Stop();
@@ -321,6 +600,11 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
 
     private void Failed(object? from, string message)
     {
+        if (_standby is { } standby && ReferenceEquals(from, standby.Item))
+        {
+            DropStandby();
+            return;
+        }
         // A failure while opening is LoadAsync's to report; this is for a stream that dies mid-song.
         if (!IsCurrent(from)) return;
         _opened = false;
@@ -356,28 +640,29 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     {
         await Task.Delay(600);
         if (!ReferenceEquals(item, _item) || !_wantsToPlay || _ended || AtEnd()) return;
-        if (_player.PlaybackSession.PlaybackState != MediaPlaybackState.Paused) return;
+        if (Active.PlaybackSession.PlaybackState != MediaPlaybackState.Paused) return;
         Log.Info("engine: paused from outside");
         _wantsToPlay = false;
         _ticker.Stop();
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Paused));
     }
 
-    private async Task ApplyOutputDevice(string? id)
+    private static async Task ApplyOutputDevice(MediaPlayer player, string? id)
     {
         try
         {
-            _player.AudioDevice = id is null ? null : await DeviceInformation.CreateFromIdAsync(id);
+            player.AudioDevice = id is null ? null : await DeviceInformation.CreateFromIdAsync(id);
         }
         catch (Exception)
         {
-            _player.AudioDevice = null;
+            player.AudioDevice = null;
         }
     }
 
     public void Dispose()
     {
         _ticker.Stop();
-        _player.Dispose();
+        _fadeTimer.Stop();
+        foreach (var p in _players) p.Dispose();
     }
 }

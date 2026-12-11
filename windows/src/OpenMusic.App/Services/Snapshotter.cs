@@ -16,7 +16,7 @@ namespace OpenMusic.App.Services;
 /// </summary>
 public sealed class Snapshotter(MainWindow window, string directory)
 {
-    private static readonly string[] Screens = ["home", "new", "album", "artist", "playlist", "search", "songs", "albums", "lyrics", "queue", "nowplaying", "settings"];
+    private static readonly string[] Screens = ["home", "browse", "search", "library", "history", "mix", "album", "artist", "playlist", "songs", "lyrics", "queue", "nowplaying", "settings", "settings:crossfade", "settings:playback", "settings:backup", "settings:devices", "devices"];
 
     public async Task RunAsync()
     {
@@ -26,6 +26,10 @@ public sealed class Snapshotter(MainWindow window, string directory)
             Directory.CreateDirectory(directory);
             window.ResizeClient(1440, 900);
             await Settle(1500);
+            // The launch splash first (it waits for the snapshot to lift it), then the screens.
+            await Save(window.Shell, Path.Combine(directory, "splash.png"), 1440, 900, ElementTheme.Dark);
+            written++;
+            window.Shell.LaunchSplash.Lift(immediately: true);
             foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark })
             {
                 window.SetTheme(theme);
@@ -33,7 +37,7 @@ public sealed class Snapshotter(MainWindow window, string directory)
                 foreach (var screen in Screens)
                 {
                     await Show(screen);
-                    await Save(window.Shell, Path.Combine(directory, $"{name}-{screen}.png"), 1440, 900, theme);
+                    await Save(window.Shell, Path.Combine(directory, $"{name}-{screen.Replace(':', '-')}.png"), 1440, 900, theme);
                     written++;
                 }
                 window.ShowMiniPlayer();
@@ -46,6 +50,9 @@ public sealed class Snapshotter(MainWindow window, string directory)
                 }
             }
             Log.Info($"snapshot: wrote {written} images to {directory}");
+            // The pairing QR code lives in a dialog the snapshot can't draw: make one, so a trimmed build shows QRCoder works.
+            var qr = await Pages.SettingsPage.QrImageAsync("songless://pair?hub=https%3A%2F%2F192.168.1.20%3A7843&code=12345678");
+            Log.Info($"snapshot: pairing QR code {qr.PixelWidth}x{qr.PixelHeight}");
         }
         catch (Exception e)
         {
@@ -90,7 +97,7 @@ public sealed class Snapshotter(MainWindow window, string directory)
         }
     }
 
-    private static async Task Save(UIElement element, string path, int width, int height, ElementTheme theme)
+    internal static async Task Save(UIElement element, string path, int width, int height, ElementTheme theme)
     {
         var rtb = new RenderTargetBitmap();
         await rtb.RenderAsync(element, width, height);

@@ -1,0 +1,101 @@
+using OpenMusic.Providers.YouTube;
+using static OpenMusic.Core.Tests.T;
+
+namespace OpenMusic.Core.Tests;
+
+/// <summary>A song a service can't play plays another service's copy in its place (iOS PlayerController.substitute),
+/// and SongMatcher picks that copy.</summary>
+public class StandInTests
+{
+    private static (PlayerController, FakeProvider, FakeProvider) Make()
+    {
+        var player = new PlayerController();
+        var youtube = new FakeProvider();
+        var spotify = new FakeProvider(ProviderId.Spotify);
+        player.Register(youtube);
+        player.Register(spotify);
+        return (player, youtube, spotify);
+    }
+
+    private static Track StandIn(Track original) => new()
+    {
+        ProviderID = "yt-" + original.ProviderID, Provider = ProviderId.YouTubeMusic, Title = original.Title, Artists = original.Artists,
+        Duration = original.Duration, Extra = new Dictionary<string, string> { ["substituteFor"] = original.Id, ["substituteFrom"] = "spotify" },
+    };
+
+    [Fact]
+    public void FailedSongPlaysItsStandInAtTheSamePlace() => OnMain(async () =>
+    {
+        var (player, youtube, spotify) = Make();
+        var tracks = MakeTracks(3, provider: ProviderId.Spotify);
+        spotify.Engine.FailingIds = [tracks[0].Id];
+        var asked = new List<string>();
+        player.Substitute = (track, error) =>
+        {
+            asked.Add(track.Id);
+            return Task.FromResult<Track?>(StandIn(track));
+        };
+        player.Play(tracks);
+        Assert.True(await WaitUntil(() => player.Current?.Provider == ProviderId.YouTubeMusic && player.State == PlaybackState.Playing));
+        Assert.Equal(0, player.CurrentIndex);
+        Assert.Equal("youtubeMusic:yt-t0", player.Current?.Id);
+        Assert.Equal([tracks[0].Id], asked);
+        Assert.Single(youtube.Engine.Loads);
+        // The rest of the queue stays Spotify's.
+        Assert.Equal(ProviderId.Spotify, player.Queue[1].Track.Provider);
+    });
+
+    [Fact]
+    public void NoStandInSkipsAsBefore() => OnMain(async () =>
+    {
+        var (player, _, spotify) = Make();
+        var tracks = MakeTracks(3, provider: ProviderId.Spotify);
+        spotify.Engine.FailingIds = [tracks[0].Id];
+        var failed = new List<string>();
+        player.Substitute = (_, _) => Task.FromResult<Track?>(null);
+        player.OnLoadFailure = (track, _) => failed.Add(track.Id);
+        player.Play(tracks);
+        Assert.True(await WaitUntil(() => player.Current?.Id == tracks[1].Id && player.State == PlaybackState.Playing));
+        Assert.Equal([tracks[0].Id], failed);
+    });
+
+    [Fact]
+    public void AFailingStandInIsNotAskedAgain() => OnMain(async () =>
+    {
+        var (player, youtube, spotify) = Make();
+        var tracks = MakeTracks(2, provider: ProviderId.Spotify);
+        spotify.Engine.FailingIds = [tracks[0].Id];
+        youtube.Engine.FailingIds = ["youtubeMusic:yt-t0"];
+        var asked = 0;
+        player.Substitute = (track, _) =>
+        {
+            asked++;
+            return Task.FromResult<Track?>(StandIn(track));
+        };
+        player.Play(tracks);
+        Assert.True(await WaitUntil(() => player.CurrentIndex == 1 && player.State == PlaybackState.Playing));
+        // t0 → stand-in (failed, not asked again) → skipped to t1, which plays.
+        Assert.Equal(1, asked);
+        Assert.Equal(tracks[1].Id, player.Current?.Id);
+    });
+
+    private static Track Song(string title, string artist, double? duration, ProviderId provider = ProviderId.YouTubeMusic) => new()
+    {
+        ProviderID = title + artist, Provider = provider, Title = title, Artists = [new ArtistRef(null, artist)], Duration = duration,
+    };
+
+    [Fact]
+    public void MatcherWantsTitleAndArtist()
+    {
+        var target = Song("Krzyż", "Kaśka Sochacka", 200, ProviderId.Spotify);
+        var right = Song("Krzyz (Official Video)", "Kaska Sochacka", 202);
+        var otherArtist = Song("Krzyż", "Someone Else", 200);
+        var longer = Song("Krzyż", "Kaśka Sochacka", 260);
+        Assert.Equal("krzyz", SongMatcher.Normalize("Krzyż (Official Video)"));
+        Assert.Equal("song", SongMatcher.Normalize("Song feat. Guest"));
+        Assert.Same(right, SongMatcher.Best([otherArtist, longer, right], target, 10));
+        Assert.Null(SongMatcher.Best([otherArtist], target, 10));
+        // Same title and artist but a minute longer: 4 + 3 - 3 = 4, below the minimum.
+        Assert.Null(SongMatcher.Best([longer], target, 10));
+    }
+}

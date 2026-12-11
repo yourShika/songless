@@ -61,7 +61,7 @@ public class LrcLibClientTests
         var client = new LrcLibClient(fetch: (request, _) =>
         {
             urls.Add(request.RequestUri!);
-            Assert.StartsWith("OpenMusic/", request.Headers.UserAgent.ToString());
+            Assert.StartsWith(ProductInfo.Name + "/", request.Headers.UserAgent.ToString());
             return Task.FromResult(request.RequestUri!.AbsolutePath == "/api/get"
                 ? (404, Encoding.UTF8.GetBytes("""{"code":404,"name":"TrackNotFound"}"""))
                 : (200, SearchFixture()));

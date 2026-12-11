@@ -7,7 +7,18 @@
 
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
-            <SolidColorBrush x:Key="PlayerBarBackgroundBrush" Color="#B3FFFFFF" />
+            <SolidColorBrush x:Key="SonglessAccentBrush" Color="#FF207876" />
+            <!-- The shell's own backdrop: a pale sea-green tint over the window (Mica Alt shows through). -->
+            <SolidColorBrush x:Key="ShellBackgroundBrush" Color="#F2F4F8F8" />
+            <SolidColorBrush x:Key="NavPaneBackgroundBrush" Color="#80EAF1F1" />
+            <SolidColorBrush x:Key="ContentPanelBrush" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="ContentPanelStrokeBrush" Color="#14000000" />
+            <!-- The navigation pane sits on the shell; the page is a rounded panel beside it (NavigationView's own keys). -->
+            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#FFFFFFFF" />
+            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="#14000000" />
+            <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="PlayerBarBackgroundBrush" Color="Transparent" />
             <SolidColorBrush x:Key="SidePaneBackgroundBrush" Color="#80FFFFFF" />
             <SolidColorBrush x:Key="ArtworkPlaceholderBrush" Color="#14000000" />
             <SolidColorBrush x:Key="LyricDimBrush" Color="#66000000" />
@@ -25,7 +36,17 @@
             <StaticResource x:Key="OnboardingPipOffBrush" ResourceKey="ControlStrongFillColorDefaultBrush" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
-            <SolidColorBrush x:Key="PlayerBarBackgroundBrush" Color="#4D1C1C1C" />
+            <SolidColorBrush x:Key="SonglessAccentBrush" Color="#FF7ECEC8" />
+            <!-- Deep blue-black from the icon's tile, like Spotify's near-black but Songless's own. -->
+            <SolidColorBrush x:Key="ShellBackgroundBrush" Color="#FF070C10" />
+            <SolidColorBrush x:Key="NavPaneBackgroundBrush" Color="#FF0B1319" />
+            <SolidColorBrush x:Key="ContentPanelBrush" Color="#FF0E171D" />
+            <SolidColorBrush x:Key="ContentPanelStrokeBrush" Color="#0FFFFFFF" />
+            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#FF0E171D" />
+            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="#0FFFFFFF" />
+            <SolidColorBrush x:Key="NavigationViewExpandedPaneBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="NavigationViewDefaultPaneBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="PlayerBarBackgroundBrush" Color="Transparent" />
             <SolidColorBrush x:Key="SidePaneBackgroundBrush" Color="#33000000" />
             <SolidColorBrush x:Key="ArtworkPlaceholderBrush" Color="#1AFFFFFF" />
             <SolidColorBrush x:Key="LyricDimBrush" Color="#66FFFFFF" />
@@ -42,6 +63,11 @@
             <StaticResource x:Key="OnboardingPipOffBrush" ResourceKey="ControlStrongFillColorDefaultBrush" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
+            <SolidColorBrush x:Key="SonglessAccentBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="ShellBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="NavPaneBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="ContentPanelBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="ContentPanelStrokeBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="PlayerBarBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="SidePaneBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="ArtworkPlaceholderBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
@@ -57,6 +83,22 @@
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
+    <!-- Songless brand (iOS/OpenMusic/Design/Brand.swift): the icon's sea green, its deep tile and the ribbon's glow,
+         and each service's own color for its mark. -->
+    <Color x:Key="SonglessSeaColor">#FF7ECEC8</Color>
+    <Color x:Key="SonglessSeaDeepColor">#FF207876</Color>
+    <Color x:Key="SonglessDeepColor">#FF0B1319</Color>
+    <Color x:Key="SonglessGlowColor">#FF3F6B6F</Color>
+    <SolidColorBrush x:Key="SonglessDeepBrush" Color="#FF0B1319" />
+    <SolidColorBrush x:Key="SonglessGlowBrush" Color="#FF3F6B6F" />
+    <SolidColorBrush x:Key="YouTubeMusicBrandBrush" Color="#FFFF0033" />
+    <SolidColorBrush x:Key="SpotifyBrandBrush" Color="#FF1DB954" />
+    <SolidColorBrush x:Key="SoundCloudBrandBrush" Color="#FFFF5500" />
+
+    <CornerRadius x:Key="NavigationViewContentGridCornerRadius">10</CornerRadius>
+    <Thickness x:Key="NavigationViewContentMargin">0,0,8,0</Thickness>
+    <Thickness x:Key="NavigationViewContentGridBorderThickness">1</Thickness>
+
     <!-- Sizes -->
     <x:Double x:Key="CardArtworkSize">172</x:Double>
     <x:Double x:Key="CardWidth">172</x:Double>
@@ -67,7 +109,7 @@
     <x:Double x:Key="HeroCardWidth">300</x:Double>
     <x:Double x:Key="ArtistCardSize">148</x:Double>
     <x:Double x:Key="TrackRowArtworkSize">40</x:Double>
-    <x:Double x:Key="PlayerBarHeight">88</x:Double>
+    <x:Double x:Key="PlayerBarHeight">84</x:Double>
     <x:Double x:Key="SidePaneWidth">360</x:Double>
     <CornerRadius x:Key="ArtworkCornerRadius">8</CornerRadius>
     <CornerRadius x:Key="SmallArtworkCornerRadius">4</CornerRadius>
@@ -159,9 +201,9 @@
         <Setter Property="LineHeight" Value="28" />
     </Style>
     <Style x:Key="LargeLyricLineTextStyle" TargetType="TextBlock" BasedOn="{StaticResource LyricLineTextStyle}">
-        <Setter Property="FontSize" Value="34" />
+        <Setter Property="FontSize" Value="30" />
         <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="LineHeight" Value="44" />
+        <Setter Property="LineHeight" Value="40" />
     </Style>
 
     <!-- A ListViewItem without the selection pill, for track and lyric rows that only take clicks. -->

@@ -1,0 +1,187 @@
+using OpenMusic.App.Services;
+using OpenMusic.App.ViewModels;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using H = Songless.Hub.Protocol;
+
+namespace OpenMusic.App.Controls;
+
+/// <summary>
+/// The bar as a remote: while another device (the iPhone) is the active one on the Songless Hub and this PC isn't
+/// playing, the song and transport on the bar are that device's, like Spotify's "Listening on …". The buttons and the
+/// scrubber send commands to it; a line under the song names the device.
+/// </summary>
+public sealed partial class NowPlayingBar
+{
+    private Grid? _remoteLeft;
+    private StackPanel? _remoteCenter;
+    private Image? _remoteArt;
+    private TextBlock? _remoteTitle, _remoteArtist, _remoteDevice, _remotePosition, _remoteDuration;
+    private Button? _remotePlay;
+    private Slider? _remoteScrubber;
+    private bool _remoteScrubbing, _remoteSetting;
+    private string? _remoteArtUrl;
+    private DispatcherQueueTimer? _remoteTick;
+
+    /// <summary>The device the bar controls now; null when it shows this PC.</summary>
+    public H.DeviceView? RemoteDevice { get; private set; }
+
+    private void InitRemote()
+    {
+        App.Services.Hub.Changed += UpdateRemote;
+        App.Services.Player.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(OpenMusic.Core.PlayerController.State) or nameof(OpenMusic.Core.PlayerController.Current)) UpdateRemote();
+        };
+        UpdateRemote();
+    }
+
+    private void UpdateRemote()
+    {
+        var hub = App.Services.Hub;
+        var device = App.Services.Player.IsPlaying ? null : hub.ActiveRemote;
+        var state = device is null ? null : hub.StateOf(device.Id);
+        if (device is null || state?.Track is not { } track)
+        {
+            if (RemoteDevice is null) return;
+            RemoteDevice = null;
+            ((FrameworkElement)TrackButton.Parent).Visibility = Visibility.Visible;
+            Center.Visibility = Visibility.Visible;
+            _remoteLeft!.Visibility = Visibility.Collapsed;
+            _remoteCenter!.Visibility = Visibility.Collapsed;
+            _remoteTick?.Stop();
+            return;
+        }
+        BuildRemote();
+        RemoteDevice = device;
+        ((FrameworkElement)TrackButton.Parent).Visibility = Visibility.Collapsed;
+        Center.Visibility = Visibility.Collapsed;
+        _remoteLeft!.Visibility = Visibility.Visible;
+        _remoteCenter!.Visibility = Visibility.Visible;
+        _remoteTitle!.Text = track.Title;
+        _remoteArtist!.Text = string.Join(", ", track.Artists.Select(a => a.Name));
+        _remoteDevice!.Text = Strings.F("Playing on {0}", device.Name);
+        if (track.ArtworkUrl != _remoteArtUrl)
+        {
+            _remoteArtUrl = track.ArtworkUrl;
+            _remoteArt!.Source = Uri.TryCreate(track.ArtworkUrl, UriKind.Absolute, out var art) ? new BitmapImage(art) { DecodePixelWidth = 112 } : null;
+        }
+        _remotePlay!.Content = state.IsPlaying ? "" : "";
+        var label = state.IsPlaying ? Strings.T("Pause") : Strings.T("Play");
+        AutomationProperties.SetName(_remotePlay, $"{label} · {device.Name}");
+        ToolTipService.SetToolTip(_remotePlay, $"{label} · {device.Name}");
+        _remoteScrubber!.Maximum = Math.Max(1, (track.DurationMs ?? 0) / 1000.0);
+        _remoteDuration!.Text = track.DurationMs is { } ms ? Format.Time(ms / 1000.0) : "";
+        TickRemote();
+        if (state.IsPlaying) _remoteTick!.Start();
+        else _remoteTick!.Stop();
+    }
+
+    private void TickRemote()
+    {
+        if (RemoteDevice is not { } device || App.Services.Hub.StateOf(device.Id) is not { } state) return;
+        var position = App.Services.Hub.LivePosition(state);
+        _remotePosition!.Text = Format.Time(position);
+        if (_remoteScrubbing) return;
+        _remoteSetting = true;
+        _remoteScrubber!.Value = Math.Min(position, _remoteScrubber.Maximum);
+        _remoteSetting = false;
+    }
+
+    private void BuildRemote()
+    {
+        if (_remoteLeft is not null) return;
+        _remoteTick = DispatcherQueue.CreateTimer();
+        _remoteTick.Interval = TimeSpan.FromSeconds(0.5);
+        _remoteTick.Tick += (_, _) => TickRemote();
+
+        // Left: the song and which device plays it.
+        _remoteLeft = new Grid { ColumnSpacing = 12, Padding = new Thickness(4), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+        _remoteLeft.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
+        _remoteLeft.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _remoteArt = new Image { Width = 56, Height = 56, Stretch = Stretch.UniformToFill };
+        var artBox = new Grid { Width = 56, Height = 56, CornerRadius = new CornerRadius(6), Background = (Brush)Application.Current.Resources["CardBackgroundFillColorSecondaryBrush"] };
+        artBox.Children.Add(new FontIcon { Glyph = "", FontSize = 20, Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"] });
+        artBox.Children.Add(_remoteArt);
+        _remoteLeft.Children.Add(artBox);
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };
+        _remoteTitle = new TextBlock { Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
+        _remoteArtist = new TextBlock { Style = (Style)Application.Current.Resources["CardSubtitleTextStyle"], TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 };
+        var deviceLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        deviceLine.Children.Add(new FontIcon { Glyph = "", FontSize = 12, Foreground = _tint });
+        _remoteDevice = new TextBlock { FontSize = 12, Foreground = _tint, TextTrimming = TextTrimming.CharacterEllipsis };
+        AutomationProperties.SetAutomationId(_remoteDevice, "RemoteDeviceLabel");
+        deviceLine.Children.Add(_remoteDevice);
+        text.Children.Add(_remoteTitle);
+        text.Children.Add(_remoteArtist);
+        text.Children.Add(deviceLine);
+        Grid.SetColumn(text, 1);
+        _remoteLeft.Children.Add(text);
+        _remoteLeft.Tapped += (_, _) => ShowDevices();
+        BarRoot.Children.Add(_remoteLeft);
+
+        // Center: the device's transport and position.
+        _remoteCenter = new StackPanel { Width = 560, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(_remoteCenter, 1);
+        var transport = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Orientation = Orientation.Horizontal, Spacing = 6 };
+        transport.Children.Add(RemoteButton("", Strings.T("Previous"), H.CommandKinds.Previous, "TransportButtonStyle"));
+        _remotePlay = RemoteButton("", Strings.T("Play"), "", "PlayPauseButtonStyle");
+        AutomationProperties.SetAutomationId(_remotePlay, "RemotePlayPause");
+        transport.Children.Add(_remotePlay);
+        transport.Children.Add(RemoteButton("", Strings.T("Next"), H.CommandKinds.Next, "TransportButtonStyle"));
+        _remoteCenter.Children.Add(transport);
+        var row = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, -2, 0, 0) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
+        _remotePosition = new TextBlock { Style = TimeStyle(), HorizontalAlignment = HorizontalAlignment.Right };
+        _remoteScrubber = new Slider { Minimum = 0, StepFrequency = 1, VerticalAlignment = VerticalAlignment.Center, IsThumbToolTipEnabled = false };
+        foreach (var key in TintKeys) _remoteScrubber.Resources[key] = _tint;
+        AutomationProperties.SetName(_remoteScrubber, Strings.T("Position"));
+        _remoteScrubber.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => _remoteScrubbing = true), true);
+        _remoteScrubber.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => EndRemoteScrub()), true);
+        _remoteScrubber.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => EndRemoteScrub()), true);
+        _remoteScrubber.ValueChanged += (_, e) =>
+        {
+            if (_remoteSetting || _remoteScrubbing) return;
+            // Keyboard steps seek at once.
+            if (RemoteDevice is { } d) _ = App.Services.Hub.RemoteAsync(d.Id, H.CommandKinds.Seek, positionMs: (long)(e.NewValue * 1000));
+        };
+        _remoteDuration = new TextBlock { Style = TimeStyle() };
+        Grid.SetColumn(_remoteScrubber, 1);
+        Grid.SetColumn(_remoteDuration, 2);
+        row.Children.Add(_remotePosition);
+        row.Children.Add(_remoteScrubber);
+        row.Children.Add(_remoteDuration);
+        _remoteCenter.Children.Add(row);
+        BarRoot.Children.Add(_remoteCenter);
+    }
+
+    private Style TimeStyle() => (Style)(Resources.TryGetValue("TimeTextStyle", out var local) ? local : Application.Current.Resources["TimeTextStyle"]);
+
+    private void EndRemoteScrub()
+    {
+        if (!_remoteScrubbing) return;
+        _remoteScrubbing = false;
+        if (RemoteDevice is { } d) _ = App.Services.Hub.RemoteAsync(d.Id, H.CommandKinds.Seek, positionMs: (long)(_remoteScrubber!.Value * 1000));
+    }
+
+    private Button RemoteButton(string glyph, string label, string kind, string style)
+    {
+        var button = new Button { Content = glyph, Style = (Style)Application.Current.Resources[style] };
+        AutomationProperties.SetName(button, label);
+        ToolTipService.SetToolTip(button, label);
+        button.Click += async (_, _) =>
+        {
+            if (RemoteDevice is not { } d) return;
+            var k = kind.Length > 0 ? kind : App.Services.Hub.StateOf(d.Id)?.IsPlaying == true ? H.CommandKinds.Pause : H.CommandKinds.Play;
+            await App.Services.Hub.RemoteAsync(d.Id, k);
+        };
+        return button;
+    }
+}

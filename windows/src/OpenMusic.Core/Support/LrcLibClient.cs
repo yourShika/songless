@@ -18,7 +18,7 @@ public sealed class LrcLibClient
     public delegate Task<(int Status, byte[] Body)> Fetch(HttpRequestMessage request, CancellationToken ct);
 
     public const string Source = "LRCLIB";
-    public const string UserAgent = $"{ProductInfo.Name}/0.1 (native Windows music player)";
+    public const string UserAgent = $"{ProductInfo.Name}/{ProductInfo.Version} (native Windows music player)";
 
     private static readonly Lazy<HttpClient> SharedClient = new(() => new HttpClient { Timeout = TimeSpan.FromSeconds(20) });
 

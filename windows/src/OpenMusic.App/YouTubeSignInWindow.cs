@@ -81,7 +81,7 @@ public sealed class YouTubeSignInWindow : Window
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = false;
         ApplyTitleBarTheme(theme);
-        var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "OpenMusic.ico");
+        var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "Songless.ico");
         if (File.Exists(icon)) AppWindow.SetIcon(icon);
         var scale = Interop.Native.GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
         AppWindow.Resize(new SizeInt32((int)(560 * scale), (int)(760 * scale)));

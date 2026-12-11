@@ -47,5 +47,23 @@ public static class BrandMarks
         </Viewbox>
         """);
 
+    /// <summary>SoundCloud's orange disc with a white cloud.</summary>
+    public static FrameworkElement SoundCloud(double size = 40) => Load($$"""
+        <Viewbox {{Ns}} Width="{{size}}" Height="{{size}}" Stretch="Uniform">
+          <Canvas Width="24" Height="24">
+            <Ellipse Width="24" Height="24" Fill="#FF5500" />
+            <Path Fill="White" Data="M 6.2 15.6 h 11.3 a 2.6 2.6 0 0 0 0.2 -5.2 a 4 4 0 0 0 -7.5 -1.5 a 3.1 3.1 0 0 0 -4 3.3 a 1.75 1.75 0 0 0 0 3.4 Z" />
+          </Canvas>
+        </Viewbox>
+        """);
+
+    /// <summary>The mark for a service: YouTube Music, Spotify or SoundCloud.</summary>
+    public static FrameworkElement For(OpenMusic.Core.ProviderId provider, double size) => provider switch
+    {
+        OpenMusic.Core.ProviderId.Spotify => Spotify(size),
+        OpenMusic.Core.ProviderId.SoundCloud => SoundCloud(size),
+        _ => YouTubeMusic(size),
+    };
+
     private static FrameworkElement Load(string xaml) => (FrameworkElement)XamlReader.Load(xaml);
 }

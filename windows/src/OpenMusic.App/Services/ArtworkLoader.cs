@@ -234,6 +234,66 @@ public sealed class ArtworkLoader
         }
     }
 
+    /// <summary>Square premultiplied BGRA pixels of any artwork URL (mock or http), <paramref name="size"/> on a side,
+    /// center-cropped and averaged down (Fant), for color sampling. Null when it can't be loaded.</summary>
+    public async Task<byte[]?> PixelsAsync(Uri url, int size)
+    {
+        try
+        {
+            if (MockArtwork.IsMock(url))
+            {
+                // The mock renders at a size; average it down to the requested one so the sample matches a real cover's.
+                var big = await RenderBgraAsync(url, 48);
+                return await Task.Run(() => Downsample(big, 48, size));
+            }
+            if (await DownloadAsync(url) is not { } file) return null;
+            return await Task.Run(async () =>
+            {
+                using var stream = new InMemoryRandomAccessStream();
+                await stream.WriteAsync(file.AsBuffer());
+                stream.Seek(0);
+                var decoder = await BitmapDecoder.CreateAsync(stream);
+                var scale = (double)size / Math.Min(decoder.PixelWidth, decoder.PixelHeight);
+                var w = (uint)Math.Max(size, Math.Ceiling(decoder.PixelWidth * scale));
+                var h = (uint)Math.Max(size, Math.Ceiling(decoder.PixelHeight * scale));
+                var transform = new BitmapTransform
+                {
+                    ScaledWidth = w, ScaledHeight = h, InterpolationMode = BitmapInterpolationMode.Fant,
+                    Bounds = new BitmapBounds { X = (w - (uint)size) / 2, Y = (h - (uint)size) / 2, Width = (uint)size, Height = (uint)size },
+                };
+                var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, transform,
+                    ExifOrientationMode.RespectExifOrientation, ColorManagementMode.ColorManageToSRgb);
+                return data.DetachPixelData();
+            });
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Box-averages a square BGRA image of <paramref name="from"/> pixels to <paramref name="to"/>.</summary>
+    private static byte[] Downsample(byte[] bgra, int from, int to)
+    {
+        var output = new byte[to * to * 4];
+        for (var ty = 0; ty < to; ty++)
+            for (var tx = 0; tx < to; tx++)
+            {
+                int x0 = tx * from / to, x1 = Math.Max(x0 + 1, (tx + 1) * from / to);
+                int y0 = ty * from / to, y1 = Math.Max(y0 + 1, (ty + 1) * from / to);
+                long b = 0, g = 0, r = 0, a = 0, n = 0;
+                for (var y = y0; y < y1; y++)
+                    for (var x = x0; x < x1; x++)
+                    {
+                        var i = (y * from + x) * 4;
+                        b += bgra[i]; g += bgra[i + 1]; r += bgra[i + 2]; a += bgra[i + 3]; n++;
+                    }
+                var o = (ty * to + tx) * 4;
+                output[o] = (byte)(b / n); output[o + 1] = (byte)(g / n); output[o + 2] = (byte)(r / n); output[o + 3] = (byte)(a / n);
+            }
+        return output;
+    }
+
     /// <summary>A PNG stream of the artwork, for the Windows media flyout (SMTC) thumbnail.</summary>
     public static async Task<RandomAccessStreamReference?> ThumbnailAsync(Uri? url)
     {

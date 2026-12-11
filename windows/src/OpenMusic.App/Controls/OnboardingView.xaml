@@ -76,7 +76,7 @@
 
             <!-- Art: one picture per step, on a soft wash of the app icon's colors. Decorative: hidden from Narrator. -->
             <Grid x:Name="ArtPane" Background="{ThemeResource OnboardingArtBrush}" AutomationProperties.AccessibilityView="Raw">
-                <Image x:Name="WelcomeArt" Source="ms-appx:///Assets/OpenMusic.png" Width="148" Height="148" />
+                <Image x:Name="WelcomeArt" Source="ms-appx:///Assets/Songless.png" Width="148" Height="148" />
                 <Grid x:Name="MusicArt" Visibility="Collapsed" Width="220" Height="200">
                     <Border Style="{StaticResource ArtPlateStyle}" Width="120" Height="120" CornerRadius="60" HorizontalAlignment="Left" VerticalAlignment="Top">
                         <ContentPresenter x:Name="YouTubeArt" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -128,7 +128,7 @@
 
                         <!-- 1. Welcome -->
                         <StackPanel x:Name="WelcomeStep" VerticalAlignment="Center" Spacing="10" Margin="0,0,0,24">
-                            <Image x:Name="WelcomeSmallIcon" Source="ms-appx:///Assets/OpenMusic.png" Width="64" Height="64" HorizontalAlignment="Left" Visibility="Collapsed"
+                            <Image x:Name="WelcomeSmallIcon" Source="ms-appx:///Assets/Songless.png" Width="64" Height="64" HorizontalAlignment="Left" Visibility="Collapsed"
                                    Margin="0,0,0,8" AutomationProperties.AccessibilityView="Raw" />
                             <TextBlock x:Name="WelcomeTitle" Text="OpenMusic" Style="{StaticResource TitleLargeTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
                             <TextBlock x:Name="WelcomeLine" Style="{StaticResource StepBodyStyle}" FontSize="18" MaxWidth="440" HorizontalAlignment="Left"

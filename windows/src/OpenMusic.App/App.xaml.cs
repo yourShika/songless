@@ -61,6 +61,8 @@ public partial class App : Application
         Log.Info($"launch {(options.IsDemo ? "demo" : "live")} {string.Join(' ', Environment.GetCommandLineArgs().Skip(1).Where(a => !a.StartsWith(OpenMusic.Core.ProductInfo.UrlScheme + ":", StringComparison.OrdinalIgnoreCase)))}");
         _dispatcher = DispatcherQueue.GetForCurrentThread();
         Services = new AppServices(options, _dispatcher);
+        // The language from Settings › Language (or --lang for snapshots), before any page is made.
+        Strings.Apply(options.Language ?? Services.Settings.Values.Language);
         if (!options.IsDemo) Program.RegisterUrlScheme();
         await Services.StartAsync();
         Log.Info($"timing: services ready at {SinceLaunch:F0} ms");

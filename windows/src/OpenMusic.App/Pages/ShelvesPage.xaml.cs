@@ -9,6 +9,13 @@ public sealed partial class ShelvesPage : Page
 {
     public const string Home = "home";
     public const string New = "new";
+    /// <summary>Search with nothing typed yet: a prompt and the provider's explore shelves to browse.</summary>
+    public const string Browse = "browse";
+
+    /// <summary>The first time any shelves page has drawn (the launch splash opens then).</summary>
+    public static event Action? Drawn;
+
+    public bool IsHome => (_kind ?? Home) == Home;
 
     private string? _kind;
     private int _version = -1;
@@ -32,7 +39,15 @@ public sealed partial class ShelvesPage : Page
         if (kind != _kind) Scroller.ChangeView(null, 0, null, disableAnimation: true);
         _kind = kind;
         _version = App.Services.SessionVersion;
-        Heading.Text = kind == New ? "New" : "Home";
+        Heading.Text = kind switch
+        {
+            New => Services.Strings.Get("Tab_New", "New"),
+            Browse => Services.Strings.Get("Tab_Search", "Search"),
+            _ => Greeting(),
+        };
+        BrowseHint.Text = Services.Strings.T("Type in the search box above to find songs, albums, artists and playlists. Or browse:");
+        BrowseHint.Visibility = kind == Browse ? Visibility.Visible : Visibility.Collapsed;
+        if (kind == Browse) DispatcherQueue.TryEnqueue(() => ShellPage.Current?.FocusSearch());
         ShelfHost.ItemsSource = null;
         _drawn = null;
         // A spinner only when there's nothing to show yet (first launch, or a new account).
@@ -56,5 +71,18 @@ public sealed partial class ShelvesPage : Page
         _drawn = shelves;
         Loading.IsActive = false;
         ShelfHost.ItemsSource = shelves;
+        if (shelves.Count > 0) Drawn?.Invoke();
+    }
+
+    /// <summary>Home's heading greets by the time of day, as on the iPhone.</summary>
+    private static string Greeting()
+    {
+        var hour = DateTime.Now.Hour;
+        return hour switch
+        {
+            >= 5 and < 12 => Services.Strings.Get("Greeting_Morning", "Good Morning"),
+            >= 12 and < 18 => Services.Strings.Get("Greeting_Afternoon", "Good Afternoon"),
+            _ => Services.Strings.Get("Greeting_Evening", "Good Evening"),
+        };
     }
 }

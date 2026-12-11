@@ -32,7 +32,7 @@ public sealed class MainWindow : Window
         SystemBackdrop = new MicaBackdrop { Kind = MicaKind.BaseAlt };
         ExtendsContentIntoTitleBar = true;
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "OpenMusic.ico");
+        var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "Songless.ico");
         if (File.Exists(icon)) AppWindow.SetIcon(icon);
 
         Shell = new ShellPage(this);

@@ -3,6 +3,8 @@ using OpenMusic.Core;
 using OpenMusic.Core.Mock;
 using OpenMusic.Core.Support;
 using OpenMusic.Providers.YouTube;
+using OpenMusic.Providers.SoundCloud;
+using OpenMusic.Providers.Spotify;
 using OpenMusic.Providers.YouTube.Auth;
 using OpenMusic.Providers.YouTube.Playback;
 using Microsoft.UI.Dispatching;
@@ -28,7 +30,34 @@ public sealed class AppServices
     /// <summary>The music service everything browses and plays: YouTube Music, or the mock in demo runs.</summary>
     public IMusicProvider Provider { get; }
     public MockProvider? Mock { get; }
+
+    /// <summary>Every service, the main one (<see cref="Provider"/>) first, then SoundCloud and Spotify when present.</summary>
+    public IReadOnlyList<IMusicProvider> Providers => _providers;
+    private readonly List<IMusicProvider> _providers = [];
+
+    /// <summary>Hands each track to its service's stream resolver: one engine plays every service.</summary>
+    public ServiceStreamResolver Streams { get; } = new();
+
+    /// <summary>The service for <paramref name="id"/>; the main one when it isn't here.</summary>
+    public IMusicProvider ProviderFor(ProviderId id) => _providers.FirstOrDefault(p => p.Id == id) ?? Provider;
+
+    public bool Has(ProviderId id) => _providers.Any(p => p.Id == id);
+
+    /// <summary>A page parameter for an album, artist or playlist: the id, with "soundcloud~" or "spotify~" in front
+    /// for services other than the main one, so the page knows which service to ask.</summary>
+    public static string PageId(ProviderId provider, string id) =>
+        provider == App.Services.Provider.Id ? id : $"{provider.RawValue()}~{id}";
+
+    /// <summary>The service and its own id from a <see cref="PageId"/>.</summary>
+    public (IMusicProvider Provider, string Id) Resolve(string pageId)
+    {
+        var tilde = pageId.IndexOf('~');
+        if (tilde > 0 && ProviderIdExtensions.Parse(pageId[..tilde]) is { } id && Has(id)) return (ProviderFor(id), pageId[(tilde + 1)..]);
+        return (Provider, pageId);
+    }
     public YouTubeMusicProvider? YouTube { get; }
+    public SoundCloudProvider? SoundCloud { get; }
+    public SpotifyProvider? Spotify { get; }
     public PlayerController Player { get; }
     public MediaPlaybackEngine Engine { get; }
     public QueuePersistence? Persistence { get; }
@@ -38,8 +67,24 @@ public sealed class AppServices
     public PlayerViewModel PlayerViewModel { get; }
     public UndoStack Undo { get; } = new();
     public DpapiSecretStore Secrets { get; } = new(Dpapi.SecretsDirectory);
-    /// <summary>OpenMusic Sync, when this isn't a demo run. Created in <see cref="StartAsync"/>.</summary>
+    /// <summary>OpenMusic Sync against the hosted OpenMusic backend. Songless is local first: off unless
+    /// <c>SONGLESS_HOSTED_SYNC=1</c> (the code stays for later; nothing talks to the hosted server by default).</summary>
     public SyncHub? Sync { get; private set; }
+
+    /// <summary>What plays, for things that show it elsewhere (the local player; a remote device later).</summary>
+    public INowPlayingSource NowPlaying { get; }
+
+    /// <summary>Your other devices through the Songless Hub (Settings › Devices).</summary>
+    public HubService Hub { get; }
+
+    /// <summary>Discord Status via Overtone.</summary>
+    public OvertoneClient Overtone { get; }
+
+    /// <summary>Songless's own playlists, which mix services (mixes.json, the iPhone's format).</summary>
+    public OpenMusic.Core.Library.MixStore Mixes { get; }
+
+    /// <summary>Hosted sync was asked for explicitly.</summary>
+    public static bool HostedSyncEnabled => LaunchEnvironment.Get("SONGLESS_HOSTED_SYNC") == "1";
 
     /// <summary>The account requests are sent as changed (sign-in, sign-out, a switch, a synced sign-in arriving). Raised
     /// on the UI thread after the caches were emptied.</summary>
@@ -59,9 +104,34 @@ public sealed class AppServices
         if (options.IsDemo)
         {
             MockArtwork.DemoDirectory = options.DemoArtDirectory;
-            Engine = new MediaPlaybackEngine(new MockAudioResolver(options.MockAudioUrl), dispatcher);
+            Streams.Fallback = new MockAudioResolver(options.MockAudioUrl);
+            Engine = new MediaPlaybackEngine(Streams, dispatcher);
             Mock = new MockProvider(ProviderId.YouTubeMusic, dataset: options.Dataset, engine: Engine);
             Provider = Mock;
+            _providers.Add(Mock);
+            // The demo has all three services, from the mock catalog: SoundCloud signed out, Spotify signed in.
+            if (options.LiveSoundCloud)
+            {
+                // Signed out and with nothing saved: no store, so no token or client_id lands on disk.
+                SoundCloud = new SoundCloudProvider(new SoundCloudProviderOptions
+                {
+                    PlaybackEngineFactory = resolver => { Streams.With(ProviderId.SoundCloud, resolver); return Engine; },
+                    Log = text => Log.Info(text),
+                });
+                _providers.Add(SoundCloud);
+            }
+            else _providers.Add(new MockProvider(ProviderId.SoundCloud, signedIn: false, dataset: options.Dataset, engine: Engine));
+            if (options.LiveSpotify)
+            {
+                Spotify = new SpotifyProvider(new SpotifyProviderOptions
+                {
+                    UseConnect = () => Settings.Values.SpotifyPlayback != "youtube",
+                    Log = text => Log.Info(text),
+                });
+                _providers.Add(Spotify);
+            }
+            else _providers.Add(new MockProvider(ProviderId.Spotify, dataset: options.Dataset, engine: Engine));
+            if (options.NoSpotifyConnect) Streams.With(ProviderId.Spotify, new UnplayableResolver("No active Spotify device. Open Spotify on this PC."));
         }
         else
         {
@@ -69,26 +139,68 @@ public sealed class AppServices
             YouTube = new YouTubeMusicProvider(new YouTubeMusicProviderOptions
             {
                 Store = new ProtectedFileCredentialStore(Dpapi.SecretsDirectory, new DpapiProtector()),
-                PlaybackEngineFactory = resolver => engine = new MediaPlaybackEngine(resolver, dispatcher),
+                PlaybackEngineFactory = resolver => engine = new MediaPlaybackEngine(Streams.With(ProviderId.YouTubeMusic, resolver), dispatcher),
                 ClearWebSignIn = YouTubeSignInWindow.ClearWebProfileAsync,
                 StreamPreference = Settings.Values.StreamPreference == "hls" ? StreamPreference.Hls : StreamPreference.Direct,
             });
             Engine = engine ?? throw new InvalidOperationException("The YouTube provider didn't make its engine.");
             Provider = YouTube;
+            _providers.Add(YouTube);
+            // SoundCloud plays through the same engine: its resolver joins the others, so crossfades cross services.
+            SoundCloud = new SoundCloudProvider(new SoundCloudProviderOptions
+            {
+                Store = new SoundCloudCredentialStore(Secrets),
+                PlaybackEngineFactory = resolver => { Streams.With(ProviderId.SoundCloud, resolver); return Engine; },
+                ClearWebSignIn = SoundCloudSignInWindow.ClearWebProfileAsync,
+                Log = text => Log.Info(text),
+            });
+            _providers.Add(SoundCloud);
+            // Spotify plays through Spotify Connect (its own engine); a song Connect can't play plays its YouTube Music
+            // stand-in through the shared engine (Player.Substitute below).
+            Spotify = new SpotifyProvider(new SpotifyProviderOptions
+            {
+                Store = new SpotifyTokenStore(Secrets),
+                UseConnect = () => Settings.Values.SpotifyPlayback != "youtube",
+                Log = text => Log.Info(text),
+            });
+            _providers.Add(Spotify);
         }
-        Player.Register(Provider);
+        foreach (var service in _providers) Player.Register(service);
+        Player.Substitute = StandInAsync;
+        Player.OnLoadFailure = (track, why) => Log.Info($"couldn't play {track.Provider.RawValue()} song: {why}");
         Player.Autoplay = Settings.Values.Autoplay;
         Player.NormalizationEnabled = Settings.Values.Normalize;
         Player.Volume = (float)Math.Clamp(Settings.Values.Volume, 0, 1);
+        ApplyPlaybackSettings();
+        Settings.Changed += ApplyPlaybackSettings;
         Lyrics = new LyricsService(Player);
+        Mixes = new OpenMusic.Core.Library.MixStore(options.IsDemo ? null : Path.Combine(DataDirectory, "mixes.json"));
+        if (Mock is { } demoProvider) Mixes.Seed(DemoMixes(demoProvider, _providers.OfType<MockProvider>().ToList()));
         if (!options.NoRestore)
             Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(DataDirectory, options.IsDemo ? "queue-demo.json" : "queue.json")));
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
+        Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub);
+        NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
+        if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
+        Overtone = new OvertoneClient(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo || options.Overtone);
         _identity = Provider.Session.Identity;
         Provider.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(IMusicProvider.Session) or nameof(IMusicProvider.AuthStatus)) OnSessionMaybeChanged();
         };
+        foreach (var other in _providers.Where(p => p != Provider))
+        {
+            var known = other.Session.Identity;
+            other.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is not (nameof(IMusicProvider.Session) or nameof(IMusicProvider.AuthStatus)) || other.Session.Identity == known) return;
+                known = other.Session.Identity;
+                // Another service's account changed: its cached pages go (keys carry "soundcloud~" or "library:playlists:soundcloud").
+                var raw = other.Id.RawValue();
+                Cache.RemoveWhere(k => k.Contains(raw, StringComparison.Ordinal));
+                SessionChanged?.Invoke();
+            };
+        }
         Player.PropertyChanged += (_, e) =>
         {
             switch (e.PropertyName)
@@ -110,6 +222,73 @@ public sealed class AppServices
         LogPlayback();
     }
 
+    /// <summary>Where Canvas clips are kept (the newest 60, about 250 MB at most).</summary>
+    public static string CanvasDirectory => Path.Combine(DataDirectory, "cache", "canvas");
+
+    /// <summary>Finds Canvas clips in the demo (--live-canvas): the real YouTube Music, anonymous and saving no sign-in.</summary>
+    private YouTubeMusicProvider? _canvasSource;
+
+    /// <summary>The Canvas for a song from any service: a short loop of its music video on YouTube, or null (none, or
+    /// off). The demo has none unless run with --live-canvas.</summary>
+    public async Task<CanvasClip?> CanvasAsync(Track track, CancellationToken ct)
+    {
+        if (!Settings.Values.Canvas) return null;
+        var source = YouTube ?? (Options.LiveCanvas ? _canvasSource ??= new YouTubeMusicProvider(new YouTubeMusicProviderOptions()) : null);
+        if (source is null) return null;
+        source.CanvasLog ??= text => Log.Info(text);
+        try
+        {
+            return await source.CanvasClipAsync(track, CanvasDirectory, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        catch (Exception e)
+        {
+            Log.Error("canvas", e);
+            return null;
+        }
+    }
+
+    /// <summary>A song another service can't play (Spotify without Connect, a SoundCloud Go+ preview) from YouTube Music
+    /// instead, when Settings › Playback › Spotify Fallback is on: matched by title, artist and length (iOS
+    /// <c>substitute</c>). Null leaves the player to skip it.</summary>
+    private async Task<Track?> StandInAsync(Track track, Exception error)
+    {
+        if (!Settings.Values.SpotifyFallback || track.Provider == ProviderId.YouTubeMusic) return null;
+        if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
+        Track? stand;
+        if (YouTube is { } youtube) stand = await youtube.MatchSongAsync(track);
+        else
+        {
+            // The demo: the mock catalog's best match, the same way.
+            var mock = ProviderFor(ProviderId.YouTubeMusic);
+            var query = string.Join(' ', new[] { track.Artists.FirstOrDefault()?.Name, track.Title }.Where(s => !string.IsNullOrEmpty(s)));
+            var results = await mock.SearchAsync(query, SearchScope.Songs);
+            var hit = OpenMusic.Providers.YouTube.SongMatcher.Best(results.Tracks, track, 10, minimum: 4);
+            stand = hit is null ? null : hit with
+            {
+                Title = track.Title, Artwork = track.Artwork ?? hit.Artwork,
+                Extra = new Dictionary<string, string>(hit.Extra) { ["substituteFor"] = track.Id, ["substituteFrom"] = track.Provider.RawValue() },
+            };
+        }
+        Log.Info(stand is null
+            ? $"no YouTube Music stand-in for a {track.Provider.RawValue()} song ({error.Message})"
+            : $"playing a {track.Provider.RawValue()} song from YouTube Music instead ({error.Message})");
+        return stand;
+    }
+
+    /// <summary>Crossfade length, curve, Gapless Albums and Fade on Play &amp; Pause from Settings, to the player and the
+    /// engine (applied at once, also mid-song).</summary>
+    private void ApplyPlaybackSettings()
+    {
+        var values = Settings.Values;
+        Player.CrossfadeDuration = Math.Clamp(values.CrossfadeSeconds, 0, PlayerController.MaxCrossfade);
+        var style = new CrossfadeStyle(CrossfadeCurves.Parse(values.CrossfadeCurve), values.GaplessAlbums, values.FadeOnPause);
+        if (Engine.Style != style) Engine.Style = style;
+    }
+
     private void OnSessionMaybeChanged()
     {
         var session = Provider.Session;
@@ -121,6 +300,26 @@ public sealed class AppServices
         SessionVersion++;
         if (settled) _ = Task.Run(() => DiskCache.Retain(Provider.Id, session));
         SessionChanged?.Invoke();
+    }
+
+    /// <summary>Demo runs: two playlists of the sample songs, one of them tagged across services to show a mixed list.</summary>
+    private static IEnumerable<OpenMusic.Core.Library.Mix> DemoMixes(MockProvider mock, IReadOnlyList<MockProvider> all)
+    {
+        // Every fourth song from Spotify's or SoundCloud's mock catalog, so the mixes really mix services.
+        var others = all.Where(p => p.Id != mock.Id).Select(p => p.SampleTracks(24)).ToList();
+        var tracks = mock.SampleTracks(24).Select((t, i) => i % 4 == 1 && others.Count > 0 && others[(i / 4) % others.Count].Count > i ? others[(i / 4) % others.Count][i] : t).ToList();
+        var now = DateTimeOffset.UtcNow;
+        yield return new OpenMusic.Core.Library.Mix
+        {
+            Id = Guid.Parse("6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162"), Title = "Late Night Drive",
+            Tracks = tracks.Take(12).ToList(),
+            Created = now.AddDays(-12), Updated = now.AddHours(-3),
+        };
+        yield return new OpenMusic.Core.Library.Mix
+        {
+            Id = Guid.Parse("0C9B8A7F-6E5D-4C3B-2A19-08F7E6D5C4B3"), Title = "Sunday Morning",
+            Tracks = tracks.Skip(12).Take(9).ToList(), Created = now.AddDays(-30), Updated = now.AddDays(-2),
+        };
     }
 
     /// <summary>State changes, errors and (while playing) the position every 5 s go to the log, so playback can be
@@ -140,7 +339,7 @@ public sealed class AppServices
                     break;
                 case nameof(PlayerController.CurrentTime) when Player.IsPlaying && DateTime.UtcNow - lastLogged > TimeSpan.FromSeconds(5):
                     lastLogged = DateTime.UtcNow;
-                    Log.Info($"player: position {Player.CurrentTime:0.00}s engine {Engine.Player.PlaybackSession.Position.TotalSeconds:0.00}s of {Player.Duration:0}s ({Player.Current?.Title})");
+                    Log.Info($"player: position {Player.CurrentTime:0.00}s engine {Engine.ActivePlayer.PlaybackSession.Position.TotalSeconds:0.00}s of {Player.Duration:0}s ({Player.Current?.Title})");
                     break;
             }
         };
@@ -152,6 +351,8 @@ public sealed class AppServices
     /// </summary>
     public async Task StartAsync()
     {
+        Overtone.Start();
+        Hub.Start();
         if (YouTube is { } youtube)
         {
             var restore = youtube.RestoreSessionAsync();
@@ -165,6 +366,13 @@ public sealed class AppServices
             }
             _identity = Provider.Session.Identity;
         }
+        if (SoundCloud is { } soundcloud)
+        {
+            // Its own token check runs on in the background; the library shows once it's back.
+            _ = soundcloud.RestoreSessionAsync().ContinueWith(t => Log.Error("restore SoundCloud sign-in", t.Exception!), TaskContinuationOptions.OnlyOnFaulted);
+        }
+        if (Spotify is { } spotify)
+            _ = spotify.RestoreSessionAsync().ContinueWith(t => Log.Error("restore Spotify sign-in", t.Exception!), TaskContinuationOptions.OnlyOnFaulted);
         var restored = false;
         try
         {
@@ -191,13 +399,20 @@ public sealed class AppServices
             {
                 Player.Resume();
             }
+            // History to look at: sample songs heard over the last days.
+            if (Player.RecentlyPlayed.Count == 0)
+            {
+                var now = DateTimeOffset.Now;
+                Player.MergeHistory(mock.SampleTracks(30).Skip(6).Take(14)
+                    .Select((t, i) => new PlayedTrack(t, now.AddMinutes(-(i * i * 37 + 12)))));
+            }
         }
         else if (restored && Options.Play)
         {
             Player.Resume();
         }
         Persistence?.Start();
-        if (!IsDemo)
+        if (!IsDemo && HostedSyncEnabled)
         {
             Sync = new SyncHub(this);
             Sync.Start();
@@ -273,4 +488,10 @@ public sealed class BrowseCache
     }
 
     public void Clear() => _items.Clear();
+}
+
+/// <summary>The demo's Spotify without Connect: every song fails to load with <paramref name="why"/>.</summary>
+internal sealed class UnplayableResolver(string why) : IStreamResolver
+{
+    public Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct) => throw ProviderException.Unplayable(why);
 }

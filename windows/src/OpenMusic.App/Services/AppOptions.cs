@@ -31,6 +31,24 @@ public sealed class AppOptions
     public MockDataset Dataset { get; private set; } = MockDataset.Demo;
     public string? DemoArtDirectory { get; private set; }
     public string? Screen { get; private set; }
+
+    /// <summary><c>--overtone</c>: talk to Overtone in a demo run too (tests); <c>--overtone-port N</c> for this run.</summary>
+    public bool Overtone { get; private set; }
+    public int? OvertonePort { get; private set; }
+    /// <summary>Devices (the Songless Hub) in a demo run; off there otherwise.</summary>
+    public bool Hub { get; private set; }
+    /// <summary>Demo runs: the real SoundCloud (signed out, nothing saved) instead of the mock one, to try it with the
+    /// sample catalog around it.</summary>
+    public bool LiveSoundCloud { get; set; }
+    /// <summary>Demo: Spotify songs can't play (as without Spotify Connect), so their YouTube Music stand-ins do.</summary>
+    public bool NoSpotifyConnect { get; set; }
+    /// <summary>Demo: the real Spotify service, signed out and saving nothing (for its sign-in card).</summary>
+    public bool LiveSpotify { get; set; }
+    /// <summary>Demo: Canvas clips from the real YouTube (the demo's songs are real songs).</summary>
+    public bool LiveCanvas { get; set; }
+
+    /// <summary><c>--lang en|de|pl</c>: the language for this run (snapshots of each language).</summary>
+    public string? Language { get; private set; }
     public string? Pane { get; private set; }
     public bool Mini { get; private set; }
     public bool Play { get; private set; }
@@ -68,6 +86,14 @@ public sealed class AppOptions
                 case "--dataset": o.Dataset = Next() == "sample" ? MockDataset.Sample : MockDataset.Demo; break;
                 case "--demo-art": o.DemoArtDirectory = Path.GetFullPath(Next()); break;
                 case "--screen": o.Screen = Next(); break;
+                case "--lang": o.Language = Next(); break;
+                case "--overtone": o.Overtone = true; break;
+                case "--hub": o.Hub = true; break;
+                case "--live-soundcloud": o.LiveSoundCloud = true; break;
+                case "--no-spotify-connect": o.NoSpotifyConnect = true; break;
+                case "--live-spotify": o.LiveSpotify = true; break;
+                case "--live-canvas": o.LiveCanvas = true; break;
+                case "--overtone-port": o.OvertonePort = int.TryParse(Next(), out var op) ? op : null; break;
                 case "--pane": o.Pane = Next(); break;
                 case "--mini": o.Mini = true; break;
                 case "--play": o.Play = true; break;

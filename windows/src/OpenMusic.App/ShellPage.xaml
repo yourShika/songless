@@ -11,7 +11,7 @@
 
     <!-- Keyboard shortcuts are added in code from Services/Shortcuts.cs, the same list Help › Keyboard Shortcuts shows. -->
 
-    <Grid x:Name="Root">
+    <Grid x:Name="Root" Background="{ThemeResource ShellBackgroundBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="*" />
@@ -20,14 +20,14 @@
 
         <TitleBar
             x:Name="AppTitleBar"
-            Title="OpenMusic"
+            Title="Songless"
             IsBackButtonVisible="True"
             IsBackButtonEnabled="False"
             IsPaneToggleButtonVisible="True"
             BackRequested="TitleBar_BackRequested"
             PaneToggleRequested="TitleBar_PaneToggleRequested">
             <TitleBar.IconSource>
-                <ImageIconSource ImageSource="ms-appx:///Assets/OpenMusic.png" />
+                <ImageIconSource ImageSource="ms-appx:///Assets/Songless.png" />
             </TitleBar.IconSource>
             <TitleBar.Content>
             <AutoSuggestBox
@@ -87,32 +87,24 @@
             DisplayModeChanged="Nav_DisplayModeChanged"
             SizeChanged="Nav_SizeChanged">
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="Home" Tag="home" AutomationProperties.AutomationId="Nav-home">
+                <NavigationViewItem x:Name="NavHome" Content="Home" Tag="home" AutomationProperties.AutomationId="Nav-home">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="New" Tag="new" AutomationProperties.AutomationId="Nav-new">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE734;" /></NavigationViewItem.Icon>
+                <NavigationViewItem x:Name="NavSearch" Content="Search" Tag="search" AutomationProperties.AutomationId="Nav-search">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE721;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Radio" Tag="radio" AutomationProperties.AutomationId="Nav-radio">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xEC05;" /></NavigationViewItem.Icon>
+                <NavigationViewItem x:Name="NavLibrary" Content="Library" Tag="library" AutomationProperties.AutomationId="Nav-library">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE8F1;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItemHeader Content="Library" />
-                <NavigationViewItem Content="Recently Added" Tag="recent" AutomationProperties.AutomationId="Nav-recent">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE823;" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Songs" Tag="songs" AutomationProperties.AutomationId="Nav-songs">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xEC4F;" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Albums" Tag="albums" AutomationProperties.AutomationId="Nav-albums">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE93C;" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Artists" Tag="artists" AutomationProperties.AutomationId="Nav-artists">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE77B;" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Liked Songs" Tag="liked" AutomationProperties.AutomationId="Nav-liked">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xEB51;" /></NavigationViewItem.Icon>
+                <NavigationViewItem x:Name="NavHistory" Content="History" Tag="history" AutomationProperties.AutomationId="Nav-history">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE81C;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItemHeader x:Name="PlaylistsHeader" Content="Playlists" />
+                <!-- Songless's own playlists (Mixes), which can hold songs from every service, then the services' own. -->
+                <NavigationViewItem x:Name="NewMixItem" Content="New Playlist" SelectsOnInvoked="False" Tapped="NewMixItem_Tapped"
+                                    AutomationProperties.AutomationId="Nav-newmix">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE710;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <!-- Playlists that don't fit: "More Playlists" in the expanded pane; in the compact pane all of them, as one item
                      whose flyout names them (their covers alone don't). -->
                 <NavigationViewItem x:Name="PlaylistsGroup" Content="Playlists" SelectsOnInvoked="False" Visibility="Collapsed"
@@ -122,10 +114,7 @@
                 </NavigationViewItem>
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
-                <NavigationViewItem Content="Devices" Tag="devices" AutomationProperties.AutomationId="Nav-devices">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE772;" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Settings" Tag="settings" AutomationProperties.AutomationId="Nav-settings">
+                <NavigationViewItem x:Name="NavSettings" Content="Settings" Tag="settings" AutomationProperties.AutomationId="Nav-settings">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE713;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
@@ -140,6 +129,8 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
+                    <!-- A soft glow of the playing song's colors at the top of the page (strongest on Home). -->
+                    <controls:ColorGlow x:Name="PageGlow" Grid.RowSpan="2" />
                     <!-- Messages above the page: "Continue from <device>", a page that couldn't load, short notices. Never dialogs. -->
                     <StackPanel x:Name="InfoBars" Padding="28,10,28,0" Spacing="8">
                         <InfoBar x:Name="ContinueBar" AutomationProperties.AutomationId="ContinueBar" Severity="Informational" IsClosable="True"
@@ -181,5 +172,9 @@
 
         <!-- The first run, over everything below the title bar (Controls/OnboardingView). -->
         <controls:OnboardingView x:Name="Onboarding" Grid.Row="1" Grid.RowSpan="2" Visibility="Collapsed" />
+
+        <!-- The launch splash: the Songless ribbon breathing on the icon's deep tile, opening into Home once it has its
+             shelves (Controls/LaunchSplash). -->
+        <controls:LaunchSplash x:Name="Splash" Grid.RowSpan="3" />
     </Grid>
 </Page>

@@ -1,0 +1,29 @@
+using OpenMusic.Core;
+
+namespace OpenMusic.App.Services;
+
+/// <summary>
+/// One <see cref="IStreamResolver"/> for every service that plays through this PC's own player: it hands each track to
+/// its service's resolver (YouTube Music, SoundCloud, the mock). So one <see cref="MediaPlaybackEngine"/> plays them
+/// all, crossfades between them and keeps one entry in the Windows media flyout.
+/// </summary>
+public sealed class ServiceStreamResolver : IStreamResolver
+{
+    private readonly Dictionary<ProviderId, IStreamResolver> _resolvers = [];
+
+    public ServiceStreamResolver With(ProviderId provider, IStreamResolver resolver)
+    {
+        _resolvers[provider] = resolver;
+        return this;
+    }
+
+    /// <summary>Resolvers for services without one of their own (the demo's mock).</summary>
+    public IStreamResolver? Fallback { get; set; }
+
+    public bool Handles(ProviderId provider) => _resolvers.ContainsKey(provider) || Fallback is not null;
+
+    public Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct) =>
+        (_resolvers.GetValueOrDefault(track.Provider) ?? Fallback
+         ?? throw ProviderException.Unplayable($"{track.Provider.DisplayName()} can't play on this PC."))
+        .ResolveStreamAsync(track, forceRefresh, ct);
+}

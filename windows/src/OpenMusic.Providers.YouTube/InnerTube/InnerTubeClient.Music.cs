@@ -344,3 +344,14 @@ public sealed partial class InnerTubeClient
         return new PlayerInfo(root);
     }
 }
+
+public sealed partial class InnerTubeClient
+{
+    /// <summary>Search limited to videos (official music videos and uploads).</summary>
+    public async Task<IReadOnlyList<Track>> SearchVideosAsync(string query, CancellationToken ct = default)
+    {
+        var body = new JsonObject { ["query"] = query, ["params"] = "EgWKAQIQAWoMEA4QChADEAQQCRAF" };
+        var root = await PostAsync("search", body, cacheable: true, cancellationToken: ct).ConfigureAwait(false);
+        return PageParser.Search(root, SearchScope.Songs).Tracks;
+    }
+}

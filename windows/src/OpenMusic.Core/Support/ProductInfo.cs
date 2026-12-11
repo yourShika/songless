@@ -2,18 +2,25 @@ namespace OpenMusic.Core;
 
 /// <summary>
 /// The product's name and identifiers as listeners and Windows see them. Use these instead of spelling the name out.
+/// The code keeps its OpenMusic.* namespaces (Songless is a fork of OpenMusic); only what people see says Songless.
 /// </summary>
 public static class ProductInfo
 {
     /// <summary>The name shown in the UI, in messages, the title bar, the Start menu, the taskbar and the media flyout.</summary>
-    public const string Name = "OpenMusic";
+    public const string Name = "Songless";
 
-    /// <summary>The URL scheme registered per user (HKCU): the Clerk social sign-in callback and links handed to the app.</summary>
-    public const string UrlScheme = "openmusic";
+    /// <summary>The project Songless is forked from (MIT), for About.</summary>
+    public const string UpstreamName = "OpenMusic";
+
+    /// <summary>The URL scheme registered per user (HKCU): links handed to the app.</summary>
+    public const string UrlScheme = "songless";
 
     /// <summary>The explicit AppUserModelID of the process and its Start menu shortcut.</summary>
-    public const string AppUserModelId = "OpenMusic";
+    public const string AppUserModelId = "Songless";
 
-    /// <summary>Folder name under %LOCALAPPDATA% (settings, secrets, logs, caches).</summary>
-    public const string FolderName = "OpenMusic";
+    /// <summary>Folder name under %LOCALAPPDATA% (settings, secrets, logs, caches, playlists).</summary>
+    public const string FolderName = "Songless";
+
+    /// <summary>The app's version as shown in About.</summary>
+    public const string Version = "1.0.0";
 }

@@ -198,6 +198,13 @@ public sealed class PlayerController : INotifyPropertyChanged
     /// <summary>Called once each time a track counts as played (see <see cref="RecentlyPlayed"/>).</summary>
     public Action<PlayedTrack>? OnTrackPlayed { get; set; }
 
+    /// <summary>Asked when a track fails to load: another service's copy to play in its place, or null to skip as usual
+    /// (Swift: <c>substitute</c>). The stand-in carries <c>Extra["substituteFor"]</c>, so it is never asked about again.</summary>
+    public Func<Track, Exception, Task<Track?>>? Substitute { get; set; }
+
+    /// <summary>Told about every track that failed for good, just before it's skipped (the app shows why).</summary>
+    public Action<Track, string>? OnLoadFailure { get; set; }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     // MARK: Derived state
@@ -968,7 +975,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         catch (Exception e)
         {
             if (token != _loadToken) return;
-            HandleLoadFailure(e.Message, token);
+            SubstituteOrSkip(e.Message, e, token);
         }
     }
 
@@ -978,12 +985,53 @@ public sealed class PlayerController : INotifyPropertyChanged
         _loadCts = null;
     }
 
+    /// <summary>A track that can't play: first another service's copy of it (a Spotify song from YouTube Music when
+    /// Spotify can't play), asked once per entry; else skip as usual.</summary>
+    private void SubstituteOrSkip(string message, Exception? error, int token)
+    {
+        if (token != _loadToken) return;
+        if (Substitute is not { } substitute || _currentIndex is not { } i || i < 0 || i >= _queue.Count
+            || _queue[i].Track.Extra.ContainsKey("substituteFor"))
+        {
+            HandleLoadFailure(message, token);
+            return;
+        }
+        var entry = _queue[i];
+        var position = _currentTime;
+        var autoplay = LoadAutoplays;
+        State = PlaybackState.Loading;
+        Notify(PlayerChange.State);
+        _ = Run();
+        async Task Run()
+        {
+            Track? stand = null;
+            try
+            {
+                stand = await substitute(entry.Track, error ?? ProviderException.Unplayable(message));
+            }
+            catch (Exception)
+            {
+                // No stand-in: skip below.
+            }
+            if (token != _loadToken) return;
+            var at = _queue.FindIndex(e => e.Uid == entry.Uid);
+            if (stand is not null && at >= 0 && _providers.ContainsKey(stand.Provider))
+            {
+                _queue[at] = _queue[at] with { Track = stand };
+                Notify(PlayerChange.Queue);
+                StartEntry(at, position, autoplay);
+            }
+            else HandleLoadFailure(message, token);
+        }
+    }
+
     /// <summary>Skips forward after a failed track, giving up after a few in a row (or once every entry failed), so a dead
     /// network or a queue of unplayable tracks can't loop forever.</summary>
     private void HandleLoadFailure(string message, int token)
     {
         if (token != _loadToken) return;
         LastError = message;
+        if (CurrentEntry?.Track is { } failed) OnLoadFailure?.Invoke(failed, message);
         _consecutiveFailures++;
         var limit = Math.Min(MaxConsecutiveFailures, _queue.Count);
         if (_consecutiveFailures < limit && NextIndex(_repeatMode == RepeatMode.All) is { } next)
@@ -1040,7 +1088,7 @@ public sealed class PlayerController : INotifyPropertyChanged
                 TrackFinished();
                 break;
             case PlaybackEvent.Failed { Message: var message }:
-                HandleLoadFailure(message, _loadToken);
+                SubstituteOrSkip(message, null, _loadToken);
                 break;
         }
     }
@@ -1485,6 +1533,15 @@ public sealed class PlayerController : INotifyPropertyChanged
         _queueView = null;
         Raise(nameof(Queue));
         RaiseCursorDerived();
+    }
+
+    /// <summary>History from a backup: merged with what's here, newest first, one entry per song, capped as usual.</summary>
+    public void MergeHistory(IEnumerable<PlayedTrack> played)
+    {
+        var merged = _recentlyPlayed.Concat(played).OrderByDescending(p => p.PlayedAt)
+            .DistinctBy(p => p.Track.Id).Take(MaxRecentlyPlayed).ToList();
+        SetRecentlyPlayed(merged);
+        Notify(PlayerChange.Queue);
     }
 
     private void SetRecentlyPlayed(List<PlayedTrack> list)
