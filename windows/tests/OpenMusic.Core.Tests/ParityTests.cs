@@ -289,4 +289,15 @@ public class ParityTests
         Assert.Equal("3", OpenMusic.Providers.Spotify.SpotifyConnectEngine.Pick([phone, activeSpeaker], here)!.Id);
         Assert.Null(OpenMusic.Providers.Spotify.SpotifyConnectEngine.Pick([], here));
     }
+
+    [Fact]
+    public void DownloadsKeepTheirCanvasClip()
+    {
+        var song = new DownloadedSong { Track = Song("Clip", "Artist", id: "c1"), File = "youtubeMusic_c1.m4a", Bytes = 5, Date = DateTimeOffset.UnixEpoch, CanvasFile = "youtubeMusic_c1-canvas.mp4" };
+        var back = DownloadStore.Decode(DownloadStore.Encode([song])).Single();
+        Assert.Equal("youtubeMusic_c1-canvas.mp4", back.CanvasFile);
+        var plain = DownloadStore.Decode(DownloadStore.Encode([song with { CanvasFile = null }])).Single();
+        Assert.Null(plain.CanvasFile);
+        Assert.DoesNotContain("canvasFile", DownloadStore.Encode([song with { CanvasFile = null }]));
+    }
 }

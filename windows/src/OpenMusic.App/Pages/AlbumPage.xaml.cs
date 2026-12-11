@@ -33,6 +33,9 @@ public sealed partial class AlbumPage : Page
         Songs.Rows = ViewModel.Tracks;
         MoreBy.Shelf = ViewModel.MoreByArtist;
         MoreBy.Visibility = ViewModel.MoreByArtist is null ? Visibility.Collapsed : Visibility.Visible;
+        if (ViewModel.Album is { } album)
+            HeaderText.Children.Add(new Controls.CollectionDownloadRow(OpenMusic.Core.Library.KeptCollection.Of(album),
+                () => ViewModel.Tracks.Select(r => r.Track).ToList(), () => Services.MediaMenus.AllTracksAsync(album)));
     }
 
     private void Artist_Click(object sender, RoutedEventArgs e) => ViewModel.OpenArtist();

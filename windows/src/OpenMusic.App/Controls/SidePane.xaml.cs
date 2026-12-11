@@ -1,3 +1,4 @@
+using OpenMusic.Core;
 using OpenMusic.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -138,6 +139,27 @@ public sealed partial class SidePane : UserControl
             menu.Items.Insert(Math.Min(3, menu.Items.Count), remove);
         };
         return menu;
+    }
+
+    /// <summary>Save Queue as Playlist (iOS): what plays now and everything after it becomes a Songless playlist, named
+    /// after what's playing ("Chill Mix Queue") or the day ("Queue of 11 Dec").</summary>
+    private void SaveQueue_Click(object sender, RoutedEventArgs e)
+    {
+        var player = App.Services.Player;
+        var tracks = new List<Track>();
+        if (player.Current is { } current) tracks.Add(current);
+        tracks.AddRange(player.UpNext.Select(entry => entry.Track));
+        if (tracks.Count == 0)
+        {
+            ShellPage.Current.ShowNotice(Strings.T("Nothing is playing."), InfoBarSeverity.Informational);
+            return;
+        }
+        var title = OpenMusic.Core.Library.MixSharing.QueueTitle(player.CurrentContext, DateTimeOffset.Now,
+            name => Strings.F("{0} Queue", name),
+            date => Strings.F("Queue of {0}", date.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture)));
+        var mix = App.Services.Mixes.Create(title, tracks);
+        ShellPage.Current.ShowNotice(Strings.F("Saved as {0}", mix.Title), InfoBarSeverity.Success, Strings.T("Show"),
+            () => ShellPage.Current.Navigate("mix", mix.Id.ToString()));
     }
 
     private void Clear_Click(object sender, RoutedEventArgs e)

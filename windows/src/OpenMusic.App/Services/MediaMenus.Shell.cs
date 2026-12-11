@@ -43,12 +43,14 @@ public static partial class MediaMenus
     private static IEnumerable<MenuFlyoutItemBase> AlbumShellItems(Album album)
     {
         yield return Item(T("Download"), DownloadGlyph, "MenuDownload", () => _ = DownloadAsync(album.Title, () => AllTracksAsync(album)));
+        foreach (var item in CollectionItems(KeptCollection.Of(album), () => AllTracksAsync(album))) yield return item;
         yield return Item(T("Export Playlist File…"), ExportGlyph, "MenuExport", () => _ = PlaylistTransfer.ExportAsync(album.Title, () => AllTracksAsync(album)));
     }
 
     private static IEnumerable<MenuFlyoutItemBase> PlaylistShellItems(Playlist playlist)
     {
         yield return Item(T("Download"), DownloadGlyph, "MenuDownload", () => _ = DownloadAsync(playlist.Title, () => AllTracksAsync(playlist)));
+        foreach (var item in CollectionItems(KeptCollection.Of(playlist), () => AllTracksAsync(playlist))) yield return item;
         yield return Item(T("Export Playlist File…"), ExportGlyph, "MenuExport", () => _ = PlaylistTransfer.ExportAsync(playlist.Title, () => AllTracksAsync(playlist)));
         yield return Item(T("Convert Playlist…"), ConvertGlyph, "MenuConvert", () => _ = PlaylistTransfer.ConvertAsync(playlist.Title, playlist.Provider, () => AllTracksAsync(playlist)));
     }
@@ -59,6 +61,8 @@ public static partial class MediaMenus
         if (current.Tracks.Count == 0) yield break;
         Task<IReadOnlyList<Track>?> Tracks() => Task.FromResult<IReadOnlyList<Track>?>(current.Tracks.ToList());
         yield return Item(T("Download"), DownloadGlyph, "MenuDownload", () => _ = DownloadAsync(current.Title, Tracks));
+        foreach (var item in CollectionItems(KeptCollection.Of(current), Tracks, current.Tracks)) yield return item;
+        yield return ShareMixItem(current);
         yield return Item(T("Export Playlist File…"), ExportGlyph, "MenuExport", () => _ = PlaylistTransfer.ExportAsync(current.Title, Tracks));
         yield return Item(T("Convert Playlist…"), ConvertGlyph, "MenuConvert", () => _ = PlaylistTransfer.ConvertAsync(current.Title, null, Tracks));
     }
