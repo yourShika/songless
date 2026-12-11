@@ -1,5 +1,8 @@
 # Privacy: the hosted sync beta
 
+> **macOS app only.** The iPhone and Windows apps (Songless) never talk to this server: they have no account, and
+> their devices meet only through the listener's own [Songless Hub](../hub/README.md).
+
 This page covers OpenMusic's hosted sync server, the default when you sign in to sync. OpenMusic works without it. If you never sign in to sync, the server stores nothing about you: the apps still make an anonymous request to it at launch to read its sign-in settings (retried if it fails), which shows the server your IP address and the sync library's version like any web request, and otherwise talk only to YouTube Music, Spotify and LRCLIB. If you run [your own server](self-hosting.md), you are its operator and this page describes what your server stores instead.
 
 ## The hosted server is a beta

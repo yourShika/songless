@@ -48,9 +48,9 @@ Songless account and no Songless server:
 
 - Playlists, history and settings live on your iPhone. **Settings › Backup** saves them as one JSON file and restores them.
 - Sign-ins stay in the iPhone's Keychain and are never part of a backup.
-- Want the same library on several devices? Run your **own** sync server in Docker
-  ([docs/self-hosting.md](docs/self-hosting.md)) and enter its address in **Settings › Sync Server**. Until you do,
-  sync is off and nothing is sent anywhere.
+- Want your iPhone and PC to see and control each other? Pair them with your **own** Songless Hub, a small relay that
+  runs on a computer at home (or inside Songless for Windows): **Settings › Devices & Hub** on the iPhone, **Settings ›
+  Devices** on Windows ([hub/README.md](hub/README.md)). Until you pair one, nothing is sent anywhere.
 
 ## Install
 

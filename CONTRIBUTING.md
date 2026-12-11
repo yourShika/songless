@@ -11,13 +11,13 @@ Thanks for helping. This page gets you from a fresh clone to a build and a passi
 | `Sources/OpenMusicCore/` | Shared models, the `MusicProvider` and `PlaybackEngine` contracts, the player (queue, shuffle, repeat, autoplay), system integration (Now Playing, media keys), Keychain access, and `MockProvider` with sample data. |
 | `Sources/YouTubeMusicKit/` | YouTube Music: the InnerTube API, Google sign-in, stream resolution. |
 | `Sources/SpotifyKit/` | Spotify: Web API, OAuth with PKCE, playback through the Spotify app or Spotify Connect. |
-| `Sources/OpenMusicSync/` | The sync client: Convex WebSocket client, Clerk sign-in, device keys, playback handoff, settings and sign-in sync. |
+| `Sources/OpenMusicSync/` | The macOS app's hosted sync client: Convex WebSocket client, Clerk sign-in, device keys, playback handoff, settings and sign-in sync. The iPhone and Windows apps use the Songless Hub (`hub/`, `Sources/SonglessHubKit/`) instead. |
 | `Sources/OpenMusicProbe/` | `openmusic-probe`, a command-line tool that exercises the providers and sync. |
 | `Resources/` | The Mac app's Info.plist, entitlements, icon, and the Keychain XPC service (`KeychainService/`). |
 | `Tests/` | Swift Testing suites, one folder per target. Provider tests run against saved JSON fixtures. |
 | `iOS/` | The iPhone app: its sources and the XcodeGen spec `project.yml`. See [iOS/README.md](iOS/README.md). |
 | `windows/` | The Windows app (WinUI 3, .NET 10) and `OpenMusic.Core`, a cross-platform C# port of the shared logic. See [windows/README.md](windows/README.md). |
-| `sync/` | The sync backend (`sync/convex/`, TypeScript on Convex) and the self-hosting setup (`sync/self-host/`). |
+| `sync/` | The macOS app's hosted sync backend (`sync/convex/`, TypeScript on Convex) and its self-hosting setup (`sync/self-host/`). Not checked in CI any more. |
 | `scripts/` | Build and packaging scripts (`bundle.sh`, `signing-identity.sh`, `package-windows.sh`), screenshot and test drivers, and the maintainers' remote-machine helpers ([docs/maintainers.md](docs/maintainers.md)). |
 | `docs/` | User guides and design documents. [docs/README.md](docs/README.md) lists them. |
 
@@ -83,7 +83,7 @@ dotnet test windows/OpenMusic.Core.slnf
 
 Use the `.slnf`: `OpenMusic.sln` also holds the app, whose XAML compiler runs only on Windows.
 
-## Sync backend
+## Sync backend (macOS app only)
 
 Needs Node.js 22.12 or newer (22 LTS or 24 LTS); the Convex CLI and the test runner in the lockfile require it. The tests run against an in-memory backend, so no Convex account or server is needed.
 
@@ -107,7 +107,7 @@ Run the checks for what you changed:
 | Backend (`sync/convex/`) | `npm run typecheck` and `npx vitest run --maxWorkers=4` in `sync/` |
 | Docs | Check that links resolve and commands work as written |
 
-CI runs the same checks on every pull request: the C# core and sync tests and a secrets scan on Linux, `swift build` and `swift test` on macOS, and a Release build of the Windows app. For UI changes, attach screenshots in light and dark.
+CI runs the same checks on every pull request (except the Mac-only sync backend's): the C# core tests and a secrets scan on Linux, `swift build` and `swift test` on macOS, and a Release build of the Windows app. For UI changes, attach screenshots in light and dark.
 
 Never commit tokens, cookies, keys or personal data, in code, fixtures, logs or screenshots. CI's gitleaks scan (configured in `.gitleaks.toml`) fails on anything that looks like a secret; if it flags a value that is public by design, add the narrowest allowlist entry you can and say why in the pull request.
 

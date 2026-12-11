@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   linux:
-    name: Linux (C# core, sync backend, secrets scan)
+    name: Linux (C# core, secrets scan)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -31,25 +31,6 @@ jobs:
       - name: C# core tests
         run: dotnet test windows/OpenMusic.Core.slnf -m:4 --nologo
         timeout-minutes: 15
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: sync/package-lock.json
-
-      - name: Sync backend install
-        working-directory: sync
-        run: npm ci --no-audit --no-fund
-
-      - name: Sync backend typecheck
-        working-directory: sync
-        run: npm run typecheck
-
-      - name: Sync backend tests
-        working-directory: sync
-        run: npx vitest run --maxWorkers=4
-        timeout-minutes: 10
 
       - name: Secrets scan (gitleaks, whole history)
         env:

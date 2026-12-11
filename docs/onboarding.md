@@ -1,43 +1,56 @@
 # First run
 
-The first-run flow every OpenMusic app shows once, on a fresh install: Welcome, Your music, Sync, Approve this device,
-then Home. The steps and words are the same on Mac, iPhone and Windows; the look is each platform's own.
+The first-run flow the iPhone and Windows apps show once, on a fresh install: Welcome, Your music, Your other devices
+(the Songless Hub, optional), then Home. There is no Songless account and no sync step: sign-ins go to the services
+themselves, and devices meet only through the listener's own Songless Hub. The steps and words are the same on both;
+the look is each platform's own. The macOS app (an upstream leftover) still has the older flow with the hosted sync's
+account and approval steps; see [Mac](#mac) below.
 
-## Steps
+## Steps (iPhone and Windows)
 
-1. **Welcome.** The icon, "OpenMusic", "YouTube Music and Spotify in one fast player, on all your devices." and
-   **Get Started**.
+1. **Welcome.** The icon, the app's name, one line about it and **Get Started**.
 2. **Your music.** YouTube Music: **Sign in with Google** (the existing YouTube sign-in) or **Use without an account**
-   (signed-out YouTube Music browses and plays). Spotify: **Connect** (the existing flow), "Playback needs Spotify
-   Premium" in small text, optional. Each service is marked done with its account name once it succeeded.
-   **Continue** works once at least one service is ready; signed-out YouTube Music counts.
-3. **Sync (optional).** "Pick up where you left off." **Continue with Apple**, **Continue with Google**, or an email
-   address and **Send Code** (a 6-digit code in one field; pasting "123 456" works; a wrong code empties the field and
-   says why; Resend Code after 30 s). Under it: "OpenMusic's server sees when you play and pause, never what you play.
-   Songs, queues and searches are encrypted on your devices." **Use your own server** opens one address field;
-   **Check** shows the answer in place (checking, "Reachable and set up", or the exact problem) before **Use This
-   Server** switches. A new check replaces one still running. **Not Now** goes to Home.
-4. **Approve this device**, only when the account already has a device holding the sign-in key: "Open OpenMusic on
-   your Mac to approve this iPhone" (the noun is the holder's platform), the six-digit code large, **Codes Match** /
-   **Codes Don't Match**, and **Do This Later** (the app works; a quiet banner stays until this device is approved).
-   Waiting, allowed, denied and failed each say what happened and what to do (Ask Again). The first device of an
-   account never sees this step.
-5. **Done.** Home, already loading underneath. When another device plays, the "Continue from …" banner is there.
+   (signed-out YouTube Music browses and plays). Spotify: **Connect** (iPhone, the existing flow) or **Set Up in Settings**
+   (Windows, which needs the listener's own Spotify app first), Premium noted in small text, optional. SoundCloud: "Search and play without an account. Sign in
+   for your likes, playlists and the artists you follow." and **Sign in to SoundCloud**, optional. Each service is
+   marked done with its account name once it succeeded. **Continue** works once at least one service is ready;
+   signed-out YouTube Music counts.
+3. **Your other devices** (Windows: "Connect to your iPhone"), optional. What a Songless Hub does (each device sees
+   what the other plays, controls it, moves playback), that it is a small relay the listener runs at home with nothing
+   going through a cloud, and **Set Up the Hub**, which finishes the flow and opens Settings › Devices & Hub (iPhone)
+   or Settings › Devices (Windows). Already paired, the card says so and the step's button is **Done**; otherwise
+   **Not Now** goes to Home.
+4. **Done.** Home, already loading underneath.
 
-Later, every step is in Settings: Account (sync, server, devices, sign out) and Accounts/Services (YouTube Music,
-Spotify). Settings › General › "Show Again…" opens the flow on the Mac.
+Later, everything is in Settings: the services (YouTube Music, Spotify, SoundCloud) and Devices & Hub / Devices.
 
 ## When it shows
 
-`FirstRun.shouldShow` (`Sources/OpenMusicSync/FirstRun.swift`), decided at launch from local state only, before any
-network: shown on a fresh install; not shown once `firstRunFinished` is set (finishing or skipping sets it, and a
-version bump doesn't clear it), not for an install that answered the welcome sheets before it (`didShowAccountWelcome`,
-`didOnboard`), and not when a YouTube Music or Spotify sign-in was restored (an iPhone reinstall keeps its Keychain).
-Finishing also sets the two old keys, so an older build run afterwards stays quiet. Where to go after a sign-in
-follows the key status (`FirstRun.afterSignIn`): Approve this device while the account has another holder, Home
-otherwise.
+- **iPhone:** `FirstRun.showAtLaunch` (`iOS/OpenMusic/Onboarding/FirstRunFlow.swift`), decided at launch from local
+  state only: shown on a fresh install; not shown once `firstRunFinished` is set (finishing or skipping sets it, and a
+  version bump doesn't clear it), not for an install that answered the older welcome sheets (`didShowAccountWelcome`,
+  `didOnboard`), and not when a service sign-in was restored (an iPhone reinstall keeps its Keychain; such an install
+  is marked finished). These are the keys earlier builds used, so nobody who saw the old flow sees the new one.
+- **Windows:** `ShellPage.ShowsOnboardingAtLaunch` (`windows/src/OpenMusic.App/ShellPage.xaml.cs`): shown only when
+  `WelcomeDone` isn't set and the install is new (`AppSettings.IsNew`: no `settings.json` and nothing else in the data
+  folder besides `logs`), with no service signed in and no saved secrets. An existing install without `WelcomeDone`
+  is marked done at that launch without seeing it. `--onboarding` shows it anyway; demo and snapshot runs never show
+  it unasked.
 
-## Mac and iPhone
+## iPhone and Windows
+
+- iPhone (`iOS/OpenMusic/Onboarding/`): a full-screen cover with a navigation stack (swipe back works). Liquid Glass
+  buttons (`.glassProminent` for the step's action). At accessibility text sizes the buttons scroll with the page
+  instead of sitting in the bottom bar.
+- Windows (`windows/src/OpenMusic.App/Controls/OnboardingView`): a card over the shell, art on the left and the step on
+  the right (the art hides below 860 px), Back in the title bar, dots and the step's button at the bottom. The service
+  sign-ins are the existing windows (YouTube, SoundCloud); Spotify's setup and the hub open their Settings section.
+
+## Mac
+
+The Mac keeps the older flow: Welcome, Your music, Sync (optional: Continue with Apple or Google, or an email
+code, or your own server), Approve this device (only when the account already has a device holding the sign-in key),
+then Home. `FirstRun.shouldShow` and `FirstRun.afterSignIn` are in `Sources/OpenMusicSync/FirstRun.swift`.
 
 - Mac (`Sources/OpenMusic/Onboarding/`): `FirstRunFlow` holds the state; `FirstRunView` covers the whole main window in
   the manner of Setup Assistant (symbol, title and line at the top, a narrow column, Back bottom-left, the step's
@@ -46,10 +59,7 @@ otherwise.
   through `Motion.Transition.firstRunForward`/`firstRunBack` (a crossfade with Reduce Motion). The window's minimum
   (900 × 560) gets a compact header and a scrolling column. The service sign-ins are the existing sheets
   (`AppModel.signInRequest`).
-- iPhone (`iOS/OpenMusic/Onboarding/`): a full-screen cover with a navigation stack (swipe back works; Approve has no
-  Back). Liquid Glass buttons (`.glassProminent` for the step's action), Continue with Apple in Apple's black (white in
-  dark mode) style. At accessibility text sizes the buttons scroll with the page instead of sitting in the bottom bar.
-- Do This Later sets `firstRunApprovalDeferred`; the hub shows a quiet "Approve this Mac/iPhone" banner in the
+- Do This Later sets `firstRunApprovalDeferred`; the sync hub shows a quiet "Approve this Mac/iPhone" banner in the
   player's banner slot (a Continue banner wins) until the key arrives or the account signs out. Its Approve… opens
   Settings › Account, which has Codes Match.
 - Continue with Apple and Google go through Clerk's web OAuth (`oauth_apple`, `oauth_google`) in an
@@ -58,4 +68,10 @@ otherwise.
 
 ## Checking it
 
-`scripts/onboarding-shots-apple.sh` runs both Apple apps through every step live and captures each one ([maintainers](maintainers.md#first-run-flow)); `scripts/windows-council-shots.sh --only onboarding` does the same for Windows.
+- iPhone: `scripts/ios-sim.sh` snapshots `welcome`, `welcome-music` and `welcome-devices` (`SnapshotDriver`).
+- Windows: `Songless.exe --demo --onboarding --self-test <file>` with `onboarding [welcome|services|devices]`,
+  `click OnboardingPrimary` and `onboarding-state` (`Services/SelfTest.cs`); `scripts/windows-council-shots.sh --only
+  onboarding` runs every step from a fresh install in the VM, light, dark and 1024 × 700, then checks a relaunch
+  doesn't show it again.
+- Mac: `scripts/onboarding-shots-apple.sh` runs the Mac app through every step live
+  ([maintainers](maintainers.md#first-run-flow)).
