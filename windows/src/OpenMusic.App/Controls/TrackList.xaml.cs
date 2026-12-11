@@ -1,34 +1,69 @@
+using System.Collections.ObjectModel;
+using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.System;
 
 namespace OpenMusic.App.Controls;
 
 public sealed partial class TrackList : UserControl
 {
     private IReadOnlyList<TrackRow> _rows = [];
+    private IReadOnlyList<TrackRow> _shown = [];
     private bool _numbered;
+    private bool _filterable;
+    private object? _pageHeader;
+    private string _filter = "";
+    private TextBox? _filterBox;
+
+    /// <summary>The songs being dragged out of a list now (in-process: the pane's playlists and Playing Next take them).</summary>
+    public static IReadOnlyList<Track>? Dragged { get; private set; }
+
+    public static string ExplicitName => Strings.T("Explicit");
+    public static string MoreName => Strings.T("More");
 
     public TrackList()
     {
         InitializeComponent();
+        AutomationProperties.SetName(List, Strings.T("Songs"));
         // A UserControl doesn't apply its own Padding: it belongs to the list (and its header), so pages can inset rows.
         RegisterPropertyChangedCallback(PaddingProperty, (_, _) => List.Padding = Padding);
-        ListHelpers.AttachContextMenu(List, item => item is TrackRow row
-            ? Services.MediaMenus.ForTrack(row.Track, () => (_rows.Select(r => r.Track).ToList(), row.Index, Context), Playlist, Removed, Mix)
-            : null);
+        ListHelpers.AttachContextMenu(List, item => item is TrackRow row ? MenuFor(row) : null);
         ListHelpers.OnNearEnd(List, () => NearEnd?.Invoke());
     }
 
     /// <summary>The playlist these rows belong to: its songs' menus offer Remove from Playlist when it's editable.</summary>
     internal Playlist? Playlist { get; set; }
 
-    /// <summary>The Songless playlist these rows belong to: their menus offer Remove from This Playlist.</summary>
-    internal Guid? Mix { get; set; }
+    /// <summary>The Songless playlist these rows belong to: their menus offer Remove from Playlist, and rows can be
+    /// dragged into a new order.</summary>
+    internal Guid? Mix
+    {
+        get => _mix;
+        set
+        {
+            _mix = value;
+            UpdateReorder();
+        }
+    }
+
+    private Guid? _mix;
 
     /// <summary>A song was removed from <see cref="Playlist"/> through its menu.</summary>
     public event Action? Removed;
+
+    /// <summary>What playing a row plays, when it isn't these rows (History's days are lists of one long history): the
+    /// songs and where to start for <c>row</c>.</summary>
+    internal Func<TrackRow, (IReadOnlyList<Track> Tracks, int Index)>? PlayFrom { get; set; }
+
+    /// <summary>A Remove action of the page's own (History's Remove from History): its label, and what it does to the
+    /// rows (the selection, or the row the menu is for). Delete runs it too.</summary>
+    internal (string Label, Action<IReadOnlyList<TrackRow>> Run)? RemoveRows { get; set; }
 
     /// <summary>The list's own scroller came near its end (load the next page).</summary>
     public event Action? NearEnd;
@@ -47,12 +82,56 @@ public sealed partial class TrackList : UserControl
     /// <summary>Content above the rows. Setting it makes the list the page's (virtualized) scroller.</summary>
     public object? Header
     {
-        get => List.Header;
+        get => _pageHeader;
         set
         {
-            List.Header = value;
+            _pageHeader = value;
+            ComposeHeader();
             ScrollViewer.SetVerticalScrollMode(List, ScrollMode.Enabled);
         }
+    }
+
+    /// <summary>A Filter box under the header narrows the rows to those whose title, artist or album has the text.</summary>
+    public bool Filterable
+    {
+        get => _filterable;
+        set
+        {
+            _filterable = value;
+            ComposeHeader();
+        }
+    }
+
+    private void ComposeHeader()
+    {
+        if (!_filterable)
+        {
+            List.Header = _pageHeader;
+            return;
+        }
+        if (_filterBox is null)
+        {
+            _filterBox = new TextBox { PlaceholderText = Strings.T("Filter"), Width = 240, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 0, 8) };
+            AutomationProperties.SetName(_filterBox, Strings.T("Filter"));
+            AutomationProperties.SetAutomationId(_filterBox, "TrackFilter");
+            _filterBox.TextChanged += (_, _) =>
+            {
+                _filter = _filterBox.Text.Trim();
+                ApplyFilter();
+            };
+        }
+        // The page's header (a UIElement) and the box below it, right-aligned like a toolbar. The header leaves the list
+        // first: an element has one parent.
+        List.Header = null;
+        if (_filterBox.Parent is Panel old) old.Children.Remove(_filterBox);
+        var stack = new StackPanel();
+        if (_pageHeader is UIElement element)
+        {
+            if (element is FrameworkElement { Parent: Panel parent }) parent.Children.Remove(element);
+            stack.Children.Add(element);
+        }
+        stack.Children.Add(_filterBox);
+        List.Header = stack;
     }
 
     /// <summary>Lists inside a page's own scroller don't scroll themselves.</summary>
@@ -74,15 +153,35 @@ public sealed partial class TrackList : UserControl
         {
             if (_rows is System.Collections.Specialized.INotifyCollectionChanged old) old.CollectionChanged -= Rows_CollectionChanged;
             _rows = value;
-            List.ItemsSource = value;
             NowPlayingMarker.Track(value);
             if (value is System.Collections.Specialized.INotifyCollectionChanged live) live.CollectionChanged += Rows_CollectionChanged;
+            ApplyFilter();
         }
     }
 
     private void Rows_CollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
         if (e.NewItems is { } added) NowPlayingMarker.Mark(added.OfType<TrackRow>());
+        // A filtered view is a copy: rows loaded later (the next page) join it if they match.
+        if (_filter.Length > 0) ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        _shown = _filter.Length == 0 ? _rows
+            : _rows.Where(r => Contains(r.Title) || Contains(r.Artist) || Contains(r.Album)).ToList();
+        List.ItemsSource = _shown;
+        UpdateReorder();
+
+        bool Contains(string text) => text.Contains(_filter, StringComparison.CurrentCultureIgnoreCase);
+    }
+
+    /// <summary>A Songless playlist's rows reorder by dragging, while all of them show.</summary>
+    private void UpdateReorder()
+    {
+        var reorder = _mix is not null && _filter.Length == 0 && _rows is ObservableCollection<TrackRow>;
+        List.CanReorderItems = reorder;
+        List.AllowDrop = reorder;
     }
 
     public static Visibility Not(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
@@ -97,9 +196,123 @@ public sealed partial class TrackList : UserControl
     /// <summary>The playing row's title is semibold, beside its playing indicator.</summary>
     public static Windows.UI.Text.FontWeight Weight(bool current) => current ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
 
-    private void List_ItemClick(object sender, ItemClickEventArgs e)
+    // MARK: Playing
+
+    private void List_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
-        if (e.ClickedItem is not TrackRow row) return;
-        App.Services.Player.Play(_rows.Select(r => r.Track).ToList(), startAt: row.Index, context: Context);
+        if (e.OriginalSource is not DependencyObject source || ListHelpers.Ancestor<Button>(source) is not null) return;
+        if (ListHelpers.Ancestor<ListViewItem>(source)?.Content is TrackRow row) Play(row);
+    }
+
+    private void List_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Delete && Selected is { Count: > 0 } selection)
+        {
+            // Delete takes the selected songs out of the list they're in, where that's the listener's to change.
+            if (RemoveRows is { } remove) remove.Run(selection);
+            else if (_mix is { } mix) MediaMenus.RemoveFromMix(selection.Select(r => r.Track).ToList(), mix, Removed);
+            else return;
+            e.Handled = true;
+            return;
+        }
+        if (e.Key != VirtualKey.Enter) return;
+        var focused = FocusManager.GetFocusedElement(XamlRoot) as DependencyObject;
+        var row = (focused is null ? null : ListHelpers.Ancestor<ListViewItem>(focused)?.Content as TrackRow) ?? List.SelectedItem as TrackRow;
+        if (row is null) return;
+        Play(row);
+        e.Handled = true;
+    }
+
+    /// <summary>Plays the rows shown from <paramref name="row"/>. The song already playing (or paused) there doesn't
+    /// start over: it pauses or goes on.</summary>
+    private void Play(TrackRow row)
+    {
+        if (row.IsCurrent)
+        {
+            Transport.TogglePlayPause();
+            return;
+        }
+        var (tracks, index) = Source(row);
+        App.Services.Player.Play(tracks, startAt: index, context: Context);
+    }
+
+    private (IReadOnlyList<Track> Tracks, int Index) Source(TrackRow row)
+    {
+        if (PlayFrom is { } from) return from(row);
+        var shown = _shown.ToList();
+        return (shown.Select(r => r.Track).ToList(), Math.Max(0, shown.IndexOf(row)));
+    }
+
+    // MARK: Menus
+
+    private IReadOnlyList<TrackRow> Selected => List.SelectedItems.OfType<TrackRow>().ToList();
+
+    /// <summary>The selection's menu when the row is one of several selected; else the song's own.</summary>
+    private MenuFlyout MenuFor(TrackRow row)
+    {
+        var selected = Selected;
+        var many = selected.Count > 1 && selected.Contains(row);
+        IReadOnlyList<TrackRow> rows = many ? _shown.Where(selected.Contains).ToList() : [row];
+        var menu = many
+            ? MediaMenus.ForTracks(rows.Select(r => r.Track).ToList(), Context, Playlist, Removed, Mix)
+            : MediaMenus.ForTrack(row.Track, () =>
+            {
+                var (tracks, index) = Source(row);
+                return (tracks, index, Context);
+            }, Playlist, Removed, Mix);
+        if (RemoveRows is { } remove)
+        {
+            // After the menu filled itself (its handler was added first).
+            menu.Opening += (_, _) =>
+            {
+                var item = new MenuFlyoutItem { Text = remove.Label, Icon = new FontIcon { Glyph = MediaMenus.RemoveGlyph } };
+                AutomationProperties.SetAutomationId(item, "MenuRemoveRows");
+                item.Click += (_, _) => remove.Run(rows);
+                var separator = menu.Items.OfType<MenuFlyoutSeparator>().LastOrDefault();
+                menu.Items.Insert(separator is null ? menu.Items.Count : menu.Items.IndexOf(separator), item);
+            };
+        }
+        return menu;
+    }
+
+    private void More_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: TrackRow row } button) return;
+        ListHelpers.ShowMenu(MenuFor(row), button, null);
+    }
+
+    private void Row_PointerEntered(object sender, PointerRoutedEventArgs e) => SetMoreVisible(sender, true);
+
+    private void Row_PointerExited(object sender, PointerRoutedEventArgs e) => SetMoreVisible(sender, false);
+
+    private static void SetMoreVisible(object row, bool visible)
+    {
+        if (row is Grid grid && grid.Children.OfType<Button>().LastOrDefault() is { } more) more.Opacity = visible ? 1 : 0;
+    }
+
+    // MARK: Dragging
+
+    private int _dragFrom = -1;
+
+    private void List_DragItemsStarting(object sender, DragItemsStartingEventArgs e)
+    {
+        var rows = e.Items.OfType<TrackRow>().ToList();
+        Dragged = rows.Select(r => r.Track).ToList();
+        _dragFrom = rows.Count == 1 && _rows is IList<TrackRow> list ? list.IndexOf(rows[0]) : -1;
+        // Text for anything outside the app; the songs themselves travel in Dragged.
+        e.Data.SetText(string.Join(Environment.NewLine, rows.Select(r => r.ToString())));
+        e.Data.RequestedOperation = List.CanReorderItems ? DataPackageOperation.Move | DataPackageOperation.Copy : DataPackageOperation.Copy;
+    }
+
+    private void List_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    {
+        Dragged = null;
+        var from = _dragFrom;
+        _dragFrom = -1;
+        // A Songless playlist reordered in place: the list moved the row; the playlist follows (and redraws).
+        if (_mix is not { } mix || from < 0 || args.DropResult != DataPackageOperation.Move || args.Items.FirstOrDefault() is not TrackRow row) return;
+        if (_rows is not IList<TrackRow> list) return;
+        var to = list.IndexOf(row);
+        if (to >= 0 && to != from) App.Services.Mixes.Move(mix, from, to);
     }
 }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using OpenMusic.Core;
+using OpenMusic.App.Services;
 
 namespace OpenMusic.App.ViewModels;
 
@@ -23,14 +24,16 @@ public static class Format
     {
         Core.AlbumKind.Single => "Single",
         Core.AlbumKind.Ep => "EP",
-        Core.AlbumKind.Compilation => "Compilation",
-        _ => "Album",
+        Core.AlbumKind.Compilation => Strings.T("Compilation"),
+        _ => Strings.T("Album"),
     };
+
+    public static string SongCount(int count) => count == 1 ? Strings.T("1 song") : Strings.F("{0} songs", count);
 
     public static string Songs(int count, double totalSeconds)
     {
         var minutes = (int)(totalSeconds / 60);
-        return $"{count} song{(count == 1 ? "" : "s")}, {minutes} minute{(minutes == 1 ? "" : "s")}";
+        return SongCount(count) + ", " + (minutes == 1 ? Strings.T("1 minute") : Strings.F("{0} minutes", minutes));
     }
 }
 
@@ -108,7 +111,7 @@ public sealed partial class TrackRow : ObservableObject
     public string Artist { get; }
     /// <summary>The list item's accessible name (UI Automation reads ToString when the template sets none).</summary>
     public override string ToString() => Artist.Length > 0 ? $"{Title}, {Artist}" : Title;
-    public string Album { get; }
+    public string Album { get; init; }
     public Uri? Artwork { get; }
     public bool IsExplicit { get; }
     /// <summary>On album pages: the song's artists differ from the album's (a feature), so the row names them.</summary>
@@ -119,12 +122,12 @@ public sealed partial class TrackRow : ObservableObject
     [NotifyPropertyChangedFor(nameof(IndicatorGlyph))]
     public partial bool IsCurrent { get; set; }
 
-    /// <summary>The current song is playing here (a speaker), not paused (a pause mark).</summary>
+    /// <summary>The current song is playing here (a speaker), not paused (a play mark: playing the row goes on).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IndicatorGlyph))]
     public partial bool IsPlaying { get; set; }
 
-    public string IndicatorGlyph => IsPlaying ? "\uE995" : "\uE769";
+    public string IndicatorGlyph => IsPlaying ? "\uE995" : "\uE768";
 }
 
 /// <summary>One shelf on Home, New, an artist page or search results.</summary>

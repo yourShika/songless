@@ -10,7 +10,7 @@
 
     <UserControl.Resources>
         <DataTemplate x:Key="CardTemplate" x:DataType="vm:CardItem">
-            <StackPanel Width="{StaticResource CardWidth}" Padding="0,0,0,6">
+            <StackPanel Width="{StaticResource CardWidth}" Padding="0,0,0,6" PointerEntered="Card_PointerEntered" PointerExited="Card_PointerExited">
                 <Grid Width="{StaticResource CardArtworkSize}" Height="{StaticResource CardArtworkSize}">
                     <controls:ArtworkView Source="{x:Bind Artwork}" Pixels="200" CornerRadius="{StaticResource ArtworkCornerRadius}" />
                     <Border CornerRadius="{StaticResource ArtworkCornerRadius}" Visibility="{x:Bind IsCategory}"
@@ -18,6 +18,13 @@
                         <TextBlock Text="{x:Bind Title}" Margin="14" VerticalAlignment="Bottom" Foreground="White"
                                    Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
                     </Border>
+                    <!-- Play without opening the page; shown while the pointer is on the card. -->
+                    <Button Tag="PlayOnHover" Width="44" Height="44" CornerRadius="22" Padding="0" Margin="0,0,10,10" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                            Style="{StaticResource AccentButtonStyle}" Opacity="0" IsTabStop="False" Click="CardPlay_Click"
+                            Visibility="{x:Bind controls:ShelfView.PlayVisibility(Item)}"
+                            AutomationProperties.Name="{x:Bind controls:ShelfView.PlayName(Title)}" ToolTipService.ToolTip="{x:Bind controls:ShelfView.PlayName(Title)}">
+                        <FontIcon Glyph="&#xE768;" FontSize="16" />
+                    </Button>
                 </Grid>
                 <TextBlock Text="{x:Bind Title}" Style="{StaticResource CardTwoLineTitleTextStyle}" ToolTipService.ToolTip="{x:Bind Title}" Margin="0,8,0,0"
                            Visibility="{x:Bind controls:ShelfView.Not(IsCategory)}" />

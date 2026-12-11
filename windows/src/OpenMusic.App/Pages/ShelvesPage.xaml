@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Home, New and Search (browse): the provider's shelves, top to bottom. Drawn from the cache at once, refreshed behind it. -->
+<!-- Home, New Releases and Search (browse): the provider's shelves, top to bottom. Drawn from the cache at once, refreshed
+     behind it. Browse also has New Releases and Radio, and the recent searches. -->
 <Page
     x:Class="OpenMusic.App.Pages.ShelvesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -12,6 +13,7 @@
             <TextBlock x:Name="Heading" Style="{StaticResource PageTitleTextStyle}" AutomationProperties.AutomationId="PageHeading" />
             <TextBlock x:Name="BrowseHint" Visibility="Collapsed" Margin="0,-8,0,16" Opacity="0.75"
                        Text="Type in the search box above to find songs, albums, artists and playlists. Or browse:" TextWrapping="Wrap" />
+            <StackPanel x:Name="BrowseExtras" Visibility="Collapsed" Spacing="8" Margin="0,0,0,24" />
             <ProgressRing x:Name="Loading" IsActive="False" Visibility="{x:Bind Loading.IsActive, Mode=OneWay}" Width="32" Height="32" HorizontalAlignment="Left" Margin="0,40,0,0" />
             <!-- Virtualized: only the shelves near the viewport exist, and their views are reused as the page scrolls. -->
             <ItemsRepeater x:Name="ShelfHost" AutomationProperties.AutomationId="ShelfHost" VerticalCacheLength="1">

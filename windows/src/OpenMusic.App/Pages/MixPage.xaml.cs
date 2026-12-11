@@ -25,9 +25,11 @@ public sealed partial class MixPage : Page
     public MixPage()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         _header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _header.ColumnDefinitions.Add(new ColumnDefinition());
         _list.Header = _header;
+        _list.Filterable = true;
         _list.Padding = new Thickness(28, 0, 28, 24);
         Content = _list;
         Loaded += (_, _) => App.Services.Mixes.Changed += Reload;
