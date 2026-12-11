@@ -198,6 +198,10 @@ public sealed class PlayerController : INotifyPropertyChanged
     /// <summary>Called once each time a track counts as played (see <see cref="RecentlyPlayed"/>).</summary>
     public Action<PlayedTrack>? OnTrackPlayed { get; set; }
 
+    /// <summary>Private Session: plays aren't added to History (nor passed to <see cref="OnTrackPlayed"/>), as Swift's
+    /// <c>isPrivate</c>.</summary>
+    public bool IsPrivate { get; set; }
+
     /// <summary>Called with the entries <see cref="RemoveFromHistory"/> and <see cref="ClearHistory"/> took out (the play
     /// log forgets the same plays) and with the ones <see cref="MergeHistory"/> brought in (undo, a backup).</summary>
     public Action<IReadOnlyList<PlayedTrack>>? OnHistoryRemoved { get; set; }
@@ -1504,6 +1508,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         var threshold = Math.Min(30, (length ?? double.PositiveInfinity) / 2);
         if (_listenedSeconds < Math.Max(1, threshold)) return;
         _playRecorded = true;
+        if (IsPrivate) return;
         var played = new PlayedTrack(entry.Track, _scheduler.Now, entry.Context);
         _recentlyPlayed.RemoveAll(p => p.Track.Id == entry.Track.Id);
         _recentlyPlayed.Insert(0, played);
