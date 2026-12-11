@@ -109,7 +109,12 @@ extension AppModel {
         // Saved with a download: kept with it, offline too.
         if let file = downloads.song(track)?.canvasFile {
             let url = DownloadStore.shared.fileURL(file)
-            if FileManager.default.fileExists(atPath: url.path) { return .file(url) }
+            if FileManager.default.fileExists(atPath: url.path) {
+                // One chosen by the listener stays; an automatic one that turns out a lyric video goes.
+                let chosen = CanvasChoices.choice(for: YouTubeMusicProvider.canvasKey(track)) != nil
+                if chosen || !(await YouTubeMusicProvider.savedClipIsLyricVideo(url)) { return .file(url) }
+                downloads.setCanvas(nil, for: track)
+            }
         }
         guard let youtube else { return nil }
         let key = track.extra["substituteFor"] ?? track.id

@@ -205,6 +205,21 @@ extension YouTubeMusicProvider {
                 CanvasIndex.markChecked(known)
             }
         }
+        // Clips saved before lyric videos were told by their picture are read once (on the phone, no request).
+        if let known = CanvasIndex.videoID(for: key), !CanvasIndex.isTextChecked(known) {
+            let file = folder.appendingPathComponent("\(known).mp4")
+            if FileManager.default.fileExists(atPath: file.path),
+               let reading = await CanvasText.read(AVURLAsset(url: file), length: Self.canvasLength) {
+                if reading.isLyrics {
+                    diag("canvas", "\(track.title): the saved clip of \(known) is a lyric video (\(reading.summary)), looking for another")
+                    CanvasStills.remember(known)
+                    CanvasIndex.forget(song: key)
+                    try? FileManager.default.removeItem(at: file)
+                } else {
+                    CanvasIndex.markTextChecked(known)
+                }
+            }
+        }
         if let known = CanvasIndex.videoID(for: key) {
             let file = folder.appendingPathComponent("\(known).mp4")
             if FileManager.default.fileExists(atPath: file.path) {
@@ -262,6 +277,19 @@ extension YouTubeMusicProvider {
         }
         diag("canvas", "\(videoID): \(numbers)")
         return nil
+    }
+
+    /// Whether a saved Canvas clip (a download's copy) is a lyric video, read once per file name; false when it was
+    /// read before or can't be read.
+    public nonisolated static func savedClipIsLyricVideo(_ file: URL) async -> Bool {
+        let id = "file:" + file.lastPathComponent
+        guard !CanvasIndex.isTextChecked(id), let reading = await CanvasText.read(AVURLAsset(url: file), length: canvasLength) else { return false }
+        if reading.isLyrics {
+            diag("canvas", "\(file.lastPathComponent) is a lyric video (\(reading.summary))")
+            return true
+        }
+        CanvasIndex.markTextChecked(id)
+        return false
     }
 
     static var cachesFolder: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0] }
@@ -322,6 +350,13 @@ extension YouTubeMusicProvider {
                 return .still(measure.brightness < CanvasStill.black ? "is black (\(numbers))" : "is a still picture (\(numbers))")
             }
             diag("canvas", "\(videoID): \(numbers)")
+        }
+        if checkStill, let reading = await CanvasText.read(AVURLAsset(url: partial), length: Self.canvasLength) {
+            if reading.isLyrics {
+                try? FileManager.default.removeItem(at: partial)
+                return .still("is a lyric video (\(reading.summary))")
+            }
+            CanvasIndex.markTextChecked(videoID)
         }
         do {
             try? FileManager.default.removeItem(at: file)
@@ -407,12 +442,24 @@ enum CanvasIndex {
         return (UserDefaults.standard.stringArray(forKey: checkedKey) ?? []).contains(videoID)
     }
 
-    static func markChecked(_ videoID: String) {
+    static func markChecked(_ videoID: String) { mark(videoID, in: checkedKey) }
+
+    /// Clips read for burnt-in lyrics (`CanvasText`).
+    private static let textCheckedKey = "canvas.checkedText"
+
+    static func isTextChecked(_ videoID: String) -> Bool {
         lock.lock(); defer { lock.unlock() }
-        var all = UserDefaults.standard.stringArray(forKey: checkedKey) ?? []
+        return (UserDefaults.standard.stringArray(forKey: textCheckedKey) ?? []).contains(videoID)
+    }
+
+    static func markTextChecked(_ videoID: String) { mark(videoID, in: textCheckedKey) }
+
+    private static func mark(_ videoID: String, in key: String) {
+        lock.lock(); defer { lock.unlock() }
+        var all = UserDefaults.standard.stringArray(forKey: key) ?? []
         guard !all.contains(videoID) else { return }
         all.append(videoID)
         if all.count > 800 { all.removeFirst(all.count - 800) }
-        UserDefaults.standard.set(all, forKey: checkedKey)
+        UserDefaults.standard.set(all, forKey: key)
     }
 }
