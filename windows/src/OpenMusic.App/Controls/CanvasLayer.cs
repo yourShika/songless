@@ -42,6 +42,16 @@ internal sealed class CanvasLayer
     private CanvasLetterbox.Box? _bars;
     private double _pan;
     private (double W, double H) _video;
+    /// <summary>The clip on screen and its song, so a stalled loop can be loaded again without a new lookup.</summary>
+    private CanvasClip? _clip;
+    private Track? _clipTrack;
+    /// <summary>Once a second while the loop plays on screen: four seconds without its position moving is a stall
+    /// (a stalled stream, mostly after skipping several songs in a row). Loaded again twice at most, then dropped for
+    /// the cover (iOS <c>CanvasPlayerView.watch</c>).</summary>
+    private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromSeconds(1) };
+    private TimeSpan? _lastPosition;
+    private int _still;
+    private int _stalls;
 
     public CanvasLayer(Grid host, Border scrim, Button mark, TextBlock markText)
     {
@@ -63,6 +73,7 @@ internal sealed class CanvasLayer
         // The zoomed picture stays inside the view.
         ElementCompositionPreview.GetElementVisual(host).Clip = ElementCompositionPreview.GetElementVisual(host).Compositor.CreateInsetClip();
         host.SizeChanged += (_, _) => Place();
+        _watch.Tick += Watch_Tick;
         var menu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
         menu.Opening += (_, _) => FillMenu(menu);
         mark.Flyout = menu;
@@ -141,6 +152,9 @@ internal sealed class CanvasLayer
         _trackId = key;
         _lookup?.Cancel();
         Clear();
+        _clip = null;
+        _clipTrack = null;
+        _stalls = 0;
         if (track is null)
         {
             SetPhase(Phase.None, show: false);
@@ -166,6 +180,13 @@ internal sealed class CanvasLayer
             SetPhase(Phase.None);
             return;
         }
+        await PlayClipAsync(track, clip, ct);
+    }
+
+    private async Task PlayClipAsync(Track track, CanvasClip clip, CancellationToken ct)
+    {
+        _clip = clip;
+        _clipTrack = track;
         SetPhase(Phase.Loading);
         _pan = CanvasVideos.Choice(track) is CanvasChoice.Video chosen ? chosen.Pan : 0;
         _bars = null;
@@ -258,9 +279,70 @@ internal sealed class CanvasLayer
     {
         if (!_visible) _mark.Visibility = Visibility.Collapsed;
         else if (_phase is not Phase.None || _player.HasTrack) _mark.Visibility = Visibility.Visible;
-        if (_media is not { } media) return;
-        if (_visible && _player.IsPlaying) media.Play();
-        else media.Pause();
+        if (_media is not { } media)
+        {
+            _watch.Stop();
+            return;
+        }
+        if (_visible && _player.IsPlaying)
+        {
+            media.Play();
+            _still = 0;
+            _lastPosition = null;
+            _watch.Start();
+        }
+        else
+        {
+            media.Pause();
+            _watch.Stop();
+        }
+    }
+
+    private void Watch_Tick(object? sender, object e)
+    {
+        if (_media is not { } media || !_visible || !_player.IsPlaying)
+        {
+            _watch.Stop();
+            return;
+        }
+        // Not yet on screen (still loading): the song change's own hand-over waits for it.
+        if (!_shown)
+        {
+            _still = 0;
+            _lastPosition = null;
+            return;
+        }
+        var position = media.PlaybackSession.Position;
+        // A loop jumping back to its start counts as moving.
+        if (_lastPosition is not { } last || Math.Abs((position - last).TotalSeconds) > 0.05)
+        {
+            _lastPosition = position;
+            _still = 0;
+            return;
+        }
+        if (++_still < 4) return;
+        _still = 0;
+        _lastPosition = null;
+        Stalled();
+    }
+
+    private void Stalled()
+    {
+        if (_clip is not { } clip || _clipTrack is not { } track) return;
+        var ct = _lookup?.Token ?? CancellationToken.None;
+        Clear();
+        if (_stalls++ < 2)
+        {
+            Log.Info("canvas: the loop stalled, loading it again");
+            _ = PlayClipAsync(track, clip, ct);
+        }
+        else
+        {
+            Log.Info("canvas: the loop stalled for good, dropping it");
+            _clip = null;
+            _clipTrack = null;
+            SetPhase(Phase.None);
+        }
     }
 
     private void FadeIn()
@@ -277,6 +359,7 @@ internal sealed class CanvasLayer
         _host.Opacity = 0;
         _scrim.Opacity = 0;
         _video = default;
+        _watch.Stop();
         if (_media is { } media)
         {
             _media = null;
