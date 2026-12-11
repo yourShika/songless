@@ -181,6 +181,8 @@ struct TransitionEditor: View {
     @State private var previewFailed = false
     /// The page under the deck; the deck shows its curves.
     @State private var page: TransitionPage? = .volume
+    /// The page whose curves are being drawn by hand in the deck (Customize).
+    @State private var editing: TransitionPage?
 
     var body: some View {
         let plan = currentPlan
@@ -194,7 +196,7 @@ struct TransitionEditor: View {
                     Group {
                         if let plan {
                             TransitionDeck(plan: plan, wavesA: wavesA, wavesB: wavesB, infoA: infoA, infoB: infoB,
-                                           choice: $choice, layer: page ?? .volume, preview: FlowLab.shared.preview,
+                                           choice: $choice, layer: page ?? .volume, editing: editing, preview: FlowLab.shared.preview,
                                            togglePreview: { togglePreview(plan) })
                         } else if loading {
                             VStack(spacing: 10) {
@@ -218,6 +220,8 @@ struct TransitionEditor: View {
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
+            // Drawing curves: the finger moves the points, not the page.
+            .scrollDisabled(editing != nil)
         }
         .background(Color(white: 0.07).ignoresSafeArea())
         .preferredColorScheme(.dark)
@@ -324,13 +328,25 @@ struct TransitionEditor: View {
                             switch p {
                             case .volume:
                                 MixCard(color: TransitionDeck.volumeColor, title: Text("Volume"), options: TransitionMix.Volume.allCases,
-                                        selected: mix.volume, locked: locked, label: \.title) { v in set(mix) { $0.volume = v } }
+                                        selected: mix.volume, locked: locked, label: \.title,
+                                        custom: mix.customVolume != nil, editing: editing == .volume,
+                                        customize: { customize(.volume, plan) }, done: { finishEditing() }) { v in
+                                    set(mix) { $0.volume = v; $0.customVolume = nil }
+                                }
                             case .eq:
                                 MixCard(color: TransitionDeck.eqColor, title: Text("EQ"), options: TransitionMix.EQ.allCases,
-                                        selected: mix.eq, locked: locked, label: \.title) { v in set(mix) { $0.eq = v } }
+                                        selected: mix.eq, locked: locked, label: \.title,
+                                        custom: mix.customEQ != nil, editing: editing == .eq,
+                                        customize: { customize(.eq, plan) }, done: { finishEditing() }) { v in
+                                    set(mix) { $0.eq = v; $0.customEQ = nil }
+                                }
                             case .filter:
                                 MixCard(color: TransitionDeck.filterColor, title: Text("Filter"), options: TransitionMix.Filter.allCases,
-                                        selected: mix.filter, locked: locked, label: \.title) { v in set(mix) { $0.filter = v } }
+                                        selected: mix.filter, locked: locked, label: \.title,
+                                        custom: mix.customFilter != nil, editing: editing == .filter,
+                                        customize: { customize(.filter, plan) }, done: { finishEditing() }) { v in
+                                    set(mix) { $0.filter = v; $0.customFilter = nil }
+                                }
                             case .effect:
                                 MixCard(color: TransitionDeck.effectColor, title: Text("Effect"), options: TransitionMix.Effect.allCases,
                                         selected: mix.effect, locked: locked, label: \.title) { v in set(mix) { $0.effect = v } }
@@ -346,6 +362,7 @@ struct TransitionEditor: View {
             }
             .scrollTargetBehavior(.viewAligned)
             .scrollPosition(id: $page)
+            .scrollDisabled(editing != nil)
             .contentMargins(.horizontal, 22, for: .scrollContent)
             .scrollIndicators(.hidden)
             .frame(height: 440)
@@ -366,7 +383,33 @@ struct TransitionEditor: View {
         withAnimation(.snappy) {
             if choice.style == .auto { choice.style = .blend }
             choice.mix = mix
+            editing = nil
         }
+    }
+
+    /// Customize: the page's curves become points to drag in the deck, starting from what the preset does.
+    private func customize(_ part: TransitionPage, _ plan: FlowPlan?) {
+        guard let plan, let key = TransitionDeck.curveKey(part) else { return }
+        var mix = choice.mix ?? plan.mix
+        if mix[keyPath: key] == nil {
+            let level: (FlowLayers) -> (Double, Double) = switch part {
+            case .eq: { (Double(TransitionDeck.eqLevel($0.eqA)), Double(TransitionDeck.eqLevel($0.eqB))) }
+            case .filter: { (Double(TransitionDeck.eqLevel($0.filterA)), Double(TransitionDeck.eqLevel($0.filterB))) }
+            default: { (Double($0.volumeA), Double($0.volumeB)) }
+            }
+            mix[keyPath: key] = CurvePair(a: .sampled { level(plan.layers(at: $0 * plan.length)).0 },
+                                          b: .sampled { level(plan.layers(at: $0 * plan.length)).1 })
+        }
+        withAnimation(.snappy) {
+            if choice.style == .auto { choice.style = .blend }
+            choice.mix = mix
+            page = part
+            editing = part
+        }
+    }
+
+    private func finishEditing() {
+        withAnimation(.snappy) { editing = nil }
     }
 
     private func timingCard(_ plan: FlowPlan?) -> some View {
@@ -526,9 +569,14 @@ private struct TransitionDeck: View {
     @Binding var choice: TransitionChoice
     /// Which part's curves are drawn over the box.
     let layer: TransitionPage
+    /// The part whose curve points can be dragged (Customize).
+    let editing: TransitionPage?
     let preview: FlowPreview
     let togglePreview: () -> Void
     @State private var drag: Drag?
+    /// The curve point under the finger while customizing: which song's curve (0 the first, 1 the next) and which
+    /// point; song -1 when the drag started away from every point.
+    @State private var handle: (song: Int, index: Int)?
 
     static let volumeColor = Color(red: 0.25, green: 0.71, blue: 0.91)
     static let eqColor = Color(red: 0.95, green: 0.76, blue: 0.19)
@@ -578,6 +626,7 @@ private struct TransitionDeck: View {
                                   x: { x(plan.outStart + (grid.time(ofBeat: $0) - plan.inStart) / plan.rate) }, width: w, faint: { $0 < boxLeft })
                     }
                     drawCurves(in: &context, box: box)
+                    drawHandles(in: &context, box: box)
                     if let position = preview.position {
                         let px = x(plan.outStart + position)
                         context.fill(Path(CGRect(x: px - 1.5, y: 4, width: 3, height: h - 8)), with: .color(.accentColor))
@@ -600,8 +649,12 @@ private struct TransitionDeck: View {
             }
             .contentShape(.rect)
             .gesture(
-                DragGesture(minimumDistance: 6)
+                DragGesture(minimumDistance: editing == nil ? 6 : 0)
                     .onChanged { value in
+                        if let part = editing {
+                            moveHandle(part, value: value, box: box)
+                            return
+                        }
                         if drag == nil {
                             let p = value.startLocation
                             let kind: Drag.Kind = abs(p.x - box.maxX) < 26 ? .length : (p.y < h / 2 ? .a : .b)
@@ -621,7 +674,10 @@ private struct TransitionDeck: View {
                             if best != choice.beats { withAnimation(.snappy) { choice.beats = best } }
                         }
                     }
-                    .onEnded { _ in withAnimation(.snappy) { drag = nil } }
+                    .onEnded { _ in
+                        handle = nil
+                        withAnimation(.snappy) { drag = nil }
+                    }
             )
             .sensoryFeedback(.selection, trigger: choice)
             .accessibilityElement(children: .contain)
@@ -726,6 +782,75 @@ private struct TransitionDeck: View {
         }
     }
 
+    /// Where a part's hand-drawn curves are kept.
+    static func curveKey(_ part: TransitionPage) -> WritableKeyPath<TransitionMix, CurvePair?>? {
+        switch part {
+        case .volume: \.customVolume
+        case .eq: \.customEQ
+        case .filter: \.customFilter
+        case .effect, .timing: nil
+        }
+    }
+
+    /// The box's drawing area: the first song's curve hangs from `top`, the next one's rises from `bottom`.
+    private static func lanes(_ box: CGRect) -> (top: CGFloat, bottom: CGFloat, reach: CGFloat) {
+        let top = box.minY + 10, bottom = box.maxY - 10
+        return (top, bottom, (bottom - top) * 0.47)
+    }
+
+    private static func point(_ p: TransitionCurve.Point, song: Int, box: CGRect) -> CGPoint {
+        let l = lanes(box)
+        let x = box.minX + CGFloat(p.x) * box.width
+        return song == 0 ? CGPoint(x: x, y: l.top + (1 - CGFloat(p.y)) * l.reach) : CGPoint(x: x, y: l.bottom - CGFloat(p.y) * l.reach)
+    }
+
+    /// The points of the curves being customized.
+    private func drawHandles(in context: inout GraphicsContext, box: CGRect) {
+        guard let part = editing, part == layer, let key = Self.curveKey(part), let pair = choice.mix?[keyPath: key] else { return }
+        let color: Color = part == .eq ? Self.eqColor : part == .filter ? Self.filterColor : Self.volumeColor
+        for (song, curve) in [pair.a, pair.b].enumerated() {
+            for (i, p) in curve.points.enumerated() {
+                let c = Self.point(p, song: song, box: box)
+                let active = handle?.song == song && handle?.index == i
+                let r: CGFloat = active ? 10 : 7.5
+                let dot = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+                context.fill(dot, with: .color(.white))
+                context.stroke(dot, with: .color(color), lineWidth: 3)
+            }
+        }
+    }
+
+    /// Drags the curve point nearest to where the finger went down: up and down sets its level, sideways its moment
+    /// (between its neighbors; the first and last stay at the ends).
+    private func moveHandle(_ part: TransitionPage, value: DragGesture.Value, box: CGRect) {
+        guard let key = Self.curveKey(part), var mix = choice.mix, var pair = mix[keyPath: key] else { return }
+        if handle == nil {
+            var best: (song: Int, index: Int, distance: CGFloat) = (-1, -1, 34)
+            for (song, curve) in [pair.a, pair.b].enumerated() {
+                for (i, p) in curve.points.enumerated() {
+                    let c = Self.point(p, song: song, box: box)
+                    let d = hypot(c.x - value.startLocation.x, c.y - value.startLocation.y)
+                    if d < best.distance { best = (song, i, d) }
+                }
+            }
+            handle = (best.song, best.index)
+        }
+        guard let handle, handle.song >= 0 else { return }
+        var curve = handle.song == 0 ? pair.a : pair.b
+        let l = Self.lanes(box)
+        let loc = value.location
+        let y = handle.song == 0 ? 1 - (loc.y - l.top) / l.reach : (l.bottom - loc.y) / l.reach
+        curve.points[handle.index].y = Double(max(0, min(1, y)))
+        let last = curve.points.count - 1
+        if handle.index > 0, handle.index < last {
+            let x = Double((loc.x - box.minX) / max(1, box.width))
+            curve.points[handle.index].x = max(curve.points[handle.index - 1].x + 0.03, min(curve.points[handle.index + 1].x - 0.03, x))
+        }
+        if handle.song == 0 { pair.a = curve } else { pair.b = curve }
+        mix[keyPath: key] = pair
+        choice.mix = mix
+    }
+
     /// How much of the song's own sound passes its filters, 0...1: a high-pass at 220 Hz holds back all the bass, a
     /// low-pass falling to 200 Hz all the rest.
     static func eqLevel(_ fx: FlowFX) -> Float {
@@ -744,19 +869,21 @@ enum TransitionPage: Hashable, CaseIterable {
 private struct CardTitle: View {
     let color: Color
     let title: Text
+    var trailing: AnyView?
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 5, height: 26)
                 title.font(.title3.weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
+                if let trailing { trailing }
             }
             .padding(.horizontal, 18)
             .frame(height: 64)
             Rectangle().fill(Color.white.opacity(0.1)).frame(height: 1)
         }
-        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -768,11 +895,22 @@ private struct MixCard<Option: Hashable>: View {
     let selected: Option
     let locked: Bool
     let label: KeyPath<Option, LocalizedStringKey>
+    /// Drawn by hand (Customize) instead of a preset, and being drawn now.
+    var custom = false
+    var editing = false
+    var customize: (() -> Void)?
+    var done: (() -> Void)?
     let pick: (Option) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            CardTitle(color: color, title: title)
+            CardTitle(color: color, title: title, trailing: headerButton)
+            if editing {
+                Text("Drag the points in the box: the upper line is this song, the lower one the next.")
+                    .font(.footnote).foregroundStyle(.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 18).padding(.top, 12)
+            }
             if locked {
                 Text("A cut has no overlap to shape.")
                     .font(.footnote).foregroundStyle(.secondaryText)
@@ -782,8 +920,22 @@ private struct MixCard<Option: Hashable>: View {
             } else {
                 ScrollView {
                     VStack(spacing: 0) {
+                        if custom {
+                            Button { customize?() } label: {
+                                HStack(spacing: 12) {
+                                    Text("Custom").font(.body)
+                                    Spacer(minLength: 8)
+                                    Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.accentColor)
+                                }
+                                .padding(.horizontal, 18)
+                                .frame(minHeight: 58)
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(.isSelected)
+                        }
                         ForEach(options, id: \.self) { option in
-                            let on = option == selected
+                            let on = option == selected && !custom
                             Button { pick(option) } label: {
                                 HStack(spacing: 12) {
                                     Text(option[keyPath: label]).font(.body).multilineTextAlignment(.leading)
@@ -807,6 +959,20 @@ private struct MixCard<Option: Hashable>: View {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Color.white.opacity(0.075), in: .rect(cornerRadius: 22))
+        .overlay {
+            if editing { RoundedRectangle(cornerRadius: 22).strokeBorder(color.opacity(0.6), lineWidth: 1.5) }
+        }
         .sensoryFeedback(.selection, trigger: selected)
+    }
+
+    private var headerButton: AnyView? {
+        guard !locked, let customize else { return nil }
+        return AnyView(
+            Button { editing ? done?() : customize() } label: {
+                (editing ? Text("Done") : Text("Customize")).font(.body.weight(.semibold))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.accentColor)
+        )
     }
 }

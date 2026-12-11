@@ -1267,3 +1267,7 @@
 "Low-Pass Out, High-Pass In" = "Tiefpassfilter ausgehend, Hochpassfilter eingehend";
 "Low-Pass In, High-Pass Out" = "Tiefpassfilter eingehend, Hochpassfilter ausgehend";
 "Close the Highs at the End" = "Höhen am Ende schließen";
+
+/* Transition editor (customize) */
+"Customize" = "Anpassen";
+"Drag the points in the box: the upper line is this song, the lower one the next." = "Zieh die Punkte im Kasten: Die obere Linie ist dieser Song, die untere der nächste.";

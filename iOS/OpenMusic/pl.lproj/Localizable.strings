@@ -1267,3 +1267,7 @@
 "Low-Pass Out, High-Pass In" = "Dolnoprzepustowy na wyjściu, górnoprzepustowy na wejściu";
 "Low-Pass In, High-Pass Out" = "Dolnoprzepustowy na wejściu, górnoprzepustowy na wyjściu";
 "Close the Highs at the End" = "Wycięcie góry na końcu";
+
+/* Transition editor (customize) */
+"Customize" = "Dostosuj";
+"Drag the points in the box: the upper line is this song, the lower one the next." = "Przeciągaj punkty w ramce: górna linia to ten utwór, dolna następny.";

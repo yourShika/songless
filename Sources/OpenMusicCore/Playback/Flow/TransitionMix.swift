@@ -63,12 +63,21 @@ public struct TransitionMix: Codable, Sendable, Hashable {
     public var eq: EQ
     public var filter: Filter
     public var effect: Effect
+    /// Drawn by hand in the editor (Customize), in place of the preset: each song's volume, bass, and how open its
+    /// sound is (a low-pass), 0...1 over the transition.
+    public var customVolume: CurvePair?
+    public var customEQ: CurvePair?
+    public var customFilter: CurvePair?
 
-    public init(volume: Volume = .even, eq: EQ = .none, filter: Filter = .none, effect: Effect = .none) {
+    public init(volume: Volume = .even, eq: EQ = .none, filter: Filter = .none, effect: Effect = .none,
+                customVolume: CurvePair? = nil, customEQ: CurvePair? = nil, customFilter: CurvePair? = nil) {
         self.volume = volume
         self.eq = eq
         self.filter = filter
         self.effect = effect
+        self.customVolume = customVolume
+        self.customEQ = customEQ
+        self.customFilter = customFilter
     }
 
     /// What each style does.
@@ -82,10 +91,10 @@ public struct TransitionMix: Codable, Sendable, Hashable {
     }
 
     /// Only what can be played without effects (volume).
-    public var volumeOnly: TransitionMix { TransitionMix(volume: volume) }
+    public var volumeOnly: TransitionMix { TransitionMix(volume: volume, customVolume: customVolume) }
 
     // Unknown values from a newer version fall back instead of dropping the choice.
-    private enum CodingKeys: String, CodingKey { case volume, eq, filter, effect }
+    private enum CodingKeys: String, CodingKey { case volume, eq, filter, effect, customVolume, customEQ, customFilter }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -93,6 +102,70 @@ public struct TransitionMix: Codable, Sendable, Hashable {
         eq = (try? c.decode(EQ.self, forKey: .eq)) ?? .none
         filter = (try? c.decode(Filter.self, forKey: .filter)) ?? .none
         effect = (try? c.decode(Effect.self, forKey: .effect)) ?? .none
+        customVolume = try? c.decodeIfPresent(CurvePair.self, forKey: .customVolume)
+        customEQ = try? c.decodeIfPresent(CurvePair.self, forKey: .customEQ)
+        customFilter = try? c.decodeIfPresent(CurvePair.self, forKey: .customFilter)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(volume, forKey: .volume)
+        try c.encode(eq, forKey: .eq)
+        try c.encode(filter, forKey: .filter)
+        try c.encode(effect, forKey: .effect)
+        try c.encodeIfPresent(customVolume, forKey: .customVolume)
+        try c.encodeIfPresent(customEQ, forKey: .customEQ)
+        try c.encodeIfPresent(customFilter, forKey: .customFilter)
+    }
+}
+
+/// A level drawn by hand over a transition: points from its start (x 0) to its end (x 1), levels 0...1, joined by
+/// smooth S-shaped steps.
+public struct TransitionCurve: Codable, Sendable, Hashable {
+    public struct Point: Codable, Sendable, Hashable {
+        public var x: Double
+        public var y: Double
+        public init(x: Double, y: Double) { self.x = x; self.y = y }
+    }
+
+    public var points: [Point]
+
+    public init(points: [Point]) { self.points = points.sorted { $0.x < $1.x } }
+
+    /// Five points (start, quarters, end) taken from a level over the transition.
+    public static func sampled(_ level: (Double) -> Double) -> TransitionCurve {
+        TransitionCurve(points: [0, 0.25, 0.5, 0.75, 1].map { Point(x: $0, y: max(0, min(1, level($0)))) })
+    }
+
+    public func value(at p: Double) -> Double {
+        guard let first = points.first, let last = points.last else { return 1 }
+        if p <= first.x { return first.y }
+        if p >= last.x { return last.y }
+        for i in 1..<points.count where p <= points[i].x {
+            let a = points[i - 1], b = points[i]
+            let t = b.x > a.x ? (p - a.x) / (b.x - a.x) : 1
+            return a.y + (b.y - a.y) * t * t * (3 - 2 * t)
+        }
+        return last.y
+    }
+}
+
+/// The two songs' curves: the one that ends (a) and the next one (b).
+public struct CurvePair: Codable, Sendable, Hashable {
+    public var a: TransitionCurve
+    public var b: TransitionCurve
+    public init(a: TransitionCurve, b: TransitionCurve) { self.a = a; self.b = b }
+}
+
+extension FlowFX {
+    /// A high-pass for a bass level 0...1 (1: all the bass, 0: none below 220 Hz).
+    public static func highPass(bass level: Double) -> Float {
+        level >= 0.995 ? 0 : Float(20 * pow(11, 1 - max(0, level)))
+    }
+
+    /// A low-pass for how open the sound is, 0...1 (1: open, 0: closed down to 200 Hz).
+    public static func lowPass(open level: Double) -> Float {
+        level >= 0.995 ? 0 : Float(200 * pow(90, max(0, level)))
     }
 }
 
@@ -200,6 +273,21 @@ extension TransitionMix {
         case .closeLate:
             let close = clamp((p - 0.75) / 0.25)
             l.filterA.lowPass = close > 0 ? Float(18000 * pow(2000 / 18000, close)) : 0
+        }
+
+        if let custom = customVolume {
+            l.volumeA = Float(custom.a.value(at: p))
+            l.volumeB = Float(custom.b.value(at: p))
+        }
+        if let custom = customEQ {
+            l.eqA = FlowFX(); l.eqB = FlowFX()
+            l.eqA.highPass = FlowFX.highPass(bass: custom.a.value(at: p))
+            l.eqB.highPass = FlowFX.highPass(bass: custom.b.value(at: p))
+        }
+        if let custom = customFilter {
+            l.filterA = FlowFX(); l.filterB = FlowFX()
+            l.filterA.lowPass = FlowFX.lowPass(open: custom.a.value(at: p))
+            l.filterB.lowPass = FlowFX.lowPass(open: custom.b.value(at: p))
         }
 
         if effect == .echo {

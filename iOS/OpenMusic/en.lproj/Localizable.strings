@@ -1267,3 +1267,7 @@
 "Low-Pass Out, High-Pass In" = "Low-Pass Out, High-Pass In";
 "Low-Pass In, High-Pass Out" = "Low-Pass In, High-Pass Out";
 "Close the Highs at the End" = "Close the Highs at the End";
+
+/* Transition editor (customize) */
+"Customize" = "Customize";
+"Drag the points in the box: the upper line is this song, the lower one the next." = "Drag the points in the box: the upper line is this song, the lower one the next.";
