@@ -280,6 +280,10 @@
     <value>Album</value>
     <comment>Album</comment>
   </data>
+  <data name="T_0AC5223D" xml:space="preserve">
+    <value>Deine Songless-Playlists und dein Hörverlauf für die Statistik bleiben auf diesem PC.</value>
+    <comment>Your Songless playlists and your listening for Stats stay on this PC.</comment>
+  </data>
   <data name="T_0AC8A560" xml:space="preserve">
     <value>Zurücksetzen</value>
     <comment>Reset</comment>
@@ -744,6 +748,10 @@
     <value>Alle Geräte</value>
     <comment>All Devices</comment>
   </data>
+  <data name="T_1899E2B3" xml:space="preserve">
+    <value>Deine Songless-Playlists und dein Hörverlauf für die Statistik gehen an diesen Hub und sind auf seinen anderen Geräten gleich. Du kannst das später unter „Geräte &amp; Hub“ ändern.</value>
+    <comment>Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices &amp; Hub.</comment>
+  </data>
   <data name="T_189C3D6D" xml:space="preserve">
     <value>Download abbrechen</value>
     <comment>Cancel Download</comment>
@@ -920,10 +928,6 @@
     <value>Songless-Backup</value>
     <comment>Songless Backup</comment>
   </data>
-  <data name="T_203EFF89" xml:space="preserve">
-    <value>Ein QR-Code vom Hub oder von einem gekoppelten Gerät koppelt sofort, ohne Tippen.</value>
-    <comment>A QR code from the hub or from a paired device pairs at once, without typing.</comment>
-  </data>
   <data name="T_2078F121" xml:space="preserve">
     <value>Spotify spielt in der Spotify-App, dort kann Songless den Klang nicht ändern.</value>
     <comment>Spotify plays in the Spotify app, where Songless can't change the sound.</comment>
@@ -935,6 +939,10 @@
   <data name="T_207A7281" xml:space="preserve">
     <value>Nicht angemeldet</value>
     <comment>Not signed in</comment>
+  </data>
+  <data name="T_209216F8" xml:space="preserve">
+    <value>Kopple nur mit einem Hub, den du selbst betreibst. Ein gekoppelter Hub sieht, was dieses iPhone spielt, und kann es steuern.</value>
+    <comment>Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it.</comment>
   </data>
   <data name="T_20956BEA" xml:space="preserve">
     <value>„{0}“ entfernt</value>
@@ -996,6 +1004,10 @@
     <value>Melde dich mit Google an. {0} verschlüsselt diese Anmeldung und teilt sie mit den Geräten, die du freigibst.</value>
     <comment>Sign in with Google. {0} encrypts this sign-in and shares it with the devices you approve.</comment>
   </data>
+  <data name="T_225B201D" xml:space="preserve">
+    <value>Deine Songless-Playlists und dein Hörverlauf für die Statistik gehen an diesen Hub und sind auf seinen anderen Geräten gleich.</value>
+    <comment>Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices.</comment>
+  </data>
   <data name="T_226BF6B5" xml:space="preserve">
     <value>Dieses iPhone ist bestätigt</value>
     <comment>This iPhone is approved</comment>
@@ -1011,6 +1023,10 @@
   <data name="T_23390C5D" xml:space="preserve">
     <value>Hüpfen</value>
     <comment>Bounce</comment>
+  </data>
+  <data name="T_233F83BA" xml:space="preserve">
+    <value>Ein QR-Code vom Hub oder von einem gekoppelten Gerät füllt alles aus, ohne Tippen.</value>
+    <comment>A QR code from the hub or from a paired device fills in everything, without typing.</comment>
   </data>
   <data name="T_234242A6" xml:space="preserve">
     <value>Konto wechseln</value>
@@ -2360,6 +2376,10 @@
     <value>Nutzung ohne Account</value>
     <comment>Using without an account</comment>
   </data>
+  <data name="T_526BD9E4" xml:space="preserve">
+    <value>Kopple nur mit einem Hub, den du selbst betreibst. Ein gekoppelter Hub sieht, was dieser PC spielt, und kann ihn steuern.</value>
+    <comment>Pair only with a hub you run yourself. A paired hub sees what this PC plays and can control it.</comment>
+  </data>
   <data name="T_528ED16E" xml:space="preserve">
     <value>Zu viele Versuche. Warte eine Minute und fordere dann einen neuen Code an.</value>
     <comment>Too many tries. Wait a minute, then send a new code.</comment>
@@ -2511,6 +2531,10 @@
   <data name="T_56A9E67B" xml:space="preserve">
     <value>von {0}</value>
     <comment>from {0}</comment>
+  </data>
+  <data name="T_56C14DCE" xml:space="preserve">
+    <value>Andere Geräte sehen dieses iPhone, solange Songless geöffnet ist oder spielt. Deine Songless-Playlists und dein Hörverlauf für die Statistik bleiben auf diesem iPhone.</value>
+    <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone.</comment>
   </data>
   <data name="T_56E3FA15" xml:space="preserve">
     <value>Playlist übertragen</value>
@@ -3047,6 +3071,10 @@
   <data name="T_6990F726" xml:space="preserve">
     <value>Du wurdest von {0} abgemeldet</value>
     <comment>You were signed out of {0}</comment>
+  </data>
+  <data name="T_69959F95" xml:space="preserve">
+    <value>Playlists und Wiedergaben teilen</value>
+    <comment>Share Playlists and Plays</comment>
   </data>
   <data name="T_69B923F2" xml:space="preserve">
     <value>Weniger vorschlagen</value>
@@ -3991,6 +4019,10 @@
   <data name="T_8D063A47" xml:space="preserve">
     <value>Wird geladen</value>
     <comment>Downloading</comment>
+  </data>
+  <data name="T_8D8FEB37" xml:space="preserve">
+    <value>Die ganze Liste wird geladen …</value>
+    <comment>Loading the whole list…</comment>
   </data>
   <data name="T_8D90B349" xml:space="preserve">
     <value>{0} werden geladen</value>
@@ -6212,6 +6244,10 @@
     <value>Minimieren versteckt das Fenster im Infobereich statt in der Taskleiste.</value>
     <comment>Minimizing hides the window to the notification area instead of the taskbar.</comment>
   </data>
+  <data name="T_E1F3786E" xml:space="preserve">
+    <value>Mit {0} unter {1} koppeln?</value>
+    <comment>Pair with {0} at {1}?</comment>
+  </data>
   <data name="T_E225B976" xml:space="preserve">
     <value>Textgröße</value>
     <comment>Lyrics Size</comment>
@@ -6267,6 +6303,10 @@
   <data name="T_E4308559" xml:space="preserve">
     <value>Discord hat Songless abgemeldet. Verbinde neu.</value>
     <comment>Discord signed Songless out. Connect again.</comment>
+  </data>
+  <data name="T_E4633982" xml:space="preserve">
+    <value>Deine Songless-Playlists und dein Hörverlauf für die Statistik sind auf allen Geräten an diesem Hub gleich.</value>
+    <comment>Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.</comment>
   </data>
   <data name="T_E4EF56FF" xml:space="preserve">
     <value>Der Fortschrittsbalken nimmt die Farbe des Covers an.</value>
@@ -6399,6 +6439,10 @@
   <data name="T_E93B8D64" xml:space="preserve">
     <value>Die Anmeldung hat sich geändert, bevor die Anfrage gesendet wurde.</value>
     <comment>The sign-in changed before the request went out.</comment>
+  </data>
+  <data name="T_E93EEED9" xml:space="preserve">
+    <value>Das ersetzt die Kopplung mit {0}.</value>
+    <comment>This replaces the pairing with {0}.</comment>
   </data>
   <data name="T_E944958C" xml:space="preserve">
     <value>Hub einrichten</value>

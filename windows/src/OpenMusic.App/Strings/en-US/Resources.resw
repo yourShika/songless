@@ -532,6 +532,10 @@
     <value>Created {0} on {1}</value>
     <comment>Created {0} on {1}</comment>
   </data>
+  <data name="T_1899E2B3" xml:space="preserve">
+    <value>Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices &amp; Hub.</value>
+    <comment>Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices &amp; Hub.</comment>
+  </data>
   <data name="T_18B2C784" xml:space="preserve">
     <value>No other devices yet. Sign in on your Mac with the same account.</value>
     <comment>No other devices yet. Sign in on your Mac with the same account.</comment>
@@ -656,10 +660,6 @@
     <value>Canvas is off in Settings</value>
     <comment>Canvas is off in Settings</comment>
   </data>
-  <data name="T_203EFF89" xml:space="preserve">
-    <value>A QR code from the hub or from a paired device pairs at once, without typing.</value>
-    <comment>A QR code from the hub or from a paired device pairs at once, without typing.</comment>
-  </data>
   <data name="T_2078F121" xml:space="preserve">
     <value>Spotify plays in the Spotify app, where Songless can't change the sound.</value>
     <comment>Spotify plays in the Spotify app, where Songless can't change the sound.</comment>
@@ -671,6 +671,10 @@
   <data name="T_207A7281" xml:space="preserve">
     <value>Not signed in</value>
     <comment>Not signed in</comment>
+  </data>
+  <data name="T_209216F8" xml:space="preserve">
+    <value>Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it.</value>
+    <comment>Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it.</comment>
   </data>
   <data name="T_20956BEA" xml:space="preserve">
     <value>Removed “{0}”</value>
@@ -723,6 +727,10 @@
   <data name="T_23390C5D" xml:space="preserve">
     <value>Bounce</value>
     <comment>Bounce</comment>
+  </data>
+  <data name="T_233F83BA" xml:space="preserve">
+    <value>A QR code from the hub or from a paired device fills in everything, without typing.</value>
+    <comment>A QR code from the hub or from a paired device fills in everything, without typing.</comment>
   </data>
   <data name="T_2359A699" xml:space="preserve">
     <value>The sung line glows in the song's color.</value>
@@ -1664,6 +1672,10 @@
     <value>Remove from Queue</value>
     <comment>Remove from Queue</comment>
   </data>
+  <data name="T_56C14DCE" xml:space="preserve">
+    <value>Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone.</value>
+    <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone.</comment>
+  </data>
   <data name="T_572E2DEF" xml:space="preserve">
     <value>Find in {0}</value>
     <comment>Find in {0}</comment>
@@ -2003,6 +2015,10 @@
   <data name="T_6990F726" xml:space="preserve">
     <value>You were signed out of {0}</value>
     <comment>You were signed out of {0}</comment>
+  </data>
+  <data name="T_69959F95" xml:space="preserve">
+    <value>Share Playlists and Plays</value>
+    <comment>Share Playlists and Plays</comment>
   </data>
   <data name="T_69B923F2" xml:space="preserve">
     <value>Suggest Less</value>
@@ -2623,6 +2639,10 @@
   <data name="T_8D063A47" xml:space="preserve">
     <value>Downloading</value>
     <comment>Downloading</comment>
+  </data>
+  <data name="T_8D8FEB37" xml:space="preserve">
+    <value>Loading the whole list…</value>
+    <comment>Loading the whole list…</comment>
   </data>
   <data name="T_8D90B349" xml:space="preserve">
     <value>{0} downloading</value>
@@ -4123,6 +4143,10 @@
   <data name="T_E93B8D64" xml:space="preserve">
     <value>The sign-in changed before the request went out.</value>
     <comment>The sign-in changed before the request went out.</comment>
+  </data>
+  <data name="T_E93EEED9" xml:space="preserve">
+    <value>This replaces the pairing with {0}.</value>
+    <comment>This replaces the pairing with {0}.</comment>
   </data>
   <data name="T_E944958C" xml:space="preserve">
     <value>Set Up the Hub</value>
