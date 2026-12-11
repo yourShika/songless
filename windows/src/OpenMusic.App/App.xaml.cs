@@ -9,6 +9,8 @@ namespace OpenMusic.App;
 public partial class App : Application
 {
     private MainWindow? _window;
+    /// <summary>The window was activated: from here on, an unhandled failure no longer ends the launch.</summary>
+    private volatile bool _shown;
     private static DispatcherQueue? _dispatcher;
     private static readonly Stopwatch Launch = Stopwatch.StartNew();
     private static readonly List<Uri> Pending = [];
@@ -29,9 +31,16 @@ public partial class App : Application
         InitializeComponent();
         UnhandledException += (_, e) =>
         {
+            // Before the window shows, a failure that escaped OnLaunched (background work Services.StartAsync began, a
+            // WinRT or XAML callback) may have left the launch waiting forever: handling it would keep a process without
+            // a window holding the single-instance key, so the launch ends here as one that failed in OnLaunched does.
+            if (!_shown)
+            {
+                StartupFailed(e.Exception ?? new InvalidOperationException(e.Message), Services?.Options);
+                return;
+            }
             Log.Error("unhandled", e.Exception);
-            // Handled keeps a running app up after a stray failure. OnLaunched catches its own failures before the window
-            // shows (StartupFailed), so none of them lands here and gets handled into a process without a window.
+            // Once the window is up, Handled keeps the running app up after a stray failure (not in snapshot runs).
             e.Handled = Services?.Options.IsSnapshot != true;
         };
         TaskScheduler.UnobservedTaskException += (_, e) =>
@@ -79,6 +88,7 @@ public partial class App : Application
 #endif
             _window = new MainWindow();
             _window.Activate();
+            _shown = true;
         }
         catch (Exception e)
         {
@@ -103,7 +113,7 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// The launch failed before the window showed: logs it, tells the listener where the log is (a plain message box, as
+    /// The launch failed before the window showed (in OnLaunched, or unhandled elsewhere before it): logs it, tells the listener where the log is (a plain message box, as
     /// XAML may be what failed; not in snapshot and self-test runs, which nobody watches) and ends the process with exit
     /// code 1, which also lets go of the single-instance key so the next start is a fresh one.
     /// </summary>
@@ -123,7 +133,7 @@ public partial class App : Application
         Environment.Exit(1);
     }
 
-    /// <summary>A second launch or an <c>openmusic://</c> link went to this instance: bring the window up and handle the link.
+    /// <summary>A second launch or a <c>songless://</c> link went to this instance: bring the window up and handle the link.
     /// Arrives on a worker thread.</summary>
     public static void OnRedirected(AppActivationArguments activation)
     {

@@ -4852,6 +4852,10 @@
     <value>Szczegóły błędu są w dzienniku: {0}</value>
     <comment>What went wrong is in its log: {0}</comment>
   </data>
+  <data name="T_AF4F3B46" xml:space="preserve">
+    <value>Aplikacja {0} jest już uruchomiona, ale nie odpowiada. Zakończ ją w Menedżerze zadań i uruchom ponownie.</value>
+    <comment>{0} is already running but not responding. End it in Task Manager and start it again.</comment>
+  </data>
   <data name="T_AFFCF2A5" xml:space="preserve">
     <value>i {0} więcej</value>
     <comment>and {0} more</comment>

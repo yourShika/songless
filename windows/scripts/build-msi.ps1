@@ -38,8 +38,13 @@ if ($major -gt 255 -or (100 + [math]::Floor($features / 100)) -gt 255) { throw "
 "Songless $Version, MSI ProductVersion $ProductVersion"
 
 function Find-Python {
+    # Each candidate has to run Python 3: without the py launcher, "python" is often the Microsoft Store's alias in
+    # WindowsApps, which runs no Python at all (exit code 9009).
     foreach ($candidate in @(@("py", "-3"), @("python"), @("python3"))) {
-        if (Get-Command $candidate[0] -ErrorAction SilentlyContinue) { return , $candidate }
+        if (-not (Get-Command $candidate[0] -ErrorAction SilentlyContinue)) { continue }
+        $probe = @($candidate | Select-Object -Skip 1) + @("-c", "import sys; sys.exit(0 if sys.version_info[0] == 3 else 1)")
+        try { & $candidate[0] @probe *> $null } catch { continue }
+        if ($LASTEXITCODE -eq 0) { return , $candidate }
     }
     throw "Python 3 is needed to write THIRD-PARTY-NOTICES.txt (py or python on PATH)."
 }

@@ -655,7 +655,8 @@
     "Shorter": "Kürzer",
     "Longer": "Länger",
     "{0} couldn't start.": "{0} konnte nicht starten.",
-    "What went wrong is in its log: {0}": "Was schiefging, steht im Protokoll: {0}"
+    "What went wrong is in its log: {0}": "Was schiefging, steht im Protokoll: {0}",
+    "{0} is already running but not responding. End it in Task Manager and start it again.": "{0} läuft bereits, reagiert aber nicht. Beende es im Task-Manager und starte es erneut."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1313,6 +1314,7 @@
     "Shorter": "Krócej",
     "Longer": "Dłużej",
     "{0} couldn't start.": "Nie udało się uruchomić aplikacji {0}.",
-    "What went wrong is in its log: {0}": "Szczegóły błędu są w dzienniku: {0}"
+    "What went wrong is in its log: {0}": "Szczegóły błędu są w dzienniku: {0}",
+    "{0} is already running but not responding. End it in Task Manager and start it again.": "Aplikacja {0} jest już uruchomiona, ale nie odpowiada. Zakończ ją w Menedżerze zadań i uruchom ponownie."
   }
 }

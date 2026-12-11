@@ -4852,6 +4852,10 @@
     <value>Was schiefging, steht im Protokoll: {0}</value>
     <comment>What went wrong is in its log: {0}</comment>
   </data>
+  <data name="T_AF4F3B46" xml:space="preserve">
+    <value>{0} läuft bereits, reagiert aber nicht. Beende es im Task-Manager und starte es erneut.</value>
+    <comment>{0} is already running but not responding. End it in Task Manager and start it again.</comment>
+  </data>
   <data name="T_AFFCF2A5" xml:space="preserve">
     <value>und {0} weitere</value>
     <comment>and {0} more</comment>
