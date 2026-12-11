@@ -339,9 +339,9 @@ public class ClerkTests
         var clerk = new ClerkClient(TestKey, new MemoryClerkStore(), fake);
         var start = await clerk.StartOAuthAsync(ClerkOAuthProvider.Google);
         Assert.Equal("accounts.google.com", start.Url.Host);
-        Assert.Equal(new Dictionary<string, string> { ["strategy"] = "oauth_google", ["redirect_url"] = "openmusic://oauth-callback" }, FakeClerk.Form(fake.Requests[0]));
+        Assert.Equal(new Dictionary<string, string> { ["strategy"] = "oauth_google", ["redirect_url"] = "songless://oauth-callback" }, FakeClerk.Form(fake.Requests[0]));
         await Assert.ThrowsAsync<ClerkException>(() => clerk.CompleteOAuthAsync(start, new Uri("https://evil.example/oauth-callback")));
-        var session = await clerk.CompleteOAuthAsync(start, new Uri("openmusic://oauth-callback?rotating_token_nonce=n1"));
+        var session = await clerk.CompleteOAuthAsync(start, new Uri("songless://oauth-callback?rotating_token_nonce=n1"));
         Assert.Equal("user_2", session.User.Id);
         Assert.Contains("rotating_token_nonce=n1", fake.Requests.Last(r => r.Url.AbsolutePath == "/v1/client/sign_ins/sia_o").Url.Query);
 
@@ -352,7 +352,7 @@ public class ClerkTests
         fresh.On("POST /v1/client/sign_ups", r => new FakeClerk.Answer(200, new { response = new { id = "sua_n", status = "complete", created_session_id = "sess_3" } }));
         fresh.On("POST /v1/client/sessions/sess_3/touch", new { client = ClientJson("sess_3", "user_3") });
         var c2 = new ClerkClient(TestKey, new MemoryClerkStore(), fresh);
-        var s2 = await c2.CompleteOAuthAsync(await c2.StartOAuthAsync(ClerkOAuthProvider.Apple), new Uri("openmusic://oauth-callback"));
+        var s2 = await c2.CompleteOAuthAsync(await c2.StartOAuthAsync(ClerkOAuthProvider.Apple), new Uri("songless://oauth-callback"));
         Assert.Equal("user_3", s2.User.Id);
         Assert.Equal("true", FakeClerk.Form(fresh.Requests.First(r => r.Url.AbsolutePath == "/v1/client/sign_ups"))["transfer"]);
     }
@@ -373,11 +373,11 @@ public class ClerkTests
         var start = await clerk.StartOAuthAsync(ClerkOAuthProvider.Apple);
         Assert.Equal("oauth_apple", FakeClerk.Form(fake.Requests[0])["strategy"]);
         Assert.Equal("appleid.apple.com", start.Url.Host);
-        var early = await Assert.ThrowsAsync<ClerkException>(() => clerk.CompleteOAuthAsync(start, new Uri("openmusic://oauth-callback")));
+        var early = await Assert.ThrowsAsync<ClerkException>(() => clerk.CompleteOAuthAsync(start, new Uri("songless://oauth-callback")));
         Assert.Equal(ClerkErrorKind.NotFinished, early.Kind);
         Assert.Null(clerk.CurrentSessionId);
         finished = true;
-        var session = await clerk.CompleteOAuthAsync(start, new Uri("openmusic://oauth-callback?rotating_token_nonce=n2"));
+        var session = await clerk.CompleteOAuthAsync(start, new Uri("songless://oauth-callback?rotating_token_nonce=n2"));
         Assert.Equal("user_a", session.User.Id);
         Assert.Equal("sess_a", clerk.CurrentSessionId);
     }
@@ -390,7 +390,7 @@ public class ClerkTests
         fake.On("GET /v1/client/sign_ins/sia_c", new { response = new { id = "sia_c", status = "needs_first_factor", first_factor_verification = new { status = "failed", error = new { code = "oauth_access_denied", message = "You did not grant access", long_message = "You cancelled signing in." } } } });
         var clerk = new ClerkClient(TestKey, new MemoryClerkStore(), fake);
         var start = await clerk.StartOAuthAsync(ClerkOAuthProvider.Apple);
-        var e = await Assert.ThrowsAsync<ClerkException>(() => clerk.CompleteOAuthAsync(start, new Uri("openmusic://oauth-callback")));
+        var e = await Assert.ThrowsAsync<ClerkException>(() => clerk.CompleteOAuthAsync(start, new Uri("songless://oauth-callback")));
         Assert.Equal(ClerkErrorKind.Refused, e.Kind);
         Assert.Equal("oauth_access_denied", e.Code);
         Assert.Null(clerk.CurrentSessionId);
