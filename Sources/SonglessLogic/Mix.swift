@@ -55,6 +55,9 @@ public struct Mix: Identifiable, Hashable, Codable, Sendable {
         return tracks.filter { seen.insert($0.id).inserted }
     }
 
+    /// What may go into a playlist: each song once, and none that is only a name still to be looked up.
+    public static func songs(_ tracks: [Track]) -> [Track] { unique(tracks.filter { !$0.isNameOnly }) }
+
     /// `tracks` with the songs at `source` moved to before `destination` (List's onMove).
     public static func moving(_ tracks: [Track], from source: IndexSet, to destination: Int) -> [Track] {
         var tracks = tracks

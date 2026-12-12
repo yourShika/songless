@@ -223,17 +223,29 @@ public sealed class PlayLog
     /// sending one it has changes nothing). Returns how many joined.</summary>
     public int Restore(IEnumerable<Play> plays)
     {
-        var added = 0;
+        // A whole log (hundreds of thousands of plays) takes one pass: inserting each would move the list every time.
+        var fresh = new List<Play>();
         foreach (var play in plays)
         {
             if (Has(play.Track.Id, play.At)) continue;
-            Insert(Removals.Restoring(play with { Synced = null }, _clock()));
-            added++;
+            var restored = Removals.Restoring(play with { Synced = null }, _clock());
+            Index(restored);
+            fresh.Add(restored);
         }
-        if (added == 0) return 0;
+        if (fresh.Count == 0) return 0;
+        _plays = MergeByTime(_plays, [.. fresh.OrderBy(p => p.At)]);
         Save();
         LocalChanged?.Invoke();
-        return added;
+        return fresh.Count;
+    }
+
+    /// <summary>Two logs, both oldest first, as one; at the same time <paramref name="a"/>'s play comes first.</summary>
+    internal static List<Play> MergeByTime(IReadOnlyList<Play> a, IReadOnlyList<Play> b)
+    {
+        var all = new List<Play>(a.Count + b.Count);
+        int i = 0, j = 0;
+        while (i < a.Count || j < b.Count) all.Add(j == b.Count || (i < a.Count && a[i].At <= b[j].At) ? a[i++] : b[j++]);
+        return all;
     }
 
     public void MarkSynced(IEnumerable<string> ids)

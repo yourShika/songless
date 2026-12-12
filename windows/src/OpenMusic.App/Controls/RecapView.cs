@@ -399,6 +399,7 @@ public sealed partial class RecapView : Grid
         titles.Children.Add(Text(song.Track.ArtistLine, 20, FontWeights.SemiBold, 0.85, TextAlignment.Center));
         stack.Children.Add(Motion.Rise(titles, 0.8));
         stack.Children.Add(Motion.Rise(Text(Strings.F("You played it {0} times.", song.Plays), 18, FontWeights.SemiBold, 0.85, TextAlignment.Center), 1.1));
+        if (OpenMusic.Core.Library.ImportedSong.IsNameOnly(song.Track)) return stack; // an import only names it
         var play = Pill("", Strings.T("Play"), () => App.Services.Player.Play([song.Track], context: StatsParts.Context(Strings.T("Recap"), "recap")), "RecapPlaySong");
         play.HorizontalAlignment = HorizontalAlignment.Center;
         stack.Children.Add(Motion.Rise(play, 1.3));
@@ -460,9 +461,12 @@ public sealed partial class RecapView : Grid
                 song.Track.DisplayTitle, song.Track.ArtistLine);
             stack.Children.Add(Motion.Rise(row, 0.25 + (i - 1) * 0.18, fromX: -60));
         }
-        stack.Children.Add(Motion.Rise(Pill("", Strings.T("Play Your Top Songs"), PlayTopSongs, "RecapPlayTopSongs"), 1.4));
+        if (HasPlayableSongs) stack.Children.Add(Motion.Rise(Pill("", Strings.T("Play Your Top Songs"), PlayTopSongs, "RecapPlayTopSongs"), 1.4));
         return stack;
     }
+
+    /// <summary>Not only songs an import names without an id.</summary>
+    private bool HasPlayableSongs => _stats.TopSongs.Any(s => !OpenMusic.Core.Library.ImportedSong.IsNameOnly(s.Track));
 
     private void PlayTopSongs() =>
         App.Services.Player.Play(_stats.TopSongs.Select(s => s.Track).ToList(), context: StatsParts.Context(Strings.F("Recap {0}", YearText), "recap"));
@@ -542,7 +546,7 @@ public sealed partial class RecapView : Grid
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center };
         buttons.Children.Add(Pill("", Strings.T("Copy Picture"), () => _ = CopyPictureAsync(), "RecapCopy", solid: true));
         buttons.Children.Add(Pill("", Strings.T("Save Picture…"), () => _ = SavePictureAsync(), "RecapSave"));
-        buttons.Children.Add(Pill("", Strings.T("Play"), PlayTopSongs, "RecapPlay"));
+        if (HasPlayableSongs || _stats.TopSongs.Count == 0) buttons.Children.Add(Pill("", Strings.T("Play"), PlayTopSongs, "RecapPlay"));
         stack.Children.Add(Motion.Rise(buttons, 0.4));
         return stack;
     }

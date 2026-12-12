@@ -32,6 +32,7 @@ public sealed partial class ShellPage
         var palette = Item(Strings.T("Command Palette"), "\uE756", () => Current.TogglePalette(), "MenuPalette");
         palette.KeyboardAcceleratorTextOverride = Shortcuts.KeysFor("palette");
         menu.Items.Add(palette);
+        menu.Items.Add(Item(Strings.T("Playlist from Text or Picture…"), "\uE8C8", () => _ = SongListImport.ShowAsync(), "MenuImportSongList"));
     }
 
     /// <summary>A conversion is done: its review page closes, and Back and Forward don't lead to it again.</summary>

@@ -14,6 +14,8 @@ struct ConvertSheet: View {
     @State private var path: [ConvertEditorRoute] = []
     @State private var asksToLeave = false
 
+    private var isList: Bool { if case .list = request.source { true } else { false } }
+
     var body: some View {
         NavigationStack(path: $path) {
             Group {
@@ -26,7 +28,7 @@ struct ConvertSheet: View {
                     Color.clear
                 }
             }
-            .navigationTitle("Convert Playlist")
+            .navigationTitle(isList ? LocalizedStringKey("Import Playlist") : LocalizedStringKey("Convert Playlist"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -54,6 +56,7 @@ struct ConvertSheet: View {
         .onAppear {
             if session == nil {
                 session = ConvertSession(source: request.source, model: model)
+                if let target = request.target { session?.start(target) }
                 preview = PreviewPlayer(model: model)
             }
         }
@@ -310,8 +313,10 @@ private struct ConvertReview: View {
         List {
             Section {
                 TextField("Playlist Name", text: $session.name)
-                Toggle(isOn: $session.namesOrigin) {
-                    Text(verbatim: session.finalName).lineLimit(1).foregroundStyle(.secondaryText)
+                if !session.isList {
+                    Toggle(isOn: $session.namesOrigin) {
+                        Text(verbatim: session.finalName).lineLimit(1).foregroundStyle(.secondaryText)
+                    }
                 }
             } header: {
                 Text("Name")
@@ -361,11 +366,11 @@ private struct ConvertReview: View {
                     Label { Text("Not Found (\(missing.count))") } icon: { Image(systemName: "xmark.circle.fill").foregroundStyle(.red) }
                 }
             }
-            if session.foreignCount > 0 {
+            if session.isList ? !session.needsMix : session.foreignCount > 0 {
                 Section {
                     Toggle("Make a Songless Playlist", isOn: $session.saveAsMix)
                 } footer: {
-                    if session.saveAsMix {
+                    if session.saveAsMix || session.foreignCount == 0 {
                         Text("A Songless Playlist can hold songs from every service; each plays through its own.")
                     } else {
                         if session.foreignCount == 1 {
@@ -421,7 +426,7 @@ private struct SourceLine: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            ServiceTag(provider: track.provider)
+            if !track.isListed { ServiceTag(provider: track.provider) }
             Text(verbatim: [track.displayTitle, track.artistLine].filter { !$0.isEmpty }.joined(separator: " — "))
                 .lineLimit(1)
             if let d = track.duration { Text(verbatim: clock(d)).monospacedDigit() }

@@ -46,7 +46,16 @@ public abstract record SonglessCommand
 
     /// <summary>The first <c>songless:</c> (or <c>openmusic:</c>) link in a command line, quoted or not (a quoted one may
     /// hold spaces).</summary>
-    public static Uri? FindLink(string commandLine)
+    public static Uri? FindLink(string commandLine) => Find(commandLine, arg =>
+        (arg.StartsWith(ProductInfo.UrlScheme + ":", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("openmusic:", StringComparison.OrdinalIgnoreCase))
+        && Uri.TryCreate(arg.Replace(" ", "%20"), UriKind.Absolute, out var link) ? link : null);
+
+    /// <summary>The first <c>.songless</c> file in a command line (one opened in Explorer), by its full path.</summary>
+    public static Uri? FindFile(string commandLine) => Find(commandLine, arg =>
+        arg.EndsWith(Library.SharedPlaylist.FileExtension, StringComparison.OrdinalIgnoreCase) && Path.IsPathFullyQualified(arg) && File.Exists(arg)
+        && Uri.TryCreate(arg, UriKind.Absolute, out var file) && file.IsFile ? file : null);
+
+    private static Uri? Find(string commandLine, Func<string, Uri?> take)
     {
         var i = 0;
         while (i < commandLine.Length)
@@ -68,8 +77,7 @@ public abstract record SonglessCommand
                 arg = commandLine[i..end];
                 i = end;
             }
-            if ((arg.StartsWith(ProductInfo.UrlScheme + ":", StringComparison.OrdinalIgnoreCase) || arg.StartsWith("openmusic:", StringComparison.OrdinalIgnoreCase))
-                && Uri.TryCreate(arg.Replace(" ", "%20"), UriKind.Absolute, out var link)) return link;
+            if (take(arg) is { } found) return found;
         }
         return null;
     }

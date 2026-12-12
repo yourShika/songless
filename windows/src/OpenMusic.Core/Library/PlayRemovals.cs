@@ -164,6 +164,9 @@ public sealed class PlayRemovals
 
     // MARK: JSON (the iPhone's shape)
 
+    /// <summary>As it is now, for work on another thread.</summary>
+    internal PlayRemovals Copy() => From(ToNode());
+
     internal JsonObject ToNode()
     {
         var removed = new JsonArray();

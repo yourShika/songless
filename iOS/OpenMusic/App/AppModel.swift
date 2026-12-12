@@ -56,12 +56,16 @@ final class AppModel {
     let downloads = DownloadCenter()
     /// Every play, for Stats and the yearly Recap (sample-data runs keep none).
     let playLog: PlayLog
+    /// Listening histories from other services, counted in Stats and Recap.
+    let playImports: PlayImports
     /// Private Session: no History, Stats or Discord status for a while.
     let privateSession = PrivateSession()
     /// Everything small that is the same on every device (`AppModel+SharedRecords.swift`).
     let sharedRecords: SharedRecordStore
     /// Folders in Library and pinned service playlists.
     let folders: PlaylistFolders
+    /// The weekly backup into a folder (Settings › Backup).
+    let autoBackup = AutoBackup()
     /// Saved files that couldn't be read at launch (the playlists, the play log, the queue and History, the downloads
     /// index): each was set aside and its last good version used (`SafeJSONFile`). RootView's alert says so once.
     /// Windows: ShellPage.Files.cs.
@@ -175,6 +179,8 @@ final class AppModel {
     var songSelection: SongSelection?
     /// The "Convert Playlist" sheet's source.
     var convertRequest: ConvertRequest?
+    /// Playlists in and out as files, text and screenshots.
+    let transfer = PlaylistTransfer()
     /// Bumped when sign-in state changes, so library pages reload.
     var refreshTick = 0
 
@@ -205,7 +211,7 @@ final class AppModel {
 
     /// A file that couldn't be read at launch, and what it holds.
     struct FileProblem: Identifiable {
-        enum Kind { case playlists, stats, history, downloads, shared, earlierQueues, tempos, trims }
+        enum Kind { case playlists, stats, history, downloads, shared, earlierQueues, tempos, trims, imports }
         let id = UUID()
         let kind: Kind
         let problem: SafeJSONFile.Problem
@@ -221,6 +227,7 @@ final class AppModel {
             case .earlierQueues: String(localized: "Earlier Queues", bundle: .app)
             case .tempos: String(localized: "Tempo & Pitch", bundle: .app)
             case .trims: String(localized: "Start and End", bundle: .app)
+            case .imports: String(localized: "Imported Listening History", bundle: .app)
             }
             if problem.wasMissing {
                 return String(localized: "\(label): the file was missing. Songless went back to the last good copy.", bundle: .app)
@@ -265,6 +272,7 @@ final class AppModel {
         }
         for provider in providers { player.register(provider) }
         playLog = PlayLog(file: options.mock || options.demo ? nil : PlayLog.defaultURL)
+        playImports = PlayImports(file: options.mock || options.demo ? nil : PlayImports.defaultURL)
         // Sample-data runs keep their queue and settings apart, so a real launch never restores a mock song.
         let store = options.mock
             ? QueueStore(url: FileManager.default.temporaryDirectory.appendingPathComponent("openmusic-mock-queue.json"))
@@ -284,6 +292,8 @@ final class AppModel {
         installStandIns()
         installDownloads()
         installSharedRecords()
+        // Read when Stats asks for them, not at launch.
+        playImports.onProblem = { [weak self] in self?.report([FileProblem(kind: .imports, problem: $0)]) }
     }
 
     /// The stores' launch problems, logged and kept for RootView's alert (not in screenshot runs).
@@ -295,11 +305,15 @@ final class AppModel {
         if let problem = DownloadStore.shared.loadProblem { problems.append(FileProblem(kind: .downloads, problem: problem)) }
         problems += sharedRecords.fileProblems.map { FileProblem(kind: .shared, problem: $0) }
         problems += playerExtras
+        report(problems)
+    }
+
+    private func report(_ problems: [FileProblem]) {
         for item in problems {
             let problem = item.problem
             diag("files", "\(problem.file) couldn't be read in full (\(problem.error)); set aside: \(problem.brokenCopy ?? (problem.wasMissing ? "nothing, it was missing" : "nothing, left as it is")); from the .bak: \(problem.fromBackup)")
         }
-        if !options.isSnapshot { fileProblems = problems }
+        if !options.isSnapshot { fileProblems += problems }
     }
 
     /// Low memory: pages and lyrics reload on demand.
@@ -365,6 +379,7 @@ final class AppModel {
         let queued = pendingURLs
         pendingURLs = []
         for url in queued { handle(url: url) }
+        autoBackup.runIfDue(self)
         await refreshLibraryState(atLaunch: true)
         backfillSpotifyHistory()
         startDownloads()
@@ -598,6 +613,8 @@ final class AppModel {
             diag("links", "URL queued until launch finishes")
             return
         }
+        // A playlist file opened in Files or a messenger.
+        if url.isFileURL { return transfer.open(url, in: self) }
         // Controls for Shortcuts and the Action Button ("Open URL"): songless://play, pause, toggle, next, previous,
         // like, and songless://playlist?name=<a Songless playlist> (shuffle=1 to shuffle).
         if url.scheme == "songless" || url.scheme == "openmusic", let command = url.host() {
@@ -633,7 +650,7 @@ final class AppModel {
         for handler in extensions.urlHandlers where handler(url) { return }
     }
 
-    @ObservationIgnored private var isLaunched = false
+    @ObservationIgnored private(set) var isLaunched = false
     @ObservationIgnored private var pendingURLs: [URL] = []
 
     // MARK: Playback

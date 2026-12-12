@@ -126,11 +126,13 @@ public static class PlaylistFiles
                 if (!double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) || v < 0) return null;
                 total = total * 60 + v;
             }
-            return total > 0 ? total : null;
+            return Length(total);
         }
-        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) || n <= 0) return null;
-        return milliseconds ? n / 1000 : n;
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? Length(milliseconds ? n / 1000 : n) : null;
     }
+
+    /// <summary>No song lasts weeks: a number like that isn't a length, and too large for what shows it.</summary>
+    private static double? Length(double seconds) => seconds is > 0 and <= 1_000_000 ? seconds : null;
 
     private static string Quote(string field) =>
         field.IndexOfAny([',', '"', '\r', '\n']) >= 0 || field.StartsWith(' ') || field.EndsWith(' ')
@@ -181,7 +183,7 @@ public static class PlaylistFiles
                 var head = comma >= 0 ? body[..comma] : body;
                 // "#EXTINF:187 tvg-id=…,Name": the length is the first token.
                 var lengthText = head.Split(' ', 2)[0];
-                duration = double.TryParse(lengthText, NumberStyles.Float, CultureInfo.InvariantCulture, out var s) && s > 0 ? s : null;
+                duration = double.TryParse(lengthText, NumberStyles.Float, CultureInfo.InvariantCulture, out var s) ? Length(s) : null;
                 info = comma >= 0 ? body[(comma + 1)..].Trim() : null;
                 continue;
             }

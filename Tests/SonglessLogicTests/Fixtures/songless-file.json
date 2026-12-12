@@ -1,0 +1,1071 @@
+{
+  "golden": {
+    "songless": "playlist",
+    "version": 1,
+    "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+    "created": "2026-12-12T18:00:00Z",
+    "title": "Nachtfahrt ✨",
+    "about": "Für unterwegs.\nZweite Zeile.",
+    "cover": "/9j/4G1hZGUgdXAgY292ZXI=",
+    "flow": true,
+    "tracks": [
+      {
+        "providerID": "yt1",
+        "provider": "youtubeMusic",
+        "title": "Erster Song",
+        "artists": [
+          {
+            "name": "Made Up Band"
+          }
+        ],
+        "isExplicit": false,
+        "isPlayable": true,
+        "extra": {},
+        "album": {
+          "id": "MPREb_1",
+          "title": "Ein Album"
+        },
+        "duration": 187.5,
+        "artwork": {
+          "images": [
+            {
+              "url": "https://lh3.googleusercontent.com/abc=w544",
+              "width": 544,
+              "height": 544
+            }
+          ]
+        },
+        "trackNumber": 3
+      },
+      {
+        "providerID": "sp1",
+        "provider": "spotify",
+        "title": "Second Song",
+        "artists": [
+          {
+            "name": "Other Artist"
+          }
+        ],
+        "isExplicit": true,
+        "isPlayable": true,
+        "extra": {},
+        "duration": 200
+      },
+      {
+        "providerID": "99",
+        "provider": "soundcloud",
+        "title": "Third / Song",
+        "artists": [
+          {
+            "name": "DJ Nobody"
+          }
+        ],
+        "isExplicit": false,
+        "isPlayable": true,
+        "extra": {
+          "webURL": "https://soundcloud.com/dj-nobody/third"
+        }
+      }
+    ],
+    "transitions": {
+      "youtubeMusic:yt1>spotify:sp1": {
+        "style": "blend",
+        "beats": 8,
+        "outShift": -2
+      },
+      "spotify:sp1>soundcloud:99": {
+        "style": "echo",
+        "beats": 4
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "as written",
+      "file": {
+        "songless": "playlist",
+        "version": 1,
+        "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "created": "2026-12-12T18:00:00Z",
+        "title": "Nachtfahrt ✨",
+        "about": "Für unterwegs.\nZweite Zeile.",
+        "cover": "/9j/4G1hZGUgdXAgY292ZXI=",
+        "flow": true,
+        "tracks": [
+          {
+            "providerID": "yt1",
+            "provider": "youtubeMusic",
+            "title": "Erster Song",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {},
+            "album": {
+              "id": "MPREb_1",
+              "title": "Ein Album"
+            },
+            "duration": 187.5,
+            "artwork": {
+              "images": [
+                {
+                  "url": "https://lh3.googleusercontent.com/abc=w544",
+                  "width": 544,
+                  "height": 544
+                }
+              ]
+            },
+            "trackNumber": 3
+          },
+          {
+            "providerID": "sp1",
+            "provider": "spotify",
+            "title": "Second Song",
+            "artists": [
+              {
+                "name": "Other Artist"
+              }
+            ],
+            "isExplicit": true,
+            "isPlayable": true,
+            "extra": {},
+            "duration": 200
+          },
+          {
+            "providerID": "99",
+            "provider": "soundcloud",
+            "title": "Third / Song",
+            "artists": [
+              {
+                "name": "DJ Nobody"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {
+              "webURL": "https://soundcloud.com/dj-nobody/third"
+            }
+          }
+        ],
+        "transitions": {
+          "youtubeMusic:yt1>spotify:sp1": {
+            "style": "blend",
+            "beats": 8,
+            "outShift": -2
+          },
+          "spotify:sp1>soundcloud:99": {
+            "style": "echo",
+            "beats": 4
+          }
+        }
+      },
+      "expect": {
+        "title": "Nachtfahrt ✨",
+        "about": "Für unterwegs.\nZweite Zeile.",
+        "tracks": [
+          "youtubeMusic:yt1",
+          "spotify:sp1",
+          "soundcloud:99"
+        ],
+        "skipped": 0,
+        "flow": true,
+        "transitions": [
+          "spotify:sp1>soundcloud:99",
+          "youtubeMusic:yt1>spotify:sp1"
+        ],
+        "cover": true
+      }
+    },
+    {
+      "name": "not JSON",
+      "raw": "hello",
+      "error": "notAPlaylist"
+    },
+    {
+      "name": "empty",
+      "raw": "",
+      "error": "notAPlaylist"
+    },
+    {
+      "name": "a backup",
+      "file": {
+        "version": 2,
+        "playlists": []
+      },
+      "error": "notAPlaylist"
+    },
+    {
+      "name": "a list",
+      "raw": "[1,2]",
+      "error": "notAPlaylist"
+    },
+    {
+      "name": "another kind of Songless file",
+      "file": {
+        "songless": "theme",
+        "version": 1,
+        "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "title": "T",
+        "flow": false,
+        "tracks": [
+          {
+            "providerID": "a",
+            "provider": "youtubeMusic",
+            "title": "A",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "b",
+            "provider": "youtubeMusic",
+            "title": "B",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          }
+        ],
+        "transitions": {}
+      },
+      "error": "notAPlaylist"
+    },
+    {
+      "name": "from a later version",
+      "file": {
+        "songless": "playlist",
+        "version": 2,
+        "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "title": "T",
+        "flow": false,
+        "tracks": [
+          {
+            "providerID": "a",
+            "provider": "youtubeMusic",
+            "title": "A",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "b",
+            "provider": "youtubeMusic",
+            "title": "B",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          }
+        ],
+        "transitions": {}
+      },
+      "error": "newerVersion"
+    },
+    {
+      "name": "no songs",
+      "file": {
+        "songless": "playlist",
+        "version": 1,
+        "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "title": "T",
+        "flow": false,
+        "tracks": [],
+        "transitions": {}
+      },
+      "error": "noSongs"
+    },
+    {
+      "name": "songs missing",
+      "file": {
+        "songless": "playlist",
+        "version": 1,
+        "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "title": "T",
+        "flow": false,
+        "transitions": {}
+      },
+      "error": "noSongs"
+    },
+    {
+      "name": "songs that are something else",
+      "file": {
+        "songless": "playlist",
+        "version": 1,
+        "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "title": "T",
+        "flow": false,
+        "tracks": "many",
+        "transitions": {}
+      },
+      "error": "noSongs"
+    },
+    {
+      "name": "only songs that can't be used",
+      "file": {
+        "songless": "playlist",
+        "version": 1,
+        "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "title": "T",
+        "flow": false,
+        "tracks": [
+          {
+            "title": "x"
+          },
+          5,
+          null
+        ],
+        "transitions": {}
+      },
+      "error": "noSongs"
+    },
+    {
+      "name": "unknown service, no title, bad id, twice the same",
+      "file": {
+        "songless": "playlist",
+        "version": 1,
+        "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "title": "T",
+        "flow": false,
+        "tracks": [
+          {
+            "providerID": "a",
+            "provider": "youtubeMusic",
+            "title": "A",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "x",
+            "provider": "tape",
+            "title": "X",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "c",
+            "provider": "youtubeMusic",
+            "title": "  ",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "../../me?x=1",
+            "provider": "youtubeMusic",
+            "title": "Path",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "",
+            "provider": "youtubeMusic",
+            "title": "No id",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "a",
+            "provider": "youtubeMusic",
+            "title": "A again",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "b",
+            "provider": "youtubeMusic",
+            "title": "B",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          }
+        ],
+        "transitions": {}
+      },
+      "expect": {
+        "title": "T",
+        "tracks": [
+          "youtubeMusic:a",
+          "youtubeMusic:b"
+        ],
+        "skipped": 5,
+        "flow": false,
+        "transitions": [],
+        "cover": false
+      }
+    },
+    {
+      "name": "wrong kinds beside the songs",
+      "file": {
+        "songless": "playlist",
+        "version": 1,
+        "id": "nobody",
+        "title": 5,
+        "flow": "yes",
+        "tracks": [
+          {
+            "providerID": "a",
+            "provider": "youtubeMusic",
+            "title": "A",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "b",
+            "provider": "youtubeMusic",
+            "title": "B",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          }
+        ],
+        "transitions": [
+          1
+        ],
+        "about": [
+          1
+        ],
+        "cover": true
+      },
+      "expect": {
+        "title": "Playlist",
+        "tracks": [
+          "youtubeMusic:a",
+          "youtubeMusic:b"
+        ],
+        "skipped": 0,
+        "flow": false,
+        "transitions": [],
+        "cover": false
+      }
+    },
+    {
+      "name": "texts are cleaned",
+      "file": {
+        "songless": "playlist",
+        "version": 1,
+        "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "title": "  A\nname\u0007 with‮ more  ",
+        "flow": false,
+        "tracks": [
+          {
+            "providerID": "a",
+            "provider": "youtubeMusic",
+            "title": "A",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "b",
+            "provider": "youtubeMusic",
+            "title": "B",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          }
+        ],
+        "transitions": {},
+        "about": " one\ntwo\u0000 "
+      },
+      "expect": {
+        "title": "A name with more",
+        "tracks": [
+          "youtubeMusic:a",
+          "youtubeMusic:b"
+        ],
+        "skipped": 0,
+        "flow": false,
+        "transitions": [],
+        "cover": false,
+        "about": "one\ntwo"
+      }
+    },
+    {
+      "name": "a cover that isn't a picture",
+      "file": {
+        "songless": "playlist",
+        "version": 1,
+        "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "title": "T",
+        "flow": false,
+        "tracks": [
+          {
+            "providerID": "a",
+            "provider": "youtubeMusic",
+            "title": "A",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "b",
+            "provider": "youtubeMusic",
+            "title": "B",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          }
+        ],
+        "transitions": {},
+        "cover": "PHN2ZyBvbmxvYWQ9eD4="
+      },
+      "expect": {
+        "title": "T",
+        "tracks": [
+          "youtubeMusic:a",
+          "youtubeMusic:b"
+        ],
+        "skipped": 0,
+        "flow": false,
+        "transitions": [],
+        "cover": false
+      }
+    },
+    {
+      "name": "a cover that isn't base64",
+      "file": {
+        "songless": "playlist",
+        "version": 1,
+        "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "title": "T",
+        "flow": false,
+        "tracks": [
+          {
+            "providerID": "a",
+            "provider": "youtubeMusic",
+            "title": "A",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "b",
+            "provider": "youtubeMusic",
+            "title": "B",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          }
+        ],
+        "transitions": {},
+        "cover": "%%%"
+      },
+      "expect": {
+        "title": "T",
+        "tracks": [
+          "youtubeMusic:a",
+          "youtubeMusic:b"
+        ],
+        "skipped": 0,
+        "flow": false,
+        "transitions": [],
+        "cover": false
+      }
+    },
+    {
+      "name": "transitions for other songs and out of range",
+      "file": {
+        "songless": "playlist",
+        "version": 1,
+        "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "title": "T",
+        "flow": false,
+        "tracks": [
+          {
+            "providerID": "a",
+            "provider": "youtubeMusic",
+            "title": "A",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "b",
+            "provider": "youtubeMusic",
+            "title": "B",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          }
+        ],
+        "transitions": {
+          "youtubeMusic:a>youtubeMusic:b": {
+            "style": "cut",
+            "beats": 4
+          },
+          "youtubeMusic:b>youtubeMusic:zzz": {
+            "style": "cut",
+            "beats": 4
+          },
+          "youtubeMusic:b>youtubeMusic:a": {
+            "style": "cut",
+            "beats": 7
+          },
+          "nonsense": {
+            "style": "cut",
+            "beats": 4
+          },
+          "youtubeMusic:a>youtubeMusic:a": {
+            "style": "warp",
+            "beats": 4
+          },
+          "youtubeMusic:b>youtubeMusic:b": {
+            "style": "cut",
+            "beats": 4,
+            "outShift": 1000
+          }
+        }
+      },
+      "expect": {
+        "title": "T",
+        "tracks": [
+          "youtubeMusic:a",
+          "youtubeMusic:b"
+        ],
+        "skipped": 0,
+        "flow": false,
+        "transitions": [
+          "youtubeMusic:a>youtubeMusic:b"
+        ],
+        "cover": false
+      }
+    },
+    {
+      "name": "unknown keys are ignored",
+      "file": {
+        "songless": "playlist",
+        "version": 1,
+        "id": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+        "title": "T",
+        "flow": false,
+        "tracks": [
+          {
+            "providerID": "a",
+            "provider": "youtubeMusic",
+            "title": "A",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          },
+          {
+            "providerID": "b",
+            "provider": "youtubeMusic",
+            "title": "B",
+            "artists": [
+              {
+                "name": "Made Up Band"
+              }
+            ],
+            "isExplicit": false,
+            "isPlayable": true,
+            "extra": {}
+          }
+        ],
+        "transitions": {},
+        "future": {
+          "a": [
+            1
+          ]
+        }
+      },
+      "expect": {
+        "title": "T",
+        "tracks": [
+          "youtubeMusic:a",
+          "youtubeMusic:b"
+        ],
+        "skipped": 0,
+        "flow": false,
+        "transitions": [],
+        "cover": false
+      }
+    },
+    {
+      "name": "half a character in a song's title",
+      "raw": "{\"songless\":\"playlist\",\"title\":\"T\",\"tracks\":[{\"providerID\":\"x\",\"provider\":\"youtubeMusic\",\"title\":\"\\ud800\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}},{\"providerID\":\"a\",\"provider\":\"youtubeMusic\",\"title\":\"A\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}},{\"providerID\":\"b\",\"provider\":\"youtubeMusic\",\"title\":\"B\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}}]}",
+      "expect": {
+        "title": "T",
+        "tracks": [
+          "youtubeMusic:a",
+          "youtubeMusic:b"
+        ],
+        "skipped": 1,
+        "flow": false,
+        "transitions": [],
+        "cover": false
+      }
+    },
+    {
+      "name": "half a character in the playlist's name",
+      "raw": "{\"songless\":\"playlist\",\"title\":\"\\ud800\",\"about\":\"\\udc00\",\"tracks\":[{\"providerID\":\"a\",\"provider\":\"youtubeMusic\",\"title\":\"A\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}},{\"providerID\":\"b\",\"provider\":\"youtubeMusic\",\"title\":\"B\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}}]}",
+      "expect": {
+        "title": "Playlist",
+        "tracks": [
+          "youtubeMusic:a",
+          "youtubeMusic:b"
+        ],
+        "skipped": 0,
+        "flow": false,
+        "transitions": [],
+        "cover": false
+      }
+    },
+    {
+      "name": "half a character among the transitions",
+      "raw": "{\"songless\":\"playlist\",\"title\":\"T\",\"tracks\":[{\"providerID\":\"a\",\"provider\":\"youtubeMusic\",\"title\":\"A\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}},{\"providerID\":\"b\",\"provider\":\"youtubeMusic\",\"title\":\"B\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}}],\"transitions\":{\"youtubeMusic:a>youtubeMusic:b\":{\"style\":\"echo\",\"beats\":4,\"outShift\":0,\"inShift\":0},\"\\ud800\":{\"style\":\"echo\",\"beats\":4,\"outShift\":0,\"inShift\":0}}}",
+      "expect": {
+        "title": "T",
+        "tracks": [
+          "youtubeMusic:a",
+          "youtubeMusic:b"
+        ],
+        "skipped": 0,
+        "flow": false,
+        "transitions": [],
+        "cover": false
+      }
+    },
+    {
+      "name": "half a character as a key",
+      "raw": "{\"songless\":\"playlist\",\"\\ud800\":1,\"title\":\"T\",\"tracks\":[{\"providerID\":\"a\",\"provider\":\"youtubeMusic\",\"title\":\"A\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}},{\"providerID\":\"b\",\"provider\":\"youtubeMusic\",\"title\":\"B\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}}]}",
+      "error": "notAPlaylist"
+    }
+  ],
+  "clean": [
+    {
+      "name": "covers from elsewhere, a made-up page and account values go",
+      "track": {
+        "providerID": "a",
+        "provider": "youtubeMusic",
+        "title": "A",
+        "artists": [
+          {
+            "name": "Made Up Band"
+          }
+        ],
+        "isExplicit": false,
+        "isPlayable": true,
+        "extra": {
+          "webURL": "https://soundcloud.com.example/x",
+          "setVideoId": "s",
+          "likeStatus": "LIKE"
+        },
+        "artwork": {
+          "images": [
+            {
+              "url": "https://tracker.example/x.jpg"
+            },
+            {
+              "url": "http://i.ytimg.com/x.jpg"
+            },
+            {
+              "url": "https://i.ytimg.com/vi/a/hq.jpg",
+              "width": 480
+            },
+            {
+              "url": "https://evilytimg.com/x.jpg"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "providerID": "a",
+        "provider": "youtubeMusic",
+        "title": "A",
+        "artists": [
+          {
+            "name": "Made Up Band"
+          }
+        ],
+        "isExplicit": false,
+        "isPlayable": true,
+        "extra": {},
+        "artwork": {
+          "images": [
+            {
+              "url": "https://i.ytimg.com/vi/a/hq.jpg",
+              "width": 480
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "impossible lengths and numbers go",
+      "track": {
+        "providerID": "a",
+        "provider": "youtubeMusic",
+        "title": "A",
+        "artists": [
+          {
+            "name": "Made Up Band"
+          }
+        ],
+        "isExplicit": false,
+        "isPlayable": true,
+        "extra": {},
+        "duration": -5,
+        "trackNumber": 0,
+        "album": {
+          "id": "has space",
+          "title": "LP"
+        }
+      },
+      "expect": {
+        "providerID": "a",
+        "provider": "youtubeMusic",
+        "title": "A",
+        "artists": [
+          {
+            "name": "Made Up Band"
+          }
+        ],
+        "isExplicit": false,
+        "isPlayable": true,
+        "extra": {},
+        "album": {
+          "title": "LP"
+        }
+      }
+    }
+  ],
+  "make": {
+    "songs": [
+      "a",
+      "b",
+      "c",
+      "d"
+    ],
+    "own": {
+      "youtubeMusic:a": "cut",
+      "youtubeMusic:c": "echo",
+      "youtubeMusic:d": "echo",
+      "youtubeMusic:other": "cut"
+    },
+    "pairs": {
+      "youtubeMusic:a>youtubeMusic:b": "blend",
+      "youtubeMusic:d>youtubeMusic:a": "filter",
+      "youtubeMusic:a>youtubeMusic:other": "cut"
+    },
+    "expect": {
+      "youtubeMusic:a>youtubeMusic:b": "blend",
+      "youtubeMusic:c>youtubeMusic:d": "echo",
+      "youtubeMusic:d>youtubeMusic:a": "filter"
+    }
+  },
+  "take": {
+    "songs": [
+      "a",
+      "b",
+      "c"
+    ],
+    "file": {
+      "a>b": "echo",
+      "b>c": "echo",
+      "a>c": "echo"
+    },
+    "cases": [
+      {
+        "name": "nothing of one's own",
+        "own": {},
+        "replaced": false,
+        "limit": 5,
+        "expect": [
+          "a>b",
+          "a>c",
+          "b>c"
+        ]
+      },
+      {
+        "name": "one's own for the same two songs stays",
+        "own": {
+          "a>b": "fade",
+          "x>y": "fade"
+        },
+        "replaced": false,
+        "limit": 5,
+        "expect": [
+          "a>c",
+          "b>c"
+        ]
+      },
+      {
+        "name": "unless the playlist is replaced",
+        "own": {
+          "a>b": "fade",
+          "x>y": "fade"
+        },
+        "replaced": true,
+        "limit": 5,
+        "expect": [
+          "a>b",
+          "a>c",
+          "b>c"
+        ]
+      },
+      {
+        "name": "room for two more: neighbours first",
+        "own": {
+          "x>y": "fade",
+          "y>z": "fade"
+        },
+        "replaced": false,
+        "limit": 4,
+        "expect": [
+          "a>b",
+          "b>c"
+        ]
+      },
+      {
+        "name": "full: nothing of one's own goes",
+        "own": {
+          "x>y": "fade",
+          "y>z": "fade"
+        },
+        "replaced": false,
+        "limit": 2,
+        "expect": []
+      },
+      {
+        "name": "full, and replaced on purpose",
+        "own": {
+          "b>c": "fade",
+          "y>z": "fade"
+        },
+        "replaced": true,
+        "limit": 2,
+        "expect": [
+          "b>c"
+        ]
+      },
+      {
+        "name": "over the limit already",
+        "own": {
+          "x>y": "fade",
+          "y>z": "fade",
+          "z>x": "fade"
+        },
+        "replaced": false,
+        "limit": 2,
+        "expect": []
+      }
+    ]
+  }
+}

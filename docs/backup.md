@@ -11,6 +11,14 @@ Code: `iOS/OpenMusic/Settings/BackupService.swift` (the page is `BackupPage.swif
 keys left out of a file keep the device's values and that the merges below keep what is on the device, and checks that
 the key list below, the iPhone's and Windows' are the same.
 
+## The weekly backup
+
+Off until switched on in Settings › Backup. A week after the last one, the app writes the same file into the folder the
+listener picked, as `Songless iPhone Backup 2026-12-12 18-30-05.json` or `Songless Windows Backup …`, and deletes its own
+files beyond the newest five; every other file in the folder stays. The iPhone does it when the app is opened or left
+(`AutoBackup.swift`, the folder is a security-scoped bookmark), Windows every hour while it runs
+(`Services/AutoBackup.cs`). The rules are `AutoBackupPlan` on both sides, tested with `Fixtures/auto-backup.json`.
+
 ## Format
 
 Written as Swift's `JSONEncoder` writes it: keys sorted, dates as ISO 8601 text in whole seconds, UUIDs uppercase.
@@ -22,6 +30,7 @@ Written as Swift's `JSONEncoder` writes it: keys sorted, dates as ISO 8601 text 
 | `playlists` | Songless playlists, as `mixes.json` holds them. A restored playlist replaces the one with the same id; the rest stay. What that changes counts as changed now, so the hub gives it to the other devices instead of bringing its own version back; the replaced version is kept for 30 days ("Restore Earlier Version"). Recently Deleted and earlier versions are not in the file. |
 | `history` | History (the last songs, one entry each): joins the device's. |
 | `plays` | Every play the Stats and the Recap count: `{"at", "seconds", "track"}`, oldest first. A restore adds the plays that aren't there yet (the same song within 90 s is the same play); whether a play is on the Songless Hub stays on the device, so restored plays are sent to the hub (it keeps one record per play). Plays that were taken out of the statistics come back with the restore, on the other devices too. |
+| `playImports` | The listening histories imported from Spotify and YouTube Music (Stats › Import Listening History), as one JSON text, left out when there are none: `[{"id", "added", "name", "songs", "plays"}]` with a song as `[service, id or "", title, artist, album]` and `plays` as one list of numbers, three per play: the song's place in `songs`, the start in Unix seconds, the seconds played. A restore adds the imports that aren't there yet (by `id`). They never go to the Songless Hub; a play that is in `plays` too counts once. |
 | `settings` | The settings below, each as Swift writes an enum with a value: `{"bool":{"_0":true}}`, `{"number":{"_0":6}}`, `{"text":{"_0":"gentle"}}`. |
 | `shared` | Every other collection that is the same on every device ([hub/PROTOCOL.md](../hub/PROTOCOL.md) 7a, "Further collections"): `{"<collection>": {"<id>": data}}`, e.g. `{"folder": {"3C0D…": {"created": 1795500000000, "name": "Road"}}, "place": {"spotify:37i9…": {"folder": "3C0D…"}}}`. Left out when there are none; a file from before December 2026 has none. The records join the device's; the backup's wins for the same id, and what that changes counts as changed now (as for playlists). Records removed since the backup come back. A collection the app doesn't know, and a record that isn't an object, is left out. |
 
@@ -87,7 +96,8 @@ iPhone-only one in `settings.json` (`backupCarried`) and writes it into its next
 Not in a backup: sign-ins, caches (lyrics, Canvas letterboxing, artwork), the downloaded songs, recent
 searches, the device's name, what the iPhone's display for another device last showed, Windows' own look (theme,
 color scheme, lyrics size and alignment, window and its right pane's width, tray, hotkeys, the overlay at a song
-change, Game Mode) and what it does when it is locked or unlocked (it names a device of this PC's hub).
+change, Game Mode), what it does when it is locked or unlocked (it names a device of this PC's hub), and the weekly
+backup's folder and dates (they belong to the device).
 
 Version 1 Windows backups also had `windows.flowSettings`, Windows' Flow settings as one JSON text
 (`{"flow", "flowDefault", "transitions", "pairTransitions", "flowPlaylists"}`). Both apps still read it (transitions

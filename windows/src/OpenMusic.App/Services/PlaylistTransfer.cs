@@ -26,11 +26,14 @@ public static class PlaylistTransfer
 
     // MARK: Export
 
-    public static async Task ExportAsync(string name, Func<Task<IReadOnlyList<Track>?>> load)
+    /// <param name="mix">The Songless playlist it is: a .songless file then carries its cover, words and transitions.</param>
+    public static async Task ExportAsync(string name, Func<Task<IReadOnlyList<Track>?>> load, Mix? mix = null)
     {
         var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedFileName = PlaylistFiles.SafeFileName(name) };
+        if (mix is not null) picker.FileTypeChoices.Add(T("Songless Playlist"), [SharedPlaylist.FileExtension]);
         picker.FileTypeChoices.Add(T("M3U8 Playlist"), [".m3u8"]);
         picker.FileTypeChoices.Add(T("CSV Spreadsheet"), [".csv"]);
+        if (mix is null) picker.FileTypeChoices.Add(T("Songless Playlist"), [SharedPlaylist.FileExtension]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, Hwnd);
         if (await picker.PickSaveFileAsync() is not { } file) return;
         if (await load() is not { } tracks)
@@ -48,6 +51,12 @@ public static class PlaylistTransfer
         var entries = tracks.Select(PlaylistFileEntry.Of).ToList();
         try
         {
+            if (file.FileType.Equals(SharedPlaylist.FileExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                await SaveSonglessAsync(file.Path, name, tracks, mix);
+                Shell.ShowNotice(F("Saved {0} ({1})", file.Name, F("{0} songs", entries.Count)), InfoBarSeverity.Success);
+                return;
+            }
             var csv = file.FileType.Equals(".csv", StringComparison.OrdinalIgnoreCase);
             // Excel reads a CSV as UTF-8 only with the byte order mark; M3U8 is UTF-8 by name and goes without.
             await File.WriteAllTextAsync(file.Path, csv ? PlaylistFiles.WriteCsv(entries) : PlaylistFiles.WriteM3U8(name, entries), new UTF8Encoding(csv));
@@ -59,14 +68,27 @@ public static class PlaylistTransfer
         }
     }
 
+    /// <summary>A .songless file: a Songless playlist as it is, or a service's playlist as a new one.</summary>
+    internal static async Task SaveSonglessAsync(string path, string name, IReadOnlyList<Track> tracks, Mix? mix)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var shared = SharedPlaylist.Of(mix ?? new Mix { Id = Guid.NewGuid(), Title = name, Tracks = [.. tracks], Created = now, Updated = now }, S.Flow);
+        await File.WriteAllBytesAsync(path, await Task.Run(() => shared.Encode(now)));
+    }
+
     // MARK: Import
 
     public static async Task ImportAsync()
     {
         var picker = new Windows.Storage.Pickers.FileOpenPicker();
-        foreach (var ext in new[] { ".m3u8", ".m3u", ".csv", ".txt" }) picker.FileTypeFilter.Add(ext);
+        foreach (var ext in new[] { SharedPlaylist.FileExtension, ".m3u8", ".m3u", ".csv", ".txt" }) picker.FileTypeFilter.Add(ext);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, Hwnd);
         if (await picker.PickSingleFileAsync() is not { } file) return;
+        if (file.FileType.Equals(SharedPlaylist.FileExtension, StringComparison.OrdinalIgnoreCase))
+        {
+            await SonglessFiles.OpenAsync(file.Path);
+            return;
+        }
         string text;
         try
         {
@@ -179,6 +201,30 @@ public static class PlaylistTransfer
         if (await ProgressAsync(F("Converting “{0}”", title), tracks.Count, n => F("Looking up {0} of {1}…", n, tracks.Count), session.MatchAsync))
             Shell.Navigate("convert", session);
     }
+
+    /// <summary>Songs of a text or a picture (<see cref="SongListImport"/>): looked up on <paramref name="target"/> and, for
+    /// those it doesn't have, on the <paramref name="others"/>; the review page then makes the playlist.</summary>
+    internal static Task ReviewListAsync(string title, IReadOnlyList<PlaylistFileEntry> songs, IMusicProvider target, IReadOnlyList<IMusicProvider> others) =>
+        ReviewAsync(title, [.. songs.Select(s => ListedSongs.Of(s, target.Id))], target, others);
+
+    private static async Task ReviewAsync(string title, IReadOnlyList<Track> tracks, IMusicProvider target, IReadOnlyList<IMusicProvider> others)
+    {
+        var session = new ConvertSession(title, $"list:{Guid.NewGuid()}", tracks, target, Memory, Jobs, LogLine) { Others = others, SaveAsMix = true };
+        if (await ProgressAsync(F("Importing “{0}”", title), tracks.Count, n => F("Looking up {0} of {1}…", n, tracks.Count), session.MatchAsync))
+            Shell.Navigate("convert", session);
+    }
+
+    /// <summary>Songs of which some are only names (Stats with an imported history): those are looked up, on the main service
+    /// first; the others stay as they are.</summary>
+    internal static async Task ReviewNamesAsync(string title, IReadOnlyList<Track> tracks)
+    {
+        var searchable = S.Providers.Where(p => p.Capabilities.HasFlag(ProviderCapabilities.Search)).ToList();
+        if (searchable.Count == 0) return;
+        await ReviewAsync(title, [.. tracks.Select(t => t.LookedUpOn(searchable[0].Id))], searchable[0], searchable.Skip(1).ToList());
+    }
+
+    /// <summary>Whether a converted playlist can be made on the service itself.</summary>
+    internal static bool CanWrite(IMusicProvider service) => Writable().Contains(service);
 
     private static void OpenMix(Mix mix) =>
         Shell.ShowNotice(F("Made the {0} playlist “{1}”", ProductInfo.Name, mix.Title), InfoBarSeverity.Success, T("Open"), () => Shell.Navigate("mix", mix.Id.ToString()));

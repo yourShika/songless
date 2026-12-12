@@ -62,6 +62,20 @@ targets:
           # Discord hands its sign-in back here (Settings › Discord; the app's ID in the Discord Developer Portal).
           - CFBundleURLName: com.discord.authorize
             CFBundleURLSchemes: [discord-1580950426822647970]
+        # Playlist files (docs/songless-file.md): Songless opens them from Files, Mail and messengers, where they lie.
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: dev.openmusic.songless-playlist
+            UTTypeDescription: Songless Playlist
+            UTTypeConformsTo: [public.data, public.content]
+            UTTypeTagSpecification:
+              public.filename-extension: [songless]
+              public.mime-type: [application/x-songless-playlist]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Songless Playlist
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes: [dev.openmusic.songless-playlist]
+        LSSupportsOpeningDocumentsInPlace: true
         # Sign in through the Discord app when it's installed, instead of a web page.
         LSApplicationQueriesSchemes: [discord]
         # Songless playlists offered to Siri Suggestions and Shortcuts (App/SiriSuggestions.swift).

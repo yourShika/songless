@@ -151,6 +151,7 @@ public sealed partial class ShellPage : Page
         InitUpdates();
         InitOfflineBar();
         InitFileProblemBar();
+        AutoBackup.Start(DispatcherQueue);
     }
 
     /// <summary>Opens a screen by its command-line name (<c>--screen</c>): a tag, or <c>album:&lt;id&gt;</c>,
@@ -323,6 +324,11 @@ public sealed partial class ShellPage : Page
     /// <summary><c>songless://</c> links: the commands (ShellPage.Links.cs) and a hub's pairing link.</summary>
     public void HandleLink(Uri link)
     {
+        if (SonglessFiles.IsSonglessFile(link))
+        {
+            _ = SonglessFiles.OpenAsync(link.LocalPath);
+            return;
+        }
         Log.Info($"link: {link.Scheme}://{link.Host}");
         if (HandleCommandLink(link)) return;
         // songless://pair?hub=…&code=… (a hub's pairing link): Settings › Devices with it filled in.

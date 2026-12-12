@@ -128,7 +128,7 @@ public sealed partial class ConvertPage : Page
         // Nothing to check: the matched songs are shown right away.
         _matchedOpen = session.Rows.All(r => r.Confidence == SongMatching.Confidence.Confident);
         _filling = true;
-        _title.Text = F("Convert “{0}”", session.Title);
+        _title.Text = session.IsList ? session.Title : F("Convert “{0}”", session.Title);
         _name.Text = session.Name;
         _mix.IsOn = session.SaveAsMix;
         _filling = false;
@@ -181,8 +181,9 @@ public sealed partial class ConvertPage : Page
         var service = session.Target.Id.DisplayName();
         var foreign = session.ForeignCount;
         var job = session.Job;
-        _mixPanel.Visibility = (foreign > 0 || session.SaveAsMix) && job is null ? Visibility.Visible : Visibility.Collapsed;
-        _mixNote.Text = session.SaveAsMix ? T("A Songless Playlist can hold songs from every service; each plays through its own.")
+        // A list's songs can go either way, where the service takes playlists at all.
+        _mixPanel.Visibility = (session.IsList ? PlaylistTransfer.CanWrite(session.Target) : foreign > 0 || session.SaveAsMix) && job is null ? Visibility.Visible : Visibility.Collapsed;
+        _mixNote.Text = session.SaveAsMix || foreign == 0 ? T("A Songless Playlist can hold songs from every service; each plays through its own.")
             : foreign == 1 ? F("1 song you picked is from another service. A {0} playlist can't hold it, so it's left out; a Songless Playlist can mix services.", service)
             : F("{0} songs you picked are from other services. A {1} playlist can't hold them, so they're left out; a Songless Playlist can mix services.", foreign, service);
         var count = session.Included.Count;

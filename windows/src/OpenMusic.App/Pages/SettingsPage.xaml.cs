@@ -469,6 +469,7 @@ public sealed partial class SettingsPage : Page
         Body.Children.Add(Card("", T("Restore Backup"),
             T("Playlists from the file join yours, and a playlist that's in both is replaced by the file's copy. History joins yours and settings are taken over."),
             Plain(T("Open…"), "BackupRestore", RestoreBackupAsync)));
+        Body.Children.Add(AutoBackupPanel());
     }
 
     /// <summary>The settings a backup carries (docs/backup.md), under the iPhone's keys.</summary>
@@ -491,6 +492,7 @@ public sealed partial class SettingsPage : Page
         Playlists = S.Mixes.All,
         History = S.Player.RecentlyPlayed,
         Plays = S.PlayLog.Plays,
+        PlayImports = S.PlayImports.BackupText(),
         Settings = BackupSettings(),
         Shared = S.SharedRecords.Backup(),
     };
@@ -504,6 +506,7 @@ public sealed partial class SettingsPage : Page
         var plays = S.PlayLog.Restore(backup.Plays);
         var shared = S.SharedRecords.Restore(backup.Shared);
         S.SharedRecords.Flush();
+        _ = S.PlayImports.RestoreAsync(backup.PlayImports);
         var languageChanged = ApplyBackupSettings(backup.Settings);
         Log.Info($"backup: restored {backup.Playlists.Count} playlists, {backup.History.Count} history entries, {plays} new plays, {shared} shared records, {backup.Settings.Count} settings (version {backup.Version})");
         var restored = F("Restored {0} playlists, your history and your settings.", backup.Playlists.Count);

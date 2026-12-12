@@ -161,6 +161,13 @@ public struct ListeningStats: Sendable {
         self.months = months
     }
 
+    /// Years with enough listening for a Recap (at least 10 plays), newest first.
+    public static func recapYears(_ log: [PlayRecord], calendar: Calendar = .current) -> [Int] {
+        var counts: [Int: Int] = [:]
+        for play in log { counts[calendar.component(.year, from: play.at), default: 0] += 1 }
+        return counts.filter { $0.value >= 10 }.keys.sorted(by: >)
+    }
+
     public static func year(_ year: Int, _ log: [PlayRecord], calendar: Calendar = .current) -> ListeningStats {
         let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? .distantPast
         let end = calendar.date(from: DateComponents(year: year + 1, month: 1, day: 1)) ?? .distantFuture

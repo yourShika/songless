@@ -6,7 +6,7 @@ import YouTubeMusicKit
 /// One file with everything Songless keeps on the phone: playlists, history, every play (Stats) and settings. Sign-ins
 /// are not in it (they stay in the Keychain), so the file can be kept anywhere without giving access to an account.
 /// Windows writes and reads the same file (docs/backup.md).
-struct SonglessBackup: Codable {
+nonisolated struct SonglessBackup: Codable, Sendable {
     /// 2 added `plays` and the settings beyond `playback.*` and `canvas.*`; 1 still restores.
     static let currentVersion = 2
 
@@ -16,6 +16,8 @@ struct SonglessBackup: Codable {
     var history: [PlayedTrack]
     /// Every play, oldest first, without whether it is on the hub (that belongs to the device). Nil in version 1.
     var plays: [PlayLog.Play]?
+    /// The imported listening histories (`ImportedHistories`) as a text; nil when there are none.
+    var playImports: String?
     /// The settings of `BackupService.keys`, by key.
     var settings: [String: SettingValue]
     /// Every other collection that is the same on every device (`SharedRecordStore.backup`): the records' data by id, by
@@ -24,7 +26,7 @@ struct SonglessBackup: Codable {
 
     /// A setting's value. What isn't a bool, a number or a text (Flow's transitions, the equalizer's gains) is JSON in a
     /// text.
-    enum SettingValue: Codable, Equatable {
+    nonisolated enum SettingValue: Codable, Equatable, Sendable {
         case bool(Bool), number(Double), text(String)
     }
 }
@@ -114,13 +116,21 @@ enum BackupService {
 
     /// The whole backup as JSON, the way the file is written.
     static func make(from model: AppModel, defaults: UserDefaults = .standard) throws -> Data {
+        try encode(content(of: model, defaults: defaults))
+    }
+
+    static func content(of model: AppModel, defaults: UserDefaults = .standard) -> SonglessBackup {
         let plays = model.playLog.plays.map { play in
             var play = play
             play.synced = nil
             return play
         }
-        let backup = SonglessBackup(playlists: model.mixes.mixes, history: model.player.recentlyPlayed, plays: plays,
-                                    settings: settings(of: model, defaults: defaults), shared: model.sharedRecords.backup())
+        return SonglessBackup(playlists: model.mixes.mixes, history: model.player.recentlyPlayed, plays: plays, playImports: model.playImports.backupText(),
+                              settings: settings(of: model, defaults: defaults), shared: model.sharedRecords.backup())
+    }
+
+    /// Apart from `content`, so the automatic backup can encode off the main thread.
+    nonisolated static func encode(_ backup: SonglessBackup) throws -> Data {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -222,6 +232,7 @@ enum BackupService {
         let plays = model.playLog.restore(backup.plays ?? [])
         let shared = model.sharedRecords.restore(backup.shared)
         model.sharedRecords.flush()
+        Task { await model.playImports.restore(backup.playImports, cleared: model.playLog.removals.cleared) }
         let applied = apply(backup.settings, to: defaults)
         model.mixes.mergeRemoved(applied.removedMixes)
         for key in applied.skipped { diag("backup", "\(key) unreadable, kept") }
