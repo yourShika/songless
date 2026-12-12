@@ -872,6 +872,7 @@ public sealed partial class ShellPage : Page
 
     public void SetNavigationOpen(bool open)
     {
+        if (open) LayoutNavigation(IsNowPlayingOpen || IsRemoteNowPlayingOpen, ActualWidth, opening: true);
         Nav.IsPaneOpen = open;
         if (open) MakeRoomForPlayer(keepNavigation: true);
     }
@@ -968,15 +969,16 @@ public sealed partial class ShellPage : Page
 
     /// <summary>While a player is open the navigation opens beside it in a narrow window too, instead of lying over the
     /// cover; pages keep NavigationView's own way.</summary>
-    private void LayoutNavigation(bool player, double width)
+    private void LayoutNavigation(bool player, double width, bool opening = false)
     {
-        var beside = player && width >= 220 + MinPlayerWidth;
+        // Only once it is open: switching modes and closing the pane again would leave the narrow strip without its icons.
+        var beside = player && width >= 220 + MinPlayerWidth && (_navigationBeside || opening || Nav.IsPaneOpen);
         if (beside == _navigationBeside) return;
         _navigationBeside = beside;
         var open = Nav.IsPaneOpen;
         Nav.PaneDisplayMode = beside ? NavigationViewPaneDisplayMode.Left : NavigationViewPaneDisplayMode.Auto;
         // Switching modes opens or closes the pane by itself: leave it as it was (over a page it closes).
-        Nav.IsPaneOpen = open && (beside || width >= Nav.ExpandedModeThresholdWidth);
+        Nav.IsPaneOpen = (open || opening) && (beside || width >= Nav.ExpandedModeThresholdWidth);
     }
 
     /// <summary>Navigation, player and queue side by side need some width: without it, the one opened last stays.</summary>

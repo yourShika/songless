@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Now Playing: the cover's colors as a soft mesh behind everything (Controls/PaletteBackdrop), the big artwork with the
-     song in the middle (a skip slides the next cover in from the side it went), or instead of it the synced lyrics on a
+     song in the middle (a skip slides the next cover in from the side it went; a Canvas takes the cover's place), or instead of it the synced lyrics on a
      card in the song's color. The navigation and the queue open on either side (ShellPage). The Canvas (the music video's loop) plays behind it all when one is found. The
      now-playing bar stays below for the transport. -->
 <UserControl
@@ -13,22 +13,26 @@
     <Grid x:Name="ViewRoot" Background="{ThemeResource NowPlayingBackgroundBrush}">
         <!-- The song's colors and video; hidden in High Contrast (NowPlayingArtOpacity). -->
         <Grid Opacity="{ThemeResource NowPlayingArtOpacity}">
-        <local:PaletteBackdrop x:Name="Backdrop" />
-        <!-- The Canvas: a muted, looping clip of the music video, zoomed to fill (set from code). -->
+        <!-- The Canvas: a muted, looping clip of the music video, zoomed to fill (set from code). The song's colors lie over
+             it and fade away once its picture is ready. -->
         <Grid x:Name="CanvasHost" Opacity="0" IsHitTestVisible="False" />
+        <Grid x:Name="CanvasCurtain" IsHitTestVisible="False"><local:PaletteBackdrop x:Name="Backdrop" /></Grid>
         <Border x:Name="CanvasScrim" Opacity="0" IsHitTestVisible="False">
             <Border.Background>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                    <GradientStop Color="#99000000" Offset="0" />
-                    <GradientStop Color="#33000000" Offset="0.55" />
-                    <GradientStop Color="#80000000" Offset="1" />
+                <!-- Dark at the top for the buttons and at the foot for the song's title; the picture stays clear between. -->
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#66000000" Offset="0" />
+                    <GradientStop Color="#14000000" Offset="0.22" />
+                    <GradientStop Color="#14000000" Offset="0.5" />
+                    <GradientStop Color="#D9000000" Offset="1" />
                 </LinearGradientBrush>
             </Border.Background>
         </Border>
         </Grid>
 
-        <!-- The middle: the cover, or the lyrics in its place. -->
-        <Grid x:Name="Layout" Padding="48,56,48,32">
+        <!-- The middle: the cover, or the lyrics in its place. While a Canvas shows there is no cover, and the song's title
+             sits at the foot of the picture (its right-click menu is then anywhere on it). -->
+        <Grid x:Name="Layout" Padding="48,56,48,32" Background="Transparent" ContextRequested="Layout_ContextRequested">
             <StackPanel x:Name="ArtPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
                 <!-- The cover: each song's cover is its own layer, so a skip can slide one out while the next slides in.
                      Right-click: the song's menu. -->
@@ -37,7 +41,11 @@
                         <ScaleTransform x:Name="CoverScale" ScaleX="1" ScaleY="1" />
                     </Grid.RenderTransform>
                 </Grid>
-                <Grid Margin="0,26,0,0" ColumnSpacing="12">
+                <StackPanel x:Name="SongPanel" Margin="0,26,0,0" Spacing="6">
+                <StackPanel.RenderTransform>
+                    <TranslateTransform x:Name="SongMove" />
+                </StackPanel.RenderTransform>
+                <Grid ColumnSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -76,6 +84,7 @@
                 <!-- Lyrics are on, but this song has none: the cover stays, and this says why. -->
                 <TextBlock x:Name="LyricsNote" Text="{x:Bind Player.LyricsStatus, Mode=OneWay}" Visibility="Collapsed" Margin="0,10,0,0" TextWrapping="Wrap"
                            Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" AutomationProperties.AutomationId="NowPlayingLyricsNote" />
+                </StackPanel>
             </StackPanel>
 
             <!-- The lyrics card: the cover's middle color, deepened, with a soft light from the top left. -->

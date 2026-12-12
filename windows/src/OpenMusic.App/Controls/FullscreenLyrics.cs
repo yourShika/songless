@@ -41,7 +41,6 @@ internal sealed partial class FullscreenLyrics : Grid
         Background = new SolidColorBrush(Microsoft.UI.Colors.Black);
         Visibility = Visibility.Collapsed;
         AutomationProperties.SetAutomationId(this, "FullscreenLyrics");
-        Children.Add(_backdrop);
 
         // The Canvas, under a scrim dark enough for white lyrics.
         var canvasHost = new Grid { Opacity = 0, IsHitTestVisible = false };
@@ -53,8 +52,10 @@ internal sealed partial class FullscreenLyrics : Grid
         var mark = new Button { Padding = new Thickness(10, 4, 10, 4), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(0), Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x33, 0, 0, 0)), Visibility = Visibility.Collapsed, Content = markContent };
         AutomationProperties.SetAutomationId(mark, "FullscreenCanvasMark");
         Children.Add(canvasHost);
+        var curtain = new Grid { IsHitTestVisible = false, Children = { _backdrop } };
+        Children.Add(curtain);
         Children.Add(scrim);
-        _canvas = new CanvasLayer(canvasHost, scrim, mark, markText);
+        _canvas = new CanvasLayer(canvasHost, curtain, scrim, mark, markText);
 
         // Left the song, right the lyrics.
         var layout = _layout;
