@@ -4,7 +4,7 @@ namespace OpenMusic.App.Services;
 /// <summary>The self-test's commands for backups, playlist files and imports (demo runs, no file pickers):
 /// <c>autobackup &lt;folder&gt;|off|run</c> switches the weekly backup on into a folder, off, or makes one now;
 /// <c>songless-save &lt;file&gt;</c> writes the first Songless playlist as a .songless file, <c>songless-open &lt;file&gt;</c>
-/// opens one (the dialog isn't in the captures: PopupShot).</summary>
+/// opens one.</summary>
 internal static class SelfTestImports
 {
     public static async Task<bool> Run(string command, string arg)

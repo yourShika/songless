@@ -27,6 +27,8 @@ public sealed record SonglessBackup
     public IReadOnlyList<PlayedTrack> History { get; init; } = [];
     /// <summary>The play log (Stats, Recap), oldest first. Empty in a version 1 file.</summary>
     public IReadOnlyList<PlayLog.Play> Plays { get; init; } = [];
+    /// <summary>The imported listening histories (<see cref="ImportedHistories"/>) as a text; null when there are none.</summary>
+    public string? PlayImports { get; init; }
     /// <summary>bool, double or string values by key.</summary>
     public IReadOnlyDictionary<string, object> Settings { get; init; } = new Dictionary<string, object>();
 
@@ -74,6 +76,7 @@ public sealed record SonglessBackup
             ["settings"] = settings,
             ["version"] = Version,
         };
+        if (PlayImports is not null) root["playImports"] = PlayImports;
         return root.ToJsonString(MixStore.Indented);
     }
 
@@ -120,6 +123,7 @@ public sealed record SonglessBackup
             Playlists = MixStore.FromNode(playlists),
             History = history,
             Plays = [.. plays.OrderBy(play => play.At)],
+            PlayImports = root["playImports"] is JsonValue imports && imports.TryGetValue<string>(out var text) ? text : null,
             Settings = settings,
         };
     }

@@ -1,0 +1,174 @@
+{
+ "cases": [
+  {
+   "name": "Spotify, extended",
+   "files": [
+    "[{\"ts\": \"2021-03-04T12:03:30Z\", \"platform\": \"ios\", \"ms_played\": 210000, \"conn_country\": \"DE\", \"master_metadata_track_name\": \"Paper Moon\", \"master_metadata_album_artist_name\": \"Blue Foxes\", \"master_metadata_album_album_name\": \"Night Rails\", \"spotify_track_uri\": \"spotify:track:1aB2cD3eF4gH5iJ6kL7mN8\", \"episode_name\": null, \"episode_show_name\": null, \"reason_start\": \"trackdone\", \"shuffle\": false, \"offline_timestamp\": 1614834000, \"incognito_mode\": false}, {\"ts\": \"2021-03-04T12:05:00Z\", \"platform\": \"ios\", \"ms_played\": 29999, \"conn_country\": \"DE\", \"master_metadata_track_name\": \"Regen\", \"master_metadata_album_artist_name\": \"Anna Ö\", \"master_metadata_album_album_name\": \"Wetter\", \"spotify_track_uri\": \"spotify:track:9oP0qR1sT2uV3wX4yZ5aB6\", \"episode_name\": null, \"episode_show_name\": null, \"reason_start\": \"trackdone\", \"shuffle\": false, \"offline_timestamp\": 1614834000, \"incognito_mode\": false}, {\"ts\": \"2021-03-04T12:05:40Z\", \"platform\": \"ios\", \"ms_played\": 30000, \"conn_country\": \"DE\", \"master_metadata_track_name\": \"Regen\", \"master_metadata_album_artist_name\": \"Anna Ö\", \"master_metadata_album_album_name\": \"Wetter\", \"spotify_track_uri\": \"spotify:track:9oP0qR1sT2uV3wX4yZ5aB6\", \"episode_name\": null, \"episode_show_name\": null, \"reason_start\": \"trackdone\", \"shuffle\": false, \"offline_timestamp\": 1614834000, \"incognito_mode\": false}, {\"ts\": \"2021-03-04T13:00:00Z\", \"platform\": \"ios\", \"ms_played\": 3600000, \"conn_country\": \"DE\", \"master_metadata_track_name\": null, \"master_metadata_album_artist_name\": null, \"master_metadata_album_album_name\": null, \"spotify_track_uri\": null, \"episode_name\": \"Folge 12\", \"episode_show_name\": \"Ein Podcast\", \"reason_start\": \"trackdone\", \"shuffle\": false, \"offline_timestamp\": 1614834000, \"incognito_mode\": false}, {\"ts\": \"2021-03-04T14:00:00Z\", \"platform\": \"ios\", \"ms_played\": 200000, \"conn_country\": \"DE\", \"master_metadata_track_name\": \"Hidden\", \"master_metadata_album_artist_name\": \"Blue Foxes\", \"master_metadata_album_album_name\": \"Night Rails\", \"spotify_track_uri\": null, \"episode_name\": null, \"episode_show_name\": null, \"reason_start\": \"trackdone\", \"shuffle\": false, \"offline_timestamp\": 1614834000, \"incognito_mode\": true}, {\"ts\": \"2021-03-04T16:00:00Z\", \"platform\": \"ios\", \"ms_played\": 5400000, \"conn_country\": \"DE\", \"master_metadata_track_name\": \"Long Set\", \"master_metadata_album_artist_name\": \"Duo X\", \"master_metadata_album_album_name\": \"\", \"spotify_track_uri\": \"spotify:track:8Nm7Lk6Ji5Hg4Fe3Dc2Ba1\", \"episode_name\": null, \"episode_show_name\": null, \"reason_start\": \"trackdone\", \"shuffle\": false, \"offline_timestamp\": 1614834000, \"incognito_mode\": false}, {\"ts\": \"when?\", \"platform\": \"ios\", \"ms_played\": 200000, \"conn_country\": \"DE\", \"master_metadata_track_name\": \"Paper Moon\", \"master_metadata_album_artist_name\": \"Blue Foxes\", \"master_metadata_album_album_name\": \"Night Rails\", \"spotify_track_uri\": \"spotify:track:1aB2cD3eF4gH5iJ6kL7mN8\", \"episode_name\": null, \"episode_show_name\": null, \"reason_start\": \"trackdone\", \"shuffle\": false, \"offline_timestamp\": 1614834000, \"incognito_mode\": false}]"
+   ],
+   "short": 1,
+   "notSongs": 1,
+   "hidden": 1,
+   "unreadable": 1,
+   "plays": [
+    "1614859200|210|spotify|1aB2cD3eF4gH5iJ6kL7mN8|Blue Foxes|Paper Moon|Night Rails",
+    "1614859510|30|spotify|9oP0qR1sT2uV3wX4yZ5aB6|Anna Ö|Regen|Wetter",
+    "1614868200|600|spotify|8Nm7Lk6Ji5Hg4Fe3Dc2Ba1|Duo X|Long Set|"
+   ]
+  },
+  {
+   "name": "Spotify, account data",
+   "files": [
+    "[{\"endTime\": \"2023-11-01 21:37\", \"artistName\": \"Blue Foxes\", \"trackName\": \"Paper Moon\", \"msPlayed\": 120000}, {\"endTime\": \"2023-11-01 21:38\", \"artistName\": \"Blue Foxes\", \"trackName\": \"Skipped\", \"msPlayed\": 4000}, {\"endTime\": \"2023-11-01 22:00\", \"podcastName\": \"Ein Podcast\", \"episodeName\": \"Folge 1\", \"msPlayed\": 900000}]"
+   ],
+   "short": 1,
+   "notSongs": 1,
+   "hidden": 0,
+   "unreadable": 0,
+   "plays": [
+    "1698874500|120|spotify||Blue Foxes|Paper Moon|"
+   ]
+  },
+  {
+   "name": "Both of Spotify's with the same weeks: each play once, with its id",
+   "files": [
+    "[{\"endTime\": \"2023-11-01 21:37\", \"artistName\": \"Blue Foxes\", \"trackName\": \"Paper Moon\", \"msPlayed\": 120000}, {\"endTime\": \"2023-11-02 08:00\", \"artistName\": \"Blue Foxes\", \"trackName\": \"Paper Moon\", \"msPlayed\": 120000}]",
+    "[{\"ts\": \"2023-11-01T21:37:44Z\", \"platform\": \"ios\", \"ms_played\": 120400, \"conn_country\": \"DE\", \"master_metadata_track_name\": \"Paper Moon\", \"master_metadata_album_artist_name\": \"Blue Foxes\", \"master_metadata_album_album_name\": \"Night Rails\", \"spotify_track_uri\": \"spotify:track:1aB2cD3eF4gH5iJ6kL7mN8\", \"episode_name\": null, \"episode_show_name\": null, \"reason_start\": \"trackdone\", \"shuffle\": false, \"offline_timestamp\": 1614834000, \"incognito_mode\": false}]"
+   ],
+   "short": 0,
+   "notSongs": 0,
+   "hidden": 0,
+   "unreadable": 0,
+   "plays": [
+    "1698874500|120|spotify|1aB2cD3eF4gH5iJ6kL7mN8|Blue Foxes|Paper Moon|Night Rails",
+    "1698911880|120|spotify|1aB2cD3eF4gH5iJ6kL7mN8|Blue Foxes|Paper Moon|Night Rails"
+   ]
+  },
+  {
+   "name": "Takeout as JSON, in three languages, newest first",
+   "files": [
+    "[{\"header\": \"YouTube Music\", \"title\": \"Obejrzano: Zażółć\", \"titleUrl\": \"https://music.youtube.com/watch?v=aaaaaaaaaa4\", \"time\": \"2022-01-05T20:20:00.500Z\", \"products\": [\"YouTube\"], \"activityControls\": [\"YouTube watch history\"], \"subtitles\": [{\"name\": \"Kasia Nowa\", \"url\": \"https://www.youtube.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx\"}]}, {\"header\": \"YouTube Music\", \"title\": \"Regen angesehen\", \"titleUrl\": \"https://www.youtube.com/watch?v=aaaaaaaaaa3&list=RDAMVM\", \"time\": \"2022-01-05T20:10:00Z\", \"products\": [\"YouTube\"], \"activityControls\": [\"YouTube watch history\"], \"subtitles\": [{\"name\": \"Anna Ö - Topic\", \"url\": \"https://www.youtube.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx\"}]}, {\"header\": \"YouTube Music\", \"title\": \"Watched Skipped Song\", \"titleUrl\": \"https://www.youtube.com/watch?v=aaaaaaaaaa2\", \"time\": \"2022-01-05T20:09:40Z\", \"products\": [\"YouTube\"], \"activityControls\": [\"YouTube watch history\"], \"subtitles\": [{\"name\": \"Blue Foxes - Topic\", \"url\": \"https://www.youtube.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx\"}]}, {\"header\": \"YouTube\", \"title\": \"Watched How to fix a bike\", \"titleUrl\": \"https://www.youtube.com/watch?v=bbbbbbbbbb1\", \"time\": \"2022-01-05T20:02:00Z\", \"products\": [\"YouTube\"], \"activityControls\": [\"YouTube watch history\"], \"subtitles\": [{\"name\": \"Bike Guy\", \"url\": \"https://www.youtube.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx\"}]}, {\"header\": \"YouTube Music\", \"title\": \"Watched Paper Moon\", \"titleUrl\": \"https://www.youtube.com/watch?v=aaaaaaaaaa1\", \"time\": \"2022-01-05T20:00:00.123Z\", \"products\": [\"YouTube\"], \"activityControls\": [\"YouTube watch history\"], \"subtitles\": [{\"name\": \"Blue Foxes - Topic\", \"url\": \"https://www.youtube.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx\"}]}, {\"header\": \"YouTube Music\", \"title\": \"Watched Paper Moon\", \"titleUrl\": \"https://www.youtube.com/watch?v=aaaaaaaaaa1\", \"time\": \"2022-01-05T20:00:00.123Z\", \"products\": [\"YouTube\"], \"activityControls\": [\"YouTube watch history\"], \"subtitles\": [{\"name\": \"Blue Foxes - Topic\", \"url\": \"https://www.youtube.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx\"}]}, {\"header\": \"YouTube Music\", \"title\": \"Watched https://www.youtube.com/watch?v=aaaaaaaaaa9\", \"titleUrl\": \"https://www.youtube.com/watch?v=aaaaaaaaaa9\", \"time\": \"2022-01-05T19:00:00Z\", \"products\": [\"YouTube\"], \"activityControls\": [\"YouTube watch history\"]}]"
+   ],
+   "short": 0,
+   "notSongs": 2,
+   "hidden": 0,
+   "unreadable": 0,
+   "skippedSoon": 1,
+   "plays": [
+    "1641412800|120|youtubeMusic|aaaaaaaaaa1|Blue Foxes|Paper Moon|",
+    "1641413400|180|youtubeMusic|aaaaaaaaaa3|Anna Ö|Regen|",
+    "1641414000|180|youtubeMusic|aaaaaaaaaa4|Kasia Nowa|Zażółć|"
+   ]
+  },
+  {
+   "name": "Takeout as HTML, in three languages",
+   "files": [
+    "<html><head><title>My Activity History</title><style>a{color:#fff}</style></head><body><div class=\"mdl-grid\"><div class=\"outer-cell mdl-cell mdl-cell--12-col mdl-shadow--2dp\"><div class=\"mdl-grid\"><div class=\"header-cell mdl-cell mdl-cell--12-col\"><p class=\"mdl-typography--title\">YouTube Music<br></p></div><div class=\"content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1\">Watched <a href=\"https://music.youtube.com/watch?v=aaaaaaaaaa1\">Rock &amp; Rain</a><br><a href=\"https://www.youtube.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx\">Blue Foxes - Topic</a><br>Jan 5, 2022, 10:11:12 PM CET<br></div><div class=\"content-cell mdl-cell mdl-cell--12-col mdl-typography--caption\"><b>Products:</b><br>&emsp;YouTube<br></div></div></div><div class=\"outer-cell mdl-cell mdl-cell--12-col mdl-shadow--2dp\"><div class=\"mdl-grid\"><div class=\"header-cell mdl-cell mdl-cell--12-col\"><p class=\"mdl-typography--title\">YouTube Music<br></p></div><div class=\"content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1\"><a href=\"https://www.youtube.com/watch?v=aaaaaaaaaa3&amp;feature=share\">Regen</a> angesehen<br><a href=\"https://www.youtube.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx\">Anna Ö - Topic</a><br>05.07.2022, 00:11:12 MESZ<br></div><div class=\"content-cell mdl-cell mdl-cell--12-col mdl-typography--caption\"><b>Products:</b><br>&emsp;YouTube<br></div></div></div><div class=\"outer-cell mdl-cell mdl-cell--12-col mdl-shadow--2dp\"><div class=\"mdl-grid\"><div class=\"header-cell mdl-cell mdl-cell--12-col\"><p class=\"mdl-typography--title\">YouTube Music<br></p></div><div class=\"content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1\"><a href=\"https://www.youtube.com/watch?v=aaaaaaaaaa5\">Nacht</a> angesehen<br><a href=\"https://www.youtube.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx\">Duo X - Topic</a><br>6. März 2022, 08:00:00 MEZ<br></div><div class=\"content-cell mdl-cell mdl-cell--12-col mdl-typography--caption\"><b>Products:</b><br>&emsp;YouTube<br></div></div></div><div class=\"outer-cell mdl-cell mdl-cell--12-col mdl-shadow--2dp\"><div class=\"mdl-grid\"><div class=\"header-cell mdl-cell mdl-cell--12-col\"><p class=\"mdl-typography--title\">YouTube Music<br></p></div><div class=\"content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1\">Obejrzano: <a href=\"https://www.youtube.com/watch?v=aaaaaaaaaa4\">Zażółć</a><br><a href=\"https://www.youtube.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx\">Kasia Nowa - Topic</a><br>7 paź 2022, 12:00:00 GMT+02:00<br></div><div class=\"content-cell mdl-cell mdl-cell--12-col mdl-typography--caption\"><b>Products:</b><br>&emsp;YouTube<br></div></div></div><div class=\"outer-cell mdl-cell mdl-cell--12-col mdl-shadow--2dp\"><div class=\"mdl-grid\"><div class=\"header-cell mdl-cell mdl-cell--12-col\"><p class=\"mdl-typography--title\">YouTube<br></p></div><div class=\"content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1\">Watched <a href=\"https://www.youtube.com/watch?v=bbbbbbbbbb1\">How to fix a bike</a><br><a href=\"https://www.youtube.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx\">Bike Guy</a><br>Oct 8, 2022, 12:00:00 AM UTC<br></div><div class=\"content-cell mdl-cell mdl-cell--12-col mdl-typography--caption\"><b>Products:</b><br>&emsp;YouTube<br></div></div></div><div class=\"outer-cell mdl-cell mdl-cell--12-col mdl-shadow--2dp\"><div class=\"mdl-grid\"><div class=\"header-cell mdl-cell mdl-cell--12-col\"><p class=\"mdl-typography--title\">YouTube Music<br></p></div><div class=\"content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1\">Watched <a href=\"https://www.youtube.com/watch?v=aaaaaaaaaa1\">Rock &amp; Rain</a><br><a href=\"https://www.youtube.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx\">Blue Foxes - Topic</a><br>Thermidor 5, 12:00:00 AM UTC<br></div><div class=\"content-cell mdl-cell mdl-cell--12-col mdl-typography--caption\"><b>Products:</b><br>&emsp;YouTube<br></div></div></div></div></body></html>"
+   ],
+   "short": 0,
+   "notSongs": 1,
+   "hidden": 0,
+   "unreadable": 1,
+   "skippedSoon": 0,
+   "plays": [
+    "1641417072|180|youtubeMusic|aaaaaaaaaa1|Blue Foxes|Rock & Rain|",
+    "1646550000|180|youtubeMusic|aaaaaaaaaa5|Duo X|Nacht|",
+    "1656972672|180|youtubeMusic|aaaaaaaaaa3|Anna Ö|Regen|",
+    "1665136800|180|youtubeMusic|aaaaaaaaaa4|Kasia Nowa|Zażółć|"
+   ]
+  },
+  {
+   "name": "Escapes, odd types, and a file cut off in the middle",
+   "files": [
+    "﻿[ 1, null, {\"ts\":\"2021-03-04T12:03:30Z\",\"ms_played\":210000.0,\"extra\":{\"a\":[1,{\"b\":\"]}\\\"\"}]},\"master_metadata_track_name\":\"Caf\\u00e9 \\\"Noir\\\"\\ud83c\\udfb5\",\"master_metadata_album_artist_name\":\"A\\/B\",\"master_metadata_album_album_name\":7,\"spotify_track_uri\":\"spotify:local:x\"},{\"ts\":\"2021-03-04T12:10:00Z\",\"ms_played\":\"lots\",\"master_metadata_track_name\":\"X\",\"master_metadata_album_artist_name\":\"Y\"},{\"ts\":\"2021-03-04T13:03:30Z\",\"ms_pl"
+   ],
+   "short": 0,
+   "notSongs": 0,
+   "hidden": 0,
+   "unreadable": 1,
+   "plays": [
+    "1614859200|210|spotify||A/B|Café \"Noir\"🎵|"
+   ]
+  },
+  {
+   "name": "Not a history",
+   "files": [
+    "{\"username\":\"x\"}",
+    "[{\"a\":1},{\"b\":2}]",
+    "hello",
+    "[]",
+    "<html><body>Hi</body></html>",
+    "[{\"title\":\"A playlist\",\"time\":\"2021-03-04T12:10:00Z\"}]"
+   ],
+   "files_found": 0,
+   "short": 0,
+   "notSongs": 0,
+   "hidden": 0,
+   "unreadable": 0,
+   "plays": []
+  }
+ ],
+ "times": [
+  [
+   "2021-03-04T05:06:07Z",
+   1614834367
+  ],
+  [
+   "2021-03-04T05:06:07.123Z",
+   1614834367
+  ],
+  [
+   "2021-03-04T05:06:07+01:00",
+   1614830767
+  ],
+  [
+   "2024-02-29 23:59",
+   1709251140
+  ],
+  [
+   "2000-01-01T00:00:00Z",
+   null
+  ],
+  [
+   "2021-13-04T05:06:07Z",
+   null
+  ],
+  [
+   "2021-3-4 5:06",
+   null
+  ],
+  [
+   "",
+   null
+  ]
+ ],
+ "words": [
+  [
+   "Jan 5, 2022, 12:11:12 AM EST",
+   1641359472
+  ],
+  [
+   "31.12.2021, 23:59:59 MEZ",
+   1640991599
+  ],
+  [
+   "5. Jan. 2022, 22:11:12 MEZ",
+   1641417072
+  ],
+  [
+   "5 sty 2022, 22:11:12 CET",
+   1641417072
+  ],
+  [
+   "5 sty 2022, 22:11:12 XYZ",
+   1641420672
+  ],
+  [
+   "Artist: 12 songs",
+   null
+  ],
+  [
+   "yesterday",
+   null
+  ]
+ ]
+}

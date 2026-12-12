@@ -1,0 +1,246 @@
+{
+ "songs": [
+  [
+   "spotify",
+   "1aB2cD3eF4gH5iJ6kL7mN8",
+   "Paper Moon",
+   "Blue Foxes",
+   ""
+  ],
+  [
+   "spotify",
+   "",
+   "Paper Moon",
+   "Blue Foxes",
+   ""
+  ],
+  [
+   "spotify",
+   "9oP0qR1sT2uV3wX4yZ5aB6",
+   "Regen",
+   "Anna Ö",
+   "Wetter"
+  ],
+  [
+   "youtubeMusic",
+   "aaaaaaaaaa1",
+   "Paper Moon",
+   "Blue Foxes",
+   ""
+  ],
+  [
+   "spotify",
+   "",
+   "Only a Name",
+   "Somebody",
+   ""
+  ]
+ ],
+ "cases": [
+  {
+   "name": "nothing imported",
+   "log": [
+    {
+     "id": "spotify:1aB2cD3eF4gH5iJ6kL7mN8",
+     "title": "Paper Moon",
+     "artist": "Blue Foxes",
+     "at": 1700000000,
+     "seconds": 200
+    }
+   ],
+   "imports": [],
+   "added": [],
+   "plays": [
+    "1700000000|spotify:1aB2cD3eF4gH5iJ6kL7mN8|200"
+   ]
+  },
+  {
+   "name": "the same play by id, by name, and at the song's end; another service's is another song",
+   "log": [
+    {
+     "id": "spotify:1aB2cD3eF4gH5iJ6kL7mN8",
+     "title": "Paper Moon",
+     "artist": "Blue Foxes",
+     "at": 1700000000,
+     "seconds": 200
+    },
+    {
+     "id": "spotify:1aB2cD3eF4gH5iJ6kL7mN8",
+     "title": "Paper Moon",
+     "artist": "Blue Foxes",
+     "at": 1700001000,
+     "seconds": 200
+    }
+   ],
+   "imports": [
+    [
+     [
+      0,
+      1699999910,
+      100
+     ],
+     [
+      1,
+      1700000790,
+      200
+     ],
+     [
+      0,
+      1700002000,
+      100
+     ],
+     [
+      3,
+      1700003000,
+      180
+     ]
+    ]
+   ],
+   "added": [
+    2
+   ],
+   "plays": [
+    "1700000000|spotify:1aB2cD3eF4gH5iJ6kL7mN8|200",
+    "1700001000|spotify:1aB2cD3eF4gH5iJ6kL7mN8|200",
+    "1700002000|spotify:1aB2cD3eF4gH5iJ6kL7mN8|100",
+    "1700003000|youtubeMusic:aaaaaaaaaa1|180"
+   ]
+  },
+  {
+   "name": "just outside",
+   "log": [
+    {
+     "id": "spotify:1aB2cD3eF4gH5iJ6kL7mN8",
+     "title": "Paper Moon",
+     "artist": "Blue Foxes",
+     "at": 1700000000,
+     "seconds": 200
+    }
+   ],
+   "imports": [
+    [
+     [
+      0,
+      1699999809,
+      100
+     ],
+     [
+      0,
+      1700000091,
+      100
+     ]
+    ]
+   ],
+   "added": [
+    2
+   ],
+   "plays": [
+    "1699999809|spotify:1aB2cD3eF4gH5iJ6kL7mN8|100",
+    "1700000000|spotify:1aB2cD3eF4gH5iJ6kL7mN8|200",
+    "1700000091|spotify:1aB2cD3eF4gH5iJ6kL7mN8|100"
+   ]
+  },
+  {
+   "name": "two imports with the same plays: the first one's count, and the one with an id names the song",
+   "log": [],
+   "imports": [
+    [
+     [
+      1,
+      1700000000,
+      120
+     ],
+     [
+      4,
+      1700000500,
+      100
+     ]
+    ],
+    [
+     [
+      0,
+      1700000059,
+      120
+     ],
+     [
+      0,
+      1700000090,
+      60
+     ],
+     [
+      2,
+      1700000900,
+      100
+     ]
+    ]
+   ],
+   "added": [
+    2,
+    2
+   ],
+   "plays": [
+    "1700000000|spotify:1aB2cD3eF4gH5iJ6kL7mN8|120",
+    "1700000090|spotify:1aB2cD3eF4gH5iJ6kL7mN8|60",
+    "1700000500|spotify:import:somebody|only a name|100",
+    "1700000900|spotify:9oP0qR1sT2uV3wX4yZ5aB6|100"
+   ]
+  },
+  {
+   "name": "taken out of the statistics before",
+   "log": [
+    {
+     "id": "spotify:9oP0qR1sT2uV3wX4yZ5aB6",
+     "title": "Regen",
+     "artist": "Anna Ö",
+     "at": 1700009000,
+     "seconds": 200
+    }
+   ],
+   "removed": [
+    [
+     "spotify:1aB2cD3eF4gH5iJ6kL7mN8",
+     1700000010
+    ]
+   ],
+   "imports": [
+    [
+     [
+      0,
+      1700000000,
+      120
+     ],
+     [
+      0,
+      1700000100,
+      120
+     ]
+    ]
+   ],
+   "added": [
+    1
+   ],
+   "plays": [
+    "1700000100|spotify:1aB2cD3eF4gH5iJ6kL7mN8|120",
+    "1700009000|spotify:9oP0qR1sT2uV3wX4yZ5aB6|200"
+   ]
+  },
+  {
+   "name": "everything cleared since",
+   "log": [],
+   "cleared": true,
+   "imports": [
+    [
+     [
+      0,
+      1700000000,
+      120
+     ]
+    ]
+   ],
+   "added": [
+    0
+   ],
+   "plays": []
+  }
+ ]
+}

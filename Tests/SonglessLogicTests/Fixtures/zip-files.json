@@ -1,0 +1,84 @@
+{
+ "small": "UEsDBBQAAAAAAE6rjF0AAAAAAAAAAAAAAAAIAAAATXkgRGF0YS9QSwMEFAAAAAAAAAAhWLgyL0wDAAAAAwAAACUAAABNeSBEYXRhL1N0cmVhbWluZ0hpc3RvcnlfbXVzaWNfMC5qc29uWzFdUEsDBBQAAAAIAAAAIVinA57KBwAAACEAAAAWAAAATXkgRGF0YS9lbmRzb25nXzEuanNvbos20sELYwFQSwECFAAUAAAAAABOq4xdAAAAAAAAAAAAAAAACAAAAAAAAAAAABAA/UEAAAAATXkgRGF0YS9QSwECFAAUAAAAAAAAACFYuDIvTAMAAAADAAAAJQAAAAAAAAAAAAAAgAEmAAAATXkgRGF0YS9TdHJlYW1pbmdIaXN0b3J5X211c2ljXzAuanNvblBLAQIUABQAAAAIAAAAIVinA57KBwAAACEAAAAWAAAAAAAAAAAAAACAAWwAAABNeSBEYXRhL2VuZHNvbmdfMS5qc29uUEsFBgAAAAADAAMAzQAAAKcAAAAHAG1hZGUgdXA=",
+ "wide": "UEsDBC0AAAAAAAAAAAAjEF6z//////////8GABQAYS5qc29uAQAQAAQAAAAAAAAABAAAAAAAAABbNjRdUEsBAi0ALQAAAAAAAAAAACMQXrP//////////wYAIgAAAAAAAAAAAAAA/////2EuanNvbgkAAgAAAAEAGAAEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAABQSwYGLAAAAAAAAAAtAC0AAAAAAAAAAAABAAAAAAAAAAEAAAAAAAAAVgAAAAAAAAA8AAAAAAAAAFBLBgcAAAAAkgAAAAAAAAABAAAAUEsFBgAAAAD///////////////8AAA==",
+ "names": [
+  {
+   "name": "by name, in three languages",
+   "files": [
+    [
+     "Takeout/YouTube und YouTube Music/Verlauf/Wiedergabeverlauf.json",
+     9
+    ],
+    [
+     "Takeout/archive_browser.html",
+     5
+    ],
+    [
+     "Spotify Extended Streaming History/Streaming_History_Audio_2021_3.json",
+     9
+    ],
+    [
+     "x/historia-oglądania.html",
+     9
+    ],
+    [
+     "x/watch-history.json",
+     900000000
+    ],
+    [
+     "MyData/StreamingHistory1.json",
+     9
+    ],
+    [
+     "MyData/Playlist1.json",
+     9
+    ],
+    [
+     "__MACOSX/x/._watch-history.json",
+     1
+    ],
+    [
+     "endsong_0.json",
+     9
+    ],
+    [
+     "Streaming_History.pdf",
+     9
+    ]
+   ],
+   "expect": [
+    "MyData/StreamingHistory1.json",
+    "Spotify Extended Streaming History/Streaming_History_Audio_2021_3.json",
+    "Takeout/YouTube und YouTube Music/Verlauf/Wiedergabeverlauf.json",
+    "endsong_0.json",
+    "x/historia-oglądania.html",
+    "x/watch-history.json"
+   ]
+  },
+  {
+   "name": "under another name",
+   "files": [
+    [
+     "b/verlauf.JSON",
+     9
+    ],
+    [
+     "a/liste.html",
+     9
+    ],
+    [
+     "big.json",
+     60000000
+    ],
+    [
+     "c.txt",
+     9
+    ]
+   ],
+   "expect": [
+    "a/liste.html",
+    "b/verlauf.JSON"
+   ]
+  }
+ ]
+}
