@@ -180,7 +180,9 @@ public struct ListeningImport: Sendable {
             return true
         }
         let url = Self.part(of: lines[0], from: "href=\"", to: "\"").map { Self.plain($0) }
-        let link = Self.part(of: lines[0], from: "<a ", to: "</a>").flatMap { $0.firstIndex(of: ">").map { i in String($0[$0.index(after: i)...]) } } ?? ""
+        let link = Self.part(of: lines[0], from: "<a ", to: "</a>").flatMap { tag in
+            tag.firstIndex(of: ">").map { String(tag[tag.index(after: $0)...]) }
+        } ?? ""
         let title = link.isEmpty ? Self.withoutWatched(Self.plain(lines[0])) : Self.plain(link)
         let channel = lines[1].contains("<a ") ? Self.plain(lines[1]) : nil
         addWatched(title: title, url: url, channel: channel, header: header, at: at)

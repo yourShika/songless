@@ -72,7 +72,7 @@ struct StatsPage: View {
 
     var body: some View {
         let isWaiting = !model.playImports.isEmpty && counted == nil
-        let stats = counted?.stats ?? stats
+        let stats = counted?.stats ?? self.stats
         List {
             if isWaiting {
                 HStack {
