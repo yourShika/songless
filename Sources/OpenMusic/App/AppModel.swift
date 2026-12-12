@@ -490,7 +490,8 @@ final class AppModel {
         isMock = environment["OPENMUSIC_MOCK"] == "1" || dataset == .demo
         if isMock {
             let latency = Int(environment["OPENMUSIC_MOCK_LATENCY"] ?? "") ?? 0
-            let mocks = ProviderID.allCases.map { MockProvider(id: $0, dataset: dataset) }
+            // The services the Mac app has (no SoundCloud), as below.
+            let mocks = [ProviderID.youtubeMusic, .spotify].map { MockProvider(id: $0, dataset: dataset) }
             for mock in mocks { mock.latency = .milliseconds(latency) }
             providers = mocks
         } else {

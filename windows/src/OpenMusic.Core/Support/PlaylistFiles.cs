@@ -151,7 +151,8 @@ public static class PlaylistFiles
             var line = raw.Trim().TrimStart('\uFEFF');
             if (line.StartsWith("#PLAYLIST:", StringComparison.OrdinalIgnoreCase) && line[10..].Trim() is { Length: > 0 } name) return name;
         }
-        return Path.GetFileNameWithoutExtension(fileName ?? "") is { Length: > 0 } file ? file : "Imported Playlist";
+        // Windows paths also where the tests run on Linux, whose Path doesn't know the backslash.
+        return Path.GetFileNameWithoutExtension((fileName ?? "").Replace('\\', '/').Split('/').Last()) is { Length: > 0 } file ? file : "Imported Playlist";
     }
 
     public static IReadOnlyList<PlaylistFileEntry> Read(string text, string? fileName = null)

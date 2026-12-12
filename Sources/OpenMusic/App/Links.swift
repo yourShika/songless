@@ -18,6 +18,8 @@ nonisolated enum WebLinks {
             let id = p.providerID.hasPrefix("VL") ? String(p.providerID.dropFirst(2)) : p.providerID
             return URL(string: "https://music.youtube.com/playlist?list=\(id)")
         case (.playlist(let p), .spotify): return URL(string: "https://open.spotify.com/playlist/\(p.providerID)")
+        // SoundCloud's addresses are names, not ids: its items keep the page they came with.
+        case (_, .soundcloud): return item.webURL
         }
     }
 

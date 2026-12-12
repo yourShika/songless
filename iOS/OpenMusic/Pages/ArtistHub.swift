@@ -387,13 +387,13 @@ final class ArtistHub {
     /// Loads the origin's page and, at the same time, looks for the artist on the other services and loads those.
     /// Each service shows as soon as it's ready; one failing doesn't stop the others.
     func load(_ model: AppModel, force: Bool) async {
+        let origin = self.origin
         let others = model.browseProviders(.search).map(\.id).filter { $0 != origin.provider }
         let ordered = ProviderID.allCases.filter { others.contains($0) }
         order = [origin.provider] + ordered
         for gone in slots.keys where !order.contains(gone) { slots.removeValue(forKey: gone) }
         if force { followOverride = [:] }
         // Main-actor tasks side by side: each publishes as it finishes.
-        let origin = self.origin
         let tasks = [Task { await self.loadDetail(origin, model: model, force: force) }]
             + ordered.map { service in Task { await self.link(service, model: model, force: force) } }
         await withTaskCancellationHandler {
