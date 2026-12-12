@@ -432,6 +432,7 @@ private struct PlaylistContent: View {
             .padding(.bottom, 32)
         }
         .modifier(CoverColors(artwork: playlist.artwork, palette: $palette))
+        .environment(\.openPlaylist, .service(playlist.id))
         .tint(tint.accent)
         .collapsingTitle(playlist.title, after: CoverHeader.artworkSide(short: isShortScreen) + 60)
         .onAppear { if continuation == nil, more.isEmpty, reordered == nil { continuation = detail.continuation } }

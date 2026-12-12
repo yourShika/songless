@@ -175,6 +175,7 @@ struct AddToMixMenu: View {
     /// A stand-in as the song that was chosen: that one goes into the playlist.
     let item: MediaItem
     @Environment(AppModel.self) private var model
+    @Environment(\.openPlaylist) private var openPlaylist
 
     init(item: MediaItem) { self.item = item.chosen }
 
@@ -209,8 +210,11 @@ struct AddToMixMenu: View {
         }
     }
 
-    /// The playlist last added to, if it is still there and takes this item.
+    /// The playlist last added to, if it is still there and takes this item. Not on its own page, nor for itself: it
+    /// would only double its songs.
     private var lastPlaylist: (title: String, add: () -> Void)? {
+        guard model.lastPlaylist != openPlaylist else { return nil }
+        if case .playlist(let playlist) = item, model.lastPlaylist == .service(playlist.id) { return nil }
         switch model.lastPlaylist {
         case .mix(let id)?:
             guard let mix = model.mixes.mix(id) else { return nil }
@@ -272,7 +276,8 @@ struct MixSheets: ViewModifier {
             .sheet(item: Binding(get: { active ? model.songSelection : nil }, set: { model.songSelection = $0 })) { selection in
                 SelectSongsSheet(selection: selection)
             }
-            .modifier(PartialListAlert(active: active && model.convertRequest == nil))
+            // Convert Playlist and Select Songs ask in their own sheets.
+            .modifier(PartialListAlert(active: active && model.convertRequest == nil && model.songSelection == nil))
     }
 }
 
@@ -432,7 +437,7 @@ struct MixPage: View {
                 ForEach(Array(mix.tracks.enumerated()), id: \.element.id) { i, track in
                     VStack(alignment: .leading, spacing: 4) {
                         SongRow(track: track, subtitle: track.artistLine, service: track.provider, showsDuration: true,
-                                remove: { model.remove(at: [i], fromMix: mix.id) }) { model.play(mix, startAt: i) }
+                                remove: { model.remove([track], fromMix: mix.id) }) { model.play(mix, startAt: i) }
                         if flowOn {
                             FlowSongLine(track: track, next: i + 1 < mix.tracks.count ? mix.tracks[i + 1] : nil)
                                 .padding(.leading, 60)
@@ -441,16 +446,19 @@ struct MixPage: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparatorTint(.white.opacity(0.12))
                     .swipeActions(edge: .trailing) {
-                        Button("Remove", systemImage: "trash", role: .destructive) { model.remove(at: [i], fromMix: mix.id) }
+                        Button("Remove", systemImage: "trash", role: .destructive) { model.remove([track], fromMix: mix.id) }
                     }
                 }
                 .onMove { model.mixes.move(from: $0, to: $1, in: mix.id) }
-                .onDelete { model.remove(at: $0, fromMix: mix.id) }
+                .onDelete { offsets in
+                    model.remove(offsets.filter { mix.tracks.indices.contains($0) }.map { mix.tracks[$0] }, fromMix: mix.id)
+                }
             }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background { PaletteBackground(palette: palette) }
+        .environment(\.openPlaylist, .mix(mix.id))
         .tint(tint.accent)
         .task(id: cover?.url(minPixels: 64)) {
             if palette == nil { palette = ArtworkPalette.cached(cover) }

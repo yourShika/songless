@@ -1364,3 +1364,8 @@
 "Select None" = "Select None";
 "No answer from %@: some of your music there may be missing here." = "No answer from %@: some of your music there may be missing here.";
 "Your liked songs on %@ are still being read. More may show up in a moment." = "Your liked songs on %@ are still being read. More may show up in a moment.";
+"Cancel All Downloads?" = "Cancel All Downloads?";
+"Cancel and Turn Off" = "Cancel and Turn Off";
+"Cancel Downloads Only" = "Cancel Downloads Only";
+"Keep Downloading" = "Keep Downloading";
+"This is on, so the songs would download again later: %@" = "This is on, so the songs would download again later: %@";

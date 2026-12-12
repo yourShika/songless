@@ -493,19 +493,36 @@ struct LibraryListPage: View {
         }
     }
 
-    /// Select Songs for the whole list as shown.
+    /// Select Songs for the whole list as shown: the sheet opens at once and the pages left load in it.
     private func selectSongs() {
-        Task {
-            await loadAll()
-            model.songSelection = SongSelection(title: kind.title, source: .tracks(tracks))
-        }
+        model.songSelection = SongSelection(title: kind.title, source: .list {
+            await loadAll(retries: 2)
+            guard !Task.isCancelled else { return nil }
+            return AppModel.TrackList(tracks: tracks, isPartial: isPartial, total: likedTotal)
+        })
+    }
+
+    /// Songs of the services shown are missing: pages left, or a service that didn't answer.
+    private var isPartial: Bool {
+        let missing = Set(continuations.keys).union(cutShort).union(failedServices)
+        return onlyService.map(missing.contains) ?? !missing.isEmpty
+    }
+
+    /// How many songs are liked on the services shown, as the liked songs' index knows. Nil for other lists, while
+    /// finding, and when a service isn't known in full.
+    private var likedTotal: Int? {
+        guard kind == .likedSongs, filter.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        let ids = onlyService.map { [$0] } ?? model.libraryProviders.map(\.id)
+        guard ids.allSatisfy({ model.likedSongs.isComplete($0) }) else { return nil }
+        return ids.reduce(0) { $0 + model.likedSongs.tracks($1).count }
     }
 
     /// Loads every page left of every service (at most `maxPages` each). Waits for a load already under way, then
     /// goes on with whatever it left. A page that fails keeps its token (the list stays incomplete, without a count).
     /// Its progress is kept here, not only in the page's state, so it ends even if that state stops changing: each
-    /// service at its last page, a token handed out twice, a failure or `maxPages`.
-    private func loadAll() async {
+    /// service at its last page, a token handed out twice, a failure or `maxPages`. `retries`: how often a page that
+    /// fails is asked for again.
+    private func loadAll(retries: Int = 0) async {
         while loadingAll {
             try? await Task.sleep(for: .milliseconds(150))
             if Task.isCancelled { return }
@@ -525,7 +542,7 @@ struct LibraryListPage: View {
                     cutShort.insert(id)
                     break
                 }
-                guard let next = await fetchPage(id, token) else { break }
+                guard let next = await fetchPage(id, token, retries: retries) else { break }
                 loaded[id] = (loaded[id] ?? 1) + 1
                 tokens[id] = next.continuation
             }
@@ -535,7 +552,7 @@ struct LibraryListPage: View {
     /// One more page of a service's list, added to the list. Nil when it failed (its token kept, the service marked
     /// failed); otherwise the token after this page (nil at the end, at `maxPages` or for a token handed out twice),
     /// also when the list was reloaded meanwhile or another load took this page already, so a caller can go on.
-    private func fetchPage(_ id: ProviderID, _ token: String) async -> (added: [MediaItem], continuation: String?)? {
+    private func fetchPage(_ id: ProviderID, _ token: String, retries: Int = 0) async -> (added: [MediaItem], continuation: String?)? {
         guard let provider = model.provider(id) else {
             continuations[id] = nil
             return ([], nil)
@@ -548,9 +565,9 @@ struct LibraryListPage: View {
         let generation = listGeneration
         let page: Page<MediaItem>
         do {
-            page = try await provider.library(kind, continuation: token)
+            page = try await Retry.run(retries) { try await provider.library(kind, continuation: token) }
         } catch {
-            if !(error is CancellationError) {
+            if !(error is CancellationError), !Task.isCancelled {
                 diag("library", "\(kind) page of \(id.displayName): \(error.localizedDescription)")
                 failedServices.insert(id)
             }
@@ -624,6 +641,10 @@ struct LibraryListPage: View {
                 next[id] = continuations[id]
                 loaded[id] = pages[id]
                 if cutShort.contains(id) { cut.insert(id) }
+                if failedServices.contains(id) { failed.insert(id) }
+            } else {
+                // None of its songs are in the list: Select Songs says so.
+                failed.insert(id)
             }
         }
         listGeneration += 1

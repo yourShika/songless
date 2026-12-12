@@ -65,6 +65,12 @@ public struct Mix: Identifiable, Hashable, Codable, Sendable {
         return tracks
     }
 
+    /// Where `songs` are in the playlist as it is now; the ones that are gone are left out.
+    public func places(of songs: [Track]) -> [(offset: Int, track: Track)] {
+        let ids = Set(songs.map(\.id))
+        return tracks.enumerated().filter { ids.contains($0.element.id) }.map { (offset: $0.offset, track: $0.element) }
+    }
+
     /// `tracks` with removed songs back at the offsets they had (Undo). One that is there again stays where it is.
     public static func puttingBack(_ removed: [(offset: Int, track: Track)], into tracks: [Track]) -> [Track] {
         var tracks = tracks

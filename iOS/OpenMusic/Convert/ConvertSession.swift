@@ -151,10 +151,12 @@ final class ConvertSession {
             return model.mixes.mix(id)?.tracks
         case .item(let item):
             guard let list = await model.allTracks(for: item) else {
+                guard !Task.isCancelled else { return nil }
                 phase = .failed(String(localized: "Couldn't load the songs.", bundle: .app))
                 return nil
             }
             guard await model.confirmed(list) else {
+                guard !Task.isCancelled else { return nil }
                 phase = .choosing
                 return nil
             }

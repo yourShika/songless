@@ -141,6 +141,15 @@ private struct Offline: Error {}
         #expect(Mix.puttingBack([(offset: 0, track: all[2])], into: left) == left, "added again meanwhile")
     }
 
+    @Test func songsAreFoundWhereTheyAreNow() {
+        let all = ["A", "B", "C"].map { song($0, "X", id: $0) }
+        // Another device put a song on top since the menu of B was opened.
+        let mix = Mix(title: "M", tracks: [song("N", "X", id: "N")] + all)
+        #expect(mix.places(of: [all[1]]).map(\.offset) == [2])
+        #expect(mix.places(of: [all[2], all[0]]).map(\.offset) == [1, 3])
+        #expect(mix.places(of: [song("Gone", "X", id: "G")]).isEmpty)
+    }
+
     @Test func libraryEdits() {
         let a = MediaItem.track(song("A", "X", provider: .youtubeMusic)), b = MediaItem.track(song("B", "X", provider: .spotify))
         let new = MediaItem.track(song("N", "X", provider: .spotify))
@@ -150,6 +159,7 @@ private struct Offline: Error {}
         #expect(LibraryEdit(a, added: false).applied(to: [a, b]) == [b])
         #expect(LibraryEdit(new, added: true).belongs(in: .likedSongs) && LibraryEdit(new, added: true).belongs(in: .songs))
         #expect(!LibraryEdit(a, added: true).belongs(in: .songs) && !LibraryEdit(a, added: true).belongs(in: .albums))
+        #expect(![LibraryKind.playlists, .albums, .artists].contains { LibraryEdit(a, added: true).belongs(in: $0) }, "a like leaves the saved things alone")
     }
 }
 

@@ -109,6 +109,13 @@ final class LikedSongsIndex {
         save()
     }
 
+    /// The service said whether a song is liked: the list is put right when it has it otherwise.
+    func correct(_ track: Track, liked: Bool) {
+        guard let service = index[track.provider], service.account == accounts[track.provider],
+              ids.contains(track.id) != liked else { return }
+        note(track, liked: liked)
+    }
+
     // MARK: Reading
 
     /// Whether the service answered to the end.

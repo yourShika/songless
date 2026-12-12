@@ -828,12 +828,13 @@ final class AppModel {
         return true
     }
 
-    /// Takes songs out of a Songless playlist, with Undo.
-    func remove(at offsets: IndexSet, fromMix id: UUID) {
+    /// Takes songs out of a Songless playlist, with Undo. They are looked up as the playlist is now: it may have changed
+    /// since the row or menu was drawn (another device on the hub).
+    func remove(_ tracks: [Track], fromMix id: UUID) {
         guard let mix = mixes.mix(id) else { return }
-        let gone = offsets.filter { mix.tracks.indices.contains($0) }.map { (offset: $0, track: mix.tracks[$0]) }
+        let gone = mix.places(of: tracks)
         guard !gone.isEmpty else { return }
-        mixes.remove(at: offsets, from: id)
+        mixes.remove(at: IndexSet(gone.map(\.offset)), from: id)
         let mixes = mixes
         show(Toast(text: String(localized: "Removed from \(mix.title)", bundle: .app), symbol: "minus.circle",
                    undo: { mixes.putBack(gone, in: id) }))
@@ -938,7 +939,7 @@ final class AppModel {
 
     /// Part of a playlist is about to be added, converted or downloaded as if it were all of it: "Continue anyway?"
     struct PartialQuestion: Identifiable {
-        let id = UUID()
+        let id: UUID
         let loaded: Int
         let total: Int?
         let answer: PartialAnswer
@@ -958,15 +959,27 @@ final class AppModel {
     /// The question on screen (`PartialListAlert`).
     var partialQuestion: PartialQuestion?
 
-    /// True when the list is whole, or the listener takes the part that loaded.
+    /// True when the list is whole, or the listener takes the part that loaded. Cancelled work isn't asked about, and
+    /// its open question goes away.
     func confirmed(_ list: TrackList) async -> Bool {
+        guard !Task.isCancelled else { return false }
         guard list.isPartial else { return true }
         partialQuestion?.answer(false)
-        return await withCheckedContinuation { waiting in
-            partialQuestion = PartialQuestion(loaded: list.tracks.count, total: list.total, answer: PartialAnswer(waiting))
+        let id = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { waiting in
+                partialQuestion = PartialQuestion(id: id, loaded: list.tracks.count, total: list.total, answer: PartialAnswer(waiting))
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                guard let self, self.partialQuestion?.id == id else { return }
+                self.partialQuestion?.answer(false)
+                self.partialQuestion = nil
+            }
         }
     }
 
+    /// Every song behind an item. Nil when it couldn't be loaded (the listener is told), or when the work was cancelled.
     func allTracks(for item: MediaItem) async -> TrackList? {
         guard let provider = provider(item.provider) else { return nil }
         do {
@@ -979,6 +992,7 @@ final class AppModel {
             case .playlist(let p):
                 let detail: PlaylistDetail = try await cached("playlist:\(p.id)") { try await provider.playlist(id: p.providerID) }
                 let rest = await remainingPlaylistTracks(after: detail.tracks, continuation: detail.continuation, provider: provider)
+                guard !Task.isCancelled else { return nil }
                 return TrackList(tracks: detail.tracks + rest.items, context: .playlist(p.title.isEmpty ? detail.playlist : p),
                                  isPartial: !rest.isComplete, total: detail.playlist.trackCount ?? p.trackCount)
             case .artist(let a):
@@ -986,7 +1000,8 @@ final class AppModel {
                 return TrackList(tracks: detail.topTracks, context: .artist(a.name.isEmpty ? detail.artist : a))
             }
         } catch {
-            report(error)
+            // A cancelled request may come back as a network error.
+            if !Task.isCancelled { report(error) }
             return nil
         }
     }
@@ -1069,12 +1084,16 @@ final class AppModel {
         let track = track.chosen
         guard !likeChecked.contains(track.id), canLike(track), let provider = provider(track.provider) else { return }
         let asked = Date()
-        // Checked only once there is an answer: a failed lookup is asked again with the next chance.
-        guard let liked = try? await provider.isLiked(track) else { return }
+        let account = signedInAccounts[track.provider]
+        // Checked only once there is an answer: a failed lookup is asked again with the next chance. One for the account
+        // before says nothing about this one.
+        guard let liked = try? await provider.isLiked(track), signedInAccounts[track.provider] == account else { return }
         likeChecked.insert(track.id)
         // Tapped while the answer was out: the tap counts.
         if let known = likeAnswers[track.id], known.date > asked { return }
         likeAnswers[track.id] = (liked, Date())
+        // Liked or unliked elsewhere: the list kept here learns it too.
+        likedSongs.correct(track, liked: liked)
         syncLikeCommand()
     }
 
@@ -1085,6 +1104,8 @@ final class AppModel {
     var editablePlaylists: [ProviderID: [Playlist]] = [:]
     /// What the listener liked, saved or removed here, in order: an open library list shows it without loading again.
     private(set) var libraryEdits: [LibraryEdit] = []
+    /// Lists being read for Search › Your Music right now: the next search waits for the same reading (`savedThings`).
+    @ObservationIgnored var savedReads: [String: SavedRead] = [:]
 
     func setSaved(_ item: MediaItem, saved: Bool) {
         guard let provider = provider(item.provider) else { return }
@@ -1102,7 +1123,9 @@ final class AppModel {
     /// back, and what the page cache holds of the libraries is loaded again.
     func noteLibraryEdit(_ item: MediaItem, added: Bool) {
         cache.invalidate(prefix: "library")
-        libraryEdits.append(LibraryEdit(item, added: added))
+        let edit = LibraryEdit(item, added: added)
+        libraryEdits.append(edit)
+        noteSavedThings(edit)
     }
 
     /// Whose account each service is signed in with now (its id, else its name).
@@ -1137,6 +1160,7 @@ final class AppModel {
             if let shown: [Shelf] = cachedValue("home") { homeBefore = shown }
             cache.invalidate(prefix: "home")
             cache.invalidate(prefix: "new")
+            forgetSavedThings()
         }
         pagesSignIn = accounts
         likeChecked = []

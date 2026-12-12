@@ -53,7 +53,8 @@ struct AddSongsSheet: View {
             guard !query.isEmpty else { mine = []; asked = ""; return }
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            let results = await model.searchYourMusic(query)
+            // Only what is on this iPhone: typing asks the services nothing.
+            let results = await model.yourSongs(query)
             guard !Task.isCancelled else { return }
             mine = Array(Self.unique(results.tracks).prefix(30))
         }
@@ -186,7 +187,8 @@ struct SongSelection: Identifiable {
     enum Source {
         case item(MediaItem)
         case mix(UUID)
-        case tracks([Track])
+        /// A list that loads its pages left first. Nil when it was cancelled.
+        case list(@MainActor () async -> AppModel.TrackList?)
     }
 
     let id = UUID()
@@ -200,7 +202,10 @@ struct SelectSongsSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var phase: LoadPhase<[Track]> = .loading
+    /// Part of the list didn't load: the sheet says so, and asks before all of it is kept somewhere.
     @State private var isPartial = false
+    /// The songs the whole list has, when that is known.
+    @State private var total: Int?
     @State private var picked: Set<String> = []
 
     var body: some View {
@@ -230,6 +235,7 @@ struct SelectSongsSheet: View {
         }
         .tint(Color.songless)
         .environment(\.locale, model.locale)
+        .modifier(PartialListAlert(active: true))
         .task { await load() }
     }
 
@@ -238,9 +244,14 @@ struct SelectSongsSheet: View {
             Section {
                 ForEach(tracks) { SongLabel(track: $0) }
             } header: {
-                Text(verbatim: selection.title)
-            } footer: {
-                if isPartial { Text("The rest couldn't be loaded.") }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: selection.title)
+                    if isPartial {
+                        Label(AppModel.TrackList.note(loaded: tracks.count, total: total), systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.secondaryText)
+                    }
+                }
             }
         }
         .listStyle(.plain)
@@ -258,7 +269,7 @@ struct SelectSongsSheet: View {
         Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { done { model.addToQueue(tracks) } }
             .disabled(tracks.isEmpty)
         Spacer()
-        Button("Download", systemImage: "arrow.down.circle") { done { download(tracks) } }
+        Button("Download", systemImage: "arrow.down.circle") { keep(tracks) { download(tracks) } }
             .disabled(tracks.isEmpty)
         if case .mix(let id) = selection.source {
             Spacer()
@@ -272,18 +283,18 @@ struct SelectSongsSheet: View {
         let service = tracks.first?.provider
         let own = tracks.allSatisfy { $0.provider == service } ? service.flatMap { model.editablePlaylists[$0] } ?? [] : []
         return Menu {
-            Button("New Playlist…", systemImage: "plus") { newPlaylist(tracks) }
+            Button("New Playlist…", systemImage: "plus") { keep(tracks) { newPlaylist(tracks) } }
             if !model.mixes.mixes.isEmpty {
                 Section("Songless Playlists") {
                     ForEach(model.mixes.sorted) { mix in
-                        Button(mix.title) { done { model.add(tracks, toMix: mix.id) } }
+                        Button(mix.title) { keep(tracks) { model.add(tracks, toMix: mix.id) } }
                     }
                 }
             }
             if let service, !own.isEmpty {
                 Section(String(localized: "Your \(service.displayName) Playlists", bundle: .app)) {
                     ForEach(own) { playlist in
-                        Button(playlist.title) { done { add(tracks, to: playlist) } }
+                        Button(playlist.title) { keep(tracks) { add(tracks, to: playlist) } }
                     }
                 }
             }
@@ -297,9 +308,16 @@ struct SelectSongsSheet: View {
         dismiss()
     }
 
+    /// For a playlist or a download: all songs of a list that didn't load in full are taken only after the question.
+    private func keep(_ tracks: [Track], _ action: @escaping () -> Void) {
+        guard isPartial, case .loaded(let all) = phase, tracks.count == all.count else { return done(action) }
+        Task {
+            if await model.confirmed(AppModel.TrackList(tracks: tracks, isPartial: true, total: total)) { done(action) }
+        }
+    }
+
     private func newPlaylist(_ tracks: [Track]) {
         let model = model
-        dismiss()
         // After this sheet has gone: the next one wouldn't show while it is still leaving.
         Task {
             try? await Task.sleep(for: .milliseconds(600))
@@ -320,25 +338,30 @@ struct SelectSongsSheet: View {
     }
 
     private func remove(_ tracks: [Track], from mix: UUID) {
-        let gone = Set(tracks.map(\.id))
-        let all = model.mixes.mix(mix)?.tracks ?? []
-        model.remove(at: IndexSet(all.indices.filter { gone.contains(all[$0].id) }), fromMix: mix)
+        model.remove(tracks, fromMix: mix)
     }
 
     private func load() async {
         phase = .loading
         switch selection.source {
-        case .tracks(let tracks):
-            phase = .loaded(Mix.unique(tracks))
         case .mix(let id):
             phase = .loaded(model.mixes.mix(id)?.tracks ?? [])
         case .item(let item):
-            guard let list = await model.allTracks(for: item) else {
-                phase = .failed(String(localized: "Couldn't load the songs.", bundle: .app))
-                return
-            }
-            isPartial = list.isPartial
-            phase = .loaded(Mix.unique(list.tracks))
+            show(await model.allTracks(for: item))
+        case .list(let songs):
+            show(await songs())
         }
+    }
+
+    private func show(_ list: AppModel.TrackList?) {
+        // Closed meanwhile.
+        guard !Task.isCancelled else { return }
+        guard let list else {
+            phase = .failed(String(localized: "Couldn't load the songs.", bundle: .app))
+            return
+        }
+        isPartial = list.isPartial
+        total = list.total
+        phase = .loaded(Mix.unique(list.tracks))
     }
 }

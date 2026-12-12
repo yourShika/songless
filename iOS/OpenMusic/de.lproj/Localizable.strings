@@ -1364,3 +1364,8 @@
 "Select None" = "Keine auswählen";
 "No answer from %@: some of your music there may be missing here." = "Keine Antwort von %@: Ein Teil deiner Musik dort kann hier fehlen.";
 "Your liked songs on %@ are still being read. More may show up in a moment." = "Deine Lieblingssongs bei %@ werden noch gelesen. Gleich kann mehr auftauchen.";
+"Cancel All Downloads?" = "Alle Downloads abbrechen?";
+"Cancel and Turn Off" = "Abbrechen und ausschalten";
+"Cancel Downloads Only" = "Nur Downloads abbrechen";
+"Keep Downloading" = "Weiter laden";
+"This is on, so the songs would download again later: %@" = "Das ist an, deshalb würden die Songs später wieder geladen: %@";

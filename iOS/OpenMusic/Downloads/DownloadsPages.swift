@@ -49,6 +49,8 @@ struct DownloadsRow: View {
 struct DownloadsPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
+    /// Cancel All was tapped, but a setting that is on would download the songs again: asks what to do with it.
+    @State private var askCancelAll = false
 
     var body: some View {
         let downloads = model.downloads
@@ -78,7 +80,10 @@ struct DownloadsPage: View {
                         Text("Downloading")
                         Spacer()
                         if downloads.waiting.count > 1 {
-                            Button("Cancel All") { cancelAll() }
+                            Button("Cancel All") {
+                                let again = downloads.queueAgain
+                                if again.kept.isEmpty, !again.liked { cancelAll() } else { askCancelAll = true }
+                            }
                                 .font(.subheadline.weight(.semibold))
                                 .textCase(nil)
                         }
@@ -138,6 +143,25 @@ struct DownloadsPage: View {
         .collapsingTitle(String(localized: "Downloads", bundle: .app), after: 70)
         .navigationTitle("Downloads")
         .navigationBarTitleDisplayMode(.inline)
+        .alert("Cancel All Downloads?", isPresented: $askCancelAll) {
+            Button("Cancel and Turn Off", role: .destructive) { cancelAll(turnOff: true) }
+            Button("Cancel Downloads Only") { cancelAll() }
+            Button("Keep Downloading", role: .cancel) {}
+        } message: {
+            Text("This is on, so the songs would download again later: \(stillOn)")
+        }
+    }
+
+    /// The settings that would queue the waiting songs again.
+    private var stillOn: String {
+        let again = model.downloads.queueAgain
+        var names = again.kept.map { collection in
+            let title = collection.item?.title ?? collection.mix.flatMap { model.mixes.mix($0)?.title } ?? ""
+            let setting = String(localized: "Keep Downloaded", bundle: .app)
+            return title.isEmpty ? setting : "\(setting) (\(title))"
+        }
+        if again.liked { names.append(String(localized: "Download Liked Songs", bundle: .app)) }
+        return names.joined(separator: ", ")
     }
 
     /// The green tile, "Downloads" large, how many and how big, and Play / Shuffle.
@@ -177,13 +201,17 @@ struct DownloadsPage: View {
         PlaybackContext(kind: .library, id: "downloads", title: String(localized: "Downloads", bundle: .app))
     }
 
-    /// Stops every waiting download; Undo queues them again.
-    private func cancelAll() {
+    /// Stops every waiting download; Undo puts them back. `turnOff`: also what would queue them again.
+    private func cancelAll(turnOff: Bool = false) {
         let downloads = model.downloads
+        let again: (kept: [KeptCollection], liked: Bool) = turnOff ? downloads.queueAgain : ([], false)
+        for collection in again.kept { downloads.stopKeeping(collection) }
+        if again.liked { downloads.downloadLiked = false }
         let stopped = downloads.cancelAll()
         model.show(AppModel.Toast(text: String(localized: "Downloads cancelled", bundle: .app), symbol: "xmark.circle", undo: {
-            downloads.download(stopped.byHand)
-            downloads.download(stopped.liked, liked: true)
+            downloads.putBack(stopped)
+            for collection in again.kept { downloads.keep(collection, tracks: []) }
+            if again.liked { downloads.downloadLiked = true }
         }))
     }
 
