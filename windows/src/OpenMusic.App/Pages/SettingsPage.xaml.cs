@@ -489,6 +489,7 @@ public sealed partial class SettingsPage : Page
         History = S.Player.RecentlyPlayed,
         Plays = S.PlayLog.Plays,
         Settings = BackupSettings(),
+        Shared = S.SharedRecords.Backup(),
     };
 
     /// <summary>Restores a backup: playlists replace the ones with the same id and join the rest, history and plays join
@@ -498,8 +499,9 @@ public sealed partial class SettingsPage : Page
         S.Mixes.Restore(backup.Playlists);
         S.Player.MergeHistory(backup.History);
         var plays = S.PlayLog.Restore(backup.Plays);
+        var shared = S.SharedRecords.Restore(backup.Shared);
         var languageChanged = ApplyBackupSettings(backup.Settings);
-        Log.Info($"backup: restored {backup.Playlists.Count} playlists, {backup.History.Count} history entries, {plays} new plays, {backup.Settings.Count} settings (version {backup.Version})");
+        Log.Info($"backup: restored {backup.Playlists.Count} playlists, {backup.History.Count} history entries, {plays} new plays, {shared} shared records, {backup.Settings.Count} settings (version {backup.Version})");
         var restored = F("Restored {0} playlists, your history and your settings.", backup.Playlists.Count);
         // One toast: a second one would replace the first at once. A new language needs a restart, offered there.
         if (languageChanged) ShellPage.Current?.ShowNotice(restored + " " + T("Restart Songless to switch the language."), InfoBarSeverity.Success, T("Restart Now"), Restart);

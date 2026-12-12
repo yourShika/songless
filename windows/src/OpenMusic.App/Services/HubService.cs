@@ -18,7 +18,7 @@ namespace OpenMusic.App.Services;
 /// plays and Flow's transitions the same on every device (HubLibrarySync.swift on the iPhone; see the library region below).
 /// <para>Everything public is used on the UI thread; <see cref="Changed"/> is raised there.</para>
 /// </summary>
-public sealed class HubService
+public sealed partial class HubService
 {
     private readonly AppSettings _settings;
     private readonly PlayerController _player;
@@ -32,6 +32,7 @@ public sealed class HubService
     private readonly MixStore _mixes;
     private readonly PlayLog _playLog;
     private readonly TransitionLedger _transitions;
+    private readonly SharedRecordStore _shared;
     private readonly DispatcherQueueTimer _libraryTimer;
     private LibrarySync? _library;
     /// <summary>The library was fetched from the hub again after a damaged file (once per run).</summary>
@@ -55,8 +56,9 @@ public sealed class HubService
     private string _lastPublished = "";
 
     public HubService(AppSettings settings, PlayerController player, Func<ProviderId, bool> canPlay, DispatcherQueue ui, DpapiSecretStore secrets, bool demo, bool allowed,
-        MixStore mixes, PlayLog playLog, TransitionLedger transitions)
+        MixStore mixes, PlayLog playLog, TransitionLedger transitions, SharedRecordStore shared)
     {
+        _shared = shared;
         _mixes = mixes;
         _playLog = playLog;
         _transitions = transitions;
@@ -206,6 +208,7 @@ public sealed class HubService
         _mixes.LocalChanged += ScheduleLibraryPush;
         _playLog.LocalChanged += ScheduleLibraryPush;
         _transitions.LocalChanged += ScheduleLibraryPush;
+        _shared.LocalChanged += ScheduleLibraryPush;
         _credentials = Load();
         if (_settings.Values.HubHost) _ = StartHostAsync();
         else if (IsPairedWithOwnHub)
@@ -342,7 +345,7 @@ public sealed class HubService
             _libraryStartedOver |= startOver;
             if (startOver) Log.Info("hub: fetching the whole library again: mixes.json or play-log.json was damaged");
             library = new LibrarySync(_mixes, _playLog, Path.Combine(AppServices.DataDirectory, _demo ? "hub-library-demo" : "hub-library", LibrarySync.StateFileName(credentials.HubId)), startOver,
-                _transitions, _settings.Values.Flow, credentials.DeviceId);
+                _transitions, _settings.Values.Flow, credentials.DeviceId, _shared, credentials.HubId);
         }
         _library = library;
         _tooLargeToShare = [];
@@ -374,6 +377,7 @@ public sealed class HubService
         if (_client is { } client)
         {
             _client = null;
+            _library?.Close();
             _library = null;
             _libraryTimer.Stop();
             try { await client.DisposeAsync(); } catch (Exception e) { Log.Error("hub: disconnect", e); }
@@ -614,13 +618,15 @@ public sealed class HubService
         _catchingUp = true;
         try
         {
-            var since = library!.Revision;
+            await library!.CatchUpSharedAsync(since => SharedPageAsync(client, library, since));
+            var since = library.Revision;
             var received = 0;
             var everything = false;
             while (true)
             {
                 var page = await client.LibrarySyncAsync(since);
                 if (!IsCurrent(client, library)) return;
+                library.Answered(since, page.Revision);
                 library.Apply(page.Records.Select(FromHub));
                 received += page.Records.Count;
                 since = page.Revision;
@@ -721,8 +727,9 @@ public sealed class HubService
         });
         var plays = await PutAsync(client, library, "plays", library.PendingPlays);
         var transitions = await PutAsync(client, library, "transitions", library.PendingTransitions);
-        if (mixes > 0 || plays > 0 || transitions > 0)
-            Log.Info($"hub: library: sent {mixes} playlist change(s), {plays} play(s) and {transitions} transition change(s)");
+        var shared = await PutSharedAsync(client, library);
+        if (mixes > 0 || plays > 0 || transitions > 0 || shared > 0)
+            Log.Info($"hub: library: sent {mixes} playlist change(s), {plays} play(s), {transitions} transition change(s) and {shared} other change(s)");
     }
 
     /// <summary>Sends records in order. One the hub refuses is left out and the rest go on. Returns how many it took.</summary>

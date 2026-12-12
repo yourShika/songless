@@ -1,0 +1,406 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using OpenMusic.Core.Library;
+using OpenMusic.Core.Threading;
+
+namespace OpenMusic.Core.Tests;
+
+/// <summary>Small records every device shares (<see cref="SharedRecordStore"/>): the cases in Tests/SonglessLogicTests/
+/// Fixtures/shared-records.json, which the Swift twin runs too (Tests/SonglessHubKitTests/SharedRecordsTests.swift), and
+/// what is Windows' own (files, events, speed).</summary>
+public sealed partial class SharedRecordStoreTests : IDisposable
+{
+    internal sealed record TestRecord
+    {
+        public required string Name { get; init; }
+        public double? Level { get; init; }
+    }
+
+    [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonSerializable(typeof(TestRecord))]
+    private sealed partial class TestJson : JsonSerializerContext;
+
+    private static readonly SharedSpec<TestRecord> Test = new("test", TestJson.Default.TestRecord, 3);
+    private static readonly SharedSpec<TestRecord> Full = new("full", TestJson.Default.TestRecord, 2, WhenFull.Refuse);
+    private static readonly SharedSpec<TestRecord> Auto = new("auto", TestJson.Default.TestRecord, 10, IsAutomatic: true);
+    private static readonly SharedSpec[] Specs = [Test, Full, Auto];
+    private const long StartTime = 1_773_518_400_000;
+
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"shared-records-{Guid.NewGuid():N}");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder)) Directory.Delete(_folder, recursive: true);
+    }
+
+    // MARK: A hub and devices
+
+    /// <summary>As the real hub keeps them (hub/src/Songless.Hub/Storage/LibraryStore.cs), two records a page.</summary>
+    private sealed class Hub(string id)
+    {
+        private readonly Dictionary<(string, string), (long Revision, SharedRecord Record)> _records = [];
+        private long _revision;
+
+        public string Id => id;
+        public int Fetches { get; private set; }
+
+        public void Put(IEnumerable<SharedRecord> records)
+        {
+            foreach (var r in records)
+            {
+                var key = (r.Collection, r.Id);
+                if (_records.TryGetValue(key, out var old)
+                    && !(r.UpdatedAt > old.Record.UpdatedAt || (r.UpdatedAt == old.Record.UpdatedAt && r.Deleted && !old.Record.Deleted))) continue;
+                _records[key] = (++_revision, r with { Data = r.Data?.DeepClone() });
+            }
+        }
+
+        public SharedPage Since(long asked)
+        {
+            Fetches++;
+            var since = asked > _revision ? 0 : asked;
+            var newer = _records.Values.Where(v => v.Revision > since).OrderBy(v => v.Revision).ToList();
+            var page = newer.Take(2).ToList();
+            return new SharedPage(page.Count > 0 ? page[^1].Revision : since, newer.Count > page.Count, [.. page.Select(v => v.Record)]);
+        }
+
+        public void Reset()
+        {
+            _records.Clear();
+            _revision = 0;
+        }
+
+        public Dictionary<string, string> Live(string collection) => _records.Values.Where(v => v.Record.Collection == collection && !v.Record.Deleted)
+            .ToDictionary(v => v.Record.Id, v => SharedLedger.Canonical(v.Record.Data) ?? v.Record.Data!.ToJsonString());
+    }
+
+    private sealed class World(string folder)
+    {
+        private readonly Dictionary<string, Hub> _hubs = [];
+        private readonly Dictionary<string, Device> _devices = [];
+        public string Folder => folder;
+        public long Now { get; set; } = StartTime;
+        public Hub Hub { get; private set; } = null!;
+        public bool HubHasLibrary { get; set; } = true;
+
+        public World With(string hub)
+        {
+            Hub = _hubs.TryGetValue(hub, out var known) ? known : _hubs[hub] = new Hub(hub);
+            return this;
+        }
+
+        public Device Device(string name) => _devices.TryGetValue(name, out var device) ? device : _devices[name] = new Device(name, this);
+    }
+
+    /// <summary>The device as it runs: the real <see cref="LibrarySync"/>, and what HubService does around it.</summary>
+    private sealed class Device
+    {
+        private readonly string _name;
+        private readonly World _world;
+        private readonly Dictionary<string, LibrarySync> _syncs = [];
+        public long Ahead { get; set; }
+        public bool IsPrivate { get; set; }
+        public bool Shares { get; set; } = true;
+        public bool Knows { get; set; } = true;
+        public SharedRecordStore Store { get; private set; } = null!;
+        public Dictionary<string, IReadOnlyDictionary<string, string>> Saved { get; set; } = [];
+
+        public Device(string name, World world)
+        {
+            _name = name;
+            _world = world;
+            Open();
+        }
+
+        public string Folder => Path.Combine(_world.Folder, _name);
+
+        public void Open()
+        {
+            foreach (var sync in _syncs.Values) sync.Close();
+            _syncs.Clear();
+            Store = new SharedRecordStore(Path.Combine(Folder, "shared"), Specs, () => _world.Now + Ahead, _ => TimeSpan.FromHours(1)) { IsPrivate = () => IsPrivate };
+        }
+
+        public void Restart()
+        {
+            Store.Flush();
+            Open();
+        }
+
+        public SharedCollection<TestRecord> Collection(string name) => Store.Get(name switch { "full" => Full, "auto" => Auto, _ => Test });
+
+        /// <summary>Returns how many records the hub took, and how often it was asked.</summary>
+        public async Task<(int Sent, int Fetched)> SyncAsync()
+        {
+            if (!_world.HubHasLibrary || !Shares) return (0, 0);
+            var hub = _world.Hub;
+            var key = hub.Id + Knows;
+            if (!_syncs.TryGetValue(key, out var sync))
+            {
+                Store.Flush(); // the state file is written when the records are
+                foreach (var other in _syncs.Values) other.Close();
+                _syncs.Clear();
+                sync = _syncs[key] = new LibrarySync(new MixStore(null), new PlayLog(null), Path.Combine(Folder, $"hub-{hub.Id}.json"), deviceId: _name,
+                    shared: Knows ? Store : null, hubId: Knows ? hub.Id : null);
+            }
+            var before = hub.Fetches;
+            await sync.CatchUpSharedAsync(since => Task.FromResult(hub.Since(since)));
+            while (true)
+            {
+                var since = sync.Revision;
+                var page = hub.Since(since);
+                sync.Answered(since, page.Revision);
+                sync.Apply(page.Records);
+                sync.SetRevision(page.Revision);
+                if (!page.More) break;
+            }
+            var sent = await sync.SendSharedAsync(() => _world.Now, records =>
+            {
+                hub.Put(records);
+                return Task.FromResult(records);
+            });
+            return (sent, hub.Fetches - before);
+        }
+    }
+
+    // MARK: The shared cases
+
+    public static TheoryData<string> Cases()
+    {
+        var data = new TheoryData<string>();
+        foreach (var one in Fixture()) data.Add((string)one!["name"]!);
+        return data;
+    }
+
+    private static JsonArray Fixture() =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "swift", "shared-records.json")))!["cases"]!.AsArray();
+
+    [Theory, MemberData(nameof(Cases))]
+    public async Task TheSharedCasesComeOutAsOnTheIPhone(string name)
+    {
+        var steps = Fixture().Single(c => (string)c!["name"]! == name)!["steps"]!.AsArray();
+        var world = new World(_folder).With("first");
+        for (var i = 0; i < steps.Count; i++)
+        {
+            try
+            {
+                await RunAsync(steps[i]!.AsObject(), world);
+            }
+            catch (Exception e)
+            {
+                throw new InvalidOperationException($"step {i + 1}, {steps[i]!.ToJsonString()[..Math.Min(200, steps[i]!.ToJsonString().Length)]}: {e.Message}", e);
+            }
+        }
+    }
+
+    private static string Text(Dictionary<string, string> records) =>
+        string.Join("\n", records.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key} {p.Value}"));
+
+    private static async Task RunAsync(JsonObject step, World world)
+    {
+        var collection = (string?)step["in"] ?? "test";
+        if ((string?)step["expect"] is { } who)
+        {
+            var wanted = step["records"]!.AsObject().ToDictionary(p => p.Key, p => SharedLedger.Canonical(p.Value)!);
+            var records = who == "hub" ? world.Hub.Live(collection)
+                : world.Device(who).Collection(collection).Ledger.Records.ToDictionary(p => p.Key, p => p.Value.Json);
+            Assert.Equal(Text(wanted), Text(records));
+            if (who == "hub") return;
+            var typed = world.Device(who).Collection(collection);
+            var readable = step["readable"] is JsonArray some ? some.Select(id => (string)id!).ToHashSet() : [.. records.Keys];
+            Assert.True(readable.SetEquals(typed.All.Keys));
+            Assert.All(records.Keys, id => Assert.Equal(readable.Contains(id), typed.Get(id) is not null));
+            Assert.Equal(records.Count, typed.Count);
+            return;
+        }
+        if ((string?)step["on"] is not { } name)
+        {
+            switch ((string?)step["do"])
+            {
+                case "wait": world.Now += (long)step["ms"]!; break;
+                case "hubReset": world.Hub.Reset(); break;
+                case "hubLibrary": world.HubHasLibrary = (bool)step["is"]!; break;
+                case "hub": world.With((string)step["hub"]!); break;
+                case "hubPut":
+                    world.Hub.Put([new SharedRecord(collection, (string)step["id"]!, StartTime + (long)step["at"]!, (bool?)step["deleted"] == true, step["data"]?.DeepClone())]);
+                    break;
+                default: throw new InvalidOperationException("unknown step");
+            }
+            return;
+        }
+        var device = world.Device(name);
+        switch ((string?)step["do"])
+        {
+            case "set":
+                var id = (string?)step["id"] ?? new string('i', (int)step["idLength"]!);
+                var value = step["nameLength"] is { } length ? new TestRecord { Name = new string('n', (int)length) }
+                    : step["data"].Deserialize(TestJson.Default.TestRecord)!;
+                var result = device.Collection(collection).Set(id, value, byHand: (bool?)step["byHand"] == true);
+                if ((string?)step["gives"] is { } gives) Assert.Equal(gives, result.ToString().ToLowerInvariant());
+                break;
+            case "remove": Assert.True(device.Collection(collection).Remove((string)step["id"]!)); break;
+            case "sync":
+                var (sent, fetched) = await device.SyncAsync();
+                if (step["sent"] is { } s) Assert.Equal((int)s, sent);
+                if (step["fetched"] is { } f) Assert.Equal((int)f, fetched);
+                break;
+            case "restart": device.Restart(); break;
+            case "crash": device.Open(); break;
+            case "ahead": device.Ahead = (long)step["ms"]!; break;
+            case "private": device.IsPrivate = (bool)step["is"]!; break;
+            case "share": device.Shares = (bool)step["is"]!; break;
+            case "knows": device.Knows = (bool)step["is"]!; break;
+            case "backup": device.Saved = device.Store.Backup(); break;
+            case "restore": Assert.Equal((int)step["changes"]!, device.Store.Restore(device.Saved)); break;
+            case "damage":
+                device.Store.Flush();
+                File.WriteAllText(Path.Combine(device.Folder, "shared", "test.json"), "{ \"records\": ");
+                File.Delete(Path.Combine(device.Folder, "shared", "test.json.bak"));
+                device.Open();
+                Assert.Single(device.Store.Problems);
+                break;
+            default: throw new InvalidOperationException("unknown step");
+        }
+    }
+
+    // MARK: Events, saving
+
+    private SharedRecordStore Store(bool saved = true, double delay = 0.01, SharedSpec[]? specs = null) =>
+        new(saved ? _folder : null, specs ?? Specs, () => StartTime, _ => TimeSpan.FromSeconds(delay));
+
+    private string FileOf(string collection) => Path.Combine(_folder, collection + ".json");
+
+    private static async Task Until(Func<bool> condition)
+    {
+        for (var i = 0; i < 400 && !condition(); i++) await Task.Delay(10);
+        Assert.True(condition());
+    }
+
+    [Fact]
+    public void AChangeIsToldOnceWithItsRecords()
+    {
+        var store = Store(saved: false);
+        var test = store.Get(Test);
+        var changes = new List<string>();
+        var local = 0;
+        test.Changed += c => changes.Add($"{string.Join(",", c.Ids.Order())} {c.IsRemote}");
+        store.LocalChanged += () => local++;
+        test.Set([KeyValuePair.Create("a", new TestRecord { Name = "a" }), KeyValuePair.Create("b", new TestRecord { Name = "b" })]);
+        test.Set("a", new TestRecord { Name = "a" });
+        test.Remove(["b", "gone"]);
+        Assert.Equal(["a,b False", "b False"], changes);
+        Assert.Equal(2, local);
+        // From the hub: told, not sent on.
+        store.Apply([new("test", "c", StartTime, Data: new JsonObject { ["name"] = "c" }), new("unknown", "c", StartTime, Data: new JsonObject())]);
+        Assert.Equal("c True", changes[^1]);
+        Assert.Equal(2, local);
+        test.Remove("c");
+        Assert.Equal(["a"], test.All.Keys);
+        Assert.Equal(StartTime + 1, test.RemovedAt("c"));
+    }
+
+    [Fact]
+    public void ChangesInARowAreWrittenTogetherAndOffTheMainThread() => MainThreadContext.Run(async () =>
+    {
+        var store = Store(delay: 0.1);
+        var test = store.Get(Test);
+        var saved = false;
+        var thread = 0;
+        for (var i = 0; i < 100; i++) test.Set("a", new TestRecord { Name = $"{i}" });
+        store.WhenSaved(() => (saved, thread) = (true, Environment.CurrentManagedThreadId));
+        Assert.False(File.Exists(FileOf("test")) || saved);
+        await Until(() => saved);
+        Assert.Equal(Environment.CurrentManagedThreadId, thread);
+        // One write: there was no earlier version to keep.
+        Assert.True(File.Exists(FileOf("test")) && !File.Exists(FileOf("test") + ".bak"));
+        var now = false;
+        store.WhenSaved(() => now = true); // nothing to write: at once
+        Assert.True(now);
+        Assert.Equal("99", Store().Get(Test).Get("a")!.Name);
+    });
+
+    [Fact]
+    public void WhatCouldntBeWrittenIsWrittenLater() => MainThreadContext.Run(async () =>
+    {
+        var store = Store();
+        var test = store.Get(Test);
+        var failures = 0;
+        var saved = false;
+        store.SaveError += _ => failures++;
+        Directory.CreateDirectory(FileOf("test") + ".tmp"); // nothing can be written there
+        test.Set("a", new TestRecord { Name = "x" });
+        store.WhenSaved(() => saved = true);
+        await Until(() => failures > 0);
+        Assert.False(saved);
+        Directory.Delete(FileOf("test") + ".tmp");
+        test.Set("a", new TestRecord { Name = "y" });
+        store.Flush(); // the app closes: doesn't wait for the next try
+        Assert.True(saved);
+        Assert.Equal("y", Store().Get(Test).Get("a")!.Name);
+    });
+
+    [Fact]
+    public void AFileThatCouldntBeOpenedIsLeftAlone()
+    {
+        var first = Store();
+        first.Get(Test).Set("a", new TestRecord { Name = "a" });
+        first.Flush();
+        var before = File.ReadAllText(FileOf("test"));
+        var saved = false;
+        SharedRecordStore store;
+        using (new FileStream(FileOf("test"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            store = Store();
+            Assert.True(Assert.Single(store.Problems).SavesBlocked);
+        }
+        store.Apply([new("test", "c", StartTime, Data: new JsonObject { ["name"] = "c" })]);
+        store.WhenSaved(() => saved = true);
+        Assert.Equal("c", store.Get(Test).Get("c")!.Name);
+        store.Flush();
+        // The hub's revision isn't kept, so the next start fetches the record again.
+        Assert.False(saved);
+        Assert.Equal(before, File.ReadAllText(FileOf("test")));
+    }
+
+    [Fact]
+    public void TheFileIsTheSameOnBothApps()
+    {
+        // As Swift writes it: numbers may be doubles, unknown fields stay.
+        Directory.CreateDirectory(_folder);
+        File.WriteAllText(FileOf("test"), """
+            {"caughtUp":true,"hub":"h","pending":{"b":5,"lost":1},"records":{"a":{"at":10.0,"data":{"level":2.0,"name":"ä\/b","newer":[1.5]}},"bad":{"at":"x"}},"removed":{"b":20},"version":1}
+            """);
+        var store = Store(specs: [Test]);
+        var test = store.Get(Test);
+        Assert.Equal(new TestRecord { Name = "ä/b", Level = 2 }, test.Get("a"));
+        Assert.True(Assert.Single(store.Problems).PartlyRead);
+        Assert.Equal((20L, 10L), (test.RemovedAt("b"), test.ChangedAt("a")));
+        // After a problem everything is compared with the hub again.
+        Assert.Null(test.Ledger.Hub);
+        store.Flush();
+        var written = JsonNode.Parse(File.ReadAllText(FileOf("test")))!;
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"version":1,"caughtUp":false,"records":{"a":{"at":10,"data":{"level":2,"name":"ä/b","newer":[1.5]}}},"removed":{"b":20},"pending":{}}"""), written), written.ToJsonString());
+    }
+
+    // MARK: Speed
+
+    [Fact]
+    public void FiveThousandRecordsDontHoldUpTheUIThread()
+    {
+        var spec = new SharedSpec<TestRecord>("many", TestJson.Default.TestRecord, 5000);
+        var first = Store(delay: 3600, specs: [spec]);
+        first.Get(spec).Set(Enumerable.Range(0, 5000).Select(i => KeyValuePair.Create($"youtubeMusic:{i}", new TestRecord { Name = $"Song {i}", Level = i })));
+        first.Flush();
+        var store = Store(delay: 3600, specs: [spec]);
+        var many = store.Get(spec);
+        Assert.Equal(5000, many.Count);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal(5000, many.All.Count);
+        for (var i = 0; i < 100; i++) many.Set($"youtubeMusic:{i}", new TestRecord { Name = "changed" });
+        store.Adopt("h");
+        Assert.Equal(SharedRecordStore.RecordsPerPut, store.Pending(StartTime).Count);
+        // Generous: a busy test machine. A change must not copy or write the whole collection.
+        Assert.True(clock.ElapsedMilliseconds < 1000, $"{clock.ElapsedMilliseconds} ms");
+    }
+}

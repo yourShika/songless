@@ -90,6 +90,35 @@ public sealed class SharedRecordStore
     public int Restore(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> backup) =>
         backup.Sum(p => _byName.GetValueOrDefault(p.Key) is { IsInBackup: true } collection ? collection.Restore(p.Value) : 0);
 
+    /// <summary>The backup file's <c>shared</c>: <c>{ collection: { id: data } }</c>, keys sorted as the iPhone writes them.</summary>
+    internal static JsonObject BackupNode(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> shared)
+    {
+        var node = new JsonObject();
+        foreach (var (name, records) in shared.OrderBy(p => p.Key, StringComparer.Ordinal))
+        {
+            var collection = new JsonObject();
+            foreach (var (id, json) in records.OrderBy(p => p.Key, StringComparer.Ordinal)) collection[id] = JsonNode.Parse(json);
+            node[name] = collection;
+        }
+        return node;
+    }
+
+    /// <summary>Entries that can't be read are left out.</summary>
+    internal static Dictionary<string, IReadOnlyDictionary<string, string>> FromBackupNode(JsonNode? node)
+    {
+        var shared = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
+        if (node is not JsonObject collections) return shared;
+        foreach (var (name, value) in collections)
+        {
+            if (value is not JsonObject entries) continue;
+            var records = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (id, data) in entries)
+                if (SharedLedger.Canonical(data) is { } json) records[id] = json;
+            shared[name] = records;
+        }
+        return shared;
+    }
+
     // MARK: The hub
 
     /// <summary>Whether records of this collection belong here.</summary>
