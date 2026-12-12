@@ -755,7 +755,12 @@
     "Choose Pictures…": "Bilder auswählen …",
     "Paste Picture": "Bild einfügen",
     "There is no picture in the clipboard.": "In der Zwischenablage ist kein Bild.",
-    "Lists from messages and notes, and screenshots of playlists in Spotify, YouTube Music or Apple Music. Pictures are read on this PC.": "Listen aus Nachrichten und Notizen und Screenshots von Playlists in Spotify, YouTube Music oder Apple Music. Bilder werden auf diesem PC gelesen."
+    "Lists from messages and notes, and screenshots of playlists in Spotify, YouTube Music or Apple Music. Pictures are read on this PC.": "Listen aus Nachrichten und Notizen und Screenshots von Playlists in Spotify, YouTube Music oder Apple Music. Bilder werden auf diesem PC gelesen.",
+    "The .zip as you got it, or the .json and .html files in it. They are read on this PC.": "Die .zip, wie du sie bekommen hast, oder die .json- und .html-Dateien darin. Gelesen werden sie auf diesem PC.",
+    "Imported plays stay on this PC and in its backup; they aren't sent to your Songless Hub. To count them on another device too, import the same files there.": "Importierte Wiedergaben bleiben auf diesem PC und in seinem Backup; an deinen Songless Hub werden sie nicht geschickt. Damit sie auch auf einem anderen Gerät zählen, importier dort dieselben Dateien.",
+    "These files can't be read.": "Diese Dateien lassen sich nicht lesen.",
+    "Before Songless": "Vor Songless",
+    "{0} plays added to Stats": "{0} Wiedergaben zur Statistik hinzugefügt"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1514,6 +1519,11 @@
     "Choose Pictures…": "Wybierz obrazy…",
     "Paste Picture": "Wklej obraz",
     "There is no picture in the clipboard.": "W schowku nie ma obrazu.",
-    "Lists from messages and notes, and screenshots of playlists in Spotify, YouTube Music or Apple Music. Pictures are read on this PC.": "Listy z wiadomości i notatek oraz zrzuty ekranu playlist ze Spotify, YouTube Music lub Apple Music. Obrazy są odczytywane na tym komputerze."
+    "Lists from messages and notes, and screenshots of playlists in Spotify, YouTube Music or Apple Music. Pictures are read on this PC.": "Listy z wiadomości i notatek oraz zrzuty ekranu playlist ze Spotify, YouTube Music lub Apple Music. Obrazy są odczytywane na tym komputerze.",
+    "The .zip as you got it, or the .json and .html files in it. They are read on this PC.": "Plik .zip w otrzymanej postaci albo pliki .json i .html z niego. Są odczytywane na tym komputerze.",
+    "Imported plays stay on this PC and in its backup; they aren't sent to your Songless Hub. To count them on another device too, import the same files there.": "Zaimportowane odtworzenia zostają na tym komputerze i w jego kopii zapasowej; nie są wysyłane do Songless Hub. Aby liczyły się też na innym urządzeniu, zaimportuj tam te same pliki.",
+    "These files can't be read.": "Nie można odczytać tych plików.",
+    "Before Songless": "Przed Songless",
+    "{0} plays added to Stats": "Dodano do statystyk odtworzenia: {0}"
   }
 }

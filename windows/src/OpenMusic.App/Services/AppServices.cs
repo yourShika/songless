@@ -96,6 +96,8 @@ public sealed partial class AppServices
 
     /// <summary>Every play, for Stats (play-log.json, the iPhone's format); shared with the other devices over the hub.</summary>
     public OpenMusic.Core.Library.PlayLog PlayLog { get; }
+    /// <summary>Listening histories from other services, counted in Stats and Recap.</summary>
+    public OpenMusic.Core.Library.PlayImports PlayImports { get; }
 
     /// <summary>Private Session: while on, plays stay out of History, Stats and the Recap, and Discord shows nothing
     /// (private-session.json keeps its end and the earlier private times).</summary>
@@ -235,6 +237,8 @@ public sealed partial class AppServices
         // Stats count every play (iOS AppModel: player.onTrackPlayed = log.record). History's Remove and Clear › History
         // and Statistics take them out (HistoryPage), their Undo (and a restored backup) brings them back.
         PlayLog = new OpenMusic.Core.Library.PlayLog(options.IsDemo ? null : Path.Combine(DataDirectory, "play-log.json"), TimeSpan.FromSeconds(2));
+        PlayImports = new OpenMusic.Core.Library.PlayImports(options.IsDemo ? null : Path.Combine(DataDirectory, "play-imports.json"), PlayLog);
+        PlayImports.SaveError += message => Log.Info($"couldn't save the imported plays: {message}");
         PlayLog.SaveError += message => Log.Info($"couldn't save the play log: {message}");
         ReportFileProblem("Stats", PlayLog.Problem);
         Player.OnTrackPlayed = PlayLog.Record;

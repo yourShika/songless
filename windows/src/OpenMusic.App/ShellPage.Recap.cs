@@ -17,7 +17,14 @@ public sealed partial class ShellPage
     /// <summary>Opens the Recap of <paramref name="year"/> (the newest year with enough plays when null).</summary>
     public RecapView? ShowRecap(int? year = null)
     {
-        var plays = App.Services.PlayLog.Plays;
+        var imports = App.Services.PlayImports;
+        if (!imports.IsEmpty && imports.Counted is null)
+        {
+            // With imported years: worked out first, then it opens.
+            _ = ShowRecapLaterAsync(year);
+            return null;
+        }
+        var plays = imports.Counted ?? App.Services.PlayLog.Plays;
         var y = year ?? ListeningStats.RecapYears(plays).FirstOrDefault();
         if (y == 0) return null;
         CloseRecap();
@@ -32,6 +39,12 @@ public sealed partial class ShellPage
         _recap = recap;
         Root.Children.Add(recap);
         return recap;
+    }
+
+    private async Task ShowRecapLaterAsync(int? year)
+    {
+        await App.Services.PlayImports.JoinedAsync();
+        if (App.Services.PlayImports is { IsEmpty: true } or { Counted: not null }) ShowRecap(year);
     }
 
     public void CloseRecap()

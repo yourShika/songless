@@ -212,6 +212,15 @@ public static class PlaylistTransfer
             Shell.Navigate("convert", session);
     }
 
+    /// <summary>Songs of which some are only names (Stats with an imported history): looked up on the main service first.</summary>
+    internal static async Task ReviewNamesAsync(string title, IReadOnlyList<Track> tracks)
+    {
+        var searchable = S.Providers.Where(p => p.Capabilities.HasFlag(ProviderCapabilities.Search)).ToList();
+        if (searchable.Count == 0) return;
+        var songs = tracks.Select(t => ImportedSong.IsNameOnly(t) ? PlaylistFileEntry.Of(t) with { Link = "" } : PlaylistFileEntry.Of(t)).ToList();
+        await ReviewListAsync(title, songs, searchable[0], searchable.Skip(1).ToList());
+    }
+
     /// <summary>Whether a converted playlist can be made on the service itself.</summary>
     internal static bool CanWrite(IMusicProvider service) => Writable().Contains(service);
 

@@ -34,6 +34,10 @@ internal static class SelfTestImports
                 // "song-list" alone, or with a picture to read.
                 _ = SongListImport.ShowAsync(arg.Length == 0 ? null : arg.Split('|'));
                 return true;
+            case "history-import":
+                // "history-import" alone, or with files to read.
+                _ = HistoryImport.ShowAsync(arg.Length == 0 ? null : arg.Split('|'));
+                return true;
             default:
                 return false;
         }

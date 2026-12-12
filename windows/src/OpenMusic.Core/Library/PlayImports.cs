@@ -58,6 +58,9 @@ public sealed class PlayImports
         return await (_joined = Task.Run(() => ImportedHistory.Join(log, imports, removals)));
     }
 
+    /// <summary>The plays of <see cref="JoinedAsync"/> when they are worked out already.</summary>
+    public IReadOnlyList<PlayLog.Play>? Counted => _joined is { IsCompletedSuccessfully: true, Result: var joined } ? joined.Plays : null;
+
     /// <summary>What an import would add to what is here, without adding it.</summary>
     public async Task<int> CountNewAsync(ImportedHistory history)
     {

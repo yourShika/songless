@@ -489,6 +489,7 @@ public sealed partial class SettingsPage : Page
         Playlists = S.Mixes.All,
         History = S.Player.RecentlyPlayed,
         Plays = S.PlayLog.Plays,
+        PlayImports = S.PlayImports.BackupText(),
         Settings = BackupSettings(),
     };
 
@@ -499,6 +500,7 @@ public sealed partial class SettingsPage : Page
         S.Mixes.Restore(backup.Playlists);
         S.Player.MergeHistory(backup.History);
         var plays = S.PlayLog.Restore(backup.Plays);
+        _ = S.PlayImports.RestoreAsync(backup.PlayImports);
         var languageChanged = ApplyBackupSettings(backup.Settings);
         Log.Info($"backup: restored {backup.Playlists.Count} playlists, {backup.History.Count} history entries, {plays} new plays, {backup.Settings.Count} settings (version {backup.Version})");
         var restored = F("Restored {0} playlists, your history and your settings.", backup.Playlists.Count);
