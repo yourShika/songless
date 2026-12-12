@@ -366,6 +366,25 @@ public class PlaybackReliabilityTests
     });
 
     [Fact]
+    public void ALongWaitForTheConnectionEndsPaused() => OnMain(async () =>
+    {
+        var (player, provider, clock, setOnline, _) = MakeOffline();
+        player.Play(MakeTracks(4));
+        await player.SettleAsync();
+        clock.Advance(PlayerController.ConnectionWaitLimit - 1);
+        Assert.True(player.IsWaitingForConnection);
+        clock.Advance(1);
+        Assert.False(player.IsWaitingForConnection);
+        Assert.Equal(PlaybackState.Paused, player.State);
+        Assert.Equal(0, player.CurrentIndex);
+        setOnline(true);
+        clock.Advance(10);
+        await player.SettleAsync();
+        Assert.Equal(PlaybackState.Paused, player.State);
+        Assert.Equal(0, clock.PendingCount);
+    });
+
+    [Fact]
     public void OfflineASongCuedPausedStaysPaused() => OnMain(async () =>
     {
         var (player, provider, clock, setOnline, _) = MakeOffline();
@@ -527,6 +546,17 @@ public class PlaybackReliabilityTests
     // Autoplay plays: the list is through.
     [InlineData("2 3 1 ~a [~b] ~c", "1 2 3", "1 2 3 a [b] c")]
     [InlineData("2 1", "1 2", "1 2")]
+    // The cases of the iPhone's QueueOrderTests.swift.
+    [InlineData("5 1 [3] 4 2 0", "0 1 2 3 4 5", "0 1 2 [3] 4 5")]
+    [InlineData("[2] 0 1", "0 1 2", "0 1 [2]")]
+    [InlineData("2 [0] +q1 +q2 1 3 +q3 ~a1", "0 1 2 3", "[0] q1 q2 1 2 3 q3 a1")]
+    [InlineData("3 +q1 d1 [1] 2 d2 0", "0 1 2 3", "0 q1 d1 [1] 2 3 d2")]
+    [InlineData("2 [+q1] 0 1 3", "0 1 2 3", "0 1 2 [q1] 3")]
+    [InlineData("[d1] 1 0 2", "0 1 2", "[d1] 0 1 2")]
+    [InlineData("1 0 [~a2] ~a1", "0 1 a1 a2", "0 1 a1 [a2]")]
+    [InlineData("1 0 [~a1] ~a2", "0 1", "0 1 [a1] a2")]
+    [InlineData("[0] +q1 2 1", "0 1 q1 2", "[0] q1 1 2")]
+    [InlineData("+q1 [0] 2 1", "0 1 q1 2", "q1 [0] 1 2")]
     public void TurningShuffleOffGoesOnAfterTheCurrentSong(string queue, string order, string expected) =>
         Assert.Equal(expected, Unshuffled(queue, order));
 

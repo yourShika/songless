@@ -265,6 +265,9 @@ public sealed class PlayerController : INotifyPropertyChanged
         {
             if (_isWaitingForConnection == value) return;
             _isWaitingForConnection = value;
+            _waitLimit?.Cancel();
+            // Music doesn't start by itself hours later.
+            _waitLimit = value ? _scheduler.Schedule(ConnectionWaitLimit, Pause) : null;
             Raise();
         }
     }
@@ -381,6 +384,10 @@ public sealed class PlayerController : INotifyPropertyChanged
     internal const int MaxBotCheckFailures = 2;
     /// <summary>Seconds after the connection is back before it is used: the first moment often still fails.</summary>
     internal const double ReconnectDelay = 1;
+    /// <summary>Without a connection for longer than this, the song is paused where it stands (iOS
+    /// <c>ConnectionWait.limit</c>).</summary>
+    internal const double ConnectionWaitLimit = 30 * 60;
+    private ScheduledAction? _waitLimit;
 
     private bool LoadAutoplays
     {
