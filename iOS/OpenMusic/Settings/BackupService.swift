@@ -77,6 +77,13 @@ enum BackupService {
         .init("playback.youtubeStandIn", .bool),
         .init("playback.soundCloudStandIn", .bool),
         .init("playback.keepScreenOn", .number),
+        .init("autoMode.opens", .bool, only: .iPhone),
+        .init("autoMode.resumes", .bool, only: .iPhone),
+        .init("autoMode.closes", .bool, only: .iPhone),
+        .init("autoMode.keepsScreenOn", .bool, only: .iPhone),
+        .init("autoMode.like", .bool, only: .iPhone),
+        .init("autoMode.button", .text, only: .iPhone),
+        .init("autoMode.plainBackground", .bool, only: .iPhone),
         .init("playback.canvas", .bool),
         .init("canvas.choices.v1", .data),
         .init("playback.flow", .bool),
@@ -147,6 +154,13 @@ enum BackupService {
             "playback.youtubeStandIn": .bool(model.youtubeStandIn),
             "playback.soundCloudStandIn": .bool(model.soundCloudStandIn),
             "playback.keepScreenOn": .number(Double(model.keepScreenOnMinutes)),
+            "autoMode.opens": .bool(model.autoMode.opens),
+            "autoMode.resumes": .bool(model.autoMode.resumes),
+            "autoMode.closes": .bool(model.autoMode.closes),
+            "autoMode.keepsScreenOn": .bool(model.autoMode.keepsScreenOn),
+            "autoMode.like": .bool(model.autoMode.showsLike),
+            "autoMode.button": .text(model.autoMode.button.rawValue),
+            "autoMode.plainBackground": .bool(model.autoMode.plainBackground),
             "playback.canvas": .bool(model.canvasEnabled),
             "playback.flow": .bool(playback.flow),
             "playback.flowMarker": .bool(playback.flowMarker),
@@ -389,6 +403,7 @@ extension AppModel {
         let style = LyricsStyle(rawValue: defaults.string(forKey: "nowPlaying.lyricsStyle") ?? "") ?? .classic
         if lyricsStyle != style { lyricsStyle = style }
         AccentStore.shared.reload()
+        autoMode.read()
         let liked = defaults.bool(forKey: "downloads.liked")
         if downloads.downloadLiked != liked { downloads.downloadLiked = liked }
         let cellular = defaults.bool(forKey: "downloads.cellular")

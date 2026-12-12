@@ -57,6 +57,7 @@ final class AppModel {
     let playLog: PlayLog
     /// Private Session: no History, Stats or Discord status for a while.
     let privateSession = PrivateSession()
+    let autoMode = AutoMode()
     /// Saved files that couldn't be read at launch (the playlists, the play log, the queue and History, the downloads
     /// index): each was set aside and its last good version used (`SafeJSONFile`). RootView's alert says so once.
     /// Windows: ShellPage.Files.cs.

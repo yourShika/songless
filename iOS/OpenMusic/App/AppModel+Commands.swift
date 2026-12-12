@@ -52,6 +52,7 @@ extension AppModel {
         case .search(let words):
             isNowPlayingPresented = false
             isSettingsPresented = false
+            autoMode.isPresented = false
             tab = .search
             submitSearch(words)
         default:
@@ -111,7 +112,9 @@ extension AppModel {
             }
             guard let request = MusicRequest(words) else { return nil }
             return await play(request)
-        case .autoMode: return nil
+        case .autoMode:
+            openAutoMode()
+            return nil
         case .control, .like, .playlist, .open, .search:
             _ = handle(command)
             return nil

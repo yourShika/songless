@@ -49,8 +49,8 @@ struct OpenMusicMobileApp: App {
                     }
                 }
                 // Keep Screen On While Playing.
-                .onChange(of: "\(model.keepScreenOnMinutes)|\(model.player.isPlaying)|\(scenePhase == .active)|\(model.isNowPlayingPresented)", initial: true) {
-                    ScreenKeeper.shared.update(minutes: model.keepScreenOnMinutes, playing: model.player.isPlaying,
+                .onChange(of: "\(model.screenOnMinutes)|\(model.player.isPlaying)|\(scenePhase == .active)|\(model.isNowPlayingPresented)", initial: true) {
+                    ScreenKeeper.shared.update(minutes: model.screenOnMinutes, playing: model.player.isPlaying,
                                                foreground: scenePhase == .active, watching: model.isNowPlayingPresented)
                 }
         }
@@ -128,6 +128,7 @@ struct RootView: View {
             Text(model.fileProblems.map(\.text).joined(separator: "\n\n"))
         }
         .mixSheets()
+        .autoModeHost()
         .overlay(alignment: .top) { ToastView() }
         .onGeometryChange(for: Bool.self) { geo in
             geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom < 740

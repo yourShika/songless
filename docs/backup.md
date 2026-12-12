@@ -56,6 +56,13 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `playback.youtubeStandIn` | bool | | Play from YouTube Music instead. |
 | `playback.soundCloudStandIn` | bool | | Play from SoundCloud instead. |
 | `playback.keepScreenOn` | number | | Minutes; 0 off, -1 always (Windows: anything but 0 is on). |
+| `autoMode.opens` | bool | iPhone | Auto Mode opens when a chosen car or speaker connects. Off by default. Which ones stays on the iPhone. |
+| `autoMode.resumes` | bool | iPhone | The music goes on then. |
+| `autoMode.closes` | bool | iPhone | Auto Mode closes again when the car is gone. |
+| `autoMode.keepsScreenOn` | bool | iPhone | The screen stays on in Auto Mode while music plays. |
+| `autoMode.like` | bool | iPhone | Auto Mode shows the heart. |
+| `autoMode.button` | text | iPhone | Auto Mode's wide button: `downloads`, `liked`, `radio` or `none`. |
+| `autoMode.plainBackground` | bool | iPhone | Auto Mode on black instead of the cover's colors. |
 | `playback.canvas` | bool | | |
 | `canvas.choices.v1` | data | | The Canvases picked by hand, by song id: `{"off":{}}` or `{"video":{"id", "start", "length", "pan"}}`. The clips themselves are cut again when the song plays. Joins the device's; the backup's wins for the same song. |
 | `playback.flow` | bool | | Flow for every song. |
