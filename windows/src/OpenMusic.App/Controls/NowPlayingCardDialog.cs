@@ -94,11 +94,12 @@ internal static class NowPlayingCardDialog
         grid.Children.Add(buttons);
     }
 
-    /// <summary>The card: 360 × 640 or 360 × 360, the sizes and looks of the iPhone's <c>NowPlayingCard</c>.</summary>
+    /// <summary>The card: 1080 × 1920 or 1080 × 1080, three times the sizes of the iPhone's <c>NowPlayingCard</c> (which draws
+    /// its picture at 3×). Laid out at full size: Windows would only enlarge the text of a smaller card.</summary>
     public static FrameworkElement Card(Track track, ArtworkPalette palette, bool story, Look look)
     {
         var ink = new SolidColorBrush(look == Look.Light ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White);
-        var root = new Grid { Width = 360, Height = story ? 640 : 360 };
+        var root = new Grid { Width = PictureWidth, Height = story ? 1920 : PictureWidth };
         root.Children.Add(new Border { Background = Background(palette, look) });
         if (look == Look.Colors)
         {
@@ -108,23 +109,23 @@ internal static class NowPlayingCardDialog
             root.Children.Add(new Border { Background = shade });
         }
 
-        var side = story ? 288 : 208;
-        var art = new Grid { Width = side, Height = side, CornerRadius = new CornerRadius(16), Background = new SolidColorBrush(ArtworkPalette.WithAlpha(ink.Color, 0.1)) };
+        var side = story ? 864 : 624;
+        var art = new Grid { Width = side, Height = side, CornerRadius = new CornerRadius(48), Background = new SolidColorBrush(ArtworkPalette.WithAlpha(ink.Color, 0.1)) };
         art.Children.Add(new FontIcon { Glyph = "\uE8D6", FontSize = side * 0.3, Foreground = ink, Opacity = 0.6 });
-        if (track.Artwork?.Url(900) is { } cover) art.Children.Add(new ArtworkView { Source = cover, Pixels = side * 3 });
+        if (track.Artwork?.Url(900) is { } cover) art.Children.Add(new ArtworkView { Source = cover, Pixels = side });
 
-        var titles = new StackPanel { Spacing = story ? 8 : 3 };
-        titles.Children.Add(Line(track.DisplayTitle, story ? 30 : 22, FontWeights.Bold, 1, story ? 3 : 1, ink));
-        titles.Children.Add(Line(track.ArtistLine, story ? 20 : 16, FontWeights.SemiBold, 0.75, story ? 2 : 1, ink));
+        var titles = new StackPanel { Spacing = story ? 24 : 9 };
+        titles.Children.Add(Line(track.DisplayTitle, story ? 90 : 66, FontWeights.Bold, 1, story ? 3 : 1, ink));
+        titles.Children.Add(Line(track.ArtistLine, story ? 60 : 48, FontWeights.SemiBold, 0.75, story ? 2 : 1, ink));
 
-        var brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Opacity = 0.65, HorizontalAlignment = HorizontalAlignment.Center };
-        brand.Children.Add(new FontIcon { Glyph = "\uE8D6", FontSize = 13, Foreground = ink, FontWeight = FontWeights.Bold });
-        brand.Children.Add(new TextBlock { Text = "Songless", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = ink });
+        var brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, Opacity = 0.65, HorizontalAlignment = HorizontalAlignment.Center };
+        brand.Children.Add(new FontIcon { Glyph = "\uE8D6", FontSize = 39, Foreground = ink, FontWeight = FontWeights.Bold });
+        brand.Children.Add(new TextBlock { Text = "Songless", FontSize = 39, FontWeight = FontWeights.Bold, Foreground = ink });
 
-        var main = new StackPanel { Spacing = story ? 28 : 14, VerticalAlignment = VerticalAlignment.Center };
+        var main = new StackPanel { Spacing = story ? 84 : 42, VerticalAlignment = VerticalAlignment.Center };
         main.Children.Add(art);
         main.Children.Add(titles);
-        var content = new Grid { Padding = new Thickness(28, story ? 40 : 20, 28, story ? 40 : 20) };
+        var content = new Grid { Padding = new Thickness(84, story ? 120 : 60, 84, story ? 120 : 60) };
         content.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Grid.SetRow(brand, 1);
@@ -134,7 +135,7 @@ internal static class NowPlayingCardDialog
         return root;
     }
 
-    private static TextBlock Line(string text, double size, FontWeight weight, double opacity, int lines, Brush ink) => new()
+    private static TextBlock Line(string text, double size, Windows.UI.Text.FontWeight weight, double opacity, int lines, Brush ink) => new()
     {
         Text = text,
         FontSize = size,

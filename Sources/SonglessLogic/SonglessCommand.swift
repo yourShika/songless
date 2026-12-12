@@ -46,13 +46,15 @@ public enum SonglessCommand: Hashable, Sendable {
     public static func parse(_ link: URL) -> SonglessCommand? {
         guard let scheme = link.scheme?.lowercased(), scheme == "songless" || scheme == "openmusic",
               let command = link.host()?.lowercased() else { return nil }
-        let items = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let components = URLComponents(url: link, resolvingAgainstBaseURL: false)
+        let items = components?.queryItems ?? []
         func raw(_ name: String) -> String? { items.first { $0.name == name }?.value }
         // A plus is a space in the new commands, as in a web address (a real one is written %2B).
+        var plain = URLComponents()
+        plain.percentEncodedQuery = components?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%20")
+        let spaced = plain.queryItems ?? []
         func value(_ name: String) -> String? {
-            var components = URLComponents(url: link, resolvingAgainstBaseURL: false)
-            components?.percentEncodedQuery = components?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%20")
-            return components?.queryItems?.first { $0.name == name }?.value?.trimmingCharacters(in: .whitespacesAndNewlines)
+            spaced.first { $0.name == name }?.value?.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         let shuffled = raw("shuffle") == "1"
         switch command {
