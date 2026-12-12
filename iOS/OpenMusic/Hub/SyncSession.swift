@@ -64,7 +64,7 @@ final class SyncSession {
         return await enter(client) { _ in (try await client.syncJoin(delayMs: Self.delayMs), nil) }
     }
 
-    private func enter(_ client: HubClient, _ enter: (SyncPlayer) async throws -> (HubSyncState, [HubTrack]?)) async -> Bool {
+    private func enter(_ client: HubClient, _ enter: @MainActor (SyncPlayer) async throws -> (HubSyncState, [HubTrack]?)) async -> Bool {
         guard let model else { return false }
         isStarting = true
         defer { isStarting = false }
