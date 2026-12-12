@@ -303,6 +303,12 @@ private extension MediaItem {
         #expect(info.formats.contains { $0.mimeType.hasPrefix("audio/webm") })
     }
 
+    /// Long sets list their songs in what the uploader wrote.
+    @Test func playerResponseDescription() {
+        #expect(PlayerInfo(["videoDetails": ["shortDescription": "0:00 Intro"]]).description == "0:00 Intro")
+        #expect(PlayerInfo([:]).description == nil)
+    }
+
     @Test func hlsAudioRendition() throws {
         let master = try Fixture.text("hls_master", ext: "m3u8")
         let r = try #require(YouTubeStreamResolver.audioRendition(fromMaster: master))
