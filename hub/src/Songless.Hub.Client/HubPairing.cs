@@ -21,6 +21,9 @@ public sealed record HubCredentials
     public string? Fingerprint { get; init; }
     public string HubId { get; init; } = "";
     public string HubName { get; init; } = "";
+    /// <summary>Where the hub was found on the local network since, when <see cref="HubUrl"/> stopped answering (its
+    /// address changed). Both are tried.</summary>
+    public Uri? FoundUrl { get; init; }
 
     public override string ToString() => $"HubCredentials {{ HubUrl = {HubUrl}, DeviceId = {DeviceId}, Token = <redacted> }}";
 }

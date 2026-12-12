@@ -392,7 +392,7 @@ internal sealed class HubEngine
             if (record.Data is { } element && element.GetRawText().Length > LibraryStore.MaxRecordBytes)
                 throw Validation.Bad("a record's data is too large");
         }
-        var applied = _library.Apply(data.Records, session.DeviceId!);
+        var applied = _library.Apply(data.Records, session.DeviceId!, Now);
         ReplyOkLocked(session, envelope.Id, new LibraryPutResult { Revision = _library.Revision, Applied = applied.Count });
         if (applied.Count == 0) return;
         // Changes go out in pieces that stay under the message limit.

@@ -33,6 +33,14 @@ public sealed class HubClientOptions
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(30);
     /// <summary>Commands and transfers wait for the target device; the hub gives up after 20 s per step.</summary>
     public TimeSpan TransferTimeout { get; set; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>Looks for the hub with these credentials' id on the local network and returns its address, checked against
+    /// the pinned key (<see cref="HubDiscovery.FindAsync"/>). Asked after several failed connections, only for a hub with a
+    /// pinned key: anyone can announce any hub id, and the token must not go to a stranger.</summary>
+    public Func<HubCredentials, CancellationToken, Task<Uri?>>? Locate { get; set; }
+    /// <summary>Failed connections in a row before <see cref="Locate"/> is asked, and again after this many more.</summary>
+    public int LocateAfter { get; set; } = 3;
+    public int LocateEvery { get; set; } = 5;
 }
 
 /// <summary>
@@ -44,7 +52,9 @@ public sealed class HubClientOptions
 public sealed class HubClient : IAsyncDisposable
 {
     private readonly object _gate = new();
-    private readonly HubCredentials _credentials;
+    private HubCredentials _credentials;
+    private Uri _address;
+    private bool _wasWelcomed;
     private readonly HubClientOptions _options;
     private readonly Dictionary<string, TaskCompletionSource<Envelope>> _requests = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DeviceView> _devices = new(StringComparer.Ordinal);
@@ -65,10 +75,13 @@ public sealed class HubClient : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(credentials);
         _credentials = credentials;
+        _address = credentials.FoundUrl ?? credentials.HubUrl;
         _options = options ?? new HubClientOptions();
     }
 
     public string DeviceId => _credentials.DeviceId;
+    /// <summary>The address the last connection used (or the next one will).</summary>
+    public Uri Address => _address;
     public HubInfo? Hub { get; private set; }
 
     /// <summary>The hub keeps shared records (<see cref="HubFeatures.Library"/> in its welcome): Songless playlists, plays.
@@ -138,6 +151,8 @@ public sealed class HubClient : IAsyncDisposable
     public event Action<string?>? ActiveDeviceChanged;
     /// <summary>This device was removed from the hub or its token is unknown: forget the credentials and pair again.</summary>
     public event Action<string>? Revoked;
+    /// <summary>The hub was found at another address: save the credentials.</summary>
+    public event Action<HubCredentials>? AddressChanged;
     /// <summary>Another device changed shared records (<c>library.changed</c>), in the order the hub sent them.</summary>
     public event Action<LibraryChangedData>? LibraryChanged;
     /// <summary>Transport failures and hub errors without a request (for logs).</summary>
@@ -328,8 +343,10 @@ public sealed class HubClient : IAsyncDisposable
     private async Task RunAsync(CancellationToken stop)
     {
         var attempt = 0;
+        var failures = 0;
         while (!stop.IsCancellationRequested)
         {
+            _wasWelcomed = false;
             SetState(HubConnectionState.Connecting);
             var startedAt = Stopwatch.GetTimestamp();
             int? closeCode = null;
@@ -360,6 +377,18 @@ public sealed class HubClient : IAsyncDisposable
                 return;
             }
             SetState(HubConnectionState.Disconnected);
+            if (_wasWelcomed)
+            {
+                failures = 0;
+            }
+            else
+            {
+                failures++;
+                NextAddress();
+                if (failures >= _options.LocateAfter && (failures - _options.LocateAfter) % Math.Max(1, _options.LocateEvery) == 0
+                    && await FindHubAsync(stop).ConfigureAwait(false)) continue;
+                if (stop.IsCancellationRequested) break;
+            }
             if (Stopwatch.GetElapsedTime(startedAt) > TimeSpan.FromSeconds(30)) attempt = 0;
             var delay = closeCode == CloseCodes.PresenceTimeout && attempt == 0 ? TimeSpan.Zero : Backoff(attempt++);
             try
@@ -373,6 +402,38 @@ public sealed class HubClient : IAsyncDisposable
         }
     }
 
+    /// <summary>The hub didn't answer: the address it was found at and the one it was paired with take turns (a hub paired
+    /// over a VPN answers there away from home, and at its local address at home).</summary>
+    private void NextAddress()
+    {
+        if (_credentials.FoundUrl is { } found) _address = _address == found ? _credentials.HubUrl : found;
+    }
+
+    /// <summary>Looks for the hub on the local network. True when it answers somewhere.</summary>
+    private async Task<bool> FindHubAsync(CancellationToken stop)
+    {
+        if (_options.Locate is not { } locate || _credentials.Fingerprint is null) return false;
+        Uri? url;
+        try
+        {
+            url = await locate(_credentials, stop).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException or System.Net.Sockets.SocketException or HubException)
+        {
+            return false;
+        }
+        if (url is null || stop.IsCancellationRequested) return false;
+        var found = url == _credentials.HubUrl ? null : url;
+        if (_credentials.FoundUrl != found)
+        {
+            _credentials = _credentials with { FoundUrl = found };
+            Diagnostic?.Invoke($"the hub is at {url.Host} now");
+            AddressChanged?.Invoke(_credentials);
+        }
+        _address = url;
+        return true;
+    }
+
     private TimeSpan Backoff(int attempt)
     {
         var ms = _options.MinReconnectDelay.TotalMilliseconds * Math.Pow(2, Math.Min(attempt, 16));
@@ -384,11 +445,12 @@ public sealed class HubClient : IAsyncDisposable
     {
         using var socket = new ClientWebSocket();
         socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
-        if (_credentials.HubUrl.Scheme == Uri.UriSchemeHttps)
+        var address = _address;
+        if (address.Scheme == Uri.UriSchemeHttps)
             socket.Options.RemoteCertificateValidationCallback = HubPairing.Validator(_credentials.Fingerprint);
-        var builder = new UriBuilder(new Uri(_credentials.HubUrl, HubProtocol.WebSocketPath))
+        var builder = new UriBuilder(new Uri(address, HubProtocol.WebSocketPath))
         {
-            Scheme = _credentials.HubUrl.Scheme == Uri.UriSchemeHttps ? "wss" : "ws",
+            Scheme = address.Scheme == Uri.UriSchemeHttps ? "wss" : "ws",
         };
         using (var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(stop))
         {
@@ -428,6 +490,7 @@ public sealed class HubClient : IAsyncDisposable
                 if (envelope.Type == MessageTypes.Welcome && envelope.DataAs<WelcomeData>() is { } welcome)
                 {
                     welcomed = true;
+                    _wasWelcomed = true;
                     OnWelcome(welcome);
                     heartbeat = HeartbeatLoopAsync(socket, TimeSpan.FromSeconds(Math.Max(1, welcome.HeartbeatSeconds)), connection.Token);
                     continue;

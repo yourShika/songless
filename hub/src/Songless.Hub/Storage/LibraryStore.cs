@@ -29,6 +29,8 @@ internal sealed class LibraryStore
 
     private readonly string _path;
     private readonly Dictionary<(string, string), LibraryRecord> _records = [];
+    /// <summary>Plays up to this second were cleared (the marker <see cref="LibraryRecords.ClearedId"/>); 0 for never.</summary>
+    private long _playsCleared;
 
     public long Revision { get; private set; }
     public bool Dirty { get; private set; }
@@ -43,6 +45,8 @@ internal sealed class LibraryStore
             var file = JsonSerializer.Deserialize(File.ReadAllText(store._path), LibraryJsonContext.Default.LibraryFile) ?? new LibraryFile();
             store.Revision = file.Revision;
             foreach (var record in file.Records) store._records[(record.Collection, record.Id)] = record;
+            // A hub from before only stored the marker.
+            if (store._records.TryGetValue((LibraryRecords.Plays, LibraryRecords.ClearedId), out var marker)) store.ClearPlays(marker, marker.UpdatedAt);
         }
         return store;
     }
@@ -50,12 +54,14 @@ internal sealed class LibraryStore
     public int Count => _records.Count;
 
     /// <summary>Takes the records that are newer than what the hub has; returns them as stored (with revisions).</summary>
-    public List<LibraryRecord> Apply(IEnumerable<LibraryRecord> records, string deviceId)
+    public List<LibraryRecord> Apply(IEnumerable<LibraryRecord> records, string deviceId, long now)
     {
         var applied = new List<LibraryRecord>();
         foreach (var record in records)
         {
             var key = (record.Collection, record.Id);
+            // A play cleared meanwhile that a device still sends (it was offline): gone already.
+            if (IsPlay(record) && record.UpdatedAt / 1000 <= _playsCleared) continue;
             if (_records.TryGetValue(key, out var existing))
             {
                 // Newest wins; on a tie only a removal replaces a record (the same change sent again by another device,
@@ -73,6 +79,7 @@ internal sealed class LibraryStore
             };
             _records[key] = stored;
             applied.Add(stored);
+            if (record is { Collection: LibraryRecords.Plays, Id: LibraryRecords.ClearedId }) ClearPlays(record, now);
         }
         if (applied.Count > 0)
         {
@@ -80,6 +87,22 @@ internal sealed class LibraryStore
             Trim();
         }
         return applied;
+    }
+
+    private static bool IsPlay(LibraryRecord record) => record is { Collection: LibraryRecords.Plays, Id: not LibraryRecords.ClearedId };
+
+    /// <summary>Drops the plays (and their removals) a clear marker covers. The devices do the same when they get the
+    /// marker, so nothing is sent for each of them.</summary>
+    private void ClearPlays(LibraryRecord marker, long now)
+    {
+        if (marker.Data is not { ValueKind: JsonValueKind.Object } data || !data.TryGetProperty("before", out var value)
+            || value.ValueKind != JsonValueKind.Number || !value.TryGetInt64(out var before)) return;
+        // A clock far ahead must not swallow the plays to come.
+        before = Math.Min(before, now + 86_400_000) / 1000;
+        if (before <= _playsCleared) return;
+        _playsCleared = before;
+        foreach (var key in _records.Where(r => IsPlay(r.Value) && r.Value.UpdatedAt / 1000 <= before).Select(r => r.Key).ToList()) _records.Remove(key);
+        Dirty = true;
     }
 
     /// <summary>Records changed after <paramref name="since"/>, oldest change first.</summary>
@@ -123,7 +146,7 @@ internal sealed class LibraryStore
     private void Trim()
     {
         if (_records.Count <= MaxRecords) return;
-        var drop = _records.Values.OrderBy(r => r.Deleted ? 0 : 1).ThenBy(r => r.Revision).Take(_records.Count - MaxRecords).ToList();
+        var drop = _records.Values.Where(r => r is not { Collection: LibraryRecords.Plays, Id: LibraryRecords.ClearedId }).OrderBy(r => r.Deleted ? 0 : 1).ThenBy(r => r.Revision).Take(_records.Count - MaxRecords).ToList();
         foreach (var record in drop) _records.Remove((record.Collection, record.Id));
     }
 

@@ -53,6 +53,9 @@ public sealed class HubOptions
 
     public int MaxDevices { get; set; } = 64;
 
+    /// <summary>The machine's LAN addresses, the likeliest first. Tests name them themselves (also for a hub bound to loopback).</summary>
+    internal Func<IReadOnlyList<IPAddress>>? LocalAddresses { get; set; }
+
     /// <summary>The clock. Tests swap it.</summary>
     public TimeProvider TimeProvider { get; set; } = TimeProvider.System;
 }

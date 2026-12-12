@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -34,6 +35,11 @@ public sealed class SonglessHub : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private MdnsResponder? _mdns;
     private Task? _sweep;
+    private Task? _network;
+    private readonly SemaphoreSlim _networkChanged = new(0, 1);
+    /// <summary>The URL for these addresses; null when it is configured or the hub is bound to loopback.</summary>
+    private Func<Uri?>? _findPublicUrl;
+    private IReadOnlyList<IPAddress> _addresses = [];
     private int _stopped;
 
     private SonglessHub(WebApplication app, HubEngine engine, HubStore store, ILogger log, bool tls)
@@ -56,7 +62,8 @@ public sealed class SonglessHub : IAsyncDisposable
     /// <summary>A URL that reaches the hub from this machine (loopback).</summary>
     public Uri LocalUrl => new($"{(UsesTls ? "https" : "http")}://127.0.0.1:{Port}");
 
-    /// <summary>The URL put into pairing links (configured, or the first LAN address). Null when bound to loopback only.</summary>
+    /// <summary>The URL put into pairing links (configured, or the first LAN address, which follows the network). Null
+    /// when bound to loopback only.</summary>
     public Uri? PublicUrl => _engine.PublicUrl;
 
     /// <summary>Base64 SHA-256 of the certificate's public key when the hub terminates TLS itself.</summary>
@@ -73,6 +80,9 @@ public sealed class SonglessHub : IAsyncDisposable
 
     /// <summary>Raised whenever a pairing code is made (by a device, the CLI, this app or because none is paired).</summary>
     public event Action<PairingCodeData>? PairingCodeCreated;
+
+    /// <summary>Raised when the machine's network changed and <see cref="PublicUrl"/> with it (on a thread-pool thread).</summary>
+    public event Action<Uri?>? PublicUrlChanged;
 
     /// <summary>Makes a one-time pairing code (8 digits, 5 minutes) to show on this machine.</summary>
     public PairingCodeData CreatePairingCode(string createdBy = "this machine") => _engine.CreatePairingCode(createdBy);
@@ -146,9 +156,12 @@ public sealed class SonglessHub : IAsyncDisposable
         var addresses = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
         hub.Port = addresses.Select(a => new Uri(a.Replace("*", "localhost", StringComparison.Ordinal).Replace("[::]", "localhost", StringComparison.Ordinal)).Port).FirstOrDefault(options.Port);
 
-        var loopbackOnly = options.BindAddress.Trim() is "localhost" ||
-                           (IPAddress.TryParse(options.BindAddress.Trim(), out var bound) && IPAddress.IsLoopback(bound));
-        engine.PublicUrl = options.PublicUrl ?? (loopbackOnly ? null : DefaultPublicUrl(certificate is not null, hub.Port));
+        var loopbackOnly = options.LocalAddresses is null && (options.BindAddress.Trim() is "localhost" ||
+                           (IPAddress.TryParse(options.BindAddress.Trim(), out var bound) && IPAddress.IsLoopback(bound)));
+        var localAddresses = options.LocalAddresses ?? TlsCertificates.LocalAddresses;
+        hub._addresses = localAddresses();
+        if (options.PublicUrl is null && !loopbackOnly) hub._findPublicUrl = () => DefaultPublicUrl(certificate is not null, hub.Port, hub._addresses);
+        engine.PublicUrl = options.PublicUrl ?? hub._findPublicUrl?.Invoke();
 
         hub.WriteRuntimeFile();
         if (options.Mdns && !loopbackOnly)
@@ -157,8 +170,10 @@ public sealed class SonglessHub : IAsyncDisposable
             if (engine.Fingerprint is not null) txt.Add($"fp={engine.Fingerprint}");
             var mdns = new MdnsResponder(new MdnsService(store.Data.Name, TlsCertificates.MdnsHostLabel(store.Data.HubId), hub.Port, txt),
                 loggerFactory.CreateLogger("Songless.Hub.Mdns"));
-            if (mdns.Start()) hub._mdns = mdns;
+            mdns.Start();
+            hub._mdns = mdns;
         }
+        if (!loopbackOnly) hub._network = hub.NetworkLoopAsync(localAddresses);
 
         log.LogInformation("Songless Hub {Version} \"{Name}\" ({HubId}) listening on {Addresses}{Tls}", HubEngine.Version, store.Data.Name,
             store.Data.HubId, string.Join(", ", addresses), certificate is null ? "" : $", TLS pin {engine.Fingerprint}");
@@ -168,9 +183,75 @@ public sealed class SonglessHub : IAsyncDisposable
         return hub;
     }
 
-    private static Uri? DefaultPublicUrl(bool tls, int port)
+    /// <summary>How long the network has to be quiet after a change (an adapter coming up reports several), and how often
+    /// the addresses are compared in case the system said nothing.</summary>
+    private static readonly TimeSpan NetworkSettles = TimeSpan.FromSeconds(2), NetworkCheck = TimeSpan.FromMinutes(1);
+
+    /// <summary>Follows the machine's addresses: devices find the hub again by its id over mDNS, and new pairing links
+    /// name an address that works.</summary>
+    private async Task NetworkLoopAsync(Func<IReadOnlyList<IPAddress>> localAddresses)
     {
-        var address = TlsCertificates.LocalAddresses().FirstOrDefault();
+        NetworkAddressChangedEventHandler changed = (_, _) => SignalNetworkChange();
+        NetworkChange.NetworkAddressChanged += changed;
+        try
+        {
+            while (true)
+            {
+                var told = await _networkChanged.WaitAsync(NetworkCheck, _stop.Token).ConfigureAwait(false);
+                if (told)
+                {
+                    while (await _networkChanged.WaitAsync(NetworkSettles, _stop.Token).ConfigureAwait(false))
+                    {
+                    }
+                }
+                try
+                {
+                    var now = localAddresses();
+                    if (told || !now.SequenceEqual(_addresses)) await NetworkChangedAsync(now).ConfigureAwait(false);
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    _log.LogWarning("Couldn't follow the network change: {Message}", e.Message);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            NetworkChange.NetworkAddressChanged -= changed;
+        }
+    }
+
+    private void SignalNetworkChange()
+    {
+        try
+        {
+            _networkChanged.Release();
+        }
+        catch (Exception e) when (e is SemaphoreFullException or ObjectDisposedException)
+        {
+            // Already on its way, or the hub has stopped.
+        }
+    }
+
+    internal async Task NetworkChangedAsync(IReadOnlyList<IPAddress> addresses)
+    {
+        _addresses = addresses;
+        // Offline for now: links keep the last address.
+        if (_findPublicUrl?.Invoke() is { } url && url != _engine.PublicUrl)
+        {
+            _engine.PublicUrl = url;
+            _log.LogInformation("The network changed. Devices reach this hub at {Url} now", url.ToString().TrimEnd('/'));
+            PublicUrlChanged?.Invoke(url);
+        }
+        if (_mdns is not null) await _mdns.NetworkChangedAsync(_stop.Token).ConfigureAwait(false);
+    }
+
+    private static Uri? DefaultPublicUrl(bool tls, int port, IReadOnlyList<IPAddress> addresses)
+    {
+        var address = addresses.FirstOrDefault();
         return address is null ? null : new Uri($"{(tls ? "https" : "http")}://{address}:{port}");
     }
 
@@ -314,6 +395,7 @@ public sealed class SonglessHub : IAsyncDisposable
         _engine.Shutdown();
         await _stop.CancelAsync().ConfigureAwait(false);
         if (_sweep is not null) await _sweep.ConfigureAwait(false);
+        if (_network is not null) await _network.ConfigureAwait(false);
         if (_mdns is not null) await _mdns.DisposeAsync().ConfigureAwait(false);
         using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
         {
@@ -340,5 +422,6 @@ public sealed class SonglessHub : IAsyncDisposable
         await StopAsync().ConfigureAwait(false);
         await _app.DisposeAsync().ConfigureAwait(false);
         _stop.Dispose();
+        _networkChanged.Dispose();
     }
 }

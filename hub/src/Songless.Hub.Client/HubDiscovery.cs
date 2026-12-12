@@ -83,6 +83,43 @@ public static class HubDiscovery
         lock (records) return Assemble(records);
     }
 
+    /// <summary>
+    /// Finds a paired hub again by its id, after its address changed. mDNS proves nothing, so the hub behind the address
+    /// has to show the key this device pinned when it paired; without a pinned key nothing is looked for. Null when it
+    /// isn't here.
+    /// </summary>
+    public static async Task<Uri?> FindAsync(HubCredentials credentials, TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        if (credentials.Fingerprint is null) return null;
+        var hubs = await BrowseAsync(timeout, cancellationToken).ConfigureAwait(false);
+        return await VerifiedAsync(hubs, credentials, HubPairing.GetInfoAsync, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task<Uri?> VerifiedAsync(IEnumerable<DiscoveredHub> hubs, HubCredentials credentials,
+        Func<Uri, string?, CancellationToken, Task<HubInfoResponse>> info, CancellationToken cancellationToken)
+    {
+        if (credentials.Fingerprint is not { } pin) return null;
+        foreach (var hub in hubs.Where(h => h.HubId == credentials.HubId && h.Tls))
+        {
+            // Several addresses: one per network the hub is on; the one this device shares answers.
+            foreach (var host in hub.Addresses.Count > 0 ? hub.Addresses.Select(a => a.ToString()) : [hub.Host])
+            {
+                var url = new Uri($"https://{host}:{hub.Port}");
+                try
+                {
+                    using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    limit.CancelAfter(TimeSpan.FromSeconds(5));
+                    if ((await info(url, pin, limit.Token).ConfigureAwait(false)).Id == credentials.HubId) return url;
+                }
+                catch (Exception e) when (e is HttpRequestException or HubException or OperationCanceledException or System.Text.Json.JsonException)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+            }
+        }
+        return null;
+    }
+
     private static async Task ReceiveAsync(Socket socket, ushort id, List<DnsRecord> into, CancellationToken cancellation)
     {
         var buffer = new byte[9000];

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Songless.Hub.Protocol;
+using Songless.Hub.Storage;
 using Songless.Hub.Tests.Support;
 
 namespace Songless.Hub.Tests;
@@ -126,5 +127,77 @@ public class LibraryTests
         var sync = (await again.ReplyAsync("s")).Data<LibrarySyncResult>();
         Assert.Equal("Kept", sync.Records.Single().Data!.Value.GetProperty("title").GetString());
         Assert.Equal(1, sync.Revision);
+    }
+
+    private static LibraryRecord Play(string id, long second, bool deleted = false) => new()
+    {
+        Collection = LibraryRecords.Plays,
+        Id = id,
+        UpdatedAt = second * 1000 + 400,
+        Deleted = deleted,
+        Data = deleted ? null : Json("""{"track":{"id":"x"}}"""),
+    };
+
+    private static LibraryRecord Cleared(long second) => new()
+    {
+        Collection = LibraryRecords.Plays,
+        Id = LibraryRecords.ClearedId,
+        UpdatedAt = second * 1000,
+        Data = Json($$"""{"before":{{second * 1000}}}"""),
+    };
+
+    private static async Task<List<string>> IdsAsync(FakeDevice device, string request)
+    {
+        device.Send(MessageTypes.LibrarySync, new LibrarySyncData { Since = 0 }, request);
+        return (await device.ReplyAsync(request)).Data<LibrarySyncResult>().Records.Select(r => r.Id).ToList();
+    }
+
+    [Fact]
+    public async Task Clearing_the_statistics_drops_the_plays_on_the_hub_too()
+    {
+        using var hub = new EngineHarness();
+        var (id, token) = hub.Pair();
+        var phone = await hub.ConnectExistingAsync(id, token);
+        var pc = await hub.ConnectAsync("PC", DeviceKinds.Pc);
+        phone.Send(MessageTypes.LibraryPut, new LibraryPutData
+        {
+            Records = [Play("a", 1000), Play("b", 5000), Play("removed", 2000, deleted: true), Play("later", 5001), Mix("m", 1000, "Stays")],
+        }, "1");
+        await phone.ReplyAsync("1");
+        pc.Peer.Drain();
+
+        phone.Send(MessageTypes.LibraryPut, new LibraryPutData { Records = [Cleared(5000)] }, "2");
+        Assert.Equal(1, (await phone.ReplyAsync("2")).Data<LibraryPutResult>().Applied);
+        // The other devices get the marker alone and clear their own statistics.
+        Assert.Equal([LibraryRecords.ClearedId], (await pc.NextAsync(MessageTypes.LibraryChanged)).Data<LibraryChangedData>().Records.Select(r => r.Id));
+        Assert.Equal(["later", "m", LibraryRecords.ClearedId], await IdsAsync(phone, "3"));
+
+        // A device that was offline still sends a play from before, and an older clear.
+        pc.Send(MessageTypes.LibraryPut, new LibraryPutData { Records = [Play("c", 4000), Play("new", 6000), Cleared(3000)] }, "4");
+        Assert.Equal(1, (await pc.ReplyAsync("4")).Data<LibraryPutResult>().Applied);
+        Assert.Equal(["later", "m", LibraryRecords.ClearedId, "new"], await IdsAsync(phone, "5"));
+
+        hub.Restart();
+        var again = await hub.ConnectExistingAsync(id, token);
+        again.Send(MessageTypes.LibraryPut, new LibraryPutData { Records = [Play("a", 1000)] }, "6");
+        Assert.Equal(0, (await again.ReplyAsync("6")).Data<LibraryPutResult>().Applied);
+    }
+
+    [Fact]
+    public void A_clock_far_ahead_does_not_swallow_the_plays_to_come()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "songless-hub-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var library = LibraryStore.Open(directory);
+            library.Apply([Play("a", 1000), Cleared(99_999_999)], "d", now: 2_000_000);
+            Assert.Single(library.Apply([Play("b", 100_000)], "d", now: 100_000_000));
+            Assert.Equal(2, library.Count);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 }
