@@ -125,12 +125,15 @@ private struct HeroRow: View {
 /// Shelves stacked in a scrolling page.
 struct ShelfStack: View {
     let shelves: [Shelf]
+    /// Home: Continue Listening, Your Mix and the like above the shelves.
+    var isHome = false
     @Environment(AppModel.self) private var model
     @State private var scrolled: CGFloat = 0
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 30) {
+                if isHome { HomeSuggestions() }
                 ForEach(shelves) { ShelfView(shelf: $0) }
             }
             .padding(.top, 8)
@@ -225,13 +228,17 @@ struct HomeTab: View {
 
     var body: some View {
         NavigationStack(path: model.path(.home)) {
-            Loader(key: "home", placeholder: { AnyView(HomeSkeleton()) }) { try await loadHome(model) } content: { shelves in
+            Loader(key: "home", placeholder: { AnyView(HomeWaiting()) }, failed: { message, retry in
+                AnyView(HomeWithout { LoadFailedView(message: message, retry: retry) })
+            }) { try await loadHome(model) } content: { shelves in
                 if shelves.isEmpty {
-                    TileUnavailableView(title: "Nothing Here Yet", symbol: "music.note.house",
-                                        message: Text("Play some music and Home fills up with picks for you."))
-                        .onAppear { model.homeShown = true }
+                    HomeWithout {
+                        TileUnavailableView(title: "Nothing Here Yet", symbol: "music.note.house",
+                                            message: Text("Play some music and Home fills up with picks for you."))
+                    }
+                    .onAppear { model.homeShown = true }
                 } else {
-                    ShelfStack(shelves: shelves).onAppear { model.homeShown = true }
+                    ShelfStack(shelves: shelves, isHome: true).onAppear { model.homeShown = true }
                 }
             }
             .navigationTitle("Home")

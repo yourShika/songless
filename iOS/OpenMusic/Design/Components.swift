@@ -59,11 +59,14 @@ struct Loader<Value: Sendable, Content: View>: View {
     @State private var generation = 0
     /// Shown while loading instead of the spinner (Home's shelves sketched out).
     private let placeholder: (() -> AnyView)?
+    /// Shown when it couldn't load, with the reason and what tries again, instead of `LoadFailedView` alone.
+    private let failed: ((String, @escaping () -> Void) -> AnyView)?
 
-    init(key: String, placeholder: (() -> AnyView)? = nil, load: @escaping () async throws -> Value,
+    init(key: String, placeholder: (() -> AnyView)? = nil, failed: ((String, @escaping () -> Void) -> AnyView)? = nil, load: @escaping () async throws -> Value,
          @ViewBuilder content: @escaping (Value) -> Content) {
         self.key = key
         self.placeholder = placeholder
+        self.failed = failed
         self.load = load
         self.content = content
     }
@@ -80,7 +83,11 @@ struct Loader<Value: Sendable, Content: View>: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             case .failed(let message):
-                LoadFailedView(message: message) { Task { await run(force: true) } }
+                if let failed {
+                    failed(message) { Task { await run(force: true) } }
+                } else {
+                    LoadFailedView(message: message) { Task { await run(force: true) } }
+                }
             case .loaded(let value):
                 content(value)
             }
@@ -186,6 +193,8 @@ struct LinkedSectionHeader: View {
 struct MediaCard: View {
     let item: MediaItem
     var width: CGFloat = Metrics.card
+    /// Under the title instead of the item's own subtitle.
+    var line: String?
 
     var body: some View {
         Group {
@@ -215,7 +224,7 @@ struct MediaCard: View {
                 .overlay { RoundedRectangle(cornerRadius: Metrics.artworkRadius).strokeBorder(.separator.opacity(0.4), lineWidth: 0.5) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.displayTitle).font(.subheadline).foregroundStyle(.primary).lineLimit(2)
-                if let subtitle = item.subtitle, !subtitle.isEmpty {
+                if let subtitle = line ?? item.subtitle, !subtitle.isEmpty {
                     Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                 }
             }
@@ -354,6 +363,7 @@ struct TrackMenu: View {
         }
         ShareItems(url: track.webURL, title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine))
         Button("Share as Picture…", systemImage: "photo") { model.cardTrack = track }
+        BlockButton(what: .song(track))
     }
 }
 
@@ -407,6 +417,7 @@ struct ItemMenu: View {
                 }
             }
             ShareItems(url: item.webURL, title: item.title)
+            if case .artist(let artist) = item, !artist.name.isEmpty { BlockButton(what: .artist(artist.name)) }
         }
     }
 
@@ -491,6 +502,9 @@ extension View {
             case .deletedMixes: RecentlyDeletedPage()
             case .downloads: DownloadsPage()
             case .stats: StatsPage()
+            case .yourMix: YourMixPage()
+            case .finds: FindsPage()
+            case .releaseRadar: ReleaseRadarPage()
             }
         }
     }

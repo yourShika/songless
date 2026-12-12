@@ -27,6 +27,8 @@ enum Route: Hashable {
     case downloads
     /// Library › Stats & Recap (also from History).
     case stats
+    /// Your Mix, Finds and Release Radar (Home).
+    case yourMix, finds, releaseRadar
 }
 
 enum NowPlayingMode: Hashable {
@@ -64,6 +66,8 @@ final class AppModel {
     let sharedRecords: SharedRecordStore
     /// Folders in Library and pinned service playlists.
     let folders: PlaylistFolders
+    /// Continue Listening, Your Mix, Finds, Release Radar, and what isn't to be suggested.
+    let suggestions: SuggestionCenter
     /// The weekly backup into a folder (Settings › Backup).
     let autoBackup = AutoBackup()
     let autoMode = AutoMode()
@@ -286,6 +290,7 @@ final class AppModel {
         mixes = MixStore(url: options.mock ? nil : MixStore.defaultURL)
         sharedRecords = SharedRecordStore(directory: options.mock ? nil : SharedRecordStore.defaultDirectory, files: SafeRecordFiles())
         folders = PlaylistFolders(sharedRecords)
+        suggestions = SuggestionCenter(sharedRecords)
         recentSearches = options.demo ? ["Olivia Rodrigo", "Tate McRae", "the cure"] : options.mock
             ? ["Mara Vale", "Glass Harbor", "Night drive"]
             : UserDefaults.standard.stringArray(forKey: Keys.recentSearches) ?? []
@@ -296,6 +301,7 @@ final class AppModel {
         installStandIns()
         installDownloads()
         installSharedRecords()
+        suggestions.attach(to: self)
         // Read when Stats asks for them, not at launch.
         playImports.onProblem = { [weak self] in self?.report([FileProblem(kind: .imports, problem: $0)]) }
     }
@@ -394,6 +400,7 @@ final class AppModel {
         showWhatsNew(usedBefore: usedBefore)
         Task { await checkForUpdate() }
         noteSignInCheck()
+        suggestions.startDay()
     }
 
     /// Once per run: YouTube didn't confirm the saved sign-in at launch. It stays; its page in Settings has Check Again.
@@ -877,7 +884,8 @@ final class AppModel {
             do {
                 let tracks = try await withLoadingHint(ticket) { try await provider.radio(seed: track) }
                 guard isCurrent(ticket) else { return }
-                play([track] + tracks.filter { $0.id != track.id },
+                let blocks = suggestions.blocks
+                play([track] + tracks.filter { $0.id != track.id && !blocks.blocks($0) },
                      from: .radio(title: track.title, seedID: track.providerID, provider: track.provider))
             } catch {
                 if isCurrent(ticket) { report(error) }
@@ -892,7 +900,8 @@ final class AppModel {
             do {
                 let tracks = try await withLoadingHint(ticket) { try await provider.radio(seedID: seedID) }
                 guard isCurrent(ticket) else { return }
-                play(tracks, from: .radio(title: title, seedID: seedID, provider: id))
+                let blocks = suggestions.blocks, wanted = tracks.filter { !blocks.blocks($0) }
+                play(wanted.isEmpty ? tracks : wanted, from: .radio(title: title, seedID: seedID, provider: id))
             } catch {
                 if isCurrent(ticket) { report(error) }
             }
@@ -925,6 +934,7 @@ final class AppModel {
         do {
             try await provider.add(tracks, toPlaylist: playlist.providerID)
             lastPlaylist = .service(playlist.id)
+            suggestions.added(tracks)
             cache.invalidate(prefix: "playlist:\(playlist.id)")
             show(Toast(text: tracks.count == 1 ? String(localized: "Added to \(playlist.title)", bundle: .app)
                                                : String(localized: "Added \(tracks.count) songs to \(playlist.title)", bundle: .app),
@@ -1033,6 +1043,7 @@ final class AppModel {
         guard !tracks.isEmpty, let mix = mixes.mix(id) else { return }
         lastPlaylist = .mix(id)
         let added = mixes.add(tracks.map(\.chosen), to: id)
+        suggestions.added(tracks)
         if added == 0 {
             show(Toast(text: tracks.count == 1 ? String(localized: "Already in \(mix.title)", bundle: .app)
                                 : String(localized: "Already all in \(mix.title)", bundle: .app), symbol: "checkmark.circle"))
@@ -1084,6 +1095,7 @@ final class AppModel {
             }
             tracks = tracks.map(\.chosen)
             let mix = mixes.create(title: title, tracks: tracks)
+            suggestions.added(tracks)
             if !tracks.isEmpty { lastPlaylist = .mix(mix.id) }
             show(Toast(text: tracks.isEmpty ? String(localized: "Created \(mix.title)", bundle: .app)
                                 : String(localized: "Added to \(mix.title)", bundle: .app), symbol: "text.badge.plus"))

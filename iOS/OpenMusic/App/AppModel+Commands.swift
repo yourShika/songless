@@ -114,6 +114,8 @@ extension AppModel {
         case .autoMode:
             openAutoModeFromLink()
             return nil
+        case .yourMix(let shuffle): return playYourMix(shuffled: shuffle)
+        case .continueListening: return await suggestions.continueNewest()
         case .control, .like, .playlist, .open, .search:
             _ = handle(command)
             return nil
@@ -207,12 +209,20 @@ extension AppModel {
         do {
             let tracks = try await withLoadingHint(ticket) { try await provider.radio(seed: track) }
             guard isCurrent(ticket) else { return nil }
-            play([track] + tracks.filter { $0.id != track.id }, from: .radio(title: track.title, seedID: track.providerID, provider: track.provider))
+            let blocks = suggestions.blocks
+            play([track] + tracks.filter { $0.id != track.id && !blocks.blocks($0) }, from: .radio(title: track.title, seedID: track.providerID, provider: track.provider))
             return CommandAnswer(text: String(localized: "Radio from “\(track.displayTitle)”", bundle: .app), symbol: "dot.radiowaves.left.and.right")
         } catch {
             guard isCurrent(ticket), !(error is CancellationError) else { return nil }
             return .failed(error.localizedDescription)
         }
+    }
+
+    /// Today's mix, or the last one there is.
+    func playYourMix(shuffled: Bool) -> CommandAnswer {
+        guard let mix = suggestions.mix else { return .failed(String(localized: "There is no mix for today yet", bundle: .app), symbol: "music.note.list") }
+        suggestions.playMix(shuffled: shuffled)
+        return playing(mix.context.title)
     }
 
     /// Everything downloaded: also without a connection.
@@ -298,6 +308,11 @@ extension AppModel {
         }) {
             return play(own: mix, shuffled: player.shuffleMode != .off)
         }
+        // Songless's own lists by their names.
+        if suggestions.mix != nil, whole == SongMatching.normalize(String(localized: "Your Mix", bundle: .app)) {
+            return playYourMix(shuffled: player.shuffleMode != .off)
+        }
+        if whole == SongMatching.normalize(String(localized: "Continue Listening", bundle: .app)) { return await suggestions.continueNewest() }
         let ticket = takePlayTicket()
         do {
             let found = try await withLoadingHint(ticket) { try await search(request.query, scope: .all) }
