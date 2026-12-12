@@ -112,6 +112,9 @@ public sealed partial class AppServices
         Options = options;
         Dispatcher = dispatcher;
         YouTubeBotCheck.Log = text => Log.Info(text);
+        YouTubePageCheck.Log = text => Log.Info(text);
+        YouTubePageCheck.OnChange = () => dispatcher.TryEnqueue(() =>
+            App.MainWindow?.Shell.ShowNotice(Strings.T("YouTube changed something. Songless needs an update."), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Informational));
         Settings = new AppSettings(Path.Combine(DataDirectory, options.IsDemo ? "settings-demo.json" : "settings.json"));
         ReportFileProblem("Settings", Settings.Problem);
         // Shown titles (Track.DisplayTitle) follow Settings › Now Playing › Clean Up Song Titles; Save raises Changed for the
@@ -170,6 +173,7 @@ public sealed partial class AppServices
                 StreamPreference = Settings.Values.StreamPreference == "hls" ? StreamPreference.Hls : StreamPreference.Direct,
             });
             Engine = engine ?? throw new InvalidOperationException("The YouTube provider didn't make its engine.");
+            YouTube.Log = text => Log.Info(text);
             Provider = YouTube;
             _providers.Add(YouTube);
             // SoundCloud plays through the same engine: its resolver joins the others, so crossfades cross services.

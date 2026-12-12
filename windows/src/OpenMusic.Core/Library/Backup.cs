@@ -139,6 +139,8 @@ public enum BackupValueKind
     Numbers,
     /// <summary>Unix seconds by UUID (deleted playlists); in the backup, a JSON object as text.</summary>
     SecondsById,
+    /// <summary>The Keep Downloaded list; in the backup, a JSON array of <see cref="KeptCollection"/> as text.</summary>
+    Kept,
 }
 
 /// <summary>Which app a key means something to. The other one leaves it alone: Windows keeps an iPhone-only value as it
@@ -174,6 +176,7 @@ public static class BackupKeys
         new("playback.soundCloudStandIn", BackupValueKind.Bool),
         new("playback.keepScreenOn", BackupValueKind.Number),
         new("playback.canvas", BackupValueKind.Bool),
+        new("canvas.choices.v1", BackupValueKind.Data),
         new("playback.flow", BackupValueKind.Bool),
         new("playback.flowMarker", BackupValueKind.Bool),
         new("playback.flowDefault", BackupValueKind.Data),
@@ -188,6 +191,7 @@ public static class BackupKeys
         new("eq.preset", BackupValueKind.Text),
         new("eq.gains", BackupValueKind.Numbers),
         new("downloads.liked", BackupValueKind.Bool),
+        new("downloads.kept", BackupValueKind.Kept),
         new("downloads.cellular", BackupValueKind.Bool, BackupPlatform.IPhone),
         new("app.language", BackupValueKind.Text),
         new("history.clearedAt", BackupValueKind.Number),
@@ -222,6 +226,9 @@ public sealed class BackupState
     /// <summary>The iPhone's minutes: 0 off, -1 always.</summary>
     public int KeepScreenOnMinutes { get; set; }
     public bool Canvas { get; set; } = true;
+    /// <summary>The chosen Canvases by song id, each as the iPhone's JSON (<c>{"off":{}}</c> or <c>{"video":{…}}</c>).
+    /// A restore joins these; the backup's wins for the same song.</summary>
+    public Dictionary<string, JsonObject> CanvasChoices { get; set; } = new(StringComparer.Ordinal);
     public bool FlowMarker { get; set; } = true;
     public FlowSettings Flow { get; set; } = new();
     public bool SongColoredProgress { get; set; } = true;
@@ -230,6 +237,8 @@ public sealed class BackupState
     public string Accent { get; set; } = AccentShades.Automatic;
     public EqualizerSettings Equalizer { get; set; } = new();
     public bool DownloadLiked { get; set; }
+    /// <summary>Keep Downloaded (a restore joins these).</summary>
+    public List<KeptCollection> Kept { get; set; } = [];
     /// <summary>"" follows the system; else en, de or pl.</summary>
     public string Language { get; set; } = "";
     public HistoryForgetting HistoryForgetting { get; set; } = new();
@@ -282,6 +291,25 @@ public static class BackupSettings
             ["app.language"] = state.Language,
         };
         if (state.OutputDevice is { Length: > 0 } device) d["playback.outputDeviceUID"] = device;
+        if (state.CanvasChoices.Count > 0)
+        {
+            var choices = new JsonObject();
+            foreach (var (song, choice) in state.CanvasChoices.OrderBy(p => p.Key, StringComparer.Ordinal)) choices[song] = choice.DeepClone();
+            d["canvas.choices.v1"] = choices.ToJsonString(Compact);
+        }
+        if (state.Kept.Count > 0)
+        {
+            var kept = new JsonArray();
+            foreach (var k in state.Kept)
+            {
+                var entry = new JsonObject { ["kind"] = k.Kind };
+                if (k.Kind != "mix") entry["provider"] = k.Provider;
+                entry["providerID"] = k.Kind == "mix" ? k.ProviderID.ToUpperInvariant() : k.ProviderID;
+                entry["title"] = k.Title;
+                kept.Add((JsonNode)entry);
+            }
+            d["downloads.kept"] = kept.ToJsonString(Compact);
+        }
         // Left out when unset, as the iPhone has no value then.
         if (eq.Preset is { } preset) d["eq.preset"] = preset;
         if (state.HistoryForgetting.ClearedAt > 0) d["history.clearedAt"] = state.HistoryForgetting.ClearedAt;
@@ -299,7 +327,8 @@ public static class BackupSettings
     }
 
     /// <summary>Takes a backup's settings into <paramref name="state"/>: keys that aren't in it keep their values;
-    /// Flow's transitions (by song and by pair) and playlists, removed playlists and forgotten history join the ones in
+    /// Flow's transitions (by song and by pair) and playlists, chosen Canvases, Keep Downloaded, removed playlists and
+    /// forgotten history join the ones in
     /// <paramref name="state"/> (the backup's wins for the same song or pair). Returns the keys whose values couldn't be
     /// read (left as they were).</summary>
     public static IReadOnlyList<string> Read(IReadOnlyDictionary<string, object> settings, BackupState state)
@@ -354,6 +383,12 @@ public static class BackupSettings
                 case "playback.soundCloudStandIn": ok = Bool(value, v => state.SoundCloudStandIn = v); break;
                 case "playback.keepScreenOn": ok = Number(value, v => state.KeepScreenOnMinutes = (int)Math.Clamp(v, -1, 600)); break;
                 case "playback.canvas": ok = Bool(value, v => state.Canvas = v); break;
+                case "canvas.choices.v1":
+                    ok = ParseCanvasChoices(value) is { } choices && Apply(() =>
+                    {
+                        foreach (var (song, canvas) in choices) state.CanvasChoices[song] = canvas;
+                    });
+                    break;
                 case "playback.flow": ok = Bool(value, v => state.Flow.Flow = v); break;
                 case "playback.flowMarker": ok = Bool(value, v => state.FlowMarker = v); break;
                 case "playback.flowDefault":
@@ -377,6 +412,13 @@ public static class BackupSettings
                 case "eq.preset": ok = Text(value, v => preset = v); break;
                 case "eq.gains": ok = (gains = ParseNumbers(value)) is not null; break;
                 case "downloads.liked": ok = Bool(value, v => state.DownloadLiked = v); break;
+                case "downloads.kept":
+                    ok = ParseKept(value) is { } kept && Apply(() =>
+                    {
+                        foreach (var k in kept)
+                            if (state.Kept.All(here => here.Id != k.Id)) state.Kept.Add(k);
+                    });
+                    break;
                 case "app.language": ok = Text(value, v => state.Language = Languages.Contains(v) ? v : ""); break;
                 case "history.clearedAt":
                     ok = Number(value, v => state.HistoryForgetting.ClearedAt = Math.Max(state.HistoryForgetting.ClearedAt, v));
@@ -514,6 +556,37 @@ public static class BackupSettings
             list.Add(n);
         }
         return [.. list];
+    }
+
+    /// <summary>Canvas choices by song; entries of a kind this version doesn't know are left out.</summary>
+    private static Dictionary<string, JsonObject>? ParseCanvasChoices(object value)
+    {
+        if (Node(value) is not JsonObject all) return null;
+        var choices = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        foreach (var (song, node) in all)
+        {
+            if (node is not JsonObject choice) continue;
+            var video = choice["video"] as JsonObject;
+            if (choice["off"] is JsonObject || video?["id"] is JsonValue id && id.TryGetValue<string>(out var name) && name.Length > 0
+                && Seconds(video["start"]) && Seconds(video["length"])) choices[song] = (JsonObject)choice.DeepClone();
+        }
+        return choices;
+        static bool Seconds(JsonNode? node) => node is JsonValue v && v.TryGetValue<double>(out var s) && double.IsFinite(s);
+    }
+
+    /// <summary>The Keep Downloaded list; entries that name nothing this version knows are left out.</summary>
+    private static List<KeptCollection>? ParseKept(object value)
+    {
+        if (Node(value) is not JsonArray array) return null;
+        var list = new List<KeptCollection>();
+        foreach (var node in array)
+        {
+            if (node is not JsonObject entry) continue;
+            string Text(string name) => entry[name] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
+            var kept = new KeptCollection { Kind = Text("kind"), Provider = Text("provider") is { Length: > 0 } p ? p : null, ProviderID = Text("providerID"), Title = Text("title") };
+            if (kept.Kind == "mix" ? Guid.TryParse(kept.ProviderID, out _) : kept.Kind is "album" or "playlist" && kept.Service is not null && kept.ProviderID.Length > 0) list.Add(kept);
+        }
+        return list;
     }
 
     private static Dictionary<Guid, DateTimeOffset>? ParseSecondsById(object value)

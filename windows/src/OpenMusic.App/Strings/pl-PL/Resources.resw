@@ -672,6 +672,10 @@
     <value>albumy</value>
     <comment>albums</comment>
   </data>
+  <data name="T_16956CF1" xml:space="preserve">
+    <value>YouTube coś zmienił. Songless potrzebuje aktualizacji.</value>
+    <comment>YouTube changed something. Songless needs an update.</comment>
+  </data>
   <data name="T_169C4980" xml:space="preserve">
     <value>Dziennik diagnostyczny pokazuje, o co Songless pytał Spotify, YouTube i SoundCloud i co dostał w odpowiedzi – pomaga ustalić, dlaczego utwór się nie odtworzył.</value>
     <comment>The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play.</comment>
@@ -1184,6 +1188,10 @@
     <value>Wyloguj się</value>
     <comment>Sign Out</comment>
   </data>
+  <data name="T_28E349B4" xml:space="preserve">
+    <value>Nie udało się wczytać listy zmian.</value>
+    <comment>Couldn't load the list of changes.</comment>
+  </data>
   <data name="T_29122C35" xml:space="preserve">
     <value>Własny serwer</value>
     <comment>Your Own Server</comment>
@@ -1456,10 +1464,6 @@
     <value>Pobieraj nowe utwory automatycznie</value>
     <comment>Keep Downloaded</comment>
   </data>
-  <data name="T_2FF75469" xml:space="preserve">
-    <value>Przy uruchomieniu aplikacji {0}, najwyżej co sześć godzin. GitHub dostaje tylko pytanie o listę wydań.</value>
-    <comment>When {0} starts, at most every six hours. It asks GitHub for the list of releases, nothing else.</comment>
-  </data>
   <data name="T_3041BE23" xml:space="preserve">
     <value>Twoje stacje</value>
     <comment>Your Stations</comment>
@@ -1479,6 +1483,10 @@
   <data name="T_3094D354" xml:space="preserve">
     <value>Przywrócić tę kopię?</value>
     <comment>Restore this backup?</comment>
+  </data>
+  <data name="T_30A2EBED" xml:space="preserve">
+    <value>YouTube nie potwierdził tego logowania. Pozostaje zapisane. Sprawdź je ponownie albo zaloguj się jeszcze raz, jeśli biblioteka się nie wczytuje.</value>
+    <comment>YouTube didn't confirm this sign-in. It stays saved. Check again, or sign in again if your library doesn't load.</comment>
   </data>
   <data name="T_30A9A41B" xml:space="preserve">
     <value>Zapytaj ponownie, a potem zezwól na drugim urządzeniu.</value>
@@ -2151,6 +2159,10 @@
   <data name="T_492F6231" xml:space="preserve">
     <value>{0} zostanie wylogowane z {1} i przestanie synchronizować. Może zalogować się ponownie.</value>
     <comment>{0} is signed out of {1} and stops syncing. It can sign in again.</comment>
+  </data>
+  <data name="T_49391D1F" xml:space="preserve">
+    <value>Songless jest aktualny.</value>
+    <comment>Songless is up to date.</comment>
   </data>
   <data name="T_493FDEFD" xml:space="preserve">
     <value>Tekst na pełnym ekranie</value>
@@ -2963,6 +2975,10 @@
   <data name="T_640A5A65" xml:space="preserve">
     <value>Playlisty, albumy i wykonawcy</value>
     <comment>Playlists, Albums and Artists</comment>
+  </data>
+  <data name="T_641FA1EC" xml:space="preserve">
+    <value>Hub na tym komputerze jest wyłączony.</value>
+    <comment>The hub on this PC is off.</comment>
   </data>
   <data name="T_6427A18E" xml:space="preserve">
     <value>Dni z rzędu</value>
@@ -4344,6 +4360,10 @@
     <value>Zapisz obraz…</value>
     <comment>Save Picture…</comment>
   </data>
+  <data name="T_96E57A3B" xml:space="preserve">
+    <value>Sprawdź logowanie do YouTube Music</value>
+    <comment>Check your YouTube Music sign-in</comment>
+  </data>
   <data name="T_96F051FE" xml:space="preserve">
     <value>Nie udało się wczytać Twoich playlist w {0}</value>
     <comment>Couldn't load your playlists on {0}</comment>
@@ -5016,6 +5036,10 @@
     <value>Adres e-mail</value>
     <comment>Email address</comment>
   </data>
+  <data name="T_AE722C2F" xml:space="preserve">
+    <value>Aktualizacja do {0} nie powiodła się</value>
+    <comment>The update to {0} didn't work</comment>
+  </data>
   <data name="T_AEEA17C4" xml:space="preserve">
     <value>Spotify Connect odtwarza je w aplikacji Spotify na tym komputerze (Premium, Spotify otwarte). YouTube Music odtwarza zamiast tego odpowiednik utworu, dopasowany po tytule, wykonawcy i długości.</value>
     <comment>Spotify Connect plays them in the Spotify app on this PC (Premium, Spotify open). YouTube Music plays each song's match there instead, matched by title, artist and length.</comment>
@@ -5280,6 +5304,10 @@
     <value>Czekam na Spotify…</value>
     <comment>Waiting for Spotify…</comment>
   </data>
+  <data name="T_B772A59E" xml:space="preserve">
+    <value>Gdy {0} się uruchamia lub wraca na wierzch, najwyżej co sześć godzin. GitHub dostaje tylko pytanie o listę wydań.</value>
+    <comment>When {0} starts or comes to the front, at most every six hours. It asks GitHub for the list of releases, nothing else.</comment>
+  </data>
   <data name="T_B7E72DA9" xml:space="preserve">
     <value>Filtry i echo nie są dostępne na tym komputerze: działa tylko głośność.</value>
     <comment>Filters and echo aren't available on this PC: only the volume part plays.</comment>
@@ -5444,6 +5472,10 @@
     <value>utwory</value>
     <comment>songs</comment>
   </data>
+  <data name="T_BD6F18CB" xml:space="preserve">
+    <value>Zaloguj się ponownie</value>
+    <comment>Sign In Again</comment>
+  </data>
   <data name="T_BD785790" xml:space="preserve">
     <value>Dodano do „{0}”</value>
     <comment>Added to {0}</comment>
@@ -5595,6 +5627,10 @@
   <data name="T_C3F1A7B7" xml:space="preserve">
     <value>Logowania nie są jeszcze udostępniane</value>
     <comment>Sign-ins aren't shared yet</comment>
+  </data>
+  <data name="T_C41DAE92" xml:space="preserve">
+    <value>Pokaż wszystkie zmiany</value>
+    <comment>Show All Changes</comment>
   </data>
   <data name="T_C4768193" xml:space="preserve">
     <value>Spotify Connect</value>
@@ -6356,6 +6392,10 @@
     <value>{0} subskrybentów</value>
     <comment>{0} subscribers</comment>
   </data>
+  <data name="T_E18114FD" xml:space="preserve">
+    <value>Sprawdź logowanie</value>
+    <comment>Check your sign-in</comment>
+  </data>
   <data name="T_E1988592" xml:space="preserve">
     <value>{0} nie może otworzyć tego, co wysłało to urządzenie. Spróbuj ponownie za chwilę.</value>
     <comment>{0} couldn't open what this device sent. Try again in a moment.</comment>
@@ -6523,6 +6563,10 @@
   <data name="T_E7D55400" xml:space="preserve">
     <value>Słuchaj z YouTube Music, Spotify albo obu. SoundCloud działa bez konta. Możesz to później zmienić w Ustawieniach.</value>
     <comment>Play from YouTube Music, Spotify or both. SoundCloud works without an account. You can change this later in Settings.</comment>
+  </data>
+  <data name="T_E7E8744D" xml:space="preserve">
+    <value>Songless wkrótce spróbuje ponownie.</value>
+    <comment>Songless tries again shortly.</comment>
   </data>
   <data name="T_E8511C37" xml:space="preserve">
     <value>Ustawienia wstępne</value>
@@ -6891,6 +6935,10 @@
   <data name="T_F715B338" xml:space="preserve">
     <value>Polubione utwory</value>
     <comment>Liked Songs</comment>
+  </data>
+  <data name="T_F71E6E6F" xml:space="preserve">
+    <value>Sprawdź ponownie</value>
+    <comment>Check Again</comment>
   </data>
   <data name="T_F729271F" xml:space="preserve">
     <value>Tych dwóch utworów nie da się teraz zmierzyć (brak sieci albo serwis nie udostępnił dźwięku).</value>

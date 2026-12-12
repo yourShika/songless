@@ -157,6 +157,18 @@ public sealed partial class DownloadCenter
         Raise();
     }
 
+    /// <summary>A restored backup's list (this PC's with the file's): what is new is downloaded, as after turning Keep
+    /// Downloaded on.</summary>
+    public void RestoreKept(IReadOnlyList<KeptCollection> kept)
+    {
+        var added = kept.Where(k => !IsKept(k)).ToList();
+        if (added.Count == 0) return;
+        Values.KeptCollections.AddRange(added);
+        _services.Settings.Save();
+        Raise();
+        SyncKept(force: true);
+    }
+
     /// <summary>Loads every kept collection again and queues its new songs. <paramref name="force"/>: also within ten
     /// minutes of the last time.</summary>
     public async void SyncKept(bool force = false)

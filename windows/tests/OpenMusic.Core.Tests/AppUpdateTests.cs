@@ -371,12 +371,71 @@ public class AppUpdateTests
         finally { Directory.Delete(dir, true); }
     }
 
+    /// <summary>GitHub's pages: the iPhone's releases first, the Windows one wherever it is.</summary>
+    private sealed class FakePages(params string[] pages) : HttpMessageHandler
+    {
+        public List<string> Asked { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Asked.Add(request.RequestUri!.Query);
+            var body = Asked.Count <= pages.Length ? pages[Asked.Count - 1] : "[]";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body), RequestMessage = request });
+        }
+    }
+
+    private static string IPhoneReleases(int count) =>
+        $"[{string.Join(",", Enumerable.Range(0, count).Select(i => $$"""{"tag_name":"v1.2.{{i}}","draft":false,"prerelease":false,"body":"","assets":[]}"""))}]";
+
+    [Fact]
+    public async Task PagesOnUntilAWindowsReleaseIsFound()
+    {
+        var pages = new FakePages(IPhoneReleases(100), IPhoneReleases(100), Sample, IPhoneReleases(100));
+        using var http = new HttpClient(pages);
+        Assert.NotEmpty(await AppUpdates.FetchAsync(http, AppUpdates.ReleasesUrl));
+        Assert.Equal(["?per_page=100", "?per_page=100&page=2", "?per_page=100&page=3"], pages.Asked);
+    }
+
+    /// <summary>The whole list without a Windows release says nothing about this version: an error, not "up to date".</summary>
+    [Fact]
+    public async Task NoWindowsReleaseIsAnError()
+    {
+        var few = new FakePages(IPhoneReleases(100), IPhoneReleases(3));
+        using var http = new HttpClient(few);
+        await Assert.ThrowsAsync<UpdateException>(() => AppUpdates.FetchAsync(http, AppUpdates.ReleasesUrl));
+        Assert.Equal(2, few.Asked.Count);
+        var endless = new FakePages([.. Enumerable.Repeat(IPhoneReleases(100), 30)]);
+        using var http2 = new HttpClient(endless);
+        await Assert.ThrowsAsync<UpdateException>(() => AppUpdates.FetchAsync(http2, AppUpdates.ReleasesUrl));
+        Assert.Equal(10, endless.Asked.Count);
+    }
+
+    [Theory]
+    [InlineData(null, null, AppUpdates.InstallOutcome.None)]
+    [InlineData("1.4.1", 0, AppUpdates.InstallOutcome.Installed)]
+    [InlineData("1.4.0", 1603, AppUpdates.InstallOutcome.Installed)]
+    [InlineData("1.4.2", 1603, AppUpdates.InstallOutcome.Failed)]
+    [InlineData("1.4.2", null, AppUpdates.InstallOutcome.Failed)]
+    [InlineData("1.4.2", 1602, AppUpdates.InstallOutcome.Cancelled)]
+    public void TheNextLaunchKnowsHowTheInstallWent(string? target, int? status, AppUpdates.InstallOutcome outcome) =>
+        Assert.Equal(outcome, AppUpdates.Outcome(target, AppVersion.Parse("1.4.1")!.Value, status));
+
+    [Fact]
+    public void ReadsTheInstallersStatusInAnyLanguage()
+    {
+        Assert.Equal(1603, AppUpdates.InstallerStatus("Action start 20:01:02: InstallFiles.\r\nMSI (s) (A4:B0) [20:01:09:120]: Product: Songless -- Installation failed.\r\n\r\nMSI (s) (A4:B0) [20:01:09:121]: Das Produkt wurde durch Windows Installer installiert. Produktname: Songless. Produktversion: 1.4.2. Installation erfolgreich oder Fehlerstatus: 1603.\r\n\r\n"));
+        Assert.Equal(1602, AppUpdates.InstallerStatus("MSI (c) (10:24) [20:01:09:121]: Windows Installer installed the product. Installation success or error status: 1602.\r\nMSI (c) (10:24) [20:01:09:130]: MainEngineThread is returning 1602\r\n"));
+        Assert.Equal(0, AppUpdates.InstallerStatus("MSI (s) (A4:B0) [20:01:09:121]: MainEngineThread is returning 1603\nMSI (s) (A4:B0) [20:02:09:121]: MainEngineThread is returning 0\n"));
+        Assert.Null(AppUpdates.InstallerStatus("=== Logging started: 12.12.2026  20:00:00 ===\r\nProperty(S): 1603\r\n"));
+        Assert.Null(AppUpdates.InstallerStatus(""));
+    }
+
     [Fact]
     public void AsksGitHubWithAGenericUserAgent()
     {
         Assert.Equal($"Songless-Windows/{ProductInfo.Version}", AppUpdates.UserAgent);
         Assert.NotNull(AppVersion.Parse(ProductInfo.Version));
-        Assert.Equal("https://api.github.com/repos/yourShika/songless/releases?per_page=30", AppUpdates.ReleasesUrl.ToString());
+        Assert.Equal("https://api.github.com/repos/yourShika/songless/releases?per_page=100", AppUpdates.ReleasesUrl.ToString());
     }
 
     /// <summary>Progress that reports on the calling thread (Progress&lt;T&gt; posts to the pool).</summary>

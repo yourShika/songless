@@ -16,6 +16,8 @@ public sealed partial class AppSettings
         /// <summary>The newer version that check found, so the notice comes back at the next launch without asking
         /// GitHub again. Cleared once this version is that new.</summary>
         [JsonPropertyName("availableUpdate")] public SavedUpdate? AvailableUpdate { get; set; }
+        /// <summary>The version the installer was started for, until the next launch has seen whether it is there.</summary>
+        [JsonPropertyName("installingUpdate")] public string? InstallingUpdate { get; set; }
     }
 
     public sealed class SavedUpdate

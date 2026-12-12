@@ -229,6 +229,7 @@ public sealed partial class SettingsPage
             SoundCloudStandIn = v.SoundCloudStandIn,
             KeepScreenOnMinutes = v.KeepScreenOnMinutes,
             Canvas = v.Canvas,
+            CanvasChoices = CanvasVideos.BackupChoices(),
             FlowMarker = v.FlowMarker,
             Flow = v.Flow,
             SongColoredProgress = v.SongColoredProgress,
@@ -237,6 +238,7 @@ public sealed partial class SettingsPage
             Accent = v.Accent,
             Equalizer = v.Equalizer,
             DownloadLiked = v.DownloadLiked,
+            Kept = [.. v.KeptCollections],
             Language = v.Language,
             HistoryForgetting = v.HistoryForgetting,
             RemovedMixes = S.Mixes.Removed.ToDictionary(),
@@ -272,7 +274,9 @@ public sealed partial class SettingsPage
         v.BackupCarried = state.Carried.Select(p => (p.Key, Value: CarriedElement(p.Value)))
             .Where(p => p.Value is not null).ToDictionary(p => p.Key, p => p.Value!.Value, StringComparer.Ordinal);
         // Flow, the equalizer and History's forgetting were changed in place.
+        CanvasVideos.TakeBackupChoices(state.CanvasChoices);
         DownloadCenter.Shared.DownloadLiked = state.DownloadLiked;
+        DownloadCenter.Shared.RestoreKept(state.Kept);
         S.Mixes.MergeRemoved(state.RemovedMixes);
         S.Settings.Save(); // the player's crossfade, the engine's style and speakers, the equalizer, Canvas, the tint
         v.Flow.Changed?.Invoke();

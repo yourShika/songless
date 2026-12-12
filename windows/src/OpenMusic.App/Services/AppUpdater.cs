@@ -8,11 +8,12 @@ namespace OpenMusic.App.Services;
 
 /// <summary>
 /// Updates Songless from the public repository's GitHub releases (OpenMusic.Core's <see cref="AppUpdates"/> picks the
-/// release and checks the download). At launch it asks GitHub at most every six hours (Settings › About › Check for
-/// updates automatically); Check for Updates asks at once. A newer version shows a notice (ShellPage.Updates.cs); its
+/// release and checks the download). At launch and when the window comes to the front it asks GitHub at most every six
+/// hours (Settings › About › Check for updates automatically); Check for Updates asks at once. A newer version shows a notice (ShellPage.Updates.cs); its
 /// Update downloads the installer to a temp folder, checks its size and SHA-256, starts <c>msiexec /i … /passive</c>
 /// (the MSI is per user, no admin) and quits so the files can be replaced. A hidden <c>cmd</c> waits for msiexec and
-/// opens Songless again, whether the install finished or was cancelled.
+/// opens Songless again, whether the install finished or was cancelled; if it is still the old version then, the notice
+/// says the update didn't work (<see cref="FailedInstall"/>).
 /// <para>Demo runs don't check unless <c>--update-check</c> (or, Debug, <c>--update-feed &lt;file&gt;</c>) asks, and
 /// never install. Snapshots never check. Failures are logged; only a check by hand says it failed.</para>
 /// UI thread; the network and the file work run on the pool.
@@ -36,6 +37,8 @@ public sealed class AppUpdater
     };
     private Task<CheckResult>? _check;
     private CancellationTokenSource? _download;
+    /// <summary>Started, and not waiting for the launch check.</summary>
+    private bool _ready;
 
     public AppUpdater(AppSettings settings, AppOptions options)
     {
@@ -45,6 +48,9 @@ public sealed class AppUpdater
 
     /// <summary>A newer version than this one, from the last check (or the one before, remembered in settings).</summary>
     public UpdateRelease? Available { get; private set; }
+
+    /// <summary>The version whose installer ran before this launch and didn't get there. Gone with the next try.</summary>
+    public AppVersion? FailedInstall { get; private set; }
 
     public Phase State { get; private set; }
 
@@ -70,8 +76,14 @@ public sealed class AppUpdater
     public void Start()
     {
         if (!IsEnabled) return;
-        _ = Task.Run(CleanUpDownloads);
         var values = _settings.Values;
+        if (values.InstallingUpdate is { } target)
+        {
+            values.InstallingUpdate = null;
+            _settings.Save();
+            NoteInstallResult(target);
+        }
+        _ = Task.Run(CleanUpDownloads);
         if (values.AvailableUpdate is { } saved)
         {
             if (FromSaved(saved) is { } release && release.Version > Current && (!release.Prerelease || values.UpdatePrereleases))
@@ -85,15 +97,46 @@ public sealed class AppUpdater
                 _settings.Save();
             }
         }
-        if (!values.AutoUpdateCheck) return;
-        if (!_options.UpdateCheck && !AppUpdates.IsDue(values.LastUpdateCheck, DateTimeOffset.UtcNow)) return;
-        _ = CheckSoonAsync();
+        if (values.AutoUpdateCheck && (_options.UpdateCheck || AppUpdates.IsDue(values.LastUpdateCheck, DateTimeOffset.UtcNow))) _ = CheckSoonAsync();
+        else _ready = true;
+    }
+
+    /// <summary>The window came to the front: checks when the last check is six hours old, so a Songless that stays open
+    /// for days hears of updates too.</summary>
+    public void WindowActivated()
+    {
+        if (!_ready || !IsEnabled || State != Phase.Idle || !_settings.Values.AutoUpdateCheck) return;
+        if (AppUpdates.IsDue(_settings.Values.LastUpdateCheck, DateTimeOffset.UtcNow)) _ = CheckAsync(manual: false);
+    }
+
+    /// <summary>Whether the update the installer was started for is here now, and why not: to the log and
+    /// <see cref="FailedInstall"/>.</summary>
+    private void NoteInstallResult(string target)
+    {
+        int? status = null;
+        if (AppVersion.Parse(target) is { } version && version > Current)
+        {
+            try
+            {
+                var log = Path.Combine(DownloadDirectory, Path.ChangeExtension(AppUpdates.InstallerFileName(version), ".log"));
+                // msiexec writes it in UTF-16 with its byte order mark.
+                if (File.Exists(log)) status = AppUpdates.InstallerStatus(File.ReadAllText(log));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+        var outcome = AppUpdates.Outcome(target, Current, status);
+        if (outcome == AppUpdates.InstallOutcome.Failed) FailedInstall = AppVersion.Parse(target);
+        var text = $"updates: installing {target}: {outcome.ToString().ToLowerInvariant()}{(outcome is AppUpdates.InstallOutcome.Installed ? "" : $", installer status {status?.ToString() ?? "unknown"}, this is still {Current}")}";
+        if (FailedInstall is null) Log.Info(text); else Log.Error(text);
     }
 
     private async Task CheckSoonAsync()
     {
         // Not while the window is still drawing its first pages.
         await Task.Delay(TimeSpan.FromSeconds(5));
+        _ready = true;
         await CheckAsync(manual: false);
     }
 
@@ -115,7 +158,7 @@ public sealed class AppUpdater
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            var releases = await Task.Run(() => AppUpdates.FetchAsync(_http, Feed, timeout.Token));
+            var releases = await Task.Run(() => AppUpdates.FetchAsync(_http, Feed, values.UpdatePrereleases, timeout.Token));
             var newest = AppUpdates.Newest(releases, Current, values.UpdatePrereleases);
             var top = releases.Count == 0 ? "none" : releases.Max(r => r.Version).ToString();
             Log.Info($"updates: checked{(manual ? " by hand" : "")}: {releases.Count} Windows releases, newest {top}, this is {Current}: {(newest is null ? "up to date" : $"{newest.Version} ({newest.Tag}) available")}");
@@ -147,6 +190,7 @@ public sealed class AppUpdater
         if (Available is not { } release || State is Phase.Downloading or Phase.Installing) return InstallResult.Failed;
         using var cancel = new CancellationTokenSource();
         _download = cancel;
+        FailedInstall = null;
         Progress = 0;
         SetState(Phase.Downloading);
         string path;
@@ -192,8 +236,13 @@ public sealed class AppUpdater
             return InstallResult.Failed;
         }
         SetState(Phase.Installing);
+        // Remembered before it starts: the next launch looks whether it worked.
+        _settings.Values.InstallingUpdate = release.Version.ToString();
+        _settings.SaveNow();
         if (!StartInstaller(path))
         {
+            _settings.Values.InstallingUpdate = null;
+            _settings.Save();
             SetState(Phase.Idle);
             return InstallResult.Failed;
         }

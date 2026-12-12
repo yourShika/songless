@@ -59,6 +59,7 @@ public abstract partial class PageViewModel : ObservableObject
     {
         ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException => Strings.T("Check your internet connection."),
         ProviderException { Kind: ProviderErrorKind.RateLimited } => Strings.F("YouTube Music asked {0} to slow down. Try again in a minute.", ProductInfo.Name),
+        YouTubeChangedException => Strings.T("YouTube changed something. Songless needs an update."),
         _ => e.Message,
     };
 

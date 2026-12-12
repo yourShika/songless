@@ -29,7 +29,8 @@ Written as Swift's `JSONEncoder` writes it: keys sorted, dates as ISO 8601 text 
 The list is the same in both apps (`BackupService.keys` in Swift, `BackupKeys.All` in C#, between `backup-keys:begin`
 and `backup-keys:end`). Both apps write every key with the value in use, defaults included (a key left out would keep
 the other app's value, which would then come back in its backup); only `eq.preset` (when the gains were set by hand)
-and the keys that join (`history.*`, `mixes.removed`, when there is nothing in them) may be missing. A key that isn't
+and the keys that join (`canvas.choices.v1`, `downloads.kept`, `history.*`, `mixes.removed`, when there is nothing in
+them) may be missing. A key that isn't
 in a file leaves the device's value alone. Flow's transitions and playlists join the device's: the backup's wins for
 the same song, pair or playlist, and the ones only on the device stay. A value that can't be read is skipped (both
 apps log it). Settings take effect at once on both; only the system's language for dates and system
@@ -37,7 +38,8 @@ dialogs waits for the next launch (Windows asks for a restart when the language 
 
 Kinds: `bool`, `number` and `text` are what they say. The rest travel as JSON in a `text`: `data` is JSON the iPhone
 keeps as `Data` (Flow's transitions, in the shape of `TransitionChoice`), `strings` a JSON array of texts, `numbers` a
-JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID.
+JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kept` a JSON array of
+`{"kind", "provider", "providerID", "title"}` (each app keeps that list in its own shape).
 
 | Key | Kind | Only | What |
 | --- | --- | --- | --- |
@@ -55,6 +57,7 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID.
 | `playback.soundCloudStandIn` | bool | | Play from SoundCloud instead. |
 | `playback.keepScreenOn` | number | | Minutes; 0 off, -1 always (Windows: anything but 0 is on). |
 | `playback.canvas` | bool | | |
+| `canvas.choices.v1` | data | | The Canvases picked by hand, by song id: `{"off":{}}` or `{"video":{"id", "start", "length", "pan"}}`. The clips themselves are cut again when the song plays. Joins the device's; the backup's wins for the same song. |
 | `playback.flow` | bool | | Flow for every song. |
 | `playback.flowMarker` | bool | | The transition's marks on the progress bar. |
 | `playback.flowDefault` | data | | Flow's transition, e.g. `{"style":"blend","beats":16}`. |
@@ -69,6 +72,7 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID.
 | `eq.preset` | text | | The preset the gains came from; missing when they were set by hand. Without `eq.gains`, the preset's gains are taken. |
 | `eq.gains` | numbers | | Ten gains in dB, 32 Hz to 16 kHz, taken within ±12 dB in half-dB steps. Gains that can't be read are skipped with their preset. |
 | `downloads.liked` | bool | | Download Liked Songs. |
+| `downloads.kept` | kept | | Keep Downloaded: `kind` is `album`, `playlist` (both with their service in `provider`) or `mix` (a Songless playlist, its UUID in `providerID`). Joins the device's; what is new starts to download. |
 | `downloads.cellular` | bool | iPhone | Download over Cellular. Windows keeps it as it came and writes it back. |
 | `app.language` | text | | `""` (the system's), `en`, `de` or `pl`. |
 | `history.clearedAt` | number | | Unix seconds of the last Clear History (the later one wins). |
@@ -78,7 +82,7 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID.
 "Only" marks keys that mean something to one app. The other app ignores a Windows-only key; Windows keeps an
 iPhone-only one in `settings.json` (`backupCarried`) and writes it into its next backup.
 
-Not in a backup: sign-ins, caches (lyrics, Canvas letterboxing, artwork), downloads and Keep Downloaded, recent
+Not in a backup: sign-ins, caches (lyrics, Canvas letterboxing, artwork), the downloaded songs, recent
 searches, the device's name, and Windows' own look (theme, color scheme, lyrics size and alignment, window, tray,
 hotkeys).
 

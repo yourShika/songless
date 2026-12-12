@@ -61,6 +61,7 @@ public sealed partial class MainWindow : Window
         Activated += (_, e) =>
         {
             UpdateCaptionColors();
+            if (e.WindowActivationState != WindowActivationState.Deactivated) services.Updater.WindowActivated();
         };
         if (services.Options.Mini) services.Dispatcher.TryEnqueue(ShowMiniPlayer);
         StartShellFeatures();
