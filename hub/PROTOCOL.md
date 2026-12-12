@@ -434,6 +434,8 @@ a new kind of data is a new collection there and needs nothing from the hub. Bot
 | --- | --- | --- | --- |
 | `folder` | UUID, uppercase | `{ name, created: unix ms, order? }`: a folder of playlists. Folders are listed by `order`, or by `created` while they have none (same scale; `order` may have a fraction), then by id | 500, refuses |
 | `place` | `mix:<UUID>` or `<provider>:<playlistId>` | `{ folder?, pinned?: unix ms, title?, cover? }`: where a playlist stands. `folder` is the folder's id; `pinned` only for a service's playlist (a Songless playlist's is in its `mix`); `title` and `cover` (a URL) as they were when it was put there, for devices that can't ask the service | 5000, refuses |
+| `lyrics` | `<provider>:<trackId>` | `{ offsetMs?, choice? }`: how the listener wants a song's lyrics. `offsetMs` shows them later by so many ms (earlier when negative, at most 600 000 either way); `choice` is `lrclib:<id>` for a version picked by hand or `none` for no lyrics at all. No record: as Songless finds them. The lyrics themselves are never in a record | 5000, refuses |
+| `translation` | `<language>:<provider>:<trackId>` | `{ from?, lines: { <key>: text } }`: a song's lines in another language, made by an iPhone on the iPhone itself, so a device that can't translate shows them too. The key is made from the original line (`LyricsTranslation.key`), `from` the language it was sung in. Not written in a Private Session, not in a backup | 400, the oldest goes |
 
 - **Data** is always an object, with fields that don't apply left out. An app that writes a record keeps the fields it
   doesn't know. A record it can't read is kept and passed on, but not shown. A name never gets another meaning.
