@@ -183,20 +183,18 @@ import Testing
     @Test func zipFiles() throws {
         let zips = try JSONDecoder().decode(Zips.self, from: fixture("zip-files"))
         let small = try open(zips.small)
+        try #require(small.entries.count == 2)
         #expect(small.entries.map(\.name) == ["My Data/StreamingHistory_music_0.json", "My Data/endsong_1.json"])
         #expect(try small.data(small.entries[0], limit: 100) == Data("[1]".utf8))
         #expect(try small.data(small.entries[1], limit: 100) == Data("[2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]".utf8))
         #expect(throws: ZipFiles.ReadError.self) { try small.data(small.entries[1], limit: 10) }
         let wide = try open(zips.wide)
-        #expect(wide.entries.map(\.size) == [4])
+        try #require(wide.entries.map(\.size) == [4])
         #expect(try wide.data(wide.entries[0], limit: 100) == Data("[64]".utf8))
         #expect(throws: ZipFiles.ReadError.self) { try open(Data("hello".utf8)) }
         #expect(throws: ZipFiles.ReadError.self) { try open(Data(repeating: 0, count: 4000)) }
         // Cut off at the front: what the end says isn't where it should be.
-        #expect(throws: (any Error).self) {
-            let cut = try open(Data(zips.small.dropFirst(20)))
-            _ = try cut.data(cut.entries[0], limit: 100)
-        }
+        #expect(throws: ZipFiles.ReadError.self) { try open(Data(zips.small.dropFirst(20))) }
         for c in zips.names {
             let names = ZipFiles.histories(c.files, name: { $0.name }, size: { $0.size }).map { $0.name }
             #expect(names == c.expect, "\(c.name)")

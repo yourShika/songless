@@ -74,6 +74,8 @@ public struct ZipFiles: Sendable {
             if Self.number(list, i + 8, 2) & 1 == 0, !entry.name.hasSuffix("/") { entries.append(entry) }
             i = next
         }
+        // Cut off at the front, the list isn't where the end says it is.
+        guard i > 0 || count == 0 else { throw ReadError.damaged }
         self.entries = entries
     }
 
