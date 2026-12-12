@@ -38,6 +38,10 @@ of its own. Instead:
 **After a change in `iOS/OpenMusic/Intents`:** run `python3 scripts/app-intents.py` and commit `iOS/AppIntents`. The script
 only knows what those files use today and stops with a message at anything else.
 
+An action that starts music goes through `Siri.play`, which waits until a song sounds: iOS puts the app to sleep soon
+after an action ends, and a song still loading then never starts. The same goes for anything a service has to be told
+(Like): wait for its answer before returning.
+
 ### Taking the index from a Mac
 
 An index from Xcode also holds trained phrase models (`<language>.lproj/nlu.appintents`), with which Siri understands

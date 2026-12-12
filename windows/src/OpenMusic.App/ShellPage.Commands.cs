@@ -166,7 +166,8 @@ public sealed partial class ShellPage
         var services = LibraryPlaylists.Services.Where(s => wanted.Service is null || s.Id == wanted.Service).ToList();
         foreach (var service in services) found.AddRange(await Ask(service, LibraryPlaylists.LoadAsync));
         found.AddRange(HomePlaylists(ShelvesViewModel.KnownHomePlaylists()));
-        if (Match() is { } known) return known;
+        // Only a part of the name: a later page may have the playlist that is called exactly so.
+        if (Match() is { } known && string.Equals(known.Title, wanted.Name, StringComparison.CurrentCultureIgnoreCase)) return known;
         foreach (var service in services)
         {
             if (!goOn()) return null;
