@@ -88,6 +88,11 @@ struct MixSection: View {
                 NavigationLink(value: Route.mix(mix.id)) { MixRow(mix: mix) }
                     .contextMenu { MixMenu(mix: mix) }
             }
+            if !model.mixes.recentlyDeleted.isEmpty {
+                NavigationLink(value: Route.deletedMixes) {
+                    Label("Recently Deleted", systemImage: "trash").foregroundStyle(.secondaryText)
+                }
+            }
         } header: {
             Text("Songless Playlists")
         }
@@ -152,7 +157,8 @@ struct MixMenu: View {
                 Label("Share…", systemImage: "square.and.arrow.up")
             }
         }
-        // They live only on this iPhone: gone at once, with Undo for a while.
+        EarlierVersionsMenu(mix: mix)
+        // Gone at once, with Undo for a while, and in Library › Recently Deleted for a month.
         Button("Delete Playlist", systemImage: "trash", role: .destructive) {
             onDelete?()
             guard let removed = model.mixes.delete(mix.id) else { return }
@@ -408,6 +414,12 @@ struct SignedOutMixes: View {
                     .contextMenu { MixMenu(mix: mix) }
                     .padding(.vertical, 6)
                     Divider().padding(.leading, 64)
+                }
+                if !model.mixes.recentlyDeleted.isEmpty {
+                    NavigationLink(value: Route.deletedMixes) {
+                        Label("Recently Deleted", systemImage: "trash").frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10)
+                    }
+                    Divider()
                 }
                 Button { model.newMix() } label: {
                     Label("New Playlist", systemImage: "plus").frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10)

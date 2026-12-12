@@ -478,6 +478,7 @@ extension View {
             case .shelf(let s, let provider): ShelfPage(shelf: s, provider: provider)
             case .library(let kind): LibraryListPage(kind: kind)
             case .mix(let id): MixPage(id: id)
+            case .deletedMixes: RecentlyDeletedPage()
             case .downloads: DownloadsPage()
             }
         }

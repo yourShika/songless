@@ -20,6 +20,8 @@ enum Route: Hashable {
     case library(LibraryKind)
     /// One of the listener's own playlists (`MixStore`), which can mix YouTube Music and Spotify songs.
     case mix(UUID)
+    /// Library › Recently Deleted: those playlists for 30 days after they were deleted.
+    case deletedMixes
     /// Library › Downloads.
     case downloads
 }

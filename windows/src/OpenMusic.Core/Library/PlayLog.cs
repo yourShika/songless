@@ -24,6 +24,15 @@ public sealed class PlayLog
         [JsonPropertyName("seconds")] public double Seconds { get; init; }
         /// <summary>On the hub already (sent from here, or heard from there).</summary>
         [JsonPropertyName("synced")] public bool? Synced { get; init; }
+        /// <summary>When it was put back after it had been taken out of the statistics (Undo, a restored backup): newer than
+        /// that removal, so the other devices take it back too.</summary>
+        [JsonPropertyName("restored")] [JsonConverter(typeof(SwiftDateConverter))] public DateTimeOffset? Restored { get; init; }
+
+        /// <summary>When it played, in whole Unix seconds.</summary>
+        [JsonIgnore] public long Second => At.ToUnixTimeSeconds();
+        /// <summary>What the hub and <see cref="PlayRemovals"/> compare, in whole Unix seconds: when it played, or when it was
+        /// put back.</summary>
+        [JsonIgnore] public long Version => Restored?.ToUnixTimeSeconds() ?? Second;
 
         /// <summary>The same on every device: <c>&lt;provider&gt;:&lt;id&gt;@&lt;unix seconds&gt;</c>.</summary>
         [JsonIgnore] public string Id => $"{Track.Id}@{At.ToUnixTimeSeconds()}";
@@ -33,6 +42,9 @@ public sealed class PlayLog
     public static readonly TimeSpan SamePlay = TimeSpan.FromSeconds(90);
 
     private readonly string? _path;
+    /// <summary>play-log-removed.json; one that couldn't be opened is left as it is until the next start.</summary>
+    private readonly JsonFileStore<PlayRemovals>? _removalsFile;
+    private readonly Func<DateTimeOffset> _clock;
     private readonly TimeSpan _saveDelay;
     private readonly Lock _fileLock = new();
     private List<Play> _plays = [];
@@ -48,11 +60,16 @@ public sealed class PlayLog
     /// <param name="path">play-log.json, or null for memory only.</param>
     /// <param name="saveDelay">Changes in a row are written together this long after the first (on the caller's
     /// context, written on the thread pool); zero writes at once. <see cref="Flush"/> writes what is pending.</param>
-    public PlayLog(string? path, TimeSpan saveDelay = default)
+    /// <param name="clock">Now (tests).</param>
+    public PlayLog(string? path, TimeSpan saveDelay = default, Func<DateTimeOffset>? clock = null)
     {
         _path = path;
         _saveDelay = saveDelay;
+        _clock = clock ?? (() => DateTimeOffset.UtcNow);
         if (path is null) return;
+        _removalsFile = new(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "play-log-removed.json"),
+            bytes => PlayRemovals.From(System.Text.Json.Nodes.JsonNode.Parse(bytes)));
+        Removals = _removalsFile.Load() ?? new PlayRemovals();
         // A damaged file is set aside and the last good version (play-log.json.bak) read instead; a play that can't be
         // read is left out and the rest kept. Nothing is written over unseen (JsonFileStore).
         _file = JsonFileStore<List<Play>>.Lenient(path, Decode);
@@ -60,6 +77,12 @@ public sealed class PlayLog
         // Partly read: what was read is written back at once (the file as it was is kept aside), so the next start reads
         // a clean file instead of copying it aside and telling again.
         if (Problem is { PartlyRead: true, SavesBlocked: false }) Write([.. _plays], ++_version);
+        // Songless was closed right after plays were taken out, before the log itself was written: they go now.
+        var counted = Removals.Accepted(_plays);
+        if (counted.Count == _plays.Count) return;
+        Reset(counted);
+        _backUpFrom = ++_version;
+        Write([.. _plays], _version);
     }
 
     private readonly JsonFileStore<List<Play>>? _file;
@@ -104,6 +127,9 @@ public sealed class PlayLog
         return (plays, skipped);
     }
 
+    /// <summary>Plays taken out on purpose, here or on another device (<c>play-log-removed.json</c> beside the log).</summary>
+    public PlayRemovals Removals { get; } = new();
+
     /// <summary>Oldest first.</summary>
     public IReadOnlyList<Play> Plays => _plays;
 
@@ -112,7 +138,7 @@ public sealed class PlayLog
     /// <summary>Raised after every change.</summary>
     public event Action? Changed;
 
-    /// <summary>Raised after plays were added here (not from another device): the hub sends them on.</summary>
+    /// <summary>Raised after plays were added or taken out here (not from another device): the hub sends that on.</summary>
     public event Action? LocalChanged;
 
     /// <summary>Plays not on the hub yet, oldest first.</summary>
@@ -120,7 +146,8 @@ public sealed class PlayLog
 
     public void Record(PlayedTrack played) => Merge([played]);
 
-    /// <summary>Adds plays not in the log yet (the same song within 90 s of one already there is the same play).</summary>
+    /// <summary>Adds plays not in the log yet (the same song within 90 s of one already there is the same play). One that was
+    /// taken out of the statistics stays out: History may still list it.</summary>
     public void Merge(IEnumerable<PlayedTrack> played)
     {
         var added = false;
@@ -130,7 +157,9 @@ public sealed class PlayLog
             var extra = p.Track.Extra.Where(e => e.Key == "substituteFor").ToDictionary(e => e.Key, e => e.Value);
             var track = p.Track with { Extra = extra };
             var seconds = Math.Min(600, track.Duration is > 0 and var d ? d : 180);
-            Insert(new Play { Track = track, At = p.PlayedAt, Seconds = seconds });
+            var play = new Play { Track = track, At = p.PlayedAt, Seconds = seconds };
+            if (!Removals.Accepts(play)) continue;
+            Insert(play);
             added = true;
         }
         if (!added) return;
@@ -138,29 +167,67 @@ public sealed class PlayLog
         LocalChanged?.Invoke();
     }
 
-    /// <summary>Plays from another device (already on the hub).</summary>
+    /// <summary>Plays from another device (already on the hub). One that was taken out here stays out, unless it was put
+    /// back after that.</summary>
     public void MergeRemote(IEnumerable<Play> remote)
     {
-        var added = false;
+        var changed = false;
         foreach (var play in remote)
         {
-            if (Has(play.Track.Id, play.At)) continue;
-            Insert(play with { Synced = true });
-            added = true;
+            if (!Removals.Accepts(play)) continue;
+            if (Has(play.Track.Id, play.At))
+            {
+                if (play.Restored is null) continue;
+                var i = _plays.FindIndex(p => p.Id == play.Id);
+                if (i < 0 || _plays[i].Version >= play.Version) continue;
+                _plays[i] = _plays[i] with { Restored = play.Restored };
+            }
+            else
+            {
+                Insert(play with { Synced = true });
+            }
+            changed = true;
         }
-        if (added) Save();
+        if (changed) Save();
     }
 
-    /// <summary>Plays from a restored backup: the ones not here yet join (the same rule as <see cref="Merge"/>), as
-    /// they were, and count as not on the hub yet (it keeps one record per play, so sending one it has changes nothing).
-    /// Returns how many joined.</summary>
+    /// <summary>Another device took plays out of the statistics: single ones (by id, removed at that Unix second), or all
+    /// up to <paramref name="clearedBefore"/>.</summary>
+    public void ApplyRemote(IEnumerable<(string Id, long At)> removed, long? clearedBefore)
+    {
+        var now = _clock();
+        var gone = new HashSet<string>(StringComparer.Ordinal);
+        if (clearedBefore is { } before) gone.UnionWith(Removals.ApplyClear(before, _plays, now).Select(p => p.Id));
+        foreach (var (id, at) in removed) gone.UnionWith(Removals.ApplyRemoval(id, at, _plays, now).Select(p => p.Id));
+        SaveRemovals();
+        if (gone.Count > 0)
+        {
+            Reset(_plays.Where(p => !gone.Contains(p.Id)).ToList());
+            SaveRemoving();
+        }
+        // The same play under another id here: its removal goes to the hub too.
+        if (Removals.Unsynced.Count > 0) LocalChanged?.Invoke();
+    }
+
+    /// <summary>The hub has these removals now (ids and when they were removed), and the clear up to <paramref name="clear"/>.</summary>
+    public void MarkRemovalsSynced(IEnumerable<(string Id, long At)> removed, long? clear)
+    {
+        var changed = false;
+        foreach (var (id, at) in removed) changed |= Removals.MarkSynced(id, at);
+        if (clear is { } before) changed |= Removals.MarkClearSynced(before);
+        if (changed) SaveRemovals();
+    }
+
+    /// <summary>Plays from a restored backup or an Undo: the ones not here yet join (the same rule as <see cref="Merge"/>),
+    /// also ones that were taken out, as they were, and count as not on the hub yet (it keeps one record per play, so
+    /// sending one it has changes nothing). Returns how many joined.</summary>
     public int Restore(IEnumerable<Play> plays)
     {
         var added = 0;
         foreach (var play in plays)
         {
             if (Has(play.Track.Id, play.At)) continue;
-            Insert(play with { Synced = null });
+            Insert(Removals.Restoring(play with { Synced = null }, _clock()));
             added++;
         }
         if (added == 0) return 0;
@@ -183,22 +250,42 @@ public sealed class PlayLog
         if (changed) Save();
     }
 
-    /// <summary>History's Remove and Clear: the same plays leave the statistics (here only).</summary>
-    public void Forget(IEnumerable<PlayedTrack> played)
+    /// <summary>History's Remove: the same plays leave the statistics, on the other devices too. Returns them, for Undo
+    /// (<see cref="Restore"/>).</summary>
+    public IReadOnlyList<Play> Forget(IEnumerable<PlayedTrack> played)
     {
         var list = played.ToList();
-        var before = _plays.Count;
-        var kept = _plays.Where(play => !list.Any(p => p.Track.Id == play.Track.Id && (p.PlayedAt - play.At).Duration() < SamePlay)).ToList();
-        if (kept.Count == before) return;
-        Reset(kept);
+        var gone = _plays.Where(play => list.Any(p => p.Track.Id == play.Track.Id && (p.PlayedAt - play.At).Duration() < SamePlay)).ToHashSet();
+        if (gone.Count == 0) return [];
+        Removals.Remove(gone, _clock());
+        SaveRemovals();
+        Reset(_plays.Where(p => !gone.Contains(p)).ToList());
         SaveRemoving();
+        LocalChanged?.Invoke();
+        return [.. gone];
     }
 
+    /// <summary>Clear › History and Statistics: every play up to now is gone, on the other devices too.</summary>
     public void ForgetAll()
     {
-        if (_plays.Count == 0) return;
+        Removals.Clear(_plays, _clock());
+        SaveRemovals();
         Reset([]);
         SaveRemoving();
+        LocalChanged?.Invoke();
+    }
+
+    private void SaveRemovals()
+    {
+        if (_removalsFile is null) return;
+        try
+        {
+            _removalsFile.Save(System.Text.Encoding.UTF8.GetBytes(Removals.ToNode().ToJsonString()));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            SaveError?.Invoke(e.Message);
+        }
     }
 
     /// <summary>Plays were taken out on purpose: the write also replaces play-log.json.bak, so a damaged file later can't

@@ -949,7 +949,6 @@
 /* History, Backup */
 "Clear your listening history?" = "Clear your listening history?";
 "Clear History" = "Clear History";
-"Songs you played are removed from History on this iPhone. Your playlists, likes and downloads stay." = "Songs you played are removed from History on this iPhone. Your playlists, likes and downloads stay.";
 "Restore this backup?" = "Restore this backup?";
 "Restore" = "Restore";
 "From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's." = "From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.";
@@ -1330,3 +1329,27 @@
 "Shuffle & Discover: a new song that fits after every one or two." = "Shuffle & Discover: a new song that fits after every one or two.";
 "Shuffle +" = "Shuffle +";
 "Discovered for you" = "Discovered for you";
+
+/* Hub sync: Recently Deleted, earlier versions, clearing History */
+"Recently Deleted" = "Recently Deleted";
+"Nothing Deleted" = "Nothing Deleted";
+"Songless playlists you delete stay here for 30 days." = "Songless playlists you delete stay here for 30 days.";
+"Deleted playlists stay here for 30 days. Restoring one brings it back with its songs, on your other devices too." = "Deleted playlists stay here for 30 days. Restoring one brings it back with its songs, on your other devices too.";
+"Delete All" = "Delete All";
+"Delete Now" = "Delete Now";
+"Delete all of these playlists for good?" = "Delete all of these playlists for good?";
+"They can't be restored after that. The songs stay on their services." = "They can't be restored after that. The songs stay on their services.";
+"Delete “%@” for good?" = "Delete “%@” for good?";
+"It can't be restored after that. The songs stay on their services." = "It can't be restored after that. The songs stay on their services.";
+"Kept until %@" = "Kept until %@";
+"Restore “%@”" = "Restore “%@”";
+"Restored “%@”" = "Restored “%@”";
+"Restore Earlier Version" = "Restore Earlier Version";
+"Restored an earlier version of “%@”" = "Restored an earlier version of “%@”";
+"Too large for the hub, only on this iPhone: %@" = "Too large for the hub, only on this iPhone: %@";
+"History Only" = "History Only";
+"History and Statistics" = "History and Statistics";
+"History Only: Stats and Recap stay as they are. History and Statistics: every play counted so far is removed too, also on the devices that share a hub with this one. Your playlists, likes and downloads stay." = "History Only: Stats and Recap stay as they are. History and Statistics: every play counted so far is removed too, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.";
+"Clear your statistics?" = "Clear your statistics?";
+"Clear Statistics" = "Clear Statistics";
+"Every play counted so far is removed, also on the devices that share a hub with this one. Your playlists, likes and downloads stay." = "Every play counted so far is removed, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.";

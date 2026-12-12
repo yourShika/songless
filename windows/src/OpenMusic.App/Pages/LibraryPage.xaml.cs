@@ -86,8 +86,25 @@ public sealed partial class LibraryPage : Page
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(create, "LibraryNewPlaylist");
         create.Click += async (_, _) => await ShellPage.Current.NewMixAsync();
-        Grid.SetColumn(create, 1);
-        header.Children.Add(create);
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        // Songless playlists deleted in the last 30 days, here or on another device.
+        if (services.Mixes.RecentlyDeleted.Count > 0)
+        {
+            var deleted = new Button
+            {
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Spacing = 8,
+                    Children = { new FontIcon { Glyph = "\uE74D", FontSize = 12 }, new TextBlock { Text = Strings.T("Recently Deleted") } },
+                },
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(deleted, "LibraryRecentlyDeleted");
+            deleted.Click += (_, _) => ShellPage.Current.Navigate("deleted");
+            actions.Children.Add(deleted);
+        }
+        actions.Children.Add(create);
+        Grid.SetColumn(actions, 1);
+        header.Children.Add(actions);
         _content.Children.Add(header);
 
         _playlists.Children.Clear();

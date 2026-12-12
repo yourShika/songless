@@ -13,6 +13,9 @@ public struct HubCredentials: Codable, Sendable, Hashable, CustomStringConvertib
     public var fingerprint: String?
     public var hubId: String
     public var hubName: String
+    /// Where the hub was found on the local network since, when `hubURL` stopped answering (its address changed). Both
+    /// are tried.
+    public var foundURL: URL?
 
     public init(hubURL: URL, deviceId: String, token: String, fingerprint: String?, hubId: String, hubName: String) {
         self.hubURL = hubURL

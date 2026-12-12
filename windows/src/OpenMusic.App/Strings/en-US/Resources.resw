@@ -28,6 +28,10 @@
     <value>From SoundCloud. Not available on YouTube.</value>
     <comment>From SoundCloud. Not available on YouTube.</comment>
   </data>
+  <data name="T_01E2162D" xml:space="preserve">
+    <value>Delete All</value>
+    <comment>Delete All</comment>
+  </data>
   <data name="T_01E26AD2" xml:space="preserve">
     <value>Spotify is turning away requests from {0} right now. Try again in a few minutes, or sign in with your own Client ID (Settings › Spotify › Advanced).</value>
     <comment>Spotify is turning away requests from {0} right now. Try again in a few minutes, or sign in with your own Client ID (Settings › Spotify › Advanced).</comment>
@@ -87,6 +91,10 @@
   <data name="T_04EF3C26" xml:space="preserve">
     <value>Songs of this playlist blend into each other like a mix.</value>
     <comment>Songs of this playlist blend into each other like a mix.</comment>
+  </data>
+  <data name="T_054E125B" xml:space="preserve">
+    <value>Too large for the hub, only on this iPhone: {0}</value>
+    <comment>Too large for the hub, only on this iPhone: {0}</comment>
   </data>
   <data name="T_06012CA9" xml:space="preserve">
     <value>Too many requests. Try again in a moment.</value>
@@ -456,6 +464,10 @@
     <value>Year</value>
     <comment>Year</comment>
   </data>
+  <data name="T_15A015FF" xml:space="preserve">
+    <value>History Only</value>
+    <comment>History Only</comment>
+  </data>
   <data name="T_15C211BD" xml:space="preserve">
     <value>Point the camera at the QR code.</value>
     <comment>Point the camera at the QR code.</comment>
@@ -795,6 +807,10 @@
   <data name="T_2661262A" xml:space="preserve">
     <value>No artist page for this song</value>
     <comment>No artist page for this song</comment>
+  </data>
+  <data name="T_26A51165" xml:space="preserve">
+    <value>They can't be restored after that. The songs stay on their services.</value>
+    <comment>They can't be restored after that. The songs stay on their services.</comment>
   </data>
   <data name="T_26E5032C" xml:space="preserve">
     <value>Edit Transition</value>
@@ -1232,6 +1248,10 @@
     <value>Following {0}</value>
     <comment>Following {0}</comment>
   </data>
+  <data name="T_3C123D26" xml:space="preserve">
+    <value>Restored an earlier version of “{0}”</value>
+    <comment>Restored an earlier version of “{0}”</comment>
+  </data>
   <data name="T_3C16FD7A" xml:space="preserve">
     <value>Step {0}, {1}. {2}</value>
     <comment>Step {0}, {1}. {2}</comment>
@@ -1255,6 +1275,10 @@
   <data name="T_3CA564D7" xml:space="preserve">
     <value>SoundCloud can't play this song.</value>
     <comment>SoundCloud can't play this song.</comment>
+  </data>
+  <data name="T_3CE49C86" xml:space="preserve">
+    <value>It can't be restored after that. The songs stay on their services.</value>
+    <comment>It can't be restored after that. The songs stay on their services.</comment>
   </data>
   <data name="T_3CF6BD69" xml:space="preserve">
     <value>Position on {0}</value>
@@ -1323,10 +1347,6 @@
   <data name="T_3FC610D1" xml:space="preserve">
     <value>Redirect</value>
     <comment>Redirect</comment>
-  </data>
-  <data name="T_4002452E" xml:space="preserve">
-    <value>Songs you played are removed from History on this iPhone. Your playlists, likes and downloads stay.</value>
-    <comment>Songs you played are removed from History on this iPhone. Your playlists, likes and downloads stay.</comment>
   </data>
   <data name="T_4049FB50" xml:space="preserve">
     <value>You're offline. Downloaded songs still play.</value>
@@ -1492,6 +1512,10 @@
     <value>The account changed before this was sent.</value>
     <comment>The account changed before this was sent.</comment>
   </data>
+  <data name="T_4D125E57" xml:space="preserve">
+    <value>Nothing Deleted</value>
+    <comment>Nothing Deleted</comment>
+  </data>
   <data name="T_4D2CF951" xml:space="preserve">
     <value>Connecting…</value>
     <comment>Connecting…</comment>
@@ -1595,6 +1619,10 @@
   <data name="T_5256DFC9" xml:space="preserve">
     <value>Using without an account</value>
     <comment>Using without an account</comment>
+  </data>
+  <data name="T_52616993" xml:space="preserve">
+    <value>Kept until {0}</value>
+    <comment>Kept until {0}</comment>
   </data>
   <data name="T_528ED16E" xml:space="preserve">
     <value>Too many tries. Wait a minute, then send a new code.</value>
@@ -1876,6 +1904,10 @@
     <value>No album for this song</value>
     <comment>No album for this song</comment>
   </data>
+  <data name="T_61436758" xml:space="preserve">
+    <value>Deleted playlists stay here for 30 days. Restoring one brings it back with its songs, on your other devices too.</value>
+    <comment>Deleted playlists stay here for 30 days. Restoring one brings it back with its songs, on your other devices too.</comment>
+  </data>
   <data name="T_615FEAF2" xml:space="preserve">
     <value>Preview Transition</value>
     <comment>Preview Transition</comment>
@@ -1895,6 +1927,10 @@
   <data name="T_61CF1174" xml:space="preserve">
     <value>{0} BPM</value>
     <comment>{0} BPM</comment>
+  </data>
+  <data name="T_61D0815A" xml:space="preserve">
+    <value>Every play counted so far is removed, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.</value>
+    <comment>Every play counted so far is removed, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.</comment>
   </data>
   <data name="T_61D4AAAD" xml:space="preserve">
     <value>Transition into the Next Song</value>
@@ -1956,6 +1992,10 @@
     <value>Show More</value>
     <comment>Show More</comment>
   </data>
+  <data name="T_6479C4F9" xml:space="preserve">
+    <value>Restore Earlier Version</value>
+    <comment>Restore Earlier Version</comment>
+  </data>
   <data name="T_64DDB4CF" xml:space="preserve">
     <value>{0} isn't online.</value>
     <comment>{0} isn't online.</comment>
@@ -1983,6 +2023,10 @@
   <data name="T_65F6EB28" xml:space="preserve">
     <value>The saved songs, their lyrics and Canvas clips are deleted from this iPhone. Your liked songs and playlists stay.</value>
     <comment>The saved songs, their lyrics and Canvas clips are deleted from this iPhone. Your liked songs and playlists stay.</comment>
+  </data>
+  <data name="T_669AB38D" xml:space="preserve">
+    <value>History and Statistics</value>
+    <comment>History and Statistics</comment>
   </data>
   <data name="T_66CBA90D" xml:space="preserve">
     <value>Top Result</value>
@@ -2047,6 +2091,10 @@
   <data name="T_6900CE8F" xml:space="preserve">
     <value>Songs you like show up here.</value>
     <comment>Songs you like show up here.</comment>
+  </data>
+  <data name="T_691E0CF5" xml:space="preserve">
+    <value>Clear your statistics?</value>
+    <comment>Clear your statistics?</comment>
   </data>
   <data name="T_693FDDB7" xml:space="preserve">
     <value>Flow (Automatic)</value>
@@ -2460,6 +2508,10 @@
     <value>In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions.</value>
     <comment>In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions.</comment>
   </data>
+  <data name="T_7F43696E" xml:space="preserve">
+    <value>Songless playlists you delete stay here for 30 days.</value>
+    <comment>Songless playlists you delete stay here for 30 days.</comment>
+  </data>
   <data name="T_7F478485" xml:space="preserve">
     <value>Nothing leaves this iPhone for a hub until you pair one.</value>
     <comment>Nothing leaves this iPhone for a hub until you pair one.</comment>
@@ -2628,6 +2680,10 @@
     <value>That address doesn't run the {0} sync server.</value>
     <comment>That address doesn't run the {0} sync server.</comment>
   </data>
+  <data name="T_88E77936" xml:space="preserve">
+    <value>Delete “{0}” for good?</value>
+    <comment>Delete “{0}” for good?</comment>
+  </data>
   <data name="T_890AE052" xml:space="preserve">
     <value>Open {0} on {1}. It asks to approve this iPhone and shows the same code.</value>
     <comment>Open {0} on {1}. It asks to approve this iPhone and shows the same code.</comment>
@@ -2679,6 +2735,10 @@
   <data name="T_8C141B56" xml:space="preserve">
     <value>Like</value>
     <comment>Like</comment>
+  </data>
+  <data name="T_8C1A1B16" xml:space="preserve">
+    <value>Restored “{0}”</value>
+    <comment>Restored “{0}”</comment>
   </data>
   <data name="T_8C795379" xml:space="preserve">
     <value>– BPM</value>
@@ -2780,6 +2840,10 @@
     <value>{0} stopped asking for your sign-ins after several tries. Open {1} on your other device, then ask again.</value>
     <comment>{0} stopped asking for your sign-ins after several tries. Open {1} on your other device, then ask again.</comment>
   </data>
+  <data name="T_924C13B0" xml:space="preserve">
+    <value>Recently Deleted</value>
+    <comment>Recently Deleted</comment>
+  </data>
   <data name="T_92938574" xml:space="preserve">
     <value>Compilation</value>
     <comment>Compilation</comment>
@@ -2839,6 +2903,10 @@
   <data name="T_9591DD9E" xml:space="preserve">
     <value>This iPhone</value>
     <comment>This iPhone</comment>
+  </data>
+  <data name="T_963EB4EE" xml:space="preserve">
+    <value>Delete Now</value>
+    <comment>Delete Now</comment>
   </data>
   <data name="T_96595CD4" xml:space="preserve">
     <value>Signed In</value>
@@ -3107,6 +3175,10 @@
   <data name="T_A61C1A71" xml:space="preserve">
     <value>Clear your listening history?</value>
     <comment>Clear your listening history?</comment>
+  </data>
+  <data name="T_A662E22F" xml:space="preserve">
+    <value>Delete all of these playlists for good?</value>
+    <comment>Delete all of these playlists for good?</comment>
   </data>
   <data name="T_A6A045FC" xml:space="preserve">
     <value>Copy Link</value>
@@ -3779,6 +3851,10 @@
   <data name="T_CE02F23C" xml:space="preserve">
     <value>Nothing is loaded on {0}.</value>
     <comment>Nothing is loaded on {0}.</comment>
+  </data>
+  <data name="T_CE0817BA" xml:space="preserve">
+    <value>History Only: Stats and Recap stay as they are. History and Statistics: every play counted so far is removed too, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.</value>
+    <comment>History Only: Stats and Recap stay as they are. History and Statistics: every play counted so far is removed too, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.</comment>
   </data>
   <data name="T_CE3A9BC9" xml:space="preserve">
     <value>The Spotify sign-in from your other device couldn't be read. Update {0} on both devices.</value>
@@ -4464,6 +4540,10 @@
     <value>Back to Automatic</value>
     <comment>Back to Automatic</comment>
   </data>
+  <data name="T_F99BD671" xml:space="preserve">
+    <value>Clear Statistics</value>
+    <comment>Clear Statistics</comment>
+  </data>
   <data name="T_FA03DE70" xml:space="preserve">
     <value>{0} isn't supported.</value>
     <comment>{0} isn't supported.</comment>
@@ -4523,6 +4603,10 @@
   <data name="T_FE2E59F1" xml:space="preserve">
     <value>Connect device</value>
     <comment>Connect device</comment>
+  </data>
+  <data name="T_FEB55DD4" xml:space="preserve">
+    <value>Restore “{0}”</value>
+    <comment>Restore “{0}”</comment>
   </data>
   <data name="T_FEE576BE" xml:space="preserve">
     <value>this iPhone</value>

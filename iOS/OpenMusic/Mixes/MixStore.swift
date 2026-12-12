@@ -34,6 +34,11 @@ final class MixStore {
     @ObservationIgnored private let url: URL?
     /// Playlists deleted here, and when: the hub passes the removal on to the other devices.
     @ObservationIgnored private(set) var removed: [UUID: Date] = [:]
+    /// Deleted playlists and replaced versions, for a month (`mixes-kept.json` beside mixes.json): Recently Deleted and
+    /// Restore Earlier Version. On this iPhone only.
+    private(set) var kept: [KeptMix] = []
+    /// mixes-kept.json couldn't be opened at launch: it is left as it is until the next one.
+    @ObservationIgnored private var keptBlocked = false
     /// After every change made here (the hub sends it on).
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
     /// After every change, also ones from the hub (Keep Downloaded fetches new songs).
@@ -55,6 +60,9 @@ final class MixStore {
             removed = Dictionary(uniqueKeysWithValues: saved.compactMap { key, value in UUID(uuidString: key).map { ($0, Date(timeIntervalSince1970: value)) } })
         }
         guard let url else { return }
+        let old = SafeJSONFile.read(Self.keptURL(for: url)) { data in (try Mix.decoder.decode([KeptMix].self, from: data), 0) }
+        kept = KeptMix.current(old.value ?? [])
+        keptBlocked = old.problem?.savesBlocked == true
         // A playlist that can't be read is left out and the others load; a file that can't be read at all is set aside
         // and the last good version (mixes.json.bak) used instead. Nothing is written over unseen (SafeJSONFile).
         let read = SafeJSONFile.read(url) { data in try MixStore.decode(data) }
@@ -140,7 +148,8 @@ final class MixStore {
 
     func setPinned(_ id: UUID, _ pinned: Bool) {
         guard let i = index(id), (mixes[i].pinned != nil) != pinned else { return }
-        mixes[i].pinned = pinned ? Date() : nil
+        // After every other pin, so a playlist pinned in the same second still goes last.
+        mixes[i].pinned = pinned ? mixes.compactMap(\.pinned).max().map { Mix.later(than: $0) } ?? Date() : nil
         touch(i)
     }
 
@@ -149,8 +158,10 @@ final class MixStore {
     func delete(_ id: UUID) -> (mix: Mix, index: Int)? {
         guard let i = index(id) else { return nil }
         let mix = mixes.remove(at: i)
-        removed[id] = Date()
+        // After its last change, so the removal wins over it everywhere and counts as newer than the version the hub has.
+        removed[id] = Mix.later(than: mix.updated)
         saveRemoved()
+        keep(KeptMix.deleting(mix, in: kept))
         save()
         return (mix, i)
     }
@@ -159,11 +170,63 @@ final class MixStore {
     func reinsert(_ mix: Mix, at index: Int) {
         guard self.index(mix.id) == nil else { return }
         var mix = mix
-        mix.updated = Date()
+        mix.updated = Mix.later(than: max(mix.updated, removed[mix.id] ?? .distantPast))
         removed[mix.id] = nil
         saveRemoved()
         mixes.insert(mix, at: min(index, mixes.count))
+        forgetDeleted([mix.id])
         save()
+    }
+
+    // MARK: Recently Deleted, earlier versions
+
+    /// Deleted playlists that can still come back, the last deleted first.
+    var recentlyDeleted: [KeptMix] { KeptMix.deleted(KeptMix.current(kept)).filter { index($0.mix.id) == nil } }
+
+    /// Earlier versions of a playlist (replaced by another device's change or a backup), the newest first.
+    func versions(of id: UUID) -> [KeptMix] { KeptMix.versions(of: id, in: KeptMix.current(kept)) }
+
+    /// Recently Deleted › Restore: the playlist with its songs, on the other devices too.
+    func restoreDeleted(_ entry: KeptMix) { reinsert(entry.mix, at: mixes.count) }
+
+    /// Recently Deleted › Delete Now: gone for good, with its earlier versions.
+    func deleteForGood(_ entries: [KeptMix]) {
+        let ids = Set(entries.map(\.mix.id))
+        keep(kept.filter { !ids.contains($0.mix.id) || index($0.mix.id) != nil })
+    }
+
+    /// Restore Earlier Version: name, description, cover and songs as they were then. What they replace is kept as an
+    /// earlier version itself.
+    func restoreVersion(_ entry: KeptMix) {
+        guard let i = index(entry.mix.id) else { return }
+        var mix = mixes[i]
+        mix.title = entry.mix.title
+        mix.about = entry.mix.about
+        mix.cover = entry.mix.cover
+        mix.tracks = entry.mix.tracks
+        keep(KeptMix.replacing(mixes[i], with: mix, in: kept.filter { $0.id != entry.id }, fromHub: false))
+        mixes[i] = mix
+        touch(i)
+    }
+
+    private func forgetDeleted(_ ids: Set<UUID>) {
+        guard kept.contains(where: { $0.reason == .deleted && ids.contains($0.mix.id) }) else { return }
+        keep(kept.filter { $0.reason != .deleted || !ids.contains($0.mix.id) })
+    }
+
+    private func keep(_ list: [KeptMix]) {
+        guard list != kept else { return }
+        kept = list
+        guard let url, !keptBlocked else { return }
+        do {
+            try SafeJSONFile.write(Mix.encoder.encode(list), to: Self.keptURL(for: url), options: [.completeFileProtectionUntilFirstUserAuthentication])
+        } catch {
+            NSLog("OpenMusic: couldn't save the deleted playlists: \(error.localizedDescription)")
+        }
+    }
+
+    private static func keptURL(for url: URL) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent("mixes-kept.json")
     }
 
     // MARK: From the hub
@@ -174,11 +237,50 @@ final class MixStore {
     func applyRemote(_ mix: Mix) -> Bool {
         let i = index(mix.id)
         guard Mix.takes(mix, over: i.map { mixes[$0] }, removedAt: removed[mix.id]) else { return false }
-        if let i { mixes[i] = mix } else { mixes.append(mix) }
+        if let i {
+            keep(KeptMix.replacing(mixes[i], with: mix, in: kept, fromHub: true))
+            mixes[i] = mix
+        } else {
+            mixes.append(mix)
+            forgetDeleted([mix.id])
+        }
         removed[mix.id] = nil
         saveRemoved()
         save(notify: false)
         return true
+    }
+
+    /// Another device's version that lost to a newer one here when both first met on a hub.
+    func keepEarlier(_ mix: Mix) {
+        guard let i = index(mix.id), mix.version < mixes[i].version else { return }
+        keep(KeptMix.replacing(mix, with: mixes[i], in: kept, fromHub: false))
+    }
+
+    /// Another device changed a playlist that was also changed here since `base`, the version both had: one playlist
+    /// from both (`MixMerge`), newer than either, which goes back to the hub. The version here is kept.
+    func mergeRemote(_ remote: Mix, base: MixSnapshot?) {
+        guard let i = index(remote.id) else { return }
+        let merged = MixMerge.merge(base: base, local: mixes[i], remote: remote)
+        // Nothing of this iPhone's to add: just the other device's version.
+        let same = merged.hasSameContent(as: remote) && merged.pinned == remote.pinned && remote.version > mixes[i].version
+        let next = same ? remote : merged
+        keep(KeptMix.replacing(mixes[i], with: next, in: kept, fromHub: true))
+        mixes[i] = next
+        save(notify: !same)
+    }
+
+    /// Changes made here that are dated ahead of the hub's clock (this iPhone's is wrong) get the hub's time before they
+    /// are sent (`Mix.version(_:after:hubNow:)`). `known`: the version of each playlist the hub has, by id.
+    func correctDates(known: [String: Int64], hubNow: Int64) {
+        var changed = false
+        for i in mixes.indices {
+            let last = known[mixes[i].id.uuidString] ?? 0
+            let version = Mix.version(mixes[i].version, after: last, hubNow: hubNow)
+            guard mixes[i].version > last, version != mixes[i].version else { continue }
+            mixes[i].updated = Date(timeIntervalSince1970: TimeInterval(version))
+            changed = true
+        }
+        if changed { save(notify: false) }
     }
 
     /// Another device deleted the playlist: it goes here too unless it was changed here after that.
@@ -186,7 +288,7 @@ final class MixStore {
     func removeRemote(_ id: UUID, at date: Date) -> Bool {
         if let i = index(id) {
             guard Mix.removal(at: date, removes: mixes[i]) else { return false }
-            mixes.remove(at: i)
+            keep(KeptMix.deleting(mixes.remove(at: i), in: kept))
         }
         if (removed[id] ?? .distantPast) < date { removed[id] = date }
         saveRemoved()
@@ -214,11 +316,25 @@ final class MixStore {
                                   forKey: Self.removedKey)
     }
 
-    /// A restored backup: its playlists join these; one with the same id replaces the one here.
+    /// A restored backup: its playlists join these; one with the same id replaces the one here (which is kept as an
+    /// earlier version). What that changes counts as changed now, like an Undo, so the other devices get it too instead
+    /// of their version coming back.
     func restore(_ list: [Mix]) {
         for mix in list {
-            if let i = index(mix.id) { mixes[i] = mix } else { mixes.append(mix) }
+            var mix = mix
+            let i = index(mix.id)
+            if let i, mixes[i].hasSameContent(as: mix), mixes[i].pinned == mix.pinned { continue }
+            mix.updated = Mix.later(than: max(mix.updated, i.map { mixes[$0].updated } ?? .distantPast, removed[mix.id] ?? .distantPast))
+            if let i {
+                keep(KeptMix.replacing(mixes[i], with: mix, in: kept, fromHub: false))
+                mixes[i] = mix
+            } else {
+                mixes.append(mix)
+                forgetDeleted([mix.id])
+            }
+            removed[mix.id] = nil
         }
+        saveRemoved()
         save()
     }
 
@@ -232,7 +348,8 @@ final class MixStore {
     private func index(_ id: UUID) -> Int? { mixes.firstIndex { $0.id == id } }
 
     private func touch(_ i: Int) {
-        mixes[i].updated = Date()
+        // Later than the version the hub may have, even in the same second or with a clock that is behind.
+        mixes[i].updated = Mix.later(than: mixes[i].updated)
         save()
     }
 

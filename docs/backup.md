@@ -19,9 +19,9 @@ Written as Swift's `JSONEncoder` writes it: keys sorted, dates as ISO 8601 text 
 | --- | --- |
 | `version` | 2. Version 1 (before December 2026) had no `plays` and only `playback.*` and `canvas.*` settings; it still restores. |
 | `created` | When it was saved. |
-| `playlists` | Songless playlists, as `mixes.json` holds them. A restored playlist replaces the one with the same id; the rest stay. |
+| `playlists` | Songless playlists, as `mixes.json` holds them. A restored playlist replaces the one with the same id; the rest stay. What that changes counts as changed now, so the hub gives it to the other devices instead of bringing its own version back; the replaced version is kept for 30 days ("Restore Earlier Version"). Recently Deleted and earlier versions are not in the file. |
 | `history` | History (the last songs, one entry each): joins the device's. |
-| `plays` | Every play the Stats and the Recap count: `{"at", "seconds", "track"}`, oldest first. A restore adds the plays that aren't there yet (the same song within 90 s is the same play); whether a play is on the Songless Hub stays on the device, so restored plays are sent to the hub (it keeps one record per play). |
+| `plays` | Every play the Stats and the Recap count: `{"at", "seconds", "track"}`, oldest first. A restore adds the plays that aren't there yet (the same song within 90 s is the same play); whether a play is on the Songless Hub stays on the device, so restored plays are sent to the hub (it keeps one record per play). Plays that were taken out of the statistics come back with the restore, on the other devices too. |
 | `settings` | The settings below, each as Swift writes an enum with a value: `{"bool":{"_0":true}}`, `{"number":{"_0":6}}`, `{"text":{"_0":"gentle"}}`. |
 
 ## Settings

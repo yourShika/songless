@@ -687,7 +687,9 @@
     "Continue adds the rest.": "Mit „Weiter“ kommen die übrigen dazu.",
     "Leave it as it is and make a new playlist": "So lassen und eine neue Playlist erstellen",
     "Adding {0} of {1}…": "Füge {0} von {1} hinzu …",
-    "Couldn't delete “{0}”. {1}": "„{0}“ konnte nicht gelöscht werden. {1}"
+    "Couldn't delete “{0}”. {1}": "„{0}“ konnte nicht gelöscht werden. {1}",
+    "Too large for the hub, only on this PC: {0}": "Zu groß für den Hub, nur auf diesem PC: {0}",
+    "Cleared Statistics": "Statistik gelöscht"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1378,6 +1380,8 @@
     "Continue adds the rest.": "„Dalej” doda pozostałe.",
     "Leave it as it is and make a new playlist": "Zostaw ją bez zmian i utwórz nową playlistę",
     "Adding {0} of {1}…": "Dodawanie {0} z {1}…",
-    "Couldn't delete “{0}”. {1}": "Nie udało się usunąć „{0}”. {1}"
+    "Couldn't delete “{0}”. {1}": "Nie udało się usunąć „{0}”. {1}",
+    "Too large for the hub, only on this PC: {0}": "Za duże dla huba, tylko na tym komputerze: {0}",
+    "Cleared Statistics": "Wyczyszczono statystyki"
   }
 }

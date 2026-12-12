@@ -3,15 +3,16 @@ import Observation
 import OpenMusicCore
 
 /// Every play, kept for statistics and the yearly Recap: what Songless played from any service, and what Spotify
-/// played on its own (its recently played, merged in). History keeps only the last 100 songs; this keeps them all,
-/// on this iPhone only.
+/// played on its own (its recently played, merged in). History keeps only the last 100 songs; this keeps them all.
+/// Plays taken out on purpose stay out (`PlayRemovals`, in play-log-removed.json beside play-log.json), and the hub
+/// takes them out on the other devices.
 @MainActor
 @Observable
 final class PlayLog {
     /// One play (SonglessLogic, so it can be tested on Linux).
     typealias Play = PlayRecord
 
-    /// After plays were added here (the hub sends them on).
+    /// After plays were added or taken out here (the hub sends that on).
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
 
     private(set) var plays: [Play] = []
@@ -23,10 +24,17 @@ final class PlayLog {
     /// Plays were taken out on purpose: the next write also replaces play-log.json.bak, so a damaged file later can't
     /// bring them back from there. Cleared once such a write is done.
     @ObservationIgnored private var backUpNextSave = false
+    /// Plays taken out on purpose, here or on another device.
+    @ObservationIgnored private(set) var removals = PlayRemovals()
+    /// play-log-removed.json couldn't be opened at launch: it is left as it is until the next one.
+    @ObservationIgnored private var removalsBlocked = false
 
     init(file: URL? = PlayLog.defaultURL) {
         self.file = file
         guard let file else { return }
+        let out = SafeJSONFile.read(Self.removalsURL(for: file)) { data in (try JSONDecoder().decode(PlayRemovals.self, from: data), 0) }
+        removals = out.value ?? PlayRemovals()
+        removalsBlocked = out.problem?.savesBlocked == true
         // A play that can't be read is left out and the rest kept; a damaged file is set aside and the last good
         // version (play-log.json.bak) read instead. Nothing is written over unseen (SafeJSONFile).
         let read = SafeJSONFile.read(file) { data in try PlayLog.decode(data) }
@@ -36,6 +44,14 @@ final class PlayLog {
         // a clean file instead of copying it aside and telling again.
         if let problem = read.problem, problem.partlyRead, !problem.savesBlocked, let data = try? JSONEncoder().encode(plays) {
             try? SafeJSONFile.write(data, to: file)
+        }
+        // Songless was closed right after plays were taken out, before the log itself was written: they go now.
+        let counted = removals.accepted(plays)
+        if counted.count != plays.count {
+            plays = counted
+            if loadProblem?.savesBlocked != true, let data = try? JSONEncoder().encode(plays) {
+                try? SafeJSONFile.write(data, to: file, alsoAsBackup: true)
+            }
         }
     }
 
@@ -48,6 +64,10 @@ final class PlayLog {
 
     static var defaultURL: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("play-log.json")
+    }
+
+    private static func removalsURL(for file: URL) -> URL {
+        file.deletingLastPathComponent().appendingPathComponent("play-log-removed.json")
     }
 
     var isEmpty: Bool { plays.isEmpty }
@@ -63,14 +83,59 @@ final class PlayLog {
         save()
     }
 
-    /// Plays from another device (already on the hub).
+    /// Plays from another device (already on the hub). One that was taken out here stays out, unless it was put back
+    /// after that.
     func mergeRemote(_ remote: [Play]) {
-        var added = false
-        for var play in remote {
+        var changed = false
+        for var play in remote where removals.accepts(play) {
             play.synced = true
-            if PlayRecord.insert(play, into: &plays) { added = true }
+            if PlayRecord.insert(play, into: &plays) {
+                changed = true
+            } else if let restored = play.restored, let i = plays.firstIndex(where: { $0.id == play.id }), plays[i].version < play.version {
+                plays[i].restored = restored
+                changed = true
+            }
         }
-        if added { save() }
+        if changed { save() }
+    }
+
+    // MARK: Taken out
+
+    /// Another device took plays out of the statistics: single ones (`id`, `at` in Unix seconds), or all up to `before`.
+    func applyRemote(removed: [(id: String, at: Int64)], clearedBefore before: Int64?) {
+        var kept = plays
+        if let before { drop(removals.applyClear(before: before, log: kept), from: &kept) }
+        for removal in removed { drop(removals.applyRemoval(id: removal.id, at: removal.at, log: kept), from: &kept) }
+        saveRemovals()
+        if kept.count != plays.count {
+            plays = kept
+            backUpNextSave = true
+            save()
+        }
+        // The same play under another id here: its removal goes to the hub too.
+        if !removals.unsynced.isEmpty { onChange?() }
+    }
+
+    private func drop(_ gone: [Play], from list: inout [Play]) {
+        guard !gone.isEmpty else { return }
+        let ids = Set(gone.map(\.id))
+        list.removeAll { ids.contains($0.id) }
+    }
+
+    /// The hub has these removals now.
+    func markSynced(removals sent: [PlayRemovals.Removal], clear: Int64?) {
+        removals.markSynced(sent)
+        if let clear { removals.markClearSynced(clear) }
+        saveRemovals()
+    }
+
+    private func saveRemovals() {
+        guard let file, !removalsBlocked, let data = try? JSONEncoder().encode(removals) else { return }
+        do {
+            try SafeJSONFile.write(data, to: Self.removalsURL(for: file), options: [.completeFileProtectionUntilFirstUserAuthentication])
+        } catch {
+            NSLog("OpenMusic: couldn't save the removed plays: \(error.localizedDescription)")
+        }
     }
 
     /// Plays from a restored backup: the ones not here yet join (the same rule as `merge`), as they were, and count as
@@ -85,6 +150,7 @@ final class PlayLog {
             let known = times[play.track.id] ?? []
             if known.contains(where: { abs($0.timeIntervalSince(play.at)) < 90 }) { continue }
             play.synced = nil
+            play = removals.restoring(play)
             fresh.append(play)
             times[play.track.id, default: []].append(play.at)
         }
@@ -109,11 +175,13 @@ final class PlayLog {
         return fresh.count
     }
 
-    /// Adds plays not in the log yet (the same song within 90 s of one already there is the same play).
+    /// Adds plays not in the log yet (the same song within 90 s of one already there is the same play). One that was
+    /// taken out of the statistics stays out: History may still list it.
     func merge(_ played: [PlayedTrack]) {
         var added = false
         for p in played {
-            if PlayRecord.insert(PlayRecord(played: p.track, at: p.playedAt), into: &plays) { added = true }
+            let play = PlayRecord(played: p.track, at: p.playedAt)
+            if removals.accepts(play), PlayRecord.insert(play, into: &plays) { added = true }
         }
         if added {
             save()
@@ -121,20 +189,26 @@ final class PlayLog {
         }
     }
 
-    /// History's Clear and Remove: the same plays leave the statistics.
+    /// History's Remove: the same plays leave the statistics, on the other devices too.
     func forget(_ played: [PlayedTrack]) {
-        let before = plays.count
-        plays.removeAll { play in played.contains { play.isSame(trackID: $0.track.id, at: $0.playedAt) } }
-        if plays.count != before {
-            backUpNextSave = true
-            save()
-        }
+        let gone = plays.filter { play in played.contains { play.isSame(trackID: $0.track.id, at: $0.playedAt) } }
+        guard !gone.isEmpty else { return }
+        removals.remove(gone)
+        saveRemovals()
+        drop(gone, from: &plays)
+        backUpNextSave = true
+        save()
+        onChange?()
     }
 
+    /// Clear › History and Statistics: every play up to now is gone, on the other devices too.
     func forgetAll() {
+        removals.clear(plays)
+        saveRemovals()
         plays = []
         backUpNextSave = true
         save()
+        onChange?()
     }
 
     /// A write also replaced the .bak: later ones keep the version they replace again.

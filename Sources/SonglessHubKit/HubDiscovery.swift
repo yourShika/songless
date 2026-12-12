@@ -22,6 +22,40 @@ public struct DiscoveredHub: Sendable, Hashable, Identifiable {
     }
 }
 
+/// Finds a paired hub again on the local network by its id, after its address changed.
+public enum HubLocator {
+    /// The first of `hubs` that really is the paired one: the same id, and behind the address the key this device
+    /// pinned when it paired. mDNS proves nothing, the key does.
+    public static func verified(_ hubs: [DiscoveredHub], for credentials: HubCredentials,
+                                info: @Sendable (URL, String) async throws -> HubInfoResponse = { try await HubPairing.info($0, pin: $1) }) async -> URL? {
+        guard let pin = credentials.fingerprint else { return nil }
+        for hub in hubs where hub.id == credentials.hubId {
+            guard let url = hub.url, url.scheme?.lowercased() == "https" else { continue }
+            if let answer = try? await info(url, pin), answer.id == credentials.hubId { return url }
+        }
+        return nil
+    }
+
+    #if canImport(Network)
+    /// Looks for the hub for up to `timeout` seconds.
+    @MainActor
+    public static func find(_ credentials: HubCredentials, timeout: TimeInterval = 4) async -> URL? {
+        let browser = HubBrowser()
+        browser.start()
+        defer { browser.stop() }
+        var refused = Set<URL>()
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline, !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            let seen = browser.hubs.filter { hub in hub.url.map { !refused.contains($0) } ?? false }
+            if let url = await verified(seen, for: credentials) { return url }
+            refused.formUnion(seen.compactMap(\.url))
+        }
+        return nil
+    }
+    #endif
+}
+
 #if canImport(Network)
 import Network
 

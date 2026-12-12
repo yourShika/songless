@@ -228,18 +228,14 @@ public sealed partial class AppServices
         Mixes = new OpenMusic.Core.Library.MixStore(options.IsDemo ? null : Path.Combine(DataDirectory, "mixes.json"));
         ReportFileProblem("Playlists", Mixes.Problem);
         if (Mock is { } demoProvider) Mixes.Seed(DemoMixes(demoProvider, _providers.OfType<MockProvider>().ToList()));
-        // Stats count every play (iOS AppModel: player.onTrackPlayed = log.record); History's Remove and Clear take the
-        // same plays out, its Undo (and a restored backup) brings them back.
+        // Stats count every play (iOS AppModel: player.onTrackPlayed = log.record). History's Remove and Clear › History
+        // and Statistics take them out (HistoryPage), their Undo (and a restored backup) brings them back.
         PlayLog = new OpenMusic.Core.Library.PlayLog(options.IsDemo ? null : Path.Combine(DataDirectory, "play-log.json"), TimeSpan.FromSeconds(2));
         PlayLog.SaveError += message => Log.Info($"couldn't save the play log: {message}");
         ReportFileProblem("Stats", PlayLog.Problem);
         Player.OnTrackPlayed = PlayLog.Record;
-        Player.OnHistoryRemoved = removed =>
-        {
-            PlayLog.Forget(removed);
-            // Neither queue.json.bak nor play-log.json.bak keeps what was taken out on purpose.
-            Persistence?.HistoryRemoved();
-        };
+        // Neither queue.json.bak nor play-log.json.bak keeps what was taken out on purpose.
+        Player.OnHistoryRemoved = _ => Persistence?.HistoryRemoved();
         Player.OnHistoryMerged = PlayLog.Merge;
         AppDomain.CurrentDomain.ProcessExit += (_, _) => PlayLog.Flush();
         Private = new OpenMusic.Core.Library.PrivateSession(options.IsDemo ? null : Path.Combine(DataDirectory, "private-session.json"));

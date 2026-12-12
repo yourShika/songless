@@ -20,6 +20,32 @@ public static partial class MediaMenus
         menu.Items.Add(mix.Pinned is null
             ? Item(T("Pin to Top"), PinGlyph, "MenuPinMix", () => S.Mixes.SetPinned(mix.Id, true))
             : Item(T("Unpin"), UnpinGlyph, "MenuUnpinMix", () => S.Mixes.SetPinned(mix.Id, false)));
+        AddEarlierVersions(menu, mix);
+    }
+
+    /// <summary>Restore Earlier Version ›: versions that another device's change, a merge or a backup replaced in the last
+    /// 30 days, by when. Nothing when there are none.</summary>
+    private static void AddEarlierVersions(MenuFlyout menu, Mix mix)
+    {
+        var versions = S.Mixes.Versions(mix.Id);
+        if (versions.Count == 0) return;
+        var earlier = new MenuFlyoutSubItem { Text = T("Restore Earlier Version"), Icon = new FontIcon { Glyph = "\uE81C" } };
+        AutomationProperties.SetAutomationId(earlier, "MenuEarlierVersions");
+        foreach (var entry in versions)
+        {
+            var when = entry.At.ToLocalTime();
+            var item = new MenuFlyoutItem
+            {
+                Text = $"{when.ToString("M", System.Globalization.CultureInfo.CurrentCulture)}, {when.ToString("t", System.Globalization.CultureInfo.CurrentCulture)} · {entry.Mix.Title} · {Pages.PageParts.Songs(entry.Mix.Tracks.Count)}",
+            };
+            item.Click += (_, _) =>
+            {
+                S.Mixes.RestoreVersion(entry);
+                Shell.ShowNotice(Strings.F("Restored an earlier version of “{0}”", entry.Mix.Title), InfoBarSeverity.Success);
+            };
+            earlier.Items.Add(item);
+        }
+        menu.Items.Add(earlier);
     }
 
     /// <summary>Edit Details: the cover (a photo, or the songs' covers), the name and a description.</summary>

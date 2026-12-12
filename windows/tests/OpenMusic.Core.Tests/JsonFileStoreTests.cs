@@ -293,7 +293,7 @@ public sealed class JsonFileStoreTests : IDisposable
     public void ClearedPlaysDoNotStayInTheBak()
     {
         var path = FilePath("play-log.json");
-        var log = new PlayLog(path);
+        var log = new PlayLog(path, clock: () => Noon.AddMinutes(6)); // what played until then is cleared
         log.Record(new PlayedTrack(Song("a"), Noon));
         log.Record(new PlayedTrack(Song("b"), Noon.AddMinutes(5)));
         Assert.Contains("\"a\"", File.ReadAllText(path + ".bak"));

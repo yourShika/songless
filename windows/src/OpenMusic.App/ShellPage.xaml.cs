@@ -749,6 +749,7 @@ public sealed partial class ShellPage : Page
             "library" => (typeof(LibraryPage), null),
             "history" => (typeof(HistoryPage), null),
             "stats" => (typeof(StatsPage), null),
+            "deleted" => (typeof(RecentlyDeletedPage), null),
             "mix" => (typeof(MixPage), parameter),
             _ when tag.StartsWith("mix:", StringComparison.Ordinal) => (typeof(MixPage), tag["mix:".Length..]),
             "radio" => (typeof(RadioPage), null),

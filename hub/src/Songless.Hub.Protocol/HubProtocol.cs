@@ -83,6 +83,15 @@ public static class HubFeatures
     public const string Library = "library";
 }
 
+/// <summary>The shared records the hub itself understands (PROTOCOL.md section 7a); it only stores all others.</summary>
+public static class LibraryRecords
+{
+    public const string Plays = "play";
+    /// <summary>The record in <see cref="Plays"/> that clears the statistics: every play up to its data's
+    /// <c>before</c> (Unix ms) is gone, on the hub too.</summary>
+    public const string ClearedId = "cleared";
+}
+
 /// <summary>Error codes carried in <c>error</c> messages and HTTP error bodies.</summary>
 public static class ErrorCodes
 {

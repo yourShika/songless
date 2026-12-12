@@ -25,6 +25,7 @@ internal sealed class MdnsResponder : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly string _instance;
     private readonly string _host;
+    private readonly SemaphoreSlim _announcing = new(1, 1);
     private Socket? _socket;
     private Task? _loop;
 
@@ -50,20 +51,18 @@ internal sealed class MdnsResponder : IAsyncDisposable
             socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastLoopback, true);
             socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.PacketInformation, true);
             socket.Bind(new IPEndPoint(IPAddress.Any, DnsSd.Port));
-            var joined = 0;
-            foreach (var (_, address) in Interfaces())
+            if (Join(socket) == 0)
             {
                 try
                 {
-                    socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, new MulticastOption(DnsSd.MulticastV4, address));
-                    joined++;
+                    socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, new MulticastOption(DnsSd.MulticastV4));
                 }
                 catch (SocketException e)
                 {
-                    _log.LogDebug("mDNS: couldn't join the group on {Address}: {Message}", address, e.Message);
+                    // No network yet: NetworkChangedAsync joins once there is one.
+                    _log.LogDebug("mDNS: no network to join on yet ({Message})", e.Message);
                 }
             }
-            if (joined == 0) socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, new MulticastOption(DnsSd.MulticastV4));
             _socket = socket;
         }
         catch (SocketException e)
@@ -76,17 +75,62 @@ internal sealed class MdnsResponder : IAsyncDisposable
         return true;
     }
 
+    /// <summary>Joins the multicast group on every interface; the number of them.</summary>
+    private int Join(Socket socket)
+    {
+        var joined = 0;
+        foreach (var (_, address) in Interfaces())
+        {
+            try
+            {
+                socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership, new MulticastOption(DnsSd.MulticastV4, address));
+                joined++;
+            }
+            catch (SocketException e)
+            {
+                _log.LogDebug("mDNS: couldn't join the group on {Address}: {Message}", address, e.Message);
+            }
+        }
+        return joined;
+    }
+
+    /// <summary>The machine's addresses changed (another network, a new DHCP lease, back from sleep): joins the group
+    /// again, because memberships go with the interface, and announces the hub where it is now.</summary>
+    public async Task NetworkChangedAsync(CancellationToken cancellation)
+    {
+        if (_socket is not { } socket)
+        {
+            Start();
+            return;
+        }
+        foreach (var (_, address) in Interfaces())
+        {
+            try
+            {
+                socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.DropMembership, new MulticastOption(DnsSd.MulticastV4, address));
+            }
+            catch (SocketException)
+            {
+                // It wasn't joined on this one.
+            }
+        }
+        Join(socket);
+        await AnnounceTwiceAsync(cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>Announces twice, a second apart (RFC 6762 §8.3).</summary>
+    private async Task AnnounceTwiceAsync(CancellationToken cancellation)
+    {
+        for (var i = 0; i < 2 && !cancellation.IsCancellationRequested; i++)
+        {
+            await AnnounceAsync(ttlZero: false).ConfigureAwait(false);
+            await Task.Delay(TimeSpan.FromSeconds(1), cancellation).ConfigureAwait(false);
+        }
+    }
+
     private async Task RunAsync(CancellationToken cancellation)
     {
-        // Announce twice, a second apart (RFC 6762 §8.3).
-        _ = Task.Run(async () =>
-        {
-            for (var i = 0; i < 2 && !cancellation.IsCancellationRequested; i++)
-            {
-                await AnnounceAsync(ttlZero: false).ConfigureAwait(false);
-                await Task.Delay(TimeSpan.FromSeconds(1), cancellation).ConfigureAwait(false);
-            }
-        }, cancellation);
+        _ = Task.Run(() => AnnounceTwiceAsync(cancellation), cancellation);
 
         var buffer = new byte[9000];
         while (!cancellation.IsCancellationRequested && _socket is { } socket)
@@ -197,6 +241,20 @@ internal sealed class MdnsResponder : IAsyncDisposable
     private async Task AnnounceAsync(bool ttlZero)
     {
         if (_socket is not { } socket) return;
+        // One at a time: the outgoing interface is a setting of the socket.
+        await _announcing.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await AnnounceAsync(socket, ttlZero).ConfigureAwait(false);
+        }
+        finally
+        {
+            _announcing.Release();
+        }
+    }
+
+    private async Task AnnounceAsync(Socket socket, bool ttlZero)
+    {
         foreach (var (index, address) in Interfaces())
         {
             uint? ttl = ttlZero ? 0 : null;
