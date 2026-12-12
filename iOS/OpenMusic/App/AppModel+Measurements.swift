@@ -31,7 +31,7 @@ extension AppModel {
 }
 
 extension BeatsRecord {
-    init(_ info: FlowInfo, by device: String) {
+    nonisolated init(_ info: FlowInfo, by device: String) {
         func record(_ grid: BeatGrid?) -> GridRecord? {
             grid.map { GridRecord(bpm: $0.bpm, firstBeat: $0.firstBeat, barPhase: $0.barPhase, confidence: $0.confidence, energy: $0.energy) }
         }
@@ -40,7 +40,7 @@ extension BeatsRecord {
 }
 
 extension FlowInfo {
-    init(_ record: BeatsRecord) {
+    nonisolated init(_ record: BeatsRecord) {
         func grid(_ record: GridRecord?) -> BeatGrid? {
             record?.values.map { BeatGrid(bpm: $0.bpm, firstBeat: $0.firstBeat, barPhase: $0.barPhase, confidence: $0.confidence, energy: $0.energy) }
         }
@@ -49,13 +49,13 @@ extension FlowInfo {
 }
 
 extension SilenceRecord {
-    init(_ info: SilenceInfo, by device: String) {
+    nonisolated init(_ info: SilenceInfo, by device: String) {
         self.init(by: device, leading: info.leading, trailing: info.trailing, soundEnd: info.soundEnd, length: info.length)
     }
 }
 
 extension SilenceInfo {
-    init(_ record: SilenceRecord) {
+    nonisolated init(_ record: SilenceRecord) {
         self.init(leading: record.leading ?? 0, trailing: record.trailing, soundEnd: record.soundEnd, length: record.length)
     }
 }

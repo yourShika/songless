@@ -159,14 +159,15 @@ struct MeasurementsTests {
     @Test func measurementsGoAFewAtATime() async throws {
         let phone = Device(Measured.iPhone)
         for i in 0..<150 { phone.measure("youtubeMusic:\(i)", 0.5) }
-        var sizes: [Int] = []
-        let put = { (records: [HubLibraryRecord]) in
-            sizes.append(records.count)
+        @MainActor final class Sizes { var all: [Int] = [] }
+        let sizes = Sizes()
+        let put: @MainActor ([HubLibraryRecord]) async throws -> [HubLibraryRecord] = { records in
+            sizes.all.append(records.count)
             return records
         }
         #expect(try await phone.store.send(hubNow: { Self.now }, put: put) == 0)
         #expect(try await phone.store.sendBulk(hubNow: { Self.now }, put: put))
         #expect(try await !phone.store.sendBulk(hubNow: { Self.now }, put: put))
-        #expect(sizes == [SharedRecordStore.bulkPerPut, 50])
+        #expect(sizes.all == [SharedRecordStore.bulkPerPut, 50])
     }
 }
