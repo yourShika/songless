@@ -1435,3 +1435,11 @@
 "The end of one song overlaps the start of the next." = "Koniec jednego utworu nakłada się na początek następnego.";
 "Songs flow into each other like a mix, on the beat." = "Utwory przechodzą w siebie jak w miksie, w rytmie.";
 "Deleting the playlist…" = "Usuwanie playlisty…";
+"Play Next on %@" = "Odtwarzaj jako następne na %@";
+"Add to Queue on %@" = "Dodaj do kolejki na %@";
+"Playing Next on %@" = "Będzie następne na %@";
+"Added to the queue on %@" = "Dodano do kolejki na %@";
+"Remove from the queue on %@" = "Usuń z kolejki na %@";
+"That song isn't in the queue on %@ any more." = "Tego utworu nie ma już w kolejce na %@.";
+"%@ can't play songs of that service." = "%@ nie może odtwarzać utworów z tego serwisu.";
+"Nothing comes after this song." = "Po tym utworze nie ma już nic.";

@@ -304,6 +304,10 @@
     <value>Create Songless Playlist</value>
     <comment>Create Songless Playlist</comment>
   </data>
+  <data name="T_0E2594AD" xml:space="preserve">
+    <value>Playing Next on {0}</value>
+    <comment>Playing Next on {0}</comment>
+  </data>
   <data name="T_0E2D8455" xml:space="preserve">
     <value>Nothing playing next.</value>
     <comment>Nothing playing next.</comment>
@@ -2880,6 +2884,10 @@
     <value>Restored “{0}”</value>
     <comment>Restored “{0}”</comment>
   </data>
+  <data name="T_8C30C52A" xml:space="preserve">
+    <value>Nothing comes after this song.</value>
+    <comment>Nothing comes after this song.</comment>
+  </data>
   <data name="T_8C795379" xml:space="preserve">
     <value>– BPM</value>
     <comment>– BPM</comment>
@@ -3876,6 +3884,10 @@
     <value>Not connected to your hub.</value>
     <comment>Not connected to your hub.</comment>
   </data>
+  <data name="T_BF905002" xml:space="preserve">
+    <value>Remove from the queue on {0}</value>
+    <comment>Remove from the queue on {0}</comment>
+  </data>
   <data name="T_BF9C1C21" xml:space="preserve">
     <value>Diagnostics Log</value>
     <comment>Diagnostics Log</comment>
@@ -3931,6 +3943,10 @@
   <data name="T_C3612F60" xml:space="preserve">
     <value>Not Finished</value>
     <comment>Not Finished</comment>
+  </data>
+  <data name="T_C3CD04B5" xml:space="preserve">
+    <value>Add to Queue on {0}</value>
+    <comment>Add to Queue on {0}</comment>
   </data>
   <data name="T_C41DAE92" xml:space="preserve">
     <value>Show All Changes</value>
@@ -4015,6 +4031,10 @@
   <data name="T_C99491CC" xml:space="preserve">
     <value>Start Radio</value>
     <comment>Start Radio</comment>
+  </data>
+  <data name="T_C996FE81" xml:space="preserve">
+    <value>{0} can't play songs of that service.</value>
+    <comment>{0} can't play songs of that service.</comment>
   </data>
   <data name="T_C9B2D82E" xml:space="preserve">
     <value>Not Now</value>
@@ -4187,6 +4207,10 @@
   <data name="T_D37D9421" xml:space="preserve">
     <value>We'll email you a 6-digit code. New to {0}? The same steps create your account.</value>
     <comment>We'll email you a 6-digit code. New to {0}? The same steps create your account.</comment>
+  </data>
+  <data name="T_D40B3FB5" xml:space="preserve">
+    <value>Added to the queue on {0}</value>
+    <comment>Added to the queue on {0}</comment>
   </data>
   <data name="T_D42D89AC" xml:space="preserve">
     <value>Your YouTube Music and Spotify sign-ins are encrypted with a key only your devices hold. Approving shares it with this iPhone.</value>
@@ -4500,6 +4524,10 @@
     <value>Discord signed Songless out. Connect again.</value>
     <comment>Discord signed Songless out. Connect again.</comment>
   </data>
+  <data name="T_E47CAD7B" xml:space="preserve">
+    <value>Play Next on {0}</value>
+    <comment>Play Next on {0}</comment>
+  </data>
   <data name="T_E512C5EC" xml:space="preserve">
     <value>Leave It as It Is</value>
     <comment>Leave It as It Is</comment>
@@ -4507,6 +4535,10 @@
   <data name="T_E559E037" xml:space="preserve">
     <value>Song-Colored Progress Bar</value>
     <comment>Song-Colored Progress Bar</comment>
+  </data>
+  <data name="T_E55C3C75" xml:space="preserve">
+    <value>That song isn't in the queue on {0} any more.</value>
+    <comment>That song isn't in the queue on {0} any more.</comment>
   </data>
   <data name="T_E582B2A5" xml:space="preserve">
     <value>Hard In, Fade Out</value>

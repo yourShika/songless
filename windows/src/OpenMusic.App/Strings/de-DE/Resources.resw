@@ -420,6 +420,10 @@
     <value>Songless-Playlist erstellen</value>
     <comment>Create Songless Playlist</comment>
   </data>
+  <data name="T_0E2594AD" xml:space="preserve">
+    <value>Kommt als Nächstes auf {0}</value>
+    <comment>Playing Next on {0}</comment>
+  </data>
   <data name="T_0E2D8455" xml:space="preserve">
     <value>Als Nächstes läuft nichts.</value>
     <comment>Nothing playing next.</comment>
@@ -3420,6 +3424,10 @@
     <value>Auf YouTube altersbeschränkt; solche Songs kann Songless nicht abspielen.</value>
     <comment>Age-restricted on YouTube; Songless can't play those.</comment>
   </data>
+  <data name="T_6A2D2FAA" xml:space="preserve">
+    <value>„Als Nächstes“ und Songtext zeigen</value>
+    <comment>Show Playing Next and Lyrics</comment>
+  </data>
   <data name="T_6A5F1584" xml:space="preserve">
     <value>Kein Canvas für diesen Titel</value>
     <comment>No Canvas for this song</comment>
@@ -3667,6 +3675,10 @@
   <data name="T_72D1E6F0" xml:space="preserve">
     <value>Sender starten</value>
     <comment>Start a Station</comment>
+  </data>
+  <data name="T_72E813AB" xml:space="preserve">
+    <value>„Als Nächstes“ und Songtext ausblenden</value>
+    <comment>Hide Playing Next and Lyrics</comment>
   </data>
   <data name="T_72FAA51E" xml:space="preserve">
     <value>Neues Gerät koppeln</value>
@@ -4403,6 +4415,10 @@
   <data name="T_8C1A1B16" xml:space="preserve">
     <value>„{0}“ wiederhergestellt</value>
     <comment>Restored “{0}”</comment>
+  </data>
+  <data name="T_8C30C52A" xml:space="preserve">
+    <value>Nach diesem Song kommt nichts mehr.</value>
+    <comment>Nothing comes after this song.</comment>
   </data>
   <data name="T_8C795379" xml:space="preserve">
     <value>– BPM</value>
@@ -5996,6 +6012,10 @@
     <value>Nicht mit deinem Hub verbunden.</value>
     <comment>Not connected to your hub.</comment>
   </data>
+  <data name="T_BF905002" xml:space="preserve">
+    <value>Aus der Warteschlange auf {0} entfernen</value>
+    <comment>Remove from the queue on {0}</comment>
+  </data>
   <data name="T_BF9C1C21" xml:space="preserve">
     <value>Diagnoseprotokoll</value>
     <comment>Diagnostics Log</comment>
@@ -6067,6 +6087,10 @@
   <data name="T_C37BAEC1" xml:space="preserve">
     <value>Erlaube es nur, wenn {0} denselben Code zeigt. Das Gerät kann dann mit deinen Konten abspielen und sich bei ihnen anmelden.</value>
     <comment>Allow only if {0} shows this same code. It can then play with your accounts and sign in to them.</comment>
+  </data>
+  <data name="T_C3CD04B5" xml:space="preserve">
+    <value>Zur Warteschlange auf {0} hinzufügen</value>
+    <comment>Add to Queue on {0}</comment>
   </data>
   <data name="T_C3F1A7B7" xml:space="preserve">
     <value>Anmeldungen werden noch nicht geteilt</value>
@@ -6219,6 +6243,10 @@
   <data name="T_C99491CC" xml:space="preserve">
     <value>Radio starten</value>
     <comment>Start Radio</comment>
+  </data>
+  <data name="T_C996FE81" xml:space="preserve">
+    <value>{0} kann keine Songs von diesem Dienst abspielen.</value>
+    <comment>{0} can't play songs of that service.</comment>
   </data>
   <data name="T_C9B2D82E" xml:space="preserve">
     <value>Nicht jetzt</value>
@@ -6503,6 +6531,10 @@
   <data name="T_D394C7F3" xml:space="preserve">
     <value>Deine anderen Geräte erscheinen hier, sobald {0} auf ihnen mit demselben Konto angemeldet ist.</value>
     <comment>Your other devices show up here once {0} on them is signed in to the same account.</comment>
+  </data>
+  <data name="T_D40B3FB5" xml:space="preserve">
+    <value>Zur Warteschlange auf {0} hinzugefügt</value>
+    <comment>Added to the queue on {0}</comment>
   </data>
   <data name="T_D42D89AC" xml:space="preserve">
     <value>Deine Anmeldungen bei YouTube Music und Spotify sind mit einem Schlüssel verschlüsselt, den nur deine Geräte haben. Durch das Bestätigen erhält ihn dieses iPhone.</value>
@@ -6988,6 +7020,10 @@
     <value>Deine Songless-Playlists und dein Hörverlauf für die Statistik sind auf allen Geräten an diesem Hub gleich.</value>
     <comment>Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.</comment>
   </data>
+  <data name="T_E47CAD7B" xml:space="preserve">
+    <value>Als Nächstes auf {0}</value>
+    <comment>Play Next on {0}</comment>
+  </data>
   <data name="T_E4EF56FF" xml:space="preserve">
     <value>Der Fortschrittsbalken nimmt die Farbe des Covers an.</value>
     <comment>The progress bar takes the color of the song's artwork.</comment>
@@ -7007,6 +7043,10 @@
   <data name="T_E559E037" xml:space="preserve">
     <value>Fortschrittsbalken in Songfarbe</value>
     <comment>Song-Colored Progress Bar</comment>
+  </data>
+  <data name="T_E55C3C75" xml:space="preserve">
+    <value>Der Song ist nicht mehr in der Warteschlange auf {0}.</value>
+    <comment>That song isn't in the queue on {0} any more.</comment>
   </data>
   <data name="T_E582B2A5" xml:space="preserve">
     <value>Hart einblenden und ausblenden</value>

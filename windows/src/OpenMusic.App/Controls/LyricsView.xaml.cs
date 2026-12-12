@@ -13,7 +13,7 @@ public sealed partial class LyricsView : UserControl
     private readonly List<(DependencyObject Owner, long Token)> _watched = [];
     private static readonly List<WeakReference<LyricsView>> Instances = [];
 
-    public PlayerViewModel ViewModel { get; } = App.Services.PlayerViewModel;
+    public ILyricsSource ViewModel { get; }
 
     private string _type = "pane";
 
@@ -78,8 +78,12 @@ public sealed partial class LyricsView : UserControl
 
     private string _idPrefix = "";
 
-    public LyricsView()
+    public LyricsView() : this(App.Services.PlayerViewModel) { }
+
+    /// <summary>Another device's lyrics (<see cref="RemoteLyrics"/>) have no karaoke: its words are timed on this PC's player.</summary>
+    internal LyricsView(ILyricsSource source)
     {
+        ViewModel = source;
         InitializeComponent();
         RetryButton.Content = Strings.T("Try Again");
         IdPrefix = "";
@@ -158,7 +162,7 @@ public sealed partial class LyricsView : UserControl
     /// <summary>Karaoke (synced lyrics only) or the lines; the switch shows which.</summary>
     private void UpdateMode()
     {
-        var synced = ViewModel.CurrentLyrics is { IsSynced: true } && ViewModel.HasLyrics;
+        var synced = ViewModel.CurrentLyrics is { IsSynced: true } && ViewModel.HasLyrics && ViewModel is PlayerViewModel;
         KaraokeButton.Visibility = synced ? Visibility.Visible : Visibility.Collapsed;
         KaraokeButton.IsChecked = Karaoke.IsOn;
         var karaoke = Karaoke.IsOn && synced;
@@ -187,7 +191,7 @@ public sealed partial class LyricsView : UserControl
 
     private void Share_Click(object sender, RoutedEventArgs e)
     {
-        if (App.Services.Player.Current is { } track && ViewModel.CurrentLyrics is { Lines.Count: > 0 } lyrics)
+        if (ViewModel.LyricsTrack is { } track && ViewModel.CurrentLyrics is { Lines.Count: > 0 } lyrics)
             _ = LyricsShareDialog.ShowAsync(XamlRoot, track, lyrics, ViewModel.CurrentLyricIndex);
     }
 

@@ -165,7 +165,7 @@ public sealed partial class HubService
 #endif
         ActiveDeviceId is { } id && id != DeviceId && Devices.FirstOrDefault(d => d.Id == id) is { Online: true } d && StateOf(id)?.Track is not null ? d : null;
 
-    public double LivePosition(H.PlaybackState state) => (_client?.LivePositionMs(state) ?? state.PositionMs) / 1000.0;
+    public double LivePosition(H.PlaybackState state) => (_client?.LivePositionMs(state) ?? state.LivePositionMs(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())) / 1000.0;
 
     public string StatusText => !IsAllowed ? Strings.T("Off in demo runs.")
         : _credentials is null ? Strings.T("Not paired with a hub.")

@@ -11,8 +11,9 @@ namespace OpenMusic.App.Controls;
 
 /// <summary>
 /// Now Playing for a song another device plays (the iPhone, through the hub): its cover big over its colors, the song,
-/// where it plays, its position and controls, and Continue on This PC. A click on the bar's song opens it; the device
-/// line there still opens Devices.
+/// where it plays, its position and controls, and Continue on This PC. Beside it (or over it in a narrow window) what
+/// plays there next and the lyrics (<see cref="RemotePane"/>). Shuffle, repeat, the heart and the queue's buttons show
+/// only for a device that runs them. A click on the bar's song opens it; the device line there still opens Devices.
 /// </summary>
 internal sealed partial class RemoteNowPlaying : Grid
 {
@@ -38,6 +39,14 @@ internal sealed partial class RemoteNowPlaying : Grid
     };
     private readonly StackPanel _column = new() { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 4 };
     private readonly Button _here = new();
+    private readonly ModeButton _shuffle = new() { Visibility = Visibility.Collapsed };
+    private readonly ModeButton _repeat = new() { Visibility = Visibility.Collapsed };
+    private readonly Button _heart = Round("\uEB51");
+    private readonly Button _more = Round("\uE712");
+    private readonly RemotePane _pane = new() { Visibility = Visibility.Collapsed };
+    private readonly Button _paneButton = new();
+    /// <summary>The pane shown or hidden by the user; null: beside the song where there is room for it.</summary>
+    private static bool? _wantsPane;
     private readonly DispatcherQueueTimer _tick;
     private string? _art;
 
@@ -65,12 +74,31 @@ internal sealed partial class RemoteNowPlaying : Grid
             CornerRadius = new CornerRadius(12),
             Background = White(0x26),
             BorderThickness = new Thickness(0),
-            Margin = new Thickness(0, 10, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { new FontIcon { Glyph = "\uE8EA", FontSize = 12, Foreground = White(0xE6) }, _where } },
         };
         AutomationProperties.SetAutomationId(chip, "RemoteNowPlayingDevice");
         chip.Click += (_, _) => ShellPage.Current.ShowDevices();
-        _column.Children.Add(chip);
+        var about = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 10, 0, 0) };
+        chip.Margin = new Thickness(0, 0, 4, 0);
+        about.Children.Add(chip);
+        AutomationProperties.SetAutomationId(_heart, "RemoteNowPlayingLike");
+        _heart.Click += (_, _) =>
+        {
+            if (Device() is { } d && App.Services.Hub.StateOf(d.Id) is { Track: { } song, Liked: { } liked })
+                _ = App.Services.Hub.AskAsync(d, new H.HubCommand { Kind = H.CommandKinds.Like, Track = song, Liked = !liked });
+        };
+        about.Children.Add(_heart);
+        AutomationProperties.SetAutomationId(_more, "RemoteNowPlayingMore");
+        AutomationProperties.SetName(_more, Strings.T("More"));
+        ToolTipService.SetToolTip(_more, Strings.T("More"));
+        _more.Click += (_, _) =>
+        {
+            if (Device() is { } d && App.Services.Hub.StateOf(d.Id)?.Track is { } song && HubTracks.FromHub(song) is { } track)
+                MediaMenus.ForTrack(track).ShowAt(_more);
+        };
+        about.Children.Add(_more);
+        _column.Children.Add(about);
 
         _track.Children.Add(_fill);
         _track.Margin = new Thickness(0, 24, 0, 0);
@@ -82,6 +110,18 @@ internal sealed partial class RemoteNowPlaying : Grid
         _column.Children.Add(times);
 
         var transport = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
+        _shuffle.VerticalAlignment = _repeat.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetAutomationId(_shuffle, "RemoteNowPlayingShuffle");
+        _shuffle.Click += (_, _) =>
+        {
+            if (Device() is { } d) _ = App.Services.Hub.AskAsync(d, new H.HubCommand { Kind = H.CommandKinds.SetShuffle, Shuffle = App.Services.Hub.StateOf(d.Id)?.Shuffle != true });
+        };
+        AutomationProperties.SetAutomationId(_repeat, "RemoteNowPlayingRepeat");
+        _repeat.Click += (_, _) =>
+        {
+            if (Device() is { } d) _ = App.Services.Hub.AskAsync(d, new H.HubCommand { Kind = H.CommandKinds.SetRepeat, Repeat = App.Services.Hub.StateOf(d.Id)?.Repeat switch { "all" => "one", "one" => "off", _ => "all" } });
+        };
+        transport.Children.Add(_shuffle);
         transport.Children.Add(Command("\uE892", Strings.T("Previous"), H.CommandKinds.Previous));
         _play.Content = _playGlyph;
         AutomationProperties.SetAutomationId(_play, "RemoteNowPlayingPlay");
@@ -93,6 +133,7 @@ internal sealed partial class RemoteNowPlaying : Grid
         };
         transport.Children.Add(_play);
         transport.Children.Add(Command("\uE893", Strings.T("Next"), H.CommandKinds.Next));
+        transport.Children.Add(_repeat);
         _column.Children.Add(transport);
 
         _here.Content = DevicesView.ContinueHereLabel;
@@ -126,6 +167,22 @@ internal sealed partial class RemoteNowPlaying : Grid
         close.Click += (_, _) => ShellPage.Current.ShowRemoteNowPlaying(false);
         Children.Add(close);
 
+        // Beside Close: what plays next there, and the lyrics.
+        _paneButton.Content = new FontIcon { Glyph = "\uE8FD", FontSize = 16 };
+        _paneButton.Style = Ui.Style("BarIconButtonStyle");
+        _paneButton.Foreground = White(0xFF);
+        _paneButton.HorizontalAlignment = HorizontalAlignment.Right;
+        _paneButton.VerticalAlignment = VerticalAlignment.Top;
+        _paneButton.Margin = new Thickness(0, 12, 60, 0);
+        AutomationProperties.SetAutomationId(_paneButton, "RemoteNowPlayingPane");
+        _paneButton.Click += (_, _) =>
+        {
+            _wantsPane = _pane.Visibility == Visibility.Collapsed;
+            Size();
+        };
+        Children.Insert(Children.IndexOf(close), _pane);
+        Children.Add(_paneButton);
+
         _tick = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _tick.Interval = TimeSpan.FromSeconds(0.5);
         _tick.Tick += (_, _) => Tick();
@@ -140,12 +197,14 @@ internal sealed partial class RemoteNowPlaying : Grid
         Visibility = Visibility.Visible;
         Size();
         Update();
+        _pane.IsShown = _pane.Visibility == Visibility.Visible;
         _tick.Start();
     }
 
     public void Close()
     {
         Visibility = Visibility.Collapsed;
+        _pane.IsShown = false;
         _tick.Stop();
     }
 
@@ -167,13 +226,48 @@ internal sealed partial class RemoteNowPlaying : Grid
         var label = Strings.T(state.IsPlaying ? "Pause" : "Play");
         AutomationProperties.SetName(_play, label);
         ToolTipService.SetToolTip(_play, label);
+        ShowModes(device, state);
+        _pane.Show((device, state));
         Tick();
         if (track.ArtworkUrl == _art) return;
         _art = track.ArtworkUrl;
         var url = Uri.TryCreate(track.ArtworkUrl, UriKind.Absolute, out var u) ? u : null;
         Art.Set(_cover, url, 900, 1);
         var palette = ArtworkPalette.Cached(url) ?? await ArtworkPalette.LoadAsync(url);
-        if (palette is not null && _art == track.ArtworkUrl) _backdrop.Show(palette, animate: true);
+        if (palette is null || _art != track.ArtworkUrl) return;
+        _backdrop.Show(palette, animate: true);
+        _pane.Lyrics.Show(palette);
+    }
+
+    /// <summary>Shuffle, repeat and the heart, for a device that runs them.</summary>
+    private void ShowModes(H.DeviceView device, H.PlaybackState state)
+    {
+        var hub = App.Services.Hub;
+        _shuffle.Visibility = hub.Runs(device, H.CommandKinds.SetShuffle) ? Visibility.Visible : Visibility.Collapsed;
+        _shuffle.Show(MediaMenus.ShuffleGlyph, state.Shuffle == true);
+        Name(_shuffle, state.Shuffle == true ? Strings.T("Shuffle: On") : Strings.T("Shuffle: Off"));
+        _repeat.Visibility = hub.Runs(device, H.CommandKinds.SetRepeat) ? Visibility.Visible : Visibility.Collapsed;
+        _repeat.Show(state.Repeat == "one" ? "\uE8ED" : "\uE8EE", state.Repeat is "one" or "all");
+        Name(_repeat, state.Repeat switch { "all" => Strings.T("Repeat: All"), "one" => Strings.T("Repeat: One"), _ => Strings.T("Repeat: Off") });
+        // No heart for a song the device can't like.
+        _heart.Visibility = state.Liked is not null && hub.Runs(device, H.CommandKinds.Like) ? Visibility.Visible : Visibility.Collapsed;
+        ((FontIcon)_heart.Content).Glyph = state.Liked == true ? MediaMenus.LikedGlyph : MediaMenus.LikeGlyph;
+        Name(_heart, state.Liked == true ? Strings.T("Remove from Liked Songs") : Strings.T("Like"));
+
+        static void Name(Button button, string text)
+        {
+            if (AutomationProperties.GetName(button) == text) return;
+            AutomationProperties.SetName(button, text);
+            ToolTipService.SetToolTip(button, text);
+        }
+    }
+
+    /// <summary>For the self-test: the pane with this tab ("queue", "lyrics"), or without.</summary>
+    internal void ShowPane(string tab)
+    {
+        _wantsPane = tab != "off";
+        if (tab != "off") _pane.ShowLyricsTab(tab == "lyrics");
+        Size();
     }
 
     private void Tick()
@@ -188,10 +282,36 @@ internal sealed partial class RemoteNowPlaying : Grid
 
     private void Size()
     {
-        var side = Math.Clamp(Math.Min(ActualWidth * 0.4, ActualHeight - 360), 180, 460);
+        // The pane beside the song from 820 on; narrower, it takes the song's place while it is open.
+        var beside = ActualWidth >= 820;
+        var pane = _wantsPane ?? beside;
+        var paneWidth = beside ? Math.Clamp(ActualWidth * 0.4, 320, 520) : Math.Max(0, ActualWidth - 32);
+        var width = pane && beside ? ActualWidth - paneWidth - 24 : ActualWidth;
+        var side = Math.Clamp(Math.Min(width * (pane && beside ? 0.62 : 0.4), ActualHeight - 360), 180, 460);
         _coverBox.Width = _coverBox.Height = side;
-        _column.Width = Math.Max(side, Math.Min(320, Math.Max(180, ActualWidth - 32)));
+        _column.Width = Math.Max(side, Math.Min(340, Math.Max(180, width - 32)));
+        _column.Margin = new Thickness(0, 0, pane && beside ? paneWidth + 24 : 0, 0);
+        _column.Visibility = pane && !beside ? Visibility.Collapsed : Visibility.Visible;
+        _pane.Visibility = pane ? Visibility.Visible : Visibility.Collapsed;
+        _pane.HorizontalAlignment = beside ? HorizontalAlignment.Right : HorizontalAlignment.Center;
+        _pane.Width = paneWidth;
+        _pane.Margin = new Thickness(0, 56, beside ? 24 : 0, 0);
+        _pane.SetLyricsSize(paneWidth >= 420 ? "large" : "pane");
+        _pane.IsShown = pane && IsOpen;
+        var label = pane ? Strings.T("Hide Playing Next and Lyrics") : Strings.T("Show Playing Next and Lyrics");
+        AutomationProperties.SetName(_paneButton, label);
+        ToolTipService.SetToolTip(_paneButton, label);
     }
+
+    private static Button Round(string glyph) => new()
+    {
+        Content = new FontIcon { Glyph = glyph, FontSize = 16 },
+        Style = Ui.Style("BarIconButtonStyle"),
+        Foreground = White(0xFF),
+        Width = 36,
+        Height = 36,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
 
     private static Button Command(string glyph, string label, string kind)
     {

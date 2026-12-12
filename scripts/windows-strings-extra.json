@@ -745,7 +745,9 @@
     "Home Key": "Pos1",
     "End Key": "Ende",
     "Insert Key": "Einfg",
-    "Delete Key": "Entf"
+    "Delete Key": "Entf",
+    "Show Playing Next and Lyrics": "„Als Nächstes“ und Songtext zeigen",
+    "Hide Playing Next and Lyrics": "„Als Nächstes“ und Songtext ausblenden"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1494,6 +1496,8 @@
     "Home Key": "Home",
     "End Key": "End",
     "Insert Key": "Insert",
-    "Delete Key": "Delete"
+    "Delete Key": "Delete",
+    "Show Playing Next and Lyrics": "Pokaż następne utwory i tekst",
+    "Hide Playing Next and Lyrics": "Ukryj następne utwory i tekst"
   }
 }

@@ -1435,3 +1435,11 @@
 "The end of one song overlaps the start of the next." = "The end of one song overlaps the start of the next.";
 "Songs flow into each other like a mix, on the beat." = "Songs flow into each other like a mix, on the beat.";
 "Deleting the playlist…" = "Deleting the playlist…";
+"Play Next on %@" = "Play Next on %@";
+"Add to Queue on %@" = "Add to Queue on %@";
+"Playing Next on %@" = "Playing Next on %@";
+"Added to the queue on %@" = "Added to the queue on %@";
+"Remove from the queue on %@" = "Remove from the queue on %@";
+"That song isn't in the queue on %@ any more." = "That song isn't in the queue on %@ any more.";
+"%@ can't play songs of that service." = "%@ can't play songs of that service.";
+"Nothing comes after this song." = "Nothing comes after this song.";
