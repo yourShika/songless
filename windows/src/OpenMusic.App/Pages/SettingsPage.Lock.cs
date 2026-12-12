@@ -37,20 +37,23 @@ public sealed partial class SettingsPage
         var others = hub.OtherDevices.OrderBy(d => d.Name).Select(d => (d.Id, d.Name)).ToList();
         if (values is { WhenLocked: "move", WhenLockedDevice: { } chosen } && others.All(d => d.Id != chosen)) others.Add((chosen, values.WhenLockedDeviceName ?? T("The other device")));
         locking.AddRange(others.Select(d => ($"move {d.Id}", F("Continue on {0}", d.Name))));
-        host.Children.Add(Card("", T("When This PC Is Locked"),
+        var lockBox = Combo(locking, values.WhenLocked == "move" ? $"move {values.WhenLockedDevice}" : values.WhenLocked ?? "keep", tag =>
+        {
+            var device = tag.StartsWith("move ", StringComparison.Ordinal) ? tag[5..] : null;
+            values.WhenLocked = device is null ? tag : "move";
+            values.WhenLockedDevice = device;
+            values.WhenLockedDeviceName = device is null ? null : others.First(d => d.Id == device).Name;
+            S.Settings.Save();
+        }, "WhenLocked");
+        // Device names can be long.
+        lockBox.MaxWidth = 320;
+        host.Children.Add(Card("\uE72E", T("When This PC Is Locked"),
             hub.IsPaired
                 ? T("An iPhone can take over only while Songless is open on it. Otherwise the music pauses here, and the iPhone offers to continue it when you open Songless there.")
                 : T("Pair this PC with a hub to continue on another device."),
-            Combo(locking, values.WhenLocked == "move" ? $"move {values.WhenLockedDevice}" : values.WhenLocked ?? "keep", tag =>
-            {
-                var device = tag.StartsWith("move ", StringComparison.Ordinal) ? tag[5..] : null;
-                values.WhenLocked = device is null ? tag : "move";
-                values.WhenLockedDevice = device;
-                values.WhenLockedDeviceName = device is null ? null : others.First(d => d.Id == device).Name;
-                S.Settings.Save();
-            }, "WhenLocked"), "WhenLockedCard"));
+            lockBox, "WhenLockedCard"));
 
-        host.Children.Add(Card("", T("When This PC Is Unlocked"),
+        host.Children.Add(Card("\uE785", T("When This PC Is Unlocked"),
             T("Music you paused yourself stays paused."),
             Combo([("nothing", T("Do nothing")), ("ask", T("Ask to continue here")), ("continue", T("Continue here"))], values.WhenUnlocked ?? "nothing", tag =>
             {
