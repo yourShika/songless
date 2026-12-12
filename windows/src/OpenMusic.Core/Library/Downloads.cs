@@ -20,6 +20,9 @@ public sealed record DownloadedSong
     public double? Duration { get; init; }
     /// <summary>The Canvas clip saved with it (a file in the Downloads folder; iOS <c>canvasFile</c>).</summary>
     public string? CanvasFile { get; init; }
+    /// <summary>The loudness its stream had (<see cref="PlayableStream.LoudnessDb"/>, iOS <c>loudnessDB</c>), so Sound Check
+    /// works with the file too. Null in older downloads.</summary>
+    public double? LoudnessDb { get; init; }
 
     public string Id => Track.Id;
 
@@ -223,6 +226,7 @@ public sealed class DownloadStore
             if (s.Source is { } source) node["source"] = JsonNode.Parse(OpenMusicJson.Serialize(source, OpenMusicJsonContext.Default.Track));
             if (s.Duration is { } d) node["duration"] = d;
             if (s.CanvasFile is { } canvas) node["canvasFile"] = canvas;
+            if (s.LoudnessDb is { } loudness && double.IsFinite(loudness)) node["loudnessDB"] = loudness;
             array.Add((JsonNode)node);
         }
         return array.ToJsonString(MixStore.Indented);
@@ -274,6 +278,7 @@ public sealed class DownloadStore
             Date = MixStore.ParseIso(node["date"]),
             Duration = node["duration"]?.GetValue<double>(),
             CanvasFile = node["canvasFile"]?.GetValue<string>(),
+            LoudnessDb = node["loudnessDB"]?.GetValue<double>(),
         };
     }
 }

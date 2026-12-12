@@ -15,12 +15,17 @@ public sealed class MockAudioResolver(Uri? overrideUrl = null) : IStreamResolver
     private const int SampleRate = 22050;
     private static readonly string Folder = Path.Combine(AppPaths.Root, "mock-audio");
 
+    /// <summary>Self-test: the loudness the songs report, and whether every stream fails as without a network.</summary>
+    internal static double? LoudnessDb { get; set; }
+    internal static bool Fails { get; set; }
+
     public async Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct)
     {
+        if (Fails) throw ProviderException.Network("No such host is known.");
         if (overrideUrl is not null) return new PlayableStream(overrideUrl);
         var (path, seconds) = PathFor(track);
         if (!File.Exists(path)) await Task.Run(() => Write(path, track.Id, seconds), ct).ConfigureAwait(false);
-        return new PlayableStream(new Uri(path)) { Duration = seconds, MimeType = "audio/wav" };
+        return new PlayableStream(new Uri(path)) { Duration = seconds, MimeType = "audio/wav", LoudnessDb = LoudnessDb };
     }
 
     /// <summary>Where a song's generated audio is kept, and how long it is (the self-test puts its own there).</summary>

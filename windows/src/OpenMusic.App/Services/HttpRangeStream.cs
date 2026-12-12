@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices.WindowsRuntime;
+using OpenMusic.Core.Support;
 using Windows.Foundation;
 using Windows.Storage.Streams;
 
@@ -11,7 +12,8 @@ namespace OpenMusic.App.Services;
 /// request (YouTube's stream URLs are only served with the User-Agent of the client that asked for them, which
 /// <c>MediaSource.CreateFromUri</c> can't set). MediaPlayer reads it through <c>AsRandomAccessStream()</c>.
 /// <para>Reads go through one open response while they are sequential; a seek opens a new range there. Ranges are asked
-/// for in <see cref="ChunkSize"/> pieces, as YouTube throttles open-ended requests.</para>
+/// for in <see cref="ChunkSize"/> pieces, as YouTube throttles open-ended requests. A read that gets nothing for 15 s
+/// (<see cref="StallLimit"/>) counts as a dropped connection.</para>
 /// </summary>
 public sealed class HttpRangeStream : Stream
 {
@@ -58,10 +60,10 @@ public sealed class HttpRangeStream : Stream
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         foreach (var (name, value) in headers) request.Headers.TryAddWithoutValidation(name, value);
         request.Headers.Range = new RangeHeaderValue(from, from + count - 1);
-        using var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        using var response = await StallLimit.RunAsync(t => Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, t), ct).ConfigureAwait(false);
         if (response.StatusCode is not (HttpStatusCode.PartialContent or HttpStatusCode.OK))
             throw new HttpRequestException($"The stream answered {(int)response.StatusCode}.", null, response.StatusCode);
-        var bytes = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+        var bytes = await StallLimit.ReadAllAsync(await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), ct).ConfigureAwait(false);
         // A server that ignored the range sent the whole file from 0.
         if (response.StatusCode == HttpStatusCode.OK && from > 0) bytes = bytes.AsSpan((int)Math.Min(from, bytes.Length)).ToArray();
         return bytes.Length > count ? bytes[..count] : bytes;
@@ -85,7 +87,7 @@ public sealed class HttpRangeStream : Stream
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         foreach (var (name, value) in headers) request.Headers.TryAddWithoutValidation(name, value);
         request.Headers.Range = new RangeHeaderValue(from, from + ChunkSize - 1);
-        var response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        var response = await StallLimit.RunAsync(t => Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, t), ct).ConfigureAwait(false);
         if (response.StatusCode == HttpStatusCode.PartialContent && response.Content.Headers.ContentRange is { } range)
         {
             var total = range.Length ?? throw new IOException("The stream's length is unknown.");
@@ -135,7 +137,7 @@ public sealed class HttpRangeStream : Stream
                 {
                     if (_body is null || _bodyPosition != _position || _bodyPosition >= _bodyEnd) await ReopenAsync(cancellationToken).ConfigureAwait(false);
                     var want = (int)Math.Min(buffer.Length, _bodyEnd - _bodyPosition);
-                    var read = await _body!.ReadAsync(buffer[..want], cancellationToken).ConfigureAwait(false);
+                    var read = await StallLimit.RunAsync(t => _body!.ReadAsync(buffer[..want], t).AsTask(), cancellationToken).ConfigureAwait(false);
                     if (read == 0) throw new IOException("The stream ended early.");
                     _bodyPosition += read;
                     _position += read;

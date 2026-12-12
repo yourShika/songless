@@ -76,6 +76,9 @@ public sealed partial class MediaPlaybackEngine
     /// start is called off for a later bar: past this the two beats are heard apart.</summary>
     private const double MaxOffBeat = 0.15;
 
+    /// <summary>How long a plain fade waits for the next song to move (at most half the fade) before it is called off.</summary>
+    private const double MaxFadeWait = 2.0;
+
     private sealed class FlowRun(FlowPlan plan, MediaPlayer a, MediaPlayer b, int slotA, int slotB, Standby standby, Track from)
     {
         public FlowPlan Plan { get; } = plan;
@@ -86,6 +89,10 @@ public sealed partial class MediaPlaybackEngine
         public Standby Standby { get; } = standby;
         public Track From { get; } = from;
         public CancellationTokenSource Cancel { get; } = new();
+        /// <summary>Where B was started.</summary>
+        public double StartedAt { get; set; }
+        /// <summary>A plain fade waits for B's first sound: how long that took (s of A's time).</summary>
+        public double Waited { get; set; }
         public MediaSource? OutgoingSource { get; set; }
         /// <summary>B was started (silently, before the transition).</summary>
         public bool Started { get; set; }
@@ -263,6 +270,7 @@ public sealed partial class MediaPlaybackEngine
             // As much of B as can play before its planned beat, up to MaxRunUp of A's time.
             var runUp = Math.Min(MaxRunUp, plan.InStart / plan.Rate);
             var bFrom = Math.Max(0, plan.InStart - runUp * plan.Rate);
+            run.StartedAt = bFrom;
             b.PlaybackSession.PlaybackRate = plan.Rate;
             await SeekAsync(b, bFrom, token);
             if (token.IsCancellationRequested || !ReferenceEquals(_flowRun, run) || !_wantsToPlay) return;
@@ -346,22 +354,30 @@ public sealed partial class MediaPlaybackEngine
                 AbandonFlowStart(run, FormattableString.Invariant($"the next song is {offBy * 1000:+0;-0} ms off the beat"));
                 return;
             }
-            if (playing) BeginFlow(run, bPos);
-            else if (t > 0.25)
+            // A plain fade often starts B just then, and MediaPlayer says Playing before anything sounds: this song isn't
+            // turned down until B's position moves.
+            var fade = plan.Style == TransitionStyle.Fade;
+            if (playing && (!fade || bPos > run.StartedAt + 0.01))
+            {
+                if (fade) run.Waited = t;
+                BeginFlow(run, bPos);
+            }
+            else if (t > (fade ? Math.Min(MaxFadeWait, plan.Length / 2) : 0.25))
             {
                 AbandonFlowStart(run, $"the next song isn't playing at the beat ({run.B.PlaybackSession.PlaybackState})");
                 return;
             }
         }
-        var (fa, fb) = plan.Fx(Math.Max(0, t));
+        // A fade that waited takes what is left of its time, from its start.
+        var (fa, fb) = plan.Fx(Math.Max(0, run.Waited > 0 ? (t - run.Waited) * plan.Length / (plan.Length - run.Waited) : t));
         if (!run.Begun)
         {
             // Still before the beat: A as it is, B silent.
             fa = FlowFX.Neutral;
             fb.Gain = 0;
         }
-        run.A.Volume = _volume * fa.Gain;
-        run.B.Volume = _volume * fb.Gain;
+        run.A.Volume = Level(run.SlotA, fa.Gain);
+        run.B.Volume = Level(run.SlotB, fb.Gain);
         FlowHost.Control(run.SlotA).Set(fa);
         FlowHost.Control(run.SlotB).Set(fb);
         if (!run.Begun) return;
@@ -451,7 +467,7 @@ public sealed partial class MediaPlaybackEngine
         if (run.OutgoingSource is { } source) Dispose(source);
         FlowHost.Control(run.SlotA).Set(FlowFX.Neutral);
         FlowHost.Control(run.SlotB).Set(FlowFX.Neutral);
-        run.B.Volume = _volume;
+        run.B.Volume = Level(run.SlotB);
         var heard = run.HeardSamples > 0 ? run.HeardSum / run.HeardSamples : double.NaN;
         Log.Info(FormattableString.Invariant($"flow: transition done{(why is null ? "" : $" ({why})")}: volume {run.B.Volume:F2}, rate ×{run.B.PlaybackSession.PlaybackRate:F4}; beat offset at the start {(run.ErrorAtStart ?? double.NaN) * 1000:+0;-0} ms, while heard mean {heard * 1000:F1} ms, max {run.MaxHeardError * 1000:F1} ms"));
         WatchSoundAfterFlow(run.SlotB);
@@ -505,7 +521,7 @@ public sealed partial class MediaPlaybackEngine
         if (ReferenceEquals(run.B.Source, run.Standby.Item)) run.B.PlaybackSession.Position = TimeSpan.Zero;
         FlowHost.Control(run.SlotB).Set(FlowFX.Neutral);
         FlowHost.Control(run.SlotA).Set(FlowFX.Neutral);
-        run.A.Volume = _volume;
+        run.A.Volume = Level(run.SlotA);
         Log.Info($"flow: start {why}");
     }
 
@@ -536,10 +552,10 @@ public sealed partial class MediaPlaybackEngine
                 await Task.Delay(500, ct);
                 if (_active != slot || !ReferenceEquals(_item, item) || _flowRun is not null || !_opened) return;
                 var playing = player.PlaybackSession.PlaybackState == MediaPlaybackState.Playing;
-                if (playing && _fade is null && player.Volume < _volume * 0.99)
+                if (playing && _fade is null && player.Volume < Level(slot) * 0.99)
                 {
                     Log.Info(FormattableString.Invariant($"flow: the new song was left at volume {player.Volume:F2} after the transition, back to full"));
-                    player.Volume = _volume;
+                    player.Volume = Level(slot);
                 }
                 if (!FlowHost.EffectsAvailable) continue;
                 var now = control.RenderedBlocks;

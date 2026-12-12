@@ -1,5 +1,6 @@
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
+using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml.Controls;
 
 namespace OpenMusic.App.Services;
@@ -69,6 +70,10 @@ public sealed partial class DownloadCenter
     {
         var center = Shared;
         services.Streams.Local = center.LocalStream;
+        services.Engine.DownloadBroken = center.MarkDamaged;
+        services.Player.IsOnline = () => center.IsOnline;
+        services.Player.PlaysOffline = track => center.LocalStream(track) is not null;
+        center.OnlineChanged += services.Player.ConnectionChanged;
         // Download Liked Songs and Keep Downloaded once the services restored their sign-ins; songs added to a kept
         // Songless playlist (here or on another device) download too.
         services.Mixes.Changed += () =>
@@ -84,27 +89,46 @@ public sealed partial class DownloadCenter
             center.SyncKept(force: true);
         };
         later.Start();
-        // A song whose own service can't play it now (Spotify offline or without Connect) plays its saved copy.
+        // A song whose own service can't play it now (Spotify offline or without Connect) plays its saved copy. Not a song
+        // saved from its own service: that file is what just failed.
         var inner = services.Player.Substitute;
         services.Player.Substitute = async (track, error) =>
-            center.Store.Get(DownloadStore.SongId(track)) is { } song && File.Exists(center.Store.PathOf(song))
+            center.Store.Get(DownloadStore.SongId(track)) is { Source: not null } song && center.LocalStream(track) is not null
                 ? song.PlayableTrack
                 : inner is null ? null : await inner(track, error);
     }
 
     private PlayableStream? LocalStream(Track track)
     {
-        if (Store.Get(DownloadStore.SongId(track)) is not { } song) return null;
+        if (Store.Get(DownloadStore.SongId(track)) is not { } song || _damaged.ContainsKey(song.Id)) return null;
         var path = Store.PathOf(song);
         if (!File.Exists(path)) return null;
-        return new PlayableStream(new Uri(path)) { Duration = song.Duration, MimeType = MimeFor(Path.GetExtension(path)) };
+        return new PlayableStream(new Uri(path)) { Duration = song.Duration, MimeType = MimeFor(Path.GetExtension(path)), LoudnessDb = song.LoudnessDb };
+    }
+
+    /// <summary>Saved songs whose file can't be played, until they are downloaded again or the app restarts. They stream;
+    /// the files stay.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _damaged = [];
+
+    /// <summary>The player couldn't play <paramref name="file"/>. When it is the song's download it isn't used any more,
+    /// and a notice offers to download the song again; false for any other file.</summary>
+    private bool MarkDamaged(Track track, Uri file)
+    {
+        var id = DownloadStore.SongId(track);
+        if (Store.Get(id) is not { } song || !string.Equals(Path.GetFullPath(Store.PathOf(song)), Path.GetFullPath(file.LocalPath), StringComparison.OrdinalIgnoreCase)) return false;
+        if (!_damaged.TryAdd(id, true)) return true;
+        Log.Info($"downloads: the file of a {song.Track.Provider.RawValue()} song can't be played, it streams instead");
+        Raise();
+        ShellPage.Current?.ShowNotice(Strings.F("The download of “{0}” is damaged.", song.Track.DisplayTitle), InfoBarSeverity.Informational,
+            Strings.T("Download Again"), () => Download([song.Track]));
+        return true;
     }
 
     public Status StatusOf(Track track, out double progress)
     {
         var id = DownloadStore.SongId(track);
         progress = 0;
-        if (Store.Get(id) is not null) return Status.Downloaded;
+        if (Store.Get(id) is not null && !_damaged.ContainsKey(id)) return Status.Downloaded;
         if (_active.TryGetValue(id, out var a))
         {
             progress = a.Progress;
@@ -114,7 +138,7 @@ public sealed partial class DownloadCenter
         return _queue.Failed.ContainsKey(id) ? Status.Failed : Status.None;
     }
 
-    public bool IsDownloaded(Track track) => Store.IsDownloaded(track);
+    public bool IsDownloaded(Track track) => Store.IsDownloaded(track) && !_damaged.ContainsKey(DownloadStore.SongId(track));
 
     /// <summary>Puts songs in line (ones already saved or waiting are skipped) and says how many. <paramref name="auto"/>
     /// (Download Liked Songs, Keep Downloaded): songs that failed are left until tried again by hand.</summary>
@@ -123,7 +147,7 @@ public sealed partial class DownloadCenter
         var list = tracks.Where(t => t.IsPlayable).ToList();
         if (auto) list = [.. list.Where(t => !_queue.Failed.ContainsKey(DownloadStore.SongId(t)))];
         else foreach (var t in list) _failedTracks.Remove(DownloadStore.SongId(t));
-        var added = _queue.Enqueue(list, Store.IsDownloaded);
+        var added = _queue.Enqueue(list, IsDownloaded);
         if (what is not null)
         {
             var text = added == 0
@@ -270,7 +294,9 @@ public sealed partial class DownloadCenter
                 Bytes = bytes,
                 Date = DateTimeOffset.UtcNow,
                 Duration = stream.Duration ?? source?.Duration ?? track.Duration,
+                LoudnessDb = stream.LoudnessDb,
             });
+            _damaged.TryRemove(job.Id, out _);
             Log.Info($"downloads: saved a {track.Provider.RawValue()} song, {bytes / 1024} KB{(source is null ? "" : $" from its {source.Provider.DisplayName()} copy")}");
             _queue.Complete(job.Id);
             // The Canvas clip goes with it (in the background: the next song needn't wait), when the song was downloaded
@@ -355,7 +381,7 @@ public sealed partial class DownloadCenter
         {
             var request = new HttpRequestMessage(HttpMethod.Get, url);
             foreach (var (name, value) in stream.HttpHeaders) request.Headers.TryAddWithoutValidation(name, value);
-            response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            response = await StallLimit.RunAsync(t => Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, t), ct).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             length = response.Content.Headers.ContentLength ?? 0;
             var type = response.Content.Headers.ContentType?.MediaType ?? stream.MimeType ?? "";
@@ -373,7 +399,9 @@ public sealed partial class DownloadCenter
                 var buffer = new byte[1 << 18];
                 long done = 0;
                 int read;
-                while ((read = await source.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+                // The other sources have their own limit, and open the connection again.
+                while ((read = response is null ? await source.ReadAsync(buffer, ct).ConfigureAwait(false)
+                    : await StallLimit.RunAsync(t => source.ReadAsync(buffer, t).AsTask(), ct).ConfigureAwait(false)) > 0)
                 {
                     await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
                     done += read;
