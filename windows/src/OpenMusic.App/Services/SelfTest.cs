@@ -225,6 +225,7 @@ public static class SelfTest
             default:
                 if (await SelfTestData.Run(parts[0], arg)) break; // win-n-data
                 if (await SelfTestLists.Run(parts[0], arg)) break;
+                if (SelfTestSuggest.Run(parts[0], arg)) break;
                 if (await SelfTestFlow.Run(parts[0], arg)) break; // win-flow
                 if (await SelfTestParity.Run(parts[0], arg)) break; // win-parity-links
                 if (await SelfTestLyrics.Run(parts[0], arg)) break; // win-par-lyrics

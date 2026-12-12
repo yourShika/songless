@@ -34,13 +34,16 @@ public sealed partial class ShelfView : UserControl
     /// <summary>The playback context for songs started from this shelf.</summary>
     internal PlaybackContext? Context { get; set; }
 
+    /// <summary>What See All opens when the shelf isn't a service's (Release Radar on Home). Set before <see cref="Shelf"/>.</summary>
+    internal Action? OpenAll { get; set; }
+
     private void Apply()
     {
         if (_shelf is not { } s) return;
         TitleText.Text = s.Title;
         SubtitleText.Text = s.Subtitle ?? "";
         SubtitleText.Visibility = string.IsNullOrEmpty(s.Subtitle) ? Visibility.Collapsed : Visibility.Visible;
-        SeeAll.Visibility = s.Shelf.MoreToken is null ? Visibility.Collapsed : Visibility.Visible;
+        SeeAll.Visibility = s.Shelf.MoreToken is null && OpenAll is null ? Visibility.Collapsed : Visibility.Visible;
         var songs = s.Style == ShelfStyle.TrackList;
         Songs.Visibility = songs ? Visibility.Visible : Visibility.Collapsed;
         Cards.Visibility = songs ? Visibility.Collapsed : Visibility.Visible;
@@ -133,6 +136,11 @@ public sealed partial class ShelfView : UserControl
 
     private void SeeAll_Click(object sender, RoutedEventArgs e)
     {
+        if (OpenAll is { } open)
+        {
+            open();
+            return;
+        }
         // Home merges services: See All asks the shelf's own service (its first item's, as on the iPhone).
         if (_shelf?.Shelf.MoreToken is { } token)
             ShellPage.Current.Navigate("search", "shelf:" + (_shelf.Shelf.Items.FirstOrDefault()?.Provider is { } service ? Services.AppServices.PageId(service, token) : token));

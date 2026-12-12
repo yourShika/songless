@@ -1,0 +1,127 @@
+using OpenMusic.App.ViewModels;
+using OpenMusic.Core;
+using OpenMusic.Core.Library;
+using OpenMusic.Core.Suggestions;
+
+namespace OpenMusic.App.Services;
+
+/// <summary>A place to go on from, as Home shows it.</summary>
+/// <param name="Title">The album, playlist or radio, else the song.</param>
+/// <param name="Detail">The song it goes on with and where: "Blinding Lights · 3 of 24", "Set · 41 min left".</param>
+public sealed record ContinuePlace(string Title, string Detail, Track Song, Action Run);
+
+/// <summary>Continue Listening: the queue in the player, the earlier queues, and the albums and playlists of the history.
+/// Nothing is stored for it and nothing asked of a service until one is chosen.</summary>
+public sealed partial class SuggestionCenter
+{
+    /// <summary>Two rows of tiles on Home.</summary>
+    public const int PlacesOnHome = 6;
+
+    /// <summary>The places, the player's first, then newest first. Offline only what plays from the downloads.</summary>
+    public IReadOnlyList<ContinuePlace> Places(int limit = PlacesOnHome)
+    {
+        var player = S.Player;
+        var offline = !DownloadCenter.Shared.IsOnline;
+        bool Reachable(Track song) => !offline || DownloadCenter.Shared.IsDownloaded(song);
+        var places = new List<(ContinueListening.Place Place, ContinuePlace Shown)>();
+
+        if (player.CurrentEntry is { } now && !player.IsQueuePrivate && Reachable(now.Track))
+        {
+            var context = now.Context is { Kind: not PlaybackContextKind.Autoplay } c ? c : null;
+            places.Add((new(ContinueListening.Kind.Now, ListOf(context), DateTimeOffset.UtcNow),
+                Show(context, now.Track, player.CurrentTime, (player.CurrentIndex ?? 0) + 1, player.Queue.Count, () =>
+                {
+                    if (player.IsPlaying) ShellPage.Current.ShowNowPlaying(true);
+                    else player.Resume();
+                })));
+        }
+        foreach (var kept in player.EarlierQueues)
+            if (kept.Current is { } at && Reachable(at.Track))
+                places.Add((new(ContinueListening.Kind.Queue, ListOf(kept.Source), kept.SavedAt),
+                    Show(kept.Source, at.Track, kept.Position, kept.CurrentIndex + 1, kept.Queue.Count, () => player.RestoreEarlierQueue(kept.Id))));
+        foreach (var played in player.ListeningHistory)
+            if (played.Context is { } list && CanOpen(list, offline, played.Track))
+                places.Add((new(ContinueListening.Kind.History, ListOf(list), played.PlayedAt),
+                    Show(list, played.Track, 0, 0, 0, () => _ = GoOnAsync(list, played.Track))));
+
+        return [.. ContinueListening.Pick([.. places.Select(p => p.Place)], DateTimeOffset.UtcNow, limit).Select(i => places[i].Shown)];
+    }
+
+    private static ContinuePlace Show(PlaybackContext? list, Track song, double position, int place, int count, Action run)
+    {
+        var parts = new List<string>();
+        var title = list is null ? song.DisplayTitle : list.Kind == PlaybackContextKind.LikedSongs ? Strings.T("Liked Songs") : PlayerViewModel.ContextTitle(list);
+        parts.Add(list is null ? song.ArtistLine : song.DisplayTitle);
+        if (ContinueListening.IsLongPlace(position, song.Duration)) parts.Add(Strings.F("{0} min left", Math.Max(1, (int)Math.Round((song.Duration!.Value - position) / 60))));
+        else if (count > 1) parts.Add(Strings.F("{0} of {1}", place, count));
+        return new ContinuePlace(title, string.Join(" · ", parts.Where(p => p.Length > 0)), song, run);
+    }
+
+    /// <summary>What tells one album or playlist from another, whichever way it was started. Null: in none (a search, the
+    /// library, an artist's songs).</summary>
+    private static string? ListOf(PlaybackContext? context) => context switch
+    {
+        { Kind: PlaybackContextKind.LikedSongs } => "liked",
+        { Kind: PlaybackContextKind.Album or PlaybackContextKind.Playlist or PlaybackContextKind.Radio, Id: { Length: > 0 } id } => $"{context.Kind}|{context.Provider}|{id}",
+        { Kind: PlaybackContextKind.Other, Id: { } id } when IsYourMix(id) => id,
+        _ => null,
+    };
+
+    /// <summary>Whether a list of the history can be opened again.</summary>
+    private bool CanOpen(PlaybackContext list, bool offline, Track song) => list switch
+    {
+        { Kind: PlaybackContextKind.Playlist, Id: "downloads" } => DownloadCenter.Shared.IsDownloaded(song),
+        { Kind: PlaybackContextKind.Playlist, Id: { } id } when MixOf(id) is { } mix =>
+            mix.Tracks.Any(t => t.Id == song.Id) && (!offline || DownloadCenter.Shared.IsDownloaded(song)),
+        { Kind: PlaybackContextKind.LikedSongs } => !offline,
+        { Kind: PlaybackContextKind.Album or PlaybackContextKind.Playlist, Provider: { } service, Id.Length: > 0 } => !offline && S.Has(service),
+        _ => false,
+    };
+
+    private Mix? MixOf(string context) => PlaylistRefOf(context) is { } id ? S.Mixes.Get(id) : null;
+
+    private static Guid? PlaylistRefOf(string context) => new PlaylistRef(context).MixId;
+
+    /// <summary>Opens the album or playlist again and plays it from <paramref name="song"/>.</summary>
+    private async Task GoOnAsync(PlaybackContext list, Track song)
+    {
+        var player = S.Player;
+        if (list.Id == "downloads")
+        {
+            PlayFrom([.. DownloadCenter.Shared.Store.All.Select(s => s.Track)], song, list);
+            return;
+        }
+        if (list.Id is { } mixId && MixOf(mixId) is { } mix)
+        {
+            var online = DownloadCenter.Shared.IsOnline;
+            PlayFrom([.. mix.Tracks.Where(t => online || DownloadCenter.Shared.IsDownloaded(t))], song, mix.Context);
+            return;
+        }
+        if (list.Kind == PlaybackContextKind.LikedSongs)
+        {
+            await MediaMenus.GoOnAsync(Strings.T("Liked Songs"), async () => (await LibraryViewModel.LikedSongsAsync(), list), song);
+            return;
+        }
+        if (list is { Provider: { } service, Id: { } id }) await MediaMenus.GoOnAsync(list, service, id, song);
+
+        void PlayFrom(IReadOnlyList<Track> songs, Track from, PlaybackContext context) =>
+            player.Play(songs, startAt: Math.Max(0, songs.ToList().FindIndex(t => t.Id == from.Id)), context: context);
+    }
+
+    public bool CanContinue => S.Player.CurrentEntry is not null || Places(1).Count > 0;
+
+    /// <summary>What "Continue Listening" in a link, the palette and at a press starts: the song in the player, else the newest
+    /// place. False when there is none.</summary>
+    public bool ContinueNewest()
+    {
+        var player = S.Player;
+        if (player.CurrentEntry is not null)
+        {
+            player.Resume();
+            return true;
+        }
+        if (Places(1).FirstOrDefault() is not { } newest) return false;
+        newest.Run();
+        return true;
+    }
+}

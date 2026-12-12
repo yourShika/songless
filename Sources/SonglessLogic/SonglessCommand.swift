@@ -26,6 +26,10 @@ public enum SonglessCommand: Hashable, Sendable {
     case sleep(Sleep)
     case liked(shuffle: Bool)
     case downloads(shuffle: Bool)
+    /// Today's Your Mix.
+    case yourMix(shuffle: Bool)
+    /// The song in the player, else the newest place of Continue Listening.
+    case continueListening
     /// Songs like the one that's playing.
     case radio
     case shuffle(Shuffle)
@@ -72,6 +76,8 @@ public enum SonglessCommand: Hashable, Sendable {
         case "sleep": return sleep(minutes: value("minutes"), end: value("end")).map(SonglessCommand.sleep)
         case "liked": return .liked(shuffle: shuffled)
         case "downloads": return .downloads(shuffle: shuffled)
+        case "yourmix": return .yourMix(shuffle: shuffled)
+        case "continue": return .continueListening
         case "radio": return .radio
         case "shuffle":
             if value("on")?.lowercased() == "discover" { return .shuffle(.discover) }
@@ -161,6 +167,8 @@ public enum SonglessCommand: Hashable, Sendable {
             Help(link: "songless://mix?name=Road%20Trip&service=spotify", what: "Play a playlist from your library by name (service: spotify, youtube or soundcloud)"),
             Help(link: "songless://liked?shuffle=1", what: "Play your liked songs shuffled"),
             Help(link: "songless://downloads?shuffle=1", what: "Play your downloads shuffled"),
+            Help(link: "songless://yourmix", what: "Play Your Mix"),
+            Help(link: "songless://continue", what: "Go on with the last song, album or playlist"),
             Help(link: "songless://play?q=Bohemian%20Rhapsody", what: "Search and play the best match"),
             Help(link: "songless://radio", what: "Start a radio from the song that's playing"),
             Help(link: "songless://resume", what: "Go on where you stopped"),

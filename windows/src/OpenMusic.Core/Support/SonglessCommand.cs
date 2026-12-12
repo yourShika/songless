@@ -26,6 +26,10 @@ public abstract record SonglessCommand
     public sealed record Sleep(SleepUntil Until, double Minutes = 0) : SonglessCommand;
     public sealed record Liked(bool Shuffle) : SonglessCommand;
     public sealed record Downloads(bool Shuffle) : SonglessCommand;
+    /// <summary>Today's Your Mix.</summary>
+    public sealed record YourMix(bool Shuffle) : SonglessCommand;
+    /// <summary>The song in the player, else the newest place of Continue Listening.</summary>
+    public sealed record Continue : SonglessCommand;
     /// <summary>Songs like the one that's playing.</summary>
     public sealed record Radio : SonglessCommand;
     public sealed record SetShuffle(ShuffleTo To) : SonglessCommand;
@@ -69,6 +73,8 @@ public abstract record SonglessCommand
             case "sleep": return ParseSleep(Value("minutes"), Value("end"));
             case "liked": return new Liked(shuffled);
             case "downloads": return new Downloads(shuffled);
+            case "yourmix": return new YourMix(shuffled);
+            case "continue": return new Continue();
             case "radio": return new Radio();
             case "shuffle":
                 if (Value("on")?.ToLowerInvariant() == "discover") return new SetShuffle(ShuffleTo.Discover);
@@ -140,7 +146,7 @@ public abstract record SonglessCommand
 
     /// <summary>Transport controls, Like and the switches run in the background: the window stays where it is (a Stream
     /// Deck key or a hotkey tool shouldn't pull Songless to the front).</summary>
-    public bool StaysInBackground => this is Control or Like or Sleep or Liked or Downloads or Radio or SetShuffle or SetRepeat or Flow or Private or AutoMode or SetVolume;
+    public bool StaysInBackground => this is Control or Like or Sleep or Liked or Downloads or YourMix or Continue or Radio or SetShuffle or SetRepeat or Flow or Private or AutoMode or SetVolume;
 
     /// <summary>The first <c>songless:</c> (or <c>openmusic:</c>) link in a command line, quoted or not (a quoted one may
     /// hold spaces).</summary>
@@ -209,6 +215,8 @@ public abstract record SonglessCommand
             ("songless://mix?name=Road%20Trip&service=spotify", "Play a playlist from your library by name (service: spotify, youtube or soundcloud)"),
             ("songless://liked?shuffle=1", "Play your liked songs shuffled"),
             ("songless://downloads?shuffle=1", "Play your downloads shuffled"),
+            ("songless://yourmix", "Play Your Mix"),
+            ("songless://continue", "Go on with the last song, album or playlist"),
             ("songless://play?q=Bohemian%20Rhapsody", "Search and play the best match"),
             ("songless://radio", "Start a radio from the song that's playing"),
             ("songless://resume", "Go on where you stopped"),

@@ -44,6 +44,7 @@ public sealed partial class ArtistViewModel : PageViewModel
 
     private (string Seed, ProviderId Service)? _radio;
     private Artist? _contextArtist;
+    public Artist? Artist => _contextArtist;
 
     /// <summary>The songs Play plays: the merged list's, playable ones only.</summary>
     public List<Track> Playable => Songs.Select(s => s.Track).Where(t => t.IsPlayable).ToList();

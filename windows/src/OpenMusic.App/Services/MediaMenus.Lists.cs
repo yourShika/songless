@@ -212,6 +212,7 @@ public static partial class MediaMenus
             if (target.Mix is not { } mix || list.Count == 0) return;
             Used(target);
             var added = S.Mixes.Add(list, mix.Id);
+            S.Suggestions.Added(list);
             Shell.ShowNotice(added == 0 ? Strings.F("Already in {0}", mix.Title) : Strings.F("Added to {0}", mix.Title), InfoBarSeverity.Success);
         });
     }

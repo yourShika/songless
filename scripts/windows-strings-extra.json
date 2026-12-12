@@ -912,7 +912,8 @@
     "Folder": "Ordner",
     "Empty While Paused": "Bei Pause leer",
     "All Commands and Examples": "Alle Befehle und Beispiele",
-    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Zeigt die Programme, die auf diesem PC gerade Ton ausgeben können. Fehlt deins, starte es zuerst."
+    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Zeigt die Programme, die auf diesem PC gerade Ton ausgeben können. Fehlt deins, starte es zuerst.",
+    "Windows shows a notification when Release Radar found something, once a day at most.": "Windows zeigt eine Benachrichtigung, wenn der Release-Radar etwas gefunden hat, höchstens einmal am Tag."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1828,6 +1829,7 @@
     "Folder": "Folder",
     "Empty While Paused": "Puste podczas pauzy",
     "All Commands and Examples": "Wszystkie polecenia i przykłady",
-    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Pokazuje programy, które mogą teraz odtwarzać dźwięk na tym komputerze. Jeśli brakuje Twojego, najpierw je uruchom."
+    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Pokazuje programy, które mogą teraz odtwarzać dźwięk na tym komputerze. Jeśli brakuje Twojego, najpierw je uruchom.",
+    "Windows shows a notification when Release Radar found something, once a day at most.": "Windows pokaże powiadomienie, gdy Radar premier coś znajdzie, najwyżej raz dziennie."
   }
 }

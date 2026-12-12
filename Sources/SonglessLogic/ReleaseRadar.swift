@@ -67,6 +67,8 @@ public struct ReleaseRadar: Codable, Sendable, Equatable {
     var count = 0
     /// The day YouTube asked for a check: it isn't asked again that day.
     var youTubeStopped: String?
+    /// The day everyone due was asked: nothing is loaded to find that out again.
+    var doneOn: String?
     public private(set) var releases: [Release] = []
 
     public init() {}
@@ -123,6 +125,11 @@ public struct ReleaseRadar: Codable, Sendable, Equatable {
 
     /// YouTube asked for a check: it is left alone until tomorrow.
     public mutating func stopYouTube(day: String) { youTubeStopped = day }
+
+    /// The day's artists were all asked.
+    public mutating func finish(day: String) { doneOn = day }
+
+    public func isDone(day: String) -> Bool { doneOn == day }
 
     /// An artist couldn't be asked (gone, no connection): it counts as asked today, so the others get their turn.
     public mutating func missed(_ artist: Artist, day: String) {

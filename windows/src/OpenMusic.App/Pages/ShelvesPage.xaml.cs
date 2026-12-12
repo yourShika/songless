@@ -48,6 +48,7 @@ public sealed partial class ShelvesPage : Page, Services.IRefreshable
         var kind = e.Parameter as string ?? Home;
         // The recent searches change between visits, even when the shelves don't.
         if (kind == Browse) DrawBrowseExtras();
+        Suggestions.Show(kind == Home);
         var accounts = ShelvesViewModel.Signature(kind);
         // Cached page, same screen and accounts: already drawn (when that failed, it's loaded like a new one). The greeting is the hour's, and shelves kept for long (or
         // not complete) are asked for again behind what's shown.

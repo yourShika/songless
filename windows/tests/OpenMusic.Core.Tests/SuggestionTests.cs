@@ -217,8 +217,10 @@ public sealed class SuggestionTests
         Assert.Equal("2026-03-15", found[0].Day);
         Assert.Empty(radar.Learn([Album("Brand New", "2026")], Queen, "2026-03-16"));
         // Also after it is saved and read.
+        radar.Finish("2026-03-16");
         var json = JsonSerializer.Serialize(radar.Save(), ReleaseRadar.Json.Default.State);
         var again = new ReleaseRadar(JsonSerializer.Deserialize(json, ReleaseRadar.Json.Default.State));
+        Assert.True(again.IsDone("2026-03-16") && !again.IsDone("2026-03-17"));
         Assert.Equal(["Brand New"], again.Shown("2026-03-16").Select(r => r.Item.Title));
         Assert.Empty(again.Learn([Album("Brand New", "2026")], Queen, "2026-03-17"));
     }

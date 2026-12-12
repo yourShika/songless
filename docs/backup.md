@@ -93,6 +93,11 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `downloads.kept` | kept | | Keep Downloaded: `kind` is `album`, `playlist` (both with their service in `provider`) or `mix` (a Songless playlist, its UUID in `providerID`). Joins the device's; what is new starts to download. |
 | `downloads.cellular` | bool | iPhone | Download over Cellular. Windows keeps it as it came and writes it back. |
 | `app.language` | text | | `""` (the system's), `en`, `de` or `pl`. |
+| `suggest.continueListening` | bool | | Continue Listening, first on Home. |
+| `suggest.dailyMix` | bool | | Your Mix on Home. Off, none is made. |
+| `suggest.finds` | bool | | Finds on Home. Off, nothing new is kept. |
+| `suggest.releaseRadar` | bool | | Release Radar on Home. Off, no artist is looked up. |
+| `suggest.releaseNotices` | bool | | A notification when Release Radar found something. Off by default. |
 | `spotlight.on` | bool | iPhone | Playlists, downloaded albums and the artists played most in the iPhone's search. On by default. |
 | `history.clearedAt` | number | | Unix seconds of the last Clear History (the later one wins). |
 | `history.forgotten` | strings | | Songs removed from History, `"<song id>@<unix seconds of the entry's play>"`, so Spotify's recently played doesn't bring them back: plays of the song up to then and 10 minutes after stay out, a later one comes in (both apps). Joins the device's (the last 300). |

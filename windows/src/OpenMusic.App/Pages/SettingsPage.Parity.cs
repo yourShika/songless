@@ -273,6 +273,11 @@ public sealed partial class SettingsPage
             LyricsStyle = v.LyricsStyle,
             Accent = v.Accent,
             Equalizer = v.Equalizer,
+            ContinueListening = v.ContinueListening,
+            DailyMix = v.DailyMix,
+            Finds = v.Finds,
+            ReleaseRadar = v.ReleaseRadar,
+            ReleaseNotices = v.ReleaseNotices,
             DownloadLiked = v.DownloadLiked,
             Kept = [.. v.KeptCollections],
             Language = v.Language,
@@ -307,6 +312,11 @@ public sealed partial class SettingsPage
         v.CleanTitles = state.CleanTitles;
         v.LyricsStyle = state.LyricsStyle;
         v.Accent = state.Accent;
+        v.ContinueListening = state.ContinueListening;
+        v.DailyMix = state.DailyMix;
+        v.Finds = state.Finds;
+        v.ReleaseRadar = state.ReleaseRadar;
+        v.ReleaseNotices = state.ReleaseNotices;
         v.Language = state.Language;
         v.BackupCarried = state.Carried.Select(p => (p.Key, Value: CarriedElement(p.Value)))
             .Where(p => p.Value is not null).ToDictionary(p => p.Key, p => p.Value!.Value, StringComparer.Ordinal);
@@ -319,6 +329,7 @@ public sealed partial class SettingsPage
         v.Flow.Changed?.Invoke();
         Controls.LyricsView.NotifyLookChanged();
         AccentColor.Apply();
+        S.Suggestions.SettingsChanged();
     }
 
     private static object? CarriedValue(JsonElement element) => element.ValueKind switch

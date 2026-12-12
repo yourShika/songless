@@ -99,6 +99,24 @@ internal sealed partial class SongNotifier
         }
     }
 
+    /// <summary>Something new, told once; a click opens <paramref name="page"/> (Release Radar, off until switched on).</summary>
+    public void Tell(string title, string text, string page)
+    {
+        if (!Register()) return;
+        try
+        {
+            var notification = new AppNotificationBuilder().AddText(title).AddText(text).AddArgument("open", page).MuteAudio().BuildNotification();
+            notification.Tag = page;
+            notification.Group = "songless";
+            notification.Expiration = DateTimeOffset.Now.AddDays(1);
+            AppNotificationManager.Default.Show(notification);
+        }
+        catch (Exception e)
+        {
+            Log.Error($"notifications: couldn't tell ({e.GetType().Name}: {e.Message})");
+        }
+    }
+
     private async Task ShowAsync(Track track, int generation)
     {
         if (!Register()) return;

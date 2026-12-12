@@ -211,6 +211,11 @@ public static class BackupKeys
         new("downloads.kept", BackupValueKind.Kept),
         new("downloads.cellular", BackupValueKind.Bool, BackupPlatform.IPhone),
         new("app.language", BackupValueKind.Text),
+        new("suggest.continueListening", BackupValueKind.Bool),
+        new("suggest.dailyMix", BackupValueKind.Bool),
+        new("suggest.finds", BackupValueKind.Bool),
+        new("suggest.releaseRadar", BackupValueKind.Bool),
+        new("suggest.releaseNotices", BackupValueKind.Bool),
         new("spotlight.on", BackupValueKind.Bool, BackupPlatform.IPhone),
         new("history.clearedAt", BackupValueKind.Number),
         new("history.forgotten", BackupValueKind.Strings),
@@ -255,6 +260,12 @@ public sealed class BackupState
     public string LyricsStyle { get; set; } = "classic";
     public string Accent { get; set; } = AccentShades.Automatic;
     public EqualizerSettings Equalizer { get; set; } = new();
+    /// <summary>Settings › Suggestions: what Home shows of Songless's own, and Release Radar's notification.</summary>
+    public bool ContinueListening { get; set; } = true;
+    public bool DailyMix { get; set; } = true;
+    public bool Finds { get; set; } = true;
+    public bool ReleaseRadar { get; set; } = true;
+    public bool ReleaseNotices { get; set; }
     public bool DownloadLiked { get; set; }
     /// <summary>Keep Downloaded (a restore joins these).</summary>
     public List<KeptCollection> Kept { get; set; } = [];
@@ -307,6 +318,11 @@ public static class BackupSettings
             ["app.accent"] = AccentShades.Valid(state.Accent),
             ["eq.on"] = eq.IsOn,
             ["eq.gains"] = Numbers(eq.Gains),
+            ["suggest.continueListening"] = state.ContinueListening,
+            ["suggest.dailyMix"] = state.DailyMix,
+            ["suggest.finds"] = state.Finds,
+            ["suggest.releaseRadar"] = state.ReleaseRadar,
+            ["suggest.releaseNotices"] = state.ReleaseNotices,
             ["downloads.liked"] = state.DownloadLiked,
             ["app.language"] = state.Language,
         };
@@ -432,6 +448,11 @@ public static class BackupSettings
                 case "eq.on": ok = Bool(value, v => state.Equalizer.IsOn = v); break;
                 case "eq.preset": ok = Text(value, v => preset = v); break;
                 case "eq.gains": ok = (gains = ParseNumbers(value)) is not null; break;
+                case "suggest.continueListening": ok = Bool(value, v => state.ContinueListening = v); break;
+                case "suggest.dailyMix": ok = Bool(value, v => state.DailyMix = v); break;
+                case "suggest.finds": ok = Bool(value, v => state.Finds = v); break;
+                case "suggest.releaseRadar": ok = Bool(value, v => state.ReleaseRadar = v); break;
+                case "suggest.releaseNotices": ok = Bool(value, v => state.ReleaseNotices = v); break;
                 case "downloads.liked": ok = Bool(value, v => state.DownloadLiked = v); break;
                 case "downloads.kept":
                     ok = ParseKept(value) is { } kept && Apply(() =>

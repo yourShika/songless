@@ -32,7 +32,7 @@ import Testing
     }
 
     @Test func aBlockedArtistIsBlockedAlsoAsAGuest() {
-        let blocks = SuggestionBlocks([(SuggestionBlocks.id(artist: "Beyoncé")!, nil), (SuggestionBlocks.id(artist: "!!!")!, nil)])
+        let blocks = SuggestionBlocks(["Beyoncé", "!!!"].map { (id: SuggestionBlocks.id(artist: $0)!, track: nil) })
         #expect(SuggestionBlocks.id(artist: "Beyoncé") == "artist:beyonce")
         #expect(SuggestionBlocks.id(artist: " !!! ") == "artist:!!!")
         #expect(SuggestionBlocks.id(artist: "  ") == nil)
@@ -195,6 +195,9 @@ import Testing
         #expect(found.map(\.item.title) == ["Brand New"])
         #expect(found.first?.day == "2026-03-15")
         #expect(radar.learn([album("Brand New", "2026")], of: queen, day: "2026-03-16").isEmpty)
+        #expect(!radar.isDone(day: "2026-03-16"))
+        radar.finish(day: "2026-03-16")
+        #expect(radar.isDone(day: "2026-03-16") && !radar.isDone(day: "2026-03-17"))
         // Also after it is saved and read.
         var again = try JSONDecoder().decode(ReleaseRadar.self, from: JSONEncoder().encode(radar))
         #expect(again == radar)

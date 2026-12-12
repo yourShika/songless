@@ -154,6 +154,7 @@ public sealed partial class ShellPage : Page
         InitOfflineBar();
         InitFileProblemBar();
         RunWaiting();
+        _ = services.Suggestions.StartDayAsync();
     }
 
     /// <summary>Opens a screen by its command-line name (<c>--screen</c>): a tag, or <c>album:&lt;id&gt;</c>,
@@ -584,6 +585,7 @@ public sealed partial class ShellPage : Page
             rows.Add(UpdateRow(key, mix.Title, Strings.T("Songless Playlist"), "\uE8D6", () => MediaMenus.ForMix(mix), tracks =>
             {
                 var added = App.Services.Mixes.Add(tracks, mix.Id);
+                App.Services.Suggestions.Added(tracks);
                 ShowNotice(added == 0 ? Strings.F("Already in {0}", mix.Title) : Strings.F("Added to {0}", mix.Title), InfoBarSeverity.Success);
             }, Controls.MixCoverImage.For(mix, 64), mix.Covers(120).FirstOrDefault())); // win-n-data: the photo
         }
@@ -748,6 +750,7 @@ public sealed partial class ShellPage : Page
         box.Loaded += (_, _) => box.Focus(FocusState.Programmatic);
         if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return null;
         var mix = App.Services.Mixes.Create(box.Text, tracks);
+        App.Services.Suggestions.Added(tracks ?? []);
         if (tracks is null) Navigate("mix", mix.Id.ToString());
         else ShowNotice(Strings.Format("AddedToPlaylist", "Added to {0}", mix.Title), InfoBarSeverity.Success);
         return mix;
@@ -787,6 +790,7 @@ public sealed partial class ShellPage : Page
         try
         {
             await service.AddAsync(own, playlist.ProviderID, new PlaylistWriteAccount(service.AuthStatus.Account?.Id, service.Session));
+            App.Services.Suggestions.Added(own);
             App.Services.Cache.Remove($"playlist:{AppServices.PageId(playlist.Provider, playlist.ProviderID)}");
             ShowNotice(Strings.F("Added to {0}", playlist.Title), InfoBarSeverity.Success);
         }
@@ -826,6 +830,9 @@ public sealed partial class ShellPage : Page
             "playlist" => (typeof(PlaylistPage), parameter),
             "search" => (typeof(SearchPage), parameter),
             "devices" => (typeof(DevicesPage), null),
+            "yourmix" => (typeof(YourMixPage), null),
+            "finds" => (typeof(FindsPage), null),
+            "radar" => (typeof(RadarPage), null),
             "settings" => (typeof(SettingsPage), parameter),
             "downloads" => (typeof(DownloadsPage), null),
             "convert" => (typeof(ConvertPage), parameter),

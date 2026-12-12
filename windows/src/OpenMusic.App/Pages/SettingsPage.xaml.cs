@@ -73,6 +73,7 @@ public sealed partial class SettingsPage : Page
         yield return new("crossfade", "", T("Crossfade"), CrossfadeSummary());
         yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()); // win-eq
         yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}");
+        yield return new("suggestions", "\uE82F", T("Suggestions"), SuggestionsSummary());
         yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary());
         yield return new("devices", "", T("Devices & Hub"), DevicesSummary());
         yield return new("discord", "", T("Discord Status"), S.Overtone.StatusText);
@@ -109,6 +110,7 @@ public sealed partial class SettingsPage : Page
             case "crossfade": BuildCrossfadePage(); break;
             case "equalizer": BuildEqualizerPage(); break; // win-eq
             case "nowplaying": BuildNowPlayingPage(); break;
+            case "suggestions": BuildSuggestionsPage(); break;
             case "downloads": BuildDownloadsSettingsPage(); break;
             case "shortcuts": BuildShortcutsPage(); break;
             case "streamdeck": BuildLocalInterfacePage(); break;

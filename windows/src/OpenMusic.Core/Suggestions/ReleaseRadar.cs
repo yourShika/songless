@@ -54,6 +54,7 @@ public sealed partial class ReleaseRadar
         public string? Today { get; init; }
         public int Count { get; init; }
         public string? YouTubeStopped { get; init; }
+        public string? DoneOn { get; init; }
         public IReadOnlyList<SavedRelease> Releases { get; init; } = [];
     }
 
@@ -64,6 +65,8 @@ public sealed partial class ReleaseRadar
     private int _count;
     /// <summary>The day YouTube asked for a check: it isn't asked again that day.</summary>
     private string? _youTubeStopped;
+    /// <summary>The day everyone due was asked: nothing is loaded to find that out again.</summary>
+    private string? _doneOn;
     private List<Release> _releases = [];
 
     [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
@@ -74,14 +77,14 @@ public sealed partial class ReleaseRadar
     {
         if (saved is null) return;
         _asked = new Dictionary<string, AskedArtist>(saved.Asked, StringComparer.Ordinal);
-        (_today, _count, _youTubeStopped) = (saved.Today, saved.Count, saved.YouTubeStopped);
+        (_today, _count, _youTubeStopped, _doneOn) = (saved.Today, saved.Count, saved.YouTubeStopped, saved.DoneOn);
         _releases = saved.Releases.Select(r => (r.Album is { } album ? MediaItem.Of(album) : r.Track is { } track ? MediaItem.Of(track) : null) is { } item
             ? new Release(item, r.Artist, r.Day) : null).OfType<Release>().ToList();
     }
 
     public State Save() => new()
     {
-        Asked = new Dictionary<string, AskedArtist>(_asked), Today = _today, Count = _count, YouTubeStopped = _youTubeStopped,
+        Asked = new Dictionary<string, AskedArtist>(_asked), Today = _today, Count = _count, YouTubeStopped = _youTubeStopped, DoneOn = _doneOn,
         Releases = _releases.Select(r => new SavedRelease((r.Item as MediaItem.AlbumItem)?.Album, (r.Item as MediaItem.TrackItem)?.Track, r.Artist, r.Day)).ToList(),
     };
 
@@ -121,6 +124,11 @@ public sealed partial class ReleaseRadar
 
     /// <summary>YouTube asked for a check: it is left alone until tomorrow.</summary>
     public void StopYouTube(string day) => _youTubeStopped = day;
+
+    /// <summary>The day's artists were all asked.</summary>
+    public void Finish(string day) => _doneOn = day;
+
+    public bool IsDone(string day) => _doneOn == day;
 
     /// <summary>An artist couldn't be asked (gone, no connection): it counts as asked today, so the others get their
     /// turn.</summary>

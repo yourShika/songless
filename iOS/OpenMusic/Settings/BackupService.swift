@@ -110,6 +110,11 @@ enum BackupService {
         .init("downloads.kept", .kept),
         .init("downloads.cellular", .bool, only: .iPhone),
         .init("app.language", .text),
+        .init("suggest.continueListening", .bool),
+        .init("suggest.dailyMix", .bool),
+        .init("suggest.finds", .bool),
+        .init("suggest.releaseRadar", .bool),
+        .init("suggest.releaseNotices", .bool),
         .init("spotlight.on", .bool, only: .iPhone),
         .init("history.clearedAt", .number),
         .init("history.forgotten", .strings),
@@ -189,6 +194,11 @@ enum BackupService {
             "downloads.liked": .bool(model.downloads.downloadLiked),
             "downloads.cellular": .bool(model.downloads.overCellular),
             "app.language": .text(model.language),
+            "suggest.continueListening": .bool(model.suggestions.showsContinue),
+            "suggest.dailyMix": .bool(model.suggestions.makesMix),
+            "suggest.finds": .bool(model.suggestions.keepsFinds),
+            "suggest.releaseRadar": .bool(model.suggestions.watchesReleases),
+            "suggest.releaseNotices": .bool(model.suggestions.tellsReleases),
             "spotlight.on": .bool(model.systemSearch.isOn),
         ]
         settings["playback.flowDefault"] = encoded(playback.flowDefault)
@@ -433,5 +443,6 @@ extension AppModel {
         let stored = defaults.string(forKey: AppLanguage.defaultsKey) ?? ""
         let choice = AppLanguage.codes.contains(stored) ? stored : ""
         if language != choice { language = choice }
+        suggestions.readSwitches()
     }
 }

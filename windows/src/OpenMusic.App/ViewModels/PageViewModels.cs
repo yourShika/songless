@@ -839,6 +839,11 @@ public sealed partial class LibraryViewModel : PageViewModel
         return all.Count == 0 && failure is not null ? throw failure : all;
     }
 
+    /// <summary>The artists followed on a service, from the list kept when there is one.</summary>
+    internal static async Task<IEnumerable<OpenMusic.Core.Suggestions.ReleaseRadar.Artist>> FollowedAsync(IMusicProvider service) =>
+        (await LoadAll(service, LibraryKind.Artists)).OfType<MediaItem.ArtistItem>()
+            .Select(a => new OpenMusic.Core.Suggestions.ReleaseRadar.Artist(a.Artist.Name, a.Artist.Provider, a.Artist.ProviderID));
+
     /// <summary>After Add to / Remove from Library: every library list asks again.</summary>
     public static void Forget() => App.Services.Cache.RemoveWhere(k => k.StartsWith("library:all:", StringComparison.Ordinal));
 }
