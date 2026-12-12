@@ -71,6 +71,21 @@ public class ListeningStatsTests
     }
 
     [Fact]
+    public void AnArtistsPageComesFromTheFirstPlayThatNamesIt()
+    {
+        // Some plays come without it (an upload, a playlist file).
+        Track With(string id, string? artistId, ProviderId provider) => Song(id, "Alpha", provider) with { Artists = [new ArtistRef(artistId, "Alpha")] };
+        var stats = ListeningStats.Year(2026,
+        [
+            Play(With("a", null, ProviderId.YouTubeMusic), 2026, 1, 5, 10),
+            Play(With("b", "sp1", ProviderId.Spotify), 2026, 1, 6, 10),
+            Play(With("c", "yt1", ProviderId.YouTubeMusic), 2026, 1, 7, 10),
+        ], Utc, DayOfWeek.Monday);
+        var artist = Assert.Single(stats.TopArtists);
+        Assert.Equal(("sp1", ProviderId.Spotify, 3), (artist.ArtistId, artist.Provider, artist.Plays));
+    }
+
+    [Fact]
     public void TopSongsTieOnTitleAndStopAt25()
     {
         var log = Enumerable.Range(0, 30).Select(i => Play(Song($"s{i:00}", $"Artist {i}", title: $"Song {29 - i:00}"), 2026, 2, 1, 12)).ToList();
