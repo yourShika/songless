@@ -30,6 +30,10 @@ internal static class SelfTestImports
             case "songless-open":
                 _ = SonglessFiles.OpenAsync(arg);
                 return true;
+            case "song-list":
+                // "song-list" alone, or with a picture to read.
+                _ = SongListImport.ShowAsync(arg.Length == 0 ? null : arg.Split('|'));
+                return true;
             default:
                 return false;
         }

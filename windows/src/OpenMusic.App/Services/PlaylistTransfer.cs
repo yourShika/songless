@@ -202,6 +202,19 @@ public static class PlaylistTransfer
             Shell.Navigate("convert", session);
     }
 
+    /// <summary>Songs of a text or a picture (<see cref="SongListImport"/>): looked up on <paramref name="target"/> and, for
+    /// those it doesn't have, on the <paramref name="others"/>; the review page then makes the playlist.</summary>
+    internal static async Task ReviewListAsync(string title, IReadOnlyList<PlaylistFileEntry> songs, IMusicProvider target, IReadOnlyList<IMusicProvider> others)
+    {
+        var tracks = songs.Select(s => ListedSongs.Of(s, target.Id)).ToList();
+        var session = new ConvertSession(title, $"list:{Guid.NewGuid()}", tracks, target, Memory, Jobs, LogLine) { Others = others, SaveAsMix = true };
+        if (await ProgressAsync(F("Importing “{0}”", title), tracks.Count, n => F("Looking up {0} of {1}…", n, tracks.Count), session.MatchAsync))
+            Shell.Navigate("convert", session);
+    }
+
+    /// <summary>Whether a converted playlist can be made on the service itself.</summary>
+    internal static bool CanWrite(IMusicProvider service) => Writable().Contains(service);
+
     private static void OpenMix(Mix mix) =>
         Shell.ShowNotice(F("Made the {0} playlist “{1}”", ProductInfo.Name, mix.Title), InfoBarSeverity.Success, T("Open"), () => Shell.Navigate("mix", mix.Id.ToString()));
 

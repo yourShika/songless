@@ -102,4 +102,28 @@ public sealed class SharedPlaylistTests
         Assert.Equal("youtubeMusic:yt1", Assert.Single(file.Tracks).Id);
         Assert.Equal(1, file.Skipped);
     }
+
+    /// <summary>A file opened in Explorer arrives as a path on the command line, quoted or not.</summary>
+    [Fact]
+    public void AFileOnTheCommandLineIsFound()
+    {
+        var folder = Directory.CreateTempSubdirectory("songless files");
+        try
+        {
+            var path = Path.Combine(folder.FullName, "Road trip 100%.songless");
+            File.WriteAllText(path, "{}");
+            var line = $"\"C:\\Program Files\\Songless\\Songless.exe\" \"{path}\"";
+            Assert.Equal(path, OpenMusic.Core.Support.SonglessCommand.FindFile(line)?.LocalPath);
+            Assert.Null(OpenMusic.Core.Support.SonglessCommand.FindLink(line));
+            // Not a full path, not there, or another kind of file.
+            Assert.Null(OpenMusic.Core.Support.SonglessCommand.FindFile("\"Road trip.songless\""));
+            Assert.Null(OpenMusic.Core.Support.SonglessCommand.FindFile($"\"{path}x.songless\""));
+            Assert.Null(OpenMusic.Core.Support.SonglessCommand.FindFile("songless://play"));
+            Assert.Equal("songless://play", OpenMusic.Core.Support.SonglessCommand.FindLink("\"Songless.exe\" songless://play")?.OriginalString);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
 }

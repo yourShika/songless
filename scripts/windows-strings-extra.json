@@ -748,7 +748,14 @@
     "Delete Key": "Entf",
     "Pick a folder, for example on another drive or in OneDrive. Songless saves a backup there once a week.": "Wähle einen Ordner, zum Beispiel auf einem anderen Laufwerk oder in OneDrive. Songless legt dort einmal pro Woche ein Backup ab.",
     "Once a week, while Songless is open. The folder keeps the last {0} backups of this PC, older ones are deleted.": "Einmal pro Woche, während Songless offen ist. Im Ordner bleiben die letzten {0} Backups dieses PCs, ältere werden gelöscht.",
-    "Saving…": "Wird gespeichert …"
+    "Saving…": "Wird gespeichert …",
+    "This file is too large for a Songless playlist.": "Diese Datei ist zu groß für eine Songless-Playlist.",
+    "Playlist from Text or Picture": "Playlist aus Text oder Bild",
+    "Playlist from Text or Picture…": "Playlist aus Text oder Bild …",
+    "Choose Pictures…": "Bilder auswählen …",
+    "Paste Picture": "Bild einfügen",
+    "There is no picture in the clipboard.": "In der Zwischenablage ist kein Bild.",
+    "Lists from messages and notes, and screenshots of playlists in Spotify, YouTube Music or Apple Music. Pictures are read on this PC.": "Listen aus Nachrichten und Notizen und Screenshots von Playlists in Spotify, YouTube Music oder Apple Music. Bilder werden auf diesem PC gelesen."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1500,6 +1507,13 @@
     "Delete Key": "Delete",
     "Pick a folder, for example on another drive or in OneDrive. Songless saves a backup there once a week.": "Wybierz folder, na przykład na innym dysku albo w OneDrive. Songless raz w tygodniu zapisze tam kopię zapasową.",
     "Once a week, while Songless is open. The folder keeps the last {0} backups of this PC, older ones are deleted.": "Raz w tygodniu, gdy Songless jest otwarty. W folderze zostaje {0} ostatnich kopii z tego komputera, starsze są usuwane.",
-    "Saving…": "Zapisywanie…"
+    "Saving…": "Zapisywanie…",
+    "This file is too large for a Songless playlist.": "Ten plik jest za duży jak na playlistę Songless.",
+    "Playlist from Text or Picture": "Playlista z tekstu lub obrazu",
+    "Playlist from Text or Picture…": "Playlista z tekstu lub obrazu…",
+    "Choose Pictures…": "Wybierz obrazy…",
+    "Paste Picture": "Wklej obraz",
+    "There is no picture in the clipboard.": "W schowku nie ma obrazu.",
+    "Lists from messages and notes, and screenshots of playlists in Spotify, YouTube Music or Apple Music. Pictures are read on this PC.": "Listy z wiadomości i notatek oraz zrzuty ekranu playlist ze Spotify, YouTube Music lub Apple Music. Obrazy są odczytywane na tym komputerze."
   }
 }

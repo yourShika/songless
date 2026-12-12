@@ -46,7 +46,7 @@ internal static class ConvertParts
     {
         var panel = new StackPanel { Spacing = 2 };
         panel.Children.Add(FullTextTip(new TextBlock { Text = track.DisplayTitle, Style = Style("BodyStrongTextBlockStyle"), TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap }));
-        var line = Line(track.Provider != target ? track.Provider : null, track.ArtistLine, track);
+        var line = Line(track.Provider != target && !track.IsListed ? track.Provider : null, track.ArtistLine, track);
         if (song is not null)
             foreach (var (text, warns) in Hints(SongMatching.ScoreByName(track, song)))
             {
@@ -66,7 +66,7 @@ internal static class ConvertParts
 
     /// <summary>The original song, small: what the match stands in for.</summary>
     public static Grid SourceLine(Track track) =>
-        Line(track.Provider, string.Join(" — ", new[] { track.DisplayTitle, track.ArtistLine }.Where(s => s.Length > 0)), track);
+        Line(track.IsListed ? null : track.Provider, string.Join(" — ", new[] { track.DisplayTitle, track.ArtistLine }.Where(s => s.Length > 0)), track);
 
     /// <summary>A service's mark, a text and the song's length. Only the text gets shorter when there's no room: the length,
     /// and the hints added after it, tell whether it is the same song.</summary>
