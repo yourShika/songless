@@ -212,8 +212,9 @@ final class DiscordPresence {
             return
         }
         let now = Date().timeIntervalSince1970
-        let start = now - player.currentTime
-        let length = player.duration ?? track.duration
+        // By the clock, also for a song at another tempo.
+        let start = now - player.currentTime / player.rate
+        let length = (player.duration ?? track.duration).map { $0 / player.rate }
         // Small drifts of the position aren't worth an update; a seek or a new song is.
         let signature = "\(track.id)|\(Int((start / 3).rounded()))"
         guard signature != lastSent else { return }

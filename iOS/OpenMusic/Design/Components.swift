@@ -341,6 +341,7 @@ struct TrackMenu: View {
             Button(liked ? "Unlike" : "Like", systemImage: liked ? "heart.slash" : "heart") { model.toggleLike(track) }
         }
         DownloadMenuItem(track: track)
+        RemoveTrimButton(track: track)
         Divider()
         if model.can(.radio, track.provider) {
             Button("Start Radio", systemImage: "dot.radiowaves.left.and.right") { model.startRadio(track) }

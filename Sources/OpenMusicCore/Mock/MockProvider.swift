@@ -615,7 +615,15 @@ struct MockSignInView: View {
 
 /// Simulates playback with a timer. No audio.
 @MainActor
-public final class MockPlaybackEngine: PlaybackEngine {
+public final class MockPlaybackEngine: SongAdjustingEngine {
+    // A song's own tempo, start and end, so sample-data runs show them (no soft Next: there is no sound to blend).
+    public var adjustment: (@MainActor (Track) -> SongAdjustment)?
+    public var keepsNextReady = false
+    public func adjustmentsChanged() {}
+    public func blend(into next: Track, over seconds: TimeInterval) -> Bool { false }
+    private var track: Track?
+    private var own: SongAdjustment { track.flatMap { adjustment?($0) } ?? .none }
+
     public var onEvent: (@MainActor (PlaybackEvent) -> Void)?
     public var volume: Float = 1
     public private(set) var currentTime: TimeInterval = 0
@@ -629,9 +637,10 @@ public final class MockPlaybackEngine: PlaybackEngine {
     public func load(_ track: Track, startAt: TimeInterval, autoplay: Bool) async throws {
         timer?.invalidate()
         if failingTrackIDs.contains(track.id) { throw ProviderError.notFound }
+        self.track = track
         duration = track.duration ?? 200
-        currentTime = startAt
-        onEvent?(.time(current: startAt, duration: duration))
+        currentTime = startAt == 0 ? own.trim.fitted(to: duration).start ?? 0 : startAt
+        onEvent?(.time(current: currentTime, duration: duration))
         if autoplay { play() } else { onEvent?(.state(.paused)) }
     }
 
@@ -644,9 +653,11 @@ public final class MockPlaybackEngine: PlaybackEngine {
     }
 
     private func tick() {
-        currentTime += 0.5
+        let before = currentTime
+        currentTime += 0.5 * own.tempo.rate
         onEvent?(.time(current: currentTime, duration: duration))
-        if let duration, currentTime >= duration {
+        let end = own.trim.fitted(to: duration).end.flatMap { before < $0 ? $0 : nil } ?? duration
+        if let end, currentTime >= end {
             timer?.invalidate()
             onEvent?(.state(.ended))
             onEvent?(.finished)

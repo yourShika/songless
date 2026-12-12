@@ -72,6 +72,7 @@
     "playback.normalizeVolume" : { "bool" : { "_0" : false } },
     "playback.pairTransitions" : { "text" : { "_0" : "{\"youtubeMusic:yt1>soundcloud:sc1\":{\"style\":\"blend\",\"beats\":8,\"inShift\":1,\"mix\":{\"volume\":\"overlap\",\"eq\":\"swapEnd\",\"filter\":\"lowPassIn\",\"effect\":\"none\",\"customEQ\":{\"a\":{\"points\":[{\"x\":0,\"y\":1},{\"x\":1,\"y\":0}]},\"b\":{\"points\":[{\"x\":0,\"y\":0},{\"x\":1,\"y\":1}]}}}}}" } },
     "playback.skipSilence" : { "bool" : { "_0" : false } },
+    "playback.softNext" : { "bool" : { "_0" : true } },
     "playback.sleepTimerMinutes" : { "number" : { "_0" : 45 } },
     "playback.soundCloudStandIn" : { "bool" : { "_0" : false } },
     "playback.transitions" : { "text" : { "_0" : "{\"youtubeMusic:yt1\":{\"style\":\"echo\",\"beats\":4,\"outShift\":-2}}" } },

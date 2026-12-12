@@ -118,6 +118,17 @@ public final class PlayerController {
     /// Private Session: plays aren't added to History (nor passed to `onTrackPlayed`).
     @ObservationIgnored public var isPrivate = false
 
+    /// The queues something new replaced, newest first (EarlierQueues.swift). One song alone, Autoplay's songs alone and
+    /// what was started in a Private Session aren't kept, and no list twice.
+    public internal(set) var earlierQueues: [EarlierQueue] = []
+    /// The queue was started in a Private Session, or the listener added songs to it in one: it isn't kept, also when the
+    /// session is over by the time something replaces it.
+    @ObservationIgnored var queueIsPrivate = false
+    /// A queue the listener may want back at once was just replaced (`QueueOutline.isMissed`): the app offers to go back.
+    @ObservationIgnored public var onQueueReplaced: (@MainActor (EarlierQueue) -> Void)?
+    /// `earlierQueues` changed: save it.
+    @ObservationIgnored public var onEarlierQueuesChanged: (@MainActor ([EarlierQueue]) -> Void)?
+
     // MARK: Derived state
 
     public var current: Track? { currentEntry?.track }
@@ -220,6 +231,19 @@ public final class PlayerController {
     @ObservationIgnored private var lastTickWall: Date?
     @ObservationIgnored private var playRecorded = false
 
+    /// Each song's own tempo, start and end, and the soft Next (SongAdjustments.swift).
+    var songSettings = SongSettings()
+    /// An engine that can't keep to a song's own end (Spotify): the song plays on past it this time.
+    @ObservationIgnored var pastOwnEnd = false
+    /// Where such an engine was last sent, and when: it may go on telling the old place for a moment.
+    @ObservationIgnored var sentTo: (position: TimeInterval, at: Date)?
+    /// Told after the tempos, or the starts and ends, remembered per song changed: the app saves them.
+    @ObservationIgnored public var onTemposChanged: (@MainActor (SongRecords<SongTempo>) -> Void)?
+    @ObservationIgnored public var onTrimsChanged: (@MainActor (SongRecords<SongTrim>) -> Void)?
+    var settingsClock: Date { scheduler.now }
+    var adjustingEngines: [any SongAdjustingEngine] { providers.values.compactMap { $0.playbackEngine as? any SongAdjustingEngine } }
+    func songSettingsChanged() { notify(.timing) }
+
     public static let maxRecentlyPlayed = 100
     public static let maxRadioBatch = 25
     public static let maxCrossfade: TimeInterval = 12
@@ -233,6 +257,7 @@ public final class PlayerController {
         providers[provider.id] = provider
         let engine = provider.playbackEngine
         applyAudioSettings(to: engine)
+        wireAdjustments(engine)
         engine.onEvent = { [weak self, weak engine] event in
             guard let self, let engine, engine === self.activeEngine else { return }
             self.handle(event)
@@ -289,6 +314,8 @@ public final class PlayerController {
             entries.append(QueueEntry(track: withKnownDuration(tracks[i]), context: context))
         }
 
+        keepEarlierQueue(replacedBy: entries)
+        queueIsPrivate = isPrivate
         resetQueueState()
         countPick()
         shuffleEnabled = useShuffle
@@ -313,6 +340,8 @@ public final class PlayerController {
     public func load(_ entries: [QueueEntry], at index: Int, position: TimeInterval, shuffle: Bool, repeatMode: RepeatMode, autoplay: Bool) {
         guard entries.indices.contains(index) else { return }
         learnCatalogDurations(entries.map(\.track))
+        keepEarlierQueue(replacedBy: entries)
+        queueIsPrivate = isPrivate
         resetQueueState()
         countPick()
         shuffleEnabled = shuffle
@@ -326,6 +355,35 @@ public final class PlayerController {
         currentIndex = nil
         notify(.queue)
         startEntry(at: index, startAt: max(0, position), autoplay: autoplay)
+    }
+
+    /// Puts an earlier queue back and plays on where it was left: the songs, the place, the position and shuffle. Repeat
+    /// stays as it is. The queue it replaces is kept in its place. In a Private Session it stays in the list as it was,
+    /// since nothing of the session is kept. False when it isn't there any more.
+    @discardableResult
+    public func restoreEarlierQueue(_ id: UUID) -> Bool {
+        guard let kept = earlierQueues.first(where: { $0.id == id }), kept.current != nil else { return false }
+        if !isPrivate { earlierQueues.removeAll { $0.id == id } }
+        keepEarlierQueue(replacedBy: kept.queue, tell: false)
+        queueIsPrivate = isPrivate
+        onEarlierQueuesChanged?(earlierQueues)
+        learnCatalogDurations(kept.queue.map(\.track))
+        resetQueueState()
+        countPick()
+        shuffleEnabled = kept.shuffle
+        discovers = kept.shuffle && kept.discover == true
+        if kept.shuffle, let order = kept.originalOrder {
+            originalRank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        }
+        queue = kept.queue.map { entry in
+            var e = entry
+            e.track = withKnownDuration(entry.track)
+            return e
+        }
+        currentIndex = nil
+        notify(.queue)
+        startEntry(at: kept.currentIndex, startAt: max(0, kept.position))
+        return true
     }
 
     /// Start a radio station seeded by `seed`. The seed plays first.
@@ -728,14 +786,25 @@ public final class PlayerController {
 
     public func next() {
         moveCount += 1
+        blendIntoNext()
         advance(autoplay: shouldAutoplayOnSkip)
+    }
+
+    /// The soft Next: asks the engine to blend into the next song, which `startEntry` then adopts. Nothing happens (and
+    /// Next is instant, as ever) when it isn't on, nothing plays, or the next song isn't ready.
+    private func blendIntoNext() {
+        guard songSettings.softNext, state == .playing, pendingLoad == nil, !needsLoad, let engine = activeEngine as? any SongAdjustingEngine,
+              let next = nextIndex(wrapping: repeatMode == .all) else { return }
+        let track = queue[next].track
+        guard providers[track.provider]?.playbackEngine === engine else { return }
+        _ = engine.blend(into: track, over: Self.softNextSeconds)
     }
 
     /// Restarts the track if more than 3 seconds in (or at the start of the queue), else goes back one.
     public func previous() {
         guard let i = currentIndex else { return }
-        if currentTime > 3 || i == 0 {
-            seek(to: 0)
+        if currentTime > ownStart + 3 || i == 0 {
+            seek(to: ownStart)
         } else {
             moveCount += 1
             go(to: i - 1, autoplay: shouldAutoplayOnSkip)
@@ -756,6 +825,9 @@ public final class PlayerController {
         // being fetched only fills Up Next.
         let playsOn = pendingRadioAdvance == true
         clearRadioAdvance()
+        // Before the engine: it may answer at once.
+        noteOwnEnd(at: target)
+        sentTo = (target, scheduler.now)
         if pendingLoad != nil {
             pendingLoad?.position = target
         } else if !needsLoad, !searchesStandIn {
@@ -817,7 +889,8 @@ public final class PlayerController {
             repeatMode: repeatMode,
             originalOrder: order,
             recentlyPlayed: recentlyPlayed,
-            savedAt: scheduler.now
+            savedAt: scheduler.now,
+            isPrivate: queueIsPrivate ? true : nil
         )
     }
 
@@ -827,6 +900,7 @@ public final class PlayerController {
         activeEngine?.stop()
         activeEngine = nil
         resetQueueState()
+        queueIsPrivate = snapshot.isPrivate == true
         queue = snapshot.queue
         recentlyPlayed = Array(snapshot.recentlyPlayed.prefix(Self.maxRecentlyPlayed))
         shuffleEnabled = snapshot.shuffle
@@ -921,7 +995,8 @@ public final class PlayerController {
             // this engine if it switched providers). Starting it now would play over the new track.
             guard !Task.isCancelled, let start = self?.takePendingLoad(token) else { return }
             do {
-                try await engine.load(track, startAt: start.position, autoplay: start.autoplay)
+                let position = self?.startPosition(engine, track, asked: start.position) ?? start.position
+                try await engine.load(track, startAt: position, autoplay: start.autoplay)
                 guard let self, token == self.loadToken else { return }
                 self.updatePrepareNext()
                 self.extendWithRadioIfNeeded()
@@ -946,6 +1021,8 @@ public final class PlayerController {
         lastTickTime = position
         lastTickWall = nil
         duration = queue[index].track.duration
+        noteOwnEnd(at: position)
+        sentTo = nil
         lastError = nil
         if reason != .again {
             listenedSeconds = 0
@@ -1145,7 +1222,8 @@ public final class PlayerController {
             notify(.state)
         case .time(let current, let total):
             let wall = lastTickWall.map { scheduler.now.timeIntervalSince($0) }
-            listenedSeconds += Self.listenedDelta(position: current - lastTickTime, wall: wall, playing: state == .playing)
+            // In seconds of listening, whatever the song's tempo.
+            listenedSeconds += Self.listenedDelta(position: (current - lastTickTime) / rate, wall: wall, playing: state == .playing)
             lastTickTime = current
             lastTickWall = scheduler.now
             currentTime = current
@@ -1165,6 +1243,7 @@ public final class PlayerController {
                 }
             }
             recordPlayIfNeeded()
+            if reachedOwnEnd(current) { trackFinished() }
         case .finished:
             trackFinished()
         case .failed(let message):
@@ -1232,10 +1311,12 @@ public final class PlayerController {
             if let engine = activeEngine as? any RestartingEngine {
                 currentTime = engine.restart()
             } else {
-                activeEngine?.seek(to: 0)
+                sentTo = (ownStart, scheduler.now)
+                activeEngine?.seek(to: ownStart)
                 activeEngine?.play()
-                currentTime = 0
+                currentTime = ownStart
             }
+            pastOwnEnd = false
             lastTickTime = currentTime
             notify(.timing)
             return
@@ -1395,6 +1476,7 @@ public final class PlayerController {
         learnCatalogDurations(tracks)
         let entries = tracks.filter(\.isPlayable).map { QueueEntry(track: withKnownDuration($0), isUserQueued: true, context: context) }
         guard !entries.isEmpty else { return [] }
+        if isPrivate { queueIsPrivate = true }
         queue.insert(contentsOf: entries, at: max(0, min(index, queue.count)))
         if let c = currentIndex, index <= c { currentIndex = c + entries.count }
         queueDidChange()
@@ -1782,7 +1864,7 @@ public final class PlayerController {
 
     private func recordPlayIfNeeded() {
         guard !playRecorded, let entry = currentEntry else { return }
-        let length = duration ?? entry.track.duration
+        let length = heardLength(duration ?? entry.track.duration)
         let threshold = min(30, (length ?? .infinity) / 2)
         guard listenedSeconds >= max(1, threshold) else { return }
         playRecorded = true

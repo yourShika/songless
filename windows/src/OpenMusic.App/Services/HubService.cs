@@ -204,7 +204,8 @@ public sealed partial class HubService
         _player.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(PlayerController.Current) or nameof(PlayerController.State) or nameof(PlayerController.Volume)
-                or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode) or nameof(PlayerController.Queue)) SchedulePublish();
+                or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode) or nameof(PlayerController.Queue)
+                or nameof(PlayerController.Rate)) SchedulePublish();
             else if (e.PropertyName == nameof(PlayerController.CurrentTime) && Jumped()) SchedulePublish();
         };
         // A playlist, a play or a transition changed here: sent a moment later (changes in a row go together).
@@ -547,7 +548,7 @@ public sealed partial class HubService
     private bool Jumped()
     {
         var now = DateTime.UtcNow;
-        var expected = _lastPosition + (_player.IsPlaying ? (now - _lastPositionAt).TotalSeconds : 0);
+        var expected = _lastPosition + (_player.IsPlaying ? (now - _lastPositionAt).TotalSeconds * _player.Rate : 0);
         var jumped = Math.Abs(_player.CurrentTime - expected) > 2.5;
         _lastPosition = _player.CurrentTime;
         _lastPositionAt = now;
@@ -592,6 +593,7 @@ public sealed partial class HubService
             Track = HubTracks.ToHub(current),
             PositionMs = (long)(_player.CurrentTime * 1000),
             IsPlaying = _player.IsPlaying,
+            Rate = _player.Rate == 1 ? null : _player.Rate,
             Volume = Math.Round(_player.Volume, 2),
             Shuffle = _player.Shuffle,
             Repeat = _player.RepeatMode switch { RepeatMode.All => "all", RepeatMode.One => "one", _ => "off" },

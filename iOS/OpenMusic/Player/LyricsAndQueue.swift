@@ -401,6 +401,7 @@ struct QueuePane: View {
                             let mix = model.mixes.create(title: title, tracks: tracks)
                             model.show(AppModel.Toast(text: String(localized: "Saved as \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
                         }
+                        EarlierQueuesMenu()
                         // In the menu, not a button beside it: a near miss no longer empties the queue.
                         if !upNext.isEmpty {
                             Button("Clear Queue", systemImage: "xmark.circle", role: .destructive) {

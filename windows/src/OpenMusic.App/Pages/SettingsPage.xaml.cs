@@ -341,6 +341,8 @@ public sealed partial class SettingsPage : Page
             Toggle(values.FadeOnPause, on => { values.FadeOnPause = on; S.Settings.Save(); }, "FadeOnPauseSwitch")));
         Body.Children.Add(Card("\uE74F", T("Skip Silence"), T("Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts."),
             Toggle(values.SkipSilence, on => { values.SkipSilence = on; S.Settings.Save(); }, "SkipSilenceSwitch")));
+        Body.Children.Add(Card("\uE893", T("Soft Next"), T("Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once."),
+            Toggle(values.SoftNext, on => { values.SoftNext = on; S.Settings.Save(); }, "SoftNextSwitch")));
     }
 
     /// <summary>The curve as two lines over the overlap: the next song rising (accent) and this one falling.</summary>

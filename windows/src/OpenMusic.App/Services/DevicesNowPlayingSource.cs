@@ -45,6 +45,7 @@ public sealed class DevicesNowPlayingSource : INowPlayingSource
                     Position = _hub.LivePosition(state),
                     Duration = track.Duration,
                     IsPlaying = state.IsPlaying,
+                    Rate = state.Rate ?? 1,
                     Repeats = state.Repeat == "one",
                     Device = device.Name,
                 };
@@ -54,5 +55,5 @@ public sealed class DevicesNowPlayingSource : INowPlayingSource
     }
 
     private static string Key(NowPlayingSnapshot? s) =>
-        s is null ? "" : $"{s.Device}|{s.Track.Id}|{s.IsPlaying}|{(int)(s.Position / 3)}";
+        s is null ? "" : $"{s.Device}|{s.Track.Id}|{s.IsPlaying}|{s.Rate}|{(int)(s.Position / 3)}";
 }

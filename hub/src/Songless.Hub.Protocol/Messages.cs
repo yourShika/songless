@@ -75,7 +75,7 @@ public sealed record QueueSnapshot
 
 /// <summary>
 /// What a device is playing. Position is an anchor: <c>positionMs</c> was true at hub time <c>positionAt</c>; while
-/// playing, the live position is <c>positionMs + (hubNow - positionAt)</c>, clamped to the track's duration.
+/// playing, the live position is <c>positionMs + (hubNow - positionAt) × rate</c>, clamped to the track's duration.
 /// </summary>
 public sealed record PlaybackState
 {
@@ -84,6 +84,8 @@ public sealed record PlaybackState
     /// <summary>Hub time (Unix ms) at which <see cref="PositionMs"/> was true. Set by the hub.</summary>
     public long? PositionAt { get; init; }
     public bool IsPlaying { get; init; }
+    /// <summary>How fast the position moves while playing (0.25…4), when the song plays at another tempo. Missing: 1.</summary>
+    public double? Rate { get; init; }
     /// <summary>0…1.</summary>
     public double? Volume { get; init; }
     public bool? Shuffle { get; init; }
@@ -97,7 +99,11 @@ public sealed record PlaybackState
     public long LivePositionMs(long hubNow)
     {
         var position = PositionMs;
-        if (IsPlaying && PositionAt is { } at) position += Math.Max(0, hubNow - at);
+        if (IsPlaying && PositionAt is { } at)
+        {
+            var passed = Math.Max(0, hubNow - at);
+            position += Rate is { } rate ? (long)(passed * Math.Clamp(rate, 0.25, 4)) : passed;
+        }
         if (Track?.DurationMs is { } duration && duration > 0) position = Math.Min(position, duration);
         return Math.Max(0, position);
     }

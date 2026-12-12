@@ -217,6 +217,7 @@ public static class SelfTest
                 if (await SelfTestLyrics.Run(parts[0], arg)) break; // win-par-lyrics
                 if (await SelfTestPlayback.Run(parts[0], arg)) break;
                 if (SelfTestShared.Run(parts[0], arg)) break;
+                if (await SelfTestPlayer.Run(parts[0], arg)) break;
                 Log.Error($"selftest: unknown command {line}");
                 break;
         }

@@ -52,6 +52,7 @@ struct NowPlayingView: View {
         // The phone may turn while this song plays here: sideways shows its lyrics beside it.
         .onChange(of: model.hub?.remote == nil, initial: true) { _, local in PlayerOrientation.allowLandscape(local) }
         .onDisappear { PlayerOrientation.allowLandscape(false) }
+        .tempoSheet()
     }
 
     private var landscape: Bool { verticalSizeClass == .compact }
@@ -448,6 +449,7 @@ struct NowPlayingView: View {
                 TrackMenu(track: track)
                 Divider()
                 TransitionMenu(track: track)
+                AdjustMenu(track: track)
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 19, weight: .bold))
@@ -934,7 +936,7 @@ private struct Controls: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Scrubber(accent: accent)
+            Scrubber(accent: accent).songAdjustments(gap: 14)
             Transport(accent: accent)
             BottomBar()
         }
@@ -1357,7 +1359,7 @@ private struct LandscapePlayer: View {
                             .offset(x: 4, y: -4)
                         }
                     TitleRow(track: track, large: false)
-                    Scrubber(accent: progress)
+                    Scrubber(accent: progress).songAdjustments(gap: 8)
                     Transport(accent: progress)
                 }
                 .frame(width: column)

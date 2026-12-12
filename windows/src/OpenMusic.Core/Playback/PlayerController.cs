@@ -21,7 +21,7 @@ namespace OpenMusic.Core;
 /// that context, as Swift's <c>Task { }</c> does, and resume on it.
 /// </para>
 /// </summary>
-public sealed class PlayerController : INotifyPropertyChanged
+public sealed partial class PlayerController : INotifyPropertyChanged
 {
     // MARK: Published state
 
@@ -420,6 +420,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         _providers[provider.Id] = provider;
         var engine = provider.PlaybackEngine;
         ApplyAudioSettings(engine);
+        WireAdjustments(engine);
         engine.OnEvent = ev =>
         {
             if (ReferenceEquals(engine, _activeEngine)) Handle(ev);
@@ -484,6 +485,8 @@ public sealed class PlayerController : INotifyPropertyChanged
             entries.Add(new QueueEntry(WithKnownDuration(tracks[i]), context: context));
         }
 
+        KeepEarlierQueue(entries);
+        _queueIsPrivate = IsPrivate;
         ResetQueueState();
         SetShuffleEnabled(useShuffle);
         if (useShuffle)
@@ -512,6 +515,8 @@ public sealed class PlayerController : INotifyPropertyChanged
         if (index < 0 || index >= entries.Count) return;
         BeginStart();
         LearnCatalogDurations(entries.Select(e => e.Track).ToList());
+        KeepEarlierQueue(entries);
+        _queueIsPrivate = IsPrivate;
         ResetQueueState();
         SetShuffleEnabled(shuffle);
         RepeatMode = repeatMode;
@@ -1015,6 +1020,7 @@ public sealed class PlayerController : INotifyPropertyChanged
     public void Next()
     {
         _networkFailedAt = null;
+        BlendIntoNext();
         Advance(ShouldAutoplayOnSkip);
     }
 
@@ -1025,13 +1031,16 @@ public sealed class PlayerController : INotifyPropertyChanged
         _networkFailedAt = null;
         // This song is over (or was skipped) and the next one isn't there yet: back to it.
         if (_pendingRadioAdvance is { } shouldPlay) StartEntry(i, autoplay: shouldPlay);
-        else if (_currentTime > 3 || i == 0) Seek(0);
+        else if (_currentTime > OwnStart + 3 || i == 0) Seek(OwnStart);
         else Go(i - 1, ShouldAutoplayOnSkip);
     }
 
     public void Seek(double seconds)
     {
         var target = Math.Max(0, Math.Min(seconds, _duration ?? double.MaxValue));
+        // Before the engine: it may answer at once.
+        NoteOwnEnd(target);
+        _sentTo = (target, _scheduler.Now);
         if (_isLoading) _seekWhileLoading = target;
         if (!_needsLoad && !IsFindingStandIn) _activeEngine?.Seek(target);
         CurrentTime = target;
@@ -1091,6 +1100,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         OriginalOrder = _originalRank?.OrderBy(kv => kv.Value).Select(kv => kv.Key).ToList(),
         RecentlyPlayed = _recentlyPlayed.ToList(),
         SavedAt = _scheduler.Now,
+        IsPrivate = _queueIsPrivate ? true : null,
     };
 
     /// <summary>Put back a saved queue, paused at the saved position. Nothing is resolved or loaded until Play, so launch
@@ -1101,6 +1111,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         _activeEngine = null;
         ResetQueueState();
         _startTicket++;
+        _queueIsPrivate = snapshot.IsPrivate == true;
         ReplaceQueue(snapshot.Queue);
         SetRecentlyPlayed(snapshot.RecentlyPlayed.Take(MaxRecentlyPlayed).ToList());
         SetShuffleEnabled(snapshot.Shuffle);
@@ -1146,6 +1157,8 @@ public sealed class PlayerController : INotifyPropertyChanged
         CurrentTime = startAt;
         _lastTickTime = startAt;
         Duration = track.Duration;
+        NoteOwnEnd(startAt);
+        _sentTo = null;
         LastError = null;
         _listenedSeconds = 0;
         _playRecorded = false;
@@ -1198,7 +1211,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         try
         {
             if (KnownOffline && !CanPlayOffline(track)) throw ProviderException.Network("No internet connection.");
-            await engine.LoadAsync(track, startAt, autoplay, ct);
+            await engine.LoadAsync(track, StartFor(engine, track, startAt), autoplay, ct);
             if (token != _loadToken) return;
             _isLoading = false;
             if (!CanPlayOffline(track)) _offlineAt = null;
@@ -1437,7 +1450,8 @@ public sealed class PlayerController : INotifyPropertyChanged
                 Notify(PlayerChange.State);
                 break;
             case PlaybackEvent.Time { Current: var current, Duration: var total }:
-                var delta = current - _lastTickTime;
+                // In seconds of listening, whatever the song's tempo.
+                var delta = (current - _lastTickTime) / Rate;
                 if (delta > 0 && delta <= 2) _listenedSeconds += delta;
                 _lastTickTime = current;
                 CurrentTime = current;
@@ -1456,6 +1470,7 @@ public sealed class PlayerController : INotifyPropertyChanged
                     }
                 }
                 RecordPlayIfNeeded();
+                if (ReachedOwnEnd(current)) TrackFinished();
                 break;
             case PlaybackEvent.Finished:
                 TrackFinished();
@@ -1479,7 +1494,9 @@ public sealed class PlayerController : INotifyPropertyChanged
         {
             _listenedSeconds = 0;
             _playRecorded = false;
-            var from = _activeEngine?.StartPosition ?? 0;
+            var from = CurrentTrim.Start ?? _activeEngine?.StartPosition ?? 0;
+            _pastOwnEnd = false;
+            _sentTo = (from, _scheduler.Now);
             _lastTickTime = from;
             _activeEngine?.Seek(from);
             _activeEngine?.Play();
@@ -1669,6 +1686,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         LearnCatalogDurations(tracks);
         var entries = tracks.Where(t => t.IsPlayable).Select(t => new QueueEntry(WithKnownDuration(t), isUserQueued: true, context: context)).ToList();
         if (entries.Count == 0) return [];
+        _queueIsPrivate |= IsPrivate;
         MutateQueue(q => q.InsertRange(Math.Clamp(index, 0, q.Count), entries));
         if (_currentIndex is { } c && index <= c) CurrentIndex = c + entries.Count;
         QueueDidChange();
@@ -2049,7 +2067,7 @@ public sealed class PlayerController : INotifyPropertyChanged
     private void RecordPlayIfNeeded()
     {
         if (_playRecorded || CurrentEntry is not { } entry) return;
-        var length = _duration ?? entry.Track.Duration;
+        var length = HeardLength(_duration ?? entry.Track.Duration);
         var threshold = Math.Min(30, (length ?? double.PositiveInfinity) / 2);
         if (_listenedSeconds < Math.Max(1, threshold)) return;
         _playRecorded = true;
@@ -2148,6 +2166,10 @@ public sealed class PlayerController : INotifyPropertyChanged
         Raise(nameof(UpNextStartIndex));
         Raise(nameof(PreviousEntries));
         Raise(nameof(ListeningHistory));
+        Raise(nameof(Tempo));
+        Raise(nameof(Rate));
+        Raise(nameof(RemembersTempo));
+        Raise(nameof(CurrentTrim));
     }
 
     private void Raise([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

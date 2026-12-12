@@ -51,6 +51,7 @@ public sealed partial class NowPlayingBar : UserControl
         SyncVolume();
         InitSleepTimer();
         InitRemote();
+        InitAdjust();
     }
 
     /// <summary>Names and tooltips, the shortcut in each tooltip from <see cref="Shortcuts"/>.</summary>

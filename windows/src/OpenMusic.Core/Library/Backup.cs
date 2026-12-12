@@ -174,6 +174,7 @@ public static class BackupKeys
         new("playback.gaplessAlbums", BackupValueKind.Bool),
         new("playback.fadeOnPause", BackupValueKind.Bool),
         new("playback.skipSilence", BackupValueKind.Bool),
+        new("playback.softNext", BackupValueKind.Bool),
         new("playback.sleepTimerMinutes", BackupValueKind.Number),
         new("playback.volume", BackupValueKind.Number, BackupPlatform.Windows),
         new("playback.outputDeviceUID", BackupValueKind.Text, BackupPlatform.Windows),
@@ -221,6 +222,7 @@ public sealed class BackupState
     public bool GaplessAlbums { get; set; } = true;
     public bool FadeOnPause { get; set; }
     public bool SkipSilence { get; set; } = true;
+    public bool SoftNext { get; set; }
     public int SleepTimerMinutes { get; set; } = 30;
     /// <summary>0…1.</summary>
     public double Volume { get; set; } = 1;
@@ -274,6 +276,7 @@ public static class BackupSettings
             ["playback.gaplessAlbums"] = state.GaplessAlbums,
             ["playback.fadeOnPause"] = state.FadeOnPause,
             ["playback.skipSilence"] = state.SkipSilence,
+            ["playback.softNext"] = state.SoftNext,
             ["playback.sleepTimerMinutes"] = (double)state.SleepTimerMinutes,
             ["playback.volume"] = state.Volume,
             ["playback.youtubeStandIn"] = state.YouTubeStandIn,
@@ -375,6 +378,7 @@ public static class BackupSettings
                 case "playback.gaplessAlbums": ok = Bool(value, v => state.GaplessAlbums = v); break;
                 case "playback.fadeOnPause": ok = Bool(value, v => state.FadeOnPause = v); break;
                 case "playback.skipSilence": ok = Bool(value, v => state.SkipSilence = v); break;
+                case "playback.softNext": ok = Bool(value, v => state.SoftNext = v); break;
                 case "playback.sleepTimerMinutes": ok = Number(value, v => state.SleepTimerMinutes = (int)Math.Clamp(v, 1, 600)); break;
                 case "playback.volume": ok = Number(value, v => state.Volume = Math.Clamp(v, 0, 1)); break;
                 case "playback.outputDeviceUID":

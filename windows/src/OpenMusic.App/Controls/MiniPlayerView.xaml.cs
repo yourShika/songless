@@ -42,12 +42,20 @@ public sealed partial class MiniPlayerView : UserControl
         Scrubber.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => EndScrub()), true);
         Scrubber.ValueChanged += Scrubber_ValueChanged;
         _ = new FlowMarkerOverlay(Scrubber, () => App.Services.Player.Current?.Id);
+        InitAdjust();
         Player.PropertyChanged += Player_PropertyChanged;
         Unloaded += (_, _) => Player.PropertyChanged -= Player_PropertyChanged;
         SetScrubber();
         UpdateVolumeGlyph();
         // Start with focus on Play, without a keyboard focus rectangle on the first button.
         Loaded += (_, _) => PlayButton.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>The song's own start and end on the scrubber, and its tempo between the times while it isn't 1x.</summary>
+    private void InitAdjust()
+    {
+        _ = new TrimHandles(Scrubber, (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["NowPlayingTextBrush"]);
+        Times.Children.Add(new TempoBadge { Height = 18, HorizontalAlignment = HorizontalAlignment.Center });
     }
 
     private void Player_PropertyChanged(object? sender, PropertyChangedEventArgs e)

@@ -111,6 +111,7 @@ internal static class Validation
         if (state is null) throw Bad("state is required");
         var track = state.Track is null ? null : Track(state.Track);
         if (state.PositionMs < 0) throw Bad("positionMs must not be negative");
+        if (state.Rate is { } rate && !(rate >= 0.25 && rate <= 4)) throw Bad("rate must be between 0.25 and 4");
         if (state.Volume is { } volume) Volume(volume);
         if (state.Repeat is not (null or "off" or "all" or "one")) throw Bad("repeat must be off, all or one");
         QueueSnapshot? queue = null;

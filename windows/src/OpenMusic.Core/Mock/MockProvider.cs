@@ -715,8 +715,17 @@ public sealed class MockProvider : IMusicProvider
 }
 
 /// <summary>Simulates playback with a 0.5 s timer. No audio. Use it on the UI thread (or a <see cref="Threading.MainThreadContext"/>).</summary>
-public sealed class MockPlaybackEngine : IPlaybackEngine
+public sealed class MockPlaybackEngine : ISongAdjustingEngine
 {
+    // A song's own tempo, start and end, so demo runs show them (no soft Next: there is no sound to blend).
+    public Func<Track, SongAdjustment>? Adjustment { get; set; }
+    public bool CanFollowPitch => true;
+    public bool KeepsNextReady { get; set; }
+    public void AdjustmentsChanged() { }
+    public bool BlendInto(Track next, double seconds) => false;
+    private Track? _track;
+    private SongAdjustment Own => _track is { } track ? Adjustment?.Invoke(track) ?? SongAdjustment.None : SongAdjustment.None;
+
     public Action<PlaybackEvent>? OnEvent { get; set; }
     public float Volume { get; set; } = 1;
     public double CurrentTime { get; private set; }
@@ -730,7 +739,9 @@ public sealed class MockPlaybackEngine : IPlaybackEngine
     {
         StopTimer();
         if (FailingTrackIds.Contains(track.Id)) throw ProviderException.NotFound();
+        _track = track;
         Duration = track.Duration ?? 200;
+        if (startAt == 0) startAt = Own.Trim.FittedTo(Duration).Start ?? 0;
         CurrentTime = startAt;
         OnEvent?.Invoke(new PlaybackEvent.Time(startAt, Duration));
         if (autoplay) Play();
@@ -754,9 +765,11 @@ public sealed class MockPlaybackEngine : IPlaybackEngine
             while (!ct.IsCancellationRequested)
             {
                 await Task.Delay(500, ct);
-                CurrentTime += 0.5;
+                var before = CurrentTime;
+                CurrentTime += 0.5 * Own.Tempo.Rate;
                 OnEvent?.Invoke(new PlaybackEvent.Time(CurrentTime, Duration));
-                if (Duration is { } d && CurrentTime >= d)
+                var ownEnd = Own.Trim.FittedTo(Duration).End is { } end && before < end && CurrentTime >= end;
+                if (ownEnd || Duration is { } d && CurrentTime >= d)
                 {
                     StopTimer();
                     OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Ended));

@@ -247,6 +247,7 @@ public sealed partial class AppServices
         if (!options.NoRestore)
             Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(DataDirectory, options.IsDemo ? "queue-demo.json" : "queue.json")));
         (SharedRecords, Folders) = OpenSharedRecords(options.IsDemo);
+        StartPlayerExtras();
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
         if (options.DeviceName is { Length: > 0 } deviceName) HubService.NameOverride = deviceName;
         // Screenshots come from the demo: a made-up name there, never this PC's own.
@@ -465,6 +466,7 @@ public sealed partial class AppServices
     {
         var values = Settings.Values;
         Player.CrossfadeDuration = Math.Clamp(values.CrossfadeSeconds, 0, PlayerController.MaxCrossfade);
+        Player.SoftNext = values.SoftNext;
         var style = new CrossfadeStyle(CrossfadeCurves.Parse(values.CrossfadeCurve), values.GaplessAlbums, values.FadeOnPause, values.SkipSilence);
         if (Engine.Style != style) Engine.Style = style;
         // The speakers picked in the volume panel or Settings › Playback (null: Windows' default).

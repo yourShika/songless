@@ -86,6 +86,8 @@ public struct HubPlaybackState: Codable, Sendable, Hashable {
     /// Hub time at which `positionMs` was true.
     public var positionAt: Int64?
     public var isPlaying: Bool
+    /// How fast the position moves while playing (0.25…4), when the song plays at another tempo. Nil: 1.
+    public var rate: Double?
     /// 0…1
     public var volume: Double?
     public var shuffle: Bool?
@@ -95,12 +97,13 @@ public struct HubPlaybackState: Codable, Sendable, Hashable {
     /// Set by the hub.
     public var updatedAt: Int64?
 
-    public init(track: HubTrack?, positionMs: Int64, positionAt: Int64? = nil, isPlaying: Bool, volume: Double? = nil,
+    public init(track: HubTrack?, positionMs: Int64, positionAt: Int64? = nil, isPlaying: Bool, rate: Double? = nil, volume: Double? = nil,
                 shuffle: Bool? = nil, repeat: String? = nil, queue: HubQueueSnapshot? = nil, updatedAt: Int64? = nil) {
         self.track = track
         self.positionMs = positionMs
         self.positionAt = positionAt
         self.isPlaying = isPlaying
+        self.rate = rate
         self.volume = volume
         self.shuffle = shuffle
         self.repeat = `repeat`
@@ -114,6 +117,7 @@ public struct HubPlaybackState: Codable, Sendable, Hashable {
         positionMs = try c.decodeIfPresent(Int64.self, forKey: .positionMs) ?? 0
         positionAt = try c.decodeIfPresent(Int64.self, forKey: .positionAt)
         isPlaying = try c.decodeIfPresent(Bool.self, forKey: .isPlaying) ?? false
+        rate = try c.decodeIfPresent(Double.self, forKey: .rate)
         volume = try c.decodeIfPresent(Double.self, forKey: .volume)
         shuffle = try c.decodeIfPresent(Bool.self, forKey: .shuffle)
         `repeat` = try c.decodeIfPresent(String.self, forKey: .repeat)
@@ -124,7 +128,10 @@ public struct HubPlaybackState: Codable, Sendable, Hashable {
     /// Live position at hub time `hubNow`: moved on while playing, clamped to the duration.
     public func livePositionMs(at hubNow: Int64) -> Int64 {
         var position = positionMs
-        if isPlaying, let at = positionAt { position += max(0, hubNow - at) }
+        if isPlaying, let at = positionAt {
+            let passed = max(0, hubNow - at)
+            position += rate.map { Int64(Double(passed) * min(4, max(0.25, $0))) } ?? passed
+        }
         if let duration = track?.durationMs, duration > 0 { position = min(position, duration) }
         return max(0, position)
     }

@@ -1,0 +1,54 @@
+namespace OpenMusic.Core;
+
+/// <summary>Flow for songs with a tempo or a start and end of their own. Port of Sources/SonglessLogic/Flow/FlowTempo.swift.</summary>
+public static class FlowTempo
+{
+    /// <summary>The beat as heard when the song plays at <paramref name="rate"/>.</summary>
+    private static BeatGrid Heard(this BeatGrid grid, double rate) => grid with { Bpm = grid.Bpm * rate, FirstBeat = grid.FirstBeat / rate };
+
+    /// <summary>The song as heard at <paramref name="rate"/>: everything in seconds of listening.</summary>
+    private static FlowInfo Heard(this FlowInfo info, double rate) =>
+        info with { Intro = info.Intro?.Heard(rate), Tail = info.Tail?.Heard(rate), Lead = info.Lead / rate, Length = info.Length / rate };
+
+    /// <summary>The song that begins at its own <paramref name="start"/>: its sound counts from there. The beat measured at
+    /// its beginning only holds as far as it was measured. Null: as it is.</summary>
+    public static FlowInfo StartingAt(this FlowInfo info, double? start)
+    {
+        if (start is not { } from) return info;
+        var intro = info.Intro;
+        if (intro is not null)
+        {
+            // Only the first beats are passed on: the planner would skip ahead to where the music gets going otherwise.
+            var count = Math.Min(intro.Energy.Length, Math.Max(0, intro.BeatAtOrAfter(from)) + 20);
+            intro = from > intro.TimeOfBeat(intro.Energy.Length - 8) ? null : intro with { Energy = intro.Energy[..count] };
+        }
+        return info with { Lead = from, Intro = intro };
+    }
+
+    /// <summary>The song that ends at its own <paramref name="end"/>: no beat is known there when it lies before the
+    /// measured end. Null: as it is.</summary>
+    public static FlowInfo EndingAt(this FlowInfo info, double? end) =>
+        end is { } to && info.Tail is { } tail && to < tail.FirstBeat + 8 * tail.Period ? info with { Tail = null } : info;
+
+    /// <summary>A plan made in seconds of listening, in the songs' own seconds again: A's times at A's tempo, B's at B's,
+    /// and the rate the speed B's player runs at.</summary>
+    private static FlowPlan SongTime(this FlowPlan plan, double rateA, double rateB) => plan with
+    {
+        OutStart = plan.OutStart * rateA, OutEnd = plan.OutEnd * rateA, Beat = plan.Beat * rateA,
+        InStart = plan.InStart * rateB, Rate = plan.Rate * rateB,
+    };
+
+    /// <summary><see cref="FlowPlanner.Plan"/> for songs that play at a tempo of their own: beats are matched as they are
+    /// heard, <paramref name="aEnd"/> and <paramref name="earliest"/> are in A's own time as ever, and so is the plan (B's
+    /// rate is its player's, its own tempo included). At 1x on both sides it is the plain plan.</summary>
+    public static FlowPlan? Plan(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects, double? earliest, double rateA, double rateB) =>
+        rateA == 1 && rateB == 1
+            ? FlowPlanner.Plan(a, b, aEnd, choice, effects, earliest)
+            : FlowPlanner.Plan(a.Heard(rateA), b.Heard(rateB), aEnd / rateA, choice, effects, earliest / rateA)?.SongTime(rateA, rateB);
+
+    /// <summary><see cref="FlowPlanner.FallbackFade"/> for songs that play at a tempo of their own.</summary>
+    public static FlowPlan? FallbackFade(double aEnd, double earliest, double inStart, double rateA, double rateB) =>
+        rateA == 1 && rateB == 1
+            ? FlowPlanner.FallbackFade(aEnd, earliest, inStart)
+            : FlowPlanner.FallbackFade(aEnd / rateA, earliest / rateA, inStart / rateB)?.SongTime(rateA, rateB);
+}

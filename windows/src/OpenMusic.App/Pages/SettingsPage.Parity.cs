@@ -222,6 +222,7 @@ public sealed partial class SettingsPage
             GaplessAlbums = v.GaplessAlbums,
             FadeOnPause = v.FadeOnPause,
             SkipSilence = v.SkipSilence,
+            SoftNext = v.SoftNext,
             SleepTimerMinutes = v.SleepTimerMinutes,
             Volume = S.Player.Volume,
             OutputDevice = v.OutputDevice,
@@ -259,6 +260,7 @@ public sealed partial class SettingsPage
         v.GaplessAlbums = state.GaplessAlbums;
         v.FadeOnPause = state.FadeOnPause;
         v.SkipSilence = state.SkipSilence;
+        v.SoftNext = state.SoftNext;
         v.SleepTimerMinutes = state.SleepTimerMinutes;
         v.OutputDevice = state.OutputDevice;
         v.SpotifyFallback = state.YouTubeStandIn;

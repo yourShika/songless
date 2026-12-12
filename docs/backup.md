@@ -51,6 +51,7 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `playback.gaplessAlbums` | bool | | |
 | `playback.fadeOnPause` | bool | | |
 | `playback.skipSilence` | bool | | |
+| `playback.softNext` | bool | | Next blends into the next song when it is ready (off by default). |
 | `playback.sleepTimerMinutes` | number | | The sleep timer's last length. |
 | `playback.volume` | number | Windows | This PC's volume, 0 to 1. The iPhone neither writes nor takes it (its volume is the system's). |
 | `playback.outputDeviceUID` | text | Windows | This PC's speakers; taken only if it's a Windows device id. |
