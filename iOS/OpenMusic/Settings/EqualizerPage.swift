@@ -26,7 +26,9 @@ extension Equalizer.Preset {
 
 /// Settings › Equalizer: on or off, a preset, and ten bands to move by hand.
 struct EqualizerPage: View {
+    @Environment(AppModel.self) private var model
     @State private var eq = Equalizer.shared
+    @AppStorage(SettingSharing.sameEqualizerKey) private var sameEverywhere = false
 
     var body: some View {
         List {
@@ -34,6 +36,14 @@ struct EqualizerPage: View {
                 Toggle("Equalizer", isOn: $eq.isOn)
             } footer: {
                 Text("Works for YouTube Music, SoundCloud and downloaded songs. Spotify's audio is protected and plays as it comes.")
+            }
+            if sameEverywhere || model.hub?.isPaired == true {
+                Section {
+                    Toggle("Same Equalizer on All Devices", isOn: $sameEverywhere)
+                        .onChange(of: sameEverywhere) { if sameEverywhere { model.sharing.equalizer?.turnedOn() } }
+                } footer: {
+                    Text("What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers.")
+                }
             }
             Section("Preset") {
                 ScrollView(.horizontal) {

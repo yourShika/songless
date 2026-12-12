@@ -89,6 +89,7 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `eq.on` | bool | | |
 | `eq.preset` | text | | The preset the gains came from; missing when they were set by hand. Without `eq.gains`, the preset's gains are taken. |
 | `eq.gains` | numbers | | Ten gains in dB, 32 Hz to 16 kHz, taken within ±12 dB in half-dB steps. Gains that can't be read are skipped with their preset. |
+| `eq.allDevices` | bool | | Same Equalizer on All Devices (hub/PROTOCOL.md 7a, collection `setting`). |
 | `downloads.liked` | bool | | Download Liked Songs. |
 | `downloads.kept` | kept | | Keep Downloaded: `kind` is `album`, `playlist` (both with their service in `provider`) or `mix` (a Songless playlist, its UUID in `providerID`). Joins the device's; what is new starts to download. |
 | `downloads.cellular` | bool | iPhone | Download over Cellular. Windows keeps it as it came and writes it back. |

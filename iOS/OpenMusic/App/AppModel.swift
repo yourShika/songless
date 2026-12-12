@@ -64,6 +64,8 @@ final class AppModel {
     let sharedRecords: SharedRecordStore
     /// Folders in Library and pinned service playlists.
     let folders: PlaylistFolders
+    /// Tempo, start and end, Canvas and equalizer on every device (`AppModel+Sharing.swift`).
+    @ObservationIgnored let sharing = SettingSharing()
     /// The weekly backup into a folder (Settings › Backup).
     let autoBackup = AutoBackup()
     let autoMode = AutoMode()

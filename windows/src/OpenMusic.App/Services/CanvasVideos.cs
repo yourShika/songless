@@ -91,6 +91,21 @@ internal static class CanvasVideos
         ChoicesChanged?.Invoke();
     }
 
+    /// <summary>Choices made on another device; null: back to automatic. What plays shows its Canvas at once.</summary>
+    public static void TakeSharedChoices(IReadOnlyDictionary<string, JsonObject?> choices)
+    {
+        var all = new JsonObject(choices.Where(p => p.Value is not null).Select(p => KeyValuePair.Create(p.Key, (JsonNode?)p.Value!.DeepClone())));
+        Choices.Merge(CanvasChoices.Decode(Encoding.UTF8.GetBytes(all.ToJsonString())));
+        foreach (var (song, choice) in choices)
+            if (choice is null) Choices.Set(null, song);
+        Log.Info($"canvas: {choices.Count} choices from another device");
+        ChoicesChanged?.Invoke();
+    }
+
+    /// <summary>Whether this version knows this kind of choice.</summary>
+    public static bool IsReadable(JsonObject choice) =>
+        CanvasChoices.Decode(Encoding.UTF8.GetBytes(new JsonObject { ["x"] = choice.DeepClone() }.ToJsonString())).Count == 1;
+
     /// <summary>Writes <paramref name="length"/> seconds from <paramref name="start"/> of <paramref name="source"/> to
     /// <paramref name="target"/>, exactly (re-encoded, silent), for a chosen Canvas.</summary>
     public static async Task TrimAsync(string source, double start, double length, string target, CancellationToken ct)

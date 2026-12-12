@@ -1691,3 +1691,7 @@
 "Story" = "Story";
 "Square" = "Square";
 "Song Colors" = "Song Colors";
+
+/* Sharing over the hub */
+"Same Equalizer on All Devices" = "Same Equalizer on All Devices";
+"What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers." = "What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers.";

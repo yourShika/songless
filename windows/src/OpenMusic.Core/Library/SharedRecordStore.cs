@@ -28,6 +28,10 @@ public sealed class SharedRecordStore
         // shared-collections:begin
         PlaylistFolders.Folders,
         PlaylistFolders.Places,
+        SongSettings.Trim,
+        SongSettings.Speed,
+        SongSettings.Canvas,
+        SongSettings.Setting,
         // shared-collections:end
     ];
 

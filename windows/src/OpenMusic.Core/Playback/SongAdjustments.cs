@@ -152,6 +152,27 @@ public sealed class SongRecords<T> where T : class
         return true;
     }
 
+    /// <summary>Takes these as they are, with their times (the hub's collection settled which change counts). False when no
+    /// song's value changed.</summary>
+    public bool Take(IReadOnlyDictionary<string, Entry> records, IReadOnlyDictionary<string, long> removed)
+    {
+        var changed = false;
+        foreach (var (id, entry) in records)
+        {
+            changed |= !EqualityComparer<T>.Default.Equals(this[id], entry.Data);
+            _records[id] = entry;
+            _removed.Remove(id);
+        }
+        foreach (var (id, at) in removed)
+        {
+            changed |= _records.Remove(id);
+            _removed[id] = at;
+        }
+        foreach (var old in _records.OrderBy(r => r.Value.At).Take(_records.Count - Cap).Select(r => r.Key).ToList()) _records.Remove(old);
+        foreach (var old in _removed.OrderBy(r => r.Value).Take(_removed.Count - MaxRemoved).Select(r => r.Key).ToList()) _removed.Remove(old);
+        return changed;
+    }
+
     /// <summary>The file's bytes. <paramref name="write"/> writes one value as a JSON object.</summary>
     public byte[] Encode(Action<Utf8JsonWriter, T> write)
     {

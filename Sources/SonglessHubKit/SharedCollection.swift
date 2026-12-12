@@ -144,6 +144,13 @@ public class AnySharedCollection {
         return ledger.records[id] != nil
     }
 
+    /// Every record's id.
+    public var ids: [String] {
+        load()
+        _ = version
+        return Array(ledger.records.keys)
+    }
+
     /// When a record last changed (unix ms). Nil: there is none.
     public func changedAt(_ id: String) -> Int64? {
         load()
@@ -221,6 +228,7 @@ public class AnySharedCollection {
     }
 
     fileprivate func set(_ id: String, _ data: HubJSON, now: Int64) -> Bool { ledger.set(id, data, now: now) }
+    fileprivate func removeNow(_ id: String, now: Int64) -> Bool { ledger.remove(id, now: now) }
 
     fileprivate func finish(_ changed: Set<String>, isRemote: Bool) {
         var changed = changed
@@ -303,6 +311,37 @@ public final class SharedCollection<Value: Codable & Sendable>: AnySharedCollect
         }
         finish(changed, isRemote: false)
         return Dictionary(uniqueKeysWithValues: result)
+    }
+
+    /// A change kept elsewhere on this device, with the time it was made (unix ms); no value is a removal.
+    public struct Dated: Sendable {
+        public var value: Value?
+        public var at: Int64
+
+        public init(_ value: Value?, at: Int64) {
+            self.value = value
+            self.at = at
+        }
+    }
+
+    /// Takes the changes that are later than what is known of the record here, with their times. Returns the ids that changed.
+    @discardableResult
+    public func take(_ changes: [String: Dated]) -> Set<String> {
+        load()
+        var changed: Set<String> = []
+        for (id, change) in changes {
+            let known = ledger.records[id]?.at
+            guard change.at > 0, change.at <= SharedLedger.maxTime, change.at > max(known ?? 0, ledger.removals[id] ?? 0) else { continue }
+            if let value = change.value {
+                guard known != nil || !refusesWhenFull || ledger.records.count < cap, let data = merged(value, into: id), Self.fits(id, data),
+                      set(id, data, now: change.at) else { continue }
+            } else if !removeNow(id, now: change.at) {
+                continue
+            }
+            changed.insert(id)
+        }
+        finish(changed, isRemote: false)
+        return changed
     }
 
     /// The value as JSON, with the fields of the record here that this version doesn't know.

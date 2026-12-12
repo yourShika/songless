@@ -64,6 +64,16 @@ public sealed partial class SettingsPage
                 ? T("Works for YouTube Music, SoundCloud and downloaded songs. Spotify songs play in the Spotify app, which has an equalizer of its own.")
                 : T("The equalizer couldn't start on this PC."),
             toggle, "EqualizerCard"));
+        if (S.Hub.IsPaired || S.Settings.Values.SameEqualizer)
+            Body.Children.Add(Card("", T("Same Equalizer on All Devices"),
+                T("What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers."),
+                Toggle(S.Settings.Values.SameEqualizer, on =>
+                {
+                    if (S.Settings.Values.SameEqualizer == on) return;
+                    S.Settings.Values.SameEqualizer = on;
+                    if (on) S.EqualizerSharing?.TurnedOn();
+                    Changed();
+                }, "SameEqualizerSwitch"), "SameEqualizerCard"));
 
         // The presets, as chips that wrap.
         Body.Children.Add(Header(T("Preset")));

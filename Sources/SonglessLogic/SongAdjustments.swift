@@ -179,6 +179,25 @@ public struct SongRecords<Value: Codable & Sendable & Equatable>: Codable, Senda
         return self != before
     }
 
+    /// Takes these as they are, with their times (the hub's collection settled which change counts); no value is a removal.
+    /// False when no song's value changed.
+    @discardableResult
+    public mutating func take(_ changes: [String: (value: Value?, at: Int64)]) -> Bool {
+        var changed = false
+        for (id, change) in changes {
+            changed = changed || records[id]?.data != change.value
+            records[id] = change.value.map { Entry(at: change.at, data: $0) }
+            removed[id] = change.value == nil ? change.at : nil
+        }
+        if records.count > Self.cap {
+            for old in records.sorted(by: { $0.value.at < $1.value.at }).prefix(records.count - Self.cap) { records[old.key] = nil }
+        }
+        if removed.count > Self.maxRemoved {
+            for old in removed.sorted(by: { $0.value < $1.value }).prefix(removed.count - Self.maxRemoved) { removed[old.key] = nil }
+        }
+        return changed
+    }
+
     private enum CodingKeys: String, CodingKey { case version, records, removed }
 
     /// An entry, or nil when it can't be read (the others still load).

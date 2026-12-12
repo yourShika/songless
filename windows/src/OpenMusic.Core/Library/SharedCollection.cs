@@ -125,6 +125,9 @@ public abstract class SharedCollection
 
     public bool Contains(string id) => Ledger.Records.ContainsKey(id);
 
+    /// <summary>Every record's id.</summary>
+    public IReadOnlyList<string> Ids => [.. Ledger.Records.Keys];
+
     /// <summary>When a record last changed (Unix ms). Null: there is none.</summary>
     public long? ChangedAt(string id) => Ledger.Records.TryGetValue(id, out var entry) ? entry.At : null;
 
@@ -265,6 +268,24 @@ public sealed class SharedCollection<T> : SharedCollection where T : class
         }
         Finish(changed, remote: false);
         return result;
+    }
+
+    /// <summary>Changes kept elsewhere on this device, each with the time it was made (Unix ms; a null value is a removal):
+    /// the ones later than what is known of the record here are taken, with that time. Returns the ids that changed.</summary>
+    public IReadOnlySet<string> Take(IEnumerable<(string Id, T? Value, long At)> changes)
+    {
+        var ledger = Ledger;
+        var changed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (id, value, at) in changes)
+        {
+            var has = ledger.Records.TryGetValue(id, out var entry);
+            if (at is <= 0 or > SharedLedger.MaxTime || at <= Math.Max(has ? entry.At : 0, ledger.Removals.GetValueOrDefault(id))) continue;
+            if (value is null ? ledger.Remove(id, at)
+                : (has || !RefusesWhenFull || ledger.Records.Count < Cap) && Merged(id, value) is { } json && Fits(id, json) && ledger.Set(id, json, at)) changed.Add(id);
+        }
+        var told = changed.ToHashSet(StringComparer.Ordinal);
+        Finish(changed, remote: false);
+        return told;
     }
 
     /// <summary>The value as JSON, with the fields of the record here that this version doesn't know.</summary>

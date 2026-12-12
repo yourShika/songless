@@ -438,6 +438,12 @@ a new kind of data is a new collection there and needs nothing from the hub. Bot
 | --- | --- | --- | --- |
 | `folder` | UUID, uppercase | `{ name, created: unix ms, order? }`: a folder of playlists. Folders are listed by `order`, or by `created` while they have none (same scale; `order` may have a fraction), then by id | 500, refuses |
 | `place` | `mix:<UUID>` or `<provider>:<playlistId>` | `{ folder?, pinned?: unix ms, title?, cover? }`: where a playlist stands. `folder` is the folder's id; `pinned` only for a service's playlist (a Songless playlist's is in its `mix`); `title` and `cover` (a URL) as they were when it was put there, for devices that can't ask the service | 5000, refuses |
+| `trim` | song id | `{ startMs?, endMs? }`: where the song starts and ends for the listener | 5000, oldest go |
+| `speed` | song id | `{ rate, keepPitch }`: the song's own tempo, 0.5 to 2 | 5000, oldest go |
+| `canvas` | song id | the Canvas the listener chose, as in the backup's `canvas.choices.v1`: `{ "off": {} }` or `{ "video": { id, start, length, pan } }`. No record: automatic | 5000, refuses |
+| `setting` | `eq` | `{ on, preset?, gains }`: the equalizer (ten gains in dB, 32 Hz to 16 kHz), written and taken only by devices on which "Same Equalizer on All Devices" is on | 50, refuses |
+
+A song's id is `<provider>:<trackId>` (a stand-in's is the one of the song it stands in for).
 
 - **Data** is always an object, with fields that don't apply left out. An app that writes a record keeps the fields it
   doesn't know. A record it can't read is kept and passed on, but not shown. A name never gets another meaning.
@@ -468,6 +474,10 @@ a new kind of data is a new collection there and needs nothing from the hub. Bot
 - **Not shared** (the library isn't shared with this hub, or the hub has no library): changes wait on the device.
   **Private Session**: what the apps write by themselves while music plays isn't written at all; what the listener does
   by hand is, and records of other devices still come in.
+- **`trim`, `speed` and `canvas`** have stores of their own in the apps. Tempo, start and end keep the time of each change and
+  removal there, so what was set before the library was shared goes out with that time. A Canvas has none: the choices
+  from before are dated 1000 (long ago) and lose to any choice made since. Cases for the JSON of all four:
+  `Tests/SonglessLogicTests/Fixtures/setting-records.json`.
 - **Deleting a folder** removes only the `folder` record. A `place` whose `folder` isn't there counts as in no folder, on
   every device: its playlist is in Library as before. The `place` keeps the id, so undoing the deletion, or a change of
   the folder made later on another device (the later one wins), brings it back with everything in it. A playlist put into

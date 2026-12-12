@@ -2980,6 +2980,10 @@
     <value>Code</value>
     <comment>Code</comment>
   </data>
+  <data name="T_79759D1E" xml:space="preserve">
+    <value>What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers.</value>
+    <comment>What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers.</comment>
+  </data>
   <data name="T_799468B8" xml:space="preserve">
     <value>{0} couldn't save the key for your sign-ins. It tries again in a moment.</value>
     <comment>{0} couldn't save the key for your sign-ins. It tries again in a moment.</comment>
@@ -5743,6 +5747,10 @@
   <data name="T_F4D16D30" xml:space="preserve">
     <value>From Text or Screenshots</value>
     <comment>From Text or Screenshots</comment>
+  </data>
+  <data name="T_F5743460" xml:space="preserve">
+    <value>Same Equalizer on All Devices</value>
+    <comment>Same Equalizer on All Devices</comment>
   </data>
   <data name="T_F59D05FC" xml:space="preserve">
     <value>Unexpected sync response: {0}</value>

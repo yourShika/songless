@@ -273,6 +273,7 @@ public sealed partial class SettingsPage
             LyricsStyle = v.LyricsStyle,
             Accent = v.Accent,
             Equalizer = v.Equalizer,
+            SameEqualizer = v.SameEqualizer,
             DownloadLiked = v.DownloadLiked,
             Kept = [.. v.KeptCollections],
             Language = v.Language,
@@ -307,6 +308,7 @@ public sealed partial class SettingsPage
         v.CleanTitles = state.CleanTitles;
         v.LyricsStyle = state.LyricsStyle;
         v.Accent = state.Accent;
+        v.SameEqualizer = state.SameEqualizer;
         v.Language = state.Language;
         v.BackupCarried = state.Carried.Select(p => (p.Key, Value: CarriedElement(p.Value)))
             .Where(p => p.Value is not null).ToDictionary(p => p.Key, p => p.Value!.Value, StringComparer.Ordinal);

@@ -1691,3 +1691,7 @@
 "Story" = "Relacja";
 "Square" = "Kwadrat";
 "Song Colors" = "Kolory utworu";
+
+/* Sharing over the hub */
+"Same Equalizer on All Devices" = "Ten sam korektor na wszystkich urządzeniach";
+"What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers." = "Zmiany tutaj działają też na innych urządzeniach, na których ta opcja jest włączona, i odwrotnie. Przy różnych słuchawkach lub głośnikach lepiej zostawić ją wyłączoną.";

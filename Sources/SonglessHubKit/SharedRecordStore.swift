@@ -17,6 +17,10 @@ public final class SharedRecordStore {
         // shared-collections:begin
         SharedSpec<FolderRecord>.folder,
         SharedSpec<PlaceRecord>.place,
+        SharedSpec<TrimRecord>.trim,
+        SharedSpec<SpeedRecord>.speed,
+        SharedSpec<HubJSON>.canvas,
+        SharedSpec<EqualizerRecord>.setting,
         // shared-collections:end
     ]
 
