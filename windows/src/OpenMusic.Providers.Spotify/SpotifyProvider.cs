@@ -576,6 +576,13 @@ public sealed class SpotifyProvider : IMusicProvider
         return CreatePlaylistAsync(title, description, ct);
     }
 
+    /// <summary>Spotify has no delete: taking an own playlist out of the library is what its own apps do.</summary>
+    public Task DeletePlaylistAsync(string playlistId, PlaylistWriteAccount account, CancellationToken ct = default)
+    {
+        Check(account);
+        return SetInLibraryAsync([$"spotify:playlist:{playlistId}"], false, ct);
+    }
+
     private static string UrisJson(IEnumerable<string> uris, int? position = null)
     {
         using var stream = new MemoryStream();

@@ -1,5 +1,6 @@
 using System.Text;
 using OpenMusic.Core;
+using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 using OpenMusic.Providers.YouTube;
 using Microsoft.UI.Xaml;
@@ -11,9 +12,10 @@ namespace OpenMusic.App.Services;
 
 /// <summary>
 /// Playlists in and out: export as M3U8 (web links) or CSV, import such a file into a new Songless playlist, and
-/// convert a playlist to another service (the iPhone's Convert). Import and convert find each song by searching
-/// (title, artists, length must agree, <see cref="SongMatcher"/>), a few at a time, with progress and Cancel, and end
-/// with what wasn't found.
+/// convert a playlist to another service (the iPhone's Convert). Both find each song by searching, a few at a time, with
+/// progress and Cancel, and end with what wasn't found. Import takes the best match (title, artists and length must agree,
+/// <see cref="SongMatcher"/>); convert shows every match first (<see cref="Pages.ConvertPage"/>), and one that breaks off
+/// while the playlist is filled goes on later (<see cref="ConvertJobs"/>).
 /// </summary>
 public static class PlaylistTransfer
 {
@@ -99,7 +101,19 @@ public static class PlaylistTransfer
     private static List<IMusicProvider> Writable() =>
         S.Providers.Where(p => p.IsSignedIn && p.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing) && p.Capabilities.HasFlag(ProviderCapabilities.Search)).ToList();
 
-    public static async Task ConvertAsync(string title, ProviderId? from, Func<Task<IReadOnlyList<Track>?>> load)
+    /// <summary>The services' choices from earlier conversions, and conversions that aren't finished (the demo keeps both in
+    /// memory).</summary>
+    private static ConvertMemory Memory => _memory ??= new(S.IsDemo ? null : Path.Combine(AppServices.DataDirectory, "convert-choices.json"), LogLine);
+    private static ConvertMemory? _memory;
+    internal static ConvertJobs Jobs => _jobs ??= new(S.IsDemo ? null : Path.Combine(AppServices.DataDirectory, "convert-pending.json"), LogLine);
+    private static ConvertJobs? _jobs;
+
+    private static void LogLine(string message) => Log.Info("transfer: " + Log.Redact(message));
+
+    private static PlaylistWriteAccount AccountOf(IMusicProvider service) => new(service.AuthStatus.Account?.Id, service.Session);
+
+    /// <param name="source">Which playlist it is ("spotify:…", "mix:…"), so a conversion of it that broke off is found again.</param>
+    public static async Task ConvertAsync(string title, string source, ProviderId? from, Func<Task<IReadOnlyList<Track>?>> load)
     {
         var choices = new List<(string Tag, string Text)>();
         foreach (var p in Writable().Where(p => p.Id != from)) choices.Add((p.Id.RawValue(), p.Id.DisplayName()));
@@ -111,7 +125,7 @@ public static class PlaylistTransfer
         var body = new StackPanel { Spacing = 12 };
         body.Children.Add(new TextBlock
         {
-            Text = T("Makes a copy of this playlist on the service you pick: each song is looked up there by title, artist and length. Songs it can't find are listed at the end."),
+            Text = T("Each song is looked up on the service by its name, artist and length. You check the songs Songless isn't sure about before anything is created."),
             TextWrapping = TextWrapping.Wrap,
         });
         body.Children.Add(combo);
@@ -132,38 +146,166 @@ public static class PlaylistTransfer
         };
         if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
         if ((combo.SelectedItem as ComboBoxItem)?.Tag is not string target) return;
-        if (await load() is not { Count: > 0 } tracks) return;
 
-        IMusicProvider? service = target == SonglessTarget ? null : S.Providers.FirstOrDefault(p => p.Id.RawValue() == target);
-        var entries = tracks.Select(PlaylistFileEntry.Of).ToList();
-        // A Songless playlist holds any service's songs: those already playable stay as they are.
-        var results = service is null
-            ? tracks.Select((t, i) => new MatchResult(entries[i], t)).ToList()
-            : await MatchAsync(F("Converting “{0}”", title), entries, _ => [service], tracks);
-        if (results is null) return;
-        var found = results.Where(r => r.Track is not null).Select(r => r.Track!).ToList();
-        if (found.Count == 0)
+        var service = target == SonglessTarget ? null : S.Providers.FirstOrDefault(p => p.Id.RawValue() == target);
+        if (service is not null && Jobs.For(source, service.Id) is { } unfinished)
         {
-            await SummaryAsync(T("Nothing Found"), F("None of the {0} songs were found on {1}.", tracks.Count, service?.Id.DisplayName() ?? ProductInfo.Name), results, null);
+            if (Jobs.IsFilling(unfinished.Id)) Shell.ShowNotice(F("Adding {0} of {1}…", unfinished.Done, unfinished.Total), InfoBarSeverity.Informational);
+            else await ResumeAsync(unfinished, service);
             return;
         }
+        if (await load() is not { Count: > 0 } tracks) return;
         if (service is null)
         {
-            var mix = S.Mixes.Create(title, found);
-            Shell.ShowNotice(F("Made the {0} playlist “{1}”", ProductInfo.Name, title), InfoBarSeverity.Success, T("Open"), () => Shell.Navigate("mix", mix.Id.ToString()));
+            // A Songless playlist holds any service's songs: those already playable stay as they are.
+            OpenMix(S.Mixes.Create(title, tracks));
+            return;
+        }
+        var session = new ConvertSession(title, source, tracks, service, Memory, Jobs, LogLine);
+        if (await ProgressAsync(F("Converting “{0}”", title), tracks.Count, n => F("Looking up {0} of {1}…", n, tracks.Count), session.MatchAsync))
+            Shell.Navigate("convert", session);
+    }
+
+    private static void OpenMix(Mix mix) =>
+        Shell.ShowNotice(F("Made the {0} playlist “{1}”", ProductInfo.Name, mix.Title), InfoBarSeverity.Success, T("Open"), () => Shell.Navigate("mix", mix.Id.ToString()));
+
+    /// <summary>The review page's Create (or Continue, when an earlier try broke off).</summary>
+    public static async Task CreateAsync(ConvertSession session)
+    {
+        if (session.IsCreating) return;
+        var service = session.Target;
+        var name = service.Id.DisplayName();
+        if (session.SaveAsMix && session.Job is null)
+        {
+            session.Remember();
+            var mix = S.Mixes.Create(session.FinalName, session.Included);
+            Shell.CloseConvert(session);
+            OpenMix(mix);
             return;
         }
         try
         {
-            var account = new PlaylistWriteAccount(service.AuthStatus.Account?.Id, service.Session);
-            var created = await service.CreatePlaylistAsync(title, F("Converted with {0}", ProductInfo.Name), account);
-            foreach (var chunk in found.Chunk(50)) await service.AddAsync(chunk, created.ProviderID, account);
-            await SummaryAsync(T("Playlist Converted"), F("{0} of {1} songs are in “{2}” on {3}.", found.Count, tracks.Count, title, service.Id.DisplayName()), results,
-                () => Shell.Navigate("playlist", AppServices.PageId(service.Id, created.ProviderID)));
+            var done = await session.CreateAsync(AccountOf(service), F("Converted with {0}", ProductInfo.Name));
+            Shell.RefreshPlaylists();
+            Shell.CloseConvert(session);
+            var missing = session.LeftOut.Select(t => new MatchResult(PlaylistFileEntry.Of(t), null)).ToList();
+            await SummaryAsync(T("Playlist Converted"), F("{0} of {1} songs are in “{2}” on {3}.", done.Total, session.Rows.Count, done.Title, name), missing,
+                () => OpenPlaylist(service, done.PlaylistId), session.Rows.Any(r => r.Skipped) ? "Left out ({0})" : "Not found ({0})");
         }
         catch (Exception e)
         {
-            Shell.ShowNotice(F("Couldn't make the playlist on {0}. {1}", service.Id.DisplayName(), e.Message), InfoBarSeverity.Error);
+            LogLine($"couldn't finish the playlist on {name}: {e.Message}");
+            if (session.Job is not { } job)
+            {
+                Shell.ShowNotice(F("Couldn't make the playlist on {0}. {1}", name, e.Message), InfoBarSeverity.Error);
+                return;
+            }
+            Shell.RefreshPlaylists();
+            switch (await AskAsync(job, name, e.Message))
+            {
+                case ContentDialogResult.Primary: await CreateAsync(session); break;
+                case ContentDialogResult.Secondary: await DiscardAsync(session); break;
+            }
+        }
+    }
+
+    /// <summary>Deletes the playlist an unfinished conversion made; the review page stays, to change something and start over.</summary>
+    public static Task DiscardAsync(ConvertSession session) =>
+        session.Job is { } job ? DeleteAsync(job, () => session.DiscardAsync(AccountOf(session.Target))) : Task.CompletedTask;
+
+    private static async Task DeleteAsync(ConvertJob job, Func<Task> delete)
+    {
+        try
+        {
+            await delete();
+            Shell.RefreshPlaylists();
+            Shell.ShowNotice(F("Deleted “{0}”", job.Title), InfoBarSeverity.Informational);
+        }
+        catch (Exception e)
+        {
+            Shell.ShowNotice(F("Couldn't delete “{0}”. {1}", job.Title, e.Message), InfoBarSeverity.Error);
+        }
+    }
+
+    private static void OpenPlaylist(IMusicProvider service, string id) => Shell.Navigate("playlist", AppServices.PageId(service.Id, id));
+
+    /// <summary>A conversion that stopped partway: go on, or delete the half-filled playlist.</summary>
+    private static Task<ContentDialogResult> AskAsync(ConvertJob job, string service, string? why) => Dialogs.ShowAsync(new ContentDialog
+    {
+        Title = T("This Conversion Isn't Finished"),
+        Content = new TextBlock
+        {
+            Text = F("{0} of {1} songs are in “{2}” on {3}.", job.Done, job.Total, job.Title, service) + " " + T("Continue adds the rest.") + (string.IsNullOrEmpty(why) ? "" : "\n\n" + why),
+            TextWrapping = TextWrapping.Wrap,
+        },
+        PrimaryButtonText = T("Continue"),
+        SecondaryButtonText = T("Delete Playlist"),
+        CloseButtonText = T("Not Now"),
+        DefaultButton = ContentDialogButton.Primary,
+    });
+
+    /// <summary>Convert asked for again for a playlist whose conversion broke off (Songless may have been closed since):
+    /// its songs and choices are the saved ones.</summary>
+    private static async Task ResumeAsync(ConvertJob job, IMusicProvider service)
+    {
+        var name = service.Id.DisplayName();
+        string? why = null;
+        while (true)
+        {
+            switch (await AskAsync(job, name, why))
+            {
+                case ContentDialogResult.Secondary:
+                    await DeleteAsync(job, () => Jobs.DeleteAsync(job, service, AccountOf(service)));
+                    return;
+                case not ContentDialogResult.Primary: return;
+            }
+            try
+            {
+                var finished = await ProgressAsync(F("Converting “{0}”", job.Title), job.Total, n => F("Adding {0} of {1}…", n, job.Total),
+                    (progress, ct) => Jobs.FillAsync(job, service, AccountOf(service), resumes: true, j => progress(j.Done), ct));
+                Shell.RefreshPlaylists();
+                if (!finished) return;
+                await SummaryAsync(T("Playlist Converted"), F("{0} of {1} songs are in “{2}” on {3}.", job.Total, job.Total, job.Title, name), [], () => OpenPlaylist(service, job.PlaylistId));
+                return;
+            }
+            catch (Exception e)
+            {
+                LogLine($"couldn't finish the playlist on {name}: {e.Message}");
+                why = e.Message;
+                job = Jobs.All.FirstOrDefault(j => j.Id == job.Id) ?? job;
+            }
+        }
+    }
+
+    /// <summary>Runs <paramref name="work"/> under a dialog with a progress bar and Cancel. False when cancelled; what it
+    /// throws comes out here.</summary>
+    private static async Task<bool> ProgressAsync(string title, int total, Func<int, string> text, Func<Action<int>, CancellationToken, Task> work)
+    {
+        using var cts = new CancellationTokenSource();
+        var bar = new ProgressBar { Maximum = total, Value = 0, MinWidth = 320 };
+        var status = new TextBlock { Text = text(0) };
+        var panel = new StackPanel { Spacing = 12 };
+        panel.Children.Add(status);
+        panel.Children.Add(bar);
+        var dialog = new ContentDialog { Title = title, Content = panel, CloseButtonText = T("Cancel") };
+        var shown = Dialogs.ShowAsync(dialog);
+        // Started here, on the UI thread: the progress callback comes back to it.
+        var running = work(n =>
+        {
+            bar.Value = n;
+            status.Text = text(n);
+        }, cts.Token);
+        if (await Task.WhenAny(running, shown) == shown) cts.Cancel(); // Closed (Cancel or Esc) before the end.
+        else dialog.Hide();
+        await shown;
+        try
+        {
+            await running;
+            return !cts.IsCancellationRequested;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
         }
     }
 
@@ -214,7 +356,7 @@ public static class PlaylistTransfer
     }
 
     /// <summary>What came of it, with the songs that weren't found listed (they can be copied as text).</summary>
-    private static async Task SummaryAsync(string title, string message, IReadOnlyList<MatchResult> results, Action? open)
+    private static async Task SummaryAsync(string title, string message, IReadOnlyList<MatchResult> results, Action? open, string missingTitle = "Not found ({0})")
     {
         var missing = results.Where(r => r.Track is null).Select(r => (Title: OpenMusic.Core.Support.TitleNoise.Display(r.Entry.Title), r.Entry.Artist))
             .Select(e => e.Artist.Length > 0 ? $"{e.Artist} – {e.Title}" : e.Title).ToList();
@@ -222,7 +364,7 @@ public static class PlaylistTransfer
         panel.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
         if (missing.Count > 0)
         {
-            panel.Children.Add(new TextBlock { Text = F("Not found ({0})", missing.Count), Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
+            panel.Children.Add(new TextBlock { Text = F(missingTitle, missing.Count), Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
             var list = new TextBox
             {
                 Text = string.Join("\r\n", missing),

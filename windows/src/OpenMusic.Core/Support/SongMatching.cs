@@ -5,7 +5,8 @@ namespace OpenMusic.Core.Support;
 
 /// <summary>
 /// Tells whether a song on one service is the same recording as a song on another, from title, artists and length
-/// alone (Swift: <c>SongMatching</c> and <c>SongMatching.Upload</c>, same numbers). Used by the SoundCloud stand-in.
+/// alone (Swift: <c>SongMatching</c> and <c>SongMatching.Upload</c>, same numbers). Used by the SoundCloud stand-in and
+/// Convert Playlist.
 /// </summary>
 public static class SongMatching
 {
@@ -50,6 +51,14 @@ public static class SongMatching
         Version.SpedUp => "spedUp",
         Version.RadioEdit => "radioEdit",
         _ => v.ToString().ToLowerInvariant(),
+    };
+
+    /// <summary>Its name, as titles write it ("Sped Up").</summary>
+    public static string Label(this Version v) => v switch
+    {
+        Version.SpedUp => "Sped Up",
+        Version.RadioEdit => "Radio Edit",
+        _ => v.ToString(),
     };
 
     /// <summary>Word sequences (normalized) that mark it.</summary>
@@ -209,6 +218,56 @@ public static class SongMatching
         value -= 35 * Math.Min(2, versionDifference.Count);
 
         return new Score(Math.Clamp(value, 0, 100), titleMatches, artistMatches, difference, versionDifference, have.Versions);
+    }
+
+    // MARK: Verdict
+
+    public enum Confidence { Confident, Unsure, NotFound }
+
+    /// <summary>Below this nothing is offered as a match.</summary>
+    public const int CandidateScore = 40;
+
+    /// <summary>What a copy that plays only through a stand-in (SoundCloud's protected songs) ranks lower.</summary>
+    private const int ProtectedPenalty = 15;
+
+    /// <summary>A search result and how well it stands for the song.</summary>
+    public sealed record Candidate(Track Track, Score Score);
+
+    /// <summary>Sorts candidates best first and says how sure the best one is. Unplayable and repeated ones are left out,
+    /// protected copies rank a little lower.</summary>
+    public static (IReadOnlyList<Candidate> Ranked, Confidence Confidence) Rank(IEnumerable<Track> candidates, Track song)
+    {
+        var seen = new HashSet<string>();
+        static int Order(Candidate c) => c.Score.Value - (c.Track.Extra.GetValueOrDefault("protected") == "1" ? ProtectedPenalty : 0);
+        var ranked = candidates.Where(c => seen.Add(c.Id) && c.IsPlayable)
+            .Select(c => new Candidate(c, ScoreOf(c, song)))
+            .OrderByDescending(Order).ToList();
+        if (ranked.Count == 0 || ranked[0].Score.Value < CandidateScore) return (ranked, Confidence.NotFound);
+        var best = ranked[0];
+        if (best.Score.Value < ConfidentScore || !best.Score.TitleMatches || !best.Score.ArtistMatches || best.Score.VersionDifference.Count > 0)
+            return (ranked, Confidence.Unsure);
+        // A close runner-up only matters when it is another recording (other length, other version, other name):
+        // the same song twice (single and album) is no doubt.
+        if (ranked.Count > 1 && ranked[1] is var runner && runner.Score.Value >= best.Score.Value - 8)
+        {
+            var sameCut = Math.Abs((runner.Track.Duration ?? 0) - (best.Track.Duration ?? 0)) <= 3;
+            var sameKind = runner.Score.CandidateVersions.SetEquals(best.Score.CandidateVersions)
+                && Parts(runner.Track.Title).Base == Parts(best.Track.Title).Base;
+            if (!(sameCut && sameKind)) return (ranked, Confidence.Unsure);
+        }
+        return (ranked, Confidence.Confident);
+    }
+
+    /// <summary>What to search for: the song's name with its version words, then the main artist.</summary>
+    public static string Query(Track song)
+    {
+        var versions = Parts(song.Title).Versions.Select(v => v.Label().ToLowerInvariant()).Order(StringComparer.Ordinal);
+        // The original title minus brackets keeps the spelling the services index ("Don't", not "don t").
+        var name = song.Title;
+        foreach (var (open, close) in new[] { ('(', ')'), ('[', ']') })
+            while (name.IndexOf(open) is var a and >= 0 && name.IndexOf(close, a) is var z and >= 0) name = name.Remove(a, z - a + 1);
+        if (name.IndexOf(" - ", StringComparison.Ordinal) is var at and >= 0) name = name[..at];
+        return string.Join(' ', new[] { name.Trim() }.Concat(versions).Append(song.Artists.FirstOrDefault()?.Name ?? "").Where(s => s.Length > 0));
     }
 
     // MARK: Uploads

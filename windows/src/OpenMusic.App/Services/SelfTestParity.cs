@@ -10,7 +10,8 @@ namespace OpenMusic.App.Services;
 /// pastes into Search; <c>offline on|off|auto</c> pretends the network is gone; <c>keep-first</c> keeps the first Songless
 /// playlist downloaded; <c>download-first &lt;n&gt;</c> saves the first songs of the demo's first album; <c>share-first</c>
 /// logs the first Songless playlist's share text; <c>screen-keeper</c> logs whether the display is kept on; <c>backup-restore &lt;file&gt;</c> and <c>backup-save &lt;file&gt;</c>
-/// restore and save a backup without the file pickers.
+/// restore and save a backup without the file pickers; <c>convert &lt;n&gt;</c> converts the demo's n-th playlist and
+/// <c>add-fails &lt;n&gt;</c> breaks the next conversion off after n songs.
 /// </summary>
 internal static class SelfTestParity
 {
@@ -39,6 +40,35 @@ internal static class SelfTestParity
                     await Task.Delay(800);
                     Log.Info($"selftest: now playing {services.Player.Current?.Title} (expected {songs[Math.Min(1, songs.Count - 1)].Title})");
                 }
+                return true;
+            case "convert":
+                // The n-th playlist of the demo's main service, as its Convert Playlist… does.
+                if (services.Mock is { } convertFrom)
+                {
+                    var list = convertFrom.Catalog.Playlists[int.TryParse(arg, out var at) ? at : 0];
+                    var songs = convertFrom.Catalog.PlaylistTracks[list.ProviderID].ToList();
+                    // Spotify's demo catalog has other artists: it gets most of these, every fourth song only as a live take and a remix.
+                    if (services.ProviderFor(ProviderId.Spotify) is OpenMusic.Core.Mock.MockProvider there)
+                    {
+                        there.MirrorArtists(convertFrom, [.. songs.SelectMany(t => t.Artists).Select(a => a.Name).Distinct().Skip(1)]);
+                        foreach (var tracks in there.Catalog.AlbumTracks.Values)
+                        {
+                            if (tracks.Any(t => t.Title.EndsWith("(Live)"))) continue;
+                            for (var i = tracks.Count - 1; i >= 0; i--)
+                            {
+                                if (i % 4 != 2) continue;
+                                tracks.Add(tracks[i] with { ProviderID = tracks[i].ProviderID + "-remix", Title = tracks[i].Title + " (Remix)", Duration = tracks[i].Duration + 18 });
+                                tracks[i] = tracks[i] with { Title = tracks[i].Title + " (Live)", Duration = tracks[i].Duration + 14 };
+                            }
+                        }
+                    }
+                    _ = PlaylistTransfer.ConvertAsync(list.Title, list.Id, list.Provider, () => Task.FromResult<IReadOnlyList<Track>?>(songs));
+                }
+                return true;
+            case "add-fails":
+                // The next time songs are added to a Spotify playlist, only the first n arrive.
+                if (services.ProviderFor(ProviderId.Spotify) is OpenMusic.Core.Mock.MockProvider to)
+                    to.AddFailure = (int.Parse(arg), ProviderException.Network("The connection was lost."));
                 return true;
             case "offline":
                 DownloadCenter.Shared.ForceOffline(arg switch { "on" => true, "off" => false, _ => null });

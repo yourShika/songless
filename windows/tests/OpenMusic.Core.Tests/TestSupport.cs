@@ -205,9 +205,12 @@ internal sealed class FakeProvider(ProviderId id = ProviderId.YouTubeMusic) : IM
     /// <summary>What every search answers, and how many were made.</summary>
     public SearchResults SearchResult { get; set; } = new();
     public int Searches { get; private set; }
+    /// <summary>So many searches are refused first ("too many requests").</summary>
+    public int RefuseSearches { get; set; }
     public Task<SearchResults> SearchAsync(string query, SearchScope scope, CancellationToken ct = default)
     {
         Searches++;
+        if (RefuseSearches-- > 0) throw ProviderException.RateLimited();
         return Task.FromResult(SearchResult);
     }
     public Task<IReadOnlyList<string>> SearchSuggestionsAsync(string query, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);

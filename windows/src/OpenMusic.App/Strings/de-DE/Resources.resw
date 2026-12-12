@@ -152,10 +152,6 @@
     <value>Farbe {0}</value>
     <comment>Color {0}</comment>
   </data>
-  <data name="T_06F7A15F" xml:space="preserve">
-    <value>Legt eine Kopie dieser Playlist auf dem gewählten Dienst an: Jeder Song wird dort nach Titel, Künstler und Länge gesucht. Was nicht gefunden wird, steht am Ende in einer Liste.</value>
-    <comment>Makes a copy of this playlist on the service you pick: each song is looked up there by title, artist and length. Songs it can't find are listed at the end.</comment>
-  </data>
   <data name="T_07000CBC" xml:space="preserve">
     <value>Meine Playlists</value>
     <comment>My Playlists</comment>
@@ -499,10 +495,6 @@
   <data name="T_108EBE82" xml:space="preserve">
     <value>Prüfe deine Verbindung und versuch es noch einmal.</value>
     <comment>Check your connection, then try again.</comment>
-  </data>
-  <data name="T_108ED441" xml:space="preserve">
-    <value>Auf dem iPhone: Einstellungen › Geräte › Koppeln, dann diesen Code scannen oder die Ziffern eingeben. Der Code gilt einmal, 5 Minuten lang.</value>
-    <comment>On the iPhone: Settings › Devices › Pair, then scan this code or type the numbers. The code works once, for 5 minutes.</comment>
   </data>
   <data name="T_10C37E32" xml:space="preserve">
     <value>Wirkt bei YouTube Music, SoundCloud und geladenen Songs. Spotifys Audio ist geschützt und läuft unverändert.</value>
@@ -1104,6 +1096,10 @@
     <value>Dieser Code ist falsch. Prüfe die neueste E-Mail von {0} und versuche es noch einmal oder fordere einen neuen Code an.</value>
     <comment>That code isn't right. Check the newest email from {0} and try again, or send a new code.</comment>
   </data>
+  <data name="T_26305E5D" xml:space="preserve">
+    <value>In der Playlist</value>
+    <comment>In the playlist</comment>
+  </data>
   <data name="T_26307BEA" xml:space="preserve">
     <value>10 Sekunden vor</value>
     <comment>Forward 10 Seconds</comment>
@@ -1167,6 +1163,10 @@
   <data name="T_27E9EEA6" xml:space="preserve">
     <value>Zufällig &amp; Entdecken: Nach jedem ein oder zwei Songs kommt ein neuer, der passt.</value>
     <comment>Shuffle &amp; Discover: a new song that fits after every one or two.</comment>
+  </data>
+  <data name="T_28270BED" xml:space="preserve">
+    <value>Ausgelassen ({0})</value>
+    <comment>Left out ({0})</comment>
   </data>
   <data name="T_2862E180" xml:space="preserve">
     <value>Kein Spotify-Connect-Gerät verfügbar. Öffne Spotify auf einem Telefon, Lautsprecher oder Computer, der mit deinem Account angemeldet ist.</value>
@@ -1380,6 +1380,10 @@
     <value>Gerät umbenennen</value>
     <comment>Rename Device</comment>
   </data>
+  <data name="T_2E4231D8" xml:space="preserve">
+    <value>Anderer Treffer</value>
+    <comment>Other Match</comment>
+  </data>
   <data name="T_2E49AF81" xml:space="preserve">
     <value>Dein Account hat den Schlüssel für die Anmeldungen bei YouTube Music und Spotify ersetzt, und dieses iPhone hat das verpasst. Frag erneut und vergleiche dann den Code mit deinem anderen Gerät.</value>
     <comment>Your account replaced the key for its YouTube Music and Spotify sign-ins, and this iPhone missed it. Ask again, then compare the code with your other device.</comment>
@@ -1475,6 +1479,10 @@
   <data name="T_305F2CD4" xml:space="preserve">
     <value>Auf {0} läuft der {1}-Server mit aktivierter Anmeldung. „Diesen Server verwenden“ meldet dieses iPhone dort an.</value>
     <comment>{0} runs the {1} server with sign-in on. Use This Server signs this iPhone in there.</comment>
+  </data>
+  <data name="T_307773E0" xml:space="preserve">
+    <value>Treffer suchen</value>
+    <comment>Find a Match</comment>
   </data>
   <data name="T_3094D354" xml:space="preserve">
     <value>Dieses Backup wiederherstellen?</value>
@@ -2611,6 +2619,10 @@
   <data name="T_57CFDAF1" xml:space="preserve">
     <value>Lieben</value>
     <comment>Love</comment>
+  </data>
+  <data name="T_57D72494" xml:space="preserve">
+    <value>Füge {0} von {1} hinzu …</value>
+    <comment>Adding {0} of {1}…</comment>
   </data>
   <data name="T_57EAB338" xml:space="preserve">
     <value>Die Musik stoppt in {0}.</value>
@@ -4216,6 +4228,10 @@
     <value>Keine Kamera</value>
     <comment>No Camera</comment>
   </data>
+  <data name="T_91B0D8CB" xml:space="preserve">
+    <value>Mit „Weiter“ kommen die übrigen dazu.</value>
+    <comment>Continue adds the rest.</comment>
+  </data>
   <data name="T_91DEBABF" xml:space="preserve">
     <value>Zum Album</value>
     <comment>Go to Album</comment>
@@ -4744,6 +4760,10 @@
     <value>Innerhalb von Alben nicht überblenden</value>
     <comment>Don't Crossfade Within Albums</comment>
   </data>
+  <data name="T_A56038B5" xml:space="preserve">
+    <value>Prüfe die Songs, bei denen Songless unsicher ist, bevor die Playlist erstellt wird.</value>
+    <comment>Check the songs Songless isn't sure about before the playlist is created.</comment>
+  </data>
   <data name="T_A564642A" xml:space="preserve">
     <value>1 Stunde</value>
     <comment>1 Hour</comment>
@@ -4939,6 +4959,10 @@
   <data name="T_AC89B89D" xml:space="preserve">
     <value>Nimm Strg, Alt, Umschalt oder Win mit einer Taste.</value>
     <comment>Use Ctrl, Alt, Shift or Win with a key.</comment>
+  </data>
+  <data name="T_AC968C74" xml:space="preserve">
+    <value>Auf dem iPhone: Einstellungen › Geräte &amp; Hub › Mit einem Hub koppeln, dann diesen Code scannen oder die Ziffern eingeben. Der Code gilt einmal, 5 Minuten lang.</value>
+    <comment>On the iPhone: Settings › Devices &amp; Hub › Pair with a Hub, then scan this code or type the numbers. The code works once, for 5 minutes.</comment>
   </data>
   <data name="T_ACAB934F" xml:space="preserve">
     <value>Den laufenden Song liken</value>
@@ -5616,6 +5640,10 @@
     <value>Canvas für alle Songs ausschalten</value>
     <comment>Turn Off Canvas for All Songs</comment>
   </data>
+  <data name="T_C506A344" xml:space="preserve">
+    <value>Diese Übertragung ist nicht fertig</value>
+    <comment>This Conversion Isn't Finished</comment>
+  </data>
   <data name="T_C50CD8BB" xml:space="preserve">
     <value>Früher</value>
     <comment>Earlier</comment>
@@ -5708,6 +5736,10 @@
     <value>Neon</value>
     <comment>Neon</comment>
   </data>
+  <data name="T_C9153C41" xml:space="preserve">
+    <value>Suche läuft …</value>
+    <comment>Searching…</comment>
+  </data>
   <data name="T_C91EB13E" xml:space="preserve">
     <value>Voreinstellung</value>
     <comment>Preset</comment>
@@ -5747,6 +5779,10 @@
   <data name="T_CA0F858E" xml:space="preserve">
     <value>Wird geladen ({0})</value>
     <comment>Downloading ({0})</comment>
+  </data>
+  <data name="T_CA3A5BFC" xml:space="preserve">
+    <value>„{0}“ konnte nicht gelöscht werden. {1}</value>
+    <comment>Couldn't delete “{0}”. {1}</comment>
   </data>
   <data name="T_CA8493C5" xml:space="preserve">
     <value>Auf {0} hat sich nichts geändert.</value>
@@ -6971,10 +7007,6 @@
   <data name="T_FB0CAC16" xml:space="preserve">
     <value>Singles &amp; EPs</value>
     <comment>Singles &amp; EPs</comment>
-  </data>
-  <data name="T_FB466E0E" xml:space="preserve">
-    <value>Optional. Songless funktioniert auch ohne ihn vollständig; du kannst ihn jederzeit unter Einstellungen › Geräte einrichten.</value>
-    <comment>Optional. Songless works fully without it; you can set it up any time in Settings › Devices.</comment>
   </data>
   <data name="T_FB8B0AE1" xml:space="preserve">
     <value>Netzwerkfehler: {0}</value>

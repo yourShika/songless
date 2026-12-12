@@ -406,7 +406,7 @@ public sealed partial class SettingsPage
         }
         content.Children.Add(new TextBlock
         {
-            Text = T("On the iPhone: Settings › Devices › Pair, then scan this code or type the numbers. The code works once, for 5 minutes."),
+            Text = T("On the iPhone: Settings › Devices & Hub › Pair with a Hub, then scan this code or type the numbers. The code works once, for 5 minutes."),
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 360,
             Style = Ui.Style("OpenMusicSecondaryTextStyle"),

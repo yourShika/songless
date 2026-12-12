@@ -115,6 +115,9 @@ public interface IMusicProvider : INotifyPropertyChanged
         InsertAsync(tracks, playlistId, position, ct);
     Task<Playlist> CreatePlaylistAsync(string title, string? description, PlaylistWriteAccount account, CancellationToken ct = default) =>
         CreatePlaylistAsync(title, description, ct);
+    /// <summary>Deletes one of the listener's own playlists, only as <paramref name="account"/>.</summary>
+    Task DeletePlaylistAsync(string playlistId, PlaylistWriteAccount account, CancellationToken ct = default) =>
+        throw ProviderException.NotSupported("Deleting playlists");
     /// <summary>Like or unlike bound to <paramref name="account"/>: nothing is sent (<see cref="PlaylistEditException.AccountChanged"/>)
     /// when the credentials belong to another account by then.</summary>
     Task SetLikedAsync(Track track, bool liked, PlaylistWriteAccount account, CancellationToken ct = default) =>
