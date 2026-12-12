@@ -242,4 +242,26 @@ public class PlaylistFoldersTests
         Assert.Equal([YouTube, Spotify], device.Folders.Pinned);
         Assert.Equal(2, device.Store.Get(PlaylistFolders.Places).Count);
     }
+
+    [Fact]
+    public void PlaylistsAreShownWhereTheyBelong()
+    {
+        var device = new Device();
+        var folders = device.Folders;
+        var a = folders.Create("A")!;
+        var empty = folders.Create("B")!;
+        var rest = PlaylistRef.Service(ProviderId.SoundCloud, "9");
+        folders.Put([Mix, YouTube, Spotify], a.Id);
+        folders.SetPinned(Spotify, true);
+        (PlaylistRef Id, string Title)[] all = [(rest, "Z"), (Mix, "b 10"), (YouTube, "a"), (Spotify, "C")];
+        var shelf = folders.Arrange(all, p => p.Id, p => p.Title, _ => 5);
+        Assert.Equal([Mix, Spotify], shelf.Pinned.Select(p => p.Id));
+        Assert.Equal([a.Id, empty.Id], shelf.Folders.Select(f => f.Folder.Id));
+        Assert.Equal([YouTube, Mix, Spotify], shelf.Folders[0].Playlists.Select(p => p.Id));
+        Assert.Equal([rest], shelf.Rest.Select(p => p.Id));
+        Assert.Equal([Spotify, YouTube], folders.Placed);
+        folders.Delete(a.Id);
+        Assert.Equal([rest, YouTube], folders.Arrange(all, p => p.Id, p => p.Title, _ => 5).Rest.Select(p => p.Id));
+        Assert.Equal([Spotify], folders.Placed);
+    }
 }

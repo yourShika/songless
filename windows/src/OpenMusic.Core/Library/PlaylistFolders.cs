@@ -273,6 +273,48 @@ public sealed class PlaylistFolders
     /// <summary>What is kept about a playlist: its title and cover when it was put into a folder or pinned.</summary>
     public PlaceRecord? PlaceOf(PlaylistRef playlist) => _places.Get(playlist.Id);
 
+    // MARK: Showing
+
+    /// <summary>Playlists as Library shows them: the pinned ones, the folders with theirs, then the rest.</summary>
+    public sealed record Shelf<T>(IReadOnlyList<T> Pinned, IReadOnlyList<(PlaylistFolder Folder, IReadOnlyList<T> Playlists)> Folders, IReadOnlyList<T> Rest);
+
+    /// <summary>Puts <paramref name="items"/> where they belong. A pinned one that is in a folder is in both places; in a
+    /// folder they go by title, the rest stays as it came.</summary>
+    /// <param name="mixPin">When a Songless playlist was pinned, Unix ms (<see cref="Mix.Pinned"/>).</param>
+    public Shelf<T> Arrange<T>(IEnumerable<T> items, Func<T, PlaylistRef> id, Func<T, string> title, Func<T, long?> mixPin)
+    {
+        var pinned = new List<(T Item, long At)>();
+        var rest = new List<T>();
+        var inFolder = new Dictionary<string, List<T>>(StringComparer.Ordinal);
+        foreach (var item in items)
+        {
+            var playlist = id(item);
+            var folder = FolderOf(playlist);
+            var pin = playlist.MixId is null ? PinnedAt(playlist) : mixPin(item);
+            if (pin is { } at) pinned.Add((item, at));
+            if (folder is not null)
+            {
+                if (!inFolder.TryGetValue(folder, out var list)) inFolder[folder] = list = [];
+                list.Add(item);
+            }
+            if (pin is null && folder is null) rest.Add(item);
+        }
+        return new Shelf<T>([.. pinned.OrderBy(p => p.At).Select(p => p.Item)],
+            [.. All.Select(f => (f, (IReadOnlyList<T>)[.. inFolder.GetValueOrDefault(f.Id, []).OrderBy(title, StringComparer.CurrentCultureIgnoreCase)]))], rest);
+    }
+
+    /// <summary>A service's playlists and albums that are pinned or in a folder, for those that aren't in the listener's library
+    /// there: what is kept about them (<see cref="PlaceOf"/>) is enough to show them.</summary>
+    public IReadOnlyList<PlaylistRef> Placed
+    {
+        get
+        {
+            var folders = All.Select(f => f.Id).ToHashSet(StringComparer.Ordinal);
+            return [.. _places.All.Where(p => p.Value.Pinned is not null || p.Value.Folder is { } folder && folders.Contains(folder))
+                .Select(p => new PlaylistRef(p.Key)).Where(p => p.MixId is null).OrderBy(p => p.Id, StringComparer.Ordinal)];
+        }
+    }
+
     // MARK: Writing
 
     private bool Write(IReadOnlyCollection<PlaylistRef> playlists, IReadOnlyDictionary<PlaylistRef, (string Title, string? Cover)>? about,
