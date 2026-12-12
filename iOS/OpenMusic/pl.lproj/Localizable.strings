@@ -1459,4 +1459,4 @@
 "From now on this song ends at %@." = "Od teraz ten utwór kończy się na %@.";
 "The song plays from start to end again." = "Utwór znowu gra od początku do końca.";
 "Soft Next" = "Łagodne przejście przy „Następny”";
-"Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once." = "„Następny” wprowadza następny utwór przez dwie sekunden, gdy jest już wczytany. W innym razie zmienia go od razu.";
+"Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once." = "„Następny” wprowadza następny utwór przez dwie sekundy, gdy jest już wczytany. W innym razie zmienia go od razu.";
