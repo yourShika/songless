@@ -12,16 +12,16 @@ import Testing
         var level: Double?
     }
 
-    static let test = SharedSpec<TestRecord>("test", cap: 3)
-    static let full = SharedSpec<TestRecord>("full", cap: 2, whenFull: .refuse)
-    static let auto = SharedSpec<TestRecord>("auto", cap: 10, isAutomatic: true)
-    static let specs: [any AnySharedSpec] = [test, full, auto]
+    nonisolated static let test = SharedSpec<TestRecord>("test", cap: 3)
+    nonisolated static let full = SharedSpec<TestRecord>("full", cap: 2, whenFull: .refuse)
+    nonisolated static let auto = SharedSpec<TestRecord>("auto", cap: 10, isAutomatic: true)
+    nonisolated static let specs: [any AnySharedSpec] = [test, full, auto]
     nonisolated static let start: Int64 = 1_773_518_400_000
 
     // MARK: A hub and devices
 
     /// As the real hub keeps them (hub/src/Songless.Hub/Storage/LibraryStore.cs), two records a page.
-    final class Hub {
+    @MainActor final class Hub {
         let id: String
         private var records: [String: HubLibraryRecord] = [:]
         private var revision: Int64 = 0
@@ -59,7 +59,7 @@ import Testing
         }
     }
 
-    final class World {
+    @MainActor final class World {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("shared-records-\(UUID().uuidString)")
         var now = SharedRecordsTests.start
         var hubs: [String: Hub] = ["first": Hub("first")]
@@ -80,7 +80,7 @@ import Testing
     }
 
     /// What HubLibrarySync does around the store.
-    final class Device {
+    @MainActor final class Device {
         let name: String
         unowned let world: World
         var ahead: Int64 = 0

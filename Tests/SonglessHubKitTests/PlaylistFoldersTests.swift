@@ -5,7 +5,7 @@ import Testing
 /// Folders in Library and pinned service playlists (collections `folder` and `place`). C# twin: PlaylistFoldersTests.cs.
 @MainActor
 @Suite struct PlaylistFoldersTests {
-    final class Device {
+    @MainActor final class Device {
         var now: Int64 = 1_773_518_400_000
         private(set) var store: SharedRecordStore!
         private(set) var folders: PlaylistFolders!

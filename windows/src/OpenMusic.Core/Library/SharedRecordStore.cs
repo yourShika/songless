@@ -1,0 +1,306 @@
+using System.Text.Json.Nodes;
+using OpenMusic.Core.Support;
+
+namespace OpenMusic.Core.Library;
+
+// Port of Sources/SonglessHubKit/SharedRecordStore.swift: the same rules, the same files.
+
+/// <summary>A page of the hub's library (<c>library.sync</c>).</summary>
+public sealed record SharedPage(long Revision, bool More, IReadOnlyList<SharedRecord> Records);
+
+/// <summary>
+/// Everything small that is the same on every device and has no store of its own: one collection of records each (a song, a
+/// playlist or a folder by its id, with a little data), kept in <c>&lt;directory&gt;\&lt;collection&gt;.json</c>, shared
+/// through the Songless Hub (hub/PROTOCOL.md 7a, "Further collections") and in the backup file (<c>shared</c>,
+/// docs/backup.md).
+/// <para>A feature declares its collection (<see cref="SharedSpec{T}"/>, in <see cref="Declared"/>) and reads and writes
+/// <see cref="Get{T}"/>; everything else happens here: the time of each change, removals, "the newest wins", the caps, saving
+/// (a moment later, off the UI thread, never half a file), catching up with a hub, and Private Session.
+/// <see cref="LibrarySync"/> carries the records.</para>
+/// Single-threaded: use from the UI thread, like the other stores.
+/// </summary>
+public sealed class SharedRecordStore
+{
+    /// <summary>Every collection this version knows. A name never gets another meaning.</summary>
+    public static IReadOnlyList<SharedSpec> Declared { get; } =
+    [
+        // shared-collections:begin
+        PlaylistFolders.Folders,
+        PlaylistFolders.Places,
+        // shared-collections:end
+    ];
+
+    /// <summary>Records in one message to the hub, fewer when they are big (<see cref="LibrarySync.BytesPerPut"/>).</summary>
+    public const int RecordsPerPut = 400;
+
+    private readonly List<SharedCollection> _collections = [];
+    private readonly Dictionary<string, SharedCollection> _byName = new(StringComparer.Ordinal);
+    private readonly Func<int, TimeSpan> _saveDelay;
+    private readonly HashSet<string> _unsaved = new(StringComparer.Ordinal);
+    private bool _saveScheduled;
+    /// <summary>Wait for the next write; for the writes on their way, by their number.</summary>
+    private List<Action> _waiting = [];
+    private readonly List<(int Number, List<Action> Done)> _writing = [];
+    private int _writes;
+    private Task _lastWrite = Task.CompletedTask;
+
+    /// <param name="directory">Null keeps everything in memory (demo runs).</param>
+    /// <param name="now">This PC's clock, Unix ms.</param>
+    /// <param name="saveDelay">How long after a change its file is written, by the number of records in it. Changes meanwhile
+    /// go into the same write.</param>
+    public SharedRecordStore(string? directory, IEnumerable<SharedSpec>? specs = null, Func<long>? now = null, Func<int, TimeSpan>? saveDelay = null)
+    {
+        Now = now ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        _saveDelay = saveDelay ?? (records => TimeSpan.FromSeconds(records > 1000 ? 5 : 1));
+        foreach (var spec in specs ?? Declared)
+        {
+            var collection = spec.Make(this, directory is null ? null : Path.Combine(directory, spec.Name + ".json"));
+            _collections.Add(collection);
+            _byName[spec.Name] = collection;
+        }
+    }
+
+    internal Func<long> Now { get; }
+
+    /// <summary>A Private Session is on (<see cref="SharedSpec.IsAutomatic"/>).</summary>
+    public Func<bool> IsPrivate { get; set; } = () => false;
+
+    /// <summary>Something changed here that the hub should get.</summary>
+    public event Action? LocalChanged;
+
+    /// <summary>A file couldn't be written (it is tried again).</summary>
+    public event Action<string>? SaveError;
+
+    /// <summary>The collection a spec declares.</summary>
+    public SharedCollection<T> Get<T>(SharedSpec<T> spec) where T : class =>
+        _byName.GetValueOrDefault(spec.Name) as SharedCollection<T> ?? throw new InvalidOperationException($"{spec.Name} isn't in SharedRecordStore.Declared");
+
+    /// <summary>Files that couldn't be read in full at launch.</summary>
+    public IReadOnlyList<JsonFileProblem> Problems => [.. _collections.Select(c => c.Problem).OfType<JsonFileProblem>()];
+
+    internal void RaiseLocalChanged() => LocalChanged?.Invoke();
+
+    // MARK: Backup
+
+    /// <summary>The collections that go into a backup and have records: data (JSON) by id, by collection.</summary>
+    public Dictionary<string, IReadOnlyDictionary<string, string>> Backup() => _collections.Where(c => c.IsInBackup && c.Count > 0)
+        .ToDictionary(c => c.Name, c => (IReadOnlyDictionary<string, string>)c.Backup(), StringComparer.Ordinal);
+
+    /// <summary>A backup's records join the ones here, the backup's wins for the same id. Returns how many changed.</summary>
+    public int Restore(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> backup) =>
+        backup.Sum(p => _byName.GetValueOrDefault(p.Key) is { IsInBackup: true } collection ? collection.Restore(p.Value) : 0);
+
+    // MARK: The hub
+
+    /// <summary>Whether records of this collection belong here.</summary>
+    public bool Takes(string collection) => _byName.ContainsKey(collection);
+
+    /// <summary>Before records go to or come from this hub. True: it may have records from before this PC took part.</summary>
+    internal bool Adopt(string hub)
+    {
+        var fetch = false;
+        foreach (var collection in _collections)
+        {
+            var known = collection.Ledger.Hub == hub;
+            fetch |= collection.Ledger.Adopt(hub);
+            if (!known) Touched(collection);
+        }
+        return fetch;
+    }
+
+    /// <summary>After every connection, before the usual catch-up from <paramref name="revision"/> (the hub's revision this
+    /// PC has seen): the collections' records from before that revision, if this PC didn't take part in them then. They may be
+    /// spread over the whole library, so it is fetched once from the start, and only these collections are applied.</summary>
+    /// <param name="fetch"><c>library.sync</c> from a revision. It throws when this hub isn't the one to sync with any more.</param>
+    public async Task CatchUpAsync(string hub, long revision, Func<long, Task<SharedPage>> fetch)
+    {
+        if (Adopt(hub) && revision > 0)
+        {
+            var from = 0L;
+            while (true)
+            {
+                var page = await fetch(from);
+                Apply(page.Records);
+                if (!page.More || page.Revision <= from || page.Revision >= revision) break;
+                from = page.Revision;
+            }
+        }
+        foreach (var collection in _collections.Where(c => !c.Ledger.IsCaughtUp))
+        {
+            collection.Ledger.CaughtUp();
+            Touched(collection);
+        }
+    }
+
+    /// <summary>The hub answered with a lower revision than the one asked for: its library was started again.</summary>
+    public void HubStartedOver()
+    {
+        foreach (var collection in _collections)
+        {
+            collection.Ledger.HubStartedOver();
+            Touched(collection);
+        }
+    }
+
+    /// <summary>Records from the hub, the newer ones win. Collections this version doesn't know are skipped.</summary>
+    public void Apply(IEnumerable<SharedRecord> records)
+    {
+        foreach (var group in records.Where(r => Takes(r.Collection)).GroupBy(r => r.Collection).ToList()) _byName[group.Key].Receive(group);
+    }
+
+    /// <summary>The next records the hub doesn't have: collection by collection in the order of <see cref="Declared"/>, the
+    /// oldest change first. Call <see cref="Sent"/> with what it took.</summary>
+    /// <param name="hubNow">The hub's clock, Unix ms.</param>
+    /// <param name="except">What it refused.</param>
+    internal List<SharedRecord> Pending(long hubNow, IReadOnlySet<(string, string)>? except = null, int limit = RecordsPerPut)
+    {
+        var records = new List<SharedRecord>();
+        var bytes = 0;
+        foreach (var collection in _collections)
+        {
+            var ledger = collection.Ledger;
+            if (ledger.Pending.Count == 0) continue;
+            ledger.CorrectDates(hubNow);
+            Touched(collection);
+            foreach (var (id, at, json) in ledger.ToSend())
+            {
+                if (except?.Contains((collection.Name, id)) == true) continue;
+                var size = id.Length + (json?.Length ?? 0);
+                if (records.Count >= limit || (records.Count > 0 && bytes + size > LibrarySync.BytesPerPut)) return records;
+                records.Add(new SharedRecord(collection.Name, id, at, Deleted: json is null, Data: json is null ? null : JsonNode.Parse(json)));
+                bytes += size;
+            }
+        }
+        return records;
+    }
+
+    /// <summary>The hub took these (or has them already, or newer ones).</summary>
+    internal void Sent(IEnumerable<SharedRecord> records)
+    {
+        foreach (var group in records.GroupBy(r => r.Collection))
+        {
+            if (_byName.GetValueOrDefault(group.Key) is not { } collection) continue;
+            foreach (var record in group) collection.Ledger.Sent(record.Id, record.UpdatedAt);
+            Touched(collection);
+        }
+    }
+
+    /// <summary>Sends what the hub doesn't have. Returns how many records it took.</summary>
+    /// <param name="hubNow">The hub's clock, Unix ms.</param>
+    /// <param name="put"><c>library.put</c>; returns the records the hub took. The rest is left for the next time.</param>
+    public async Task<int> SendAsync(Func<long> hubNow, Func<IReadOnlyList<SharedRecord>, Task<IReadOnlyList<SharedRecord>>> put)
+    {
+        var refused = new HashSet<(string, string)>();
+        var count = 0;
+        while (Pending(hubNow(), refused) is { Count: > 0 } records)
+        {
+            var taken = await put(records);
+            Sent(taken);
+            count += taken.Count;
+            refused.UnionWith(records.Select(r => (r.Collection, r.Id)).Except(taken.Select(r => (r.Collection, r.Id))));
+        }
+        return count;
+    }
+
+    // MARK: Saving
+
+    /// <summary>Runs <paramref name="body"/> once everything applied so far is on disk: the hub's revision is only kept then,
+    /// so closing Songless in between loses nothing. While a file is left alone because it couldn't be opened, it doesn't run
+    /// in this run of the app.</summary>
+    public void WhenSaved(Action body)
+    {
+        if (_unsaved.Count == 0 && _writing.Count == 0) body();
+        else _waiting.Add(body);
+    }
+
+    internal void Touched(SharedCollection collection)
+    {
+        if (collection.File is null) return;
+        _unsaved.Add(collection.Name);
+        Schedule(_saveDelay(collection.Ledger.Records.Count));
+    }
+
+    private async void Schedule(TimeSpan delay)
+    {
+        if (_saveScheduled) return;
+        _saveScheduled = true;
+        // Back on the caller's context (the UI thread).
+        await Task.Delay(delay);
+        if (!_saveScheduled) return; // flushed meanwhile
+        _saveScheduled = false;
+        await SaveAsync();
+    }
+
+    private sealed record Job(SharedCollection Collection, SharedLedger.Snapshot Snapshot);
+
+    /// <summary>What is to be written now. A file that couldn't be opened at launch stays as it is (and unsaved).</summary>
+    private List<Job> TakeJobs()
+    {
+        var jobs = _collections.Where(c => _unsaved.Contains(c.Name) && c.Problem is not { SavesBlocked: true }).Select(c => new Job(c, c.Ledger.Copy())).ToList();
+        _unsaved.ExceptWith(jobs.Select(j => j.Collection.Name));
+        return jobs;
+    }
+
+    private static List<(string Name, string Error)> Write(List<Job> jobs)
+    {
+        var failed = new List<(string, string)>();
+        foreach (var (collection, snapshot) in jobs)
+        {
+            try
+            {
+                collection.File!.Save(snapshot.Encode());
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                failed.Add((collection.Name, e.Message));
+            }
+        }
+        return failed;
+    }
+
+    private async Task SaveAsync()
+    {
+        var jobs = TakeJobs();
+        if (jobs.Count == 0) return;
+        var number = ++_writes;
+        List<Action> done = [];
+        if (_unsaved.Count == 0) (done, _waiting) = (_waiting, []);
+        _writing.Add((number, done));
+        // One after the other, so an older version never replaces a newer one.
+        var before = _lastWrite;
+        var write = Task.Run(async () =>
+        {
+            await before.ConfigureAwait(false);
+            return Write(jobs);
+        });
+        _lastWrite = write;
+        var failed = await write;
+        var i = _writing.FindIndex(w => w.Number == number);
+        if (i < 0) return; // Flush was faster
+        _writing.RemoveAt(i);
+        if (failed.Count > 0)
+        {
+            foreach (var (name, error) in failed) SaveError?.Invoke($"couldn't save {name}.json: {error}");
+            _unsaved.UnionWith(failed.Select(f => f.Name));
+            _waiting.InsertRange(0, done);
+            Schedule(TimeSpan.FromSeconds(30));
+            return;
+        }
+        foreach (var body in done) body();
+    }
+
+    /// <summary>Writes what is waiting at once (the app closes).</summary>
+    public void Flush()
+    {
+        if (_unsaved.Count == 0 && _writing.Count == 0) return;
+        _saveScheduled = false;
+        var jobs = TakeJobs();
+        _lastWrite.Wait();
+        _unsaved.UnionWith(Write(jobs).Select(f => f.Name));
+        if (_unsaved.Count > 0) return;
+        var done = _writing.SelectMany(w => w.Done).Concat(_waiting).ToList();
+        _writing.Clear();
+        _waiting = [];
+        foreach (var body in done) body();
+    }
+}
