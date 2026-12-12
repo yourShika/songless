@@ -18,6 +18,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.73.01",
+          "buildVersion": "16",
+          "date": "2026-12-12",
+          "localizedDescription": "Shuffle & Discover also puts songs in when the queue is only Autoplay, and shuffle reorders such a queue.",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.73.01/Songless-1.73.01.ipa",
+          "size": 8241590,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.73.00",
           "buildVersion": "15",
           "date": "2026-12-12",
