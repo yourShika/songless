@@ -505,7 +505,10 @@ struct SignedOutMixes: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: String(localized: "Songless Playlists", bundle: .app))
+            HStack(spacing: 0) {
+                SectionHeader(title: String(localized: "Songless Playlists", bundle: .app))
+                NewListsMenu().padding(.trailing, Metrics.gutter - 12)
+            }
             VStack(spacing: 0) {
                 PlaylistShelf { playlist in
                     NavigationLink(value: playlist.route) {

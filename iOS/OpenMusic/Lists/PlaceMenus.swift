@@ -124,10 +124,14 @@ struct NewListsMenu: View {
             }
         } label: {
             Image(systemName: "folder.badge.plus")
-                .font(.body.weight(.semibold))
+                .font(.subheadline)
+                // 44 points to hit without a taller heading, like Import beside it.
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(.rect)
         }
+        .foregroundStyle(.tint)
+        .textCase(nil)
+        .padding(.vertical, -12)
         .accessibilityLabel("New Playlists and Folders")
     }
 }
