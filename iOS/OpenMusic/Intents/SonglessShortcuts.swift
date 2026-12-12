@@ -118,3 +118,14 @@ nonisolated struct SonglessShortcuts: AppShortcutsProvider {
         )
     }
 }
+
+/// Every action. iOS looks them up by name in the app, and the release build leaves out what no code mentions, so an
+/// action that isn't in a sentence above would be missing there (`SystemSearch.tellSiri` uses the list).
+enum SiriActions {
+    static let all: [any AppIntent.Type] = [
+        PlaySongsIntent.self, PlayChoiceIntent.self, PlayPlaylistIntent.self, PlayLikedIntent.self, PlayDownloadsIntent.self,
+        ResumeIntent.self, StartRadioIntent.self, PauseIntent.self, NextSongIntent.self, PreviousSongIntent.self,
+        LikeSongIntent.self, WhatsPlayingIntent.self, SleepTimerIntent.self, TurnOnIntent.self, TurnOffIntent.self,
+        AutoModeIntent.self,
+    ]
+}

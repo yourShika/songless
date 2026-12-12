@@ -183,6 +183,9 @@ class Index:
             if "AppShortcutsProvider" in conforms:
                 self.provider = name
                 self.add_shortcuts(body)
+        # Types that no code mentions are missing in the release build (SiriActions in SonglessShortcuts.swift).
+        listed = re.search(r"enum SiriActions \{.*?\[\n(.*?)\n    \]", text, re.S)
+        self.listed = set(re.findall(r"(\w+)\.self", listed.group(1))) if listed else set()
         # Nothing may go unread: every conformance to one of these protocols is one of the types above.
         for protocol in re.findall(r": (?:\w+, )*(AppEnum|AppEntity|AppShortcutsProvider|\w*Intent|\w*Query)\b(?:, \w+)* \{", text):
             known = [p for t in types for p in t[2]]
@@ -543,6 +546,7 @@ def main():
                 index.write(COPY / "Metadata.appintents")
                 print(f"wrote {(COPY / 'Metadata.appintents').relative_to(ROOT).as_posix()}")
         wrong = [f"iOS/AppIntents: {p}" for p in copy_problems(index)] + list(translation_problems(index))
+        wrong += [f"SiriActions.all: {n} is missing or unknown" for n in sorted(index.listed ^ set(index.actions))]
         if wrong:
             raise Problem("\n  ".join([f"{len(wrong)} problems (after changing Intents/*.swift run scripts/app-intents.py)", *wrong]))
         print(f"app intents: {len(index.actions)} actions, {len(index.shortcuts)} shortcuts with {len(index.phrases)} phrases; 0 problems")

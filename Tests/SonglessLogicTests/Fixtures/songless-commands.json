@@ -60,6 +60,7 @@
     {"link": "songless://search?q=Queen", "is": "search 'Queen'"},
     {"link": "songless://search?q=%20", "is": null},
     {"link": "songless://play?q=Bohemian%20Rhapsody", "is": "play 'Bohemian Rhapsody'"},
+    {"link": "songless://mix?name=Rock+%2B+Roll%20%26%20100%25", "is": "mix 'Rock + Roll & 100%'"},
     {"link": "songless://play?q=stand+by+me", "is": "play 'stand by me'"},
     {"link": "songless://auto", "is": "auto"},
     {"link": "songless://pair?hub=x&code=1", "is": null},

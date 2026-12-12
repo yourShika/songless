@@ -142,6 +142,7 @@ final class SystemSearch {
         let names = SiriSources.choices.map(\.id)
         guard names != defaults.stringArray(forKey: Keys.names) else { return }
         defaults.set(names, forKey: Keys.names)
+        diag("siri", "\(names.count) names; actions: \(SiriActions.all.map { String(describing: $0) }.joined(separator: " "))")
         SonglessShortcuts.updateAppShortcutParameters()
     }
 }
