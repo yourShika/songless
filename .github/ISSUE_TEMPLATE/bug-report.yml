@@ -1,38 +1,52 @@
 name: Bug report
-description: Something in OpenMusic doesn't work as it should.
+description: Something in Songless doesn't work as it should (iPhone, Windows or the Hub).
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Check [Troubleshooting](https://github.com/opencoredev/openmusic/blob/main/docs/troubleshooting.md) and the open issues first.
-        Security problems go through [private reporting](https://github.com/opencoredev/openmusic/security/advisories/new), not here.
+        Thanks for reporting. Check [Troubleshooting](https://github.com/yourShika/songless/blob/main/docs/troubleshooting.md) and the open issues first.
+        Security problems go through [private reporting](https://github.com/yourShika/songless/security/advisories/new), not here.
   - type: dropdown
     id: platform
     attributes:
-      label: Platform
-      options: [Mac, iPhone, Windows]
-    validations:
-      required: true
-  - type: input
-    id: os
-    attributes:
-      label: OS version
-      placeholder: macOS 26.1, iOS 26.2, Windows 11 24H2
+      label: Where
+      multiple: true
+      options: [iPhone app, Windows app, Songless Hub]
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: OpenMusic version
-      description: The release (for example 0.1.0-beta.1), or the commit you built from.
+      label: Songless version
+      description: "iPhone: Settings › About Songless. Windows: Settings › About Songless. Hub: the version its address shows under `/v1/info`, or the Windows app that runs it."
+      placeholder: iPhone 1.73.01, Windows 1.46.03
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: System version
+      placeholder: iOS 26.2 on an iPhone 17, Windows 11 25H2, Debian 13
     validations:
       required: true
   - type: dropdown
-    id: service
+    id: area
     attributes:
-      label: Service
-      options: [YouTube Music, Spotify, Sync between devices, Not service-specific]
+      label: What it's about
+      multiple: true
+      options:
+        - YouTube Music
+        - Spotify
+        - SoundCloud
+        - Discord status
+        - Songless playlists, Convert or Import
+        - Downloads
+        - Player, Flow or Equalizer
+        - Lyrics or Canvas
+        - Devices and the Hub
+        - Installing or updating
+        - Something else
     validations:
       required: true
   - type: textarea
@@ -47,7 +61,7 @@ body:
       label: Steps to reproduce
       placeholder: |
         1. Open …
-        2. Click …
+        2. Tap or click …
         3. See …
     validations:
       required: true
@@ -56,6 +70,6 @@ body:
     attributes:
       label: Log excerpt
       description: |
-        [Where the logs are](https://github.com/opencoredev/openmusic/blob/main/docs/troubleshooting.md#logs). Paste only the lines around the problem.
-        **Remove personal data first:** email addresses, account and device names, and anything that looks like a cookie, token or long random string. Never paste a Cookie header.
+        Settings › Diagnostics Log on both apps; [where the logs are](https://github.com/yourShika/songless/blob/main/docs/troubleshooting.md#logs). Paste only the lines around the problem.
+        **Remove personal data first:** email addresses, account and device names, addresses in your network, and anything that looks like a cookie, token, pairing code or long random string. Never paste a Cookie header.
       render: text

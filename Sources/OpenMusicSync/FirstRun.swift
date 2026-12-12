@@ -89,7 +89,7 @@ public enum FirstRun {
         return error.localizedDescription
     }
 
-    /// "Set up an OpenMusic server": the self-hosting guide (docs/self-hosting.md) in four steps, the same on every
+    /// "Set up an OpenMusic server": the self-hosting guide (docs/upstream/self-hosting.md) in four steps, the same on every
     /// platform. Each is a title and one or two sentences.
     public static var serverSetupSteps: [(title: String, detail: String)] { [
         (String(localized: "Make a Clerk app", bundle: .app), String(localized: "Free at clerk.com. Turn on email code sign-in and the Native API, allow openmusic://oauth-callback, and add a JWT template named “convex”.", bundle: .app)),

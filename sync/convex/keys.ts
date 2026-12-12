@@ -1,5 +1,5 @@
 // The account's vault key moves from device to device, never through the server in a readable form. See
-// docs/accounts-design.md, "Sign-in vault key". The server only relays the verification exchange and keeps the
+// docs/upstream/accounts-design.md, "Sign-in vault key". The server only relays the verification exchange and keeps the
 // state machine honest for honest devices; it is not trusted with confidentiality, so every check that protects
 // the key against the server itself happens on the devices.
 import { v } from "convex/values";
@@ -369,7 +369,7 @@ const resealSettingV = v.object({ key: v.string(), baseUpdatedAt: v.number(), va
  * A holder replaces the account's vault key: after a device that could open the vault left (`keyRotation`), or
  * whenever it chooses. In one transaction:
  * - `wraps` gives the new key to every other holder. Each wrap is made with the old key mixed in, so only a holder
- *   of the old key can make one and the server can't hand a holder a key of its own (docs/accounts-design.md).
+ *   of the old key can make one and the server can't hand a holder a key of its own (docs/upstream/accounts-design.md).
  * - `vault` re-seals every sealed row under the new key at the next revision (`sealed: null` for a row the holder
  *   couldn't open: it becomes a sign-out, as it already is on every device). Tombstones and cleared rows keep
  *   their revision.

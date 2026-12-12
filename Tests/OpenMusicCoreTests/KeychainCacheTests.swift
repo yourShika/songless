@@ -102,7 +102,8 @@ import Testing
         let listed = Set(String(match.output[1].substring ?? "").split(separator: ",").map {
             $0.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
         }.filter { !$0.isEmpty })
-        #expect(listed == Keychain.accounts)
+        // The Mac app has no SoundCloud, so the service needn't serve it (a change to the service signs everyone out).
+        #expect(listed == Keychain.accounts.subtracting(["soundcloud.token", "soundcloud.account"]))
         #expect(source.contains(#"let accountPrefixes = ["sync.credentials.state."]"#))
         #expect(Keychain.accountPrefixes == ["sync.credentials.state."])
     }

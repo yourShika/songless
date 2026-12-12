@@ -14,7 +14,7 @@ extension SpotifySignInTransfer: SignInTransfer {}
 
 /// OpenMusic Sync on the Mac: the `SyncService` session, the `SyncCoordinator` on the one player, the sign-in
 /// transfers, playback settings and recent searches. `AppModel.launch()` creates it once the providers restored
-/// their sessions (never in sample-data or snapshot runs). See docs/sync-design.md.
+/// their sessions (never in sample-data or snapshot runs). See docs/upstream/sync-design.md.
 ///
 /// It owns the OpenMusic account (`AccountService`: Clerk sign-in against the chosen server) and fills the Mac's sync
 /// slots: the welcome sheet, `model.playerBanner` ("Continue from iPhone"), the Devices popover in the player bar,

@@ -5,7 +5,7 @@
 #   scripts/install-iphone.sh <password-file>
 # <password-file> holds that Mac's login password; it is deleted when this script exits. Over SSH the login keychain
 # is locked, so codesign fails with errSecInternalComponent until it is unlocked: scripts/iphone-sign.sh does that on
-# the Mac from stdin, never from a command line. See docs/maintainers.md (Installing on the maintainers' devices).
+# the Mac from stdin, never from a command line. See docs/upstream/maintainers.md (Installing on the maintainers' devices).
 set -euo pipefail
 pw="${1:?usage: scripts/install-iphone.sh <file with the login password of the device Mac>}"
 [ -r "$pw" ] || { echo "can't read $pw" >&2; exit 2; }

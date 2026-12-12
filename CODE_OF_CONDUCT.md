@@ -61,10 +61,9 @@ representative at an online or offline event.
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement privately through
 GitHub: use the repository's
-[private reporting form](https://github.com/opencoredev/openmusic/security/advisories/new)
-and say in its title that it is a Code of Conduct report, or contact a
-maintainer of the [opencoredev](https://github.com/opencoredev) organization
-directly on GitHub.
+[private reporting form](https://github.com/yourShika/songless/security/advisories/new)
+and say in its title that it is a Code of Conduct report, or contact
+[yourShika](https://github.com/yourShika) directly on GitHub.
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the

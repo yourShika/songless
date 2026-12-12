@@ -1041,6 +1041,9 @@ public sealed partial class YouTubeMusicProvider : IMusicProvider, IDisposable
         return new Playlist { ProviderID = id, Provider = ProviderId.YouTubeMusic, Title = title, Owner = AccountName, TrackCount = 0, Summary = description, IsEditable = true };
     }
 
+    public Task DeletePlaylistAsync(string playlistId, PlaylistWriteAccount account, CancellationToken ct = default) =>
+        Client.DeletePlaylistAsync(playlistId, WriteBindingFor(account), ct);
+
     public Task AddAsync(IReadOnlyList<Track> tracks, string playlistId, CancellationToken ct = default) =>
         tracks.Count == 0 ? Task.CompletedTask : AddAsync(tracks, playlistId, InstalledWrite().Binding, ct);
 

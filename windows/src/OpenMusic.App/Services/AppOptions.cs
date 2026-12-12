@@ -22,7 +22,7 @@ namespace OpenMusic.App.Services;
 ///   --no-restore             don't restore or save the queue
 ///   --data-dir &lt;dir&gt;        with --demo or --snapshot: keep every file there, and leave the registry and media flyout alone
 ///   --onboarding             show the first-run setup even when it was finished before
-///   --device-name &lt;name&gt;   the name this PC shows on the Songless Hub, for this run
+///   --device-name &lt;name&gt;   the name this PC shows on the Songless Hub, for this run ("Riley's PC" in a demo run)
 ///   --self-test &lt;file&gt;      Debug builds only: run the steps in this file (UI automation helpers), log to the app log
 ///   --update-check           look for updates on GitHub in a demo run too (they're off there otherwise)
 ///   --update-feed &lt;file&gt;    Debug builds only: read the releases from this JSON file instead of GitHub (implies --update-check)

@@ -1,14 +1,14 @@
 # OpenMusic Sync: design and contract
 
 > **macOS app only.** The iPhone and Windows apps no longer have this hosted sync: their devices meet through the
-> listener's own [Songless Hub](../hub/README.md) (`hub/PROTOCOL.md`). This page still describes the macOS app
+> listener's own [Songless Hub](../../hub/README.md) (`hub/PROTOCOL.md`). This page still describes the macOS app
 > (`Sources/OpenMusicSync/`, `sync/convex/`).
 
 OpenMusic Sync lets you open OpenMusic on any of your devices (Mac, iPhone, Windows) and pick up exactly what another device is playing: track, position, queue, shuffle and repeat. You can also send playback to another device and control one device from another, like Spotify Connect. Sign-ins (YouTube Music, Spotify) and settings (playback preferences, recent searches) stay the same on every device too. Everything that says what you listen to or search for is end-to-end encrypted, along with the sign-ins.
 
 ## What the server can see
 
-The sync server, and whoever runs it (the OpenMusic maintainers for the hosted beta, you if you run your own), sees that your devices exist, when they're online, and where playback is ("playing, 2 minutes 13 seconds in"), so it can tell when and for how long you listen. It never sees what is playing, what is in your queue, what you searched for or which settings you chose. [Privacy](privacy.md) covers the hosted beta: who runs it, retention and deletion.
+The sync server, and whoever runs it (the OpenMusic maintainers for the hosted beta, you if you run your own), sees that your devices exist, when they're online, and where playback is ("playing, 2 minutes 13 seconds in"), so it can tell when and for how long you listen. It never sees what is playing, what is in your queue, what you searched for or which settings you chose. [Privacy](hosted-sync-privacy.md) covers the hosted beta: who runs it, retention and deletion.
 
 How: the first device you sign in on makes a secret key, the **sign-in key**, and gives it only to devices you approve with the six-digit code ([accounts design](accounts-design.md)). Before anything about a song leaves a device, the device locks it with that key. The server stores the locked version and passes it on; it doesn't have the key, so it can't unlock it. The other devices that have the key unlock it and show the song.
 

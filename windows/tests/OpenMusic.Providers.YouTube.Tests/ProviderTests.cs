@@ -295,7 +295,13 @@ public class WriteBindingTests
         Assert.Equal("A", edit.Headers["X-Goog-PageId"]);
         Assert.StartsWith("SAPISIDHASH ", edit.Headers["Authorization"]);
 
+        // Convert Playlist's Delete Playlist, bound the same way (a browse id loses its "VL").
+        await provider.DeletePlaylistAsync("VLPLx", account);
+        Assert.Equal("PLx", handler.Seen.Single(r => r.Url.AbsolutePath == "/youtubei/v1/playlist/delete").Json.S("playlistId"));
+
         await provider.SignInAsync(Channel("B"), persist: false);
+        await Assert.ThrowsAsync<PlaylistEditException>(() => provider.DeletePlaylistAsync("PLx", account));
+        Assert.Single(handler.Seen, r => r.Url.AbsolutePath == "/youtubei/v1/playlist/delete");
         var e = await Assert.ThrowsAsync<PlaylistEditException>(() => provider.AddAsync([new Track { Provider = ProviderId.YouTubeMusic, ProviderID = "v2", Title = "x" }], "PLx", account));
         Assert.True(e.IsAccountChanged);
         Assert.Single(handler.Seen, r => r.Url.AbsolutePath == "/youtubei/v1/browse/edit_playlist");

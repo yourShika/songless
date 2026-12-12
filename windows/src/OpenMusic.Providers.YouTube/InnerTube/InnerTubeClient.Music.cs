@@ -243,6 +243,9 @@ public sealed partial class InnerTubeClient
         return root.S("playlistId") ?? throw ProviderException.Decoding("playlist/create returned no id");
     }
 
+    public async Task DeletePlaylistAsync(string playlistId, WriteBinding? binding = null, CancellationToken ct = default) =>
+        await MutateAsync("playlist/delete", new JsonObject { ["playlistId"] = ItemParser.PlaylistIdFromBrowseId(playlistId) }, binding, ct).ConfigureAwait(false);
+
     /// <summary><paramref name="binding"/>: sent only with the cookies of the account it was checked for.</summary>
     public async Task EditPlaylistAsync(string playlistId, IReadOnlyList<PlaylistEdit> edits, WriteBinding? binding = null, CancellationToken ct = default)
     {

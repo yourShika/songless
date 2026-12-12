@@ -244,7 +244,7 @@
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="&#xE946;" FontSize="14" Margin="0,2,0,0" VerticalAlignment="Top" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.AccessibilityView="Raw" />
                                 <TextBlock Grid.Column="1" Style="{StaticResource OpenMusicSecondaryCaptionStyle}" TextWrapping="Wrap" AutomationProperties.AutomationId="OnboardingHubLater"
-                                           Text="Optional. Songless works fully without it; you can set it up any time in Settings › Devices." />
+                                           Text="Optional. Songless works fully without it; you can set it up any time in Settings › Devices &amp; Hub." />
                             </Grid>
                         </StackPanel>
                     </Grid>

@@ -135,7 +135,7 @@ export default defineSchema({
    * `reason` is optional for now: a deployment may hold rows from before it existed, and a required field would make
    * the schema push fail on them. A row without one counts as `withdrawn` everywhere (the per-user cap included,
    * `withdrawalsOf` in account.ts). Deploy order: push this schema, run `account:backfillCancellationReasons`, and only then make `reason`
-   * required in a later change (docs/accounts-design.md, "Data model changes").
+   * required in a later change (docs/upstream/accounts-design.md, "Data model changes").
    */
   cancelledRegistrations: defineTable({
     tokenHash: v.string(),

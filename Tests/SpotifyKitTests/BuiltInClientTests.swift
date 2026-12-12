@@ -174,7 +174,7 @@ import Testing
         let (status, body) = try await get("\(base)/login?code=abc&state=xyz")
         #expect(status == 200)
         #expect(body.contains("You're signed in."))
-        #expect(body.contains("You can close this tab and go back to OpenMusic."))
+        #expect(body.contains("You can close this tab and go back to \(ProductInfo.name)."))
         let url = try await redirect
         #expect(url.path == "/login")
         #expect(try SpotifyAuthConfig.code(fromRedirect: url, expectedState: "xyz") == "abc")

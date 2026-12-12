@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest something OpenMusic should do.
+description: Suggest something Songless should do.
 labels: [enhancement]
 body:
   - type: textarea
@@ -16,8 +16,8 @@ body:
   - type: checkboxes
     id: platforms
     attributes:
-      label: Platforms
+      label: Where
       options:
-        - label: Mac
-        - label: iPhone
-        - label: Windows
+        - label: iPhone app
+        - label: Windows app
+        - label: Songless Hub

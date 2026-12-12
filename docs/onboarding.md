@@ -3,8 +3,8 @@
 The first-run flow the iPhone and Windows apps show once, on a fresh install: Welcome, Your music, Your other devices
 (the Songless Hub, optional), then Home. There is no Songless account and no sync step: sign-ins go to the services
 themselves, and devices meet only through the listener's own Songless Hub. The steps and words are the same on both;
-the look is each platform's own. The macOS app (an upstream leftover) still has the older flow with the hosted sync's
-account and approval steps; see [Mac](#mac) below.
+the look is each platform's own. The macOS app's older flow, with the hosted sync's account and approval steps, is in
+[upstream/mac-app.md](upstream/mac-app.md#first-run-on-the-mac).
 
 ## Steps (iPhone and Windows)
 
@@ -18,12 +18,11 @@ account and approval steps; see [Mac](#mac) below.
    says so; Windows: the footer reads **Use without an account** and chooses it).
 3. **Your other devices** (Windows: "Connect to your iPhone"), optional. What a Songless Hub does (each device sees
    what the other plays, controls it, moves playback), that it is a small relay the listener runs at home with nothing
-   going through a cloud, and **Set Up the Hub**, which finishes the flow and opens Settings › Devices & Hub (iPhone)
-   or Settings › Devices (Windows). Already paired, the card says so and the step's button is **Done**; otherwise
+   going through a cloud, and **Set Up the Hub**, which finishes the flow and opens Settings › Devices & Hub. Already paired, the card says so and the step's button is **Done**; otherwise
    **Not Now** goes to Home.
 4. **Done.** Home, already loading underneath.
 
-Later, everything is in Settings: the services (YouTube Music, Spotify, SoundCloud) and Devices & Hub / Devices.
+Later, everything is in Settings: the services (YouTube Music, Spotify, SoundCloud) and Devices & Hub.
 
 ## When it shows
 
@@ -49,26 +48,6 @@ Later, everything is in Settings: the services (YouTube Music, Spotify, SoundClo
   the right (the art hides below 860 px), Back in the title bar, dots and the step's button at the bottom. The service
   sign-ins are the existing windows (YouTube, SoundCloud); Spotify's setup and the hub open their Settings section.
 
-## Mac
-
-The Mac keeps the older flow: Welcome, Your music, Sync (optional: Continue with Apple or Google, or an email
-code, or your own server), Approve this device (only when the account already has a device holding the sign-in key),
-then Home. `FirstRun.shouldShow` and `FirstRun.afterSignIn` are in `Sources/OpenMusicSync/FirstRun.swift`.
-
-- Mac (`Sources/OpenMusic/Onboarding/`): `FirstRunFlow` holds the state; `FirstRunView` covers the whole main window in
-  the manner of Setup Assistant (symbol, title and line at the top, a narrow column, Back bottom-left, the step's
-  action bottom-right). The split view underneath is disabled and hidden from VoiceOver, and the toolbar hides, while
-  it shows. Return is the step's action, Escape its way past (Not Now, Do This Later) or Back, ⌘[ Back. Transitions go
-  through `Motion.Transition.firstRunForward`/`firstRunBack` (a crossfade with Reduce Motion). The window's minimum
-  (900 × 560) gets a compact header and a scrolling column. The service sign-ins are the existing sheets
-  (`AppModel.signInRequest`).
-- Do This Later sets `firstRunApprovalDeferred`; the hosted sync shows a quiet "Approve this Mac" banner in the
-  player's banner slot (a Continue banner wins) until the key arrives or the account signs out. Its Approve… opens
-  Settings › Account, which has Codes Match.
-- Continue with Apple and Google go through Clerk's web OAuth (`oauth_apple`, `oauth_google`) in an
-  `ASWebAuthenticationSession`, back through `openmusic://oauth-callback`. Native Sign in with Apple would need the
-  Sign in with Apple entitlement, which the current signing profile can't carry ([accounts design](accounts-design.md#clerk-on-native-the-decision)).
-
 ## Checking it
 
 - iPhone: `scripts/ios-sim.sh` snapshots `welcome`, `welcome-music` and `welcome-devices` (`SnapshotDriver`).
@@ -81,5 +60,3 @@ then Home. `FirstRun.shouldShow` and `FirstRun.afterSignIn` are in `Sources/Open
   `scripts/windows-council-shots.sh --only onboarding` runs every step from a fresh install in the VM, light, dark and
   1024 × 700, and checks with PASS/FAIL lines that each fresh install opens on Welcome by itself, that a relaunch after
   finishing doesn't show it and that one after closing midway does.
-- Mac: `scripts/onboarding-shots-apple.sh` runs the Mac app through every step live
-  ([maintainers](maintainers.md#first-run-flow)).

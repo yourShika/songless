@@ -123,6 +123,55 @@ public enum SongMatching {
         return nil
     }
 
+    // MARK: "Artist - Title"
+
+    /// The song's own name when its title starts with one of `artists`, as uploads are titled: "Daft Punk - Get Lucky"
+    /// by "Daft Punk" or "DaftPunkVEVO" is "Get Lucky". Else the title as it is, also for a song named like its artist
+    /// with a note behind it ("Iron Maiden - Live", "Bad Company - 2015 Remaster").
+    public static func ownName(_ title: String, artists: [ArtistRef]) -> String {
+        guard let cut = halves(title), !isNote(cut.after) else { return title }
+        func names(_ text: String) -> [String] {
+            (Upload.split(text) + [text]).map { Upload.glued(words(Upload.fold($0))) }.filter { !$0.isEmpty }
+        }
+        let named = Set(names(withoutBrackets(cut.before)))
+        return artists.contains { names($0.name).contains(where: named.contains) } ? cut.after : title
+    }
+
+    /// What stands before and after a title's first " - ", or nil.
+    private static func halves(_ title: String) -> (before: String, after: String)? {
+        guard let r = [" - ", " – ", " — "].compactMap({ title.range(of: $0) }).min(by: { $0.lowerBound < $1.lowerBound }) else { return nil }
+        return (String(title[..<r.lowerBound]), title[r.upperBound...].trimmingCharacters(in: .whitespaces))
+    }
+
+    private static func withoutBrackets(_ title: String) -> String {
+        var name = title
+        for (open, close) in [("(", ")"), ("[", "]")] {
+            while let a = name.firstIndex(of: Character(open)), let b = name[a...].firstIndex(of: Character(close)) {
+                name.removeSubrange(a...b)
+            }
+        }
+        return name
+    }
+
+    private static let noteWords: Set<String> = [
+        "version", "mix", "edit", "single", "album", "original", "mono", "stereo", "studio", "bonus", "track",
+        "session", "sessions", "take", "recording",
+    ]
+
+    /// The part after a " - " tells which recording it is ("Live at Wembley", "2011 Remaster", "Single Version"), not
+    /// what the song is called ("Live Forever", "1999").
+    private static func isNote(_ after: String) -> Bool {
+        let all = words(Upload.fold(withoutBrackets(after)))
+        if all.isEmpty || all.contains("remaster") || all.contains("remastered") { return true }
+        if all.count > 1, all[0] == "live", ["at", "in", "from", "on"].contains(all[1]) { return true }
+        var left = all
+        for mark in Version.allCases.flatMap(\.marks) {
+            while let at = find(mark, in: left) { left.removeSubrange(at..<(at + mark.count)) }
+        }
+        left.removeAll(where: noteWords.contains)
+        return left.count < all.count && left.allSatisfy { $0.allSatisfy(\.isNumber) }
+    }
+
     // MARK: Scoring
 
     /// How well a candidate stands for a song, 0 to 100, and why.
@@ -139,8 +188,20 @@ public enum SongMatching {
     }
 
     public static func score(_ candidate: Track, for song: Track) -> Score {
-        let want = parts(song.title)
-        let have = parts(candidate.title)
+        compare(candidate, parts(candidate.title), with: song, parts(song.title))
+    }
+
+    /// `score` for Convert Playlist: a title that starts with the artist ("Daft Punk - Get Lucky") is read as the song's
+    /// own name, on either side.
+    public static func scoreByName(_ candidate: Track, for song: Track) -> Score {
+        compare(candidate, nameParts(candidate, song), with: song, nameParts(song, candidate))
+    }
+
+    private static func nameParts(_ track: Track, _ other: Track) -> TitleParts {
+        parts(ownName(track.title, artists: track.artists + other.artists))
+    }
+
+    private static func compare(_ candidate: Track, _ have: TitleParts, with song: Track, _ want: TitleParts) -> Score {
         var value = 0
 
         // Title: up to 45.
@@ -230,7 +291,7 @@ public enum SongMatching {
         func order(_ c: (track: Track, score: Score)) -> Int { c.score.value - (c.track.isProtected ? protectedPenalty : 0) }
         let ranked = candidates
             .filter { seen.insert($0.id).inserted && $0.isPlayable }
-            .map { (track: $0, score: score($0, for: song)) }
+            .map { (track: $0, score: scoreByName($0, for: song)) }
             .sorted { order($0) > order($1) }
         guard let best = ranked.first, best.score.value >= candidateScore else { return (ranked, .notFound) }
         guard best.score.value >= confidentScore, best.score.titleMatches, best.score.artistMatches,
@@ -240,7 +301,7 @@ public enum SongMatching {
         if let runner = ranked.dropFirst().first, runner.score.value >= best.score.value - 8 {
             let sameCut = abs((runner.track.duration ?? 0) - (best.track.duration ?? 0)) <= 3
             let sameKind = runner.score.candidateVersions == best.score.candidateVersions
-                && parts(runner.track.title).base == parts(best.track.title).base
+                && nameParts(runner.track, song).base == nameParts(best.track, song).base
             if !(sameCut && sameKind) { return (ranked, .unsure) }
         }
         return (ranked, .confident)
@@ -248,17 +309,27 @@ public enum SongMatching {
 
     /// What to search for: the song's name with its version words, then the main artist.
     public static func query(for song: Track) -> String {
-        let p = parts(song.title)
-        let versionWords = p.versions.map(\.label.localizedLowercase).sorted()
         // The original title minus brackets keeps the spelling the services index ("Don't", not "don t").
-        var name = song.title
-        for (open, close) in [("(", ")"), ("[", "]")] {
-            while let a = name.firstIndex(of: Character(open)), let b = name[a...].firstIndex(of: Character(close)) {
-                name.removeSubrange(a...b)
-            }
-        }
+        let title = ownName(song.title, artists: song.artists)
+        let versionWords = parts(title).versions.map(\.label.localizedLowercase).sorted()
+        var name = withoutBrackets(title)
         if let r = name.range(of: " - ") { name = String(name[..<r.lowerBound]) }
         let parts = [name.trimmingCharacters(in: .whitespaces)] + versionWords + [song.artists.first?.name].compactMap { $0 }
         return parts.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// The search after `query` when that gave no sure match: the name alone with the main artist (no version words, no
+    /// extras). When nothing was found and the title goes on after a " - ", its whole text: the part left out may be the
+    /// song's name (a channel that re-uploads "Artist - Title").
+    public static func secondQuery(for song: Track, nothingFound: Bool) -> String {
+        let title = ownName(song.title, artists: song.artists)
+        let artist = song.artists.first?.name ?? ""
+        let terms: [String]
+        if nothingFound, let cut = halves(title), !isNote(cut.after) {
+            terms = [artist, withoutBrackets(title).trimmingCharacters(in: .whitespaces)]
+        } else {
+            terms = [parts(title).base, normalize(artist)]
+        }
+        return terms.filter { !$0.isEmpty }.joined(separator: " ")
     }
 }

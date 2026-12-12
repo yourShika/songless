@@ -65,7 +65,7 @@ struct OpenMusicApp: App {
                         await HoverSelfTest(model: model, output: URL(fileURLWithPath: out, isDirectory: true)).run()
                     }
                     #endif
-                    // Kept in Release on purpose: the sidebar frame-timing benchmarks (AGENTS.md, "Mac app: frame
+                    // Kept in Release on purpose: the sidebar frame-timing benchmarks (docs/upstream/mac-app.md, "Mac app: frame
                     // timing"; `scripts/sidebar-bench.sh`) run these self-tests on Release builds. They only run with
                     // mock data (`OPENMUSIC_MOCK=1`).
                     if model.isMock, env["OPENMUSIC_SELFTEST"] == "sidebar", let out = env["OPENMUSIC_SELFTEST_OUT"] {

@@ -33,7 +33,7 @@ One TCP port, default **7843**, plain HTTP or HTTPS (see 3).
 | `GET` / `DELETE` | `/v1/admin/devices[/{id}]` | admin key, loopback only | List / remove devices (the CLI) |
 
 The WebSocket URL is the hub URL with `ws`/`wss` instead of `http`/`https` and the path `/v1/ws`, for example
-`wss://hub.tailnet.ts.net/v1/ws` or `ws://192.168.178.26:7843/v1/ws`. A plain `GET /v1/ws` answers `426`.
+`wss://hub.tailnet.ts.net/v1/ws` or `ws://192.168.1.20:7843/v1/ws`. A plain `GET /v1/ws` answers `426`.
 
 The version is in the path (`/v1/…`) and in `hello.protocol`. A future incompatible version gets new paths; a hub may
 serve several. `GET /v1/info` lists them in `protocols`.
@@ -41,7 +41,7 @@ serve several. `GET /v1/info` lists them in `protocols`.
 ### `GET /v1/info`
 
 ```json
-{"id":"f9259a3a09ca5f8e886654c064318bbf","name":"Songless Hub (hdm)","version":"0.1.0","protocols":[1],"tls":true,"fingerprint":"qLVISprDYXE5Mw88XjZ6lzved+ZB1OD+ypErEhDIQkw="}
+{"id":"0123456789abcdef0123456789abcdef","name":"Songless Hub (living-room)","version":"0.1.0","protocols":[1],"tls":true,"fingerprint":"TqPXI0V6+Umw+12BEk3eGBbYpbu0WNtEFSWYl1aBSqo="}
 ```
 
 `tls` and `fingerprint` describe the hub's **own** TLS. Behind a reverse proxy the hub itself speaks plain HTTP, so `tls`
@@ -60,7 +60,7 @@ The hub can run three ways. All three use the same protocol; only the URL scheme
 **The pin** is `base64(SHA-256(SubjectPublicKeyInfo DER))` of the hub's certificate, as in HPKP's `pin-sha256`. The
 self-signed key never changes: the certificate is renewed with the same key 30 days before it expires (validity 825
 days, within Apple's limit), so a pin stays valid for the life of the data directory. People compare the first 8 bytes in
-hex, `A8B5 484A 9AC3 6171` (`Fingerprints.Short`).
+hex, `4EA3 D723 457A F949` (`Fingerprints.Short`).
 
 Computing the pin in Swift for a P-256 key (the hub's own certificate is always P-256):
 
@@ -111,12 +111,12 @@ A code is **8 digits**, displayed `1234 5678` (spaces and dashes are ignored on 
 songless://pair?hub=<url>&code=<8 digits>&fp=<pin>&name=<hub name>
 ```
 
-All values percent-encoded. `hub` is the hub's base URL (`https://192.168.178.26:7843`), `fp` is present only when the
+All values percent-encoded. `hub` is the hub's base URL (`https://192.168.1.20:7843`), `fp` is present only when the
 hub terminates TLS itself, `name` is for display. A link carries everything needed to pair **securely**: a client that
 pairs from a link must pin `fp` from the start and never ask the user to compare fingerprints. Example:
 
 ```
-songless://pair?hub=https%3A%2F%2F192.168.178.20%3A7843&code=18571930&fp=qLVISprDYXE5Mw88XjZ6lzved%2BZB1OD%2BypErEhDIQkw%3D&name=Songless%20Hub
+songless://pair?hub=https%3A%2F%2F192.168.1.20%3A7843&code=12345678&fp=TqPXI0V6%2BUmw%2B12BEk3eGBbYpbu0WNtEFSWYl1aBSqo%3D&name=Songless%20Hub
 ```
 
 A link can come from anywhere (a web page, a message, a QR code someone else shows), so a client never pairs from one
@@ -125,7 +125,7 @@ the device is already paired, which pairing it replaces, and pairs only when the
 this for links that open the app, scanned QR codes and pasted links alike.
 
 Typed by hand instead (address + code), a client facing a self-signed hub first reads the certificate's pin (connect,
-accept any certificate, compute the pin, send nothing), shows `Fingerprints.Short` of it ("A8B5 484A 9AC3 6171") and asks
+accept any certificate, compute the pin, send nothing), shows `Fingerprints.Short` of it ("4EA3 D723 457A F949") and asks
 the user to check it against the hub's console or the device that made the code, and only then sends the code with that
 pin enforced. mDNS results (section 12) may carry the pin as a hint; they are not authenticated.
 
@@ -134,7 +134,7 @@ pin enforced. mDNS results (section 12) may carry the pin as a hint; they are no
 Request (`Content-Type: application/json`, at most 64 KB):
 
 ```json
-{"code":"18571930","device":{"name":"Riley's iPhone","kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0"}}
+{"code":"12345678","device":{"name":"Riley's iPhone","kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0"}}
 ```
 
 | Field | Rules |
@@ -148,7 +148,7 @@ Answers:
 
 | Status | Body |
 | --- | --- |
-| `200` | `{"deviceId":"6b0c…","token":"slh1_…","hub":{"id":"f925…","name":"Songless Hub (hdm)","version":"0.1.0"}}` |
+| `200` | `{"deviceId":"d1e1…","token":"slh1_…","hub":{"id":"0123…","name":"Songless Hub (living-room)","version":"0.1.0"}}` |
 | `400` | `{"error":{"code":"badRequest","message":"name must be 1–64 characters"}}` |
 | `403` | `{"error":{"code":"invalidCode","message":"the code is wrong or has expired"}}` |
 | `409` | `{"error":{"code":"tooManyDevices",…}}` (64 devices per hub) |
@@ -203,9 +203,9 @@ Rules:
 
 ```json
 → {"type":"hello","id":"hello","data":{"token":"slh1_…","protocol":1,"device":{"kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0"}}}
-← {"type":"welcome","re":"hello","data":{"protocol":1,"deviceId":"6b0c…","hub":{"id":"f925…","name":"Songless Hub (hdm)","version":"0.1.0"},
+← {"type":"welcome","re":"hello","data":{"protocol":1,"deviceId":"d1e1…","hub":{"id":"0123…","name":"Songless Hub (living-room)","version":"0.1.0"},
      "serverTime":1765396800000,"heartbeatSeconds":15,"presenceTimeoutSeconds":45,
-     "snapshot":{"devices":[{"id":"6b0c…","name":"Riley's iPhone","kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0","online":true,"lastSeenAt":1765396800000,"pairedAt":1765300000000},
+     "snapshot":{"devices":[{"id":"d1e1…","name":"Riley's iPhone","kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0","online":true,"lastSeenAt":1765396800000,"pairedAt":1765300000000},
                             {"id":"9e41…","name":"Desktop","kind":"pc","online":true,"lastSeenAt":1765396790000,"pairedAt":1765300100000}],
                  "states":[{"deviceId":"9e41…","state":{"track":{…},"positionMs":133000,"positionAt":1765396795000,"isPlaying":true,"volume":0.5,"updatedAt":1765396795000}}],
                  "activeDeviceId":"9e41…"}}}
@@ -308,7 +308,7 @@ Examples:
 ```json
 ← {"type":"state.changed","data":{"deviceId":"9e41…","state":{"track":{"id":"4uLU6hMCjMI75M1A2tKUQC","provider":"spotify","title":"Get Lucky","artists":[{"name":"Daft Punk"}],"durationMs":369000},"positionMs":133000,"positionAt":1765396795000,"isPlaying":true,"volume":0.5,"updatedAt":1765396795000}}}
 → {"type":"command.send","id":"r7","data":{"target":"9e41…","commandId":"6F1C…","command":{"kind":"seek","positionMs":60000}}}
-   (the target receives) ← {"type":"command","data":{"commandId":"c_1a2b…","from":"6b0c…","command":{"kind":"seek","positionMs":60000},"expiresAt":1765396820000}}
+   (the target receives) ← {"type":"command","data":{"commandId":"c_1a2b…","from":"d1e1…","command":{"kind":"seek","positionMs":60000},"expiresAt":1765396820000}}
    (the target answers)  → {"type":"command.result","data":{"commandId":"c_1a2b…","ok":true}}
 ← {"type":"ok","re":"r7","data":{"commandId":"c_1a2b…"}}
 ← {"type":"error","re":"r8","data":{"code":"commandFailed","reason":"providerUnavailable","message":"Spotify isn't signed in on Desktop"}}

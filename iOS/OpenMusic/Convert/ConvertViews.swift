@@ -430,7 +430,7 @@ private struct CandidateLine: View {
     let preview: PreviewPlayer
 
     var body: some View {
-        let score = SongMatching.score(track, for: song)
+        let score = SongMatching.scoreByName(track, for: song)
         HStack(spacing: 10) {
             ArtworkView(artwork: track.artwork, points: 44)
                 .frame(width: 44, height: 44)

@@ -4,7 +4,7 @@
 # (Medley), because CI scans the whole history.
 #   gitleaks git --no-banner --config .gitleaks.toml .
 
-title = "OpenMusic"
+title = "Songless"
 
 [extend]
 useDefault = true

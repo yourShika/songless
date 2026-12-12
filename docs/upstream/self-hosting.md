@@ -1,7 +1,7 @@
 # Running your own OpenMusic server
 
 > **macOS app only.** This server is the hosted sync of the macOS app. The iPhone and Windows apps don't use it: to
-> connect them, run a [Songless Hub](../hub/README.md) instead.
+> connect them, run a [Songless Hub](../../hub/README.md) instead.
 
 OpenMusic syncs through the hosted beta server unless you give it another one. Your own server is the open-source Convex backend running `sync/convex/` on a machine you control. It still signs people in through [Clerk](https://clerk.com), so you also create a Clerk app of your own (free for a household); the apps can't sign in without one. The apps need one thing from you: the server's address. They read the rest (which Clerk app to sign in with) from the server.
 

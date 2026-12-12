@@ -1,5 +1,5 @@
 # An OpenMusic sync server: the open-source Convex backend, plus its dashboard if you ask for it.
-# Works with `docker compose`, `podman compose` and `podman-compose`. See docs/self-hosting.md.
+# Works with `docker compose`, `podman compose` and `podman-compose`. See docs/upstream/self-hosting.md.
 #
 # Settings come from .env next to this file (copy .env.example). Everything listens on 127.0.0.1 only:
 # put HTTPS in front of port OPENMUSIC_PORT (Tailscale Serve or a reverse proxy) to reach it from your devices.

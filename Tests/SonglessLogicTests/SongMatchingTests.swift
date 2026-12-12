@@ -101,6 +101,54 @@ import Testing
         #expect(SongMatching.query(for: song("Instrumental Piece")) == "Instrumental Piece")
     }
 
+    @Test(arguments: [
+        ("Daft Punk - Get Lucky", "Daft Punk", "Get Lucky"),
+        ("Daft Punk - Get Lucky", "DaftPunkVEVO", "Get Lucky"),
+        ("Daft Punk - Get Lucky", "Daft Punk - Topic", "Get Lucky"),
+        ("Daft Punk – Get Lucky (Official Audio)", "daft punk", "Get Lucky (Official Audio)"),
+        ("Daft Punk feat. Pharrell Williams - Get Lucky", "Daft Punk", "Get Lucky"),
+        ("Oasis - Live Forever", "Oasis", "Live Forever"),
+        ("Prince - 1999", "Prince", "1999"),
+        // A note about the recording is no name, also when the song is called like the artist.
+        ("Iron Maiden - Live", "Iron Maiden", "Iron Maiden - Live"),
+        ("Iron Maiden - Live at Donington", "Iron Maiden", "Iron Maiden - Live at Donington"),
+        ("Bad Company - 2015 Remaster", "Bad Company", "Bad Company - 2015 Remaster"),
+        ("Black Sabbath - Single Version", "Black Sabbath", "Black Sabbath - Single Version"),
+        // Nobody called that: the title stays.
+        ("Get Lucky - Live", "Daft Punk", "Get Lucky - Live"),
+        ("RAZEGOD - Goodnight", "some channel", "RAZEGOD - Goodnight"),
+    ])
+    func ownNameLeavesOutTheArtistInFront(title: String, artist: String, name: String) {
+        #expect(SongMatching.ownName(title, artists: [ArtistRef(name: artist)]) == name)
+    }
+
+    @Test(arguments: ["Daft Punk", "DaftPunkVEVO"])
+    func anUploadTitledWithItsArtistIsFound(channel: String) {
+        let upload = song("Daft Punk - Get Lucky", channel, duration: 248)
+        #expect(SongMatching.query(for: upload) == "Get Lucky \(channel)")
+        let target = song("Get Lucky", "Daft Punk", duration: 248, provider: .spotify)
+        let (ranked, confidence) = SongMatching.rank([target, song("One More Time", "Daft Punk", duration: 320, provider: .spotify)], for: upload)
+        #expect(ranked.first?.track.title == "Get Lucky")
+        #expect(ranked.first?.score.titleMatches == true)
+        #expect(confidence != .notFound)
+        if channel == "Daft Punk" { #expect(confidence == .confident) }
+        // A live take of it is still another recording.
+        let live = song("Get Lucky (Live)", "Daft Punk", duration: 248, provider: .spotify)
+        #expect(SongMatching.rank([live], for: song("Daft Punk - Get Lucky", "Daft Punk", duration: 248)).confidence == .unsure)
+        // The other way round: the upload stands for the song.
+        #expect(SongMatching.rank([upload], for: target).confidence == .confident)
+    }
+
+    @Test func aReuploadOfAnotherArtistIsOfferedNotTaken() {
+        let upload = song("RAZEGOD - Goodnight", "some channel", duration: 130)
+        #expect(SongMatching.rank([song("Goodnight", "RAZEGOD", duration: 130, provider: .spotify)], for: upload).confidence == .unsure)
+        // Nothing found by what stands before the dash: the whole title is searched for.
+        #expect(SongMatching.secondQuery(for: upload, nothingFound: true) == "some channel RAZEGOD - Goodnight")
+        #expect(SongMatching.secondQuery(for: upload, nothingFound: false) == "razegod some channel")
+        #expect(SongMatching.secondQuery(for: song("Don't Stop Me Now - 2011 Remaster", "Queen"), nothingFound: true) == "don t stop me now queen")
+        #expect(SongMatching.secondQuery(for: song("Daft Punk - Get Lucky (Live)", "Daft Punk"), nothingFound: true) == "get lucky daft punk")
+    }
+
     @Test func soundCloudUploadsMatchByWords() {
         // "НЮША - Цунами (hardstyle edit)" by a fan is "Цунами" by Нюша, a hardstyle cut of it.
         let upload = SongMatching.Upload(song("НЮША - Цунами (hardstyle edit)", "fan uploads", duration: 150, provider: .soundcloud))

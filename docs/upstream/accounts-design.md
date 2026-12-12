@@ -1,7 +1,7 @@
 # OpenMusic accounts: design
 
 > **macOS app only.** The iPhone and Windows apps have no account and no hosted sync any more: their devices meet
-> through the listener's own [Songless Hub](../hub/README.md). This page still describes the macOS app.
+> through the listener's own [Songless Hub](../../hub/README.md). This page still describes the macOS app.
 
 You sign in with Clerk on each device, and every device signed in to the same Clerk user syncs: playback handoff, remote control, settings and recent searches. YouTube Music and Spotify sign-ins sync end-to-end encrypted, and so does everything about what you listen to and search for ([what the server can see](sync-design.md#what-the-server-can-see)), so neither the hosted server nor its operator can read them.
 
@@ -9,7 +9,7 @@ This page explains how accounts, devices and the sign-in key work, why each rule
 
 ## What the listener sees
 
-1. **Welcome.** The [first-run flow](onboarding.md) offers sync sign-in with a small **Use your own server** link. **Not Now** skips it; OpenMusic works without an account, and Settings › Account offers Sign In later.
+1. **Welcome.** The [first-run flow](../onboarding.md) offers sync sign-in with a small **Use your own server** link. **Not Now** skips it; OpenMusic works without an account, and Settings › Account offers Sign In later.
 2. **Sign In.** A sheet with "Continue with Google" and "Continue with Apple" (when the Clerk app enables them) and an email field. Email: OpenMusic sends a 6-digit code, you type it, done. A new email address creates the account with the same two steps; there is no separate sign-up.
 3. **Done.** The device registers itself and appears on your other devices within a second. It sees where the others play ("Playing on Riley's Mac · 2:13") and can control them at once; the songs, handoff and settings follow once it has the sign-in key (step 4).
 4. **Sign-ins (YouTube Music, Spotify).** On a second device, Settings › Account says "Waiting for your other device" until a device that has your sign-ins (Riley's Mac) is open. Then both show the same six-digit code: the Mac asks "Allow Riley's iPhone to use your YouTube Music and Spotify sign-ins? Code 482 913", and the iPhone shows "Compare the codes · 482 913" with **Codes Match** and **Codes Don't Match**. You tap **Allow** on the Mac and **Codes Match** on the iPhone, in either order; the iPhone is signed in to both services a moment later. Closing the alert leaves an **Allow…** button on that device's row in Settings › Account. **Don't Allow** or **Codes Don't Match** ends the attempt; **Ask Again** starts a new one with a new code. Remote control and where each device plays work from step 3 on; what plays, handoff and settings wait for this, because they are sealed with the same key. If no device is around to approve, you sign in to YouTube Music or Spotify on the new device as usual.

@@ -2,7 +2,7 @@ import Foundation
 import OpenMusicCore
 
 // Clerk's Frontend API in native mode, the way the official clerk-ios SDK speaks it, without the SDK
-// (docs/accounts-design.md, "Clerk on native"). Every request carries `_is_native=true` and the saved client token
+// (docs/upstream/accounts-design.md, "Clerk on native"). Every request carries `_is_native=true` and the saved client token
 // in `Authorization` (no cookies, no Origin); every response's `Authorization` header replaces the saved token.
 
 /// Sends one request. URLSession in the app; a fake in tests.

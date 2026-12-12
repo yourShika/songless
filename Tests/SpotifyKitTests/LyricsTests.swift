@@ -63,7 +63,7 @@ import Testing
         let recorder = Recorder()
         let client = LRCLibClient { request in
             recorder.add(request.url!)
-            #expect(request.value(forHTTPHeaderField: "User-Agent")?.hasPrefix("OpenMusic/") == true)
+            #expect(request.value(forHTTPHeaderField: "User-Agent")?.hasPrefix("\(ProductInfo.name)/") == true)
             if request.url!.path == "/api/get" { return (404, Data(#"{"code":404,"name":"TrackNotFound"}"#.utf8)) }
             return (200, Fixture.data("lrclib-search"))
         }

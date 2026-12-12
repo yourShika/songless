@@ -1,8 +1,8 @@
-# OpenMusic for Windows: agent guide
+# Songless for Windows: agent guide
 
-Read the root [AGENTS.md](../AGENTS.md) first (goals, rules, sync). This folder is the Windows app and the C# core. Build, run and snapshot commands are in [README.md](README.md).
+Read the root [AGENTS.md](../AGENTS.md) first (what Songless is, decisions, shared rules). This folder is the Windows app and the C# core. Build, run and snapshot commands are in [README.md](README.md).
 
-Goals, in order: feels native (a first-party Windows 11 app, not a Mac port), fast (instant UI, no spinners for cached content), light (small, zero idle CPU while paused), full feature coverage of both services.
+Goals, in order: feels native (a first-party Windows 11 app, not a Mac port), fast (instant UI, no spinners for cached content), light (small, zero idle CPU while paused), the same features as the iPhone app.
 
 ## Layout
 
@@ -11,13 +11,15 @@ Goals, in order: feels native (a first-party Windows 11 app, not a Mac port), fa
 | `OpenMusic.sln`, `Directory.Build.props`, `OpenMusic.Core.slnf` | Solution, shared build settings, the Linux-buildable subset. |
 | `src/OpenMusic.Core/Contracts/` | Models, `IMusicProvider`, `IPlaybackEngine`, capabilities, errors. The shared contract, mirroring `Sources/OpenMusicCore/Contracts/`; changes to it are additive. |
 | `src/OpenMusic.Core/Playback/` | `PlayerController`, `KnownLengths`, `QueueStore`/`QueuePersistence`, scheduler. A port of the Swift player; keep the semantics identical (see "Porting rules"). |
+| `src/OpenMusic.Core/Library/` | Songless playlists (`Mixes`), play log and stats, backup, downloads index, what the hub shares (`LibrarySync`, `TransitionSync`), Convert Playlist's review (`ConvertSession`, `ConvertJobs`, `ConvertMemory`), playlist file import. |
 | `src/OpenMusic.Core/Support/` | JSON (`OpenMusicJson`, Swift-compatible), `JsonFileStore` (the app's own files, see "Saved files"), `LrcLibClient`, `UndoStack`. |
 | `src/OpenMusic.Core/Mock/` | `MockProvider`, the sample and demo catalogs, procedural artwork. |
 | `src/OpenMusic.Core/Threading/` | `MainThreadContext`, the main actor for tests and console tools. |
 | `src/OpenMusic.Providers.YouTube/` | `YouTubeMusicProvider`: InnerTube, sign-in, stream resolution (`IStreamResolver`). `net10.0`, no Windows dependency, so it tests on Linux. See its README. |
 | `src/OpenMusic.Probe/` | `openmusic-probe ytm …`: the provider from a terminal (Linux too). |
-| `src/OpenMusic.Providers.Spotify/` (not yet) | `SpotifyProvider`. |
-| `src/OpenMusic.App/Pages/` | One page per screen (Home/New, Radio, Album, Artist, Playlist, Search, Songs, Library grids, Devices, Settings). |
+| `src/OpenMusic.Providers.Spotify/` | `SpotifyProvider`: Web API with the listener's own Client ID (PKCE, loopback redirect), playback through Spotify Connect (`SpotifyConnectEngine`). |
+| `src/OpenMusic.Providers.SoundCloud/` | `SoundCloudProvider`: api-v2, sign-in through soundcloud.com in WebView2. |
+| `src/OpenMusic.App/Pages/` | One page per screen (Home/New, Radio, Album, Artist, Playlist, Search, Songs, Library grids, Songless playlists, History, Stats, Downloads, Convert, Devices, Settings). |
 | `src/OpenMusic.App/Controls/` | Shell pieces: now-playing bar, side pane (Lyrics/Up Next), Now Playing, mini player, `ShelfView`, `TrackList`, `ArtworkView`, `LyricsView`. |
 | `src/OpenMusic.App/ViewModels/` | `PlayerViewModel` (shared), one view model per page, row and card items. |
 | `src/OpenMusic.App/Styles/` | `Theme.xaml` (sizes, brushes, text and button styles), `Converters`. |
@@ -26,17 +28,17 @@ Goals, in order: feels native (a first-party Windows 11 app, not a Mac port), fa
 | `src/OpenMusic.App/ShellPage.xaml`, `MainWindow.cs`, `MiniPlayerWindow.cs`, `YouTubeSignInWindow.cs`, `Program.cs` | The shell, its InfoBars and account menu; the windows; the WebView2 sign-in; the single-instance entry point. |
 | `tests/OpenMusic.Providers.YouTube.Tests/` | xunit on Swift-recorded and live fixtures. |
 | `tests/OpenMusic.Core.Tests/` | xunit; `Fixtures/` are written by `scripts/windows-fixtures/generate.sh`, except `Fixtures/spotify` and `Fixtures/soundcloud` (saved API answers the provider tests serve through `FakeHttp`, a fake `HttpMessageHandler`; nothing goes on the network). The Swift tests' fixtures are linked in: `Tests/SonglessLogicTests/Fixtures` as `Fixtures/swift` (the same play log, playlists and downloads index on both platforms) and `Tests/SoundCloudKitTests/Fixtures` as `Fixtures/soundcloud` (the same api-v2 answers; change them there). |
-| `../scripts/windows-*.{sh,py}` | VM helper, fixture generator, icon generator. |
+| `../scripts/windows-*.{sh,py}` | Strings (`windows-strings.py`), notices, icons, fixture generator, and the fork's VM helpers. |
 
 ## What each part builds against
 
-- **Providers** implement `IMusicProvider` (Contracts/IMusicProvider.cs). Network and parsing off the UI thread (`ConfigureAwait(false)`), results returned to the awaiting caller on the UI thread, `PropertyChanged` for `AuthStatus` raised on the UI thread. Unsupported calls throw `ProviderException.NotSupported(...)` and `Capabilities` says what works. For playback, implement `IStreamResolver` and give the provider a `MediaPlaybackEngine(resolver, dispatcher)` (in the app, or inject `IPlaybackEngine` into the provider's constructor as `MockProvider` does). Streams needing headers (YouTube) will need `MediaSource.CreateFromStream` over an HTTP stream; extend `MediaPlaybackEngine` for that. Sign-in UI (WebView2 for Google is allowed) lives in the app: add a `Pages/SignIn` page or dialog per provider; the core has no UI types. Use `LrcLibClient` as the lyrics fallback.
-- **Devices** go through the Songless Hub only (`Services/HubService.cs`, `hub/PROTOCOL.md`): presence, remote control and moving playback, on `PlayerController` (`Load(entries, index, position, shuffle, repeat, autoplay)` for a handoff, `Snapshot()`, `AddChangeHandler`). The hosted Convex/Clerk sync (`OpenMusic.Sync`) was removed from Windows; only the macOS app still has it. All JSON goes through `OpenMusicJson.Serialize(value, OpenMusicJsonContext.Default.X)`, which writes what Swift's JSONEncoder writes. Secrets: DPAPI (`ProtectedData`, CurrentUser) or Windows Credential Locker, never files in plain text.
+- **Providers** implement `IMusicProvider` (Contracts/IMusicProvider.cs). Network and parsing off the UI thread (`ConfigureAwait(false)`), results returned to the awaiting caller on the UI thread, `PropertyChanged` for `AuthStatus` raised on the UI thread. Unsupported calls throw `ProviderException.NotSupported(...)` and `Capabilities` says what works. For playback, implement `IStreamResolver` and give the provider a `MediaPlaybackEngine(resolver, dispatcher)` (in the app, or inject `IPlaybackEngine` into the provider's constructor as `MockProvider` does). Streams that need headers (YouTube) go through `HttpRangeStream`. Sign-in windows (WebView2 for Google and SoundCloud, the browser for Spotify) live in the app; the core has no UI types. Use `LrcLibClient` as the lyrics fallback.
+- **Devices** go through the Songless Hub only (`Services/HubService.cs`, `hub/PROTOCOL.md`): presence, remote control and moving playback, on `PlayerController` (`Load(entries, index, position, shuffle, repeat, autoplay)` for a handoff, `Snapshot()`, `AddChangeHandler`). The hosted Convex/Clerk sync (`OpenMusic.Sync`) was removed from Windows; only the macOS app still has it. All JSON goes through `OpenMusicJson.Serialize(value, OpenMusicJsonContext.Default.X)`, which writes what Swift's JSONEncoder writes. Secrets: `Services/Dpapi.cs`, never files in plain text.
 - **UI** deepens the pages. Every screen is a `Page` with its own view model; shared look goes in `Styles/Theme.xaml`; long lists stay virtualized (`TrackList` with a `Header` is the page's scroller). Navigation goes through `ShellPage.Current.Navigate(tag, parameter)` and `Open(MediaItem)`. Artwork goes through `ArtworkView` (cached, decoded at display size). Check every change with `--snapshot` in light and dark, at 1440 and at 800 px wide (`--size 800x700`).
 
 ## Porting rules
 
-- The C# core mirrors the Swift sources file for file. When the Swift `PlayerController` changes, port the change and its tests; behavior must stay the same on both platforms (the sync handoff depends on it).
+- The C# core mirrors the Swift sources file for file. When the Swift `PlayerController` changes, port the change and its tests; behavior must stay the same on both platforms (moving playback between devices depends on it).
 - `PlayerController` is single-threaded like Swift's main actor: drive it from the UI thread (or `MainThreadContext.Run` in tests and tools). Loads and radio fetches start on a later turn (`Task.Yield`), as Swift's `Task { }` does; tests depend on that ordering.
 - Wire types: no `[JsonPropertyName]` drift, nil optionals omitted, UUIDs uppercase, URLs as strings, `Date` as seconds since 2001. After changing a Swift model, rerun `scripts/windows-fixtures/generate.sh` (Linux `swiftc`) and fix the C# side until `WireFormatTests` pass. The same script regenerates `DemoCatalogData.json` from the Swift demo catalog; `MockCatalogParityTests` check the C# catalogs against Swift bit for bit.
 - Types that XAML sees must have a public parameterless constructor without `required` members (the XAML compiler generates `new T()`); keep such properties `internal` or wrap them, as `TrackList.Context` does.
@@ -71,15 +73,16 @@ Tried and not used:
 
 ## Known gaps
 
+- Sound Check is a setting `MediaPlaybackEngine` gets (`IPlaybackEngine`) but doesn't apply yet.
 - Memory, live Home in the VM (Debug, `--self-test` `memory` after `scroll all`): about 290 MB working set (140 MB private) at launch, 310 MB (155 MB private) after scrolling every shelf, 380 MB (220 MB private) after New as well. The floor is the shell: Settings alone is 213 MB working set (77 MB private), of which about 110 MB are DLL pages shared with other processes and much of the rest is WARP (the VM has no GPU, so every surface is in system memory). Art is decoded at the size shown and its caches are bounded (12 MB decoded, 8 MB of files); a 172 px card still costs several times its pixels in WARP. `OPENMUSIC_NO_ART=1` (Debug) leaves art out, for comparisons.
 - Mica Alt is set; in the VM (no GPU) Windows draws its fallback color.
-- Crossfade and Sound Check are accepted by `MediaPlaybackEngine` but not applied yet.
-- Playback, queues, takeovers and settings are sealed with the vault key. A PC that isn't approved yet sees that another device plays and where, not the song ("Playing on Riley's Mac · 2:13"), and Play Here tells it to get approved first.
-- Flyout and menu items can't be found by the VM's UI Automation script; the Debug self-test's `click <AutomationId>` presses them through their automation peer.
+- Flyout and menu items can't be found by the VM's UI Automation script (and popups aren't in the self-test's window pictures); the Debug self-test's `click <AutomationId>` presses them through their automation peer.
 
 ## Rules
 
-- No Electron, no web views for UI (WebView2 only for Google sign-in). Packages: CommunityToolkit.Mvvm and CommunityToolkit.WinUI controls are fine; ask before adding anything else. The core takes no packages.
+- No Electron, no web views for UI (WebView2 only for signing in). Packages: CommunityToolkit.Mvvm and CommunityToolkit.WinUI controls are fine; ask before adding anything else. The core takes no packages.
 - Zero idle CPU: no timers while paused (the engine's 250 ms ticker runs only while playing), no polling.
 - Never log tokens, cookies or account data (`Services/Log.cs` writes a plain file).
-- Verify in the VM, not just by building: run the app, take a screenshot, read the log. Leave nothing running when you finish (`scripts/windows-vm.sh kill`).
+- Look at it, don't just build: run a Debug build with `--demo --data-dir <its own folder> --self-test <file>`, drive it through the file (first command `volume 0`), take pictures in light and dark and read the log. Never start it without `--demo` and `--data-dir` on a PC whose Songless someone uses, and leave nothing running. The fork's VM does the same from Linux (`scripts/windows-vm.sh`).
+- A brush looked up in code (`Application.Current.Resources[...]`) stays with the app's theme, not the page's: use a style or XAML with `ThemeResource`, so a light page on a dark app stays readable.
+- Dialogs go through `Dialogs.ShowAsync`: WinUI allows only one `ContentDialog` at a time.

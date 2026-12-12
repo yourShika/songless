@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   linux:
-    name: Linux (C# core, secrets scan)
+    name: Linux (C# core, hub, secrets scan)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -31,6 +31,11 @@ jobs:
       - name: C# core tests
         run: dotnet test windows/OpenMusic.Core.slnf -m:4 --nologo
         timeout-minutes: 15
+
+      # Pairing, sessions, playback, the shared library and the protocol, with the real host on loopback.
+      - name: Songless Hub tests
+        run: dotnet test hub/tests/Songless.Hub.Tests -m:4 --nologo
+        timeout-minutes: 10
 
       - name: Secrets scan (gitleaks, whole history)
         env:
@@ -67,12 +72,9 @@ jobs:
         timeout-minutes: 20
 
   windows:
-    name: Windows (app Release x64, packaged)
+    name: Windows (app Release x64, MSI)
     runs-on: windows-2025
-    timeout-minutes: 40
-    defaults:
-      run:
-        shell: pwsh
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,27 +84,23 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
-      - name: Publish (Release, x64, self-contained)
-        working-directory: windows
-        run: dotnet publish src\OpenMusic.App\OpenMusic.App.csproj -c Release -r win-x64 -p:Platform=x64 -o publish --nologo
-        timeout-minutes: 25
-
-      # The same layout as scripts/package-windows.sh: one OpenMusic folder holding the publish, LICENSE and
-      # THIRD-PARTY-NOTICES.txt written from the license files of every package the publish contains.
-      - name: Package
+      - name: WiX 6.0.2
+        shell: pwsh
         run: |
-          windows\scripts\collect-notices.ps1 -Checkout "$PWD\windows"
-          New-Item -ItemType Directory -Path stage | Out-Null
-          Move-Item windows\publish stage\OpenMusic
-          Copy-Item LICENSE stage\OpenMusic\LICENSE
-          python -I scripts\windows-notices.py windows\notices-src stage\OpenMusic\THIRD-PARTY-NOTICES.txt
-          $files = (Get-ChildItem stage\OpenMusic -Recurse -File)
-          "OpenMusic folder: {0:N1} MB, {1} files" -f (($files | Measure-Object Length -Sum).Sum / 1MB), $files.Count
+          dotnet tool install --global wix --version 6.0.2
+          wix extension add -g WixToolset.UI.wixext/6.0.2
+        timeout-minutes: 5
+
+      # The same script the releases are made with: publish, third-party notices, LICENSE, MSI.
+      - name: Build the MSI
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File windows\scripts\build-msi.ps1
+        timeout-minutes: 30
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: OpenMusic-windows-x64
-          path: stage/
+          name: Songless-windows-msi
+          path: windows/dist/*.msi
           if-no-files-found: error
           retention-days: 14
 
@@ -120,6 +118,12 @@ jobs:
 
       - name: Windows string resources up to date
         run: python3 -I scripts/windows-strings.py --check
+
+      # The iPhone releases are built on Linux with xtool (scripts/server-ios.sh), which needs Apple's SDK out of
+      # Xcode.xip and so can't run here. Its first step can: the project file for that build still matches project.yml.
+      # The app itself is compiled in ios-build.yml.
+      - name: iPhone release project (server-ios.py)
+        run: python3 -I scripts/server-ios.py
 
       # SONGLESS_FOUNDATION_ONLY=1: Package.swift declares only the targets that need nothing but Foundation
       # (SonglessLogic, SonglessHubKit and their tests). The official image, pinned by digest (Swift 6.4.3).

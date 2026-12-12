@@ -308,7 +308,7 @@ public sealed class HubService
                 DataDirectory = _hostDirectory,
                 Port = port,
                 Tls = HubTlsMode.SelfSigned,
-                Name = $"Songless Hub ({Environment.MachineName})",
+                Name = $"Songless Hub ({(string.IsNullOrWhiteSpace(NameOverride) ? Environment.MachineName : NameOverride!.Trim())})",
                 PairingCodeWhenEmpty = false,
                 // Demo and test runs stay on this machine: loopback only and no mDNS, so Windows asks nothing.
                 BindAddress = _demo ? "127.0.0.1" : "*",

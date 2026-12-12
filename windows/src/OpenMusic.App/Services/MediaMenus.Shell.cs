@@ -52,7 +52,7 @@ public static partial class MediaMenus
         yield return Item(T("Download"), DownloadGlyph, "MenuDownload", () => _ = DownloadAsync(playlist.Title, () => AllTracksAsync(playlist)));
         foreach (var item in CollectionItems(KeptCollection.Of(playlist), () => AllTracksAsync(playlist))) yield return item;
         yield return Item(T("Export Playlist File…"), ExportGlyph, "MenuExport", () => _ = PlaylistTransfer.ExportAsync(playlist.Title, () => AllTracksAsync(playlist)));
-        yield return Item(T("Convert Playlist…"), ConvertGlyph, "MenuConvert", () => _ = PlaylistTransfer.ConvertAsync(playlist.Title, playlist.Provider, () => AllTracksAsync(playlist)));
+        yield return Item(T("Convert Playlist…"), ConvertGlyph, "MenuConvert", () => _ = PlaylistTransfer.ConvertAsync(playlist.Title, playlist.Id, playlist.Provider, () => AllTracksAsync(playlist)));
     }
 
     private static IEnumerable<MenuFlyoutItemBase> MixShellItems(Mix mix)
@@ -64,7 +64,7 @@ public static partial class MediaMenus
         foreach (var item in CollectionItems(KeptCollection.Of(current), Tracks, current.Tracks)) yield return item;
         yield return ShareMixItem(current);
         yield return Item(T("Export Playlist File…"), ExportGlyph, "MenuExport", () => _ = PlaylistTransfer.ExportAsync(current.Title, Tracks));
-        yield return Item(T("Convert Playlist…"), ConvertGlyph, "MenuConvert", () => _ = PlaylistTransfer.ConvertAsync(current.Title, null, Tracks));
+        yield return Item(T("Convert Playlist…"), ConvertGlyph, "MenuConvert", () => _ = PlaylistTransfer.ConvertAsync(current.Title, $"mix:{current.Id}", null, Tracks));
     }
 
     private static async Task DownloadAsync(string title, Func<Task<IReadOnlyList<Track>?>> load)

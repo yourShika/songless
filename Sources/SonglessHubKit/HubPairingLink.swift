@@ -75,7 +75,7 @@ public enum HubPairingCode {
 
 /// Certificate pins: base64 of SHA-256 over the certificate's SubjectPublicKeyInfo (HPKP's `pin-sha256`).
 public enum HubFingerprint {
-    /// The first 8 bytes in hex groups (`A8B5 484A 9AC3 6171`), for people to compare by eye.
+    /// The first 8 bytes in hex groups (`4EA3 D723 457A F949`), for people to compare by eye.
     public static func short(_ pin: String) -> String {
         guard let bytes = Data(base64Encoded: pin), !bytes.isEmpty else { return pin }
         let hex = bytes.prefix(8).map { String(format: "%02X", $0) }.joined()

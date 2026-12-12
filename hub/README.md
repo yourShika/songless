@@ -7,7 +7,8 @@ playback across devices, like Spotify Connect's "play on this device":
 - what each one is playing (track, position, volume, queue), live on the others;
 - remote control of any device: play, pause, next, previous, seek, volume, play a track or queue;
 - **transfer**: move what one device plays to another, at the same position; the first one pauses;
-- which device is the active one.
+- which device is the active one;
+- if a device shares them: the same Songless playlists, plays and Flow transitions on every device.
 
 No accounts, no cloud, no telemetry, no third-party services. It replaces the hosted Convex + Clerk sync of OpenMusic
 for presence and remote control. Devices pair with a one-time code; everything else is in [PROTOCOL.md](PROTOCOL.md).
@@ -68,7 +69,7 @@ The device token is what lets a device control your others, so it should not tra
    it a real certificate on `https://<machine>.<tailnet>.ts.net`, which the iPhone trusts like any website, from home and
    away. No pinning, no App Transport Security exceptions.
    ```bash
-   Songless.Hub.Server run --bind 127.0.0.1 --tls none --public-url https://hdm.<tailnet>.ts.net
+   Songless.Hub.Server run --bind 127.0.0.1 --tls none --public-url https://<machine>.<tailnet>.ts.net
    tailscale serve --bg --https=443 http://127.0.0.1:7843
    ```
    (`tailscale serve` as a normal user needs `sudo tailscale set --operator=$USER` once.) Tailscale Serve passes
@@ -78,7 +79,7 @@ The device token is what lets a device control your others, so it should not tra
    Caddy: `hub.example.org { reverse_proxy 127.0.0.1:7843 }`.
 3. **Self-signed (`--tls self-signed`, good on the LAN).** The hub makes an ECDSA P-256 certificate on first run and
    devices pin its public key when they pair. Pair from the pairing link (QR code) and the pin comes with it; typing the
-   address and code by hand, the app shows the fingerprint (`A8B5 484A 9AC3 6171`) to compare with the hub's log. The
+   address and code by hand, the app shows the fingerprint (`4EA3 D723 457A F949`) to compare with the hub's log. The
    key never changes (renewals reuse it), so the pin stays valid.
 4. **Plain HTTP (`--tls none`) on the LAN.** Works (the iPhone app needs `NSAllowsLocalNetworking`), but anyone on the
    network can read the tokens. Only on a network you trust.
@@ -184,6 +185,7 @@ walks through state, commands, transfer, mDNS discovery, `devices` and `remove`.
 | --- | --- |
 | `hub.secret` | 32 random bytes made on first run. Keys the token hashes, the admin key and the certificate file's password. |
 | `hub.json` | Hub id and name; per device: id, name, kind, model, app version, paired and last-seen times, `HMAC-SHA256(secret, token)` |
+| `library.json` | What devices that share it have in common: Songless playlists, plays and Flow transitions (names of songs, never a sign-in) |
 | `tls.pfx` | The self-signed certificate and its key (self-signed mode only) |
 | `runtime.json` | Port and TLS of the running hub, for the admin commands; deleted on shutdown |
 

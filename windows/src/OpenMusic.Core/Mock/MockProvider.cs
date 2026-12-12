@@ -288,12 +288,13 @@ public sealed class MockProvider : IMusicProvider
         bool Hit(string? s) => s is not null && s.ToLowerInvariant().Contains(q, StringComparison.Ordinal);
         var artists = c.Artists.Where(a => Hit(a.Name)).ToList();
         var artistIds = artists.Select(a => a.ProviderID).ToHashSet();
-        var tracks = c.AllTracks.Where(t => Hit(t.Title) || t.Artists.Any(a => Hit(a.Name)) || Hit(t.Album?.Title ?? "")).ToList();
-        // "title artist" (how the album page looks for its copy on another service) finds the album as a service would.
+        // "title artist" (how the album page and Convert Playlist look for a copy on another service) finds it as a service
+        // would.
         var words = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        bool AllWords(Album a) => words.Length > 1 && (a.Title + " " + string.Join(' ', a.Artists.Select(x => x.Name))).ToLowerInvariant() is var text
+        bool AllWords(string title, IReadOnlyList<ArtistRef> by) => words.Length > 1 && (title + " " + string.Join(' ', by.Select(x => x.Name))).ToLowerInvariant() is var text
             && words.All(w => text.Contains(w, StringComparison.Ordinal));
-        var albums = c.Albums.Where(a => Hit(a.Title) || artistIds.Contains(a.Artists.FirstOrDefault()?.Id ?? "") || AllWords(a)).ToList();
+        var tracks = c.AllTracks.Where(t => Hit(t.Title) || t.Artists.Any(a => Hit(a.Name)) || Hit(t.Album?.Title ?? "") || AllWords(t.Title, t.Artists)).ToList();
+        var albums = c.Albums.Where(a => Hit(a.Title) || artistIds.Contains(a.Artists.FirstOrDefault()?.Id ?? "") || AllWords(a.Title, a.Artists)).ToList();
         var playlists = c.Playlists.Where(p => Hit(p.Title) || Hit(p.Summary ?? "")).ToList();
         MediaItem? top = artists.Count > 0 ? MediaItem.Of(artists[0]) : albums.Count > 0 ? MediaItem.Of(albums[0])
             : tracks.Count > 0 ? MediaItem.Of(tracks[0]) : playlists.Count > 0 ? MediaItem.Of(playlists[0]) : null;
@@ -567,6 +568,16 @@ public sealed class MockProvider : IMusicProvider
         };
         Catalog.AddPlaylist(playlist);
         return playlist;
+    }
+
+    public Task DeletePlaylistAsync(string playlistId, PlaylistWriteAccount account, CancellationToken ct = default)
+    {
+        CheckBinding(account);
+        RequireWritable();
+        if (Catalog.Playlist(playlistId) is not { } playlist) throw ProviderException.NotFound();
+        NotePlaylistEdit($"delete {playlistId}");
+        Catalog.Playlists.Remove(playlist);
+        return Task.CompletedTask;
     }
 
     public Task AddAsync(IReadOnlyList<Track> tracks, string playlistId, CancellationToken ct = default) => Add(tracks, playlistId, null);

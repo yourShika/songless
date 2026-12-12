@@ -1,88 +1,82 @@
 # Troubleshooting
 
-Fixes for the problems people hit most, then where the logs are and how to update or remove OpenMusic. For a problem not listed here, [open a bug report](https://github.com/opencoredev/openmusic/issues/new?template=bug-report.yml) with your platform, app version and a log excerpt.
+Fixes for the problems people hit most, then where the logs are and how to update or remove Songless. For a problem not listed here, [open a bug report](https://github.com/yourShika/songless/issues/new?template=bug-report.yml) with your app, its version and a log excerpt.
 
-## YouTube Music sign-in
+## Songs don't play
 
-**Google says the browser or app may not be secure, or the sign-in window stays blank.** Google sometimes refuses sign-ins from embedded windows. Try these in order:
+**"Sign in to confirm you're not a bot" (YouTube Music).** YouTube refuses your network for a while because it saw many requests from it. Signing in doesn't help: songs always play without your account ([why](youtube-playback.md)). Songless then asks YouTube for one song every 3 minutes and stops everything that can wait (Canvas, downloads, measuring for Flow) until YouTube answers again, usually within half an hour. Meanwhile songs can play from SoundCloud instead when that is on in Settings › Playback. Another network (mobile data instead of Wi-Fi, or a VPN off) often works at once.
 
-1. Close the sign-in window and try again a few minutes later. Google's refusal is often temporary.
-2. On the Mac, choose **Use a login from your browser** in the sign-in window. OpenMusic reads the YouTube sign-in from a Chromium-based browser where you are already signed in to music.youtube.com (Chrome, Arc, Brave, Edge and others). macOS asks once for permission to read that browser's "Safe Storage" key in your Keychain; click **Allow**.
-3. Paste a browser cookie (Mac and iPhone), described next.
+**One song never plays but others do.** Some songs are blocked in your country, removed, age-restricted or only for YouTube Premium. Songless shows the reason the service gives. With the stand-ins on in Settings › Playback, the same song plays from another service.
 
-**Sign in with a browser cookie.** In OpenMusic's settings for YouTube Music (Mac: Settings › Services › YouTube Music), expand **Advanced**. In a desktop browser signed in to music.youtube.com, open the developer tools, select any request to `music.youtube.com` in the Network tab, copy the value of its `Cookie` request header, paste it into OpenMusic and click **Use Cookie**.
+**A SoundCloud song stops after 30 seconds.** SoundCloud only gives a preview of Go+ songs. Settings › Playback can play the full song from YouTube Music instead.
 
-> **Warning:** that Cookie header grants full access to your Google account, not only YouTube Music. Paste it only into OpenMusic, never into a chat, an issue, a log or a website, and don't send it to anyone, including OpenMusic's maintainers. OpenMusic stores it in your Keychain and, if you use sync, also sends it end-to-end encrypted to your other approved devices so they are signed in too (the server can't read it). To make a leaked cookie useless, sign out of Google in that browser, or sign out of all sessions in your Google account's security settings.
+**Every song stops or skips after a few seconds.** YouTube changes its streams from time to time. Look for a newer version ([Updating](#updating)) and at the [open issues](https://github.com/yourShika/songless/issues).
 
-**Windows: the sign-in window doesn't open or stays empty.** Google sign-in on Windows uses the Microsoft Edge WebView2 runtime. Windows 11 includes it. On Windows 10, install the Evergreen runtime from [Microsoft's WebView2 page](https://developer.microsoft.com/microsoft-edge/webview2/) and try again. Everything except your library works signed out.
+**Lyrics are missing or out of time.** Lyrics come from the song's service first and LRCLIB second. Not every song has synced lyrics in either.
+
+## Signing in
+
+**Google says the browser or app may not be secure, or the window stays blank.** Google sometimes refuses sign-ins from a window inside an app. Close it and try again a few minutes later; the refusal is often temporary. You can also use YouTube Music without an account.
+
+**iPhone: sign in with a browser cookie.** If Google keeps refusing: in Settings › YouTube Music, open **Advanced**. In a desktop browser signed in to music.youtube.com, open the developer tools, select any request to `music.youtube.com` in the Network tab, copy the value of its `Cookie` request header, paste it into Songless and tap **Use Cookie**.
+
+> **Warning:** that Cookie header gives full access to your Google account, not only YouTube Music. Paste it only into Songless, never into a chat, an issue, a log or a website. Songless stores it in the iPhone's Keychain and sends it only to YouTube. To make a leaked cookie useless, sign out of Google in that browser, or of all sessions in your Google account's security settings.
+
+**Windows: the sign-in window doesn't open or stays empty.** The YouTube and SoundCloud sign-ins use Microsoft's WebView2 runtime. Windows 11 includes it. On Windows 10, install the Evergreen runtime from [Microsoft's WebView2 page](https://developer.microsoft.com/microsoft-edge/webview2/).
+
+**Spotify refuses the sign-in.** Check your own Spotify app: the redirect URI must match exactly, and your account's email must be listed under **User Management** ([Spotify](spotify.md)).
 
 ## Spotify
 
-**macOS asks "OpenMusic wants access to control Spotify".** Click **OK**: OpenMusic plays Spotify songs by controlling the Spotify app. If you clicked **Don't Allow**, turn it back on in System Settings › Privacy & Security › Automation › OpenMusic › Spotify.
+**"No active Spotify device."** Songless plays Spotify songs in the Spotify app, and no device with Spotify open is signed in to the same account. Open Spotify, start and pause any song there, then try again.
 
-**"No active Spotify device."** OpenMusic is set to play through Spotify Connect and no device is available. Open Spotify on a phone, computer or speaker signed in to the same account, play and pause any song there so Spotify lists it as active, then try again. On a Mac, installing the Spotify app lets OpenMusic play through it instead.
+**"Spotify Connect playback needs Spotify Premium."** Spotify allows it only with Premium. Let Songless play Spotify songs from YouTube Music instead: Settings › Playback.
 
-**"Spotify Connect playback needs Spotify Premium."** Spotify allows Connect playback only with Premium. On a Mac, the Spotify app route works with a Free account. The iPhone app can play Spotify only through Connect.
+**iPhone: the Spotify app comes to the front for a moment.** That is how Songless wakes it when it is closed. It needs your own Client ID with the redirect `openmusic://spotify-callback` ([Spotify](spotify.md#iphone)).
 
-**Sign-in fails with an error from Spotify.** Spotify may have blocked the shared Client ID OpenMusic uses by default. Switch to [your own Client ID](spotify.md#use-your-own-client-id).
+## Devices and the hub
 
-## Playback
+**The iPhone doesn't find the hub, or can't connect to it.**
 
-**Songs stop playing, skip at once, or play only a few seconds.** OpenMusic reads YouTube's streams through unofficial interfaces, and YouTube changes them from time to time. Check [Releases](https://github.com/opencoredev/openmusic/releases) for a newer version, and look at the [open issues](https://github.com/opencoredev/openmusic/issues) to see whether it is already reported. If not, open a bug report with a log excerpt.
+1. Both devices must be in the same network (or both in your Tailscale network). Guest Wi-Fi often keeps devices apart.
+2. iPhone: Settings › Privacy & Security › Local Network › Songless must be on.
+3. Windows as the hub: the first start asks about the Windows Firewall. Allow Songless on **private** networks; if you said no, allow it in Windows Security › Firewall. The hub uses TCP port 7843, and runs only while Songless is open.
+4. Finding the hub by itself uses mDNS, which some routers block. Enter the address by hand or scan the QR code.
 
-**One song never plays but others do.** Some songs aren't available in your country, are age-restricted, or are only playable with YouTube Premium. OpenMusic shows the reason YouTube gives and moves on.
+**Songless says the hub's certificate doesn't match.** The hub that answered isn't the one the pairing link or the earlier pairing belongs to. If you set the hub up anew (or lost its data folder), remove the old pairing and pair again. If you didn't, don't pair.
 
-**Lyrics are missing or out of time.** Lyrics come from YouTube Music first and LRCLIB second. Not every song has synced lyrics in either.
+**Another device can't control the iPhone.** iOS stops an app's connections in the background unless it plays audio. A short while after you pause and leave Songless, the other devices show it as offline until you open it again.
 
-## Sync and device approval
+## Installing
 
-**A new device says it is waiting for approval.** Open OpenMusic on a device that already has your sync key, such as the first device you signed in on. It shows "Allow <device>…?" with a six-digit code. Check that the code matches the one on the new device, then click **Allow** there and **Codes Match** on the new device. If you closed the alert, Settings › Account on that device has an **Allow…** button in the device's row. Until then the new device can see and control your other devices, but not what they play, and your settings and sign-ins don't sync to it.
+**Windows: "Windows protected your PC".** The installer isn't signed, so SmartScreen asks. Check that the file came from [this repository's releases](https://github.com/yourShika/songless/releases), then **More info › Run anyway**.
 
-**The codes don't match.** Tap **Codes Don't Match**. Different codes mean the exchange was changed on the way, or two attempts crossed. Tap **Ask Again** to start a new exchange with a new code. If codes keep not matching, stop and report it through [private vulnerability reporting](../SECURITY.md).
+**iPhone: Songless doesn't open any more ("Unable to verify", or it closes at once).** Apps signed with a free Apple ID run for 7 days. Refresh it in SideStore or AltStore, or install it again with Sideloadly over the old one. Your data stays.
 
-**"Your sign-ins changed while this device was away."** Another device replaced the sync key while this one was offline. Tap **Ask Again** and approve this device from one that has the current key.
-
-**Every device that had the key is gone.** When the last device holding your sync key signs out or is removed, the key is lost and nobody can open what was encrypted with it. The server then deletes the synced settings and the synced service sign-ins become unreadable. The next device to notice makes a new key and uploads its own settings and sign-ins; approve the others from it. Your music services' own accounts and libraries are not affected.
-
-**Sync doesn't connect to my own server.** See the troubleshooting section of [self-hosting](self-hosting.md#troubleshooting).
-
-## iPhone in the background
-
-iOS stops apps' network connections in the background unless they play audio. While OpenMusic plays, it stays connected, and other devices can see and control it. About 10 seconds after you pause and leave the app, it disconnects, and other devices can't send playback to it or control it until you open it again. Taking playback from another device (**Play on This iPhone**) works whenever you open the app.
+**iPhone: "maximum number of apps".** A free Apple ID can have three sideloaded apps at a time. Remove one.
 
 ## Logs
 
-| Platform | Where | How to get it |
-| --- | --- | --- |
-| Windows | `%LOCALAPPDATA%\OpenMusic\logs\openmusic.log` | Paste that path into File Explorer's address bar. The log holds launches, player state changes, errors and the position every 5 seconds while playing. |
-| Mac | The system log, subsystem `dev.openmusic.OpenMusic`; crash reports in `~/Library/Logs/DiagnosticReports` (`OpenMusic-*.ips`) | In Terminal: `log show --last 1h --predicate 'subsystem == "dev.openmusic.OpenMusic"'`. The app logs the notices it shows, such as playback and sign-in errors. |
-| iPhone | Crash reports | Settings › Privacy & Security › Analytics & Improvements › Analytics Data, entries starting with `OpenMusic`. |
+| App | Where |
+| --- | --- |
+| iPhone | Settings › Diagnostics Log, with copy and share. A crash iOS reports is in there after the next start. |
+| Windows | Settings › Diagnostics Log, or the file `%LOCALAPPDATA%\Songless\logs\songless.log` (paste the path into File Explorer). |
+| Hub | Its console output; as a systemd service `journalctl --user -u songless-hub`, in Docker `docker compose logs hub`. Inside the Windows app it writes to the app's log. |
 
-**Before you share a log**, read it and remove anything personal: your email address, account and device names, and anything that looks like a token, cookie or long random string. OpenMusic never writes tokens or cookies to its logs on purpose and redacts what it recognizes, but check anyway. Share only the lines around the problem.
+**Before you share a log**, read it and remove anything personal: your email address, account and device names, addresses in your network, and anything that looks like a token, cookie, pairing code or long random string. Songless never writes tokens or cookies to its logs on purpose and blanks what it recognizes, but check anyway. Share only the lines around the problem.
 
 ## Updating
 
-- **Windows:** quit OpenMusic, download the new zip from [Releases](https://github.com/opencoredev/openmusic/releases), and replace the old `OpenMusic` folder with the new one. Your sign-ins, queue and settings live in `%LOCALAPPDATA%\OpenMusic` and stay.
-- **Mac:** pull the repository and build again ([CONTRIBUTING.md](../CONTRIBUTING.md#mac)). With the local signing identity, sign-ins stay across builds.
-- **iPhone:** pull, build and run again from Xcode. A free Apple ID's builds stop opening after 7 days until you run them from Xcode again.
+- **iPhone:** SideStore shows new versions of the [source](../README.md#iphone); Songless also says so in its Settings. With Sideloadly or AltStore, install the new IPA over the old one. Keep the same Apple ID, or iOS installs a second, empty app.
+- **Windows:** Settings › About Songless › Check for Updates, or install the newer MSI over the old one.
+- **Hub:** replace the program files or rebuild the image, and keep its data folder.
+
+Playlists, history, settings and sign-ins stay. Settings › Backup saves playlists, history and settings as a file first, if you want to be sure.
 
 ## Uninstalling
 
-If you use sync, sign out of sync on the device first (Settings › Account › Sign Out), so the server removes it.
+**iPhone:** sign out of your services in Settings first: iOS keeps an app's Keychain items after it is deleted. Then delete the app.
 
-**Windows:**
+**Windows:** Settings › Apps › Installed apps › Songless › Uninstall. Your data stays in `%LOCALAPPDATA%\Songless` (playlists, history, downloads, settings, sign-ins, logs) for the next install; delete that folder to remove it too.
 
-1. Delete the `OpenMusic` folder you extracted.
-2. Delete `%LOCALAPPDATA%\OpenMusic` (sign-ins, cache, queue, logs and the sign-in window's browser data).
-3. Delete the Start menu shortcut the app created: `%APPDATA%\Microsoft\Windows\Start Menu\Programs\OpenMusic.lnk`.
-4. Optional: in Registry Editor, delete `HKEY_CURRENT_USER\Software\Classes\openmusic`, the `openmusic:` link handler the app registers for itself.
-
-**Mac:**
-
-1. Quit OpenMusic and move `OpenMusic.app` to the Trash.
-2. Delete `~/Library/Application Support/OpenMusic` (queue, sidebar) and `~/Library/Caches/OpenMusic` (artwork and page cache).
-3. Delete its settings: `defaults delete dev.openmusic.OpenMusic` in Terminal.
-4. Delete `~/Library/WebKit/dev.openmusic.OpenMusic` if it exists (the Google sign-in window's data).
-5. Delete the saved sign-ins: in Keychain Access, search for `dev.openmusic.keychain` and delete the items it finds.
-
-**iPhone:** delete the app. iOS keeps an app's Keychain items after it is deleted, so a reinstall may come back signed in. To remove them, sign out of YouTube Music, Spotify and sync in OpenMusic before deleting it.
+**Hub:** stop it and delete its data folder. Every paired device then needs a new pairing.

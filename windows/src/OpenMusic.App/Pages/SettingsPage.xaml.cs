@@ -73,7 +73,7 @@ public sealed partial class SettingsPage : Page
         yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()); // win-eq
         yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}");
         yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary());
-        yield return new("devices", "", T("Devices"), DevicesSummary());
+        yield return new("devices", "", T("Devices & Hub"), DevicesSummary());
         yield return new("discord", "", T("Discord Status"), S.Overtone.StatusText);
         yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows"));
         yield return new("language", "", T("Language"), LanguageName(S.Settings.Values.Language));

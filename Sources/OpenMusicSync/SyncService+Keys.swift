@@ -1,7 +1,7 @@
 import Foundation
 import OpenMusicCore
 
-// How the vault key reaches and leaves devices (docs/accounts-design.md, "Sign-in vault key"). The server relays
+// How the vault key reaches and leaves devices (docs/upstream/accounts-design.md, "Sign-in vault key"). The server relays
 // everything here and is trusted with none of it:
 //
 // - A device without the key asks with a commitment, reveals its nonce only after a holder answered, shows the code

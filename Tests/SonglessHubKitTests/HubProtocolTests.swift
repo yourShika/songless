@@ -6,9 +6,9 @@ import Testing
 @Suite struct HubProtocolTests {
     @Test func welcomeFromTheSpecDecodes() throws {
         let text = #"""
-        {"type":"welcome","re":"hello","data":{"protocol":1,"deviceId":"6b0c","hub":{"id":"f925","name":"Songless Hub (hdm)","version":"0.1.0"},
+        {"type":"welcome","re":"hello","data":{"protocol":1,"deviceId":"d1e1","hub":{"id":"0123","name":"Songless Hub (living-room)","version":"0.1.0"},
          "serverTime":1765396800000,"heartbeatSeconds":15,"presenceTimeoutSeconds":45,
-         "snapshot":{"devices":[{"id":"6b0c","name":"Riley's iPhone","kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0","online":true,"lastSeenAt":1765396800000,"pairedAt":1765300000000},
+         "snapshot":{"devices":[{"id":"d1e1","name":"Riley's iPhone","kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0","online":true,"lastSeenAt":1765396800000,"pairedAt":1765300000000},
                                 {"id":"9e41","name":"Desktop","kind":"pc","online":true,"lastSeenAt":1765396790000,"pairedAt":1765300100000,"future":"ignored"}],
                      "states":[{"deviceId":"9e41","state":{"track":{"id":"4uLU6hMCjMI75M1A2tKUQC","provider":"spotify","title":"Get Lucky","artists":[{"name":"Daft Punk"}],"durationMs":369000},"positionMs":133000,"positionAt":1765396795000,"isPlaying":true,"volume":0.5,"updatedAt":1765396795000}}],
                      "activeDeviceId":"9e41"}}}
@@ -17,8 +17,8 @@ import Testing
         #expect(envelope.type == "welcome")
         #expect(envelope.re == "hello")
         let welcome = try #require(envelope.data(as: HubWelcome.self))
-        #expect(welcome.deviceId == "6b0c")
-        #expect(welcome.hub.name == "Songless Hub (hdm)")
+        #expect(welcome.deviceId == "d1e1")
+        #expect(welcome.hub.name == "Songless Hub (living-room)")
         #expect(welcome.heartbeatSeconds == 15)
         #expect(welcome.snapshot.devices.count == 2)
         #expect(welcome.snapshot.devices[1].model == nil)
@@ -82,7 +82,7 @@ import Testing
     }
 
     @Test func incomingCommandDecodes() throws {
-        let text = #"{"type":"command","data":{"commandId":"c_1a2b","from":"6b0c","command":{"kind":"playTrack","track":{"id":"x","provider":"soundcloud","title":"T","artists":[]},"queue":[{"id":"x","provider":"soundcloud","title":"T"}],"index":0,"positionMs":1000,"positionAt":10,"transferId":"t1"},"expiresAt":1765396820000}}"#
+        let text = #"{"type":"command","data":{"commandId":"c_1a2b","from":"d1e1","command":{"kind":"playTrack","track":{"id":"x","provider":"soundcloud","title":"T","artists":[]},"queue":[{"id":"x","provider":"soundcloud","title":"T"}],"index":0,"positionMs":1000,"positionAt":10,"transferId":"t1"},"expiresAt":1765396820000}}"#
         let command = try #require(try HubEnvelope.parse(text).data(as: HubIncomingCommand.self))
         #expect(command.command.kind == "playTrack")
         #expect(command.command.queue?.first?.artists == [])
@@ -93,11 +93,11 @@ import Testing
     // MARK: Pairing links and codes
 
     @Test func pairingLinkFromTheSpecParses() throws {
-        let text = "songless://pair?hub=https%3A%2F%2F192.168.178.20%3A7843&code=18571930&fp=qLVISprDYXE5Mw88XjZ6lzved%2BZB1OD%2BypErEhDIQkw%3D&name=Songless%20Hub"
+        let text = "songless://pair?hub=https%3A%2F%2F192.168.1.20%3A7843&code=12345678&fp=TqPXI0V6%2BUmw%2B12BEk3eGBbYpbu0WNtEFSWYl1aBSqo%3D&name=Songless%20Hub"
         let link = try #require(HubPairingLink(text))
-        #expect(link.hubURL.absoluteString == "https://192.168.178.20:7843")
-        #expect(link.code == "18571930")
-        #expect(link.fingerprint == "qLVISprDYXE5Mw88XjZ6lzved+ZB1OD+ypErEhDIQkw=")
+        #expect(link.hubURL.absoluteString == "https://192.168.1.20:7843")
+        #expect(link.code == "12345678")
+        #expect(link.fingerprint == "TqPXI0V6+Umw+12BEk3eGBbYpbu0WNtEFSWYl1aBSqo=")
         #expect(link.hubName == "Songless Hub")
         #expect(link.string == text)
         #expect(HubPairingLink(link.string) == link)
@@ -125,7 +125,7 @@ import Testing
     // MARK: Pins
 
     @Test func shortFingerprintMatchesTheHub() {
-        #expect(HubFingerprint.short("qLVISprDYXE5Mw88XjZ6lzved+ZB1OD+ypErEhDIQkw=") == "A8B5 484A 9AC3 6171")
+        #expect(HubFingerprint.short("TqPXI0V6+Umw+12BEk3eGBbYpbu0WNtEFSWYl1aBSqo=") == "4EA3 D723 457A F949")
         #expect(HubFingerprint.short("not base64!") == "not base64!")
     }
 
@@ -150,10 +150,10 @@ import Testing
     // MARK: Addresses
 
     @Test func localAddresses() {
-        for host in ["192.168.178.26", "10.0.0.1", "172.20.1.1", "127.0.0.1", "169.254.3.4", "hub.local", "localhost", "hub", "[fe80::1%en0]", "fd00::5"] {
+        for host in ["192.168.1.20", "10.0.0.1", "172.20.1.1", "127.0.0.1", "169.254.3.4", "hub.local", "localhost", "hub", "[fe80::1%en0]", "fd00::5"] {
             #expect(HubAddress.isLocal(host: host), "\(host)")
         }
-        for host in ["8.8.8.8", "172.32.0.1", "hub.example.org", "hdm.tail1234.ts.net", "100.101.102.103", "2001:db8::1"] {
+        for host in ["8.8.8.8", "172.32.0.1", "hub.example.org", "living-room.tail1234.ts.net", "100.101.102.103", "2001:db8::1"] {
             #expect(!HubAddress.isLocal(host: host), "\(host)")
         }
         #expect(HubAddress.isAllowed(URL(string: "http://192.168.1.5:7843")!))
@@ -164,7 +164,7 @@ import Testing
     @Test func candidatesForTypedAddresses() {
         #expect(HubAddress.candidates("192.168.1.5").map(\.absoluteString) == ["https://192.168.1.5:7843", "http://192.168.1.5:7843"])
         #expect(HubAddress.candidates("hub.local:9000").map(\.absoluteString) == ["https://hub.local:9000", "http://hub.local:9000"])
-        #expect(HubAddress.candidates("hdm.tail1234.ts.net").map(\.absoluteString) == ["https://hdm.tail1234.ts.net"])
+        #expect(HubAddress.candidates("living-room.tail1234.ts.net").map(\.absoluteString) == ["https://living-room.tail1234.ts.net"])
         #expect(HubAddress.candidates("http://192.168.1.5").map(\.absoluteString) == ["http://192.168.1.5:7843"])
         #expect(HubAddress.candidates("http://hub.example.org").isEmpty)
         #expect(HubAddress.candidates("https://hub.example.org/songless/").map(\.absoluteString) == ["https://hub.example.org/songless"])

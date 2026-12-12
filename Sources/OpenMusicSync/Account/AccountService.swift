@@ -4,7 +4,7 @@ import Network
 import Observation
 
 /// Which sync server this device uses: OpenMusic's own, or one URL the listener entered (a self-hosted Convex
-/// deployment). See docs/self-hosting.md.
+/// deployment). See docs/upstream/self-hosting.md.
 public enum SyncServer: Sendable, Hashable {
     case hosted(URL)
     case custom(URL)

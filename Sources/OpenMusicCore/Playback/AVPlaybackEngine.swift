@@ -910,7 +910,8 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
 
     private func maybeStartCrossfade() {
         guard crossfadeSeconds > 0, fading == nil, wantsToPlay, !isLoading, !isRecovering, flowStarting == nil,
-              active.track.map({ Self.transition(Self.flowID($0), nextTrack.map(Self.flowID)) }) == nil,
+              // flatMap: "no transition" must be nil itself (map gives an optional that holds nil, which isn't nil).
+              active.track.flatMap({ Self.transition(Self.flowID($0), nextTrack.map(Self.flowID)) }) == nil,
               let standby, let next = nextTrack, standby.track?.id == next.id,
               standby.item?.status == .readyToPlay,
               let d = effectiveEnd(of: active), d > crossfadeSeconds * 2 else { return }

@@ -26,6 +26,20 @@ public sealed partial class ShellPage
     private static void AddShellMenuItems(MenuFlyout menu) =>
         menu.Items.Add(Item(Strings.T("Import Playlist File…"), "\uE8B5", () => _ = PlaylistTransfer.ImportAsync(), "MenuImportPlaylist"));
 
+    /// <summary>A conversion is done: its review page closes, and Back and Forward don't lead to it again.</summary>
+    internal void CloseConvert(OpenMusic.Core.Library.ConvertSession session)
+    {
+        if (ContentFrame.Content is Pages.ConvertPage && ReferenceEquals(ContentFrame.Tag, session))
+        {
+            if (ContentFrame.CanGoBack) ContentFrame.GoBack();
+            else Navigate("library");
+        }
+        foreach (var stack in new[] { ContentFrame.BackStack, ContentFrame.ForwardStack })
+            for (var i = stack.Count - 1; i >= 0; i--)
+                if (ReferenceEquals(stack[i].Parameter, session)) stack.RemoveAt(i);
+        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack || IsNowPlayingOpen;
+    }
+
     public bool IsFullscreenLyricsOpen => _fullscreenLyrics?.IsOpen == true;
 
     public void ToggleFullscreenLyrics() => ShowFullscreenLyrics(!IsFullscreenLyricsOpen);

@@ -30,7 +30,7 @@ public enum ContentKind: String, Sendable, CaseIterable {
     case setting
 }
 
-/// End-to-end sealing of what someone listens to and searches for (docs/sync-design.md, "What the server can see").
+/// End-to-end sealing of what someone listens to and searches for (docs/upstream/sync-design.md, "What the server can see").
 ///
 /// - Content key: `HKDF-SHA256(ikm: vault key, salt: none, info: "medley.content.v1.<kind>", 32 bytes)`, so a key
 ///   never serves two kinds and none of them is the vault key the sign-ins are sealed with.
