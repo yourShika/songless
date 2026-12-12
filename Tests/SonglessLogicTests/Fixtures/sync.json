@@ -1,0 +1,25 @@
+{
+  "clock": [
+    { "pings": [[1000, 501010, 1020]], "offset": 500000 },
+    { "pings": [[1000, 501010, 1020], [1100, 501300, 1400], [1500, 501512, 1520], [1600, 501606, 1612]], "offset": 500000 },
+    { "pings": [[0, 100, 10], [100, 203, 110], [200, 1500, 400], [300, 396, 310], [400, 1800, 900]], "offset": 95 },
+    { "pings": [[0, 1005, 10], [100, 1105, 110], [200, 1205, 210], [300, 3305, 310], [400, 3405, 410], [500, 3505, 510]], "offset": 3000 },
+    { "pings": [[100, 500, 90]], "offset": 0 }
+  ],
+  "correct": [
+    { "drift": 0, "does": "none" },
+    { "drift": 40, "does": "none" },
+    { "drift": -39, "does": "none" },
+    { "drift": 41, "does": "bend", "to": 1.005125 },
+    { "drift": 80, "does": "bend", "to": 1.01 },
+    { "drift": -80, "does": "bend", "to": 0.99 },
+    { "drift": 700, "does": "bend", "to": 1.02 },
+    { "drift": 20, "does": "none", "rate": 1.01 },
+    { "drift": 8, "does": "endBend", "rate": 1.01 },
+    { "drift": -12, "does": "endBend", "rate": 1.01 },
+    { "drift": -12, "does": "none", "rate": 0.99 },
+    { "drift": 900, "does": "jump" },
+    { "drift": -900, "does": "jump", "rate": 0.99 },
+    { "drift": 130, "does": "jump", "tolerance": 60, "jumpAbove": 120 }
+  ]
+}
