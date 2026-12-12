@@ -1,5 +1,6 @@
 import OpenMusicCore
 import Observation
+import SonglessHubKit
 import SoundCloudKit
 import SpotifyKit
 import SwiftUI
@@ -57,6 +58,10 @@ final class AppModel {
     let playLog: PlayLog
     /// Private Session: no History, Stats or Discord status for a while.
     let privateSession = PrivateSession()
+    /// Everything small that is the same on every device (`AppModel+SharedRecords.swift`).
+    let sharedRecords: SharedRecordStore
+    /// Folders in Library and pinned service playlists.
+    let folders: PlaylistFolders
     /// Saved files that couldn't be read at launch (the playlists, the play log, the queue and History, the downloads
     /// index): each was set aside and its last good version used (`SafeJSONFile`). RootView's alert says so once.
     /// Windows: ShellPage.Files.cs.
@@ -198,7 +203,7 @@ final class AppModel {
 
     /// A file that couldn't be read at launch, and what it holds.
     struct FileProblem: Identifiable {
-        enum Kind { case playlists, stats, history, downloads }
+        enum Kind { case playlists, stats, history, downloads, shared }
         let id = UUID()
         let kind: Kind
         let problem: SafeJSONFile.Problem
@@ -210,6 +215,7 @@ final class AppModel {
             case .stats: String(localized: "Stats", bundle: .app)
             case .history: String(localized: "History", bundle: .app)
             case .downloads: String(localized: "Downloads", bundle: .app)
+            case .shared: String(localized: "Library", bundle: .app)
             }
             if problem.wasMissing {
                 return String(localized: "\(label): the file was missing. Songless went back to the last good copy.", bundle: .app)
@@ -261,6 +267,8 @@ final class AppModel {
         let settings = options.mock ? PlaybackSettings(defaults: UserDefaults(suiteName: "medley.mock") ?? .standard) : PlaybackSettings()
         playback = PlaybackSystem(player: player, settings: settings, store: store)
         mixes = MixStore(url: options.mock ? nil : MixStore.defaultURL)
+        sharedRecords = SharedRecordStore(directory: options.mock ? nil : SharedRecordStore.defaultDirectory, files: SafeRecordFiles())
+        folders = PlaylistFolders(sharedRecords)
         recentSearches = options.demo ? ["Olivia Rodrigo", "Tate McRae", "the cure"] : options.mock
             ? ["Mara Vale", "Glass Harbor", "Night drive"]
             : UserDefaults.standard.stringArray(forKey: Keys.recentSearches) ?? []
@@ -270,6 +278,7 @@ final class AppModel {
         }
         installStandIns()
         installDownloads()
+        installSharedRecords()
     }
 
     /// The stores' launch problems, logged and kept for RootView's alert (not in screenshot runs).
@@ -279,6 +288,7 @@ final class AppModel {
         if let problem = playLog.loadProblem { problems.append(FileProblem(kind: .stats, problem: problem)) }
         if let problem = await playback.persistence.store.loadProblem { problems.append(FileProblem(kind: .history, problem: problem)) }
         if let problem = DownloadStore.shared.loadProblem { problems.append(FileProblem(kind: .downloads, problem: problem)) }
+        problems += sharedRecords.fileProblems.map { FileProblem(kind: .shared, problem: $0) }
         for item in problems {
             let problem = item.problem
             diag("files", "\(problem.file) couldn't be read in full (\(problem.error)); set aside: \(problem.brokenCopy ?? (problem.wasMissing ? "nothing, it was missing" : "nothing, left as it is")); from the .bak: \(problem.fromBackup)")

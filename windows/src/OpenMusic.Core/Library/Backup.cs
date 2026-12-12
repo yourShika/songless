@@ -29,6 +29,9 @@ public sealed record SonglessBackup
     public IReadOnlyList<PlayLog.Play> Plays { get; init; } = [];
     /// <summary>bool, double or string values by key.</summary>
     public IReadOnlyDictionary<string, object> Settings { get; init; } = new Dictionary<string, object>();
+    /// <summary>Every other collection that is the same on every device (<see cref="SharedRecordStore.Backup"/>): the
+    /// records' data (JSON objects) by id, by collection. Empty in a file from before there were any.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Shared { get; init; } = new Dictionary<string, IReadOnlyDictionary<string, string>>();
 
     public string Encode()
     {
@@ -74,6 +77,7 @@ public sealed record SonglessBackup
             ["settings"] = settings,
             ["version"] = Version,
         };
+        if (Shared.Count > 0) root.Insert(root.IndexOf("version"), "shared", SharedRecordStore.BackupNode(Shared));
         return root.ToJsonString(MixStore.Indented);
     }
 
@@ -121,6 +125,7 @@ public sealed record SonglessBackup
             History = history,
             Plays = [.. plays.OrderBy(play => play.At)],
             Settings = settings,
+            Shared = SharedRecordStore.FromBackupNode(root["shared"]),
         };
     }
 }

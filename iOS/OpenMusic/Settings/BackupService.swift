@@ -1,5 +1,6 @@
 import Foundation
 import OpenMusicCore
+import SonglessHubKit
 import YouTubeMusicKit
 
 /// One file with everything Songless keeps on the phone: playlists, history, every play (Stats) and settings. Sign-ins
@@ -17,6 +18,9 @@ struct SonglessBackup: Codable {
     var plays: [PlayLog.Play]?
     /// The settings of `BackupService.keys`, by key.
     var settings: [String: SettingValue]
+    /// Every other collection that is the same on every device (`SharedRecordStore.backup`): the records' data by id, by
+    /// collection. Nil when there are none, and in a file from before there were any.
+    var shared: HubJSON?
 
     /// A setting's value. What isn't a bool, a number or a text (Flow's transitions, the equalizer's gains) is JSON in a
     /// text.
@@ -115,7 +119,7 @@ enum BackupService {
             return play
         }
         let backup = SonglessBackup(playlists: model.mixes.mixes, history: model.player.recentlyPlayed, plays: plays,
-                                    settings: settings(of: model, defaults: defaults))
+                                    settings: settings(of: model, defaults: defaults), shared: model.sharedRecords.backup())
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -214,13 +218,15 @@ enum BackupService {
         model.mixes.restore(backup.playlists)
         model.player.mergePlays(backup.history)
         let plays = model.playLog.restore(backup.plays ?? [])
+        let shared = model.sharedRecords.restore(backup.shared)
+        model.sharedRecords.flush()
         let applied = apply(backup.settings, to: defaults)
         model.mixes.mergeRemoved(applied.removedMixes)
         for key in applied.skipped { diag("backup", "\(key) unreadable, kept") }
         model.reloadSettings(defaults)
         model.restoreCanvasChoices(applied.canvases)
         model.downloads.restoreKept(applied.kept)
-        diag("backup", "restored \(backup.playlists.count) playlists, \(backup.history.count) history entries, \(plays) new plays, \(backup.settings.count) settings (version \(backup.version))")
+        diag("backup", "restored \(backup.playlists.count) playlists, \(backup.history.count) history entries, \(plays) new plays, \(shared) shared records, \(backup.settings.count) settings (version \(backup.version))")
         return plays
     }
 

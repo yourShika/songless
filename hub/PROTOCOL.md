@@ -317,12 +317,12 @@ Examples:
 ## 7a. Library (shared records)
 
 Hubs that send `"features":["library"]` in `welcome` keep records every device shares: the Songless playlists
-(`collection: "mix"`), plays for Stats and Recap (`"play"`), Flow's transitions (`"transition"`) and whatever later
-needs to be the same everywhere. The hub doesn't look inside `data`; it only keeps the newest version of each
+(`collection: "mix"`), plays for Stats and Recap (`"play"`), Flow's transitions (`"transition"`) and small records of other kinds
+(`"folder"`, `"place"`…, "Further collections" below). The hub doesn't look inside `data`; it only keeps the newest version of each
 `collection`/`id`. The one exception is the `play` record `cleared` (below).
 
 A client takes part only while the user shares the library with that hub: the Songless apps ask when pairing ("Share
-Playlists, Plays and Transitions", off by default; the same switch covers all three) and keep the answer per hub id; without it they neither send nor apply records
+Playlists, Plays and Transitions", off by default; the same switch covers every collection) and keep the answer per hub id; without it they neither send nor apply records
 (and keep their revision, so turning it on later catches up). Pairings made before the apps asked share, as before; the
 Windows app's own hosted hub shares by default.
 
@@ -408,6 +408,54 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
     any change made anywhere since. The apps' caps (2000 songs, 5000 pairs) push out the oldest only to make room for
     one that comes in; that is not a reset and isn't sent. A reset never pushes one out, so it is sent as one even while
     a restored backup has left the list over the cap. An id longer than 256 characters stays on the device.
+
+### Further collections
+
+Everything else that is the same on every device is a collection of small records with one set of rules, kept in one
+place in each app (`SharedRecordStore`, Swift in `Sources/SonglessHubKit`, C# in `windows/src/OpenMusic.Core/Library`);
+a new kind of data is a new collection there and needs nothing from the hub. Both apps run the same cases
+(`Tests/SonglessLogicTests/Fixtures/shared-records.json`).
+
+| `collection` | id | `data` | At most |
+| --- | --- | --- | --- |
+| `folder` | UUID, uppercase | `{ name, created: unix ms, order? }`: a folder of playlists. Folders are listed by `order`, or by `created` while they have none (same scale; `order` may have a fraction), then by id | 500, refuses |
+| `place` | `mix:<UUID>` or `<provider>:<playlistId>` | `{ folder?, pinned?: unix ms, title?, cover? }`: where a playlist stands. `folder` is the folder's id; `pinned` only for a service's playlist (a Songless playlist's is in its `mix`); `title` and `cover` (a URL) as they were when it was put there, for devices that can't ask the service | 5000, refuses |
+
+- **Data** is always an object, with fields that don't apply left out. An app that writes a record keeps the fields it
+  doesn't know. A record it can't read is kept and passed on, but not shown. A name never gets another meaning.
+- **Who wins**: the hub's rule, on the device too. A later `updatedAt` replaces the record; on a tie a removal wins, and
+  between two records the hub's copy. An older copy doesn't bring back what was removed: a device keeps the times of the
+  last 1000 removals of a collection (or as many as the collection may have records, if that is more).
+- **Dates**: a change gets the device's time, but at least 1 ms after the version before it (a clock that is behind still
+  wins with a later change). One dated more than five minutes ahead of the hub's clock gets the hub's time before it is
+  sent, still later than the version the hub has, as for playlists. An `updatedAt` above 9 000 000 000 000 000 isn't a real time
+  (nothing could ever be later): such a record is ignored.
+- **Numbers** in `data` are checked when they are read: a time or an order that isn't a number within ±9 000 000 000 000 000
+  counts as not there, and the rest of the record is used.
+- **What is sent**: each device keeps which records the hub doesn't have, and the id of the hub that is about. Another
+  hub, or one that answers `library.sync` with a lower `revision` than the one asked for (its library was started again),
+  gets everything once more, removals included; what it has already changes nothing.
+- **A collection the device didn't know before** (an update of Songless, or another hub in between): the hub's records of
+  it may be older than the device's `revision`. It then reads the library once from revision 0 up to its `revision` and
+  applies only these collections. That comes after the usual catch-up and the puts of playlists, plays and transitions,
+  which don't wait for it. The device keeps per collection how far it got, so a reading that broke off goes on there after
+  the next `welcome`. Its own changes in these collections are put after it, also when it broke off.
+- **Revision**: the device keeps a new `revision` only once the records that came with it are on disk.
+- **Too many**: over a collection's cap, either the oldest records go on that device only (no removal is sent: what the
+  apps collect by themselves), or a new one is refused there (what the listener made; records of other devices still come
+  in). **Too large**: an id over 256 characters or data over 500 KiB isn't written in the first place. Records the hub
+  refuses (`badRequest`) are sent one by one, so one bad record holds up no other; nothing here holds up playlists and
+  plays. A message has at most 400 records and about 700 KiB, counted in the UTF-8 bytes that are sent: the hub closes the
+  connection over one of more than 1 MiB.
+- **Not shared** (the library isn't shared with this hub, or the hub has no library): changes wait on the device.
+  **Private Session**: what the apps write by themselves while music plays isn't written at all; what the listener does
+  by hand is, and records of other devices still come in.
+- **Deleting a folder** removes only the `folder` record. A `place` whose `folder` isn't there counts as in no folder, on
+  every device: its playlist is in Library as before. The `place` keeps the id, so undoing the deletion, or a change of
+  the folder made later on another device (the later one wins), brings it back with everything in it. A playlist put into
+  a folder that was deleted elsewhere meanwhile is in no folder. Deleting a playlist leaves its `place` alone, so it is in
+  its folder again when it is restored. Places of deleted folders go when the collection is full.
+- A `place` with neither `folder` nor `pinned` is removed.
 
 ## 8. Commands
 
