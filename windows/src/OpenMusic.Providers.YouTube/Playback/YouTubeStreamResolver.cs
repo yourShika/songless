@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 using OpenMusic.Providers.YouTube.InnerTube;
 
 namespace OpenMusic.Providers.YouTube.Playback;
@@ -216,15 +217,19 @@ public sealed class YouTubeStreamResolver : IStreamResolver
     async Task<StreamResolution> ResolveOnceAsync(string videoId, StreamPreference preference, CancellationToken ct)
     {
         var failures = new List<string>();
+        // No client got an answer out of YouTube since the connection went: that's no refusal of the song.
+        bool refused = false, network = false;
         foreach (var (name, profile) in ClientsInOrder())
         {
             try
             {
+                network = false;
                 var info = await _client.PlayerAsync(videoId, profile, ct).ConfigureAwait(false);
                 if (info.Status != "OK")
                 {
                     // LOGIN_REQUIRED ("confirm you're not a bot"), age gates and "made for kids" differ per client.
                     failures.Add($"{name}: {info.Reason ?? info.Status}");
+                    refused = true;
                     // The bot check for one client is the bot check for all (the network is refused): stop asking.
                     if (YouTubeBotCheck.IsBotCheck(info.Reason)) break;
                     continue;
@@ -239,9 +244,11 @@ public sealed class YouTubeStreamResolver : IStreamResolver
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 failures.Add($"{name}: {e.Message}");
+                network = NetworkErrors.Is(e);
             }
         }
-        throw ProviderException.Unplayable(string.Join("; ", failures));
+        var why = string.Join("; ", failures);
+        throw network && !refused ? ProviderException.Network(why) : ProviderException.Unplayable(why);
     }
 
     async Task<StreamResolution?> UsableAsync(PlayerInfo info, string name, InnerTubeProfile profile, StreamPreference preference, CancellationToken ct)

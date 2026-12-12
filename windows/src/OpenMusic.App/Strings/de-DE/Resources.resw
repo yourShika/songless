@@ -292,6 +292,10 @@
     <value>Zurücksetzen</value>
     <comment>Reset</comment>
   </data>
+  <data name="T_0ACD99A6" xml:space="preserve">
+    <value>Du bist nicht bei Spotify angemeldet.</value>
+    <comment>Not signed in to Spotify.</comment>
+  </data>
   <data name="T_0AEE0422" xml:space="preserve">
     <value>{0} war dein stärkster Monat.</value>
     <comment>{0} was your biggest month.</comment>
@@ -503,6 +507,10 @@
   <data name="T_108ED441" xml:space="preserve">
     <value>Auf dem iPhone: Einstellungen › Geräte › Koppeln, dann diesen Code scannen oder die Ziffern eingeben. Der Code gilt einmal, 5 Minuten lang.</value>
     <comment>On the iPhone: Settings › Devices › Pair, then scan this code or type the numbers. The code works once, for 5 minutes.</comment>
+  </data>
+  <data name="T_10A9F8F3" xml:space="preserve">
+    <value>Das Spotify-Gerät hat nicht geantwortet. Spiel dort irgendeinen Song und versuch es dann noch mal.</value>
+    <comment>The Spotify device didn't answer. Play any song on it, then try again.</comment>
   </data>
   <data name="T_10C37E32" xml:space="preserve">
     <value>Wirkt bei YouTube Music, SoundCloud und geladenen Songs. Spotifys Audio ist geschützt und läuft unverändert.</value>
@@ -1660,6 +1668,10 @@
     <value>Abbrechen</value>
     <comment>Cancel</comment>
   </data>
+  <data name="T_35D7360D" xml:space="preserve">
+    <value>{0} kann ihn gerade nicht abspielen.</value>
+    <comment>{0} can't play it right now.</comment>
+  </data>
   <data name="T_35E73AA0" xml:space="preserve">
     <value>{0} kann das nicht.</value>
     <comment>{0} can't do that.</comment>
@@ -2687,6 +2699,10 @@
   <data name="T_5A329FAE" xml:space="preserve">
     <value>Open Source</value>
     <comment>Open Source</comment>
+  </data>
+  <data name="T_5A3A9892" xml:space="preserve">
+    <value>„{0}“ konnte nicht abgespielt werden: {1}</value>
+    <comment>Couldn't play {0}: {1}</comment>
   </data>
   <data name="T_5A97DC75" xml:space="preserve">
     <value>Nicht geladen</value>
@@ -3739,6 +3755,10 @@
   <data name="T_7D96597F" xml:space="preserve">
     <value>Verlauf</value>
     <comment>History</comment>
+  </data>
+  <data name="T_7D9915D7" xml:space="preserve">
+    <value>SoundCloud hat keinen Stream, den dieser PC abspielen kann.</value>
+    <comment>SoundCloud has no stream this PC can play.</comment>
   </data>
   <data name="T_7D9E87CA" xml:space="preserve">
     <value>Name der Playlist</value>
@@ -5564,6 +5584,10 @@
     <value>Eine Anfrage nach deinen Anmeldedaten wurde auf dem Weg zu diesem Gerät verändert, daher hat {0} sie abgelehnt. Passiert das wieder, ist dein Sync-Server vielleicht nicht vertrauenswürdig.</value>
     <comment>A request for your sign-ins was changed on its way to this device, so {0} refused it. If this happens again, your sync server may not be trustworthy.</comment>
   </data>
+  <data name="T_C11B9A28" xml:space="preserve">
+    <value>Spotify ist auf keinem Gerät geöffnet. Öffne Spotify auf diesem PC, um Spotify-Songs hier zu spielen.</value>
+    <comment>Spotify isn't open on any device. Open Spotify on this PC to play Spotify songs here.</comment>
+  </data>
   <data name="T_C197C7E2" xml:space="preserve">
     <value>Auslassen</value>
     <comment>Skip</comment>
@@ -5803,6 +5827,10 @@
   <data name="T_CC623886" xml:space="preserve">
     <value>Auf allen deinen Geräten von YouTube Music abgemeldet</value>
     <comment>Signed out of YouTube Music on all your devices</comment>
+  </data>
+  <data name="T_CCD17757" xml:space="preserve">
+    <value>{0} hat keine brauchbare Antwort gegeben.</value>
+    <comment>{0} gave no usable answer.</comment>
   </data>
   <data name="T_CD3E15D8" xml:space="preserve">
     <value>Dieses iPhone aus dem Hub entfernen</value>
@@ -6711,6 +6739,10 @@
   <data name="T_ED8B338A" xml:space="preserve">
     <value>Sender konnten nicht geladen werden</value>
     <comment>Couldn't load stations</comment>
+  </data>
+  <data name="T_EDCBB6CE" xml:space="preserve">
+    <value>Kein aktives Spotify-Gerät. Öffne Spotify auf diesem PC.</value>
+    <comment>No active Spotify device. Open Spotify on this PC.</comment>
   </data>
   <data name="T_EDD93471" xml:space="preserve">
     <value>Deine Mediathek</value>

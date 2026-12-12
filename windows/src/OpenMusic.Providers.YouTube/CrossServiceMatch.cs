@@ -65,6 +65,7 @@ public sealed partial class YouTubeMusicProvider
     {
         var query = string.Join(' ', new[] { track.Artists.FirstOrDefault()?.Name, track.Title }.Where(s => !string.IsNullOrEmpty(s)));
         Track? found = null;
+        ProviderException? offline = null;
         try
         {
             var results = await Client.SearchAsync(query, SearchScope.Songs, ct).ConfigureAwait(false);
@@ -81,10 +82,16 @@ public sealed partial class YouTubeMusicProvider
                 var videos = await Client.SearchVideosAsync(query, ct).ConfigureAwait(false);
                 found = SongMatcher.Best(videos.Where(t => t.IsPlayable), track, 15, minimum: 5);
             }
+            catch (ProviderException e) when (e.Kind == ProviderErrorKind.Network)
+            {
+                offline = e;
+            }
             catch (ProviderException)
             {
             }
         }
+        // YouTube couldn't be asked: not the same as no copy.
+        if (offline is not null) throw offline;
         if (found is null) return null;
         var extra = new Dictionary<string, string>(found.Extra) { ["substituteFor"] = track.Id, ["substituteFrom"] = track.Provider.RawValue() };
         return new Track

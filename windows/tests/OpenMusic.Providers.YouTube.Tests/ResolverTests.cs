@@ -259,6 +259,37 @@ public class StreamResolverFallbackTests : IDisposable
         Assert.Equal("VISIONOS: Sign in to confirm your age; ANDROID_VR: no playable audio; IOS: no playable audio", e.Detail);
     }
 
+    /// <summary>Without a connection no client gets an answer: a network failure (the player waits), not a song that can't
+    /// play. A refusal before the connection went stays one.</summary>
+    [Fact]
+    public async Task NoAnswerAtAllIsANetworkError()
+    {
+        var (resolver, fake, _) = Make();
+        fake.Override = (_, _) => throw new HttpRequestException("No such host is known.");
+        var e = await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("vid1"));
+        Assert.Equal(ProviderErrorKind.Network, e.Kind);
+        Assert.Contains("ANDROID_VR: Network error", e.Detail);
+
+        fake.Override = (client, a) => client == "VISIONOS" ? new() { Status = "UNPLAYABLE", Reason = "Video unavailable" } : throw new HttpRequestException("gone");
+        e = await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("vid2"));
+        Assert.Equal(ProviderErrorKind.Unplayable, e.Kind);
+    }
+
+    /// <summary>Nor is "YouTube couldn't be asked" the same as "no copy of the song".</summary>
+    [Fact]
+    public async Task AMatchThatCouldNotBeAskedForIsANetworkError()
+    {
+        var offline = true;
+        using var provider = new YouTubeMusicProvider(new YouTubeMusicProviderOptions
+        {
+            Handler = new FakeHandler(HttpResponseMessage (_) => offline ? throw new HttpRequestException("No such host is known.") : FakeHandler.Json("{}")),
+        });
+        var song = new Track { ProviderID = "s", Provider = ProviderId.Spotify, Title = "Song", Artists = [new ArtistRef(null, "Artist")] };
+        Assert.Equal(ProviderErrorKind.Network, (await Assert.ThrowsAsync<ProviderException>(() => provider.MatchSongAsync(song))).Kind);
+        offline = false;
+        Assert.Null(await provider.MatchSongAsync(song));
+    }
+
     static FakeYouTube.ClientAnswer BotCheck() => new() { Status = "LOGIN_REQUIRED", Reason = "Sign in to confirm you’re not a bot" };
 
     /// <summary>"Confirm you're not a bot" from the first client: the other clients aren't asked (the network is refused,

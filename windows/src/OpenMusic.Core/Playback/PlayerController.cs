@@ -238,8 +238,12 @@ public sealed class PlayerController : INotifyPropertyChanged
     private readonly HashSet<Guid> _standInRetried = [];
     private static readonly TimeSpan StandInRetryDelay = TimeSpan.FromMinutes(1);
 
+    /// <summary>A track that failed for good. <paramref name="Skipped"/>: the player goes on to another one, else it stops
+    /// here. <paramref name="Error"/> is null when the song failed while it played.</summary>
+    public sealed record LoadFailure(Track Track, string Message, Exception? Error, bool IsNetwork, bool Skipped);
+
     /// <summary>Told about every track that failed for good, just before it's skipped (the app shows why).</summary>
-    public Action<Track, string>? OnLoadFailure { get; set; }
+    public Action<LoadFailure>? OnLoadFailure { get; set; }
 
     /// <summary>Whether this PC has a connection; null: always.</summary>
     public Func<bool>? IsOnline { get; set; }
@@ -266,8 +270,10 @@ public sealed class PlayerController : INotifyPropertyChanged
             if (_isWaitingForConnection == value) return;
             _isWaitingForConnection = value;
             _waitLimit?.Cancel();
+            _waitRetry?.Cancel();
             // Music doesn't start by itself hours later.
             _waitLimit = value ? _scheduler.Schedule(ConnectionWaitLimit, Pause) : null;
+            _waitRetry = value ? _scheduler.Schedule(ConnectionRetryInterval, TryWhileWaiting) : null;
             Raise();
         }
     }
@@ -349,9 +355,11 @@ public sealed class PlayerController : INotifyPropertyChanged
     /// <summary>The current song is being loaded, and where the listener went meanwhile (null: nowhere).</summary>
     private bool _isLoading;
     private double? _seekWhileLoading;
-    /// <summary>A song failed while offline, so the others aren't tried either until the connection changes.</summary>
-    private bool _knownOffline;
-    /// <summary>The first of the songs that failed in a row, and its position, while all of them failed for the network.</summary>
+    /// <summary>When a song failed offline: for <see cref="OfflineMemory"/> the others aren't tried either, unless the
+    /// connection changes, a service answers or the listener starts something.</summary>
+    private DateTimeOffset? _offlineAt;
+    private bool KnownOffline => IsOffline && _offlineAt is { } at && _scheduler.Now - at < TimeSpan.FromSeconds(OfflineMemory);
+    /// <summary>The first of the last songs in a row that failed for the network, and its position.</summary>
     private (Guid Uid, double Position, bool Autoplay)? _networkFailedAt;
 
     /// <summary>Counts what the listener started (see <see cref="BeginStart"/>).</summary>
@@ -388,6 +396,11 @@ public sealed class PlayerController : INotifyPropertyChanged
     /// <c>ConnectionWait.limit</c>).</summary>
     internal const double ConnectionWaitLimit = 30 * 60;
     private ScheduledAction? _waitLimit;
+    /// <summary>How often the song is tried while the player waits for the connection: Windows can be wrong about being
+    /// offline (a VPN or filter that blocks its check), and then never says that the connection is back.</summary>
+    internal const double ConnectionRetryInterval = 45;
+    private ScheduledAction? _waitRetry;
+    internal const double OfflineMemory = 5 * 60;
 
     private bool LoadAutoplays
     {
@@ -436,7 +449,12 @@ public sealed class PlayerController : INotifyPropertyChanged
 
     /// <summary>The listener chose something to play whose songs have to be loaded first. After the wait the caller starts
     /// it only while <see cref="IsLatestStart"/>: what was chosen meanwhile stays.</summary>
-    public int BeginStart() => ++_startTicket;
+    public int BeginStart()
+    {
+        // What the listener starts is tried, also when Windows says there is no connection.
+        _offlineAt = null;
+        return ++_startTicket;
+    }
 
     public bool IsLatestStart(int ticket) => ticket == _startTicket;
 
@@ -448,7 +466,7 @@ public sealed class PlayerController : INotifyPropertyChanged
     {
         var playable = Enumerable.Range(0, tracks.Count).Where(i => tracks[i].IsPlayable).ToList();
         if (playable.Count == 0) return;
-        _startTicket++;
+        BeginStart();
         var useShuffle = shuffled ?? _shuffleEnabled;
 
         // The first playable track at or after the requested index.
@@ -492,7 +510,7 @@ public sealed class PlayerController : INotifyPropertyChanged
     public void Load(IReadOnlyList<QueueEntry> entries, int index, double position, bool shuffle, RepeatMode repeatMode, bool autoplay)
     {
         if (index < 0 || index >= entries.Count) return;
-        _startTicket++;
+        BeginStart();
         LearnCatalogDurations(entries.Select(e => e.Track).ToList());
         ResetQueueState();
         SetShuffleEnabled(shuffle);
@@ -559,8 +577,10 @@ public sealed class PlayerController : INotifyPropertyChanged
             Play([track], context: context);
             return;
         }
-        _startTicket++;
+        BeginStart();
         _networkFailedAt = null;
+        // It starts below, not as the song the end of the queue waited for.
+        ClearWaits();
         var at = UpNextStartIndex;
         InsertUserEntries([track], at, context);
         StartEntry(at);
@@ -863,7 +883,7 @@ public sealed class PlayerController : INotifyPropertyChanged
     public void Jump(Guid uid)
     {
         if (IndexOf(uid) is not { } index) return;
-        _startTicket++;
+        BeginStart();
         _networkFailedAt = null;
         StartEntry(index);
     }
@@ -882,6 +902,14 @@ public sealed class PlayerController : INotifyPropertyChanged
         {
             IsWaitingForConnection = false;
             LoadAutoplays = false;
+            // A try for the connection may be running (TryWhileWaiting).
+            if (_isLoading)
+            {
+                CancelLoad();
+                _loadToken++;
+                _activeEngine?.Stop();
+                _needsLoad = true;
+            }
             State = PlaybackState.Paused;
             Notify(PlayerChange.State);
         }
@@ -918,6 +946,7 @@ public sealed class PlayerController : INotifyPropertyChanged
             Notify(PlayerChange.State);
             return;
         }
+        _offlineAt = null;
         if (_needsLoad || _activeEngine is null) StartEntry(i, _currentTime);
         else if (_state == PlaybackState.Ended) StartEntry(0);
         else if (_state == PlaybackState.Failed) StartEntry(i, _currentTime);
@@ -943,12 +972,17 @@ public sealed class PlayerController : INotifyPropertyChanged
         Notify(PlayerChange.Timing);
     }
 
-    public void Next() => Advance(ShouldAutoplayOnSkip);
+    public void Next()
+    {
+        _networkFailedAt = null;
+        Advance(ShouldAutoplayOnSkip);
+    }
 
     /// <summary>Restarts the track if more than 3 seconds in (or at the start of the queue), else goes back one.</summary>
     public void Previous()
     {
         if (_currentIndex is not { } i) return;
+        _networkFailedAt = null;
         // This song is over (or was skipped) and the next one isn't there yet: back to it.
         if (_pendingRadioAdvance is { } shouldPlay) StartEntry(i, autoplay: shouldPlay);
         else if (_currentTime > 3 || i == 0) Seek(0);
@@ -1062,7 +1096,9 @@ public sealed class PlayerController : INotifyPropertyChanged
 
     // MARK: Internals: loading
 
-    private void StartEntry(int index, double startAt = 0, bool autoplay = true)
+    /// <param name="stillWaiting">A try while the player waits for the connection: it still shows as waiting until the song
+    /// plays, and nobody is told about a new song.</param>
+    private void StartEntry(int index, double startAt = 0, bool autoplay = true, bool stillWaiting = false)
     {
         if (index < 0 || index >= _queue.Count) return;
         var track = _queue[index].Track;
@@ -1075,7 +1111,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         _playRecorded = false;
         _needsLoad = false;
         _discoveryTries = 0;
-        ClearWaits();
+        if (!stillWaiting) ClearWaits();
         LoadAutoplays = autoplay;
         _loadToken++;
         var token = _loadToken;
@@ -1099,8 +1135,11 @@ public sealed class PlayerController : INotifyPropertyChanged
         engine.Volume = _volumeLevel;
         ApplyAudioSettings(engine);
         State = PlaybackState.Loading;
-        Notify(PlayerChange.Track);
-        Notify(PlayerChange.State);
+        if (!stillWaiting)
+        {
+            Notify(PlayerChange.Track);
+            Notify(PlayerChange.State);
+        }
 
         var cts = new CancellationTokenSource();
         _loadCts = cts;
@@ -1118,11 +1157,16 @@ public sealed class PlayerController : INotifyPropertyChanged
         if (_seekWhileLoading is { } moved) startAt = moved;
         try
         {
-            if (_knownOffline && IsOffline && !CanPlayOffline(track)) throw ProviderException.Network("No internet connection.");
+            if (KnownOffline && !CanPlayOffline(track)) throw ProviderException.Network("No internet connection.");
             await engine.LoadAsync(track, startAt, autoplay, ct);
             if (token != _loadToken) return;
             _isLoading = false;
-            if (!CanPlayOffline(track)) _knownOffline = false;
+            if (!CanPlayOffline(track)) _offlineAt = null;
+            if (IsWaitingForConnection)
+            {
+                IsWaitingForConnection = false;
+                Notify(PlayerChange.State);
+            }
             // For an engine that couldn't jump while it loaded.
             if (_seekWhileLoading is { } target && Math.Abs(engine.CurrentTime - target) > 2) engine.Seek(target);
             _seekWhileLoading = null;
@@ -1136,7 +1180,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         catch (Exception e)
         {
             if (token != _loadToken) return;
-            SubstituteOrSkip(e.Message, e, token);
+            SubstituteOrSkip(e.Message, e, token, NetworkErrors.Is(e));
         }
     }
 
@@ -1166,20 +1210,18 @@ public sealed class PlayerController : INotifyPropertyChanged
     /// <summary>A track that can't play: first another service's copy of it (a Spotify song from YouTube Music when
     /// Spotify can't play), asked once per entry; else skip as usual. Pause, Play and a jump while the copy is looked for
     /// count for the copy.</summary>
-    private void SubstituteOrSkip(string message, Exception? error, int token)
+    private void SubstituteOrSkip(string message, Exception? error, int token, bool network)
     {
         if (token != _loadToken || IsFindingStandIn) return;
         _isLoading = false;
         _seekWhileLoading = null;
-        if (IsOffline && Current is { } current && !CanPlayOffline(current))
-        {
-            SkipOffline();
-            return;
-        }
+        if (network && WaitsOrSkipsOffline()) return;
+        // The song's own fault: whatever Windows says, there may well be a connection for the others.
+        if (!network) _offlineAt = null;
         if (Substitute is not { } substitute || _currentIndex is not { } i || i < 0 || i >= _queue.Count
             || _queue[i].Track.Extra.ContainsKey("substituteFor"))
         {
-            HandleLoadFailure(message, token, error);
+            HandleLoadFailure(message, token, error, network);
             return;
         }
         var entry = _queue[i];
@@ -1194,9 +1236,10 @@ public sealed class PlayerController : INotifyPropertyChanged
             {
                 stand = await substitute(entry.Track, error ?? ProviderException.Unplayable(message));
             }
-            catch (Exception)
+            catch (Exception e)
             {
                 // No stand-in: skip below.
+                network |= NetworkErrors.Is(e);
             }
             if (token != _loadToken) return;
             _standInLoad = -1;
@@ -1206,7 +1249,7 @@ public sealed class PlayerController : INotifyPropertyChanged
                 SetTrack(at, stand);
                 StartEntry(at, _currentTime, LoadAutoplays);
             }
-            else HandleLoadFailure(message, token, error);
+            else if (!network || !WaitsOrSkipsOffline()) HandleLoadFailure(message, token, error, network);
         }
     }
 
@@ -1221,14 +1264,25 @@ public sealed class PlayerController : INotifyPropertyChanged
 
     private bool CanPlayOffline(Track track) => PlaysOffline?.Invoke(track) == true;
 
+    /// <summary>The current song failed for want of a connection: <see cref="SkipOffline"/> when Windows says so too (or said
+    /// so until a moment ago: <see cref="ConnectionChanged"/> starts the song again then).</summary>
+    private bool WaitsOrSkipsOffline()
+    {
+        if (!(IsOffline || IsWaitingForConnection) || Current is not { } current || CanPlayOffline(current)) return false;
+        SkipOffline();
+        return true;
+    }
+
     /// <summary>Offline, and the current song isn't downloaded: on to the next one that is. The player only moves when
     /// there is one; else it stays on its song and position until the connection is back.</summary>
     private void SkipOffline()
     {
         if (_currentIndex is not { } at) return;
-        _knownOffline = true;
+        _offlineAt = _scheduler.Now;
         var position = _currentTime;
         var autoplay = LoadAutoplays;
+        // Only a try of a song that already waited: nothing changes.
+        var still = IsWaitingForConnection && autoplay;
         // The connection went a moment before Windows noticed: back to the first song it took.
         if ((_consecutiveFailures > 0 || _state == PlaybackState.Failed) && _networkFailedAt is { } first && IndexOf(first.Uid) is { } i)
         {
@@ -1257,9 +1311,20 @@ public sealed class PlayerController : INotifyPropertyChanged
         LoadAutoplays = autoplay;
         IsWaitingForConnection = autoplay;
         State = autoplay ? PlaybackState.Loading : PlaybackState.Paused;
+        if (still) return;
         Notify(PlayerChange.Track);
         Notify(PlayerChange.State);
         Notify(PlayerChange.Timing);
+    }
+
+    /// <summary>Now and then while waiting: whether the connection works after all.</summary>
+    private void TryWhileWaiting()
+    {
+        if (!IsWaitingForConnection) return;
+        _waitRetry = _scheduler.Schedule(ConnectionRetryInterval, TryWhileWaiting);
+        _offlineAt = null;
+        if (_pendingRadioAdvance is not null) RequestRadio();
+        else if (!_isLoading && _currentIndex is { } i) StartEntry(i, _currentTime, stillWaiting: true);
     }
 
     /// <summary>The connection came or went (<see cref="IsOnline"/>). When it is back, what waited for it goes on.</summary>
@@ -1275,7 +1340,7 @@ public sealed class PlayerController : INotifyPropertyChanged
             }
             return;
         }
-        _knownOffline = false;
+        _offlineAt = null;
         if (!IsWaitingForConnection) return;
         _scheduler.Schedule(ReconnectDelay, () =>
         {
@@ -1287,16 +1352,19 @@ public sealed class PlayerController : INotifyPropertyChanged
 
     /// <summary>Skips forward after a failed track, giving up after a few in a row (or once every entry failed), so a dead
     /// network or a queue of unplayable tracks can't loop forever.</summary>
-    private void HandleLoadFailure(string message, int token, Exception? error = null)
+    private void HandleLoadFailure(string message, int token, Exception? error = null, bool network = false)
     {
         if (token != _loadToken) return;
+        IsWaitingForConnection = false;
         LastError = message;
-        if (error is not (ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException)) _networkFailedAt = null;
-        else if (_consecutiveFailures == 0 && CurrentEntry is { } first) _networkFailedAt = (first.Uid, _currentTime, LoadAutoplays);
-        if (CurrentEntry?.Track is { } failed) OnLoadFailure?.Invoke(failed, message);
+        if (!network) _networkFailedAt = null;
+        else if ((_consecutiveFailures == 0 || _networkFailedAt is null) && CurrentEntry is { } first)
+            _networkFailedAt = (first.Uid, _currentTime, LoadAutoplays);
         _consecutiveFailures++;
         var limit = Math.Min(YouTubeBotCheck.IsBotCheck(message) ? MaxBotCheckFailures : MaxConsecutiveFailures, _queue.Count);
-        if (_consecutiveFailures < limit && NextIndex(_repeatMode == RepeatMode.All) is { } next)
+        var following = _consecutiveFailures < limit ? NextIndex(_repeatMode == RepeatMode.All) : null;
+        if (CurrentEntry?.Track is { } failed) OnLoadFailure?.Invoke(new LoadFailure(failed, message, error, network, following is not null));
+        if (following is { } next)
         {
             StartEntry(next, autoplay: LoadAutoplays);
             return;
@@ -1352,8 +1420,8 @@ public sealed class PlayerController : INotifyPropertyChanged
             case PlaybackEvent.Finished:
                 TrackFinished();
                 break;
-            case PlaybackEvent.Failed { Message: var message }:
-                SubstituteOrSkip(message, null, _loadToken);
+            case PlaybackEvent.Failed { Message: var message, IsNetwork: var network }:
+                SubstituteOrSkip(message, null, _loadToken, network);
                 break;
         }
     }
@@ -1563,6 +1631,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         MutateQueue(q => q.InsertRange(Math.Clamp(index, 0, q.Count), entries));
         if (_currentIndex is { } c && index <= c) CurrentIndex = c + entries.Count;
         QueueDidChange();
+        StartPendingEntry();
         return entries.ConvertAll(e => e.Uid);
     }
 
@@ -1737,6 +1806,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         if (_radioTask is not null) return; // a fetch is already running; it will honor _pendingRadioAdvance
         _radioRetry?.Cancel();
         _radioRetry = null;
+        if (StartPendingEntry()) return;
         var seed = _queue.Count > 0 ? _queue[^1].Track : null;
         if (!_autoplay || seed is null || seed.Id == _exhaustedRadioSeed
             || !_providers.TryGetValue(seed.Provider, out var provider) || !provider.Capabilities.HasFlag(ProviderCapabilities.Radio))
@@ -1754,7 +1824,7 @@ public sealed class PlayerController : INotifyPropertyChanged
     {
         await Task.Yield();
         IReadOnlyList<Track> tracks = [];
-        var failed = false;
+        Exception? failure = null;
         try
         {
             tracks = await provider.RadioAsync(seed, ct);
@@ -1762,23 +1832,23 @@ public sealed class PlayerController : INotifyPropertyChanged
         catch (Exception e)
         {
             // "No radio for this song" is an answer; anything else may work a moment later.
-            failed = e is not ProviderException { Kind: ProviderErrorKind.NotFound or ProviderErrorKind.NotSupported };
+            if (e is not ProviderException { Kind: ProviderErrorKind.NotFound or ProviderErrorKind.NotSupported }) failure = e;
         }
         if (ct.IsCancellationRequested || generation != _queueGeneration) return;
         _radioTask = null;
         _radioCts = null;
-        if (failed) RadioFailed();
+        if (failure is not null) RadioFailed(NetworkErrors.Is(failure));
         else AppendRadio(tracks, seed);
     }
 
     /// <summary>The radio couldn't be loaded. It is asked for again with the next song and once the queue has run out; then
     /// twice more before playback ends, or, offline, when the connection is back.</summary>
-    private void RadioFailed()
+    private void RadioFailed(bool network)
     {
-        if (_pendingRadioAdvance is not { } shouldPlay) return;
-        if (IsOffline)
+        if (StartPendingEntry() || _pendingRadioAdvance is not { } shouldPlay) return;
+        if (IsOffline && network)
         {
-            if (!shouldPlay) return;
+            if (!shouldPlay || IsWaitingForConnection) return;
             LoadAutoplays = true;
             IsWaitingForConnection = true;
             State = PlaybackState.Loading;
@@ -1793,6 +1863,14 @@ public sealed class PlayerController : INotifyPropertyChanged
             EndQueue();
             OnAutoplayFailed?.Invoke();
         }
+    }
+
+    /// <summary>The end of the queue waited for Autoplay, and a song is there by now (the listener queued one): it starts.</summary>
+    private bool StartPendingEntry()
+    {
+        if (_pendingRadioAdvance is not { } shouldPlay || _currentIndex is not { } i || i + 1 >= _queue.Count) return false;
+        StartEntry(i + 1, autoplay: shouldPlay);
+        return true;
     }
 
     private void AppendRadio(IReadOnlyList<Track> tracks, Track seed)
@@ -1812,11 +1890,7 @@ public sealed class PlayerController : INotifyPropertyChanged
             QueueDidChange();
             AddDiscoveries();
         }
-        if (_pendingRadioAdvance is { } shouldPlay)
-        {
-            if (_currentIndex is { } i && i + 1 < _queue.Count) StartEntry(i + 1, autoplay: shouldPlay);
-            else EndQueue();
-        }
+        if (_pendingRadioAdvance is not null && !StartPendingEntry()) EndQueue();
     }
 
     private void CancelRadio()

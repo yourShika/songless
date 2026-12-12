@@ -17,7 +17,8 @@ public abstract record PlaybackEvent
     {
         public static Finished Instance { get; } = new();
     }
-    public sealed record Failed(string Message) : PlaybackEvent;
+    /// <summary>The song that played stopped with an error; <paramref name="IsNetwork"/>: for want of a connection.</summary>
+    public sealed record Failed(string Message, bool IsNetwork = false) : PlaybackEvent;
 }
 
 /// <summary>

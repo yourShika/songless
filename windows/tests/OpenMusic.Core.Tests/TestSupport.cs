@@ -169,10 +169,10 @@ internal sealed class FakeEngine : IDurationReportingEngine
         OnEvent?.Invoke(PlaybackEvent.Finished.Instance);
     }
 
-    public void FailMidTrack(string message = "stream died")
+    public void FailMidTrack(string message = "stream died", bool network = false)
     {
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Failed));
-        OnEvent?.Invoke(new PlaybackEvent.Failed(message));
+        OnEvent?.Invoke(new PlaybackEvent.Failed(message, network));
     }
 
     public void Emit(PlaybackEvent ev) => OnEvent?.Invoke(ev);

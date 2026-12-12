@@ -215,6 +215,49 @@ public class PlaybackReliabilityTests
         Assert.Equal(0, clock.PendingCount);
     });
 
+    /// <summary>The queue ran out and Autoplay keeps failing: a song the listener adds meanwhile plays at once.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ASongQueuedWhileAutoplayFailsPlays(bool online, bool paused) => OnMain(async () =>
+    {
+        var (player, provider, clock) = Make(autoplay: true);
+        player.IsOnline = () => online;
+        player.OnAutoplayFailed = () => Assert.Fail("there is a next song");
+        provider.RadioError = ProviderException.Network("gone");
+        player.Play(MakeTracks(1));
+        await player.SettleAsync();
+        provider.Engine.Finish();
+        await player.SettleAsync();
+        Assert.Equal(!online, player.IsWaitingForConnection);
+        if (paused) player.Pause();
+        player.AddToQueue(MakeTracks(1, "added"));
+        await player.SettleAsync();
+        Assert.Equal("added0", player.Current?.ProviderID);
+        Assert.Equal(paused ? PlaybackState.Paused : PlaybackState.Playing, player.State);
+        Assert.False(player.IsWaitingForConnection);
+        clock.Advance(60);
+        await player.SettleAsync();
+        Assert.Equal("added0", player.Current?.ProviderID);
+        Assert.Equal(2, provider.Engine.Loads.Count);
+    });
+
+    [Fact]
+    public void ASongPickedWhileAutoplayLoadsStartsOnce() => OnMain(async () =>
+    {
+        var (player, provider, _) = Make(autoplay: true);
+        provider.HoldRadio = true;
+        player.Play(MakeTracks(1));
+        await WaitUntil(() => provider.RadioCalls.Count == 1);
+        provider.Engine.Finish();
+        player.PlayNow(MakeTracks(1, "n")[0]);
+        provider.ReleaseRadio();
+        await player.SettleAsync();
+        Assert.Equal("n0", player.Current?.ProviderID);
+        Assert.Equal(2, provider.Engine.Loads.Count);
+    });
+
     // MARK: back at the end of the queue (B8)
 
     [Theory]
@@ -294,7 +337,8 @@ public class PlaybackReliabilityTests
         player.IsOnline = () => online;
         player.PlaysOffline = t => downloaded.Contains(t.ProviderID);
         player.OnSkippedOffline = songs => skipped.AddRange(songs.Select(s => s.ProviderID));
-        player.OnLoadFailure = (_, _) => Assert.Fail("offline isn't the song's fault");
+        player.OnLoadFailure = _ => Assert.Fail("offline isn't the song's fault");
+        provider.Engine.FailWith = ProviderException.Network("No such host is known.");
         provider.Engine.FailingIds = Enumerable.Range(0, 20).Select(i => $"youtubeMusic:t{i}").Where(id => !downloaded.Contains(id[13..])).ToHashSet();
         return (player, provider, clock, on =>
         {
@@ -327,7 +371,7 @@ public class PlaybackReliabilityTests
         await player.SettleAsync();
         provider.Engine.PlayUntil(70);
         // The buffer ran out in the middle of the song.
-        provider.Engine.FailMidTrack();
+        provider.Engine.FailMidTrack(network: true);
         Assert.True(player.IsWaitingForConnection);
         Assert.True(player.IsPlaying);
         Assert.Equal(PlaybackState.Loading, player.State);
@@ -427,6 +471,227 @@ public class PlaybackReliabilityTests
         Assert.Equal("t3", player.Current?.ProviderID);
         Assert.Equal(PlaybackState.Playing, player.State);
     });
+
+    public enum Loss { Network, Http, Stall }
+
+    /// <summary>The same when the stream of the song that plays dies first: back to it, where it was.</summary>
+    [Theory]
+    [InlineData(Loss.Network)]
+    [InlineData(Loss.Http)]
+    [InlineData(Loss.Stall)]
+    public void AStreamThatDiesBeforeWindowsNoticesKeepsThePlace(Loss loss) => OnMain(async () =>
+    {
+        var (player, provider, clock) = Make();
+        var online = true;
+        player.IsOnline = () => online;
+        player.Play(MakeTracks(10), startAt: 2);
+        await player.SettleAsync();
+        provider.Engine.PlayUntil(70);
+        provider.Engine.FailWith = loss switch
+        {
+            Loss.Http => new HttpRequestException("No such host is known."),
+            Loss.Stall => new HttpIOException(HttpRequestError.ResponseEnded, "The server sent nothing for 15 seconds."),
+            _ => ProviderException.Network("No such host is known."),
+        };
+        provider.Engine.FailingIds = MakeTracks(10).Select(t => t.Id).ToHashSet();
+        provider.Engine.FailMidTrack(network: true);
+        await player.SettleAsync();
+        Assert.Equal(PlaybackState.Failed, player.State);
+        online = false;
+        player.ConnectionChanged();
+        Assert.True(player.IsWaitingForConnection);
+        Assert.Equal((2, 70), (player.CurrentIndex, player.CurrentTime));
+        online = true;
+        provider.Engine.FailingIds = [];
+        player.ConnectionChanged();
+        clock.Advance(PlayerController.ReconnectDelay);
+        await player.SettleAsync();
+        Assert.Equal(new FakeEngine.LoadCall("youtubeMusic:t2", 70, true), provider.Engine.LastLoad);
+        Assert.Equal(PlaybackState.Playing, player.State);
+    });
+
+    /// <summary>Windows notices after two songs already: back to the first one it took, not a song in between.</summary>
+    [Fact]
+    public void WindowsNoticesWhileSongsFail() => OnMain(async () =>
+    {
+        var (player, provider, _) = Make();
+        var online = true;
+        player.IsOnline = () => online;
+        player.Play(MakeTracks(10), startAt: 2);
+        await player.SettleAsync();
+        provider.Engine.PlayUntil(70);
+        provider.Engine.FailWith = ProviderException.Network("gone");
+        provider.Engine.FailingIds = MakeTracks(10).Select(t => t.Id).ToHashSet();
+        player.OnLoadFailure = f => online = f.Track.ProviderID != "t4";
+        provider.Engine.FailMidTrack(network: true);
+        await player.SettleAsync();
+        Assert.True(player.IsWaitingForConnection);
+        Assert.Equal((2, 70), (player.CurrentIndex, player.CurrentTime));
+    });
+
+    /// <summary>Windows says there is no internet although it works (a VPN, a filter): a song that can't play for its own
+    /// reason is replaced or skipped as always.</summary>
+    [Fact]
+    public void AWrongOfflineDoesNotHoldASongThatCantPlay() => OnMain(async () =>
+    {
+        var (player, provider, _) = Make();
+        player.IsOnline = () => false;
+        player.PlaysOffline = t => t.ProviderID == "t8";
+        player.OnSkippedOffline = _ => Assert.Fail("not offline");
+        var failures = new List<PlayerController.LoadFailure>();
+        player.OnLoadFailure = failures.Add;
+        var asked = 0;
+        player.Substitute = (_, _) =>
+        {
+            asked++;
+            return Task.FromResult<Track?>(null);
+        };
+        provider.Engine.FailingIds = ["youtubeMusic:t1"];
+        provider.Engine.FailWith = ProviderException.Unplayable("Video unavailable");
+        player.Play(MakeTracks(10), startAt: 1);
+        Assert.True(await WaitUntil(() => player.State == PlaybackState.Playing));
+        Assert.Equal("t2", player.Current?.ProviderID);
+        Assert.Equal(1, asked);
+        Assert.Equal((false, true), (Assert.Single(failures).IsNetwork, failures[0].Skipped));
+        Assert.False(player.IsWaitingForConnection);
+    });
+
+    /// <summary>... and a moment without an answer doesn't hold playback until Windows says something: the song is tried
+    /// now and then, without telling anyone about a new song each time.</summary>
+    [Fact]
+    public void WhileWaitingTheSongIsTriedNowAndThen() => OnMain(async () =>
+    {
+        var (player, provider, clock) = Make();
+        player.IsOnline = () => false;
+        provider.Engine.FailWith = ProviderException.Network("timed out");
+        provider.Engine.FailingIds = ["youtubeMusic:t1"];
+        player.Load(MakeTracks(4).ConvertAll(t => new QueueEntry(t)), 1, 25, shuffle: false, RepeatMode.Off, autoplay: true);
+        await player.SettleAsync();
+        Assert.True(player.IsWaitingForConnection);
+        var changes = new List<PlayerChange>();
+        player.AddChangeHandler(changes.Add);
+        clock.Advance(PlayerController.ConnectionRetryInterval);
+        await player.SettleAsync();
+        Assert.Equal(2, provider.Engine.Loads.Count);
+        Assert.True(player.IsWaitingForConnection);
+        Assert.True(player.IsPlaying);
+        Assert.Empty(changes);
+
+        provider.Engine.FailingIds = [];
+        clock.Advance(PlayerController.ConnectionRetryInterval);
+        await player.SettleAsync();
+        Assert.Equal(new FakeEngine.LoadCall("youtubeMusic:t1", 25, true), provider.Engine.LastLoad);
+        Assert.False(player.IsWaitingForConnection);
+        Assert.Equal(PlaybackState.Playing, player.State);
+        Assert.DoesNotContain(PlayerChange.Track, changes);
+        Assert.Equal(0, clock.PendingCount);
+        // The next song is tried too.
+        player.Next();
+        await player.SettleAsync();
+        Assert.Equal("t2", player.Current?.ProviderID);
+        Assert.Equal(PlaybackState.Playing, player.State);
+    });
+
+    [Fact]
+    public void TriesWhileWaitingDontMakeTheWaitLonger() => OnMain(async () =>
+    {
+        var (player, provider, clock, _, _) = MakeOffline();
+        player.Play(MakeTracks(4));
+        await player.SettleAsync();
+        for (var t = 0.0; t < PlayerController.ConnectionWaitLimit - 30; t += 30)
+        {
+            clock.Advance(30);
+            await player.SettleAsync();
+            Assert.True(player.IsWaitingForConnection);
+        }
+        Assert.InRange(provider.Engine.Loads.Count, 30, 41);
+        clock.Advance(30);
+        Assert.False(player.IsWaitingForConnection);
+        Assert.Equal((PlaybackState.Paused, 0), (player.State, player.CurrentIndex));
+        Assert.Equal(0, clock.PendingCount);
+    });
+
+    [Fact]
+    public void PauseDuringATryWhileWaitingStaysPaused() => OnMain(async () =>
+    {
+        var (player, provider, clock, _, _) = MakeOffline();
+        player.Play(MakeTracks(4));
+        await player.SettleAsync();
+        provider.Engine.HoldLoads = true;
+        provider.Engine.FailingIds = [];
+        clock.Advance(PlayerController.ConnectionRetryInterval);
+        Assert.True(await WaitUntil(() => provider.Engine.HeldCount == 1));
+        player.Pause();
+        Assert.Equal(PlaybackState.Paused, player.State);
+        Assert.False(player.IsPlaying);
+        Assert.Equal(0, clock.PendingCount);
+        provider.Engine.HoldLoads = false;
+        player.Resume();
+        await player.SettleAsync();
+        Assert.Equal(PlaybackState.Playing, player.State);
+        Assert.Equal(0, player.CurrentIndex);
+    });
+
+    /// <summary>Offline the copy from another service can't be looked for either: the Spotify song waits, it isn't skipped.</summary>
+    [Fact]
+    public void OfflineASongThatPlaysFromAnotherServiceWaits() => OnMain(async () =>
+    {
+        var (player, youtube, spotify, search) = SearchingForAStandIn(out var tracks);
+        var online = false;
+        player.IsOnline = () => online;
+        player.OnLoadFailure = _ => Assert.Fail("offline isn't the song's fault");
+        await player.SettleAsync();
+        search.SetException(ProviderException.Network("No such host is known."));
+        Assert.True(await WaitUntil(() => player.IsWaitingForConnection));
+        Assert.Equal(0, player.CurrentIndex);
+        player.Substitute = (t, _) => Task.FromResult<Track?>(StandIn(t));
+        online = true;
+        // No scheduled time passes here: Play does what the returning connection does.
+        player.ConnectionChanged();
+        player.Pause();
+        player.Resume();
+        Assert.True(await WaitUntil(() => player.State == PlaybackState.Playing));
+        Assert.Equal("youtubeMusic:yt-t0", youtube.Engine.LastLoad?.TrackId);
+        Assert.Equal(0, player.CurrentIndex);
+    });
+
+    /// <summary>The notice says "skipped" only when the player goes on.</summary>
+    [Fact]
+    public void AFailureTellsWhetherThePlayerGoesOn() => OnMain(async () =>
+    {
+        var (player, provider, _) = Make();
+        var skipped = new List<bool>();
+        player.OnLoadFailure = f => skipped.Add(f.Skipped);
+        var tracks = MakeTracks(10);
+        provider.Engine.FailingIds = tracks.Select(t => t.Id).ToHashSet();
+        player.Play(tracks);
+        await player.SettleAsync();
+        Assert.Equal([true, true, true, true, false], skipped);
+        skipped.Clear();
+        player.Play(tracks[0]);
+        await player.SettleAsync();
+        Assert.Equal([false], skipped);
+    });
+
+    public static TheoryData<Exception?, bool> Errors => new()
+    {
+        { ProviderException.Network("x"), true },
+        { new HttpRequestException("No such host"), true },
+        { new HttpRequestException("403", null, System.Net.HttpStatusCode.Forbidden), false },
+        { new HttpIOException(HttpRequestError.ResponseEnded), true },
+        { new IOException("dropped"), true },
+        { new System.Net.Sockets.SocketException(11001), true },
+        { new InvalidOperationException("x", new IOException("dropped")), true },
+        { new FileNotFoundException(), false },
+        { ProviderException.Unplayable("Video unavailable"), false },
+        { ProviderException.Server(503, "x"), false },
+        { new InvalidOperationException(), false },
+        { null, false },
+    };
+
+    [Theory]
+    [MemberData(nameof(Errors), DisableDiscoveryEnumeration = true)]
+    public void AnAnswerIsNoNetworkError(Exception? error, bool network) => Assert.Equal(network, NetworkErrors.Is(error));
 
     [Fact]
     public void NextWhileWaitingWaitsWithTheNextSong() => OnMain(async () =>

@@ -292,6 +292,10 @@
     <value>Resetuj</value>
     <comment>Reset</comment>
   </data>
+  <data name="T_0ACD99A6" xml:space="preserve">
+    <value>Brak zalogowania w Spotify.</value>
+    <comment>Not signed in to Spotify.</comment>
+  </data>
   <data name="T_0AEE0422" xml:space="preserve">
     <value>{0} był twoim największym miesiącem.</value>
     <comment>{0} was your biggest month.</comment>
@@ -503,6 +507,10 @@
   <data name="T_108ED441" xml:space="preserve">
     <value>Na iPhonie: Ustawienia › Urządzenia › Paruj, potem zeskanuj ten kod lub wpisz cyfry. Kod działa raz, przez 5 minut.</value>
     <comment>On the iPhone: Settings › Devices › Pair, then scan this code or type the numbers. The code works once, for 5 minutes.</comment>
+  </data>
+  <data name="T_10A9F8F3" xml:space="preserve">
+    <value>Urządzenie Spotify nie odpowiada. Odtwórz na nim dowolny utwór i spróbuj ponownie.</value>
+    <comment>The Spotify device didn't answer. Play any song on it, then try again.</comment>
   </data>
   <data name="T_10C37E32" xml:space="preserve">
     <value>Działa dla YouTube Music, SoundCloud i pobranych utworów. Dźwięk Spotify jest chroniony i gra bez zmian.</value>
@@ -1660,6 +1668,10 @@
     <value>Anuluj</value>
     <comment>Cancel</comment>
   </data>
+  <data name="T_35D7360D" xml:space="preserve">
+    <value>{0} nie może go teraz odtworzyć.</value>
+    <comment>{0} can't play it right now.</comment>
+  </data>
   <data name="T_35E73AA0" xml:space="preserve">
     <value>{0} tego nie potrafi.</value>
     <comment>{0} can't do that.</comment>
@@ -2687,6 +2699,10 @@
   <data name="T_5A329FAE" xml:space="preserve">
     <value>Open source</value>
     <comment>Open Source</comment>
+  </data>
+  <data name="T_5A3A9892" xml:space="preserve">
+    <value>Nie można odtworzyć „{0}”: {1}</value>
+    <comment>Couldn't play {0}: {1}</comment>
   </data>
   <data name="T_5A97DC75" xml:space="preserve">
     <value>Nie pobrano</value>
@@ -3739,6 +3755,10 @@
   <data name="T_7D96597F" xml:space="preserve">
     <value>Historia</value>
     <comment>History</comment>
+  </data>
+  <data name="T_7D9915D7" xml:space="preserve">
+    <value>SoundCloud nie ma strumienia, który ten komputer może odtworzyć.</value>
+    <comment>SoundCloud has no stream this PC can play.</comment>
   </data>
   <data name="T_7D9E87CA" xml:space="preserve">
     <value>Nazwa playlisty</value>
@@ -5568,6 +5588,10 @@
     <value>Prośba o Twoje dane logowania została zmieniona w drodze do tego urządzenia, więc {0} ją odrzucił. Jeśli to się powtórzy, twój serwer synchronizacji może nie być godny zaufania.</value>
     <comment>A request for your sign-ins was changed on its way to this device, so {0} refused it. If this happens again, your sync server may not be trustworthy.</comment>
   </data>
+  <data name="T_C11B9A28" xml:space="preserve">
+    <value>Spotify nie jest otwarte na żadnym urządzeniu. Otwórz Spotify na tym komputerze, aby odtwarzać tu utwory ze Spotify.</value>
+    <comment>Spotify isn't open on any device. Open Spotify on this PC to play Spotify songs here.</comment>
+  </data>
   <data name="T_C197C7E2" xml:space="preserve">
     <value>Pomiń</value>
     <comment>Skip</comment>
@@ -5807,6 +5831,10 @@
   <data name="T_CC623886" xml:space="preserve">
     <value>Wylogowano z YouTube Music na wszystkich urządzeniach</value>
     <comment>Signed out of YouTube Music on all your devices</comment>
+  </data>
+  <data name="T_CCD17757" xml:space="preserve">
+    <value>{0} nie zwraca poprawnej odpowiedzi.</value>
+    <comment>{0} gave no usable answer.</comment>
   </data>
   <data name="T_CD3E15D8" xml:space="preserve">
     <value>Usuń tego iPhone’a z huba</value>
@@ -6715,6 +6743,10 @@
   <data name="T_ED8B338A" xml:space="preserve">
     <value>Nie udało się wczytać stacji</value>
     <comment>Couldn't load stations</comment>
+  </data>
+  <data name="T_EDCBB6CE" xml:space="preserve">
+    <value>Brak aktywnego urządzenia Spotify. Otwórz Spotify na tym komputerze.</value>
+    <comment>No active Spotify device. Open Spotify on this PC.</comment>
   </data>
   <data name="T_EDD93471" xml:space="preserve">
     <value>Twoja biblioteka</value>
