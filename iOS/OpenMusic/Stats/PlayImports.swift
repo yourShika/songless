@@ -14,7 +14,9 @@ import OpenMusicCore
     /// Counts every change, so what was worked out from the imports is worked out again.
     private(set) var version = 0
     @ObservationIgnored private let file: URL?
-    @ObservationIgnored private var loading: Task<[ImportedHistory], Never>?
+    @ObservationIgnored private var loading: Task<(list: [ImportedHistory], isBlocked: Bool), Never>?
+    /// The file couldn't be read nor put aside: it isn't written over until the next launch.
+    @ObservationIgnored private var isBlocked = false
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var writing: Task<Void, Never>?
     @ObservationIgnored private var isWriting = false
@@ -38,13 +40,14 @@ import OpenMusicCore
                 return (list.imports, list.skipped)
             }
             if let problem = read.problem { diag("files", "\(problem.file) couldn't be read in full (\(problem.error))") }
-            return read.value ?? []
+            return (read.value ?? [], read.problem?.savesBlocked == true)
         }
         loading = task
-        let list = await task.value
+        let (list, isBlocked) = await task.value
         guard !isLoaded else { return }
         isLoaded = true
         loading = nil
+        self.isBlocked = isBlocked
         all = list.sorted { $0.added < $1.added }
         isEmpty = all.isEmpty
     }
@@ -93,7 +96,7 @@ import OpenMusicCore
         all = list.sorted { $0.added < $1.added }
         isEmpty = all.isEmpty
         version += 1
-        guard let file else { return }
+        guard let file, !isBlocked else { return }
         let before = writing, snapshot = all, version = version
         isWriting = true
         writing = Task.detached(priority: .utility) { [weak self] in
