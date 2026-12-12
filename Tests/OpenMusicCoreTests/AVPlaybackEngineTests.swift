@@ -292,6 +292,22 @@ struct AVPlaybackEngineTests {
         engine.stop()
     }
 
+    /// The player tries a song again that the connection stopped, and skips one that can't play: the engine says which.
+    @Test func saysWhenTheConnectionFailed() async throws {
+        let url = try AudioFixture.tone(seconds: 3)
+        for connection in [true, false] {
+            let engine = AVPlaybackEngine(resolver: FakeResolver(urls: [url]))
+            engine.maxRecoveryAttempts = 0
+            let log = EventLog()
+            log.attach(to: engine)
+            try await engine.load(track, startAt: 0, autoplay: true)
+            engine.simulateStreamFailure("The operation could not be completed", connection: connection)
+            #expect(log.failures.count == 1)
+            #expect(engine.failedForConnection == connection)
+            engine.stop()
+        }
+    }
+
     @Test func aSeekWhileTheSongLoadsIsKept() async throws {
         let url = try AudioFixture.tone(seconds: 6)
         let resolver = FakeResolver(urls: [url])

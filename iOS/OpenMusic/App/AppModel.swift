@@ -408,6 +408,8 @@ final class AppModel {
                 request.httpMethod = "HEAD"
                 let answer = await withLoadingHint(ticket) { try? await URLSession.shared.data(for: request).1.url }
                 guard let final = answer, let parsed = ServiceLink.parse(final), parsed != link else {
+                    // Something else was chosen meanwhile: the failed link isn't worth a word.
+                    guard isCurrent(ticket) else { return }
                     return show(Toast(text: String(localized: "This link doesn't lead to music Songless can open.", bundle: .app), symbol: "link"))
                 }
                 link = parsed
@@ -442,7 +444,7 @@ final class AppModel {
                     break
                 }
             } catch {
-                report(error)
+                if isCurrent(ticket) { report(error) }
             }
         }
     }
@@ -552,7 +554,8 @@ final class AppModel {
         ticket.map { playTickets.isCurrent($0, picks: player.pickCount) } ?? true
     }
 
-    /// Runs `load` for a tap; after half a second a small note says that it is loading.
+    /// Runs `load` for a tap; after half a second a small note says that it is loading, until it is done or something
+    /// else was chosen.
     func withLoadingHint<T>(_ ticket: PlayTickets.Ticket?, _ load: @MainActor () async throws -> T) async rethrows -> T {
         let hint = Toast(text: String(localized: "Loading", bundle: .app), symbol: "hourglass")
         let waiting = Task {
@@ -560,6 +563,10 @@ final class AppModel {
             guard !Task.isCancelled, ticket != nil, isCurrent(ticket) else { return }
             loadingHint = hint
             show(hint, seconds: 60)
+            while !Task.isCancelled, loadingHint?.id == hint.id {
+                guard isCurrent(ticket) else { return hideLoadingHint() }
+                try? await Task.sleep(for: .milliseconds(250))
+            }
         }
         defer {
             waiting.cancel()

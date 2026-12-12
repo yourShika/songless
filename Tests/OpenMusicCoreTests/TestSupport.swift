@@ -59,6 +59,7 @@ final class FakeEngine: PlaybackEngine, DurationReportingEngine {
     private(set) var pauses = 0
     private(set) var stops = 0
     private(set) var seeks: [TimeInterval] = []
+    private(set) var failedForConnection = false
     var failingIDs: Set<String> = []
     /// What a load of these songs fails with instead.
     var failures: [String: any Error] = [:]
@@ -105,7 +106,11 @@ final class FakeEngine: PlaybackEngine, DurationReportingEngine {
         while now < t { now = min(t, now + 1); tick(now) }
     }
     func finish() { onEvent?(.state(.ended)); onEvent?(.finished) }
-    func failMidTrack(_ message: String = "stream died") { onEvent?(.state(.failed)); onEvent?(.failed(message)) }
+    func failMidTrack(_ message: String = "stream died", connection: Bool = false) {
+        failedForConnection = connection
+        onEvent?(.state(.failed))
+        onEvent?(.failed(message))
+    }
     func emit(_ event: PlaybackEvent) { onEvent?(event) }
 }
 

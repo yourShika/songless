@@ -208,7 +208,9 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private var isLoading = false
     /// A seek asked for while the song loads: it starts there.
     private var seekWhileLoading: TimeInterval?
-    private var failureDuringLoad: String?
+    private var failureDuringLoad: (message: String, connection: Bool)?
+    /// Why the engine last gave up (`fail`).
+    public private(set) var failedForConnection = false
     private var isRecovering = false
     /// Set once the engine gave up on the current item, so late AVPlayer callbacks don't overwrite `.failed`.
     private var hasFailed = false
@@ -369,7 +371,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
         if let failure = failureDuringLoad {
             failureDuringLoad = nil
-            recover(reason: failure)
+            recover(reason: failure.message, connection: failure.connection)
         } else if wantsToPlay {
             active.player.play()
             emitCurrentState()
@@ -383,7 +385,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         wantsToPlay = true
         guard active.item != nil, !isLoading, !isRecovering else { return }
         if active.item?.status == .failed {
-            recover(reason: active.item?.error?.localizedDescription ?? "Playback failed")
+            let error = active.item?.error
+            recover(reason: error?.localizedDescription ?? "Playback failed", connection: error.map(ConnectionErrors.isConnection) == true)
         } else if Self.isExpired(active.stream) {
             // Resuming after a long pause: the URL is stale, fetch a fresh one before AVPlayer hits a 403.
             recover(reason: "Stream expired", countsAsFailure: false)
@@ -835,11 +838,11 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             },
             center.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { [weak self, weak slot, weak item] note in
                 let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
-                if let error { ConnectionErrors.note(error) }
                 let message = error?.localizedDescription ?? "Playback failed"
+                let connection = error.map(ConnectionErrors.isConnection) == true
                 MainActor.assumeIsolated {
                     guard let self, let slot, let item, slot.item === item else { return }
-                    self.itemFailed(slot, message: message)
+                    self.itemFailed(slot, message: message, connection: connection)
                 }
             },
             center.addObserver(forName: AVPlayerItem.newErrorLogEntryNotification, object: item, queue: .main) { [weak self, weak slot, weak item] _ in
@@ -853,13 +856,13 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         ]
         slot.statusObservation = item.observe(\.status, options: [.new]) { [weak self, weak slot] item, _ in
             let status = item.status
-            if let error = item.error { ConnectionErrors.note(error) }
             let message = item.error?.localizedDescription ?? "Playback failed"
+            let connection = item.error.map(ConnectionErrors.isConnection) == true
             let itemID = ObjectIdentifier(item)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self, let slot, let current = slot.item, ObjectIdentifier(current) == itemID else { return }
-                    if status == .failed { self.itemFailed(slot, message: message) }
+                    if status == .failed { self.itemFailed(slot, message: message, connection: connection) }
                     if status == .readyToPlay { self.clampEnd(of: slot) }
                     if status == .readyToPlay, slot === self.standby { self.applyVolumes() }
                 }
@@ -1513,7 +1516,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
     // MARK: Failure recovery
 
-    private func itemFailed(_ slot: Slot, message: String) {
+    /// `connection`: the connection failed, not the song (`failedForConnection`).
+    private func itemFailed(_ slot: Slot, message: String, connection: Bool = false) {
         if slot === standby {
             // The prepared item went bad (expired or revoked while waiting): resolved again, without the cached URL
             // (which would fail the same way and, handed over at the end, skip the song). Once: a fresh file URL that
@@ -1547,15 +1551,15 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         }
         if slot === fading { finishFade(); return }
         guard slot === active else { return }
-        if isLoading { failureDuringLoad = message; return }
-        recover(reason: message)
+        if isLoading { failureDuringLoad = (message, connection); return }
+        recover(reason: message, connection: connection)
     }
 
     /// Re-resolve the current track and resume at the last good position.
-    private func recover(reason: String, countsAsFailure: Bool = true) {
+    private func recover(reason: String, connection: Bool = false, countsAsFailure: Bool = true) {
         guard !isRecovering, let track = active.track else { return }
         if countsAsFailure {
-            guard active.recoveries < maxRecoveryAttempts else { return fail(reason) }
+            guard active.recoveries < maxRecoveryAttempts else { return fail(reason, connection: connection) }
             active.recoveries += 1
         }
         recoveryCount += 1
@@ -1606,15 +1610,16 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             } catch {
                 guard generation == self.loadGeneration, !Task.isCancelled else { return }
                 self.isRecovering = false
-                ConnectionErrors.note(error)
-                self.fail(error.localizedDescription)
+                let message = error.localizedDescription
+                self.fail(message, connection: ConnectionErrors.isConnection(error) || ConnectionErrors.explains(message))
             }
         }
     }
 
-    private func fail(_ message: String) {
+    private func fail(_ message: String, connection: Bool) {
         cancelFlowStart()
         hasFailed = true
+        failedForConnection = connection
         wantsToPlay = false
         cancelStallWatch()
         active.player.pause()
@@ -1634,7 +1639,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             guard self.wantsToPlay, self.active.player.timeControlStatus == .waitingToPlayAtSpecifiedRate else { return }
             // Waiting at the very end is a song that's over, not a stall: re-loading it would only wait again.
             if self.isNearEnd(self.active) { return self.itemEnded(self.active) }
-            self.recover(reason: "Playback stalled")
+            // There is a network, but next to nothing comes through it.
+            self.recover(reason: "Playback stalled", connection: true)
         }
     }
 
@@ -1696,7 +1702,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         if isLoading {
             // `load` installs into `active` after it resolves; if it already installed into the dead player, this
             // makes it re-resolve into the new one when it finishes.
-            failureDuringLoad = "Media services were reset"
+            failureDuringLoad = ("Media services were reset", false)
             return
         }
         wantsToPlay = playing
@@ -1769,7 +1775,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     // MARK: Test support
 
     /// Runs the same path as a mid-track HTTP 403: re-resolve and resume at the last good position.
-    func simulateStreamFailure(_ message: String = "HTTP 403 (simulated)") {
-        itemFailed(active, message: message)
+    func simulateStreamFailure(_ message: String = "HTTP 403 (simulated)", connection: Bool = false) {
+        itemFailed(active, message: message, connection: connection)
     }
 }

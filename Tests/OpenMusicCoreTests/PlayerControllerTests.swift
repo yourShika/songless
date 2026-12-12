@@ -947,6 +947,84 @@ struct PlayerControllerTests {
         #expect(player.lastError != nil)
     }
 
+    /// The stream breaks at the same place each time, after a moment of sound: that moment doesn't start the tries anew.
+    @Test func aStreamThatAlwaysBreaksAtTheSamePlaceIsSkippedInTheEnd() async {
+        let (player, provider) = make()
+        let tracks = makeTracks(3)
+        player.play(tracks)
+        await player.settle()
+        provider.engine.play(until: 45)
+        for delay in ConnectionWait.retries {
+            provider.engine.play(until: 48)
+            provider.engine.failMidTrack(connection: true)
+            #expect(player.isWaitingForConnection)
+            #expect(player.currentIndex == 0)
+            scheduler.advance(by: delay)
+            await player.settle()
+            #expect(player.state == .playing)
+        }
+        #expect(provider.engine.loads.count == 1 + ConnectionWait.retries.count)
+        provider.engine.play(until: 49)
+        provider.engine.failMidTrack(connection: true)
+        await player.settle()
+        #expect(player.currentIndex == 1)
+        #expect(player.state == .playing)
+    }
+
+    /// Every song plays a moment and breaks: the player ends on the one it first failed at.
+    @Test func songsThatAllBreakAfterAMomentEndAtTheFirst() async {
+        let (player, provider) = make()
+        player.play(makeTracks(8))
+        await player.settle()
+        provider.engine.play(until: 30)
+        for delay in ConnectionWait.retries {
+            provider.engine.failMidTrack(connection: true)
+            scheduler.advance(by: delay)
+            await player.settle()
+        }
+        for song in 0..<ConnectionWait.maxSongs {
+            #expect(player.currentIndex == song)
+            provider.engine.tick(provider.engine.currentTime + 1)
+            provider.engine.failMidTrack(connection: true)
+            await player.settle()
+        }
+        #expect(player.state == .failed)
+        #expect(player.currentIndex == 0)
+        #expect(player.currentTime == 31)
+        #expect(scheduler.pendingCount == 0)
+    }
+
+    @Test func playingOnGivesASongItsTriesBack() async {
+        let (player, provider) = make()
+        player.play(makeTracks(2))
+        await player.settle()
+        for _ in 0..<ConnectionWait.retries.count + 2 {
+            provider.engine.play(until: player.currentTime + ConnectionWait.proof + 1)
+            provider.engine.failMidTrack(connection: true)
+            #expect(player.isWaitingForConnection)
+            scheduler.advance(by: ConnectionWait.retries[0])
+            await player.settle()
+            #expect(player.currentIndex == 0)
+            #expect(player.state == .playing)
+        }
+    }
+
+    /// There is a network, but nothing comes through it: the engine gives up on a stall.
+    @Test func aStalledSongIsTriedAgainWhereItStands() async {
+        let (player, provider) = make()
+        let tracks = makeTracks(2)
+        player.play(tracks)
+        await player.settle()
+        provider.engine.play(until: 70)
+        provider.engine.failMidTrack("Playback stalled", connection: true)
+        #expect(player.currentIndex == 0)
+        #expect(player.isWaitingForConnection)
+        scheduler.advance(by: ConnectionWait.retries[0])
+        await player.settle()
+        #expect(provider.engine.lastLoad == .init(trackID: tracks[0].id, startAt: 70, autoplay: true))
+        #expect(player.state == .playing)
+    }
+
     @Test func nextWhileWaitingMovesOn() async {
         let tracks = makeTracks(3)
         let (player, _) = makeOffline(tracks)
@@ -1291,12 +1369,67 @@ struct PlayerControllerTests {
         player.connectionChanged(online: false)
         provider.engine.finish()
         #expect(player.isWaitingForConnection)
+        #expect(player.isWaitingForAutoplay)
         #expect(player.state == .loading)
+        scheduler.advance(by: ConnectionWait.autoplayLimit - 1)
+        #expect(player.isWaitingForConnection)
         provider.radioError = nil
         goOnline(player)
         scheduler.advance(by: ConnectionWait.settle)
         #expect(await waitUntil { player.current?.id == "youtubeMusic:r0" && player.state == .playing })
         #expect(!player.isWaitingForConnection)
+    }
+
+    /// A list that ended offline doesn't start other songs by itself much later.
+    @Test func autoplayWaitsOnlyAMomentForTheNetwork() async {
+        let (player, provider) = make(autoplay: true)
+        provider.radioError = ProviderError.network("offline")
+        provider.radioResult = makeTracks(3, prefix: "r")
+        var failures = 0
+        player.onAutoplayFailure = { failures += 1 }
+        player.play(makeTracks(1))
+        await player.settle()
+        player.connectionChanged(online: false)
+        provider.engine.finish()
+        scheduler.advance(by: ConnectionWait.autoplayLimit)
+        #expect(player.state == .ended)
+        #expect(!player.isWaitingForConnection)
+        #expect(failures == 1)
+        provider.radioError = nil
+        goOnline(player)
+        scheduler.advance(by: 60)
+        await player.settle()
+        #expect(player.state == .ended)
+        #expect(player.currentIndex == 0)
+    }
+
+    /// Next in the last song while offline: the song still plays, and the end of the wait doesn't cut it off.
+    @Test func theEndOfTheWaitLeavesASongThatStillPlays() async {
+        let (player, provider) = make(autoplay: true)
+        provider.radioError = ProviderError.network("offline")
+        player.play(makeTracks(1))
+        await player.settle()
+        player.connectionChanged(online: false)
+        player.next()
+        #expect(player.isWaitingForConnection)
+        scheduler.advance(by: ConnectionWait.autoplayLimit)
+        #expect(!player.isWaitingForConnection)
+        #expect(player.state == .playing)
+        #expect(player.currentIndex == 0)
+    }
+
+    /// From the end of the last song on nothing is heard, whatever the state says: the app has to be kept awake.
+    @Test func tellsWhenTheLastSongIsOverAndAutoplayIsFetched() async {
+        let (player, provider) = await playLastTrackWithRadioHeld()
+        #expect(!player.isWaitingForAutoplay)
+        var told = false
+        player.addChangeHandler { change in if change == .state, player.isWaitingForAutoplay { told = true } }
+        provider.engine.finish()
+        #expect(told)
+        player.pause()
+        #expect(!player.isWaitingForAutoplay)
+        #expect(player.state == .paused)
+        provider.releaseRadio()
     }
 
     /// Next at the end of the queue, then back into the song: the radio that lands must not cut it off.

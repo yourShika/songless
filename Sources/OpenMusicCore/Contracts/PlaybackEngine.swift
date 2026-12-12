@@ -35,6 +35,12 @@ public protocol PlaybackEngine: AnyObject {
     var duration: TimeInterval? { get }
     /// Hint for gapless playback / preloading. Engines may ignore it.
     func prepareNext(_ track: Track?)
+    /// The last `.failed` was the connection's fault and not the song's. False for engines that can't tell; the default.
+    var failedForConnection: Bool { get }
+}
+
+public extension PlaybackEngine {
+    var failedForConnection: Bool { false }
 }
 
 /// Engines that know where the current song starts for the listener (Skip Silence leaves out a silent intro), for

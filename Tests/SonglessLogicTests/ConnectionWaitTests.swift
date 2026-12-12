@@ -42,4 +42,32 @@ import Testing
         #expect(!ConnectionErrors.explains("Netzwerkfehler: Das wurde abgebrochen (Test)."))
         #expect(!ConnectionErrors.explains("This video is not available"))
     }
+
+    /// AVFoundation says the same for a song it can't play as for one the connection stopped.
+    @Test func theWordsAroundAConnectionErrorProveNothing() {
+        let generic = "The operation could not be completed (Test)."
+        ConnectionErrors.note(NSError(domain: "AVFoundationErrorDomain", code: -11800, userInfo: [
+            NSLocalizedDescriptionKey: generic, NSUnderlyingErrorKey: urlError(-1005, "The network connection was lost (Test)."),
+        ]))
+        #expect(!ConnectionErrors.explains(generic))
+        #expect(ConnectionErrors.explains("Network: The network connection was lost (Test)."))
+    }
+
+    @Test func silenceFillsTheGapsUntilTheSongIsHeard() {
+        func silence(wants: Bool = true, plays: Bool = false, waits: Bool = false, background: Bool = true, running: Bool = false) -> SilentGap.Silence {
+            SilentGap.silence(wantsSound: wants, soundPlays: plays, waits: waits, inBackground: background, running: running)
+        }
+        // Waiting for the connection or for Autoplay's songs: at once, also before the phone is locked.
+        #expect(silence(waits: true) == .now)
+        #expect(silence(waits: true, background: false) == .now)
+        // The next try loads: it goes on over it, until the song is heard.
+        #expect(silence(running: true) == .now)
+        #expect(silence(background: false, running: true) == .now)
+        #expect(silence(plays: true, running: true) == .off)
+        // A song that loads or buffers in the background: only when that takes long.
+        #expect(silence() == .soon)
+        #expect(silence(background: false) == .off)
+        // Paused, failed, ended, or a call has the sound.
+        #expect(silence(wants: false, waits: true, running: true) == .off)
+    }
 }
