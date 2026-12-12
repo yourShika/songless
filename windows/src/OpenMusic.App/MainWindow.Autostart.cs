@@ -21,7 +21,7 @@ public sealed partial class MainWindow
     {
         _hiddenToTray = true;
         _firstShow = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Controls.CanvasLayer.InBackground = true;
+        WindowSight.Look();
         UpdateTray();
         if (_tray?.IsShown == true) return;
         var tries = 0;
