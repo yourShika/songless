@@ -1345,6 +1345,7 @@ private struct LandscapePlayer: View {
                                     .frame(width: 36, height: 36)
                                     .background(.ultraThinMaterial, in: .circle)
                                     .frame(width: 44, height: 44)
+                                    .contentShape(.rect)
                             }
                             .buttonStyle(PressScale())
                             .accessibilityLabel("Close")
@@ -1372,8 +1373,10 @@ private struct LandscapePlayer: View {
         .padding(.vertical, 8)
     }
 
-    /// The song was looked up and has no lyrics, or its service never has any.
-    private var hasNoLyrics: Bool { model.hasNoLyrics(track) || !model.can(.lyrics, track.provider) }
+    /// The song was looked up and has no lyrics, or its service never has any (and none were saved with a download).
+    private var hasNoLyrics: Bool {
+        model.hasNoLyrics(track) || (!model.can(.lyrics, track.provider) && model.downloads.song(track)?.lyrics == nil)
+    }
 }
 
 /// Which ways the phone may turn: portrait, and sideways while Now Playing plays a song here.
