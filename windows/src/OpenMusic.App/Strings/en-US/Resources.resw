@@ -108,6 +108,10 @@
     <value>A backup holds your playlists ({0}), your listening history and your settings, in one file you can keep in Files or iCloud Drive. Sign-ins aren't in it: after restoring on a new phone, sign in to the services again.</value>
     <comment>A backup holds your playlists ({0}), your listening history and your settings, in one file you can keep in Files or iCloud Drive. Sign-ins aren't in it: after restoring on a new phone, sign in to the services again.</comment>
   </data>
+  <data name="T_06357AFD" xml:space="preserve">
+    <value>Folder</value>
+    <comment>Folder</comment>
+  </data>
   <data name="T_06626D4A" xml:space="preserve">
     <value>Repeat</value>
     <comment>Repeat</comment>
@@ -239,6 +243,10 @@
   <data name="T_0BA69648" xml:space="preserve">
     <value>Share Lyrics</value>
     <comment>Share Lyrics</comment>
+  </data>
+  <data name="T_0BADAEA2" xml:space="preserve">
+    <value>The last backup couldn't be saved. {0}</value>
+    <comment>The last backup couldn't be saved. {0}</comment>
   </data>
   <data name="T_0BBC1BD7" xml:space="preserve">
     <value>Electronic</value>
@@ -928,6 +936,10 @@
     <value>We run until the morning</value>
     <comment>We run until the morning</comment>
   </data>
+  <data name="T_29742E5C" xml:space="preserve">
+    <value>Show</value>
+    <comment>Show</comment>
+  </data>
   <data name="T_298329CB" xml:space="preserve">
     <value>A straight fade, a little quieter in the middle.</value>
     <comment>A straight fade, a little quieter in the middle.</comment>
@@ -1067,6 +1079,10 @@
   <data name="T_2F1CB43C" xml:space="preserve">
     <value>Not found.</value>
     <comment>Not found.</comment>
+  </data>
+  <data name="T_2F5DDCE0" xml:space="preserve">
+    <value>Pick a folder, for example in iCloud Drive. Songless saves a backup there once a week.</value>
+    <comment>Pick a folder, for example in iCloud Drive. Songless saves a backup there once a week.</comment>
   </data>
   <data name="T_2F70CB4D" xml:space="preserve">
     <value>Edit Details…</value>
@@ -1436,9 +1452,17 @@
     <value>You're offline. Downloaded songs still play.</value>
     <comment>You're offline. Downloaded songs still play.</comment>
   </data>
+  <data name="T_40A0BBAC" xml:space="preserve">
+    <value>Back Up Every Week</value>
+    <comment>Back Up Every Week</comment>
+  </data>
   <data name="T_40CD1632" xml:space="preserve">
     <value>Do This Later</value>
     <comment>Do This Later</comment>
+  </data>
+  <data name="T_4131D0F9" xml:space="preserve">
+    <value>None yet</value>
+    <comment>None yet</comment>
   </data>
   <data name="T_41A68F32" xml:space="preserve">
     <value>Small Speakers</value>
@@ -2268,6 +2292,10 @@
     <value>Some text changes after Songless restarts. You can also choose the language in the Settings app, under Apps › Songless.</value>
     <comment>Some text changes after Songless restarts. You can also choose the language in the Settings app, under Apps › Songless.</comment>
   </data>
+  <data name="T_6AFA5EF0" xml:space="preserve">
+    <value>Choose Folder…</value>
+    <comment>Choose Folder…</comment>
+  </data>
   <data name="T_6B0AFA72" xml:space="preserve">
     <value>Connected (slow network)</value>
     <comment>Connected (slow network)</comment>
@@ -2787,6 +2815,10 @@
   <data name="T_875E4871" xml:space="preserve">
     <value>{0} didn't answer.</value>
     <comment>{0} didn't answer.</comment>
+  </data>
+  <data name="T_879A77FB" xml:space="preserve">
+    <value>The backup folder is gone. Choose a folder again.</value>
+    <comment>The backup folder is gone. Choose a folder again.</comment>
   </data>
   <data name="T_87AB81CC" xml:space="preserve">
     <value>Remove from Library</value>
@@ -3500,6 +3532,10 @@
     <value>Use your own server</value>
     <comment>Use your own server</comment>
   </data>
+  <data name="T_AD4851E9" xml:space="preserve">
+    <value>Automatic backup didn't work</value>
+    <comment>Automatic backup didn't work</comment>
+  </data>
   <data name="T_AD4BBD04" xml:space="preserve">
     <value>Always</value>
     <comment>Always</comment>
@@ -3647,6 +3683,10 @@
   <data name="T_B57D5BAC" xml:space="preserve">
     <value>Hip-Hop</value>
     <comment>Hip-Hop</comment>
+  </data>
+  <data name="T_B57FD4A1" xml:space="preserve">
+    <value>Once a week, when you open or leave Songless. The folder keeps the last {0} backups of this iPhone, older ones are deleted.</value>
+    <comment>Once a week, when you open or leave Songless. The folder keeps the last {0} backups of this iPhone, older ones are deleted.</comment>
   </data>
   <data name="T_B59D4D74" xml:space="preserve">
     <value>{0} beats</value>
@@ -3968,6 +4008,10 @@
     <value>Saved as {0}</value>
     <comment>Saved as {0}</comment>
   </data>
+  <data name="T_C5A4B025" xml:space="preserve">
+    <value>Back up every week by itself?</value>
+    <comment>Back up every week by itself?</comment>
+  </data>
   <data name="T_C5E4E9C5" xml:space="preserve">
     <value>Created {0}</value>
     <comment>Created {0}</comment>
@@ -4011,6 +4055,10 @@
   <data name="T_C9450E48" xml:space="preserve">
     <value>Waiting</value>
     <comment>Waiting</comment>
+  </data>
+  <data name="T_C950CEB3" xml:space="preserve">
+    <value>Back Up Now</value>
+    <comment>Back Up Now</comment>
   </data>
   <data name="T_C99491CC" xml:space="preserve">
     <value>Start Radio</value>
@@ -4292,6 +4340,10 @@
     <value>Enter only the server's address, without a path, for example https://sync.example.com:3443.</value>
     <comment>Enter only the server's address, without a path, for example https://sync.example.com:3443.</comment>
   </data>
+  <data name="T_D8BB5A12" xml:space="preserve">
+    <value>Automatic Backup</value>
+    <comment>Automatic Backup</comment>
+  </data>
   <data name="T_D8D135B2" xml:space="preserve">
     <value>Evening Listener: your music comes on after the day is done.</value>
     <comment>Evening Listener: your music comes on after the day is done.</comment>
@@ -4323,6 +4375,10 @@
   <data name="T_DA26B14F" xml:space="preserve">
     <value>Tap Allow on {0} to share your YouTube Music and Spotify sign-ins with this iPhone.</value>
     <comment>Tap Allow on {0} to share your YouTube Music and Spotify sign-ins with this iPhone.</comment>
+  </data>
+  <data name="T_DA43A8D9" xml:space="preserve">
+    <value>Last Backup</value>
+    <comment>Last Backup</comment>
   </data>
   <data name="T_DA999FD8" xml:space="preserve">
     <value>Gentle</value>

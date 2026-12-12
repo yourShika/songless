@@ -31,6 +31,7 @@ struct OpenMusicMobileApp: App {
                 // The hub connection only while in the foreground or playing; coming back reconnects at once.
                 .onChange(of: scenePhase) { _, phase in
                     model.hub?.setForeground(phase == .active)
+                    model.autoBackup.sceneChanged(phase, model: model)
                     if phase == .active {
                         model.backfillSpotifyHistory()
                         model.downloads.syncKept()

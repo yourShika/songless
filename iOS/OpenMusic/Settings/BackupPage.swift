@@ -39,6 +39,7 @@ struct BackupSettingsPage: View {
             if let message {
                 Section { Text(message) }
             }
+            AutoBackupSection()
         }
         .navigationTitle("Backup")
         .fileExporter(isPresented: Binding(get: { exporting != nil }, set: { if !$0 { exporting = nil } }),

@@ -1435,3 +1435,17 @@
 "The end of one song overlaps the start of the next." = "Das Ende eines Titels überlappt den Anfang des nächsten.";
 "Songs flow into each other like a mix, on the beat." = "Titel gehen wie in einem Mix im Takt ineinander über.";
 "Deleting the playlist…" = "Playlist wird gelöscht …";
+"Automatic Backup" = "Automatisches Backup";
+"Back Up Every Week" = "Jede Woche sichern";
+"Back up every week by itself?" = "Jede Woche automatisch sichern?";
+"Pick a folder, for example in iCloud Drive. Songless saves a backup there once a week." = "Wähle einen Ordner, zum Beispiel in iCloud Drive. Songless legt dort einmal pro Woche ein Backup ab.";
+"Choose Folder…" = "Ordner wählen …";
+"Folder" = "Ordner";
+"Last Backup" = "Letztes Backup";
+"None yet" = "Noch keines";
+"Back Up Now" = "Jetzt sichern";
+"Once a week, when you open or leave Songless. The folder keeps the last %lld backups of this iPhone, older ones are deleted." = "Einmal pro Woche, wenn du Songless öffnest oder verlässt. Im Ordner bleiben die letzten %lld Backups dieses iPhones, ältere werden gelöscht.";
+"Automatic backup didn't work" = "Automatisches Backup hat nicht geklappt";
+"The backup folder is gone. Choose a folder again." = "Der Backup-Ordner ist weg. Wähle wieder einen Ordner.";
+"The last backup couldn't be saved. %@" = "Das letzte Backup konnte nicht gespeichert werden. %@";
+"Show" = "Anzeigen";

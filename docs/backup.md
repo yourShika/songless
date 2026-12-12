@@ -11,6 +11,14 @@ Code: `iOS/OpenMusic/Settings/BackupService.swift` (the page is `BackupPage.swif
 keys left out of a file keep the device's values and that the merges below keep what is on the device, and checks that
 the key list below, the iPhone's and Windows' are the same.
 
+## The weekly backup
+
+Off until switched on in Settings › Backup. A week after the last one, the app writes the same file into the folder the
+listener picked, as `Songless iPhone Backup 2026-12-12 18-30-05.json` or `Songless Windows Backup …`, and deletes its own
+files beyond the newest five; every other file in the folder stays. The iPhone does it when the app is opened or left
+(`AutoBackup.swift`, the folder is a security-scoped bookmark), Windows every hour while it runs
+(`Services/AutoBackup.cs`). The rules are `AutoBackupPlan` on both sides, tested with `Fixtures/auto-backup.json`.
+
 ## Format
 
 Written as Swift's `JSONEncoder` writes it: keys sorted, dates as ISO 8601 text in whole seconds, UUIDs uppercase.
@@ -84,7 +92,7 @@ iPhone-only one in `settings.json` (`backupCarried`) and writes it into its next
 
 Not in a backup: sign-ins, caches (lyrics, Canvas letterboxing, artwork), the downloaded songs, recent
 searches, the device's name, and Windows' own look (theme, color scheme, lyrics size and alignment, window, tray,
-hotkeys).
+hotkeys), and the weekly backup's folder and dates (they belong to the device).
 
 Version 1 Windows backups also had `windows.flowSettings`, Windows' Flow settings as one JSON text
 (`{"flow", "flowDefault", "transitions", "pairTransitions", "flowPlaylists"}`). Both apps still read it (transitions

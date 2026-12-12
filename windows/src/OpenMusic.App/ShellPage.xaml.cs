@@ -149,6 +149,7 @@ public sealed partial class ShellPage : Page
         InitUpdates();
         InitOfflineBar();
         InitFileProblemBar();
+        AutoBackup.Start(DispatcherQueue);
     }
 
     /// <summary>Opens a screen by its command-line name (<c>--screen</c>): a tag, or <c>album:&lt;id&gt;</c>,

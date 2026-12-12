@@ -140,6 +140,10 @@
     <value>{0} nie ma radia.</value>
     <comment>{0} has no radio.</comment>
   </data>
+  <data name="T_06357AFD" xml:space="preserve">
+    <value>Folder</value>
+    <comment>Folder</comment>
+  </data>
   <data name="T_06626D4A" xml:space="preserve">
     <value>Powtarzaj</value>
     <comment>Repeat</comment>
@@ -335,6 +339,10 @@
   <data name="T_0BA69648" xml:space="preserve">
     <value>Udostępnij tekst</value>
     <comment>Share Lyrics</comment>
+  </data>
+  <data name="T_0BADAEA2" xml:space="preserve">
+    <value>Nie udało się zapisać ostatniej kopii. {0}</value>
+    <comment>The last backup couldn't be saved. {0}</comment>
   </data>
   <data name="T_0BBC1BD7" xml:space="preserve">
     <value>Elektronika</value>
@@ -1552,6 +1560,10 @@
     <value>Tej playlisty już nie ma.</value>
     <comment>This playlist isn't here anymore.</comment>
   </data>
+  <data name="T_2F5DDCE0" xml:space="preserve">
+    <value>Wybierz folder, na przykład w iCloud Drive. Songless raz w tygodniu zapisze tam kopię zapasową.</value>
+    <comment>Pick a folder, for example in iCloud Drive. Songless saves a backup there once a week.</comment>
+  </data>
   <data name="T_2F70CB4D" xml:space="preserve">
     <value>Edytuj szczegóły…</value>
     <comment>Edit Details…</comment>
@@ -2124,6 +2136,10 @@
     <value>Jesteś offline. Pobrane utwory nadal grają.</value>
     <comment>You're offline. Downloaded songs still play.</comment>
   </data>
+  <data name="T_40A0BBAC" xml:space="preserve">
+    <value>Kopia co tydzień</value>
+    <comment>Back Up Every Week</comment>
+  </data>
   <data name="T_40AF9944" xml:space="preserve">
     <value>Zamknij {0}</value>
     <comment>Quit {0}</comment>
@@ -2135,6 +2151,10 @@
   <data name="T_412BCB6A" xml:space="preserve">
     <value>{0}, posortowane malejąco</value>
     <comment>{0}, sorted descending</comment>
+  </data>
+  <data name="T_4131D0F9" xml:space="preserve">
+    <value>Jeszcze żadnej</value>
+    <comment>None yet</comment>
   </data>
   <data name="T_4165F1B6" xml:space="preserve">
     <value>Zaloguj się w YouTube Music</value>
@@ -3276,6 +3296,10 @@
     <value>Zapisane utwory, ich teksty i klipy Canvas zostaną usunięte z tego iPhone’a. Polubione utwory i playlisty zostają.</value>
     <comment>The saved songs, their lyrics and Canvas clips are deleted from this iPhone. Your liked songs and playlists stay.</comment>
   </data>
+  <data name="T_660D984F" xml:space="preserve">
+    <value>Wybierz folder, na przykład na innym dysku albo w OneDrive. Songless raz w tygodniu zapisze tam kopię zapasową.</value>
+    <comment>Pick a folder, for example on another drive or in OneDrive. Songless saves a backup there once a week.</comment>
+  </data>
   <data name="T_6657E654" xml:space="preserve">
     <value>Mierzenie…</value>
     <comment>Measuring…</comment>
@@ -3456,6 +3480,10 @@
     <value>Pokaż {0}</value>
     <comment>Show {0}</comment>
   </data>
+  <data name="T_6AFA5EF0" xml:space="preserve">
+    <value>Wybierz folder…</value>
+    <comment>Choose Folder…</comment>
+  </data>
   <data name="T_6AFB7962" xml:space="preserve">
     <value>Zaloguj się do {0}</value>
     <comment>Sign in to {0}</comment>
@@ -3495,6 +3523,10 @@
   <data name="T_6C5A98EA" xml:space="preserve">
     <value>Twoje konto służy do biblioteki, polubień i playlist. Utwory grają bez niego, więc zalogowanie nie znosi weryfikacji botów YouTube ani ograniczeń wiekowych.</value>
     <comment>Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't lift YouTube's bot check or age restrictions.</comment>
+  </data>
+  <data name="T_6C5F26CF" xml:space="preserve">
+    <value>Raz w tygodniu, gdy Songless jest otwarty. W folderze zostaje {0} ostatnich kopii z tego komputera, starsze są usuwane.</value>
+    <comment>Once a week, while Songless is open. The folder keeps the last {0} backups of this PC, older ones are deleted.</comment>
   </data>
   <data name="T_6C6080DD" xml:space="preserve">
     <value>Pobieraj przez sieć komórkową</value>
@@ -4275,6 +4307,10 @@
   <data name="T_877F726C" xml:space="preserve">
     <value>Wyłączone w trybie demo.</value>
     <comment>Off in demo runs.</comment>
+  </data>
+  <data name="T_879A77FB" xml:space="preserve">
+    <value>Nie ma już folderu na kopie. Wybierz folder ponownie.</value>
+    <comment>The backup folder is gone. Choose a folder again.</comment>
   </data>
   <data name="T_87AB81CC" xml:space="preserve">
     <value>Usuń z biblioteki</value>
@@ -5384,6 +5420,10 @@
     <value>Użyj własnego serwera</value>
     <comment>Use your own server</comment>
   </data>
+  <data name="T_AD4851E9" xml:space="preserve">
+    <value>Automatyczna kopia się nie udała</value>
+    <comment>Automatic backup didn't work</comment>
+  </data>
   <data name="T_AD4BBD04" xml:space="preserve">
     <value>Zawsze</value>
     <comment>Always</comment>
@@ -5643,6 +5683,10 @@
   <data name="T_B57D5BAC" xml:space="preserve">
     <value>Hip-hop</value>
     <comment>Hip-Hop</comment>
+  </data>
+  <data name="T_B57FD4A1" xml:space="preserve">
+    <value>Raz w tygodniu, przy otwieraniu lub zamykaniu Songless. W folderze zostaje {0} ostatnich kopii z tego iPhone'a, starsze są usuwane.</value>
+    <comment>Once a week, when you open or leave Songless. The folder keeps the last {0} backups of this iPhone, older ones are deleted.</comment>
   </data>
   <data name="T_B59AF97A" xml:space="preserve">
     <value>Zaloguj się do {0}, aby odtwarzać na Macu i iPhonie oraz przejmować to, co na nich gra.</value>
@@ -5908,6 +5952,10 @@
     <value>Dodano do „{0}”</value>
     <comment>Added to {0}</comment>
   </data>
+  <data name="T_BD79B37D" xml:space="preserve">
+    <value>Zapisywanie…</value>
+    <comment>Saving…</comment>
+  </data>
   <data name="T_BD94C134" xml:space="preserve">
     <value>Wyrównywanie głośności</value>
     <comment>Sound Check</comment>
@@ -6140,6 +6188,10 @@
     <value>Ten kod nie zadziałał. Kody działają raz i przez 5 minut; utwórz nowy w hubie.</value>
     <comment>That code didn't work. Codes work once and for 5 minutes; make a new one on the hub.</comment>
   </data>
+  <data name="T_C5A4B025" xml:space="preserve">
+    <value>Robić kopię co tydzień automatycznie?</value>
+    <comment>Back up every week by itself?</comment>
+  </data>
   <data name="T_C5E4E9C5" xml:space="preserve">
     <value>Utworzono „{0}”</value>
     <comment>Created {0}</comment>
@@ -6215,6 +6267,10 @@
   <data name="T_C9450E48" xml:space="preserve">
     <value>W kolejce</value>
     <comment>Waiting</comment>
+  </data>
+  <data name="T_C950CEB3" xml:space="preserve">
+    <value>Zrób kopię teraz</value>
+    <comment>Back Up Now</comment>
   </data>
   <data name="T_C97B3935" xml:space="preserve">
     <value>Żaden hub w tej sieci nie odpowiedział.</value>
@@ -6680,6 +6736,10 @@
     <value>Sprawdzanie aktualizacji…</value>
     <comment>Checking for updates…</comment>
   </data>
+  <data name="T_D8BB5A12" xml:space="preserve">
+    <value>Automatyczna kopia zapasowa</value>
+    <comment>Automatic Backup</comment>
+  </data>
   <data name="T_D8D135B2" xml:space="preserve">
     <value>Słuchacz wieczorny: muzyka gra, gdy dzień się kończy.</value>
     <comment>Evening Listener: your music comes on after the day is done.</comment>
@@ -6731,6 +6791,10 @@
   <data name="T_DA26B14F" xml:space="preserve">
     <value>Stuknij „Zezwól” na {0}, aby udostępnić temu iPhone'owi logowania do YouTube Music i Spotify.</value>
     <comment>Tap Allow on {0} to share your YouTube Music and Spotify sign-ins with this iPhone.</comment>
+  </data>
+  <data name="T_DA43A8D9" xml:space="preserve">
+    <value>Ostatnia kopia</value>
+    <comment>Last Backup</comment>
   </data>
   <data name="T_DA4D03D0" xml:space="preserve">
     <value>Intensywność</value>

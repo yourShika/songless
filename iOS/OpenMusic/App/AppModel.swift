@@ -57,6 +57,8 @@ final class AppModel {
     let playLog: PlayLog
     /// Private Session: no History, Stats or Discord status for a while.
     let privateSession = PrivateSession()
+    /// The weekly backup into a folder (Settings › Backup).
+    let autoBackup = AutoBackup()
     /// Saved files that couldn't be read at launch (the playlists, the play log, the queue and History, the downloads
     /// index): each was set aside and its last good version used (`SafeJSONFile`). RootView's alert says so once.
     /// Windows: ShellPage.Files.cs.
@@ -347,6 +349,7 @@ final class AppModel {
         let queued = pendingURLs
         pendingURLs = []
         for url in queued { handle(url: url) }
+        autoBackup.runIfDue(self)
         await refreshLibraryState(atLaunch: true)
         backfillSpotifyHistory()
         startDownloads()
@@ -615,7 +618,7 @@ final class AppModel {
         for handler in extensions.urlHandlers where handler(url) { return }
     }
 
-    @ObservationIgnored private var isLaunched = false
+    @ObservationIgnored private(set) var isLaunched = false
     @ObservationIgnored private var pendingURLs: [URL] = []
 
     // MARK: Playback
