@@ -322,7 +322,7 @@ Hubs that send `"features":["library"]` in `welcome` keep records every device s
 `collection`/`id`. The one exception is the `play` record `cleared` (below).
 
 A client takes part only while the user shares the library with that hub: the Songless apps ask when pairing ("Share
-Playlists, Plays and Transitions", off by default; the same switch covers all three) and keep the answer per hub id; without it they neither send nor apply records
+Playlists, Plays and Transitions", off by default; the same switch covers every collection) and keep the answer per hub id; without it they neither send nor apply records
 (and keep their revision, so turning it on later catches up). Pairings made before the apps asked share, as before; the
 Windows app's own hosted hub shares by default.
 
