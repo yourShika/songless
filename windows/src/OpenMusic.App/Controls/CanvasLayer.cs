@@ -29,6 +29,7 @@ internal sealed class CanvasLayer
 
     private readonly Grid _host;
     private readonly Border _scrim;
+    private readonly UIElement _curtain;
     private readonly Button _mark;
     private readonly TextBlock _markText;
     private readonly PlayerViewModel _player = App.Services.PlayerViewModel;
@@ -53,9 +54,12 @@ internal sealed class CanvasLayer
     private int _still;
     private int _stalls;
 
-    public CanvasLayer(Grid host, Border scrim, Button mark, TextBlock markText)
+    /// <param name="curtain">What lies over the picture and opens when it is ready: the song's colors. The picture
+    /// itself can't fade in (a video at half opacity blends with black, not with what is behind it).</param>
+    public CanvasLayer(Grid host, UIElement curtain, Border scrim, Button mark, TextBlock markText)
     {
         _host = host;
+        _curtain = curtain;
         _scrim = scrim;
         _mark = mark;
         _markText = markText;
@@ -74,6 +78,12 @@ internal sealed class CanvasLayer
         ElementCompositionPreview.GetElementVisual(host).Clip = ElementCompositionPreview.GetElementVisual(host).Compositor.CreateInsetClip();
         host.SizeChanged += (_, _) => Place();
         _watch.Tick += Watch_Tick;
+        _hold.Tick += (_, _) =>
+        {
+            _hold.Stop();
+            _holding = null;
+            SetFills(_shown);
+        };
         var menu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
         menu.Opening += (_, _) => FillMenu(menu);
         mark.Flyout = menu;
@@ -81,6 +91,41 @@ internal sealed class CanvasLayer
     }
 
     public bool IsVisible => _visible;
+
+    /// <summary>The Canvas takes the cover's place: its picture is on screen, or the song just changed (or a stalled loop
+    /// loads again) and the next picture is on its way. Then the cover waits a moment for the lookup, and a little longer
+    /// once there is a clip, so going from one Canvas to the next doesn't flash it in between.</summary>
+    public bool Fills { get; private set; }
+
+    public event Action? FillsChanged;
+
+    private readonly DispatcherTimer _hold = new();
+    private Phase? _holding;
+
+    private void UpdateFills()
+    {
+        if (_shown || !Fills || _phase is not (Phase.Looking or Phase.Loading or Phase.Showing))
+        {
+            _hold.Stop();
+            _holding = null;
+            SetFills(_shown);
+        }
+        // Each phase waits once: the same one again (several songs skipped in a row) doesn't start over.
+        else if (_holding != _phase)
+        {
+            _holding = _phase;
+            _hold.Stop();
+            _hold.Interval = TimeSpan.FromSeconds(_phase == Phase.Looking ? 1.5 : 3);
+            _hold.Start();
+        }
+    }
+
+    private void SetFills(bool fills)
+    {
+        if (Fills == fills) return;
+        Fills = fills;
+        FillsChanged?.Invoke();
+    }
 
     /// <summary>Now Playing opened or closed.</summary>
     public void SetVisible(bool visible)
@@ -222,8 +267,7 @@ internal sealed class CanvasLayer
                 _host.DispatcherQueue.TryEnqueue(() =>
                 {
                     if (!ReferenceEquals(media, _media)) return;
-                    SetPhase(Phase.Showing);
-                    FadeIn();
+                    Ready();
                 });
         };
         // A paused song still shows the Canvas's first frame (it starts moving with the song).
@@ -231,8 +275,7 @@ internal sealed class CanvasLayer
         {
             if (!ReferenceEquals(media, _media) || _player.IsPlaying) return;
             media.PlaybackSession.Position = TimeSpan.Zero;
-            SetPhase(Phase.Showing);
-            FadeIn();
+            Ready();
         });
         media.MediaFailed += (_, e) => _host.DispatcherQueue.TryEnqueue(() =>
         {
@@ -241,6 +284,7 @@ internal sealed class CanvasLayer
             Clear();
             SetPhase(Phase.None);
         });
+        _measuring = clip is CanvasClip.File;
         _media = media;
         _element = new MediaPlayerElement
         {
@@ -253,14 +297,38 @@ internal sealed class CanvasLayer
         _element.SetMediaPlayer(media);
         _host.Children.Add(_element);
         UpdatePlayback();
-        // Burnt-in black bars: looked for in a few frames of the saved clip, then zoomed past.
+        // Burnt-in black bars: looked for in a few frames of the saved clip, then zoomed past. The picture waits for that
+        // (not long), so the bars don't show first and jump away.
         if (clip is CanvasClip.File file)
         {
-            var bars = await CanvasVideos.BarsAsync(file.Path, ct);
+            var measured = CanvasVideos.BarsAsync(file.Path, ct);
+            await Task.WhenAny(measured, Task.Delay(TimeSpan.FromSeconds(2), CancellationToken.None));
+            if (ct.IsCancellationRequested || !ReferenceEquals(media, _media)) return;
+            _measuring = false;
+            if (measured.IsCompletedSuccessfully)
+            {
+                _bars = measured.Result;
+                Place();
+            }
+            if (_waiting) Ready();
+            if (measured.IsCompleted) return;
+            var bars = await measured;
             if (ct.IsCancellationRequested || !ReferenceEquals(media, _media)) return;
             _bars = bars;
             Place();
         }
+    }
+
+    /// <summary>The clip is still looked through for black bars; its picture came meanwhile and waits.</summary>
+    private bool _measuring, _waiting;
+
+    /// <summary>The first picture is there: on screen with it, once its black bars are known.</summary>
+    private void Ready()
+    {
+        _waiting = _measuring;
+        if (_waiting) return;
+        FadeIn();
+        SetPhase(Phase.Showing);
     }
 
     /// <summary>Zooms the picture past its black bars and moves a chosen slice into view (on top of filling the view).</summary>
@@ -349,29 +417,49 @@ internal sealed class CanvasLayer
     {
         if (_shown) return;
         _shown = true;
-        Animate(_host, 1, 600);
-        Animate(_scrim, 1, 600);
+        _fade = new Storyboard();
+        _host.Opacity = 1;
+        Animate(_fade, _curtain, 0, 600);
+        Animate(_fade, _scrim, 1, 600);
+        _fade.Begin();
+        UpdateFills();
     }
 
     private void Clear()
     {
         _shown = false;
+        // A finished fade holds its value over what is set here: the scrim would stay, dark, with no picture.
+        _fade?.Stop();
+        _fade = null;
+        _curtain.Opacity = 1;
         _host.Opacity = 0;
         _scrim.Opacity = 0;
         _video = default;
+        _measuring = _waiting = false;
         _watch.Stop();
-        if (_media is { } media)
+        var (media, element) = (_media, _element);
+        (_media, _element) = (null, null);
+        if (media is null && element is null) return;
+        media?.Pause();
+        _ = LetGoAsync(media, element);
+    }
+
+    /// <summary>Let go of a clip once the colors are drawn over it: its picture goes black the moment the player is gone,
+    /// which is before anything set here reaches the screen.</summary>
+    private async Task LetGoAsync(MediaPlayer? media, MediaPlayerElement? element)
+    {
+        await Task.Delay(120);
+        try
         {
-            _media = null;
-            media.Pause();
+            element?.SetMediaPlayer(null);
+            if (element is not null) _host.Children.Remove(element);
+            if (media is null) return;
             media.Source = null;
             media.Dispose();
         }
-        if (_element is { } element)
+        catch (Exception e)
         {
-            _element = null;
-            element.SetMediaPlayer(null);
-            _host.Children.Remove(element);
+            Log.Info($"canvas: letting go of a clip failed ({e.Message})");
         }
     }
 
@@ -390,15 +478,16 @@ internal sealed class CanvasLayer
         _mark.Visibility = show && _visible ? Visibility.Visible : Visibility.Collapsed;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(_mark, _markText.Text);
         ToolTipService.SetToolTip(_mark, _markText.Text);
+        UpdateFills();
     }
 
-    private static void Animate(UIElement target, double to, int ms)
+    private Storyboard? _fade;
+
+    private static void Animate(Storyboard story, UIElement target, double to, int ms)
     {
         var animation = new DoubleAnimation { To = to, Duration = TimeSpan.FromMilliseconds(ms), EnableDependentAnimation = true };
         Storyboard.SetTarget(animation, target);
         Storyboard.SetTargetProperty(animation, "Opacity");
-        var story = new Storyboard();
         story.Children.Add(animation);
-        story.Begin();
     }
 }

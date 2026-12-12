@@ -69,7 +69,8 @@ public sealed partial class NowPlayingView : UserControl
         ShowCover(Player.Artwork, animate: false, forward: true);
         UpdateServiceMark();
         CoverHost.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-        Canvas = new CanvasLayer(CanvasHost, CanvasScrim, CanvasMark, CanvasMarkText);
+        Canvas = new CanvasLayer(CanvasHost, CanvasCurtain, CanvasScrim, CanvasMark, CanvasMarkText);
+        Canvas.FillsChanged += UpdateCanvasLayout;
         var close = Strings.T("Close Now Playing");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CloseButton, close);
         ToolTipService.SetToolTip(CloseButton, Shortcuts.Tip(close, "close"));
@@ -90,6 +91,15 @@ public sealed partial class NowPlayingView : UserControl
     private void ArtistLink_Click(object sender, RoutedEventArgs e)
     {
         if (App.Services.Player.Current is { } track) _ = MediaMenus.GoToArtistAsync(track);
+    }
+
+    private void Layout_ContextRequested(UIElement sender, Microsoft.UI.Xaml.Input.ContextRequestedEventArgs e)
+    {
+        if (!_canvasLayout || LyricsInMiddle || App.Services.Player.Current is not { } track) return;
+        var menu = MediaMenus.ForTrack(track);
+        if (e.TryGetPosition(Layout, out var point)) menu.ShowAt(Layout, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = point });
+        else menu.ShowAt(SongPanel);
+        e.Handled = true;
     }
 
     private void Cover_ContextRequested(UIElement sender, Microsoft.UI.Xaml.Input.ContextRequestedEventArgs e)
@@ -138,6 +148,77 @@ public sealed partial class NowPlayingView : UserControl
     {
         _shown = false;
         Canvas.SetVisible(false);
+    }
+
+    // MARK: Canvas instead of the cover
+
+    /// <summary>No cover, the song's title at the foot of the Canvas (what is laid out now).</summary>
+    private bool _canvasLayout;
+    private Storyboard? _coverFade;
+    private Storyboard? _songMove;
+
+    private static readonly Windows.UI.ViewManagement.AccessibilitySettings Accessibility = new();
+
+    private static bool HighContrast
+    {
+        get
+        {
+            try { return Accessibility.HighContrast; }
+            catch (Exception) { return false; }
+        }
+    }
+
+    /// <summary>The Canvas came or went: the cover fades out and the title glides down to the foot of the picture, or both
+    /// come back. Either way round at any moment: a change halfway through starts from what is wanted now.</summary>
+    private void UpdateCanvasLayout()
+    {
+        // High Contrast hides the Canvas, so the cover stays.
+        var canvas = Canvas.Fills && !HighContrast;
+        _coverFade?.Stop();
+        _coverFade = null;
+        CoverHost.Opacity = 1;
+        if (canvas == _canvasLayout) return;
+        var animate = _shown && Motion.Enabled && ArtPanel.Visibility == Visibility.Visible;
+        if (!animate)
+        {
+            SetCanvasLayout(canvas, animate: false);
+            return;
+        }
+        if (!canvas) SetCanvasLayout(false, animate: true);
+        var fade = new Storyboard();
+        Add(fade, CoverHost, "Opacity", canvas ? 1 : 0, canvas ? 0 : 1, canvas ? 240 : 360, new CubicEase { EasingMode = EasingMode.EaseOut });
+        if (canvas)
+            fade.Completed += (_, _) =>
+            {
+                if (!ReferenceEquals(fade, _coverFade)) return;
+                _coverFade = null;
+                SetCanvasLayout(true, animate: true);
+                fade.Stop();
+            };
+        _coverFade = fade;
+        fade.Begin();
+    }
+
+    private void SetCanvasLayout(bool canvas, bool animate)
+    {
+        var from = animate ? SongPanel.TransformToVisual(Layout).TransformPoint(default) : default;
+        _songMove?.Stop();
+        _songMove = null;
+        _canvasLayout = canvas;
+        CoverHost.Visibility = canvas ? Visibility.Collapsed : Visibility.Visible;
+        SongPanel.Margin = new Thickness(0, canvas ? 0 : 26, 0, 0);
+        ArtPanel.VerticalAlignment = canvas ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+        ArtPanel.HorizontalAlignment = canvas ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        LayoutFor(new Windows.Foundation.Size(ActualWidth, ActualHeight));
+        if (!animate) return;
+        Layout.UpdateLayout();
+        var to = SongPanel.TransformToVisual(Layout).TransformPoint(default);
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var story = new Storyboard();
+        Add(story, SongMove, "X", from.X - to.X, 0, 420, ease);
+        Add(story, SongMove, "Y", from.Y - to.Y, 0, 420, ease);
+        _songMove = story;
+        story.Begin();
     }
 
     private void UpdateServiceMark()
@@ -279,7 +360,8 @@ public sealed partial class NowPlayingView : UserControl
         }
         CoverHost.Width = _side;
         CoverHost.Height = _side;
-        ArtPanel.MaxWidth = _side;
+        ArtPanel.Width = _canvasLayout ? Math.Min(size.Width - margin * 2, 520) : double.NaN;
+        ArtPanel.MaxWidth = _canvasLayout ? double.PositiveInfinity : _side;
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();

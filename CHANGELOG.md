@@ -139,6 +139,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.40.00** · 2026-12-12 · New: Player: while a Canvas plays, the cover makes way for it and the song's title sits at the foot of the picture. The Canvas fades in from the song's colors instead of black, no longer shows black bars for a moment, and skipping from one Canvas to the next doesn't flash the cover. The narrow navigation beside the player keeps its icons.
 - **1.39.01** · 2026-12-12 · Fix: Now Playing in narrower windows: the navigation moves the player aside instead of covering the cover and title; over a page it takes the color scheme's tone instead of black
 - **1.39.00** · 2026-12-12 · New: Now Playing: the navigation and the queue can be open on either side, and the lyrics take the cover's place in the middle
 - **1.38.00** · 2026-12-11 · New: Flow transitions sync with the iPhone through the Songless Hub (newest change wins, a reset resets the other device too); the hub's sharing switch is now Share Playlists, Plays and Transitions

@@ -1494,5 +1494,13 @@
   "kind": "fix",
   "commit": "",
   "text": "Now Playing in narrower windows: the navigation moves the player aside instead of covering the cover and title; over a page it takes the color scheme's tone instead of black"
+ },
+ {
+  "app": "windows",
+  "version": "1.40.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Player: while a Canvas plays, the cover makes way for it and the song's title sits at the foot of the picture. The Canvas fades in from the song's colors instead of black, no longer shows black bars for a moment, and skipping from one Canvas to the next doesn't flash the cover. The narrow navigation beside the player keeps its icons."
  }
 ]

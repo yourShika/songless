@@ -32,6 +32,12 @@ internal static class SelfTestCanvas
                 if (CanvasVideos.Mock is { } mock) await mock.CutAsync(choice, await mock.SourceAsync(MockCanvasVideos.Video("mockvideo01", "Mock"), default), default);
                 CanvasVideos.SetChoice(choice, track);
                 return true;
+            case "canvas-fail":
+                // The next clips can't be played: a broken file.
+                var broken = Path.Combine(AppServices.DataDirectory, "cache", "canvas-mock", "broken.mp4");
+                await File.WriteAllTextAsync(broken, "not a video");
+                CanvasVideos.Mock = new MockCanvasVideos(broken);
+                return true;
             case "canvas-auto" when App.Services.Player.Current is { } track:
                 CanvasVideos.SetChoice(null, track);
                 return true;
