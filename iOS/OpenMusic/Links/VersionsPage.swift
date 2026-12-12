@@ -92,18 +92,22 @@ struct VersionsPage: View {
         let services = services
         waiting += services.count
         failed = []
-        await withTaskGroup(of: Void.self) { group in
-            for service in services {
-                group.addTask { @MainActor in
-                    defer { waiting -= 1 }
-                    do {
-                        hits[service.id, default: []] += try await VersionSearch.hits(on: service, for: song, more: more)
-                    } catch is CancellationError {
-                    } catch {
-                        failed.append(service.id)
-                    }
-                }
+        await withDiscardingTaskGroup { group in
+            for service in services.map(\.id) {
+                group.addTask { await ask(service, more) }
             }
+        }
+    }
+
+    private func ask(_ id: ProviderID, _ more: SongVersions.Group?) async {
+        defer { waiting -= 1 }
+        guard let service = services.first(where: { $0.id == id }) else { return }
+        do {
+            let found = try await VersionSearch.hits(on: service, for: song, more: more)
+            hits[id, default: []] += found
+        } catch is CancellationError {
+        } catch {
+            failed.append(id)
         }
     }
 
