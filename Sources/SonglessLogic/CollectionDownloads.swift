@@ -1,0 +1,55 @@
+import Foundation
+
+/// How an album's or playlist's downloads stand: what the row under Play and Shuffle says.
+public struct CollectionDownloads: Hashable, Sendable {
+    /// What has become of one song.
+    public enum Song: Hashable, Sendable { case none, waiting, saved, failed }
+
+    public enum State: Hashable, Sendable {
+        /// Every song is saved, and no page of the list is missing.
+        case downloaded
+        case downloading
+        /// Songs are left to download (or to load first).
+        case open
+        /// Everything that could be saved is; the rest failed.
+        case onlyFailuresLeft
+    }
+
+    public var done = 0
+    public var busy = 0
+    public var failed = 0
+    /// Playable songs loaded so far.
+    public var loaded = 0
+    /// Pages of the list aren't loaded yet.
+    public var isPartial: Bool
+    /// The songs the service counts in the whole list.
+    public var total: Int?
+
+    public init(_ songs: some Sequence<Song>, isPartial: Bool = false, total: Int? = nil) {
+        self.isPartial = isPartial
+        self.total = total
+        for song in songs {
+            loaded += 1
+            switch song {
+            case .none: break
+            case .waiting: busy += 1
+            case .saved: done += 1
+            case .failed: failed += 1
+            }
+        }
+    }
+
+    public var state: State {
+        if busy > 0 { return .downloading }
+        if isPartial { return .open }
+        if done == loaded { return .downloaded }
+        return done + failed == loaded ? .onlyFailuresLeft : .open
+    }
+
+    /// The songs the whole list has, as far as known: the service's count while pages are missing (nil when it gives
+    /// none), otherwise the loaded songs.
+    public var count: Int? {
+        guard isPartial else { return loaded }
+        return total.map { max($0, loaded) }
+    }
+}
