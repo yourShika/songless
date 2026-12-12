@@ -266,7 +266,12 @@ public sealed partial class NowPlayingView : UserControl
     private void LayoutFor(Windows.Foundation.Size size)
     {
         if (size.Width <= 0) return;
-        _side = Math.Max(160, Math.Min(Math.Min(size.Width - 112, 580), size.Height - 260));
+        // Between two open sides in a narrow window: thinner margins, and the Canvas mark without its words.
+        var slim = size.Width < 480;
+        var margin = slim ? 24 : 48;
+        Layout.Padding = new Thickness(margin, 56, margin, slim ? 20 : 32);
+        CanvasMarkText.Visibility = size.Width < 360 ? Visibility.Collapsed : Visibility.Visible;
+        _side = Math.Max(160, Math.Min(Math.Min(size.Width - margin * 2, 580), size.Height - 260));
         foreach (var cover in CoverHost.Children.OfType<Border>())
         {
             cover.Width = _side;

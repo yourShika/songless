@@ -185,7 +185,7 @@ internal sealed partial class RemoteNowPlaying : Grid
     {
         var side = Math.Clamp(Math.Min(ActualWidth * 0.4, ActualHeight - 360), 180, 460);
         _coverBox.Width = _coverBox.Height = side;
-        _column.Width = Math.Max(side, 320);
+        _column.Width = Math.Max(side, Math.Min(320, Math.Max(180, ActualWidth - 32)));
     }
 
     private static Button Command(string glyph, string label, string kind)

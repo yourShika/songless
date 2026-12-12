@@ -60,6 +60,14 @@ public static class SelfTest
             case "pane": shell.ShowPane(arg switch { "lyrics" => SidePaneTab.Lyrics, "queue" => SidePaneTab.UpNext, _ => null }); break;
             case "nowplaying": shell.ShowNowPlaying(arg != "off"); break;
             case "navpane": shell.SetNavigationOpen(arg != "off"); break;
+            case "scheme":
+                // "scheme dusk 80 black": a color scheme, its strength and the dark base.
+                var look = arg.Split(' ');
+                services.Settings.Values.Scheme = look[0] == "off" ? "" : look[0];
+                if (look.Length > 1) services.Settings.Values.SchemeIntensity = int.Parse(look[1], System.Globalization.CultureInfo.InvariantCulture);
+                if (look.Length > 2) services.Settings.Values.DarkBase = look[2];
+                Appearance.Apply();
+                break;
             case "mini":
                 if (arg == "off") window.MiniPlayer?.Close();
                 else window.ShowMiniPlayer();
