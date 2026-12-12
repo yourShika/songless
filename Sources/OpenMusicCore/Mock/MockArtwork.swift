@@ -43,7 +43,10 @@ public enum MockArtwork {
         var rng = SeededRandom(seed: fnv1a(seed))
         let s = CGFloat(size)
         switch kind {
-        case "portrait": drawPortrait(ctx, s, &rng, space)
+        // The website's covers for the sample catalog (site/art), named like their seed.
+        case "art", "portrait":
+            if let image = demoImage(seed, pixels: size) { return image }
+            if kind == "portrait" { drawPortrait(ctx, s, &rng, space) } else { drawCover(ctx, s, &rng, space) }
         case "demo":
             // A downloaded cover, decoded at the size asked for.
             if let image = demoImage(seed, pixels: size) { return image }
