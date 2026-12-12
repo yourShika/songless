@@ -139,7 +139,7 @@ public sealed partial class DownloadsPage : Page
             var album = song.Track.Album?.Title;
             var mark = Center.Smart.IsSmart(song.Track) ? " · " + Strings.T("Smart Download") : "";
             var from = song.Source is null ? "" : " · " + Strings.F("from {0}", ProviderId.YouTubeMusic.DisplayName());
-            rows.Add(new TrackRow(song.Track, index++) { ShowArtist = true, HidesDownloaded = true, Album = (string.IsNullOrEmpty(album) ? size : $"{size} · {album}") + mark + from });
+            rows.Add(new TrackRow(song.Track, index++) { ShowArtist = true, HidesDownloaded = true, Album = size + mark + (string.IsNullOrEmpty(album) ? "" : $" · {album}") + from });
         }
         _list.Rows = rows;
         _list.Visibility = songs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;

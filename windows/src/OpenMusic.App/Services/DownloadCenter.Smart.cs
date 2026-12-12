@@ -18,9 +18,9 @@ public sealed partial class DownloadCenter
     }
 
     /// <summary>Stops the song that is being saved by itself; it may come again later.</summary>
-    internal void DropSmart()
+    internal void DropSmart(bool onlyWaiting = false)
     {
-        if (_queue.Smart is not { } job) return;
+        if (_queue.Smart is not { } job || (onlyWaiting && _active.ContainsKey(job.Id))) return;
         if (_active.Remove(job.Id, out var active)) active.Cts.Cancel();
         _queue.Cancel(job.Id);
         Pump();

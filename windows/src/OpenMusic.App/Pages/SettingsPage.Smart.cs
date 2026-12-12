@@ -151,7 +151,7 @@ public sealed partial class SettingsPage
 /// <summary>What Smart Downloads use of their limit, as a bar, and what they're doing.</summary>
 internal sealed partial class SmartMeter : StackPanel
 {
-    private readonly ProgressBar _bar = new() { Maximum = 1, Margin = new Thickness(0, 6, 0, 4), MaxWidth = 420 };
+    private readonly ProgressBar _bar = new() { Maximum = 1, Margin = new Thickness(0, 6, 0, 4) };
     private readonly TextBlock _text = new() { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap };
 
     public SmartMeter()

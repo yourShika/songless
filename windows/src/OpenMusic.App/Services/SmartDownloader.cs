@@ -286,6 +286,13 @@ public sealed class SmartDownloader
         {
             // Now metered or on a low battery: the song that is loading stops, too.
             if (state is State.Metered or State.Battery) _center.DropSmart();
+            if (state == State.BotCheck && Status.State != State.BotCheck)
+            {
+                // Whoever met it: a song that hasn't begun isn't asked for, and the next one only hours later.
+                _center.DropSmart(onlyWaiting: true);
+                _record.Rest(SmartDownloads.BotRest, Now);
+                Save();
+            }
             Say(state, detail);
             return;
         }

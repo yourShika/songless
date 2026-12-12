@@ -318,8 +318,8 @@ final class DownloadCenter {
     }
 
     /// Stops the song that is saving itself; it may come again later.
-    func dropSmart() {
-        guard let job = smartJob else { return }
+    func dropSmart(onlyWaiting: Bool = false) {
+        guard let job = smartJob, !onlyWaiting || !running.contains(job.id) else { return }
         cancelJob(job.id)
         phases[job.id] = nil
     }

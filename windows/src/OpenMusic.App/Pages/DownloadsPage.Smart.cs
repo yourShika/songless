@@ -15,7 +15,7 @@ public sealed partial class DownloadsPage
 
     private Grid SmartCard()
     {
-        var grid = new Grid { Style = Ui.Style("OpenMusicCardGridStyle"), Margin = new Thickness(0, 12, 0, 0) };
+        var grid = new Grid { Style = Ui.Style("OpenMusicCardGridStyle"), Margin = new Thickness(0, 12, 0, 12) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

@@ -200,6 +200,8 @@ final class SmartDownloader {
         }
     }
 
+    private var isBotCheck: Bool { if case .botCheck = state { true } else { false } }
+
     private func say(_ new: State) {
         if state != new { state = new }
     }
@@ -222,6 +224,12 @@ final class SmartDownloader {
         defer { stepping = false }
         if let held = hold(center) {
             if held == .battery { center.dropSmart() }
+            if case .botCheck = held, !isBotCheck {
+                // Whoever met it: a song that hasn't begun isn't asked for, and the next one only hours later.
+                center.dropSmart(onlyWaiting: true)
+                record.rest(SmartDownloads.botRest, now: Self.now)
+                save()
+            }
             return say(held)
         }
         if let first = center.waiting.first {
