@@ -14,6 +14,8 @@ public static class FirstRunGate
         Hidden,
         /// <summary>Show it, and remember that it is pending (closing the app during it doesn't lose it).</summary>
         Show,
+        /// <summary>It was left for Spotify's steps in Settings: offer to go on with it, over Home.</summary>
+        Resume,
         /// <summary>Don't show it, and mark it done so it never comes back by itself.</summary>
         MarkDone,
     }
@@ -22,9 +24,12 @@ public static class FirstRunGate
     /// <param name="pending">The setup was shown on a new install and not finished yet (<c>firstRunPending</c>).</param>
     /// <param name="isNewInstall">No settings file and nothing else of the app's in its folder but logs.</param>
     /// <param name="signedIn">A service is signed in, or saved secrets exist.</param>
-    public static Decision Decide(bool welcomeDone, bool pending, bool isNewInstall, bool signedIn)
+    /// <param name="paused">The setup was left for Settings and not gone on with since (<c>setupPaused</c>). The sign-in
+    /// it was left for doesn't end it: the step after it is still to come.</param>
+    public static Decision Decide(bool welcomeDone, bool pending, bool isNewInstall, bool signedIn, bool paused = false)
     {
         if (welcomeDone) return Decision.Hidden;
+        if (paused) return Decision.Resume;
         if (signedIn) return Decision.MarkDone;
         return isNewInstall || pending ? Decision.Show : Decision.MarkDone;
     }

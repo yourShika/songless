@@ -174,9 +174,27 @@ public static class SelfTest
                 window.AppWindow.Move(new Windows.Graphics.PointInt32(xy[0], xy[1]));
                 break;
             case "scroll": await ScrollAsync(arg); break;
+            case "remote":
+                // "remote on|off|view": pretends an iPhone is playing (no hub), or opens its large view.
+                if (arg == "view") shell.ShowRemoteNowPlaying(true);
+                else services.Hub.TestRemote = arg == "off" ? null
+                    : (new() { Id = "test-phone", Name = "iPhone", Kind = Songless.Hub.Protocol.DeviceKinds.IPhone, Online = true },
+                        new() { Track = new() { Title = "Remote Song", DurationMs = 200000 }, IsPlaying = true, PositionMs = 30000, Volume = 0.8 });
+                break;
+            case "key":
+                // "key mute": what the keyboard shortcut with that id does.
+                Shortcuts.All.First(s => s.Id == arg).Run();
+                await Task.Delay(150);
+                var phone = services.Hub.TestRemote?.State;
+                Log.Info($"selftest: key {arg} -> here {(services.Player.IsPlaying ? "playing" : "paused")} at {services.Player.CurrentTime:F0}, volume {services.Player.Volume:F2}; phone {(phone is null ? "-" : $"{(phone.IsPlaying ? "playing" : "paused")} at {phone.PositionMs / 1000}, volume {phone.Volume:F2}")}; remote view {(shell.IsRemoteNowPlayingOpen ? "open" : "closed")}, full screen {(shell.IsFullscreenLyricsOpen ? "open" : "closed")}");
+                break;
+            case "search-type": shell.TypeSearch(arg, submit: false); break;
+            case "search-enter": shell.TypeSearch(arg, submit: true); break;
+            case "go-back": shell.GoBack(); break;
+            case "search-state": Log.Info($"selftest: search box {shell.SearchState}"); break;
             case "suggest": await shell.ShowSuggestionsAsync(arg); break;
             case "onboarding-state":
-                Log.Info($"selftest: onboarding {(shell.IsOnboarding ? "showing" : "hidden")}, welcomeDone {services.Settings.Values.WelcomeDone}, step {(shell.IsOnboarding ? shell.OnboardingStep.ToString() : "-")}, pending {services.Settings.Values.FirstRunPending}");
+                Log.Info($"selftest: onboarding {(shell.IsOnboarding ? "showing" : "hidden")}, welcomeDone {services.Settings.Values.WelcomeDone}, step {(shell.IsOnboarding ? shell.OnboardingStep.ToString() : "-")}, pending {services.Settings.Values.FirstRunPending}, paused {services.Settings.Values.SetupPaused}");
                 break;
             case "memory":
                 GC.Collect();

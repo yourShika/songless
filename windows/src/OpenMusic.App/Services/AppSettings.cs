@@ -42,6 +42,8 @@ public sealed partial class AppSettings
         /// it): it shows again at the next launch, as on the iPhone, instead of that launch taking the install for an
         /// existing one.</summary>
         [JsonPropertyName("firstRunPending")] public bool FirstRunPending { get; set; }
+        /// <summary>The setup was left for Spotify's steps in Settings and isn't finished: the next launch offers to go on.</summary>
+        [JsonPropertyName("setupPaused")] public bool SetupPaused { get; set; }
         [JsonPropertyName("streamPreference")] public string StreamPreference { get; set; } = "direct";
         [JsonPropertyName("autoplay")] public bool Autoplay { get; set; } = true;
         [JsonPropertyName("normalize")] public bool Normalize { get; set; } = true;

@@ -229,17 +229,20 @@ public sealed partial class OnboardingView : UserControl
         var settings = App.Services.Settings;
         settings.Values.WelcomeDone = true;
         settings.Values.FirstRunPending = false;
+        settings.Values.SetupPaused = false;
         settings.SaveNow();
         Log.Info($"onboarding: finished at {Current} ({how})");
     }
 
-    /// <summary>Leaves the setup for a page of Settings without finishing it: a bar over the page goes on with it, and a
-    /// later launch shows it again.</summary>
+    /// <summary>Leaves the setup for a page of Settings without finishing it: a bar over the page goes on with it, at
+    /// the next launch too (until it is finished, or the bar closed).</summary>
     private void PauseThenOpen(string why, string settingsSection)
     {
         if (_finished) return;
         _finished = true;
         Watch(false);
+        App.Services.Settings.Values.SetupPaused = true;
+        App.Services.Settings.SaveNow();
         Log.Info($"onboarding: left at {Current} ({why})");
         Finished?.Invoke();
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>

@@ -400,6 +400,16 @@ public class FirstRunGateTests
         Assert.Equal(FirstRunGate.Decision.MarkDone, FirstRunGate.Decide(welcomeDone: false, pending: pending, isNewInstall: true, signedIn: true));
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LeftForSettingsGoesOnAlsoWithASignIn(bool signedIn) =>
+        Assert.Equal(FirstRunGate.Decision.Resume, FirstRunGate.Decide(welcomeDone: false, pending: true, isNewInstall: false, signedIn: signedIn, paused: true));
+
+    [Fact]
+    public void FinishedAfterAPauseNeverShowsAgain() =>
+        Assert.Equal(FirstRunGate.Decision.Hidden, FirstRunGate.Decide(welcomeDone: true, pending: false, isNewInstall: false, signedIn: true, paused: true));
+
+    [Theory]
     [InlineData(false, false, false)]
     [InlineData(true, true, false)]
     [InlineData(true, false, true)]

@@ -133,7 +133,11 @@ public sealed partial class ShellPage : Page
             };
         _ = LoadPlaylistsAsync();
         // The first run covers the window from the start (Home loads behind it), so nothing flashes before it.
-        if (ShowsOnboardingAtLaunch()) ShowOnboarding();
+        switch (FirstRunAtLaunch())
+        {
+            case OpenMusic.Core.Support.FirstRunGate.Decision.Show: ShowOnboarding(); break;
+            case OpenMusic.Core.Support.FirstRunGate.Decision.Resume: OfferToContinueSetup(); break;
+        }
         var screen = services.Options.Screen ?? "home";
         await OpenScreenAsync(screen);
         if (services.Options.Pane == "lyrics") ShowPane(SidePaneTab.Lyrics);
@@ -322,18 +326,20 @@ public sealed partial class ShellPage : Page
     /// settings file yet), and again at later launches until it is finished or skipped (<c>firstRunPending</c>, set when
     /// it first shows, so closing the app during it doesn't lose it), never with a saved sign-in. An install that was in
     /// use before the setup existed, or that has a sign-in, is marked done without seeing it (the iPhone does the same,
-    /// <c>FirstRun.showAtLaunch</c>). Demo and snapshot runs don't show it.</summary>
-    private static bool ShowsOnboardingAtLaunch()
+    /// <c>FirstRun.showAtLaunch</c>). A setup left for Spotify's steps (<c>setupPaused</c>) comes back as the Continue Setup
+    /// bar, also with a sign-in. Demo and snapshot runs don't show it.</summary>
+    private static OpenMusic.Core.Support.FirstRunGate.Decision FirstRunAtLaunch()
     {
         var services = App.Services;
-        if (services.Options.Onboarding) return true;
-        if (services.IsDemo || services.Options.IsSnapshot) return false;
+        if (services.Options.Onboarding) return OpenMusic.Core.Support.FirstRunGate.Decision.Show;
+        if (services.IsDemo || services.Options.IsSnapshot) return OpenMusic.Core.Support.FirstRunGate.Decision.Hidden;
         var settings = services.Settings;
-        if (settings.Values.WelcomeDone) return false;
+        if (settings.Values.WelcomeDone) return OpenMusic.Core.Support.FirstRunGate.Decision.Hidden;
         var secrets = Dpapi.SecretsDirectory;
         var signedIn = services.Providers.Any(p => p.AuthStatus.IsSignedIn)
                        || (Directory.Exists(secrets) && Directory.EnumerateFiles(secrets).Any());
-        switch (OpenMusic.Core.Support.FirstRunGate.Decide(settings.Values.WelcomeDone, settings.Values.FirstRunPending, settings.IsNew, signedIn))
+        var decision = OpenMusic.Core.Support.FirstRunGate.Decide(settings.Values.WelcomeDone, settings.Values.FirstRunPending, settings.IsNew, signedIn, settings.Values.SetupPaused);
+        switch (decision)
         {
             case OpenMusic.Core.Support.FirstRunGate.Decision.Show:
                 if (!settings.Values.FirstRunPending)
@@ -342,16 +348,15 @@ public sealed partial class ShellPage : Page
                     settings.Values.FirstRunPending = true;
                     settings.SaveNow();
                 }
-                return true;
+                break;
             case OpenMusic.Core.Support.FirstRunGate.Decision.MarkDone:
                 settings.Values.WelcomeDone = true;
                 settings.Values.FirstRunPending = false;
                 settings.Save();
                 Log.Info($"onboarding: not shown, marked done ({(signedIn ? "signed in" : "existing install")})");
-                return false;
-            default:
-                return false;
+                break;
         }
+        return decision;
     }
 
     /// <summary>Shows the first run over the window: the shell's own controls hide (and leave the tab order) until it's done.</summary>
@@ -514,6 +519,7 @@ public sealed partial class ShellPage : Page
         public NavigationViewItem Item { get; } = new();
         public NavigationViewItem Child { get; } = new();
         public Action<IReadOnlyList<Track>>? Add { get; set; }
+        /// <summary>What its icon shows, or is loading; null when the cover couldn't be loaded, so the next update asks again.</summary>
         public string? Icon { get; set; }
     }
 
@@ -605,6 +611,8 @@ public sealed partial class ShellPage : Page
         }
         row.Add = add;
         var icon = photo is not null ? $"photo:{photo.GetHashCode()}" : art?.ToString() ?? glyph;
+        var newIcon = row.Icon != icon;
+        row.Icon = icon;
         foreach (var nav in new[] { row.Item, row.Child })
         {
             nav.Content = title;
@@ -612,16 +620,15 @@ public sealed partial class ShellPage : Page
             nav.AllowDrop = add is not null;
             nav.ContextFlyout = menu();
             ToolTipService.SetToolTip(nav, $"{title}\n{where}");
-            if (row.Icon == icon) continue;
+            if (!newIcon) continue;
             if (photo is not null)
             {
                 nav.Icon = new ImageIcon { Source = photo, Width = 20, Height = 20 };
                 continue;
             }
             nav.Icon = new FontIcon { Glyph = glyph };
-            if (art is not null) _ = SetPlaylistIconAsync(nav, art);
+            if (art is not null) _ = SetPlaylistIconAsync(row, nav, art, icon);
         }
-        row.Icon = icon;
         return row;
     }
 
@@ -682,12 +689,15 @@ public sealed partial class ShellPage : Page
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, UpdatePlaylistsForPane);
 
     /// <summary>A playlist's cover as its navigation icon, so playlists stay told apart when the pane is compact (the
-    /// glyph stays until the cover arrives, or when there is none).</summary>
-    private async Task SetPlaylistIconAsync(NavigationViewItem nav, Uri art)
+    /// glyph stays until the cover arrives, or when there is none). A cover that arrives after the row got another one
+    /// (<paramref name="icon"/> is no longer the row's) is dropped.</summary>
+    private async Task SetPlaylistIconAsync(PlaylistRow row, NavigationViewItem nav, Uri art, string icon)
     {
         var scale = XamlRoot?.RasterizationScale ?? 1.0;
-        if (await ArtworkLoader.Shared.LoadAsync(art, Art.Bucket(20 * scale)) is { } source)
-            nav.Icon = new ImageIcon { Source = source, Width = 20, Height = 20 };
+        var source = await ArtworkLoader.Shared.LoadAsync(art, Art.Bucket(20 * scale));
+        if (row.Icon != icon) return;
+        if (source is null) row.Icon = null;
+        else nav.Icon = new ImageIcon { Source = source, Width = 20, Height = 20 };
     }
 
     private async void NewMixItem_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e) => await NewMixAsync();
@@ -1088,15 +1098,20 @@ public sealed partial class ShellPage : Page
         SearchBox.PlaceholderText = probe.DesiredSize.Width <= SearchBox.Width - 56 ? full : Strings.T("Search");
     }
 
+    /// <summary>What the box said when it was last used: the search on screen, or the words a song was picked with. The box
+    /// keeps the focus after Enter, so focus alone doesn't mean someone is typing.</summary>
+    private string? _usedSearch;
+
     /// <summary>The box says what the results on screen are for; other pages leave it empty. Words being typed stay.</summary>
     private void ShowSearchedText(Type page, object? parameter)
     {
         if (page == typeof(SearchPage) && parameter is string query && !query.StartsWith("shelf:", StringComparison.Ordinal))
         {
             if (SearchBox.Text != query) SearchBox.Text = query;
+            _usedSearch = query;
             return;
         }
-        var typing = XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused && ListHelpers.IsInside(focused, SearchBox);
+        var typing = SearchBox.Text != _usedSearch && XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused && ListHelpers.IsInside(focused, SearchBox);
         if (!typing && SearchBox.Text.Length > 0) ClearSearch();
     }
 
@@ -1104,6 +1119,7 @@ public sealed partial class ShellPage : Page
     {
         SearchBox.Text = "";
         SearchBox.ItemsSource = null;
+        _usedSearch = null;
     }
 
     public void FocusSearch() => SearchBox.Focus(FocusState.Keyboard);
@@ -1117,6 +1133,17 @@ public sealed partial class ShellPage : Page
         await UpdateSuggestionsAsync(SearchBox, text);
         SearchBox.IsSuggestionListOpen = true;
     }
+
+    /// <summary>Debug self-test: words in the focused search box, submitted as Enter does or still being typed.</summary>
+    public void TypeSearch(string text, bool submit)
+    {
+        SearchBox.Focus(FocusState.Keyboard);
+        SearchBox.Text = text;
+        if (submit) Search(text);
+    }
+
+    /// <summary>Debug self-test: the search box's words, and whether it has the focus.</summary>
+    public string SearchState => $"\"{SearchBox.Text}\", focus {FocusManager.GetFocusedElement(XamlRoot) is DependencyObject f && ListHelpers.IsInside(f, SearchBox)}";
 
     public void CloseSuggestions()
     {
@@ -1180,10 +1207,16 @@ public sealed partial class ShellPage : Page
             Open(item);
             // It opened a page: the words in the box were for finding it.
             if (item is not MediaItem.TrackItem) ClearSearch();
+            else _usedSearch = sender.Text;
             return;
         }
         var query = (args.ChosenSuggestion as SearchSuggestion)?.Text ?? args.QueryText;
         if (string.IsNullOrWhiteSpace(query) || OpenPastedLink(sender, query)) return;
+        Search(query);
+    }
+
+    private void Search(string query)
+    {
         App.Services.Settings.AddRecentSearch(query);
         Navigate("search", query.Trim());
     }
