@@ -2878,5 +2878,445 @@
   "kind": "fix",
   "commit": "",
   "text": "Convert Playlist finds songs whose title starts with the artist, such as \"Daft Punk - Get Lucky\""
+ },
+ {
+  "app": "ios",
+  "version": "1.97.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Earlier Queues: when something new replaces your queue, bring the old one back with its place and position, right after from the message or later from Playing Next"
+ },
+ {
+  "app": "windows",
+  "version": "1.74.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Earlier Queues: when something new replaces your queue, bring the old one back with its place and position, right after from the message or later from Playing Next"
+ },
+ {
+  "app": "ios",
+  "version": "1.98.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Tempo & Pitch: play a song from 0.5x to 2x, with the pitch kept or going along, remembered per song if you like; one tap goes back to 1x"
+ },
+ {
+  "app": "windows",
+  "version": "1.75.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Tempo & Pitch: play a song from 0.5x to 2x, with the pitch kept or going along, remembered per song if you like; one tap goes back to 1x"
+ },
+ {
+  "app": "ios",
+  "version": "1.99.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Start and End: let a song start and end where you want, with Start Here and End Here in its menu or two handles on the progress bar; Flow and crossfade follow it"
+ },
+ {
+  "app": "windows",
+  "version": "1.76.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Start and End: let a song start and end where you want, with Start Here and End Here in its menu or two handles on the progress bar; Flow and crossfade follow it"
+ },
+ {
+  "app": "ios",
+  "version": "1.100.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Soft Next (off by default): Next fades the next song in over two seconds when it is already loaded"
+ },
+ {
+  "app": "windows",
+  "version": "1.77.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Soft Next (off by default): Next fades the next song in over two seconds when it is already loaded"
+ },
+ {
+  "app": "ios",
+  "version": "1.101.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "The player of another device shows its next songs; you can play one of them or remove it"
+ },
+ {
+  "app": "windows",
+  "version": "1.78.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "The player of another device shows its next songs; you can play one of them or remove it"
+ },
+ {
+  "app": "ios",
+  "version": "1.102.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Shuffle, repeat and the heart of the song on another device can be changed from its player"
+ },
+ {
+  "app": "windows",
+  "version": "1.79.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Shuffle, repeat and the heart of the song on another device can be changed from its player"
+ },
+ {
+  "app": "ios",
+  "version": "1.103.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Song menus can play a song next on the device you are controlling, or add it to the queue there"
+ },
+ {
+  "app": "windows",
+  "version": "1.80.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Song menus can play a song next on the device you are controlling, or add it to the queue there"
+ },
+ {
+  "app": "ios",
+  "version": "1.104.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "The player of another device shows the lyrics running along, and the song's menu"
+ },
+ {
+  "app": "windows",
+  "version": "1.81.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "The player of another device shows the lyrics running along, and the song's menu"
+ },
+ {
+  "app": "ios",
+  "version": "1.105.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "The iPhone can be a full-screen lyrics and Canvas display for the song playing on your PC, in landscape too"
+ },
+ {
+  "app": "ios",
+  "version": "1.106.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "When a locked PC offers its music, the iPhone shows a banner to continue it there"
+ },
+ {
+  "app": "windows",
+  "version": "1.82.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "When this PC is locked, the music can pause, be offered to your other devices or continue on one of them (off by default)"
+ },
+ {
+  "app": "windows",
+  "version": "1.83.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "When this PC is unlocked, Songless can ask to continue here or continue by itself (off by default)"
+ },
+ {
+  "app": "ios",
+  "version": "1.107.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Automatic backup: Songless can save a backup once a week into a folder you pick, keeps the last five and tells you when the folder is gone"
+ },
+ {
+  "app": "windows",
+  "version": "1.84.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Automatic backup: Songless can save a backup once a week into a folder you pick, keeps the last five and tells you when the folder is gone"
+ },
+ {
+  "app": "ios",
+  "version": "1.108.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Share a Songless playlist as a .songless file with its cover, songs, Flow and transitions; opening one shows a preview before it is added"
+ },
+ {
+  "app": "windows",
+  "version": "1.85.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Share a Songless playlist as a .songless file with its cover, songs, Flow and transitions; opening one shows a preview before it is added"
+ },
+ {
+  "app": "ios",
+  "version": "1.109.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Export and import playlists as M3U8 and CSV files, in the same format as on Windows"
+ },
+ {
+  "app": "ios",
+  "version": "1.110.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Make a playlist from pasted text or from screenshots of a playlist; the pictures are read on your device"
+ },
+ {
+  "app": "windows",
+  "version": "1.86.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Make a playlist from pasted text or from screenshots of a playlist; the pictures are read on your device"
+ },
+ {
+  "app": "ios",
+  "version": "1.111.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Import your listening history from Spotify's data export and Google Takeout (YouTube Music) into Stats and Recap, with a preview first and a way to remove it again"
+ },
+ {
+  "app": "windows",
+  "version": "1.87.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Import your listening history from Spotify's data export and Google Takeout (YouTube Music) into Stats and Recap, with a preview first and a way to remove it again"
+ },
+ {
+  "app": "windows",
+  "version": "1.87.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The buttons for older Recaps wrap onto the next line when there are many years"
+ },
+ {
+  "app": "windows",
+  "version": "1.88.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "The queue and lyrics pane can be dragged wider or narrower and keeps its width; a double-click resets it"
+ },
+ {
+  "app": "windows",
+  "version": "1.89.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Command palette (Ctrl+K): find commands, pages, settings, playlists and recent songs by typing, with their shortcuts shown"
+ },
+ {
+  "app": "windows",
+  "version": "1.90.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Keys in song lists: Ctrl+Enter plays next, Alt+Enter adds to the queue, Ctrl+Shift+P adds to a playlist"
+ },
+ {
+  "app": "windows",
+  "version": "1.91.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Optional overlay that shows the new song over borderless games, or on another screen beside a full-screen game, with a choice of position, screen and duration"
+ },
+ {
+  "app": "windows",
+  "version": "1.92.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "New global hotkeys to assign: show what's playing, 10 seconds back and forward, shuffle, and mini player"
+ },
+ {
+  "app": "windows",
+  "version": "1.93.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Song notifications have Like and Next buttons that work without opening the window"
+ },
+ {
+  "app": "ios",
+  "version": "1.112.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Stream Info shows how the playing song plays: service, codec, bitrate, loudness adjustment, output device, equalizer, transitions and whether it is downloaded (Windows: Ctrl+I)"
+ },
+ {
+  "app": "windows",
+  "version": "1.94.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Stream Info shows how the playing song plays: service, codec, bitrate, loudness adjustment, output device, equalizer, transitions and whether it is downloaded (Windows: Ctrl+I)"
+ },
+ {
+  "app": "windows",
+  "version": "1.95.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Optional Game Mode: downloads wait and animations rest while a full-screen game runs"
+ },
+ {
+  "app": "windows",
+  "version": "1.95.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Canvas, karaoke and the Recap's moving colors no longer use the computer while the window is completely hidden behind other windows"
+ },
+ {
+  "app": "windows",
+  "version": "1.95.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Playlists with Flow no longer go on measuring song tempos after you leave the page"
+ },
+ {
+  "app": "windows",
+  "version": "1.96.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Start with Windows: Songless can start when you sign in, wait in the notification area and, if you like, go on playing"
+ },
+ {
+  "app": "windows",
+  "version": "1.97.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Stream Deck & OBS: an optional local interface on this PC shows what plays and takes commands, with ready links for Stream Deck buttons"
+ },
+ {
+  "app": "windows",
+  "version": "1.98.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "An overlay for OBS with cover, title and progress in four looks, put together in Settings"
+ },
+ {
+  "app": "windows",
+  "version": "1.99.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Text and cover files for OBS with the song that's playing"
+ },
+ {
+  "app": "windows",
+  "version": "1.100.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "When Someone Speaks: your music gets quieter while someone talks in Discord, TeamSpeak or a program you choose, and comes back afterwards"
+ },
+ {
+  "app": "ios",
+  "version": "1.113.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Siri and the Shortcuts app know Songless: say \"Play music in Songless\" and Siri asks what you would like to hear; also liked songs, downloads, playlists, like, sleep timer, switches and what's playing, in English, German and Polish"
+ },
+ {
+  "app": "ios",
+  "version": "1.114.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Many more songless:// links: sleep timer, liked songs, downloads, radio, shuffle, repeat, Flow, Private Session and play by name, with recipes on the help page"
+ },
+ {
+  "app": "windows",
+  "version": "1.101.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Many more songless:// links: sleep timer, liked songs, downloads, radio, shuffle, repeat, Flow, Private Session and play by name, with recipes on the help page"
+ },
+ {
+  "app": "ios",
+  "version": "1.115.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Auto Mode: a full-screen player with a large cover and very large buttons, opened by hand or, if you switch it on, when your car connects"
+ },
+ {
+  "app": "ios",
+  "version": "1.116.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Your Songless playlists, downloaded albums and most played artists show up in the iPhone's search (can be switched off)"
+ },
+ {
+  "app": "ios",
+  "version": "1.117.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Share as Picture: a card with a song's cover, title, artist and colors, as a story or a square, from the song's menu"
+ },
+ {
+  "app": "windows",
+  "version": "1.102.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Share as Picture: a card with a song's cover, title, artist and colors, as a story or a square, from the song's menu"
+ },
+ {
+  "app": "ios",
+  "version": "1.117.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Saving a shared lyrics picture to Photos now has the permission text iOS asks for"
+ },
+ {
+  "app": "windows",
+  "version": "1.103.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "songless://volume?level=40 sets the volume from a shortcut or a Stream Deck"
  }
 ]

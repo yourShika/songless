@@ -7,6 +7,28 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.117.01** · 2026-12-12 · Fix: Saving a shared lyrics picture to Photos now has the permission text iOS asks for
+- **1.117.00** · 2026-12-12 · New: Share as Picture: a card with a song's cover, title, artist and colors, as a story or a square, from the song's menu
+- **1.116.00** · 2026-12-12 · New: Your Songless playlists, downloaded albums and most played artists show up in the iPhone's search (can be switched off)
+- **1.115.00** · 2026-12-12 · New: Auto Mode: a full-screen player with a large cover and very large buttons, opened by hand or, if you switch it on, when your car connects
+- **1.114.00** · 2026-12-12 · New: Many more songless:// links: sleep timer, liked songs, downloads, radio, shuffle, repeat, Flow, Private Session and play by name, with recipes on the help page
+- **1.113.00** · 2026-12-12 · New: Siri and the Shortcuts app know Songless: say "Play music in Songless" and Siri asks what you would like to hear; also liked songs, downloads, playlists, like, sleep timer, switches and what's playing, in English, German and Polish
+- **1.112.00** · 2026-12-12 · New: Stream Info shows how the playing song plays: service, codec, bitrate, loudness adjustment, output device, equalizer, transitions and whether it is downloaded (Windows: Ctrl+I)
+- **1.111.00** · 2026-12-12 · New: Import your listening history from Spotify's data export and Google Takeout (YouTube Music) into Stats and Recap, with a preview first and a way to remove it again
+- **1.110.00** · 2026-12-12 · New: Make a playlist from pasted text or from screenshots of a playlist; the pictures are read on your device
+- **1.109.00** · 2026-12-12 · New: Export and import playlists as M3U8 and CSV files, in the same format as on Windows
+- **1.108.00** · 2026-12-12 · New: Share a Songless playlist as a .songless file with its cover, songs, Flow and transitions; opening one shows a preview before it is added
+- **1.107.00** · 2026-12-12 · New: Automatic backup: Songless can save a backup once a week into a folder you pick, keeps the last five and tells you when the folder is gone
+- **1.106.00** · 2026-12-12 · New: When a locked PC offers its music, the iPhone shows a banner to continue it there
+- **1.105.00** · 2026-12-12 · New: The iPhone can be a full-screen lyrics and Canvas display for the song playing on your PC, in landscape too
+- **1.104.00** · 2026-12-12 · New: The player of another device shows the lyrics running along, and the song's menu
+- **1.103.00** · 2026-12-12 · New: Song menus can play a song next on the device you are controlling, or add it to the queue there
+- **1.102.00** · 2026-12-12 · New: Shuffle, repeat and the heart of the song on another device can be changed from its player
+- **1.101.00** · 2026-12-12 · New: The player of another device shows its next songs; you can play one of them or remove it
+- **1.100.00** · 2026-12-12 · New: Soft Next (off by default): Next fades the next song in over two seconds when it is already loaded
+- **1.99.00** · 2026-12-12 · New: Start and End: let a song start and end where you want, with Start Here and End Here in its menu or two handles on the progress bar; Flow and crossfade follow it
+- **1.98.00** · 2026-12-12 · New: Tempo & Pitch: play a song from 0.5x to 2x, with the pitch kept or going along, remembered per song if you like; one tap goes back to 1x
+- **1.97.00** · 2026-12-12 · New: Earlier Queues: when something new replaces your queue, bring the old one back with its place and position, right after from the message or later from Playing Next
 - **1.96.04** · 2026-12-12 · Fix: Convert Playlist finds songs whose title starts with the artist, such as "Daft Punk - Get Lucky"
 - **1.96.03** · 2026-12-12 · Fix: Crossfade starts again between two songs when no Flow transition applies to them
 - **1.96.02** · 2026-12-12 · Fix: When YouTube changes its pages, Songless says it needs an update instead of showing an empty page or silently leaving YouTube's part out.
@@ -213,6 +235,39 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.103.00** · 2026-12-12 · New: songless://volume?level=40 sets the volume from a shortcut or a Stream Deck
+- **1.102.00** · 2026-12-12 · New: Share as Picture: a card with a song's cover, title, artist and colors, as a story or a square, from the song's menu
+- **1.101.00** · 2026-12-12 · New: Many more songless:// links: sleep timer, liked songs, downloads, radio, shuffle, repeat, Flow, Private Session and play by name, with recipes on the help page
+- **1.100.00** · 2026-12-12 · New: When Someone Speaks: your music gets quieter while someone talks in Discord, TeamSpeak or a program you choose, and comes back afterwards
+- **1.99.00** · 2026-12-12 · New: Text and cover files for OBS with the song that's playing
+- **1.98.00** · 2026-12-12 · New: An overlay for OBS with cover, title and progress in four looks, put together in Settings
+- **1.97.00** · 2026-12-12 · New: Stream Deck & OBS: an optional local interface on this PC shows what plays and takes commands, with ready links for Stream Deck buttons
+- **1.96.00** · 2026-12-12 · New: Start with Windows: Songless can start when you sign in, wait in the notification area and, if you like, go on playing
+- **1.95.02** · 2026-12-12 · Fix: Playlists with Flow no longer go on measuring song tempos after you leave the page
+- **1.95.01** · 2026-12-12 · Fix: Canvas, karaoke and the Recap's moving colors no longer use the computer while the window is completely hidden behind other windows
+- **1.95.00** · 2026-12-12 · New: Optional Game Mode: downloads wait and animations rest while a full-screen game runs
+- **1.94.00** · 2026-12-12 · New: Stream Info shows how the playing song plays: service, codec, bitrate, loudness adjustment, output device, equalizer, transitions and whether it is downloaded (Windows: Ctrl+I)
+- **1.93.00** · 2026-12-12 · New: Song notifications have Like and Next buttons that work without opening the window
+- **1.92.00** · 2026-12-12 · New: New global hotkeys to assign: show what's playing, 10 seconds back and forward, shuffle, and mini player
+- **1.91.00** · 2026-12-12 · New: Optional overlay that shows the new song over borderless games, or on another screen beside a full-screen game, with a choice of position, screen and duration
+- **1.90.00** · 2026-12-12 · New: Keys in song lists: Ctrl+Enter plays next, Alt+Enter adds to the queue, Ctrl+Shift+P adds to a playlist
+- **1.89.00** · 2026-12-12 · New: Command palette (Ctrl+K): find commands, pages, settings, playlists and recent songs by typing, with their shortcuts shown
+- **1.88.00** · 2026-12-12 · New: The queue and lyrics pane can be dragged wider or narrower and keeps its width; a double-click resets it
+- **1.87.01** · 2026-12-12 · Fix: The buttons for older Recaps wrap onto the next line when there are many years
+- **1.87.00** · 2026-12-12 · New: Import your listening history from Spotify's data export and Google Takeout (YouTube Music) into Stats and Recap, with a preview first and a way to remove it again
+- **1.86.00** · 2026-12-12 · New: Make a playlist from pasted text or from screenshots of a playlist; the pictures are read on your device
+- **1.85.00** · 2026-12-12 · New: Share a Songless playlist as a .songless file with its cover, songs, Flow and transitions; opening one shows a preview before it is added
+- **1.84.00** · 2026-12-12 · New: Automatic backup: Songless can save a backup once a week into a folder you pick, keeps the last five and tells you when the folder is gone
+- **1.83.00** · 2026-12-12 · New: When this PC is unlocked, Songless can ask to continue here or continue by itself (off by default)
+- **1.82.00** · 2026-12-12 · New: When this PC is locked, the music can pause, be offered to your other devices or continue on one of them (off by default)
+- **1.81.00** · 2026-12-12 · New: The player of another device shows the lyrics running along, and the song's menu
+- **1.80.00** · 2026-12-12 · New: Song menus can play a song next on the device you are controlling, or add it to the queue there
+- **1.79.00** · 2026-12-12 · New: Shuffle, repeat and the heart of the song on another device can be changed from its player
+- **1.78.00** · 2026-12-12 · New: The player of another device shows its next songs; you can play one of them or remove it
+- **1.77.00** · 2026-12-12 · New: Soft Next (off by default): Next fades the next song in over two seconds when it is already loaded
+- **1.76.00** · 2026-12-12 · New: Start and End: let a song start and end where you want, with Start Here and End Here in its menu or two handles on the progress bar; Flow and crossfade follow it
+- **1.75.00** · 2026-12-12 · New: Tempo & Pitch: play a song from 0.5x to 2x, with the pitch kept or going along, remembered per song if you like; one tap goes back to 1x
+- **1.74.00** · 2026-12-12 · New: Earlier Queues: when something new replaces your queue, bring the old one back with its place and position, right after from the message or later from Playing Next
 - **1.73.01** · 2026-12-12 · Fix: The pairing text on the PC names the right place: Settings > Devices & Hub > Pair with a Hub
 - **1.73.00** · 2026-12-12 · New: A playlist conversion that broke off can be continued where it stopped, its half-filled playlist deleted, or left alone for a new one
 - **1.72.00** · 2026-12-12 · New: Convert Playlist shows its matches first: check uncertain songs, pick another match, search, listen to a preview or skip, and your choices are remembered
