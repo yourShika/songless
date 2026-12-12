@@ -148,11 +148,14 @@ public static class PlaylistTransfer
         if ((combo.SelectedItem as ComboBoxItem)?.Tag is not string target) return;
 
         var service = target == SonglessTarget ? null : S.Providers.FirstOrDefault(p => p.Id.RawValue() == target);
-        if (service is not null && Jobs.For(source, service.Id) is { } unfinished)
+        if (service is not null && Jobs.For(source, service.Id, AccountOf(service).AccountId) is { } unfinished)
         {
-            if (Jobs.IsFilling(unfinished.Id)) Shell.ShowNotice(F("Adding {0} of {1}…", unfinished.Done, unfinished.Total), InfoBarSeverity.Informational);
-            else await ResumeAsync(unfinished, service);
-            return;
+            if (Jobs.IsFilling(unfinished.Id))
+            {
+                Shell.ShowNotice(F("Adding {0} of {1}…", unfinished.Done, unfinished.Total), InfoBarSeverity.Informational);
+                return;
+            }
+            if (!await ResumeAsync(unfinished, service)) return;
         }
         if (await load() is not { Count: > 0 } tracks) return;
         if (service is null)
@@ -203,8 +206,13 @@ public static class PlaylistTransfer
             Shell.RefreshPlaylists();
             switch (await AskAsync(job, name, e.Message))
             {
-                case ContentDialogResult.Primary: await CreateAsync(session); break;
-                case ContentDialogResult.Secondary: await DiscardAsync(session); break;
+                case Unfinished.Continue: await CreateAsync(session); break;
+                case Unfinished.Delete: await DiscardAsync(session); break;
+                case Unfinished.StartOver:
+                    Jobs.Remove(job.Id);
+                    session.CheckJob();
+                    await CreateAsync(session);
+                    break;
             }
         }
     }
@@ -229,24 +237,47 @@ public static class PlaylistTransfer
 
     private static void OpenPlaylist(IMusicProvider service, string id) => Shell.Navigate("playlist", AppServices.PageId(service.Id, id));
 
-    /// <summary>A conversion that stopped partway: go on, or delete the half-filled playlist.</summary>
-    private static Task<ContentDialogResult> AskAsync(ConvertJob job, string service, string? why) => Dialogs.ShowAsync(new ContentDialog
+    private enum Unfinished { Later, Continue, Delete, StartOver }
+
+    /// <summary>A conversion that stopped partway: go on, delete the half-filled playlist, or leave that one alone and make
+    /// another (the way out when the service refuses both).</summary>
+    private static async Task<Unfinished> AskAsync(ConvertJob job, string service, string? why)
     {
-        Title = T("This Conversion Isn't Finished"),
-        Content = new TextBlock
+        var startsOver = false;
+        var body = new StackPanel { Spacing = 12 };
+        body.Children.Add(new TextBlock
         {
             Text = F("{0} of {1} songs are in “{2}” on {3}.", job.Done, job.Total, job.Title, service) + " " + T("Continue adds the rest.") + (string.IsNullOrEmpty(why) ? "" : "\n\n" + why),
             TextWrapping = TextWrapping.Wrap,
-        },
-        PrimaryButtonText = T("Continue"),
-        SecondaryButtonText = T("Delete Playlist"),
-        CloseButtonText = T("Not Now"),
-        DefaultButton = ContentDialogButton.Primary,
-    });
+        });
+        var another = new HyperlinkButton { Content = T("Leave it as it is and make a new playlist"), Padding = new Thickness(0, 4, 0, 4) };
+        AutomationProperties.SetAutomationId(another, "ConvertStartOver");
+        body.Children.Add(another);
+        var dialog = new ContentDialog
+        {
+            Title = T("This Conversion Isn't Finished"),
+            Content = body,
+            PrimaryButtonText = T("Continue"),
+            SecondaryButtonText = T("Delete Playlist"),
+            CloseButtonText = T("Not Now"),
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        another.Click += (_, _) =>
+        {
+            startsOver = true;
+            dialog.Hide();
+        };
+        return await Dialogs.ShowAsync(dialog) switch
+        {
+            ContentDialogResult.Primary => Unfinished.Continue,
+            ContentDialogResult.Secondary => Unfinished.Delete,
+            _ => startsOver ? Unfinished.StartOver : Unfinished.Later,
+        };
+    }
 
     /// <summary>Convert asked for again for a playlist whose conversion broke off (Songless may have been closed since):
-    /// its songs and choices are the saved ones.</summary>
-    private static async Task ResumeAsync(ConvertJob job, IMusicProvider service)
+    /// its songs and choices are the saved ones. True: the listener wants a new playlist instead.</summary>
+    private static async Task<bool> ResumeAsync(ConvertJob job, IMusicProvider service)
     {
         var name = service.Id.DisplayName();
         string? why = null;
@@ -254,19 +285,22 @@ public static class PlaylistTransfer
         {
             switch (await AskAsync(job, name, why))
             {
-                case ContentDialogResult.Secondary:
+                case Unfinished.Delete:
                     await DeleteAsync(job, () => Jobs.DeleteAsync(job, service, AccountOf(service)));
-                    return;
-                case not ContentDialogResult.Primary: return;
+                    return false;
+                case Unfinished.StartOver:
+                    Jobs.Remove(job.Id);
+                    return true;
+                case Unfinished.Later: return false;
             }
             try
             {
                 var finished = await ProgressAsync(F("Converting “{0}”", job.Title), job.Total, n => F("Adding {0} of {1}…", n, job.Total),
                     (progress, ct) => Jobs.FillAsync(job, service, AccountOf(service), resumes: true, j => progress(j.Done), ct));
                 Shell.RefreshPlaylists();
-                if (!finished) return;
+                if (!finished) return false;
                 await SummaryAsync(T("Playlist Converted"), F("{0} of {1} songs are in “{2}” on {3}.", job.Total, job.Total, job.Title, name), [], () => OpenPlaylist(service, job.PlaylistId));
-                return;
+                return false;
             }
             catch (Exception e)
             {

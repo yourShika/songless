@@ -45,18 +45,17 @@ internal static class ConvertParts
     public static StackPanel SongLine(Track track, Track? song, ProviderId? target)
     {
         var panel = new StackPanel { Spacing = 2 };
-        panel.Children.Add(new TextBlock { Text = track.DisplayTitle, Style = Style("BodyStrongTextBlockStyle"), TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap });
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        if (track.Provider != target) line.Children.Add(Mark(track.Provider));
-        line.Children.Add(Small(ArtistAndLength(track)));
+        panel.Children.Add(FullTextTip(new TextBlock { Text = track.DisplayTitle, Style = Style("BodyStrongTextBlockStyle"), TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap }));
+        var line = Line(track.Provider != target ? track.Provider : null, track.ArtistLine, track);
         if (song is not null)
-            foreach (var (text, warns) in Hints(SongMatching.ScoreOf(track, song)))
+            foreach (var (text, warns) in Hints(SongMatching.ScoreByName(track, song)))
             {
                 var chip = Themed<Border>("<Border CornerRadius='8' Padding='6,0,6,1' VerticalAlignment='Center' Background='{ThemeResource SubtleFillColorSecondaryBrush}'/>");
                 var label = Themed<TextBlock>($"<TextBlock FontSize='11' Foreground='{{ThemeResource {(warns ? "SystemFillColorCautionBrush" : "TextFillColorSecondaryBrush")}}}'/>");
                 label.Text = text;
                 chip.Child = label;
-                line.Children.Add(chip);
+                chip.Margin = new Thickness(6, 0, 0, 0);
+                AddRight(line, chip);
             }
         panel.Children.Add(line);
         return panel;
@@ -66,12 +65,44 @@ internal static class ConvertParts
         string.Join(" · ", new[] { track.ArtistLine, track.Duration is { } d ? Clock(d) : "" }.Where(s => s.Length > 0));
 
     /// <summary>The original song, small: what the match stands in for.</summary>
-    public static StackPanel SourceLine(Track track)
+    public static Grid SourceLine(Track track) =>
+        Line(track.Provider, string.Join(" — ", new[] { track.DisplayTitle, track.ArtistLine }.Where(s => s.Length > 0)), track);
+
+    /// <summary>A service's mark, a text and the song's length. Only the text gets shorter when there's no room: the length,
+    /// and the hints added after it, tell whether it is the same song.</summary>
+    private static Grid Line(ProviderId? service, string text, Track track)
     {
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        line.Children.Add(Mark(track.Provider));
-        line.Children.Add(Small(string.Join(" — ", new[] { track.DisplayTitle, ArtistAndLength(track) }.Where(s => s.Length > 0))));
+        var line = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.ColumnDefinitions.Add(new ColumnDefinition());
+        if (service is { } id)
+        {
+            var mark = Mark(id);
+            mark.Margin = new Thickness(0, 0, 6, 0);
+            line.Children.Add(mark);
+        }
+        var name = FullTextTip(Small(text));
+        Grid.SetColumn(name, 1);
+        line.Children.Add(name);
+        if (track.Duration is not { } length) return line;
+        var time = Small((text.Length > 0 ? "· " : "") + Clock(length));
+        time.Margin = new Thickness(text.Length > 0 ? 4 : 0, 0, 0, 0);
+        AddRight(line, time);
         return line;
+    }
+
+    private static void AddRight(Grid line, FrameworkElement element)
+    {
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(element, line.ColumnDefinitions.Count - 1);
+        line.Children.Add(element);
+    }
+
+    /// <summary>Shows the whole text on hover while it is cut off.</summary>
+    private static TextBlock FullTextTip(TextBlock block)
+    {
+        block.IsTextTrimmedChanged += (b, _) => ToolTipService.SetToolTip(b, b.IsTextTrimmed ? b.Text : null);
+        return block;
     }
 
     /// <summary>"+0:12" when the length differs by 2 s or more, and the versions ("Live", "Not Remix"); warning ones where
@@ -134,10 +165,10 @@ internal static class ConvertParts
     // MARK: Search
 
     /// <summary>One song: searches the target or another service, previews, and gives back the one picked (null: closed).</summary>
-    public static async Task<Track?> SearchAsync(ConvertSession session, ConvertRow row)
+    /// <param name="preview">The page's player: two would start the music over each other's previews.</param>
+    public static async Task<Track?> SearchAsync(ConvertSession session, ConvertRow row, PreviewPlayer preview)
     {
         var target = session.Target.Id;
-        var preview = new PreviewPlayer();
         using var closed = new CancellationTokenSource();
         Track? picked = null;
 
@@ -158,7 +189,10 @@ internal static class ConvertParts
         note.Visibility = Visibility.Collapsed;
         var status = Secondary("");
         AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-        var results = new ListView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true, Height = 300 };
+        var results = new ListView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true, Height = 300,
+            // Tab reaches each result and its preview button, not only the list.
+            TabFocusNavigation = Microsoft.UI.Xaml.Input.KeyboardNavigationMode.Local,
+        };
         AutomationProperties.SetAutomationId(results, "ConvertResults");
         AutomationProperties.SetName(results, T("Results"));
         var body = new StackPanel { Spacing = 12, Width = 490 };
@@ -214,10 +248,12 @@ internal static class ConvertParts
             }
         }
 
-        preview.Changed += () =>
+        void RedrawPreviews()
         {
             foreach (var button in results.Items.OfType<Grid>().SelectMany(g => g.Children.OfType<Button>())) ShowPreviewState(button, preview);
-        };
+        }
+
+        preview.Changed += RedrawPreviews;
         query.QuerySubmitted += (_, _) => _ = Look();
         service.SelectionChanged += (_, _) => _ = Look();
         results.ItemClick += (_, e) =>
@@ -229,6 +265,7 @@ internal static class ConvertParts
         if (row.Candidates.Count > 0) Show(row.Candidates.Select(c => c.Track));
         else _ = Look();
         await Dialogs.ShowAsync(dialog);
+        preview.Changed -= RedrawPreviews;
         preview.Stop();
         closed.Cancel();
         return picked;

@@ -5220,6 +5220,10 @@
     <value>Stahl</value>
     <comment>Steel</comment>
   </data>
+  <data name="T_B539F56E" xml:space="preserve">
+    <value>So lassen und eine neue Playlist erstellen</value>
+    <comment>Leave it as it is and make a new playlist</comment>
+  </data>
   <data name="T_B568A370" xml:space="preserve">
     <value>Eine App, alle Dienste</value>
     <comment>One app, every service</comment>

@@ -127,8 +127,7 @@ public sealed class ConvertSession
             var (ranked, confidence) = SongMatching.Rank(results, song);
             if (confidence != SongMatching.Confidence.Confident)
             {
-                // A second, plainer search: the name alone with the main artist (no version words, no extras).
-                var plain = string.Join(' ', new[] { SongMatching.Parts(song.Title).Base, SongMatching.Normalize(song.Artists.FirstOrDefault()?.Name ?? "") }.Where(s => s.Length > 0));
+                var plain = SongMatching.SecondQuery(song, nothingFound: confidence == SongMatching.Confidence.NotFound);
                 if (plain.Length > 0 && !plain.Equals(query, StringComparison.OrdinalIgnoreCase))
                 {
                     try
@@ -217,18 +216,17 @@ public sealed class ConvertSession
         try
         {
             Remember();
-            var resumes = Job is not null;
-            // What is in the playlist stays first; the rest follows with the choices as they are now.
-            _sent = [.. _sent.Where(r => r.Added), .. IncludedRows.Where(r => !r.Added)];
-            var tracks = _sent.Select(r => r.Choice!).ToList();
-            if (Job is { } job) Job = job with { Tracks = tracks };
+            ConvertJob finished;
+            if (Job is { } job)
+                finished = await _jobs.FillAsync(job, Target, account, resumes: true, NoteProgress, ct, (j, order) => ApplyChoicesAsync(j, order, account, ct)).ConfigureAwait(true);
             else
             {
+                _sent = [.. IncludedRows];
                 var made = await Target.CreatePlaylistAsync(FinalName, description, account, ct).ConfigureAwait(true);
-                Job = new ConvertJob(Guid.NewGuid(), Source, Target.Id, made.ProviderID, FinalName, tracks, 0, DateTimeOffset.UtcNow);
+                Job = new ConvertJob(Guid.NewGuid(), Source, Target.Id, made.ProviderID, FinalName, [.. _sent.Select(r => r.Choice!)], 0, DateTimeOffset.UtcNow) { AccountId = account.AccountId };
+                _jobs.Save(Job);
+                finished = await _jobs.FillAsync(Job, Target, account, resumes: false, NoteProgress, ct).ConfigureAwait(true);
             }
-            _jobs.Save(Job);
-            var finished = await _jobs.FillAsync(Job, Target, account, resumes, NoteProgress, ct).ConfigureAwait(true);
             Job = null;
             return finished;
         }
@@ -237,6 +235,28 @@ public sealed class ConvertSession
             IsCreating = false;
             Changed?.Invoke();
         }
+    }
+
+    /// <summary>The job going on with the choices as they are now: what is in the playlist stays first, the rest follows in
+    /// the source's order. A song of a batch that had arrived after all, but was skipped or exchanged since, is taken out
+    /// again.</summary>
+    private async Task<ConvertJob> ApplyChoicesAsync(ConvertJob job, IReadOnlyList<int> order, PlaylistWriteAccount account, CancellationToken ct)
+    {
+        var there = order.Take(job.Done).Select(i => _sent[i]).Zip(job.Tracks, (row, track) => (Row: row, Track: track)).ToList();
+        var kept = there.Where(p => p.Row.IsIncluded && p.Row.Choice!.Id == p.Track.Id).ToList();
+        var before = _sent.Count(r => r.Added);
+        // With only a part of the batch there, the listener may have put those songs in by hand: they stay.
+        var wholeBatch = job.Done - before == Math.Min(BatchSize, job.Total - before);
+        if (kept.Count < there.Count && wholeBatch)
+        {
+            // Removing takes out every copy of a song: one that a kept row has as well stays.
+            var keep = kept.Select(p => p.Track.Id).ToHashSet();
+            var unwanted = there.Except(kept).Select(p => p.Track).Where(t => !keep.Contains(t.Id)).DistinctBy(t => t.Id).ToList();
+            if (unwanted.Count > 0) await Target.RemoveAsync(unwanted, job.PlaylistId, account, ct).ConfigureAwait(true);
+        }
+        var rows = kept.Select(p => p.Row).ToHashSet();
+        _sent = [.. kept.Select(p => p.Row), .. IncludedRows.Where(r => !rows.Contains(r))];
+        return job with { Tracks = [.. _sent.Select(r => r.Choice!)], Done = kept.Count };
     }
 
     private void NoteProgress(ConvertJob job)
@@ -254,11 +274,12 @@ public sealed class ConvertSession
         CheckJob();
     }
 
-    /// <summary>The unfinished playlist may have been finished or deleted elsewhere meanwhile (Convert asked for again):
-    /// then it isn't this session's to go on with.</summary>
+    /// <summary>The unfinished playlist may have been finished or deleted elsewhere meanwhile (Convert asked for again), or
+    /// another account may have signed in: then it isn't this session's to go on with.</summary>
     public void CheckJob()
     {
-        if (IsCreating || Job is not { } job || _jobs.All.Any(j => j.Id == job.Id)) return;
+        if (IsCreating || Job is not { } job) return;
+        if (_jobs.All.Any(j => j.Id == job.Id) && (Target.AuthStatus.Account?.Id is not { } account || job.IsOf(account))) return;
         Job = null;
         _sent = [];
         foreach (var row in Rows) row.Added = false;
@@ -270,6 +291,14 @@ public sealed class ConvertSession
 public sealed record ConvertJob(Guid Id, string Source, ProviderId Target, string PlaylistId, string Title, IReadOnlyList<Track> Tracks, int Done, DateTimeOffset Updated)
 {
     public int Total => Tracks.Count;
+
+    /// <summary>So many songs after the first <see cref="Done"/> were sent without an answer yet: they may be in the playlist.</summary>
+    public int Sending { get; init; }
+
+    /// <summary>The account the playlist was made on; null when the service didn't tell.</summary>
+    public string? AccountId { get; init; }
+
+    public bool IsOf(string? account) => AccountId is null || AccountId == account;
 }
 
 /// <summary>
@@ -298,13 +327,13 @@ public sealed class ConvertJobs
 
     public IReadOnlyList<ConvertJob> All => _jobs;
 
-    /// <summary>The unfinished conversion of this playlist to that service, or null.</summary>
-    public ConvertJob? For(string source, ProviderId target) => _jobs.LastOrDefault(j => j.Source == source && j.Target == target);
+    /// <summary>The unfinished conversion of this playlist to that service and account, or null.</summary>
+    public ConvertJob? For(string source, ProviderId target, string? account) => _jobs.LastOrDefault(j => j.Source == source && j.Target == target && j.IsOf(account));
 
     /// <summary>Its songs are being added right now.</summary>
     public bool IsFilling(Guid id) => _filling.Contains(id);
 
-    /// <summary>A job was finished or deleted.</summary>
+    /// <summary>A job was finished, deleted or forgotten.</summary>
     public event Action? Removed;
 
     public void Save(ConvertJob job)
@@ -314,6 +343,7 @@ public sealed class ConvertJobs
         Write();
     }
 
+    /// <summary>Forgets a job; its playlist stays as it is.</summary>
     public void Remove(Guid id)
     {
         if (_jobs.RemoveAll(j => j.Id == id) == 0) return;
@@ -322,15 +352,23 @@ public sealed class ConvertJobs
     }
 
     /// <summary>Adds the songs that aren't in the playlist yet, a batch at a time, and forgets the job when all are in.
-    /// <paramref name="progress"/> gets the job after each batch. <paramref name="resumes"/>: the playlist is looked at
-    /// first, as the batch that broke off may have arrived all the same.</summary>
+    /// <paramref name="progress"/> gets the job after each batch. <paramref name="resumes"/>: a batch that went out without an
+    /// answer is looked for in the playlist first, as it may have arrived all the same. <paramref name="change"/> may then
+    /// change what is still to come; it gets the job and where each of its songs stood before.</summary>
     public async Task<ConvertJob> FillAsync(ConvertJob job, IMusicProvider service, PlaylistWriteAccount account, bool resumes,
-        Action<ConvertJob>? progress = null, CancellationToken ct = default)
+        Action<ConvertJob>? progress = null, CancellationToken ct = default, Func<ConvertJob, IReadOnlyList<int>, Task<ConvertJob>>? change = null)
     {
+        if (!job.IsOf(account.AccountId)) throw PlaylistEditException.AccountChanged();
         if (!_filling.Add(job.Id)) throw new InvalidOperationException("already adding these songs");
         try
         {
-            return await FillOnceAsync(job, service, account, resumes, progress, ct).ConfigureAwait(true);
+            if (resumes)
+            {
+                (job, var order) = await CheckAsync(_jobs.FirstOrDefault(j => j.Id == job.Id) ?? job, service, ct).ConfigureAwait(true);
+                if (change is not null) job = await change(job, order).ConfigureAwait(true);
+                Save(job);
+            }
+            return await AddRestAsync(job, service, account, progress, ct).ConfigureAwait(true);
         }
         finally
         {
@@ -338,21 +376,15 @@ public sealed class ConvertJobs
         }
     }
 
-    private async Task<ConvertJob> FillOnceAsync(ConvertJob job, IMusicProvider service, PlaylistWriteAccount account, bool resumes,
-        Action<ConvertJob>? progress, CancellationToken ct)
+    private async Task<ConvertJob> AddRestAsync(ConvertJob job, IMusicProvider service, PlaylistWriteAccount account, Action<ConvertJob>? progress, CancellationToken ct)
     {
-        if (resumes && job.Done < job.Total && await CountAsync(job, service, ct).ConfigureAwait(true) is { } count
-            && count > job.Done && count <= Math.Min(job.Total, job.Done + ConvertSession.BatchSize))
-        {
-            _log?.Invoke($"the last batch had arrived: {count} of {job.Total} songs are in the playlist");
-            job = job with { Done = count };
-            Save(job);
-        }
         progress?.Invoke(job);
         while (job.Done < job.Total)
         {
             ct.ThrowIfCancellationRequested();
             var batch = job.Tracks.Skip(job.Done).Take(ConvertSession.BatchSize).ToList();
+            // Noted before it goes out: should the answer never come, the next try knows what to look for.
+            Save(job with { Sending = batch.Count });
             await service.AddAsync(batch, job.PlaylistId, account, ct).ConfigureAwait(true);
             job = job with { Done = job.Done + batch.Count };
             Save(job);
@@ -362,22 +394,55 @@ public sealed class ConvertJobs
         return job;
     }
 
-    private async Task<int?> CountAsync(ConvertJob job, IMusicProvider service, CancellationToken ct)
+    /// <summary>Compares the batch that went out without an answer with what the playlist holds. Its songs that are there
+    /// follow the ones already in, the others come next; the second value says where each song stood before. Throws when the
+    /// playlist can't be read to its end: guessing would add songs twice or leave some out.</summary>
+    private async Task<(ConvertJob Job, IReadOnlyList<int> Order)> CheckAsync(ConvertJob job, IMusicProvider service, CancellationToken ct)
     {
-        try
+        var all = Enumerable.Range(0, job.Total).ToList();
+        if (job.Sending == 0) return (job, all);
+        var there = new Dictionary<string, int>();
+        foreach (var track in await ReadAsync(job.PlaylistId, service, ct).ConfigureAwait(true)) there[track.Id] = there.GetValueOrDefault(track.Id) + 1;
+        var left = new Dictionary<string, int>(there);
+        foreach (var track in job.Tracks.Take(job.Done)) left[track.Id] = left.GetValueOrDefault(track.Id) - 1;
+
+        var batch = all.Skip(job.Done).Take(job.Sending).ToList();
+        var arrived = new HashSet<int>();
+        foreach (var i in batch)
         {
-            return (await service.UncachedPlaylistAsync(job.PlaylistId, ct).ConfigureAwait(true)).Playlist.TrackCount;
+            var id = job.Tracks[i].Id;
+            if (left.GetValueOrDefault(id) <= 0) continue;
+            left[id]--;
+            arrived.Add(i);
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        // YouTube Music keeps one copy of a song that is sent twice: with its batch there, the one copy is all there will be.
+        if (arrived.Count > 0) arrived.UnionWith(batch.Where(i => there.ContainsKey(job.Tracks[i].Id)));
+        _log?.Invoke($"{arrived.Count} of the last {batch.Count} songs had arrived");
+        List<int> order = [.. all.Take(job.Done), .. batch.Where(arrived.Contains), .. batch.Where(i => !arrived.Contains(i)), .. all.Skip(job.Done + batch.Count)];
+        return (job with { Tracks = [.. order.Select(i => job.Tracks[i])], Done = job.Done + arrived.Count, Sending = 0 }, order);
+    }
+
+    /// <summary>Every entry of the playlist as it is on the service now, a song that is in it twice both times.</summary>
+    private static async Task<List<Track>> ReadAsync(string playlistId, IMusicProvider service, CancellationToken ct)
+    {
+        var detail = await service.UncachedPlaylistAsync(playlistId, ct).ConfigureAwait(true);
+        if (detail.Playlist.Extra.GetValueOrDefault("itemsUnavailable") == "true") throw ProviderException.Decoding("the playlist's songs aren't listed");
+        var tracks = detail.Tracks.ToList();
+        var used = new HashSet<string>();
+        for (var next = detail.Continuation; next is not null;)
         {
-            _log?.Invoke($"couldn't read the unfinished playlist: {e.Message}");
-            return null;
+            if (!used.Add(next)) throw ProviderException.Decoding("the playlist's songs aren't listed to the end");
+            var page = await service.UncachedPlaylistTracksAsync(next, ct).ConfigureAwait(true);
+            tracks.AddRange(page.Items);
+            next = page.Continuation;
         }
+        return tracks;
     }
 
     /// <summary>Deletes the unfinished playlist on its service (one that is gone already is fine) and forgets the job.</summary>
     public async Task DeleteAsync(ConvertJob job, IMusicProvider service, PlaylistWriteAccount account, CancellationToken ct = default)
     {
+        if (!job.IsOf(account.AccountId)) throw PlaylistEditException.AccountChanged();
         try
         {
             await service.DeletePlaylistAsync(job.PlaylistId, account, ct).ConfigureAwait(true);
@@ -405,7 +470,8 @@ public sealed class ConvertJobs
     {
         var array = new JsonArray();
         foreach (var j in jobs)
-            array.Add((JsonNode)new JsonObject
+        {
+            var node = new JsonObject
             {
                 ["done"] = j.Done,
                 ["id"] = j.Id.ToString().ToUpperInvariant(),
@@ -415,7 +481,11 @@ public sealed class ConvertJobs
                 ["title"] = j.Title,
                 ["tracks"] = JsonNode.Parse(OpenMusicJson.Serialize(j.Tracks.ToList(), OpenMusicJsonContext.Default.ListTrack)),
                 ["updated"] = MixStore.Iso(j.Updated),
-            });
+            };
+            if (j.AccountId is { } account) node["account"] = account;
+            if (j.Sending > 0) node["sending"] = j.Sending;
+            array.Add((JsonNode)node);
+        }
         return array.ToJsonString(MixStore.Indented);
     }
 
@@ -427,7 +497,11 @@ public sealed class ConvertJobs
             return new ConvertJob(Guid.Parse(o["id"]!.GetValue<string>()), o["source"]!.GetValue<string>(),
                 ProviderIdExtensions.Parse(o["target"]!.GetValue<string>()) ?? throw new JsonException("unknown service"),
                 o["playlist"]!.GetValue<string>(), o["title"]!.GetValue<string>(), tracks,
-                Math.Clamp(o["done"]!.GetValue<int>(), 0, tracks.Count), MixStore.ParseIso(o["updated"]));
+                Math.Clamp(o["done"]!.GetValue<int>(), 0, tracks.Count), MixStore.ParseIso(o["updated"]))
+            {
+                AccountId = o["account"]?.GetValue<string>(),
+                Sending = Math.Max(0, o["sending"]?.GetValue<int>() ?? 0),
+            };
         }),
     ];
 }

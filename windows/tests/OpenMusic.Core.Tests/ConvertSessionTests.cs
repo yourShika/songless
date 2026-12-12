@@ -52,6 +52,55 @@ public class SongMatchingRankTests
         Assert.Equal("Get Lucky live Daft Punk", Query(Song("Get Lucky (Live at Wembley)", "Daft Punk")));
         Assert.Equal("Instrumental Piece", Query(Song("Instrumental Piece")));
     }
+
+    [Theory]
+    [InlineData("Daft Punk - Get Lucky", "Daft Punk", "Get Lucky")]
+    [InlineData("Daft Punk - Get Lucky", "DaftPunkVEVO", "Get Lucky")]
+    [InlineData("Daft Punk - Get Lucky", "Daft Punk - Topic", "Get Lucky")]
+    [InlineData("Daft Punk – Get Lucky (Official Audio)", "daft punk", "Get Lucky (Official Audio)")]
+    [InlineData("Daft Punk feat. Pharrell Williams - Get Lucky", "Daft Punk", "Get Lucky")]
+    [InlineData("Oasis - Live Forever", "Oasis", "Live Forever")]
+    [InlineData("Prince - 1999", "Prince", "1999")]
+    // A note about the recording is no name, also when the song is called like the artist.
+    [InlineData("Iron Maiden - Live", "Iron Maiden", "Iron Maiden - Live")]
+    [InlineData("Iron Maiden - Live at Donington", "Iron Maiden", "Iron Maiden - Live at Donington")]
+    [InlineData("Bad Company - 2015 Remaster", "Bad Company", "Bad Company - 2015 Remaster")]
+    [InlineData("Black Sabbath - Single Version", "Black Sabbath", "Black Sabbath - Single Version")]
+    // Nobody called that: the title stays.
+    [InlineData("Get Lucky - Live", "Daft Punk", "Get Lucky - Live")]
+    [InlineData("RAZEGOD - Goodnight", "some channel", "RAZEGOD - Goodnight")]
+    public void OwnNameLeavesOutTheArtistInFront(string title, string artist, string name) =>
+        Assert.Equal(name, OwnName(title, [new ArtistRef(null, artist)]));
+
+    [Theory]
+    [InlineData("Daft Punk")]
+    [InlineData("DaftPunkVEVO")]
+    public void AnUploadTitledWithItsArtistIsFound(string channel)
+    {
+        var upload = Song("Daft Punk - Get Lucky", channel, 248);
+        Assert.Equal($"Get Lucky {channel}", Query(upload));
+        var ranked = Rank([Song("Get Lucky", "Daft Punk", 248, ProviderId.Spotify), Song("One More Time", "Daft Punk", 320, ProviderId.Spotify)], upload);
+        Assert.Equal("Get Lucky", ranked.Ranked[0].Track.Title);
+        Assert.True(ranked.Ranked[0].Score.TitleMatches);
+        Assert.NotEqual(Confidence.NotFound, ranked.Confidence);
+        if (channel == "Daft Punk") Assert.Equal(Confidence.Confident, ranked.Confidence);
+        // A live take of it is still another recording.
+        Assert.Equal(Confidence.Unsure, Rank([Song("Get Lucky (Live)", "Daft Punk", 248, ProviderId.Spotify)], Song("Daft Punk - Get Lucky", "Daft Punk", 248)).Confidence);
+        // The other way round: the upload stands for the song.
+        Assert.Equal(Confidence.Confident, Rank([upload], Song("Get Lucky", "Daft Punk", 248, ProviderId.Spotify)).Confidence);
+    }
+
+    [Fact]
+    public void AReuploadOfAnotherArtistIsOfferedNotTaken()
+    {
+        var upload = Song("RAZEGOD - Goodnight", "some channel", 130);
+        Assert.Equal(Confidence.Unsure, Rank([Song("Goodnight", "RAZEGOD", 130, ProviderId.Spotify)], upload).Confidence);
+        // Nothing found by what stands before the dash: the whole title is searched for.
+        Assert.Equal("some channel RAZEGOD - Goodnight", SecondQuery(upload, nothingFound: true));
+        Assert.Equal("razegod some channel", SecondQuery(upload, nothingFound: false));
+        Assert.Equal("don t stop me now queen", SecondQuery(Song("Don't Stop Me Now - 2011 Remaster", "Queen"), nothingFound: true));
+        Assert.Equal("get lucky daft punk", SecondQuery(Song("Daft Punk - Get Lucky (Live)", "Daft Punk"), nothingFound: true));
+    }
 }
 
 /// <summary>Converting a playlist: matching, remembered choices, and going on with one that broke off.</summary>
@@ -192,9 +241,9 @@ public class ConvertSessionTests : IDisposable
         // Read back after a restart.
         var saved = Assert.Single(new ConvertJobs(Path.Combine(_dir, "convert-pending.json")).All);
         Assert.Equal((job.Id, 50, 120, job.PlaylistId, "Mine"), (saved.Id, saved.Done, saved.Total, saved.PlaylistId, saved.Title));
-        Assert.Equal(job.Id, jobs.For("spotify:pl", ProviderId.YouTubeMusic)?.Id);
-        Assert.Null(jobs.For("spotify:other", ProviderId.YouTubeMusic));
-        Assert.Null(jobs.For("spotify:pl", ProviderId.Spotify));
+        Assert.Equal(job.Id, jobs.For("spotify:pl", ProviderId.YouTubeMusic, null)?.Id);
+        Assert.Null(jobs.For("spotify:other", ProviderId.YouTubeMusic, null));
+        Assert.Null(jobs.For("spotify:pl", ProviderId.Spotify, null));
 
         // A song that is in the playlist stays; another can still change.
         session.SetSkipped(session.Rows[0], true);
@@ -221,6 +270,117 @@ public class ConvertSessionTests : IDisposable
         var done = await session.CreateAsync(Account(target), null);
 
         Assert.Equal(Enumerable.Range(0, 120).Select(i => $"y{i}"), target.Catalog.PlaylistTracks[done.PlaylistId].Select(t => t.ProviderID));
+    }
+
+    private static IEnumerable<string> Ids(IEnumerable<int> numbers) => numbers.Select(i => $"y{i}");
+    private static IEnumerable<string> In(MockProvider target, string playlist) => target.Catalog.PlaylistTracks[playlist].Select(t => t.ProviderID);
+
+    [Fact]
+    public async Task SongsTheListenerAddedMeanwhileDontCountAsConverted()
+    {
+        var (session, target, jobs) = await Matched(120);
+        var adds = 0;
+        target.PlaylistEditGate = kind => kind == "add" && ++adds == 2 ? throw ProviderException.Network("gone") : Task.CompletedTask;
+        await Assert.ThrowsAsync<ProviderException>(() => session.CreateAsync(Account(target), null));
+        var job = session.Job!;
+        target.Catalog.Append([.. Enumerable.Range(500, 5).Select(Yt)], job.PlaylistId);
+
+        // Convert asked for again, after a restart.
+        var later = new ConvertJobs(Path.Combine(_dir, "convert-pending.json"));
+        var saved = later.For("spotify:pl", ProviderId.YouTubeMusic, null)!;
+        Assert.Equal((50, 50), (saved.Done, saved.Sending));
+        await later.FillAsync(saved, target, Account(target), resumes: true);
+
+        Assert.Equal(Ids([.. Enumerable.Range(0, 50), .. Enumerable.Range(500, 5), .. Enumerable.Range(50, 70)]), In(target, job.PlaylistId));
+        Assert.Empty(later.All);
+    }
+
+    [Fact]
+    public async Task ChoicesChangedAfterABatchArrivedUnnoticed()
+    {
+        var (session, target, _) = await Matched(120);
+        var adds = 0;
+        target.PlaylistEditGate = kind =>
+        {
+            // The second batch arrives whole, its answer doesn't.
+            if (kind == "add" && ++adds == 2) target.AddFailure = (50, ProviderException.Network("timeout"));
+            return Task.CompletedTask;
+        };
+        await Assert.ThrowsAsync<ProviderException>(() => session.CreateAsync(Account(target), null));
+        session.SetSkipped(session.Rows[61], true);
+        session.Choose(session.Rows[62], Yt(900));
+        session.SetSkipped(session.Rows[110], true);
+
+        var done = await session.CreateAsync(Account(target), null);
+
+        // Skipped and exchanged songs are taken out again, and none of the rest is left out or added twice.
+        Assert.Equal(118, done.Total);
+        Assert.Equal(Ids(Enumerable.Range(0, 120).Except([61, 62, 110]).Append(900)).Order(), In(target, done.PlaylistId).Order());
+        Assert.True(session.Rows.Where(r => r.IsIncluded).All(r => r.Added));
+    }
+
+    [Fact]
+    public async Task OnlyTheMissingPartOfABatchIsAdded()
+    {
+        // Song 3 is in the source twice.
+        var (session, target, _) = await Matched(10);
+        session.Choose(session.Rows[8], Yt(3));
+        target.AddFailure = (4, ProviderException.Network("timeout"));
+        await Assert.ThrowsAsync<ProviderException>(() => session.CreateAsync(Account(target), null));
+        // A song the listener put in by hand and skipped here stays.
+        session.SetSkipped(session.Rows[2], true);
+
+        var done = await session.CreateAsync(Account(target), null);
+
+        Assert.Equal(Ids([0, 1, 2, 3, 4, 5, 6, 7, 9]), In(target, done.PlaylistId));
+        Assert.DoesNotContain(target.PlaylistEdits, e => e.StartsWith("remove"));
+    }
+
+    [Fact]
+    public async Task AnUnreadablePlaylistIsNotGuessedAt()
+    {
+        var (session, target, jobs) = await Matched(120);
+        target.AddFailure = (50, ProviderException.Network("timeout"));
+        await Assert.ThrowsAsync<ProviderException>(() => session.CreateAsync(Account(target), null));
+        target.DetailFailure = ProviderException.Network("offline");
+        await Assert.ThrowsAsync<ProviderException>(() => session.CreateAsync(Account(target), null));
+        // Nothing went out, and what is known stayed.
+        Assert.Equal(50, In(target, session.Job!.PlaylistId).Count());
+        Assert.Equal((0, 50), (jobs.All[0].Done, jobs.All[0].Sending));
+        // A list that never ends isn't read to its end either.
+        target.DetailFailure = null;
+        target.RepeatsContinuations = true;
+        await Assert.ThrowsAsync<ProviderException>(() => session.CreateAsync(Account(target), null));
+        target.RepeatsContinuations = false;
+
+        var done = await session.CreateAsync(Account(target), null);
+
+        Assert.Equal(Ids(Enumerable.Range(0, 120)), In(target, done.PlaylistId));
+    }
+
+    [Fact]
+    public async Task AJobBelongsToItsAccount()
+    {
+        var (_, target, jobs) = await Matched(1);
+        var b = new PlaylistWriteAccount("b", target.Session);
+        var made = await target.CreatePlaylistAsync("Mine", null);
+        var job = new ConvertJob(Guid.NewGuid(), "spotify:pl", ProviderId.YouTubeMusic, made.ProviderID, "Mine", [Yt(1), Yt(2)], 0, DateTimeOffset.UtcNow) { AccountId = "a" };
+        jobs.Save(job);
+        // Read back with its account.
+        jobs = new ConvertJobs(Path.Combine(_dir, "convert-pending.json"));
+
+        Assert.Equal(job.Id, jobs.For("spotify:pl", ProviderId.YouTubeMusic, "a")?.Id);
+        Assert.Null(jobs.For("spotify:pl", ProviderId.YouTubeMusic, "b"));
+        Assert.True((await Assert.ThrowsAsync<PlaylistEditException>(() => jobs.FillAsync(job, target, b, resumes: true))).IsAccountChanged);
+        Assert.True((await Assert.ThrowsAsync<PlaylistEditException>(() => jobs.DeleteAsync(job, target, b))).IsAccountChanged);
+        Assert.False(jobs.IsFilling(job.Id));
+        Assert.NotNull(target.Catalog.Playlist(made.ProviderID));
+        Assert.Empty(In(target, made.ProviderID));
+        Assert.Single(jobs.All);
+        // Forgotten: the playlist stays, the next conversion starts anew.
+        jobs.Remove(job.Id);
+        Assert.Null(jobs.For("spotify:pl", ProviderId.YouTubeMusic, "a"));
+        Assert.NotNull(target.Catalog.Playlist(made.ProviderID));
     }
 
     [Fact]

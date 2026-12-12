@@ -129,6 +129,52 @@ public static class SongMatching
         return -1;
     }
 
+    // MARK: "Artist - Title"
+
+    private static readonly string[] Dashes = [" - ", " – ", " — "];
+
+    /// <summary>The song's own name when its title starts with one of <paramref name="artists"/>, as uploads are titled:
+    /// "Daft Punk - Get Lucky" by "Daft Punk" or "DaftPunkVEVO" is "Get Lucky". Else the title as it is, also for a song
+    /// named like its artist with a note behind it ("Iron Maiden - Live", "Bad Company - 2015 Remaster").</summary>
+    public static string OwnName(string title, IEnumerable<ArtistRef> artists)
+    {
+        if (Cut(title) is not var (before, after) || IsNote(after)) return title;
+        static IEnumerable<string> Names(string text) => Upload.Split(text).Append(text).Select(n => Upload.Glued(Words(Fold(n)))).Where(n => n.Length > 0);
+        var named = Names(WithoutBrackets(before)).ToHashSet();
+        return artists.SelectMany(a => Names(a.Name)).Any(named.Contains) ? after : title;
+    }
+
+    /// <summary>What stands before and after a title's first " - ", or null.</summary>
+    private static (string Before, string After)? Cut(string title)
+    {
+        var (at, length) = Dashes.Select(d => (At: title.IndexOf(d, StringComparison.Ordinal), d.Length)).Where(d => d.At >= 0).DefaultIfEmpty((-1, 0)).Min();
+        return at < 0 ? null : (title[..at], title[(at + length)..].Trim());
+    }
+
+    private static string WithoutBrackets(string title)
+    {
+        foreach (var (open, close) in new[] { ('(', ')'), ('[', ']') })
+            while (title.IndexOf(open) is var a and >= 0 && title.IndexOf(close, a) is var z and >= 0) title = title.Remove(a, z - a + 1);
+        return title;
+    }
+
+    private static readonly HashSet<string> NoteWords =
+        ["version", "mix", "edit", "single", "album", "original", "mono", "stereo", "studio", "bonus", "track", "session", "sessions", "take", "recording"];
+
+    /// <summary>The part after a " - " tells which recording it is ("Live at Wembley", "2011 Remaster", "Single Version"),
+    /// not what the song is called ("Live Forever", "1999").</summary>
+    private static bool IsNote(string after)
+    {
+        var words = Words(Fold(WithoutBrackets(after)));
+        if (words.Count == 0 || words.Any(w => w is "remaster" or "remastered")) return true;
+        if (words is ["live", "at" or "in" or "from" or "on", ..]) return true;
+        var left = words.ToList();
+        foreach (var mark in AllVersions.SelectMany(Marks))
+            while (Find(mark, left) is var i and >= 0) left.RemoveRange(i, mark.Length);
+        left.RemoveAll(NoteWords.Contains);
+        return left.Count < words.Count && left.All(w => w.All(char.IsDigit));
+    }
+
     // MARK: Scoring
 
     /// <summary>How well a candidate stands for a song, 0 to 100, and why.</summary>
@@ -138,10 +184,16 @@ public static class SongMatching
     /// <summary>Scores at or above this are taken without asking.</summary>
     public const int ConfidentScore = 80;
 
-    public static Score ScoreOf(Track candidate, Track song)
+    public static Score ScoreOf(Track candidate, Track song) => Compare(candidate, Parts(candidate.Title), song, Parts(song.Title));
+
+    /// <summary><see cref="ScoreOf"/> for Convert Playlist: a title that starts with the artist ("Daft Punk - Get Lucky") is
+    /// read as the song's own name, on either side.</summary>
+    public static Score ScoreByName(Track candidate, Track song) => Compare(candidate, NameParts(candidate, song), song, NameParts(song, candidate));
+
+    private static TitleParts NameParts(Track track, Track other) => Parts(OwnName(track.Title, track.Artists.Concat(other.Artists)));
+
+    private static Score Compare(Track candidate, TitleParts have, Track song, TitleParts want)
     {
-        var want = Parts(song.Title);
-        var have = Parts(candidate.Title);
         var value = 0;
 
         // Title: up to 45.
@@ -240,7 +292,7 @@ public static class SongMatching
         var seen = new HashSet<string>();
         static int Order(Candidate c) => c.Score.Value - (c.Track.Extra.GetValueOrDefault("protected") == "1" ? ProtectedPenalty : 0);
         var ranked = candidates.Where(c => seen.Add(c.Id) && c.IsPlayable)
-            .Select(c => new Candidate(c, ScoreOf(c, song)))
+            .Select(c => new Candidate(c, ScoreByName(c, song)))
             .OrderByDescending(Order).ToList();
         if (ranked.Count == 0 || ranked[0].Score.Value < CandidateScore) return (ranked, Confidence.NotFound);
         var best = ranked[0];
@@ -252,7 +304,7 @@ public static class SongMatching
         {
             var sameCut = Math.Abs((runner.Track.Duration ?? 0) - (best.Track.Duration ?? 0)) <= 3;
             var sameKind = runner.Score.CandidateVersions.SetEquals(best.Score.CandidateVersions)
-                && Parts(runner.Track.Title).Base == Parts(best.Track.Title).Base;
+                && NameParts(runner.Track, song).Base == NameParts(best.Track, song).Base;
             if (!(sameCut && sameKind)) return (ranked, Confidence.Unsure);
         }
         return (ranked, Confidence.Confident);
@@ -261,13 +313,25 @@ public static class SongMatching
     /// <summary>What to search for: the song's name with its version words, then the main artist.</summary>
     public static string Query(Track song)
     {
-        var versions = Parts(song.Title).Versions.Select(v => v.Label().ToLowerInvariant()).Order(StringComparer.Ordinal);
         // The original title minus brackets keeps the spelling the services index ("Don't", not "don t").
-        var name = song.Title;
-        foreach (var (open, close) in new[] { ('(', ')'), ('[', ']') })
-            while (name.IndexOf(open) is var a and >= 0 && name.IndexOf(close, a) is var z and >= 0) name = name.Remove(a, z - a + 1);
+        var title = OwnName(song.Title, song.Artists);
+        var versions = Parts(title).Versions.Select(v => v.Label().ToLowerInvariant()).Order(StringComparer.Ordinal);
+        var name = WithoutBrackets(title);
         if (name.IndexOf(" - ", StringComparison.Ordinal) is var at and >= 0) name = name[..at];
         return string.Join(' ', new[] { name.Trim() }.Concat(versions).Append(song.Artists.FirstOrDefault()?.Name ?? "").Where(s => s.Length > 0));
+    }
+
+    /// <summary>The search after <see cref="Query"/> when that gave no sure match: the name alone with the main artist (no
+    /// version words, no extras). When <paramref name="nothingFound"/> and the title goes on after a " - ", its whole text:
+    /// the part left out may be the song's name (a channel that re-uploads "Artist - Title").</summary>
+    public static string SecondQuery(Track song, bool nothingFound)
+    {
+        var title = OwnName(song.Title, song.Artists);
+        var artist = song.Artists.FirstOrDefault()?.Name ?? "";
+        var parts = nothingFound && Cut(title) is var (_, after) && !IsNote(after)
+            ? new[] { artist, WithoutBrackets(title).Trim() }
+            : [Parts(title).Base, Normalize(artist)];
+        return string.Join(' ', parts.Where(s => s.Length > 0));
     }
 
     // MARK: Uploads
@@ -370,7 +434,7 @@ public static class SongMatching
             return [.. parts.Select(p => p.Trim()).Where(p => p.Length > 0)];
         }
 
-        private static string Glued(List<string> words)
+        internal static string Glued(List<string> words)
         {
             var name = string.Concat(words);
             foreach (var suffix in new[] { "vevo", "official", "music", "topic" })

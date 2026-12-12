@@ -207,9 +207,7 @@ final class ConvertSession {
             guard !Task.isCancelled, rows.indices.contains(i), rows[i].source == song else { return }
             var (ranked, confidence) = SongMatching.rank(results, for: song)
             if confidence != .confident {
-                // A second, plainer search: the name alone with the main artist (no version words, no extras).
-                let plain = ([SongMatching.parts(song.title).base, song.artists.first.map { SongMatching.normalize($0.name) }]
-                    .compactMap { $0 }).joined(separator: " ")
+                let plain = SongMatching.secondQuery(for: song, nothingFound: confidence == .notFound)
                 if !plain.isEmpty, let more = try? await search(plain, on: target), !more.isEmpty {
                     results += more
                     (ranked, confidence) = SongMatching.rank(results, for: song)

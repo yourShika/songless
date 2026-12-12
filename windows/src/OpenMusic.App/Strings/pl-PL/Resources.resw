@@ -5224,6 +5224,10 @@
     <value>Stal</value>
     <comment>Steel</comment>
   </data>
+  <data name="T_B539F56E" xml:space="preserve">
+    <value>Zostaw ją bez zmian i utwórz nową playlistę</value>
+    <comment>Leave it as it is and make a new playlist</comment>
+  </data>
   <data name="T_B568A370" xml:space="preserve">
     <value>Jedna aplikacja, wszystkie serwisy</value>
     <comment>One app, every service</comment>

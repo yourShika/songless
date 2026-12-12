@@ -292,7 +292,7 @@ public sealed partial class ConvertPage : Page
         search.Click += async (_, _) =>
         {
             _preview.Stop();
-            if (await ConvertParts.SearchAsync(_session!, row) is { } picked)
+            if (await ConvertParts.SearchAsync(_session!, row, _preview) is { } picked)
             {
                 _session!.Choose(row, picked);
                 if (picked.Provider != _session.Target.Id && !_session.SaveAsMix)

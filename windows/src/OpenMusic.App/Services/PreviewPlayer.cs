@@ -18,6 +18,9 @@ public sealed class PreviewPlayer
     private static AppServices S => App.Services;
     private CancellationTokenSource? _run;
     private bool _pausedMain;
+    /// <summary>Counts up when a planned resume no longer counts.</summary>
+    private int _resume;
+    private bool _watching, _mainPlays;
     private readonly HashSet<string> _failed = [];
 
     /// <summary>The song previewing now, or loading.</summary>
@@ -52,6 +55,8 @@ public sealed class PreviewPlayer
             S.Player.Pause();
             _pausedMain = true;
         }
+        _resume++;
+        Watch(true);
         Changed?.Invoke();
         MediaPlayer? player = null;
         MediaSource? source = null;
@@ -100,6 +105,7 @@ public sealed class PreviewPlayer
                 IsLoading = false;
                 Changed?.Invoke();
                 if (_pausedMain) _ = ResumeMainAsync();
+                else Watch(false);
             }
         }
     }
@@ -107,10 +113,35 @@ public sealed class PreviewPlayer
     /// <summary>The music goes on a moment after the last preview, unless another one starts.</summary>
     private async Task ResumeMainAsync()
     {
+        var mine = ++_resume;
         await Task.Delay(1500);
-        if (Active is not null || !_pausedMain) return;
+        if (mine != _resume || Active is not null || !_pausedMain) return;
         _pausedMain = false;
+        Watch(false);
         if (!S.Player.IsPlaying) S.Player.Resume();
+    }
+
+    /// <summary>Follows the main player while a preview plays or the music waits for its end.</summary>
+    private void Watch(bool on)
+    {
+        if (on == _watching) return;
+        _watching = on;
+        _mainPlays = S.Player.IsPlaying;
+        if (on) S.Player.PropertyChanged += OnMainChanged;
+        else S.Player.PropertyChanged -= OnMainChanged;
+    }
+
+    /// <summary>The listener started the music meanwhile: the preview gives way, and what the music does from here on is
+    /// theirs. The pause above may still be on its way, so only a start after a stop counts.</summary>
+    private void OnMainChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(S.Player.IsPlaying)) return;
+        var started = S.Player.IsPlaying && !_mainPlays;
+        _mainPlays = S.Player.IsPlaying;
+        if (!started) return;
+        _pausedMain = false;
+        if (Active is null) Watch(false);
+        else Stop();
     }
 
     private static async Task OpenAsync(MediaPlayer player, MediaSource source, CancellationToken ct)
