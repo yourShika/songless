@@ -67,13 +67,13 @@ internal sealed class CanvasLayer
         // Any setting saved (the volume too): only the Canvas switch matters, and Refresh sees whether it changed.
         App.Services.Settings.Changed += () => host.DispatcherQueue.TryEnqueue(() =>
         {
-            if (OnScreen) Refresh(force: false);
+            if (Wanted) Refresh(force: false);
         });
         WindowSight.Changed += Resume;
         CanvasVideos.ChoicesChanged += () => host.DispatcherQueue.TryEnqueue(() =>
         {
             _trackId = null;
-            if (OnScreen) Refresh(force: true);
+            if (Wanted) Refresh(force: true);
         });
         // The zoomed picture stays inside the view.
         ElementCompositionPreview.GetElementVisual(host).Clip = ElementCompositionPreview.GetElementVisual(host).Compositor.CreateInsetClip();
@@ -106,14 +106,18 @@ internal sealed class CanvasLayer
     /// <summary>For the self-test: whether a clip is there, and whether it moves.</summary>
     internal string DebugState => $"clip {(_media is null ? "none" : "ready")}, watch {(_watch.IsEnabled ? "running" : "off")}, {_media?.PlaybackSession.PlaybackState} at {_media?.PlaybackSession.Position.TotalSeconds:0.00}";
 
-    /// <summary>Open and to be seen. Behind other windows, minimized or in the tray nobody sees a clip, so none runs (or
-    /// is looked up) until the window is back; nor while Game Mode rests it.</summary>
-    private bool OnScreen => _visible && !_covered && !WindowSight.Rests;
+    /// <summary>Open, so the song's clip is looked up and opened. Also behind other windows: it waits there on its first
+    /// picture, the right one the moment the window is seen again. Not while minimized or in the tray (it's looked up on
+    /// the way back), nor while Game Mode rests it.</summary>
+    private bool Wanted => _visible && !_covered && !WindowSight.Away && !GameMode.Active;
+
+    /// <summary>Open and to be seen, so the clip runs.</summary>
+    private bool OnScreen => Wanted && !WindowSight.OutOfSight;
 
     /// <summary>Shown or hidden another way: a song that changed meanwhile gets its clip, and the clip runs or waits.</summary>
     private void Resume()
     {
-        if (OnScreen) Refresh(force: false);
+        if (Wanted) Refresh(force: false);
         UpdatePlayback();
     }
 
@@ -164,8 +168,8 @@ internal sealed class CanvasLayer
         switch (e.PropertyName)
         {
             case nameof(PlayerViewModel.Title) or nameof(PlayerViewModel.Service) or nameof(PlayerViewModel.HasTrack):
-                if (OnScreen) Refresh(force: false);
-                else if (GameMode.Active && _clip is not null && App.Services.Player.Current is { } now && YouTubeMusicProvider.CanvasKey(now) != _trackId) Drop();
+                if (Wanted) Refresh(force: false);
+                else if (WindowSight.Rests && _trackId is not null && App.Services.Player.Current is { } now && YouTubeMusicProvider.CanvasKey(now) != _trackId) Drop();
                 break;
             case nameof(PlayerViewModel.IsPlaying):
                 UpdatePlayback();
@@ -295,10 +299,11 @@ internal sealed class CanvasLayer
                     Ready();
                 });
         };
-        // A paused song still shows the Canvas's first frame (it starts moving with the song).
+        // A paused song still shows the Canvas's first frame (it starts moving with the song), and so does a window behind
+        // others (it starts moving once that is seen).
         media.MediaOpened += (_, _) => _host.DispatcherQueue.TryEnqueue(() =>
         {
-            if (!ReferenceEquals(media, _media) || _player.IsPlaying) return;
+            if (!ReferenceEquals(media, _media) || (OnScreen && _player.IsPlaying)) return;
             media.PlaybackSession.Position = TimeSpan.Zero;
             Ready();
         });
@@ -439,8 +444,8 @@ internal sealed class CanvasLayer
         }
     }
 
-    /// <summary>Game Mode looks up no clips: the next song shows its cover, not the last one's Canvas. Once the game is
-    /// over, the song playing then gets its own.</summary>
+    /// <summary>No clips are looked up in Game Mode, nor for a minimized window: the next song shows its cover, not the last
+    /// one's Canvas. Once the game is over or the window is back, the song playing then gets its own.</summary>
     private void Drop()
     {
         _lookup?.Cancel();

@@ -19,6 +19,12 @@ public static class PaneWidth
         return Math.Min(Keep(wanted), Math.Max(standard, double.IsFinite(room) ? room : standard));
     }
 
+    /// <summary>What is remembered once a drag (or a key) ends. Nothing moved: what was chosen before stays, also a width
+    /// this window has no room for.</summary>
+    /// <param name="before">How wide the pane was when the drag began.</param>
+    /// <param name="after">How wide it is now.</param>
+    public static double? Chosen(double? chosen, double before, double after) => Math.Abs(after - before) < 1 ? chosen : Keep(after);
+
     /// <summary>A dragged width as it's remembered: whole pixels within the limits.</summary>
     public static double Keep(double width) => Math.Round(Math.Clamp(width, Min, Max));
 }

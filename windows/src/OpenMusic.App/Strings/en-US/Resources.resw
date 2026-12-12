@@ -4784,6 +4784,10 @@
     <value>YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself.</value>
     <comment>YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself.</comment>
   </data>
+  <data name="T_EED05926" xml:space="preserve">
+    <value>{0} dB · can't get any louder</value>
+    <comment>{0} dB · can't get any louder</comment>
+  </data>
   <data name="T_EEF62613" xml:space="preserve">
     <value>Quick Bass Cut</value>
     <comment>Quick Bass Cut</comment>

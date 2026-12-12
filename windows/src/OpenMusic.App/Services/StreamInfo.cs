@@ -14,6 +14,9 @@ internal static class StreamInfo
 
     private static AppServices S => App.Services;
 
+    /// <summary>The device whose song the bar shows instead of this PC's; null in full screen, which shows this PC's.</summary>
+    public static string? Elsewhere => Transport.Remote is { } r && !ShellPage.Current.IsFullscreenLyricsOpen ? r.Device.Name : null;
+
     public static IReadOnlyList<Line> Lines(Track track, string output)
     {
         var lines = new List<Line>();
@@ -28,8 +31,8 @@ internal static class StreamInfo
 
         // Spotify's app or Connect plays its songs itself.
         var ownEngine = track.Provider != ProviderId.Spotify;
-        var stream = ownEngine ? S.Engine.CurrentStream : null;
-        var decoded = ownEngine ? S.Engine.CurrentDecoded : null;
+        var stream = ownEngine ? S.Engine.StreamOf(track) : null;
+        var decoded = ownEngine ? S.Engine.DecodedOf(track) : null;
         var saved = stream is { Url.IsFile: true } ? DownloadCenter.Shared.Store.Get(DownloadStore.SongId(track)) : null;
         Add("from", T("Plays From"), !ownEngine ? "Spotify Connect"
             : saved is not null ? $"{T("Downloaded")} · {DownloadCenter.FormatBytes(saved.Bytes)}"
@@ -54,7 +57,10 @@ internal static class StreamInfo
     private static string Loudness(double? db)
     {
         if (!S.Player.NormalizationEnabled) return T("Sound Check is off");
-        return StreamText.AdjustmentDb(db) is { } change ? F("{0} dB", change.ToString("+0.0;\u22120.0;0", CultureInfo.CurrentUICulture)) : T("Not known");
+        // A quiet song is raised only as far as the volume leaves room (Loudness.PlayerVolume).
+        if (StreamText.AdjustmentDb(db, StreamText.RoomDb(S.Engine.Volume)) is not { } change) return T("Not known");
+        var number = change.ToString("+0.0;\u22120.0;0", CultureInfo.CurrentUICulture);
+        return change < StreamText.AdjustmentDb(db) ? F("{0} dB · can't get any louder", number) : F("{0} dB", number);
     }
 
     private static string Transitions(Track track)

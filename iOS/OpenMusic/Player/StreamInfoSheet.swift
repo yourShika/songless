@@ -13,8 +13,6 @@ extension AppModel {
         let id: String
         let title: String
         let value: String
-        /// Shown instead of `value` where the name only exists as a view's text (a preset, a transition).
-        var shown: Text?
     }
 
     /// How the playing song plays, as far as the engine and AVPlayer know. Nothing in it names an address or an
@@ -22,11 +20,11 @@ extension AppModel {
     func streamInfo() async -> [StreamInfoLine] {
         guard let track = player.current else { return [] }
         let engine = player.provider(for: track.provider)?.playbackEngine as? AVPlaybackEngine
-        let facts = await engine?.streamFacts()
+        let facts = await engine?.streamFacts(for: track)
         guard player.current?.id == track.id else { return [] }
         var lines: [StreamInfoLine] = []
-        func add(_ id: String, _ title: String.LocalizationValue, _ value: String?, shown: Text? = nil) {
-            if let value { lines.append(StreamInfoLine(id: id, title: String(localized: title, bundle: .app), value: value, shown: shown)) }
+        func add(_ id: String, _ title: String.LocalizationValue, _ value: String?) {
+            if let value { lines.append(StreamInfoLine(id: id, title: String(localized: title, bundle: .app), value: value)) }
         }
         func text(_ key: String.LocalizationValue) -> String { String(localized: key, bundle: .app) }
 
@@ -54,12 +52,12 @@ extension AppModel {
         add("output", "Output Device", engine == nil ? nil : playback.outputs.currentDevice?.name)
         let eq = Equalizer.shared
         if engine != nil, eq.isOn, let preset = eq.preset {
-            add("equalizer", "Equalizer", preset.rawValue, shown: Text(preset.title))
+            add("equalizer", "Equalizer", preset.name)
         } else {
             add("equalizer", "Equalizer", engine != nil && eq.isOn ? text("Custom") : text("Off"))
         }
         if let choice = transition(after: track) {
-            add("transitions", "Transitions", "\(choice.style.rawValue) \(choice.beats)", shown: transitionLine(choice))
+            add("transitions", "Transitions", transitionName(choice))
         } else {
             let seconds = Int(playback.settings.crossfadeSeconds.rounded())
             add("transitions", "Transitions", seconds > 0 ? text("Crossfade · \(seconds) s") : text("Off"))
@@ -70,9 +68,13 @@ extension AppModel {
 
     private func loudnessText(_ facts: StreamFacts?) -> String {
         guard playback.settings.normalizeVolume else { return String(localized: "Sound Check is off", bundle: .app) }
-        guard let change = StreamText.adjustmentDB(loudnessDB: facts?.loudnessDB) else { return String(localized: "Not known", bundle: .app) }
-        let number = abs(change).formatted(.number.precision(.fractionLength(change == 0 ? 0 : 1)).locale(locale))
-        return String(localized: "\((change > 0 ? "+" : change < 0 ? "−" : "") + number) dB", bundle: .app)
+        guard let wanted = StreamText.adjustmentDB(loudnessDB: facts?.loudnessDB),
+              let change = StreamText.adjustmentDB(loudnessDB: facts?.loudnessDB, roomDB: facts?.loudnessRoomDB)
+        else { return String(localized: "Not known", bundle: .app) }
+        let size = abs(change).formatted(.number.precision(.fractionLength(change == 0 ? 0 : 1)).locale(locale))
+        let number = (change > 0 ? "+" : change < 0 ? "−" : "") + size
+        return change < wanted ? String(localized: "\(number) dB · can't get any louder", bundle: .app)
+            : String(localized: "\(number) dB", bundle: .app)
     }
 
     /// The one into the next song, where the listener picked one or Flow is on; nil when the crossfade setting applies.
@@ -93,6 +95,52 @@ extension AppModel {
         case let (start?, nil): String(localized: "On · starts at \(time(start))", bundle: .app)
         case let (nil, end?): String(localized: "On · ends at \(time(end))", bundle: .app)
         default: String(localized: "On · nothing to skip", bundle: .app)
+        }
+    }
+}
+
+/// `transitionLine` as a string, to be copied too.
+private func transitionName(_ choice: TransitionChoice) -> String {
+    let name = choice.style.name
+    if choice.style == .cut { return name }
+    if choice.isAutomaticLength { return choice.style == .auto ? name : String(localized: "\(name) · Automatic Length", bundle: .app) }
+    return String(localized: "\(name) · \(choice.beats) beats", bundle: .app)
+}
+
+private extension TransitionStyle {
+    /// `title` as a string.
+    var name: String {
+        switch self {
+        case .auto: String(localized: "Flow (Automatic)", bundle: .app)
+        case .blend: String(localized: "Blend", bundle: .app)
+        case .filter: String(localized: "Filter Sweep", bundle: .app)
+        case .echo: String(localized: "Echo Out", bundle: .app)
+        case .cut: String(localized: "Cut on the Beat", bundle: .app)
+        case .fade: String(localized: "Crossfade", bundle: .app)
+        }
+    }
+}
+
+private extension Equalizer.Preset {
+    /// `title` as a string.
+    var name: String {
+        switch self {
+        case .flat: String(localized: "Flat", bundle: .app)
+        case .bassBoost: String(localized: "Bass Booster", bundle: .app)
+        case .bassReducer: String(localized: "Bass Reducer", bundle: .app)
+        case .trebleBoost: String(localized: "Treble Booster", bundle: .app)
+        case .trebleReducer: String(localized: "Treble Reducer", bundle: .app)
+        case .vocal: String(localized: "Vocal Booster", bundle: .app)
+        case .loudness: String(localized: "Loudness", bundle: .app)
+        case .rock: String(localized: "Rock", bundle: .app)
+        case .pop: String(localized: "Pop", bundle: .app)
+        case .electronic: String(localized: "Electronic", bundle: .app)
+        case .hipHop: String(localized: "Hip-Hop", bundle: .app)
+        case .acoustic: String(localized: "Acoustic", bundle: .app)
+        case .classical: String(localized: "Classical", bundle: .app)
+        case .jazz: String(localized: "Jazz", bundle: .app)
+        case .lateNight: String(localized: "Late Night", bundle: .app)
+        case .smallSpeakers: String(localized: "Small Speakers", bundle: .app)
         }
     }
 }
@@ -118,7 +166,7 @@ struct StreamInfoSheet: View {
                 Section {
                     ForEach(lines) { line in
                         LabeledContent {
-                            (line.shown ?? Text(verbatim: line.value)).multilineTextAlignment(.trailing)
+                            Text(verbatim: line.value).multilineTextAlignment(.trailing)
                         } label: {
                             Text(verbatim: line.title)
                         }

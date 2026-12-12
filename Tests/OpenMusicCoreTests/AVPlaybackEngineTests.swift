@@ -26,6 +26,18 @@ struct AVPlaybackEngineTests {
         #expect(!engine.isTimeObserverAttached)
     }
 
+    /// Stream Info: the facts are the asked song's, never those of the song the player still has.
+    @Test func streamFactsBelongToTheirSong() async throws {
+        let url = try AudioFixture.tone(seconds: 6)
+        let engine = AVPlaybackEngine(resolver: FakeResolver(urls: [url]))
+        #expect(await engine.streamFacts(for: track) == nil)
+        try await engine.load(track, startAt: 0, autoplay: false)
+        #expect(await engine.streamFacts(for: track)?.isFile == true)
+        #expect(await engine.streamFacts(for: nextTrack) == nil)
+        engine.stop()
+        #expect(await engine.streamFacts(for: track) == nil)
+    }
+
     @Test func startsAtRequestedPositionPaused() async throws {
         let url = try AudioFixture.tone(seconds: 6)
         let engine = AVPlaybackEngine(resolver: FakeResolver(urls: [url]))

@@ -44,11 +44,15 @@ public static class StreamText
     }
 
     /// <summary>What Sound Check does to a song this many dB above the reference, in tenths of a dB: down to −12, up to
-    /// +6. Null when the loudness isn't known.</summary>
-    public static double? AdjustmentDb(double? loudnessDb)
+    /// +6, and up no further than <paramref name="roomDb"/> where the player can't go louder than full (null: it can).
+    /// Null when the loudness isn't known.</summary>
+    public static double? AdjustmentDb(double? loudnessDb, double? roomDb = null)
     {
         if (loudnessDb is not { } loudness || !double.IsFinite(loudness)) return null;
-        var db = Math.Round(Math.Clamp(-loudness, -12, 6) * 10, MidpointRounding.AwayFromZero) / 10;
+        var db = Math.Round(Math.Min(Math.Clamp(-loudness, -12, 6), roomDb ?? 6) * 10, MidpointRounding.AwayFromZero) / 10;
         return db == 0 ? 0 : db; // no "−0"
     }
+
+    /// <summary>How far a song can still be raised at this volume (0…1) before the player is at full.</summary>
+    public static double RoomDb(double volume) => volume > 0 ? Math.Max(0, -20 * Math.Log10(volume)) : double.PositiveInfinity;
 }

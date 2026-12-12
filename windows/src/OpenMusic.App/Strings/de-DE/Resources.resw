@@ -2968,6 +2968,10 @@
     <value>Sichere deine Playlists, deinen Verlauf und deine Einstellungen als Datei.</value>
     <comment>Save a backup of your playlists, history and settings as a file.</comment>
   </data>
+  <data name="T_5A127356" xml:space="preserve">
+    <value>Für ein paar Sekunden, über einer App im Vollbild. Klicks gehen hindurch, und {0} ändert nichts am Spiel. Ein Spiel im exklusiven Vollbild verdeckt sie: Wähle dort das randlose Fenster oder hier einen anderen Bildschirm.</value>
+    <comment>For a few seconds, over an app that fills the screen. Clicks go through it, and {0} changes nothing in the game. A game in exclusive full screen covers it: pick borderless window there, or another screen here.</comment>
+  </data>
   <data name="T_5A329FAE" xml:space="preserve">
     <value>Open Source</value>
     <comment>Open Source</comment>
@@ -3323,10 +3327,6 @@
   <data name="T_64EDBB31" xml:space="preserve">
     <value>Canvas einschalten</value>
     <comment>Turn On Canvas</comment>
-  </data>
-  <data name="T_64F9DB96" xml:space="preserve">
-    <value>Für ein paar Sekunden, über einer App im Vollbild. Klicks gehen hindurch, und {0} ändert nichts am Spiel. Ein Spiel im exklusiven Vollbild verdeckt sie: Wähle dort das randlose Fenster.</value>
-    <comment>For a few seconds, over an app that fills the screen. Clicks go through it, and {0} changes nothing in the game. A game in exclusive full screen covers it: pick borderless window there.</comment>
   </data>
   <data name="T_6522B39C" xml:space="preserve">
     <value>Deine Songless-Playlists, dein Hörverlauf für die Statistik und deine Übergänge gehen an diesen Hub und sind auf seinen anderen Geräten gleich.</value>
@@ -6348,6 +6348,10 @@
     <value>„{0}“ wird ganz geladen, um alles zu sortieren …</value>
     <comment>Loading all of “{0}” to sort it…</comment>
   </data>
+  <data name="T_C78A15F8" xml:space="preserve">
+    <value>Dieser Song ist auf {0}. Stream-Info gibt es für Songs auf diesem PC.</value>
+    <comment>This song is on {0}. Stream Info is for songs on this PC.</comment>
+  </data>
   <data name="T_C80631F3" xml:space="preserve">
     <value>Umbenennen</value>
     <comment>Rename</comment>
@@ -7523,6 +7527,10 @@
   <data name="T_EE46E613" xml:space="preserve">
     <value>YouTube Music, Spotify und SoundCloud in einem Player, mit eigenen Playlists über alle Dienste hinweg. Kein Account bei uns, kein Server von uns: Alles bleibt auf deinem iPhone oder auf einem Server, den du selbst betreibst.</value>
     <comment>YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself.</comment>
+  </data>
+  <data name="T_EED05926" xml:space="preserve">
+    <value>{0} dB · lauter geht nicht</value>
+    <comment>{0} dB · can't get any louder</comment>
   </data>
   <data name="T_EEF62613" xml:space="preserve">
     <value>Schnelle Bassabsenkung</value>

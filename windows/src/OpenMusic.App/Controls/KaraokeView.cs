@@ -98,7 +98,7 @@ internal sealed partial class KaraokeView : Grid
         {
             case nameof(PlayerViewModel.Position):
                 Anchor();
-                if (!_rendering && !WindowSight.OutOfSight) Render();
+                if (!_rendering && MayBeSeen) Render();
                 break;
             case nameof(PlayerViewModel.IsPlaying):
                 Anchor();
@@ -135,8 +135,11 @@ internal sealed partial class KaraokeView : Grid
         WindowSight.Moves(this, shown && Player.IsPlaying);
         // Unseen, it stands still; the moment it's back, it's drawn where the song is.
         SetRendering(shown && Player.IsPlaying && !WindowSight.OutOfSight);
-        if (shown && !WindowSight.OutOfSight) Render();
+        if (shown && MayBeSeen) Render();
     }
+
+    /// <summary>Paused, it is drawn even when nobody seems to look: then nothing notices the window being uncovered.</summary>
+    private static bool MayBeSeen => !WindowSight.OutOfSight || !Player.IsPlaying;
 
     /// <summary>Settings › Lyrics Size changed, or the theme: everything is made again.</summary>
     internal void Rebuild()

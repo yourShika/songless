@@ -759,7 +759,7 @@
     "Select Several Songs": "Mehrere Songs auswählen",
     "Overlay at a Song Change": "Einblendung beim Songwechsel",
     "Show the New Song over Games": "Neuen Song über Spielen einblenden",
-    "For a few seconds, over an app that fills the screen. Clicks go through it, and {0} changes nothing in the game. A game in exclusive full screen covers it: pick borderless window there.": "Für ein paar Sekunden, über einer App im Vollbild. Klicks gehen hindurch, und {0} ändert nichts am Spiel. Ein Spiel im exklusiven Vollbild verdeckt sie: Wähle dort das randlose Fenster.",
+    "For a few seconds, over an app that fills the screen. Clicks go through it, and {0} changes nothing in the game. A game in exclusive full screen covers it: pick borderless window there, or another screen here.": "Für ein paar Sekunden, über einer App im Vollbild. Klicks gehen hindurch, und {0} ändert nichts am Spiel. Ein Spiel im exklusiven Vollbild verdeckt sie: Wähle dort das randlose Fenster oder hier einen anderen Bildschirm.",
     "Over Every App": "Über jeder App",
     "Also when the app in front doesn't fill the screen, unless it's {0} itself.": "Auch wenn die App vorn nicht das ganze Bild füllt, außer es ist {0} selbst.",
     "Screen": "Bildschirm",
@@ -784,7 +784,8 @@
     "On now: {0} is running.": "Gerade an: {0} läuft.",
     "On now: a game is running.": "Gerade an: Ein Spiel läuft.",
     "Game Mode is on": "Der Spielmodus ist an",
-    "The next downloads start when the game is over.": "Die nächsten Downloads starten, wenn das Spiel vorbei ist."
+    "The next downloads start when the game is over.": "Die nächsten Downloads starten, wenn das Spiel vorbei ist.",
+    "This song is on {0}. Stream Info is for songs on this PC.": "Dieser Song ist auf {0}. Stream-Info gibt es für Songs auf diesem PC."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1547,7 +1548,7 @@
     "Select Several Songs": "Zaznacz kilka utworów",
     "Overlay at a Song Change": "Nakładka przy zmianie utworu",
     "Show the New Song over Games": "Pokazuj nowy utwór nad grami",
-    "For a few seconds, over an app that fills the screen. Clicks go through it, and {0} changes nothing in the game. A game in exclusive full screen covers it: pick borderless window there.": "Przez kilka sekund, nad aplikacją na pełnym ekranie. Kliknięcia przechodzą przez nią, a {0} niczego nie zmienia w grze. Gra na wyłącznym pełnym ekranie ją zasłania: wybierz w niej okno bez ramek.",
+    "For a few seconds, over an app that fills the screen. Clicks go through it, and {0} changes nothing in the game. A game in exclusive full screen covers it: pick borderless window there, or another screen here.": "Przez kilka sekund, nad aplikacją na pełnym ekranie. Kliknięcia przechodzą przez nią, a {0} niczego nie zmienia w grze. Gra na wyłącznym pełnym ekranie ją zasłania: wybierz w niej okno bez ramek albo tutaj inny ekran.",
     "Over Every App": "Nad każdą aplikacją",
     "Also when the app in front doesn't fill the screen, unless it's {0} itself.": "Także gdy aplikacja na wierzchu nie zajmuje całego ekranu, chyba że to {0}.",
     "Screen": "Ekran",
@@ -1572,6 +1573,7 @@
     "On now: {0} is running.": "Teraz włączony: działa {0}.",
     "On now: a game is running.": "Teraz włączony: działa gra.",
     "Game Mode is on": "Tryb gry jest włączony",
-    "The next downloads start when the game is over.": "Następne pobierania ruszą po zakończeniu gry."
+    "The next downloads start when the game is over.": "Następne pobierania ruszą po zakończeniu gry.",
+    "This song is on {0}. Stream Info is for songs on this PC.": "Ten utwór jest na urządzeniu {0}. Informacje o strumieniu dotyczą utworów na tym komputerze."
   }
 }

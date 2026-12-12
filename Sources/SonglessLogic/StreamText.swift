@@ -36,11 +36,17 @@ public enum StreamText {
         return Int((Double(bytes) * 8 / seconds / 1000).rounded())
     }
 
-    /// What Sound Check does to a song this many dB above the reference, in tenths of a dB: down to -12, up to +6.
-    /// Nil when the loudness isn't known.
-    public static func adjustmentDB(loudnessDB: Double?) -> Double? {
+    /// What Sound Check does to a song this many dB above the reference, in tenths of a dB: down to -12, up to +6, and up
+    /// no further than `roomDB` where the player can't go louder than full (nil: it can). Nil when the loudness isn't
+    /// known.
+    public static func adjustmentDB(loudnessDB: Double?, roomDB: Double? = nil) -> Double? {
         guard let loudnessDB, loudnessDB.isFinite else { return nil }
-        let db = (min(6, max(-12, -loudnessDB)) * 10).rounded() / 10
+        let db = (min(roomDB ?? 6, min(6, max(-12, -loudnessDB))) * 10).rounded() / 10
         return db == 0 ? 0 : db // no "-0"
+    }
+
+    /// How far a song can still be raised at this volume (0...1) before the player is at full.
+    public static func roomDB(volume: Double) -> Double {
+        volume > 0 ? max(0, -20 * log10(volume)) : .infinity
     }
 }

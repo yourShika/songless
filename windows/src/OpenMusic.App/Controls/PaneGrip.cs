@@ -17,6 +17,7 @@ namespace OpenMusic.App.Controls;
 internal sealed partial class PaneGrip : UserControl
 {
     private readonly Border _line;
+    private bool _pressed;
     private bool _dragging;
     private bool _over;
     private double _startX;
@@ -24,8 +25,10 @@ internal sealed partial class PaneGrip : UserControl
 
     /// <summary>The pane's width now.</summary>
     public Func<double> PaneWidthNow { get; init; } = () => 0;
-    /// <summary>The listener asks for this width while dragging; <c>done</c>: to be remembered.</summary>
-    public event Action<double, bool>? Resized;
+    /// <summary>The listener asks for this width, and may go on.</summary>
+    public event Action<double>? Dragged;
+    /// <summary>Let go, with the width before it all: the one now is to be remembered.</summary>
+    public event Action<double>? Released;
     public event Action? ResetRequested;
 
     public PaneGrip()
@@ -53,7 +56,7 @@ internal sealed partial class PaneGrip : UserControl
         PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.Pointer.PointerDeviceType == PointerDeviceType.Mouse) return;
-            _dragging = CapturePointer(e.Pointer);
+            _pressed = CapturePointer(e.Pointer);
             _startX = X(e);
             _startWidth = PaneWidthNow();
             e.Handled = true;
@@ -61,9 +64,12 @@ internal sealed partial class PaneGrip : UserControl
         };
         PointerMoved += (_, e) =>
         {
-            if (!_dragging) return;
-            Resized?.Invoke(_startWidth + _startX - X(e), false);
+            if (!_pressed) return;
             e.Handled = true;
+            // A click trembles a little; that is no drag.
+            if (!_dragging && Math.Abs(X(e) - _startX) < 3) return;
+            _dragging = true;
+            Dragged?.Invoke(_startWidth + _startX - X(e));
         };
         PointerReleased += (_, e) => End();
         PointerCaptureLost += (_, _) => End();
@@ -76,8 +82,8 @@ internal sealed partial class PaneGrip : UserControl
         {
             switch (e.Key)
             {
-                case VirtualKey.Left: Resized?.Invoke(PaneWidthNow() + PaneWidth.Step, true); break;
-                case VirtualKey.Right: Resized?.Invoke(PaneWidthNow() - PaneWidth.Step, true); break;
+                case VirtualKey.Left: SetWidth(PaneWidthNow() + PaneWidth.Step); break;
+                case VirtualKey.Right: SetWidth(PaneWidthNow() - PaneWidth.Step); break;
                 case VirtualKey.Home: ResetRequested?.Invoke(); break;
                 default: return;
             }
@@ -90,18 +96,27 @@ internal sealed partial class PaneGrip : UserControl
 
     private void End()
     {
-        if (!_dragging) return;
-        _dragging = false;
+        if (!_pressed) return;
+        var dragged = _dragging;
+        _pressed = _dragging = false;
         ReleasePointerCaptures();
         Show(_over);
         // Pressed without moving it (the first half of a double click) is no choice.
-        if (Math.Abs(PaneWidthNow() - _startWidth) >= 1) Resized?.Invoke(PaneWidthNow(), true);
+        if (dragged) Released?.Invoke(_startWidth);
+    }
+
+    /// <summary>In one go: a key, or a screen reader.</summary>
+    internal void SetWidth(double width)
+    {
+        var before = PaneWidthNow();
+        Dragged?.Invoke(width);
+        Released?.Invoke(before);
     }
 
     private void Show(bool over)
     {
         _over = over;
-        _line.Opacity = over || _dragging ? 1 : 0;
+        _line.Opacity = over || _pressed ? 1 : 0;
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
@@ -118,6 +133,6 @@ internal sealed partial class PaneGrip : UserControl
         public double Minimum => PaneWidth.Min;
         public double Maximum => PaneWidth.Max;
         public double Value => owner.PaneWidthNow();
-        public void SetValue(double value) => owner.Resized?.Invoke(value, true);
+        public void SetValue(double value) => owner.SetWidth(value);
     }
 }

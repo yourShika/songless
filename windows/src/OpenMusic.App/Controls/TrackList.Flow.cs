@@ -40,8 +40,19 @@ public sealed partial class TrackList
     private void WatchFlowSettings()
     {
         void Changed() => DispatcherQueue.TryEnqueue(UpdateFlowRows);
-        Loaded += (_, _) => App.Services.Settings.Changed += Changed;
-        Unloaded += (_, _) => App.Services.Settings.Changed -= Changed;
+        Loaded += (_, _) =>
+        {
+            App.Services.Settings.Changed += Changed;
+            ScheduleVisible(); // a page shown again asks for its rows anew
+        };
+        Unloaded += (_, _) =>
+        {
+            App.Services.Settings.Changed -= Changed;
+            // Nobody looks at these rows any more: none of them is measured, now or after a game.
+            if (IsLoaded) return;
+            _waiting.Clear();
+            GameMode.Forget(Pump);
+        };
     }
 
     /// <summary>Each row knows whether a song follows it (as shown, filtered or not) and the transition picked into it.</summary>
@@ -97,7 +108,7 @@ public sealed partial class TrackList
     /// <summary>The rows on screen now wait their turn; rows scrolled away before it aren't measured.</summary>
     private void QueueVisible()
     {
-        if (!_flow || List.ItemsPanelRoot is not ItemsStackPanel panel || panel.FirstVisibleIndex < 0) return;
+        if (!_flow || !IsLoaded || List.ItemsPanelRoot is not ItemsStackPanel panel || panel.FirstVisibleIndex < 0) return;
         var visible = new List<TrackRow>();
         for (var i = panel.FirstVisibleIndex; i <= panel.LastVisibleIndex && i < _shown.Count; i++) visible.Add(_shown[i]);
         _waiting.RemoveAll(r => !visible.Contains(r));
@@ -113,6 +124,7 @@ public sealed partial class TrackList
 
     private void Pump()
     {
+        if (!IsLoaded) return;
         if (_flow && _waiting.Count > 0 && GameMode.HoldsBack(Pump)) return;
         // YouTube refused this network for a while: measuring waits (the rows ask again when they show up), as on the
         // iPhone.

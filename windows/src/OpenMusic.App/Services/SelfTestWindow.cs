@@ -24,7 +24,12 @@ internal static class SelfTestWindow
         {
             case "pane-width":
                 if (arg == "reset") shell.ResetPaneWidth();
-                else if (arg.Length > 0) shell.ResizePane(double.Parse(arg, CultureInfo.InvariantCulture), done: true);
+                else if (arg.Length > 0) {
+                    // "pane-width click" is a click on the edge that moves nothing.
+                    var before = shell.PaneWidthNow;
+                    shell.DragPane(arg == "click" ? before : double.Parse(arg, CultureInfo.InvariantCulture));
+                    shell.ReleasePane(before);
+                }
                 Log.Info($"selftest: pane is {shell.PaneWidthNow:0} wide, chosen {App.Services.Settings.Values.PaneWidth?.ToString("0", CultureInfo.InvariantCulture) ?? "none"}");
                 break;
             case "palette":
@@ -65,20 +70,27 @@ internal static class SelfTestWindow
             }
             case "stream-info":
             {
-                _ = StreamInfoDialog.ShowAsync();
+                // "stream-info twice": Ctrl+I pressed again before the dialog is up. "stream-info log" only logs.
+                if (arg != "log") _ = StreamInfoDialog.ShowAsync();
+                if (arg == "twice" && Dialogs.Current is null) _ = StreamInfoDialog.ShowAsync();
                 foreach (var line in StreamInfo.Lines(App.Services.Player.Current!, "")) Log.Info($"selftest: stream info {line.Id}: {line.Value}");
                 break;
             }
+            case "stream-delay":
+                // "stream-delay <ms>": the service takes so long to answer with a stream.
+                MockAudioResolver.Delay = TimeSpan.FromMilliseconds(int.Parse(arg, CultureInfo.InvariantCulture));
+                break;
             case "game-mode":
                 // "game-mode on", "game-mode off" as if a game ran or not, "game-mode auto" as it is, "game-mode" to see.
-                // "game-mode setting": the switch in Settings.
+                // "game-mode setting": the switch in Settings. "game-mode started": a game starts, and nobody has looked yet.
                 if (arg == "setting")
                 {
                     App.Services.Settings.Values.GameMode ^= true;
                     App.Services.Settings.Save();
                 }
+                else if (arg == "started") GameMode.ForceUnseen();
                 else if (arg.Length > 0) GameMode.Force(arg switch { "on" => true, "off" => false, _ => null });
-                Log.Info($"selftest: game mode {(GameMode.Active ? "on" : "off")} {GameMode.Program}, setting {App.Services.Settings.Values.GameMode}; {WindowSight.DebugState}; canvas {shell.NowPlayingCanvas.DebugState}; front {Desktop.Front()?.Info.Program}; downloads waiting {DownloadCenter.Shared.Pending.Count(p => !p.Running)}, running {DownloadCenter.Shared.Pending.Count(p => p.Running)}");
+                Log.Info($"selftest: game mode {GameMode.DebugState} {GameMode.Program}, setting {App.Services.Settings.Values.GameMode}; {WindowSight.DebugState}; canvas {shell.NowPlayingCanvas.DebugState}; front {Desktop.Front()?.Info.Program}; downloads waiting {DownloadCenter.Shared.Pending.Count(p => !p.Running)}, running {DownloadCenter.Shared.Pending.Count(p => p.Running)}");
                 break;
             case "sight":
                 // "sight covered", "sight free" as if other windows lay over it or not, "sight auto" as it is, "sight" to see.

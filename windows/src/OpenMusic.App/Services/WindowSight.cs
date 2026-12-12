@@ -19,12 +19,15 @@ internal static class WindowSight
     private static bool _covered;
     private static bool? _forced;
 
-    public static bool OutOfSight { get; private set; }
+    /// <summary>Minimized or in the tray. Being back says so itself, unlike being uncovered.</summary>
+    public static bool Away { get; private set; }
+
+    public static bool OutOfSight => Away || _covered;
 
     /// <summary>Pictures that move for their own sake stand still: nobody sees them, or a game needs the computer.</summary>
     public static bool Rests => OutOfSight || GameMode.Active;
 
-    /// <summary><see cref="OutOfSight"/> or <see cref="Rests"/> changed.</summary>
+    /// <summary><see cref="Away"/>, <see cref="OutOfSight"/> or <see cref="Rests"/> changed.</summary>
     public static event Action? Changed;
 
     /// <param name="hidden">Minimized or in the tray.</param>
@@ -47,32 +50,41 @@ internal static class WindowSight
     public static void Moves(object what, bool moving)
     {
         if (moving ? !Moving.Add(what) : !Moving.Remove(what)) return;
-        if (Moving.Count == (moving ? 1 : 0)) Look();
+        // The last one to stop: nobody looks any more, and what was seen last stands until somebody asks again.
+        if (Moving.Count == 0) Timer.Stop();
+        else if (moving && Moving.Count == 1) Look();
+    }
+
+    /// <summary>For what moves only now and then: whether it can be seen, asked of Windows when nothing else keeps the
+    /// answer fresh.</summary>
+    public static bool IsSeenNow()
+    {
+        if (Moving.Count == 0) Look();
+        return !OutOfSight;
     }
 
     /// <summary>Asks Windows now: minimized, restored, moved.</summary>
     public static void Look()
     {
         if (_window == IntPtr.Zero) return;
-        var hidden = _hidden();
-        if (!hidden && Moving.Count > 0)
+        var away = _hidden();
+        var covered = _covered;
+        if (!away)
         {
             var (own, above) = Desktop.Over(_window);
             // Cloaked: on another virtual desktop.
-            _covered = _forced ?? (Desktop.IsCloaked(_window) || OpenMusic.Core.Support.ScreenRect.IsCovered(own, above));
+            covered = _forced ?? (Desktop.IsCloaked(_window) || OpenMusic.Core.Support.ScreenRect.IsCovered(own, above));
         }
-        else if (Moving.Count == 0) _covered = false;
         // A minimized window says so itself when it's back.
-        if (Moving.Count > 0 && !hidden)
+        if (Moving.Count > 0 && !away)
         {
-            var pause = _covered ? Unseen : Seen;
+            var pause = covered ? Unseen : Seen;
             if (Timer.Interval != pause) Timer.Interval = pause;
             Timer.Start();
         }
         else Timer.Stop();
-        var unseen = hidden || _covered;
-        if (unseen == OutOfSight) return;
-        OutOfSight = unseen;
+        if (away == Away && covered == _covered) return;
+        (Away, _covered) = (away, covered);
         Changed?.Invoke();
     }
 
@@ -84,6 +96,6 @@ internal static class WindowSight
         Look();
     }
 
-    internal static string DebugState => $"{(OutOfSight ? "out of sight" : "in sight")}, {Moving.Count} moving ({string.Join(", ", Moving.Select(m => m.GetType().Name))}), looking {(Timer.IsEnabled ? $"every {Timer.Interval.TotalMilliseconds:0} ms" : "never")}";
+    internal static string DebugState => $"{(Away ? "away" : OutOfSight ? "out of sight" : "in sight")}, {Moving.Count} moving ({string.Join(", ", Moving.Select(m => m.GetType().Name))}), looking {(Timer.IsEnabled ? $"every {Timer.Interval.TotalMilliseconds:0} ms" : "never")}";
 #endif
 }

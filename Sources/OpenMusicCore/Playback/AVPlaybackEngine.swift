@@ -248,6 +248,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     var activeTapGain: Float? { active.tapGain?.value }
     /// What plays, for Stream Info.
     var activeStream: PlayableStream? { active.stream }
+    var activeTrack: Track? { active.track }
     var activeSilence: SilenceInfo? { active.silence }
 
     public init(resolver: any StreamResolver) {

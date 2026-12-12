@@ -39,4 +39,15 @@ import Testing
         #expect(StreamText.adjustmentDB(loudnessDB: nil) == nil)
         #expect(StreamText.adjustmentDB(loudnessDB: .nan) == nil)
     }
+
+    /// A quiet song at full volume stays as it is; a lower volume leaves room.
+    @Test func noLouderThanFull() {
+        #expect(StreamText.roomDB(volume: 1) == 0)
+        #expect(StreamText.adjustmentDB(loudnessDB: -4, roomDB: StreamText.roomDB(volume: 1)) == 0)
+        #expect(StreamText.adjustmentDB(loudnessDB: -4, roomDB: StreamText.roomDB(volume: 0.8)) == 1.9)
+        #expect(StreamText.adjustmentDB(loudnessDB: -4, roomDB: StreamText.roomDB(volume: 0.5)) == 4)
+        #expect(StreamText.adjustmentDB(loudnessDB: -4, roomDB: StreamText.roomDB(volume: 0)) == 4)
+        #expect(StreamText.adjustmentDB(loudnessDB: 4, roomDB: StreamText.roomDB(volume: 1)) == -4)
+        #expect(StreamText.adjustmentDB(loudnessDB: nil, roomDB: 0) == nil)
+    }
 }

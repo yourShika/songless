@@ -11,6 +11,9 @@ public struct StreamFacts: Sendable, Equatable {
     public var sampleRate: Double?
     public var channels: Int?
     public var loudnessDB: Double?
+    /// How far Sound Check can raise the song: nil where a tap does it, else what the volume leaves (AVPlayer only turns
+    /// down).
+    public var loudnessRoomDB: Double?
     public var duration: TimeInterval?
     /// Plays from a file on the phone.
     public var isFile = false
@@ -19,10 +22,12 @@ public struct StreamFacts: Sendable, Equatable {
 }
 
 public extension AVPlaybackEngine {
-    /// Nil while nothing is loaded. Reads what AVPlayer already has: no request of its own.
-    func streamFacts() async -> StreamFacts? {
-        guard let stream = activeStream else { return nil }
+    /// Nil while `track` isn't loaded yet (the player then still has the last song). Reads what AVPlayer already has: no
+    /// request of its own.
+    func streamFacts(for track: Track) async -> StreamFacts? {
+        guard activeTrack?.id == track.id, let stream = activeStream else { return nil }
         var facts = StreamFacts(mimeType: stream.mimeType, bitrate: stream.bitrate, loudnessDB: stream.loudnessDB,
+                                loudnessRoomDB: activeTapGain == nil ? StreamText.roomDB(volume: Double(volume)) : nil,
                                 duration: stream.duration, isFile: stream.url.isFileURL, silence: activeSilence)
         guard let item = activePlayer.currentItem else { return facts }
         if facts.bitrate == nil, let indicated = item.accessLog()?.events.last?.indicatedBitrate, indicated > 0 {
@@ -30,15 +35,15 @@ public extension AVPlaybackEngine {
         }
         // Loaded with the item once it is ready; before that it would wait for the network.
         guard item.status == .readyToPlay,
-              let track = item.tracks.lazy.compactMap(\.assetTrack).first(where: { $0.mediaType == .audio }) else { return facts }
-        if let format = try? await track.load(.formatDescriptions).first {
+              let audio = item.tracks.lazy.compactMap(\.assetTrack).first(where: { $0.mediaType == .audio }) else { return facts }
+        if let format = try? await audio.load(.formatDescriptions).first {
             facts.fourLetters = Self.letters(format.mediaSubType.rawValue)
             if let basic = format.audioStreamBasicDescription {
                 facts.sampleRate = basic.mSampleRate > 0 ? basic.mSampleRate : nil
                 facts.channels = basic.mChannelsPerFrame > 0 ? Int(basic.mChannelsPerFrame) : nil
             }
         }
-        if facts.bitrate == nil, let rate = try? await track.load(.estimatedDataRate), rate > 0 { facts.bitrate = Int(rate) }
+        if facts.bitrate == nil, let rate = try? await audio.load(.estimatedDataRate), rate > 0 { facts.bitrate = Int(rate) }
         return facts
     }
 

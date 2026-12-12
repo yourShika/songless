@@ -32,9 +32,9 @@ internal sealed class SongOverlayHost
         _shownId = track.Id;
         var values = _settings.Values;
         if (!values.SongOverlay) return;
-        var front = Desktop.Front()?.Info;
-        if (!SongOverlay.ShowsAtSongChange(values.SongOverlay, values.SongOverlayEverywhere, front?.Own == true, front?.FillsScreen == true,
-                Desktop.NotificationState() == FullscreenApps.ExclusiveState)) return;
+        var front = Desktop.Front();
+        if (!SongOverlay.ShowsAtSongChange(values.SongOverlay, values.SongOverlayEverywhere, front?.Info,
+                Desktop.NotificationState() == FullscreenApps.ExclusiveState, TargetScreen(front).Bounds)) return;
         Show();
     }
 
@@ -65,11 +65,18 @@ internal sealed class SongOverlayHost
         return _window;
     }
 
-    /// <summary>The screen picked in Settings, or the one the app in front is on; without the taskbar's place while that
-    /// can be seen.</summary>
+    /// <summary>The target screen's area, without the taskbar's place while that can be seen.</summary>
     private (ScreenRect Area, double Scale) Area()
     {
         var front = Desktop.Front();
+        var screen = TargetScreen(front);
+        var filled = front is { Info: { FillsScreen: true } info } && info.Monitor == screen.Bounds;
+        return (filled ? screen.Bounds : screen.WorkArea, screen.Scale);
+    }
+
+    /// <summary>The screen picked in Settings, or the one the app in front is on.</summary>
+    private Desktop.Screen TargetScreen((IntPtr Handle, FrontWindow Info)? front)
+    {
         var screens = Desktop.Screens();
         var picked = _settings.Values.SongOverlayScreen switch
         {
@@ -77,9 +84,7 @@ internal sealed class SongOverlayHost
             "primary" => screens.FirstOrDefault(s => s.Primary),
             var name => screens.FirstOrDefault(s => s.Name == name), // not connected now: as if none was picked
         };
-        var screen = picked ?? (front is { } f ? Desktop.MonitorOf(f.Handle) : screens.FirstOrDefault(s => s.Primary) ?? Desktop.MonitorOf(App.MainWindow!.Hwnd));
-        var filled = front is { Info: { FillsScreen: true } info } && info.Monitor == screen.Bounds;
-        return (filled ? screen.Bounds : screen.WorkArea, screen.Scale);
+        return picked ?? (front is { } f ? Desktop.MonitorOf(f.Handle) : screens.FirstOrDefault(s => s.Primary) ?? Desktop.MonitorOf(App.MainWindow!.Hwnd));
     }
 
     /// <summary>Goes with the main window: a window left would keep the app running.</summary>

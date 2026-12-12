@@ -38,6 +38,8 @@ internal sealed partial class CommandPalette : Grid
         AutomationProperties.SetName(_box, Strings.T("Command Palette"));
         AutomationProperties.SetAutomationId(_box, "PaletteBox");
         _list = new ListView { SelectionMode = ListViewSelectionMode.Single, IsItemClickEnabled = true, IsTabStop = false, MaxHeight = 440, Margin = new Thickness(-4, 0, -4, 0) };
+        // Lines are there at once: the standard transitions leave an empty space while the list grows.
+        _list.ItemContainerTransitions = [];
         AutomationProperties.SetName(_list, Strings.T("Command Palette"));
         AutomationProperties.SetAutomationId(_list, "PaletteList");
         _hint = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 0) };

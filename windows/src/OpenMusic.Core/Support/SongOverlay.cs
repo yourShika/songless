@@ -24,9 +24,15 @@ public static class SongOverlay
         return new(left, top, left + width, top + height);
     }
 
-    /// <summary>At a song change: never while Songless itself is in front (the song is there already), nor over a game
-    /// that has the screen for itself (nothing could be seen). <paramref name="everywhere"/>: over any app, not only over
-    /// one that fills the screen.</summary>
-    public static bool ShowsAtSongChange(bool on, bool everywhere, bool ownInFront, bool fillsScreen, bool exclusive) =>
-        on && !ownInFront && !exclusive && (everywhere || fillsScreen);
+    /// <summary>At a song change: never while Songless itself is in front (the song is there already), nor on the screen a
+    /// game has for itself (nothing could be seen); on another screen it shows beside such a game.</summary>
+    /// <param name="everywhere">Over any app, not only over one that fills the screen.</param>
+    /// <param name="exclusive">Windows says the app in front has its screen for itself.</param>
+    /// <param name="screen">The whole screen the overlay goes to.</param>
+    public static bool ShowsAtSongChange(bool on, bool everywhere, FrontWindow? front, bool exclusive, ScreenRect screen)
+    {
+        if (!on || front?.Own == true) return false;
+        if (exclusive && (front is null || front.Monitor == screen)) return false;
+        return everywhere || exclusive || front?.FillsScreen == true;
+    }
 }

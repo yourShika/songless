@@ -13,12 +13,18 @@ internal static class StreamInfoDialog
     public static async Task ShowAsync()
     {
         var player = App.Services.Player;
+        if (StreamInfo.Elsewhere is { } device)
+        {
+            ShellPage.Current.ShowNotice(Strings.F("This song is on {0}. Stream Info is for songs on this PC.", device), InfoBarSeverity.Informational);
+            return;
+        }
         if (player.Current is null)
         {
             ShellPage.Current.ShowNotice(Strings.T("Nothing is playing"), InfoBarSeverity.Informational);
             return;
         }
-        var output = await StreamInfo.OutputAsync();
+        // Asking Windows for the devices takes a moment; the dialog doesn't wait for it.
+        var output = "…";
         var title = new TextBlock { Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], TextWrapping = TextWrapping.Wrap };
         var artist = new TextBlock { Style = Ui.Style("OpenMusicSecondaryTextStyle"), TextWrapping = TextWrapping.Wrap };
         var art = new ArtworkView { Width = 56, Height = 56, CornerRadius = new CornerRadius(6) };
@@ -72,8 +78,20 @@ internal static class StreamInfoDialog
         };
         Draw();
         timer.Start();
+        _ = AskOutputAsync();
         try { await Dialogs.ShowAsync(dialog); }
         finally { timer.Stop(); }
+
+        async Task AskOutputAsync()
+        {
+            try { output = await StreamInfo.OutputAsync(); }
+            catch (Exception e)
+            {
+                Log.Info($"stream info: no output device ({e.Message})");
+                output = "";
+            }
+            Draw();
+        }
     }
 
     private static Grid Row(StreamInfo.Line line)

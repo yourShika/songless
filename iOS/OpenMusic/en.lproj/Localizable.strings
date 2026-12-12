@@ -1455,3 +1455,4 @@
 "On · starts at %@" = "On · starts at %@";
 "On · ends at %@" = "On · ends at %@";
 "On · nothing to skip" = "On · nothing to skip";
+"%@ dB · can't get any louder" = "%@ dB · can't get any louder";

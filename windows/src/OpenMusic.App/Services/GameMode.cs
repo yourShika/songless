@@ -39,15 +39,24 @@ internal static class GameMode
     /// the game is over.</summary>
     public static bool HoldsBack(Action goOn)
     {
+        // Nothing was there to hold back until now, so nobody looked.
+        if (!Active && !Timer.IsEnabled && App.Services.Settings.Values.GameMode) Look();
         if (!Active) return false;
         After.Add(goOn);
+        Update();
         return true;
     }
 
-    /// <summary>Looks while there is something to hold back: music (its pictures move) or downloads.</summary>
+    /// <summary>What waited is no longer wanted.</summary>
+    public static void Forget(Action goOn)
+    {
+        if (After.Remove(goOn)) Update();
+    }
+
+    /// <summary>Looks while there is something to hold back: music (its pictures move), downloads or other waiting work.</summary>
     private static void Update()
     {
-        var wanted = App.Services.Settings.Values.GameMode && (App.Services.Player.IsPlaying || DownloadCenter.Shared.Pending.Count > 0);
+        var wanted = App.Services.Settings.Values.GameMode && (App.Services.Player.IsPlaying || DownloadCenter.Shared.Pending.Count > 0 || After.Count > 0);
         if (wanted == Timer.IsEnabled) return;
         if (wanted)
         {
@@ -79,6 +88,7 @@ internal static class GameMode
         var waiting = After.ToList();
         After.Clear();
         foreach (var goOn in waiting) goOn();
+        Update(); // what waited has gone on, perhaps the last thing to look for
     }
 
 #if DEBUG
@@ -88,5 +98,10 @@ internal static class GameMode
         _forced = active;
         Set(Watch.Active);
     }
+
+    /// <summary>Debug self-test: a game starts, and nobody has looked yet.</summary>
+    internal static void ForceUnseen() => _forced = true;
+
+    internal static string DebugState => $"{(Active ? "on" : "off")}, looking {(Timer.IsEnabled ? "yes" : "no")}, {After.Count} waiting";
 #endif
 }

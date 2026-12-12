@@ -18,7 +18,7 @@ public sealed partial class SettingsPage
         Body.Children.Add(Header(T("Overlay at a Song Change")));
         var options = new StackPanel { Spacing = 4 };
         Body.Children.Add(Card("\uE7F4", T("Show the New Song over Games"),
-            F("For a few seconds, over an app that fills the screen. Clicks go through it, and {0} changes nothing in the game. A game in exclusive full screen covers it: pick borderless window there.", ProductInfo.Name),
+            F("For a few seconds, over an app that fills the screen. Clicks go through it, and {0} changes nothing in the game. A game in exclusive full screen covers it: pick borderless window there, or another screen here.", ProductInfo.Name),
             Toggle(values.SongOverlay, on =>
             {
                 values.SongOverlay = on;

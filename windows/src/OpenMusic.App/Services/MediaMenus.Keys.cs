@@ -10,7 +10,7 @@ public static partial class MediaMenus
     /// <summary>Stream Info, in the menu of the song that plays.</summary>
     private static MenuFlyoutItem? StreamInfoItem(Track track)
     {
-        if (S.Player.Current is not { } now || MediaPlaybackEngine.FlowId(now) != MediaPlaybackEngine.FlowId(track)) return null;
+        if (StreamInfo.Elsewhere is not null || S.Player.Current is not { } now || MediaPlaybackEngine.FlowId(now) != MediaPlaybackEngine.FlowId(track)) return null;
         var item = Item(T("Stream Info"), "\uE946", "MenuStreamInfo", () => _ = Controls.StreamInfoDialog.ShowAsync());
         item.KeyboardAcceleratorTextOverride = Shortcuts.KeysFor("streaminfo");
         return item;

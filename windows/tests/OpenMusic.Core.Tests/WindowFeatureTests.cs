@@ -19,6 +19,14 @@ public class PaneWidthTests
     public void Fits(double? chosen, double standard, double room, double width) =>
         Assert.Equal(width, PaneWidth.For(chosen, standard, room));
 
+    [Theory]
+    [InlineData(700.0, 430, 430, 700.0)] // a click on the edge in a window with no room for 700
+    [InlineData(700.0, 430, 400, 400.0)] // made narrower there
+    [InlineData(null, 360, 360, null)]
+    [InlineData(null, 360, 411.6, 412.0)]
+    public void RemembersOnlyAChange(double? chosen, double before, double after, double? kept) =>
+        Assert.Equal(kept, PaneWidth.Chosen(chosen, before, after));
+
     [Fact]
     public void RemembersWholePixels() => Assert.Equal(412, PaneWidth.Keep(411.6));
 }
@@ -113,15 +121,36 @@ public class SongOverlayTests
     [Fact]
     public void FitsASmallScreen() => Assert.Equal(252, SongOverlay.Place(new(0, 0, 300, 200), 340, 84, "top", 24).Width);
 
+    private static readonly ScreenRect First = new(0, 0, 2560, 1440), Second = new(2560, 0, 4480, 1080);
+
     [Theory]
-    [InlineData(true, false, false, true, false, true)] // over a borderless game
-    [InlineData(false, true, false, true, false, false)] // off by default
-    [InlineData(true, false, false, false, false, false)] // the desktop
-    [InlineData(true, true, false, false, false, true)] // over every app
-    [InlineData(true, true, true, true, false, false)] // Songless itself is in front
-    [InlineData(true, true, false, true, true, false)] // exclusive full screen: not to be seen anyway
-    public void Shows(bool on, bool everywhere, bool own, bool fills, bool exclusive, bool shows) =>
-        Assert.Equal(shows, SongOverlay.ShowsAtSongChange(on, everywhere, own, fills, exclusive));
+    [InlineData(true, false, false, true, true)] // over a borderless game
+    [InlineData(false, true, false, true, false)] // off by default
+    [InlineData(true, false, false, false, false)] // the desktop
+    [InlineData(true, true, false, false, true)] // over every app
+    [InlineData(true, true, true, true, false)] // Songless itself is in front
+    public void Shows(bool on, bool everywhere, bool own, bool fills, bool shows)
+    {
+        var front = new FrontWindow(fills ? First : new(100, 100, 900, 700), First, Own: own, Program: "app");
+        foreach (var screen in new[] { First, Second })
+            Assert.Equal(shows, SongOverlay.ShowsAtSongChange(on, everywhere, front, exclusive: false, screen));
+    }
+
+    [Fact]
+    public void AGameWithTheScreenForItself()
+    {
+        // Its window may say anything; Windows says it's exclusive.
+        foreach (var window in new[] { First, new ScreenRect(0, 0, 10, 10) })
+        {
+            var game = new FrontWindow(window, First, Program: "game");
+            Assert.False(SongOverlay.ShowsAtSongChange(true, false, game, exclusive: true, First)); // nothing could be seen
+            Assert.False(SongOverlay.ShowsAtSongChange(true, true, game, exclusive: true, First));
+            Assert.True(SongOverlay.ShowsAtSongChange(true, false, game, exclusive: true, Second)); // beside it
+            Assert.False(SongOverlay.ShowsAtSongChange(false, false, game, exclusive: true, Second));
+        }
+        Assert.False(SongOverlay.ShowsAtSongChange(true, true, null, exclusive: true, Second)); // no telling where it is
+        Assert.True(SongOverlay.ShowsAtSongChange(true, true, null, exclusive: false, Second));
+    }
 
     [Fact]
     public void AnUnknownDurationIsTheStandard()
@@ -225,6 +254,21 @@ public class StreamTextTests
         Assert.Equal(0, StreamText.AdjustmentDb(0.01));
         Assert.Null(StreamText.AdjustmentDb(null));
         Assert.Null(StreamText.AdjustmentDb(double.NaN));
+    }
+
+    /// <summary>A quiet song at full volume stays as it is; a lower volume leaves room.</summary>
+    [Fact]
+    public void NoLouderThanFull()
+    {
+        Assert.Equal(0, StreamText.RoomDb(1));
+        Assert.Equal(0, StreamText.AdjustmentDb(-4, StreamText.RoomDb(1)));
+        Assert.Equal(1.9, StreamText.AdjustmentDb(-4, StreamText.RoomDb(0.8)));
+        Assert.Equal(4, StreamText.AdjustmentDb(-4, StreamText.RoomDb(0.5)));
+        Assert.Equal(4, StreamText.AdjustmentDb(-4, StreamText.RoomDb(0)));
+        Assert.Equal(-4, StreamText.AdjustmentDb(4, StreamText.RoomDb(1)));
+        Assert.Null(StreamText.AdjustmentDb(null, 0));
+        // The same as what is heard: the player's volume against the listener's.
+        Assert.Equal(1.9, Math.Round(20 * Math.Log10(Loudness.PlayerVolume(0.8, -4, true) / 0.8), 1));
     }
 }
 

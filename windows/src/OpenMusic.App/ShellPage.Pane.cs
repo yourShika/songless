@@ -14,18 +14,33 @@ public sealed partial class ShellPage
     private void InitPaneWidth()
     {
         var grip = new PaneGrip { PaneWidthNow = () => SidePane.Width };
-        grip.Resized += (width, done) => ResizePane(width, done);
+        grip.Dragged += DragPane;
+        grip.Released += ReleasePane;
         grip.ResetRequested += ResetPaneWidth;
         SidePane.AddGrip(grip);
     }
 
-    /// <summary>The pane at <paramref name="width"/>, as far as there is room; <paramref name="done"/>: remembered.</summary>
-    internal void ResizePane(double width, bool done)
+    /// <summary>The width being dragged: shown, but not chosen yet.</summary>
+    private double? _paneDrag;
+
+    /// <summary>The pane at <paramref name="width"/>, as far as there is room.</summary>
+    internal void DragPane(double width)
     {
-        App.Services.Settings.Values.PaneWidth = PaneWidth.Keep(width);
+        _paneDrag = PaneWidth.Keep(width);
         SidePane.Width = PaneWidthIn(ActualWidth);
-        if (!done) return;
-        App.Services.Settings.Save();
+    }
+
+    /// <summary>Let go: the width is remembered if it changed since the pane was <paramref name="before"/> wide.</summary>
+    internal void ReleasePane(double before)
+    {
+        _paneDrag = null;
+        var values = App.Services.Settings.Values;
+        var chosen = PaneWidth.Chosen(values.PaneWidth, before, SidePane.Width);
+        if (chosen != values.PaneWidth)
+        {
+            values.PaneWidth = chosen;
+            App.Services.Settings.Save();
+        }
         LayoutForWidth(ActualWidth);
     }
 
@@ -43,12 +58,13 @@ public sealed partial class ShellPage
     private double PaneWidthIn(double width)
     {
         var player = IsNowPlayingOpen || IsRemoteNowPlayingOpen;
+        var chosen = _paneDrag ?? App.Services.Settings.Values.PaneWidth;
         var standard = player && width < 1100 ? 300 : (double)Application.Current.Resources["SidePaneWidth"];
         // Over the page (a narrow window): a strip of it stays, to see where one is.
-        if (PaneLiesOver(width, player)) return PaneWidth.For(App.Services.Settings.Values.PaneWidth, standard, width - 2 * CompactNavigation);
+        if (PaneLiesOver(width, player)) return PaneWidth.For(chosen, standard, width - 2 * CompactNavigation);
         var beside = player ? _navigationBeside : width >= Nav.ExpandedModeThresholdWidth;
         var navigation = beside && Nav.IsPaneOpen ? Nav.OpenPaneLength : CompactNavigation;
-        return PaneWidth.For(App.Services.Settings.Values.PaneWidth, standard, width - navigation - (player ? MinPlayerWidth : MinPageWidth));
+        return PaneWidth.For(chosen, standard, width - navigation - (player ? MinPlayerWidth : MinPageWidth));
     }
 
     private static bool PaneLiesOver(double width, bool player) =>
