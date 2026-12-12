@@ -13,11 +13,15 @@ import Testing
         for item in try #require(all["songless"] as? [[String: String]]) {
             let page = try #require(URL(string: item["page"]!)), link = ShareLinks.songless(for: page, words: item["words"]!)
             #expect(link == item["link"])
-            let read = try #require(ShareLinks.play(in: #require(URL(string: link))))
+            let url = try #require(URL(string: link))
+            let read = try #require(ShareLinks.play(in: url))
             #expect(read.page == item["page"])
             #expect(read.words == item["words"])
         }
-        for link in try #require(all["notPlaying"] as? [String]) { #expect(try ShareLinks.play(in: #require(URL(string: link))) == nil, "\(link)") }
+        for link in try #require(all["notPlaying"] as? [String]) {
+            let url = try #require(URL(string: link))
+            #expect(ShareLinks.play(in: url) == nil, "\(link)")
+        }
     }
 
     @Test func allLinksAsText() throws {

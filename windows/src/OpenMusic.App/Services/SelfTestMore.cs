@@ -28,7 +28,7 @@ internal static class SelfTestMore
                     MirrorFirstArtist(shared);
                     MediaItem about = arg switch
                     {
-                        "playlist" => MediaItem.Of(shared.Catalog.Playlists[0]),
+                        "playlist" => MediaItem.Of(shared.Catalog.Playlists[1]),
                         "album" => MediaItem.Of(album),
                         _ => MediaItem.Of(shared.Catalog.AlbumTracks[album.ProviderID][0]),
                     };
