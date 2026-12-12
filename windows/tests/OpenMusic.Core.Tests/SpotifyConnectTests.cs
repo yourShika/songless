@@ -148,6 +148,41 @@ public class SpotifyConnectTests
         engine.Stop();
     }
 
+    /// <summary>Play after a song picked in Spotify, and another service's song right after it: what Spotify still starts
+    /// goes quiet again. Another Spotify song isn't paused.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASongStartedAfterStopIsPaused(bool anotherSpotifySong)
+    {
+        var (engine, http, device, events) = await Playing(at: 40);
+        device.Set("spotify:track:other", 3, 90);
+        Assert.True(await Until(() => events.LastOrDefault() is PlaybackEvent.StateChanged { State: PlaybackState.Paused }));
+        using var asked = new ManualResetEventSlim();
+        using var answer = new ManualResetEventSlim();
+        http.Respond = r =>
+        {
+            if (r.Path == "/v1/me/player/play" && r.Body?.Contains("own", StringComparison.Ordinal) == true)
+            {
+                asked.Set();
+                answer.Wait(5000);
+            }
+            return device.Answer(r);
+        };
+        var before = Commands(http).Count;
+        var play = Task.Run(engine.Play);
+        Assert.True(asked.Wait(5000));
+        engine.Stop();
+        if (anotherSpotifySong) await engine.LoadAsync(Own with { ProviderID = "new" }, 0, autoplay: true, CancellationToken.None);
+        answer.Set();
+        await play;
+        await Task.Delay(50);
+        var sent = Commands(http).Skip(before).ToList();
+        Assert.StartsWith("play", sent[0]);
+        Assert.Equal(anotherSpotifySong ? 0 : 1, sent.Count(c => c == "pause"));
+        engine.Stop();
+    }
+
     [Fact]
     public async Task AFailedPauseStillEndsTheSong()
     {

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 
 namespace OpenMusic.Providers.Spotify;
 
@@ -37,6 +38,8 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
     internal double PollInterval { get; set; } = 3;
     /// <summary>Counts songs loaded and stops, so a slow answer doesn't touch what came after it.</summary>
     private int _generation;
+    /// <summary>Stopped, and no song loaded since.</summary>
+    private bool _stopped;
     /// <summary>A failed Connect start is remembered for a minute, so a queue of Spotify songs falls back at once.</summary>
     private (DateTime At, string Why)? _recentFailure;
 
@@ -65,6 +68,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
     {
         StopPolling();
         _generation++;
+        _stopped = false;
         _needsStart = false;
         if (!_useConnect()) throw ProviderException.Unplayable("Spotify songs are set to play from YouTube Music.");
         if (!_provider.AuthStatus.IsSignedIn) throw ProviderException.Unplayable("Not signed in to Spotify.");
@@ -146,7 +150,8 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         return pick.Id;
     }
 
-    private async Task StartAsync(string uri, double startAt, string? device, CancellationToken ct)
+    /// <param name="wanted">Asked before a second try: whether the song should still start.</param>
+    private async Task StartAsync(string uri, double startAt, string? device, CancellationToken ct, Func<bool>? wanted = null)
     {
         var json = $"{{\"uris\":[{JsonSerializer.Serialize(uri, SpotifyJson.Default.String)}],\"position_ms\":{(long)(startAt * 1000)}}}";
         var query = device is null ? null : new Dictionary<string, string> { ["device_id"] = device };
@@ -163,6 +168,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
                 catch (ProviderException) { }
             }
             await Task.Delay(1500, ct).ConfigureAwait(false);
+            if (wanted?.Invoke() == false) return;
             try
             {
                 await Api.SendAsync(HttpMethod.Put, "me/player/play", query, json, ct).ConfigureAwait(false);
@@ -200,8 +206,14 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
             var device = await PickDeviceAsync(uri, ct).ConfigureAwait(false);
             if (generation != _generation) return;
             var at = _last?.Position ?? 0;
-            await StartAsync(uri, at, device, ct).ConfigureAwait(false);
-            if (generation != _generation) return;
+            await StartAsync(uri, at, device, ct, () => generation == _generation).ConfigureAwait(false);
+            if (generation != _generation)
+            {
+                // Stopped while Spotify was asked to play: what it started now goes quiet again. Not when another Spotify
+                // song was loaded since, which plays there.
+                if (_stopped) await Api.SendAsync(HttpMethod.Put, "me/player/pause", ct: ct).ConfigureAwait(false);
+                return;
+            }
             _needsStart = false;
             _detector = new EndOfTrackDetector(uri, _trackDuration);
             var moved = _last?.Position is { } to && Math.Abs(to - at) > 0.5 ? to : (double?)null;
@@ -218,6 +230,11 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
             _playing = false;
             if (e.Kind is not ProviderErrorKind.Unplayable) Emit(new PlaybackEvent.StateChanged(PlaybackState.Paused));
             throw;
+        }
+        catch (ProviderException e) when (generation != _generation)
+        {
+            // Of a song that was left meanwhile: nothing to report.
+            Log($"starting our song again failed after it was left: {e.Message}");
         }
         finally
         {
@@ -244,6 +261,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         var wasActive = _detector is not null;
         StopPolling();
         _generation++;
+        _stopped = true;
         _needsStart = false;
         _detector = null;
         if (wasActive && _playing) Command(ct => Api.SendAsync(HttpMethod.Put, "me/player/pause", ct: ct));
@@ -366,7 +384,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
             {
                 if (++failures >= 5)
                 {
-                    Emit(new PlaybackEvent.Failed($"Lost Spotify: {e.Message}"));
+                    Emit(new PlaybackEvent.Failed($"Lost Spotify: {e.Message}", NetworkErrors.Is(e)));
                     return;
                 }
                 continue;
