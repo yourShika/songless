@@ -443,6 +443,7 @@ public sealed partial class SettingsPage : Page
     private static void Restart()
     {
         S.Settings.SaveNow();
+        S.SharedRecords.Flush();
         try
         {
             Microsoft.Windows.AppLifecycle.AppInstance.Restart("");
@@ -500,6 +501,7 @@ public sealed partial class SettingsPage : Page
         S.Player.MergeHistory(backup.History);
         var plays = S.PlayLog.Restore(backup.Plays);
         var shared = S.SharedRecords.Restore(backup.Shared);
+        S.SharedRecords.Flush();
         var languageChanged = ApplyBackupSettings(backup.Settings);
         Log.Info($"backup: restored {backup.Playlists.Count} playlists, {backup.History.Count} history entries, {plays} new plays, {shared} shared records, {backup.Settings.Count} settings (version {backup.Version})");
         var restored = F("Restored {0} playlists, your history and your settings.", backup.Playlists.Count);

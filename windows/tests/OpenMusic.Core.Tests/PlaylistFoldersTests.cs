@@ -16,7 +16,7 @@ public class PlaylistFoldersTests
         {
             Store = new SharedRecordStore(null, now: () => Now);
             Folders = new PlaylistFolders(Store);
-            Store.Adopt("hub");
+            Store.Adopt("hub", seen: 0);
         }
 
         /// <summary>Both get what the other has and they haven't.</summary>
@@ -119,6 +119,29 @@ public class PlaylistFoldersTests
         Assert.Equal(a.Id, folders.FolderOf(YouTube));
         Assert.True(folders.PinnedAt(YouTube) is null && folders.PinnedAt(Spotify) is not null);
         Assert.Equal("Y", folders.PlaceOf(YouTube)!.Title);
+    }
+
+    /// <summary>From a tampered backup, or another device.</summary>
+    [Fact]
+    public void NumbersThatCantBeTrueDontCountAndDontCrash()
+    {
+        var device = new Device();
+        var folders = device.Folders;
+        var backup = SharedRecordStore.FromBackupNode(System.Text.Json.Nodes.JsonNode.Parse("""
+            {"folder": {"A": {"name": "A", "created": 1000, "order": 1e19}, "B": {"name": "B", "created": 9223372036854775807},
+                        "C": {"name": "C", "created": 2000, "order": -1e300}, "D": {"name": "D", "created": "x", "order": 3000.5}, "E": {"created": 1}},
+             "place": {"spotify:1": {"pinned": 9223372036854775807}, "spotify:2": {"pinned": 1e19, "folder": "A"}, "spotify:3": {"pinned": 5}}}
+            """));
+        Assert.Equal(8, device.Store.Restore(backup));
+        Assert.Equal("B A C D", Names(folders));
+        Assert.True(folders.Create("New") is not null);
+        Assert.Equal("B A C D New", Names(folders));
+        Assert.True(folders.Move("A", 4) && folders.Move("B", 2) && folders.Rename("A", "Aa"));
+        Assert.Equal("C D B New Aa", Names(folders));
+        Assert.Equal(["spotify:3"], folders.Pinned.Select(p => p.Id));
+        Assert.Equal("A", folders.FolderOf(new PlaylistRef("spotify:2")));
+        Assert.True(folders.SetPinned(Spotify, true) && folders.SetPinned(new PlaylistRef("spotify:1"), true));
+        Assert.Equal(["spotify:3", Spotify.Id, "spotify:1"], folders.Pinned.Select(p => p.Id));
     }
 
     [Fact]

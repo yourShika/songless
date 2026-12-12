@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using OpenMusic.Core.Support;
 
@@ -33,23 +34,30 @@ public sealed class SharedRecordStore
     /// <summary>Records in one message to the hub, fewer when they are big (<see cref="LibrarySync.BytesPerPut"/>).</summary>
     public const int RecordsPerPut = 400;
 
+    /// <summary>The hub closes the connection over a message of more than 1 MiB.</summary>
+    private const int MaxMessage = 1024 * 1024 - 1024;
+
     private readonly List<SharedCollection> _collections = [];
     private readonly Dictionary<string, SharedCollection> _byName = new(StringComparer.Ordinal);
     private readonly Func<int, TimeSpan> _saveDelay;
+    private readonly TimeSpan _retryDelay;
     private readonly HashSet<string> _unsaved = new(StringComparer.Ordinal);
     private CancellationTokenSource? _saveScheduled;
-    /// <summary>Wait for the next write; for the writes on their way, by their number.</summary>
+    /// <summary>Wait for the next write.</summary>
     private List<Action> _waiting = [];
-    private readonly List<(int Number, List<Action> Done)> _writing = [];
-    private int _writes;
+    /// <summary>The writes on their way (they end with the errors, by collection), in their order, and what waits for each.</summary>
+    private readonly List<(Task<List<(string Name, string Error)>> Write, List<Action> Done)> _writing = [];
     private Task _lastWrite = Task.CompletedTask;
 
     /// <param name="directory">Null keeps everything in memory (demo runs).</param>
     /// <param name="now">This PC's clock, Unix ms.</param>
     /// <param name="saveDelay">How long after a change its file is written, by the number of records in it. Changes meanwhile
     /// go into the same write.</param>
-    public SharedRecordStore(string? directory, IEnumerable<SharedSpec>? specs = null, Func<long>? now = null, Func<int, TimeSpan>? saveDelay = null)
+    /// <param name="retryDelay">How long until a file that couldn't be written is tried again (half a minute).</param>
+    public SharedRecordStore(string? directory, IEnumerable<SharedSpec>? specs = null, Func<long>? now = null, Func<int, TimeSpan>? saveDelay = null,
+        TimeSpan? retryDelay = null)
     {
+        _retryDelay = retryDelay ?? TimeSpan.FromSeconds(30);
         Now = now ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         _saveDelay = saveDelay ?? (records => TimeSpan.FromSeconds(records > 1000 ? 5 : 1));
         foreach (var spec in specs ?? Declared)
@@ -124,40 +132,39 @@ public sealed class SharedRecordStore
     /// <summary>Whether records of this collection belong here.</summary>
     public bool Takes(string collection) => _byName.ContainsKey(collection);
 
-    /// <summary>Before records go to or come from this hub. True: it may have records from before this PC took part.</summary>
-    internal bool Adopt(string hub)
+    /// <summary>On every connection, before records go to or come from this hub. True: the hub may have records from before
+    /// <paramref name="seen"/> in collections this PC didn't take part in then; <see cref="CatchUpAsync"/> gets them, after the
+    /// usual catch-up.</summary>
+    /// <param name="seen">The hub's revision this PC has seen, where the usual catch-up starts.</param>
+    public bool Adopt(string hub, long seen)
     {
-        var fetch = false;
+        var behind = false;
         foreach (var collection in _collections)
         {
-            var known = collection.Ledger.Hub == hub;
-            fetch |= collection.Ledger.Adopt(hub);
-            if (!known) Touched(collection);
+            if (collection.Ledger.Adopt(hub, seen)) Touched(collection);
+            behind |= collection.Ledger.Missing is not null;
         }
-        return fetch;
+        return behind;
     }
 
-    /// <summary>After every connection, before the usual catch-up from <paramref name="revision"/> (the hub's revision this
-    /// PC has seen): the collections' records from before that revision, if this PC didn't take part in them then. They may be
-    /// spread over the whole library, so it is fetched once from the start, and only these collections are applied.</summary>
+    /// <summary>Reads what <see cref="Adopt"/> found missing. The records may be spread over the whole library, so it is
+    /// fetched once from the start, and only these collections are applied. That can take a while, so it comes after the usual
+    /// catch-up and nothing else waits for it; broken off, the next call goes on from the last page that came.</summary>
     /// <param name="fetch"><c>library.sync</c> from a revision. It throws when this hub isn't the one to sync with any more.</param>
-    public async Task CatchUpAsync(string hub, long revision, Func<long, Task<SharedPage>> fetch)
+    public async Task CatchUpAsync(string hub, Func<long, Task<SharedPage>> fetch)
     {
-        if (Adopt(hub) && revision > 0)
+        List<SharedCollection> Behind() => [.. _collections.Where(c => c.Ledger.Hub == hub && c.Ledger.Missing is not null)];
+        while (Behind() is { Count: > 0 } behind)
         {
-            var from = 0L;
-            while (true)
+            var from = behind.Min(c => c.Ledger.Missing!.Value.From);
+            var page = await fetch(from);
+            Apply(page.Records);
+            var read = page.More && page.Revision > from ? page.Revision : long.MaxValue;
+            foreach (var collection in Behind())
             {
-                var page = await fetch(from);
-                Apply(page.Records);
-                if (!page.More || page.Revision <= from || page.Revision >= revision) break;
-                from = page.Revision;
+                collection.Ledger.Read(read);
+                Touched(collection);
             }
-        }
-        foreach (var collection in _collections.Where(c => !c.Ledger.IsCaughtUp))
-        {
-            collection.Ledger.CaughtUp();
-            Touched(collection);
         }
     }
 
@@ -177,8 +184,8 @@ public sealed class SharedRecordStore
         foreach (var group in records.Where(r => Takes(r.Collection)).GroupBy(r => r.Collection).ToList()) _byName[group.Key].Receive(group);
     }
 
-    /// <summary>The next records the hub doesn't have: collection by collection in the order of <see cref="Declared"/>, the
-    /// oldest change first. Call <see cref="Sent"/> with what it took.</summary>
+    /// <summary>The next records the hub doesn't have, as many as fit into a message: collection by collection in the order of
+    /// <see cref="Declared"/>, the oldest change first. Call <see cref="Sent"/> with what it took.</summary>
     /// <param name="hubNow">The hub's clock, Unix ms.</param>
     /// <param name="except">What it refused.</param>
     internal List<SharedRecord> Pending(long hubNow, IReadOnlySet<(string, string)>? except = null, int limit = RecordsPerPut)
@@ -194,7 +201,10 @@ public sealed class SharedRecordStore
             foreach (var (id, at, json) in ledger.ToSend())
             {
                 if (except?.Contains((collection.Name, id)) == true) continue;
-                var size = id.Length + (json?.Length ?? 0);
+                // In bytes, as it is sent; the rest of a record (its times, its collection) is about 120.
+                var size = 120 + Encoding.UTF8.GetByteCount(id) + (json is null ? 0 : Encoding.UTF8.GetByteCount(json));
+                // One that fills a message by itself (another app's, written differently here) would only cut the connection.
+                if (size > MaxMessage) continue;
                 if (records.Count >= limit || (records.Count > 0 && bytes + size > LibrarySync.BytesPerPut)) return records;
                 records.Add(new SharedRecord(collection.Name, id, at, Deleted: json is null, Data: json is null ? null : JsonNode.Parse(json)));
                 bytes += size;
@@ -291,22 +301,21 @@ public sealed class SharedRecordStore
             {
                 collection.File!.Save(snapshot.Encode());
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (Exception e)
             {
+                // Whatever it was: the later writes still run, and this one is tried again.
                 failed.Add((collection.Name, e.Message));
             }
         }
         return failed;
     }
 
-    private async Task SaveAsync()
+    internal async Task SaveAsync()
     {
         var jobs = TakeJobs();
         if (jobs.Count == 0) return;
-        var number = ++_writes;
         List<Action> done = [];
         if (_unsaved.Count == 0) (done, _waiting) = (_waiting, []);
-        _writing.Add((number, done));
         // One after the other, so an older version never replaces a newer one.
         var before = _lastWrite;
         var write = Task.Run(async () =>
@@ -315,19 +324,31 @@ public sealed class SharedRecordStore
             return Write(jobs);
         });
         _lastWrite = write;
+        _writing.Add((write, done));
         var failed = await write;
-        var i = _writing.FindIndex(w => w.Number == number);
+        var i = _writing.FindIndex(w => w.Write == write);
         if (i < 0) return; // Flush was faster
-        _writing.RemoveAt(i);
-        if (failed.Count > 0)
+        if (failed.Count == 0)
         {
-            foreach (var (name, error) in failed) SaveError?.Invoke($"couldn't save {name}.json: {error}");
-            _unsaved.UnionWith(failed.Select(f => f.Name));
-            _waiting.InsertRange(0, done);
-            _ = SaveLaterAsync(TimeSpan.FromSeconds(30));
+            _writing.RemoveAt(i);
+            // What waits for this one waits for the ones before it too.
+            if (i > 0) _writing[i - 1].Done.AddRange(done);
+            else foreach (var body in done) body();
             return;
         }
-        foreach (var body in done) body();
+        // What waits for a later one needs this one's records as well.
+        _waiting.InsertRange(0, _writing.Skip(i).SelectMany(w => w.Done).ToList());
+        foreach (var later in _writing.Skip(i)) later.Done.Clear();
+        _writing.RemoveAt(i);
+        Retry(failed);
+    }
+
+    /// <summary>These couldn't be written: once more in a while.</summary>
+    private void Retry(List<(string Name, string Error)> failed)
+    {
+        foreach (var (name, error) in failed) SaveError?.Invoke($"couldn't save {name}.json: {error}");
+        _unsaved.UnionWith(failed.Select(f => f.Name));
+        _ = SaveLaterAsync(_retryDelay);
     }
 
     /// <summary>Writes what is waiting at once (the app closes).</summary>
@@ -337,12 +358,13 @@ public sealed class SharedRecordStore
         var scheduled = _saveScheduled;
         _saveScheduled = null;
         scheduled?.Cancel();
-        var jobs = TakeJobs();
-        _lastWrite.Wait();
-        _unsaved.UnionWith(Write(jobs).Select(f => f.Name));
-        if (_unsaved.Count > 0) return;
-        var done = _writing.SelectMany(w => w.Done).Concat(_waiting).ToList();
+        // The ones on their way first: what they couldn't write is written again here.
+        foreach (var (write, _) in _writing) _unsaved.UnionWith(write.GetAwaiter().GetResult().Select(f => f.Name));
+        _waiting.InsertRange(0, _writing.SelectMany(w => w.Done).ToList());
         _writing.Clear();
+        if (Write(TakeJobs()) is { Count: > 0 } failed) Retry(failed);
+        if (_unsaved.Count > 0) return;
+        var done = _waiting;
         _waiting = [];
         foreach (var body in done) body();
     }

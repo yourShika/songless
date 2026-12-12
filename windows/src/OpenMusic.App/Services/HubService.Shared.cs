@@ -13,6 +13,25 @@ public sealed partial class HubService
         if (!IsCurrent(client, library) || !SharesLibrary) throw new OperationCanceledException("no longer shared with this hub");
     }
 
+    /// <summary>After the catch-up, once after an update that knows new collections: what the hub had in them before this PC
+    /// took part. That is the whole library, page by page; playlists, plays and transitions come and go meanwhile. Broken off,
+    /// the next connection goes on where this one stopped.</summary>
+    private async Task ReadSharedAsync(HubClient client, LibrarySync library)
+    {
+        try
+        {
+            await library.ReadSharedAsync(since => SharedPageAsync(client, library, since));
+        }
+        catch (Exception e)
+        {
+            Log.Info($"hub: library: reading the other collections: {e.Message}");
+        }
+        // A new connection meanwhile: its own catch-up goes on from here.
+        if (_catchingUp || !IsCurrent(client, library)) return;
+        _sharedWaits = false;
+        await PushLibraryAsync(afterCatchUp: false);
+    }
+
     private async Task<SharedPage> SharedPageAsync(HubClient client, LibrarySync library, long since)
     {
         var page = await client.LibrarySyncAsync(since);

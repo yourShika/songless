@@ -28,9 +28,12 @@ public sealed partial class LibrarySync
     /// <summary>This connection is over; another <see cref="LibrarySync"/> may write the state file now.</summary>
     public void Close() => _closed = true;
 
-    /// <summary>On every welcome, before the catch-up from <see cref="Revision"/>: what the hub had in these collections
-    /// before this PC took part in them (<see cref="SharedRecordStore.CatchUpAsync"/>).</summary>
-    public Task CatchUpSharedAsync(Func<long, Task<SharedPage>> fetch) => _shared?.CatchUpAsync(_hubId, Revision, fetch) ?? Task.CompletedTask;
+    /// <summary>On every welcome, before the catch-up from <see cref="Revision"/>. True: the hub may have records from before
+    /// this PC took part in these collections, for <see cref="ReadSharedAsync"/> after the catch-up.</summary>
+    public bool AdoptShared() => _shared?.Adopt(_hubId, Revision) == true;
+
+    /// <summary>Reads them (<see cref="SharedRecordStore.CatchUpAsync"/>).</summary>
+    public Task ReadSharedAsync(Func<long, Task<SharedPage>> fetch) => _shared?.CatchUpAsync(_hubId, fetch) ?? Task.CompletedTask;
 
     /// <summary>The hub answered <c>library.sync</c> from <paramref name="since"/> with this revision. A lower one: its
     /// library was started again, so it gets these collections once more.</summary>

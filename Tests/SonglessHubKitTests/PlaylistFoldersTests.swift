@@ -13,7 +13,7 @@ import Testing
         init() {
             store = SharedRecordStore(directory: nil, now: { [weak self] in self?.now ?? 0 })
             folders = PlaylistFolders(store)
-            _ = store.adopt(hub: "hub")
+            store.adopt(hub: "hub", seen: 0)
         }
 
         /// Both get what the other has and they haven't.
@@ -64,6 +64,24 @@ import Testing
         _ = folders.create("Newer")
         #expect(folders.folders.suffix(2).map(\.name) == ["Future", "Newer"])
         _ = a
+    }
+
+    /// From a tampered backup, or another device.
+    @Test func numbersThatCantBeTrueDontCountAndDontCrash() throws {
+        let device = Device(), folders = device.folders!
+        let backup = try JSONDecoder().decode(HubJSON.self, from: Data("""
+            {"folder": {"A": {"name": "A", "created": 1000, "order": 1e19}, "B": {"name": "B", "created": 9223372036854775807},
+                        "C": {"name": "C", "created": 2000, "order": -1e300}, "D": {"name": "D", "created": "x", "order": 3000.5}, "E": {"created": 1}},
+             "place": {"spotify:1": {"pinned": 9223372036854775807}, "spotify:2": {"pinned": 1e19, "folder": "A"}, "spotify:3": {"pinned": 5}}}
+            """.utf8))
+        #expect(device.store.restore(backup) == 8)
+        #expect(folders.folders.map(\.name) == ["B", "A", "C", "D"])
+        #expect(folders.create("New") != nil && folders.folders.last?.name == "New")
+        #expect(folders.move("A", to: 4) && folders.move("B", to: 2) && folders.rename("A", to: "Aa"))
+        #expect(folders.folders.map(\.name) == ["C", "D", "B", "New", "Aa"])
+        #expect(folders.pinned.map(\.id) == ["spotify:3"] && folders.folder(of: PlaylistRef(id: "spotify:2")) == "A")
+        #expect(folders.setPinned(spotify, true) && folders.setPinned(PlaylistRef(id: "spotify:1"), true))
+        #expect(folders.pinned.map(\.id) == ["spotify:3", spotify.id, "spotify:1"])
     }
 
     @Test func playlistsOfAnyServiceGoIntoAFolder() throws {

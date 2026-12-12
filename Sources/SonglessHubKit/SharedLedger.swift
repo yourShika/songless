@@ -23,16 +23,25 @@ public struct SharedLedger: Sendable, Equatable {
     public static let maxDataBytes = 500 * 1024
     /// A change dated further ahead of the hub's clock than this (ms) comes from a wrong clock (`correctDates`).
     public static let aheadOfHub: Int64 = 5 * 60 * 1000
+    /// Times (and other numbers in records) beyond this aren't real ones: a tampered backup, a broken app. Up to it a
+    /// Double counts exactly, and adding to one can't overflow.
+    public static let maxTime: Int64 = 9_000_000_000_000_000
 
     public private(set) var records: [String: Entry] = [:]
     /// What was removed, and when: an older copy on another device doesn't bring it back.
     public private(set) var removals: [String: Int64] = [:]
     /// The hub `pending` is about: the one these records were last shared with. Nil: none yet.
     public private(set) var hub: String?
-    /// Everything that hub had before this device took part in the collection is here.
-    public private(set) var isCaughtUp = false
+    /// What that hub had before this device took part in the collection, while it isn't all here. Nil: it is.
+    public private(set) var missing: Missing?
     /// The ids whose record or removal here that hub doesn't have, with the time of the version it has (0: none known).
     public private(set) var pending: [String: Int64] = [:]
+
+    /// The hub's revisions up to `to`, read as far as `from`.
+    public struct Missing: Sendable, Equatable, Codable {
+        public var from: Int64
+        public var to: Int64
+    }
 
     public init() {}
 
@@ -45,7 +54,7 @@ public struct SharedLedger: Sendable, Equatable {
         let last = max(records[id]?.at ?? 0, removals[id] ?? 0)
         changed(id, from: last)
         removals[id] = nil
-        records[id] = Entry(at: max(now, last + 1), data: data)
+        records[id] = Entry(at: Self.later(than: last, now), data: data)
         return true
     }
 
@@ -53,9 +62,11 @@ public struct SharedLedger: Sendable, Equatable {
     public mutating func remove(_ id: String, now: Int64) -> Bool {
         guard let entry = records.removeValue(forKey: id) else { return false }
         changed(id, from: entry.at)
-        removals[id] = max(now, entry.at + 1)
+        removals[id] = Self.later(than: entry.at, now)
         return true
     }
+
+    private static func later(than last: Int64, _ now: Int64) -> Int64 { min(max(now, last + 1), maxTime) }
 
     /// Not waiting to be sent before: the hub has the version from `last`. (Without a hub nothing waits; `adopt` sends
     /// everything.)
@@ -67,9 +78,9 @@ public struct SharedLedger: Sendable, Equatable {
 
     /// Another device's record (or one of this device's own, in a catch-up). The hub's rule: the later one wins, on a tie
     /// a removal; between two records of the same moment the hub kept the one it got first, which is this one. Returns
-    /// whether the record here changed. One that can't be read (no object) is left alone.
+    /// whether the record here changed. One that can't be read (no object, no real time) is left alone.
     public mutating func receive(id: String, at: Int64, deleted: Bool, data: HubJSON?) -> Bool {
-        guard !id.isEmpty, at > 0 else { return false }
+        guard !id.isEmpty, at > 0, at <= Self.maxTime else { return false }
         if !deleted {
             guard case .object? = data else { return false }
         }
@@ -93,27 +104,38 @@ public struct SharedLedger: Sendable, Equatable {
         return isNew
     }
 
-    /// Before records go to or come from a hub. True: the hub may have records from before this device took part in the
-    /// collection with it (a new version of Songless that knows a new collection, another hub in between), so the caller
-    /// fetches the collection from the hub's first revision, then calls `caughtUp`.
-    public mutating func adopt(hub id: String) -> Bool {
-        if hub != id {
+    /// Before records go to or come from a hub. It may have records from before this device took part in the collection
+    /// with it (a new version of Songless that knows a new collection, another hub in between): then they are `missing`.
+    /// - Parameter seen: the hub's revision the usual catch-up starts from; what is newer comes with that.
+    /// - Returns: whether anything changed.
+    public mutating func adopt(hub id: String, seen: Int64) -> Bool {
+        let isNew = hub != id, before = missing
+        if isNew {
             hub = id
-            isCaughtUp = false
+            missing = Missing(from: 0, to: seen)
             sendEverything()
         }
-        return !isCaughtUp
+        if let some = missing { missing = some.from < min(some.to, seen) ? Missing(from: some.from, to: min(some.to, seen)) : nil }
+        return isNew || missing != before
     }
 
-    public mutating func caughtUp() { isCaughtUp = true }
+    /// The hub's records up to this revision were read, from where `missing` started or earlier.
+    public mutating func read(to revision: Int64) {
+        guard let some = missing, revision > some.from else { return }
+        missing = revision < some.to ? Missing(from: revision, to: some.to) : nil
+    }
 
-    /// The hub lost its library (a lower revision than the one this device saw): it gets everything again.
-    public mutating func hubStartedOver() { sendEverything() }
+    /// The hub lost its library (a lower revision than the one this device saw): it gets everything again. What it has
+    /// now all comes with the usual catch-up.
+    public mutating func hubStartedOver() {
+        missing = nil
+        sendEverything()
+    }
 
     /// After the saved file was damaged: the hub fills in what this device lost.
     public mutating func startOver() {
         hub = nil
-        isCaughtUp = false
+        missing = nil
         pending = [:]
     }
 
@@ -128,6 +150,7 @@ public struct SharedLedger: Sendable, Equatable {
     /// Changes dated ahead of the hub's clock get its time, still later than the version the hub has: otherwise they
     /// would win over everyone's later changes for as long as the clock was ahead.
     public mutating func correctDates(hubNow: Int64) {
+        let hubNow = min(hubNow, Self.maxTime)
         for (id, last) in pending {
             let corrected = max(hubNow, last + 1)
             if let entry = records[id], entry.at > hubNow + Self.aheadOfHub, corrected < entry.at {
@@ -187,17 +210,31 @@ public struct SharedLedger: Sendable, Equatable {
 
 // MARK: - The file
 
-/// `{ "version": 1, "hub"?, "caughtUp", "records": { id: { "at", "data" } }, "removed": { id: at }, "pending": { id: at } }`,
-/// the same on both apps.
+/// `{ "version": 1, "hub"?, "missing"?: { "from", "to" }, "records": { id: { "at", "data" } }, "removed": { id: at },
+/// "pending": { id: at } }`, the same on both apps.
 extension SharedLedger {
     private struct File: Codable {
         var version = 1
         var hub: String?
-        var caughtUp: Bool?
+        var missing: Missing?
         var records: [String: Lenient]
-        var removed: [String: Int64]?
-        var pending: [String: Int64]?
+        var removed: [String: Time]?
+        var pending: [String: Time]?
     }
+
+    /// A time, or nil when it isn't a real one.
+    private struct Time: Codable {
+        var at: Int64?
+
+        init(_ at: Int64) { self.at = at }
+
+        init(from decoder: any Decoder) throws { at = (try? Double(from: decoder)).flatMap(SharedLedger.real).map { Int64($0) } }
+
+        func encode(to encoder: any Encoder) throws { try at?.encode(to: encoder) }
+    }
+
+    /// The number, when it is within `maxTime`.
+    static func real(_ number: Double) -> Double? { abs(number) <= Double(maxTime) ? number : nil }
 
     /// A record, or nil when it can't be read (the others still load).
     private struct Lenient: Codable {
@@ -206,7 +243,7 @@ extension SharedLedger {
         init(_ entry: Entry) { self.entry = entry }
 
         init(from decoder: any Decoder) throws {
-            guard let read = try? Entry(from: decoder), read.at > 0, case .object = read.data else { return }
+            guard let read = try? Entry(from: decoder), read.at > 0, read.at <= SharedLedger.maxTime, case .object = read.data else { return }
             entry = read
         }
 
@@ -218,16 +255,28 @@ extension SharedLedger {
         let file = try JSONDecoder().decode(File.self, from: data)
         var ledger = SharedLedger()
         ledger.records = file.records.compactMapValues(\.entry)
-        ledger.removals = (file.removed ?? [:]).filter { ledger.records[$0.key] == nil }
+        ledger.removals = (file.removed ?? [:]).compactMapValues(\.at).filter { ledger.records[$0.key] == nil }
         ledger.hub = file.hub
-        ledger.isCaughtUp = file.hub != nil && file.caughtUp == true
-        ledger.pending = (file.pending ?? [:]).filter { ledger.records[$0.key] != nil || ledger.removals[$0.key] != nil }
+        ledger.missing = file.hub == nil ? nil : file.missing
+        ledger.pending = (file.pending ?? [:]).compactMapValues(\.at).filter { ledger.records[$0.key] != nil || ledger.removals[$0.key] != nil }
         return (ledger, file.records.count - ledger.records.count)
     }
 
     public func encoded() throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes]
-        return try encoder.encode(File(hub: hub, caughtUp: isCaughtUp, records: records.mapValues(Lenient.init), removed: removals, pending: pending))
+        return try encoder.encode(File(hub: hub, missing: missing, records: records.mapValues(Lenient.init), removed: removals.mapValues(Time.init),
+                                       pending: pending.mapValues(Time.init)))
     }
+}
+
+// MARK: - Numbers in records
+
+extension KeyedDecodingContainer {
+    /// A number in a record, for a record type's own `init(from:)`: whatever another app or an edited backup wrote there, it
+    /// can be counted with. Nil when there is none, or none within ±`SharedLedger.maxTime`.
+    public func sharedNumber(forKey key: Key) -> Double? { (try? decodeIfPresent(Double.self, forKey: key)).flatMap(SharedLedger.real) }
+
+    /// A time (unix ms) in a record, read like `sharedNumber(forKey:)`.
+    public func sharedTime(forKey key: Key) -> Int64? { sharedNumber(forKey: key).map { Int64($0) } }
 }

@@ -5,13 +5,24 @@ import SonglessHubKit
 /// The collections of `SharedRecordStore` (folders, where playlists stand…) on the hub. Playlists, plays and transitions
 /// keep their own code in `HubLibrarySync`. Windows: HubService.Shared.cs.
 extension HubLibrarySync {
-    /// On every welcome, before the catch-up: what the hub had in these collections before this iPhone took part in them.
-    func catchUpShared(_ client: HubClient, seen: Int64) async throws {
-        try await shared.catchUp(hub: hubID, seen: seen) { since in
-            let page = try await client.librarySync(since: since)
-            guard self.isSharing else { throw CancellationError() }
-            return page
+    /// After the catch-up, once after an update that knows new collections: what the hub had in them before this iPhone
+    /// took part. That is the whole library, page by page; playlists, plays and transitions come and go meanwhile. Broken
+    /// off, the next connection goes on where this one stopped.
+    func readShared(_ client: HubClient) async {
+        do {
+            try await shared.catchUp(hub: hubID) { since in
+                let page = try await client.librarySync(since: since)
+                guard self.isSharing else { throw CancellationError() }
+                return page
+            }
+        } catch {
+            diag("hub", "library: reading the other collections: \(error.localizedDescription)")
         }
+        // A new connection meanwhile: its own catch-up goes on from here.
+        guard !catchingUp else { return }
+        sharedWaits = false
+        guard isSharing, client.connectionState == .connected else { return }
+        do { try await push(client) } catch { diag("hub", "library send: \(error.localizedDescription)") }
     }
 
     /// Sends what the hub doesn't have. One it refuses is left out and the rest go on.

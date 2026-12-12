@@ -219,6 +219,7 @@ enum BackupService {
         model.player.mergePlays(backup.history)
         let plays = model.playLog.restore(backup.plays ?? [])
         let shared = model.sharedRecords.restore(backup.shared)
+        model.sharedRecords.flush()
         let applied = apply(backup.settings, to: defaults)
         model.mixes.mergeRemoved(applied.removedMixes)
         for key in applied.skipped { diag("backup", "\(key) unreadable, kept") }

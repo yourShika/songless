@@ -10,9 +10,11 @@ public sealed record FolderRecord
 {
     public required string Name { get; init; }
     /// <summary>Unix ms.</summary>
+    [JsonConverter(typeof(SharedTime))]
     public long Created { get; init; }
     /// <summary>Its place among the folders, once one was moved: the same scale as <see cref="Created"/>, which counts until
     /// then.</summary>
+    [JsonConverter(typeof(SharedNumber))]
     public double? Order { get; init; }
 }
 
@@ -24,6 +26,7 @@ public sealed record PlaceRecord
     public string? Folder { get; init; }
     /// <summary>When a service's playlist was pinned to the top of Library, Unix ms. A Songless playlist's pin is the
     /// playlist's own (<see cref="Mix.Pinned"/>).</summary>
+    [JsonConverter(typeof(SharedTimeOrNull))]
     public long? Pinned { get; init; }
     /// <summary>A service playlist's title and cover address when it was put here, for a device that can't ask the
     /// service.</summary>
@@ -31,7 +34,8 @@ public sealed record PlaceRecord
     public string? Cover { get; init; }
 }
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    RespectNullableAnnotations = true)]
 [JsonSerializable(typeof(FolderRecord))]
 [JsonSerializable(typeof(PlaceRecord))]
 internal sealed partial class PlaylistFoldersJson : JsonSerializerContext;

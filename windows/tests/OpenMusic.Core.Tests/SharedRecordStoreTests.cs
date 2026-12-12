@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -44,6 +45,14 @@ public sealed partial class SharedRecordStoreTests : IDisposable
 
         public string Id => id;
         public int Fetches { get; private set; }
+
+        /// <summary>What a device sends. A message that is too large ends the connection.</summary>
+        public void Take(IReadOnlyList<SharedRecord> records)
+        {
+            var bytes = 60 + records.Sum(r => Encoding.UTF8.GetByteCount($$"""{"collection":"{{r.Collection}}","id":"{{r.Id}}","updatedAt":{{r.UpdatedAt}},"deleted":false,"data":{{(r.Data is { } data ? SharedRecords.Text(data) : "")}}},"""));
+            if (bytes > 1024 * 1024) throw new IOException($"message too large: {bytes}");
+            Put(records);
+        }
 
         public void Put(IEnumerable<SharedRecord> records)
         {
@@ -131,7 +140,8 @@ public sealed partial class SharedRecordStoreTests : IDisposable
         public SharedCollection<TestRecord> Collection(string name) => Store.Get(name switch { "full" => Full, "auto" => Auto, _ => Test });
 
         /// <summary>Returns how many records the hub took, and how often it was asked.</summary>
-        public async Task<(int Sent, int Fetched)> SyncAsync()
+        /// <param name="breaksOffAfter">The connection ends when this many pages of the first reading came.</param>
+        public async Task<(int Sent, int Fetched)> SyncAsync(int? breaksOffAfter = null)
         {
             if (!_world.HubHasLibrary || !Shares) return (0, 0);
             var hub = _world.Hub;
@@ -145,7 +155,7 @@ public sealed partial class SharedRecordStoreTests : IDisposable
                     shared: Knows ? Store : null, hubId: Knows ? hub.Id : null);
             }
             var before = hub.Fetches;
-            await sync.CatchUpSharedAsync(since => Task.FromResult(hub.Since(since)));
+            var behind = sync.AdoptShared();
             while (true)
             {
                 var since = sync.Revision;
@@ -155,9 +165,20 @@ public sealed partial class SharedRecordStoreTests : IDisposable
                 sync.SetRevision(page.Revision);
                 if (!page.More) break;
             }
+            if (behind)
+            {
+                var left = breaksOffAfter ?? int.MaxValue;
+                try
+                {
+                    await sync.ReadSharedAsync(since => left-- > 0 ? Task.FromResult(hub.Since(since)) : throw new IOException("disconnected"));
+                }
+                catch (IOException) when (breaksOffAfter is not null)
+                {
+                }
+            }
             var sent = await sync.SendSharedAsync(() => _world.Now, records =>
             {
-                hub.Put(records);
+                hub.Take(records);
                 return Task.FromResult(records);
             });
             return (sent, hub.Fetches - before);
@@ -223,7 +244,7 @@ public sealed partial class SharedRecordStoreTests : IDisposable
                 case "hubLibrary": world.HubHasLibrary = (bool)step["is"]!; break;
                 case "hub": world.With((string)step["hub"]!); break;
                 case "hubPut":
-                    world.Hub.Put([new SharedRecord(collection, (string)step["id"]!, StartTime + (long)step["at"]!, (bool?)step["deleted"] == true, step["data"]?.DeepClone())]);
+                    world.Hub.Put([new SharedRecord(collection, (string)step["id"]!, (long?)step["exactly"] ?? StartTime + (long)step["at"]!, (bool?)step["deleted"] == true, step["data"]?.DeepClone())]);
                     break;
                 default: throw new InvalidOperationException("unknown step");
             }
@@ -234,14 +255,14 @@ public sealed partial class SharedRecordStoreTests : IDisposable
         {
             case "set":
                 var id = (string?)step["id"] ?? new string('i', (int)step["idLength"]!);
-                var value = step["nameLength"] is { } length ? new TestRecord { Name = new string('n', (int)length) }
+                var value = step["nameLength"] is { } length ? new TestRecord { Name = new string(((string?)step["letter"] ?? "n")[0], (int)length) }
                     : step["data"].Deserialize(TestJson.Default.TestRecord)!;
                 var result = device.Collection(collection).Set(id, value, byHand: (bool?)step["byHand"] == true);
                 if ((string?)step["gives"] is { } gives) Assert.Equal(gives, result.ToString().ToLowerInvariant());
                 break;
             case "remove": Assert.True(device.Collection(collection).Remove((string)step["id"]!)); break;
             case "sync":
-                var (sent, fetched) = await device.SyncAsync();
+                var (sent, fetched) = await device.SyncAsync((int?)step["breaksOffAfter"]);
                 if (step["sent"] is { } s) Assert.Equal((int)s, sent);
                 if (step["fetched"] is { } f) Assert.Equal((int)f, fetched);
                 break;
@@ -342,6 +363,82 @@ public sealed partial class SharedRecordStoreTests : IDisposable
     });
 
     [Fact]
+    public void AWriteThatFailsWhileTheAppClosesIsWrittenLater() => MainThreadContext.Run(async () =>
+    {
+        var store = new SharedRecordStore(_folder, Specs, () => StartTime, _ => TimeSpan.FromHours(1), TimeSpan.FromSeconds(0.05));
+        var saved = false;
+        Directory.CreateDirectory(FileOf("test") + ".tmp"); // nothing can be written there
+        store.Get(Test).Set("a", new TestRecord { Name = "x" });
+        store.WhenSaved(() => saved = true);
+        var write = store.SaveAsync();
+        store.Flush(); // the write is still on its way, and fails
+        Assert.False(saved);
+        Directory.Delete(FileOf("test") + ".tmp");
+        await Until(() => saved);
+        await write;
+        Assert.Equal("x", Store().Get(Test).Get("a")!.Name);
+    });
+
+    [Fact]
+    public void WhatWaitsForALaterWriteWaitsForAFailedOneToo() => MainThreadContext.Run(async () =>
+    {
+        var store = new SharedRecordStore(_folder, Specs, () => StartTime, _ => TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+        var saved = false;
+        Directory.CreateDirectory(FileOf("test") + ".tmp");
+        store.Get(Test).Set("a", new TestRecord { Name = "x" });
+        var first = store.SaveAsync();
+        store.Get(Auto).Set("b", new TestRecord { Name = "y" });
+        store.WhenSaved(() => saved = true);
+        var second = store.SaveAsync();
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(File.Exists(FileOf("auto")) && !saved);
+        Directory.Delete(FileOf("test") + ".tmp");
+        store.Flush();
+        Assert.True(saved && File.Exists(FileOf("test")));
+    });
+
+    /// <summary>An update that knows new collections reads the hub's whole library once. However often that breaks off,
+    /// playlists go both ways first (the order of HubService.CatchUpAsync).</summary>
+    [Fact]
+    public async Task PlaylistsSyncWhileTheFirstReadingFails()
+    {
+        var hub = new Hub("h");
+        hub.Put([new SharedRecord("test", "old", StartTime, Data: new JsonObject { ["name"] = "old" })]);
+        var mixes = new MixStore(null);
+        var state = Path.Combine(_folder, "hub.json");
+        var before = new LibrarySync(mixes, new PlayLog(null), state);
+        before.SetRevision(hub.Since(0).Revision);
+
+        var store = Store();
+        var sync = new LibrarySync(mixes, new PlayLog(null), state, shared: store, hubId: "h");
+        for (var i = 0; i < 3; i++)
+        {
+            var there = new MixStore(null);
+            there.Create($"There {i}");
+            hub.Take([.. new LibrarySync(there, new PlayLog(null), null).PendingMixes(out _).SelectMany(b => b)]);
+            mixes.Create($"Here {i}");
+
+            Assert.True(sync.AdoptShared());
+            var page = hub.Since(sync.Revision);
+            sync.Apply(page.Records);
+            sync.SetRevision(page.Revision);
+            foreach (var batch in sync.PendingMixes(out _))
+            {
+                hub.Take(batch);
+                sync.Sent(batch);
+            }
+            await Assert.ThrowsAsync<IOException>(() => sync.ReadSharedAsync(_ => throw new IOException("disconnected")));
+            Assert.Contains(mixes.All, m => m.Title == $"There {i}");
+            Assert.Contains(hub.Live("mix").Values, json => json.Contains($"Here {i}", StringComparison.Ordinal));
+        }
+        Assert.Equal(0, store.Get(Test).Count);
+        await sync.ReadSharedAsync(since => Task.FromResult(hub.Since(since)));
+        Assert.Equal("old", store.Get(Test).Get("old")!.Name);
+        Assert.False(sync.AdoptShared());
+        store.Flush();
+    }
+
+    [Fact]
     public void AFileThatCouldntBeOpenedIsLeftAlone()
     {
         var first = Store();
@@ -370,7 +467,7 @@ public sealed partial class SharedRecordStoreTests : IDisposable
         // As Swift writes it: numbers may be doubles, unknown fields stay.
         Directory.CreateDirectory(_folder);
         File.WriteAllText(FileOf("test"), """
-            {"caughtUp":true,"hub":"h","pending":{"b":5,"lost":1},"records":{"a":{"at":10.0,"data":{"level":2.0,"name":"ä\/b","newer":[1.5]}},"bad":{"at":"x"}},"removed":{"b":20},"version":1}
+            {"hub":"h","pending":{"b":5,"lost":1},"records":{"a":{"at":10.0,"data":{"level":2.0,"name":"ä\/b","newer":[1.5]}},"bad":{"at":"x"}},"removed":{"b":20},"version":1}
             """);
         var store = Store(specs: [Test]);
         var test = store.Get(Test);
@@ -381,7 +478,23 @@ public sealed partial class SharedRecordStoreTests : IDisposable
         Assert.Null(test.Ledger.Hub);
         store.Flush();
         var written = JsonNode.Parse(File.ReadAllText(FileOf("test")))!;
-        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"version":1,"caughtUp":false,"records":{"a":{"at":10,"data":{"level":2,"name":"ä/b","newer":[1.5]}}},"removed":{"b":20},"pending":{}}"""), written), written.ToJsonString());
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"version":1,"records":{"a":{"at":10,"data":{"level":2,"name":"ä/b","newer":[1.5]}}},"removed":{"b":20},"pending":{}}"""), written), written.ToJsonString());
+    }
+
+    /// <summary>What another app or a damaged disk left in a file.</summary>
+    [Fact]
+    public void NumbersThatCantBeTimesAreLeftOutOfAFile()
+    {
+        var (ledger, skipped) = SharedLedger.Decode(Encoding.UTF8.GetBytes("""
+            {"version":1,"hub":"h","missing":{"from":2,"to":6},"records":{"a":{"at":10.0,"data":{"name":"a"}},"b":{"at":9223372036854775807,"data":{"name":"b"}}},
+             "removed":{"c":20,"d":1e19,"e":"x"},"pending":{"a":5,"c":9223372036854775807}}
+            """));
+        Assert.Equal(1, skipped);
+        Assert.Equal(10, Assert.Single(ledger.Records).Value.At);
+        Assert.Equal(KeyValuePair.Create("c", 20L), Assert.Single(ledger.Removals));
+        Assert.Equal(KeyValuePair.Create("a", 5L), Assert.Single(ledger.Pending));
+        Assert.Equal((2L, 6L), ledger.Missing);
+        Assert.Equal((2L, 6L), SharedLedger.Decode(ledger.Copy().Encode()).Ledger.Missing);
     }
 
     // MARK: Speed
@@ -399,7 +512,7 @@ public sealed partial class SharedRecordStoreTests : IDisposable
         var clock = System.Diagnostics.Stopwatch.StartNew();
         Assert.Equal(5000, many.All.Count);
         for (var i = 0; i < 100; i++) many.Set($"youtubeMusic:{i}", new TestRecord { Name = "changed" });
-        store.Adopt("h");
+        store.Adopt("h", seen: 0);
         Assert.Equal(SharedRecordStore.RecordsPerPut, store.Pending(StartTime).Count);
         // Generous: a busy test machine. A change must not copy or write the whole collection.
         Assert.True(clock.ElapsedMilliseconds < 1000, $"{clock.ElapsedMilliseconds} ms");

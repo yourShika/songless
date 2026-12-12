@@ -1,5 +1,5 @@
 {
-  "about": "Devices and hubs sharing small records (hub/PROTOCOL.md 7a, Further collections). Swift: Tests/SonglessHubKitTests/SharedRecordsTests.swift, C#: windows/tests/OpenMusic.Core.Tests/SharedRecordStoreTests.cs. Collections: test (3 records, the oldest makes room), full (2 records, refuses), auto (written by Songless itself). A step names its device (on) and what it does; times are ms after the start; an expected device or hub lists every live record of a collection.",
+  "about": "Devices and hubs sharing small records (hub/PROTOCOL.md 7a, Further collections). Swift: Tests/SonglessHubKitTests/SharedRecordsTests.swift, C#: windows/tests/OpenMusic.Core.Tests/SharedRecordStoreTests.cs. Collections: test (3 records, the oldest makes room), full (2 records, refuses), auto (written by Songless itself). A step names its device (on) and what it does; times are ms after the start ('exactly': as they are); a sync can break off while the device reads what the hub had in collections it didn't know (breaksOffAfter so many pages); the hub ends the connection over a message of more than 1 MiB; an expected device or hub lists every live record of a collection.",
   "cases": [
     {
       "name": "two devices share, change and remove",
@@ -263,6 +263,58 @@
       ]
     },
     {
+      "name": "that first reading breaks off again and again: what is new comes and goes all the same, and it goes on where it stopped",
+      "steps": [
+        { "on": "b", "do": "knows", "is": false },
+        { "on": "a", "do": "set", "id": "1", "data": { "name": "1" } },
+        { "on": "a", "do": "set", "id": "2", "data": { "name": "2" } },
+        { "on": "a", "do": "set", "id": "3", "data": { "name": "3" } },
+        { "on": "a", "do": "set", "in": "full", "id": "4", "data": { "name": "4" } },
+        { "on": "a", "do": "set", "in": "full", "id": "5", "data": { "name": "5" } },
+        { "on": "a", "do": "set", "in": "auto", "id": "6", "data": { "name": "6" } },
+        { "on": "a", "do": "sync", "sent": 6 },
+        { "on": "b", "do": "sync" },
+        { "on": "b", "do": "knows", "is": true },
+        { "do": "wait", "ms": 1000 },
+        { "on": "a", "do": "set", "in": "auto", "id": "new", "data": { "name": "new" } },
+        { "on": "a", "do": "sync", "sent": 1 },
+        { "on": "b", "do": "set", "in": "auto", "id": "mine", "data": { "name": "mine" } },
+        { "on": "b", "do": "sync", "breaksOffAfter": 0, "sent": 1, "fetched": 1 },
+        { "expect": "b", "records": {} },
+        { "expect": "b", "in": "auto", "records": { "new": { "name": "new" }, "mine": { "name": "mine" } } },
+        { "expect": "hub", "in": "auto", "records": { "6": { "name": "6" }, "new": { "name": "new" }, "mine": { "name": "mine" } } },
+        { "on": "b", "do": "sync", "breaksOffAfter": 1, "sent": 0, "fetched": 2 },
+        { "expect": "b", "records": { "1": { "name": "1" }, "2": { "name": "2" } } },
+        { "on": "b", "do": "restart" },
+        { "on": "b", "do": "sync", "breaksOffAfter": 1, "sent": 0, "fetched": 2 },
+        { "expect": "b", "records": { "1": { "name": "1" }, "2": { "name": "2" }, "3": { "name": "3" } } },
+        { "expect": "b", "in": "full", "records": { "4": { "name": "4" } } },
+        { "on": "b", "do": "sync", "sent": 0, "fetched": 2 },
+        { "expect": "b", "in": "full", "records": { "4": { "name": "4" }, "5": { "name": "5" } } },
+        { "expect": "b", "in": "auto", "records": { "6": { "name": "6" }, "new": { "name": "new" }, "mine": { "name": "mine" } } },
+        { "on": "b", "do": "sync", "sent": 0, "fetched": 1 }
+      ]
+    },
+    {
+      "name": "the hub loses its library before that first reading is done: everything comes with the usual catch-up",
+      "steps": [
+        { "on": "b", "do": "knows", "is": false },
+        { "on": "a", "do": "set", "id": "1", "data": { "name": "1" } },
+        { "on": "a", "do": "set", "id": "2", "data": { "name": "2" } },
+        { "on": "a", "do": "set", "id": "3", "data": { "name": "3" } },
+        { "on": "a", "do": "sync", "sent": 3 },
+        { "on": "b", "do": "sync" },
+        { "on": "b", "do": "knows", "is": true },
+        { "on": "b", "do": "sync", "breaksOffAfter": 1, "sent": 0 },
+        { "do": "hubReset" },
+        { "do": "hubPut", "in": "full", "id": "4", "at": 5, "data": { "name": "4" } },
+        { "on": "b", "do": "sync", "sent": 2 },
+        { "expect": "b", "in": "full", "records": { "4": { "name": "4" } } },
+        { "expect": "hub", "records": { "1": { "name": "1" }, "2": { "name": "2" } } },
+        { "on": "b", "do": "sync", "sent": 0, "fetched": 1 }
+      ]
+    },
+    {
       "name": "broken records change nothing and hold nothing up",
       "steps": [
         { "on": "a", "do": "set", "id": "x", "data": { "name": "x" } },
@@ -386,6 +438,43 @@
         { "on": "a", "do": "set", "id": "big", "nameLength": 520000, "gives": "invalid" },
         { "on": "a", "do": "set", "id": "big", "nameLength": 500000, "gives": "saved" },
         { "on": "a", "do": "sync", "sent": 2 }
+      ]
+    },
+    {
+      "name": "big records go in several messages, counted in the bytes that are sent",
+      "steps": [
+        { "on": "a", "do": "set", "in": "auto", "id": "0", "nameLength": 300000 },
+        { "on": "a", "do": "set", "in": "auto", "id": "1", "nameLength": 300000 },
+        { "on": "a", "do": "set", "in": "auto", "id": "2", "nameLength": 300000 },
+        { "on": "a", "do": "set", "in": "auto", "id": "3", "nameLength": 300000 },
+        { "on": "a", "do": "set", "in": "auto", "id": "4", "nameLength": 300000 },
+        { "on": "a", "do": "set", "in": "auto", "id": "5", "nameLength": 100000, "letter": "語" },
+        { "on": "a", "do": "set", "in": "auto", "id": "6", "nameLength": 100000, "letter": "語" },
+        { "on": "a", "do": "set", "in": "auto", "id": "7", "nameLength": 100000, "letter": "語" },
+        { "on": "a", "do": "set", "in": "auto", "id": "8", "nameLength": 100000, "letter": "語" },
+        { "on": "a", "do": "set", "in": "auto", "id": "9", "nameLength": 100000, "letter": "語" },
+        { "on": "a", "do": "sync", "sent": 10 },
+        { "on": "b", "do": "sync", "sent": 0, "fetched": 5 },
+        { "on": "a", "do": "sync", "sent": 0 }
+      ]
+    },
+    {
+      "name": "a time that can't be one changes nothing",
+      "steps": [
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "x", "level": 1e19 } },
+        { "do": "hubPut", "id": "x", "exactly": 9223372036854775807, "data": { "name": "never" } },
+        { "do": "hubPut", "id": "y", "exactly": 9223372036854775807, "deleted": true },
+        { "do": "hubPut", "id": "z", "exactly": 9000000000000000, "data": { "name": "the last" } },
+        { "on": "a", "do": "sync" },
+        { "expect": "a", "records": { "x": { "name": "x", "level": 1e19 }, "z": { "name": "the last" } } },
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "changed" }, "gives": "saved" },
+        { "on": "a", "do": "set", "id": "y", "data": { "name": "why" }, "gives": "saved" },
+        { "on": "a", "do": "set", "id": "z", "data": { "name": "changed" }, "gives": "saved" },
+        { "on": "a", "do": "remove", "id": "z" },
+        { "on": "a", "do": "sync" },
+        { "on": "a", "do": "restart" },
+        { "expect": "a", "records": { "x": { "name": "changed" }, "y": { "name": "why" } } },
+        { "on": "a", "do": "sync", "sent": 0 }
       ]
     }
   ]

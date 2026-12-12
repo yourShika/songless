@@ -7,8 +7,7 @@ import Foundation
 /// A feature declares its collection (`SharedSpec`, in `declared`) and reads and writes `store[.itsSpec]`; everything else
 /// happens here: the time of each change, removals, "the newest wins", the caps, saving (a moment later, off the main
 /// thread, never half a file), catching up with a hub, and Private Session. The app's `HubLibrarySync` carries the
-/// records: it needs `catchUp`, `hubStartedOver`,
-/// `apply`, `send` and `whenSaved`.
+/// records: it needs `adopt`, `catchUp`, `hubStartedOver`, `apply`, `send` and `whenSaved`.
 ///
 /// Port: `SharedRecordStore` in windows/src/OpenMusic.Core/Library/SharedRecordStore.cs.
 @MainActor
@@ -21,8 +20,10 @@ public final class SharedRecordStore {
         // shared-collections:end
     ]
 
-    /// Records in one message to the hub.
+    /// Records in one message to the hub, fewer when they are big (`bytesPerPut`).
     public static let recordsPerPut = 400
+    /// The hub closes the connection over a message of more than 1 MiB.
+    static let bytesPerPut = 700 * 1024
 
     private(set) var collections: [AnySharedCollection] = []
     private var byName: [String: AnySharedCollection] = [:]
@@ -36,25 +37,28 @@ public final class SharedRecordStore {
 
     private let files: any SharedRecordFiles
     private let saveDelay: (_ records: Int) -> TimeInterval
+    private let retryDelay: TimeInterval
     private let writer = DispatchQueue(label: "songless.shared-records", qos: .utility)
     private var unsaved: Set<String> = []
     private var saveTask: Task<Void, Never>?
-    /// Wait for the next write; for the writes on their way, by their number.
+    /// Wait for the next write.
     private var waiting: [@MainActor () -> Void] = []
-    private var writing: [(number: Int, done: [@MainActor () -> Void])] = []
-    private var writes = 0
+    /// The writes on their way, in their order, and what waits for each.
+    private var writing: [(write: Write, done: [@MainActor () -> Void])] = []
 
     /// - Parameters:
     ///   - directory: nil keeps everything in memory (sample-data runs).
     ///   - now: this device's clock, unix ms.
     ///   - saveDelay: how long after a change its file is written, by the number of records in it. Changes meanwhile go
     ///     into the same write.
+    ///   - retryDelay: how long until a file that couldn't be written is tried again.
     public init(directory: URL?, files: any SharedRecordFiles = PlainRecordFiles(), specs: [any AnySharedSpec] = SharedRecordStore.declared,
                 now: @escaping @MainActor () -> Int64 = { Int64((Date().timeIntervalSince1970 * 1000).rounded()) },
-                saveDelay: @escaping (Int) -> TimeInterval = { $0 > 1000 ? 5 : 1 }) {
+                saveDelay: @escaping (Int) -> TimeInterval = { $0 > 1000 ? 5 : 1 }, retryDelay: TimeInterval = 30) {
         self.files = files
         self.now = now
         self.saveDelay = saveDelay
+        self.retryDelay = retryDelay
         for spec in specs {
             let collection = spec.makeCollection(in: self, url: directory?.appendingPathComponent(spec.name + ".json"), files: files)
             collections.append(collection)
@@ -102,30 +106,33 @@ public final class SharedRecordStore {
     /// Whether records of this collection belong here.
     public func takes(_ collection: String) -> Bool { byName[collection] != nil }
 
-    /// Before records go to or come from this hub. True: it may have records from before this device took part.
-    func adopt(hub id: String) -> Bool {
-        collections.reduce(false) { fetch, collection in
+    /// On every connection, before records go to or come from this hub.
+    /// - Parameter revision: the hub's revision this device has seen, where the usual catch-up starts.
+    /// - Returns: true when the hub may have records from before that revision in collections this device didn't take part
+    ///   in then: `catchUp` gets them, after the usual catch-up.
+    @discardableResult
+    public func adopt(hub id: String, seen revision: Int64) -> Bool {
+        var isBehind = false
+        for collection in collections {
             collection.load()
-            if collection.ledger.hub == id { return fetch || !collection.ledger.isCaughtUp }
-            return collection.syncState { $0.adopt(hub: id) } || fetch
+            if collection.ledger.hub != id || collection.ledger.missing != nil { _ = collection.syncState { $0.adopt(hub: id, seen: revision) } }
+            if collection.ledger.missing != nil { isBehind = true }
         }
+        return isBehind
     }
 
-    /// After every connection, before the usual catch-up from `revision` (the hub's revision this device has seen): the
-    /// collections' records from before that revision, if this device didn't take part in them then. They may be spread
-    /// over the whole library, so it is fetched once from the start, and only these collections are applied.
+    /// Reads what `adopt` found missing. The records may be spread over the whole library, so it is fetched once from the
+    /// start, and only these collections are applied. That can take a while, so it comes after the usual catch-up and
+    /// nothing else waits for it; broken off, the next call goes on from the last page that came.
     /// - Parameter fetch: `library.sync` from a revision. It throws when this hub isn't the one to sync with any more.
-    public func catchUp(hub id: String, seen revision: Int64, fetch: @MainActor (Int64) async throws -> HubLibraryPage) async throws {
-        if adopt(hub: id), revision > 0 {
-            var from: Int64 = 0
-            while true {
-                let page = try await fetch(from)
-                apply(page.records)
-                guard page.more == true, page.revision > from, page.revision < revision else { break }
-                from = page.revision
-            }
+    public func catchUp(hub id: String, fetch: @MainActor (Int64) async throws -> HubLibraryPage) async throws {
+        func behind() -> [AnySharedCollection] { collections.filter { $0.ledger.hub == id && $0.ledger.missing != nil } }
+        while let from = behind().compactMap(\.ledger.missing?.from).min() {
+            let page = try await fetch(from)
+            apply(page.records)
+            let read = page.more == true && page.revision > from ? page.revision : .max
+            for collection in behind() { collection.syncState { $0.read(to: read) } }
         }
-        for collection in collections where !collection.ledger.isCaughtUp { collection.syncState { $0.caughtUp() } }
     }
 
     /// Sends what the hub doesn't have. Returns how many records it took.
@@ -155,19 +162,28 @@ public final class SharedRecordStore {
         for (name, some) in Dictionary(grouping: records, by: \.collection) { byName[name]?.receive(some) }
     }
 
-    /// The next records the hub doesn't have: collection by collection in the order of `declared`, the oldest change
-    /// first. Call `sent` with what it took.
+    /// The next records the hub doesn't have, as many as fit into a message: collection by collection in the order of
+    /// `declared`, the oldest change first. Call `sent` with what it took.
     /// - Parameters:
     ///   - hubNow: the hub's clock, unix ms.
     ///   - except: what it refused (`key(_:)`).
     func pending(hubNow: Int64, except refused: Set<String> = [], limit: Int = SharedRecordStore.recordsPerPut) -> [HubLibraryRecord] {
         var records: [HubLibraryRecord] = []
-        for collection in collections where records.count < limit {
+        var bytes = 0
+        // As `HubEnvelope` writes them.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.withoutEscapingSlashes]
+        for collection in collections {
             collection.load()
             guard !collection.ledger.pending.isEmpty else { continue }
             collection.syncState { $0.correctDates(hubNow: hubNow) }
-            let some = collection.ledger.toSend(collection.name).filter { !refused.contains(Self.key($0)) }
-            records += some.prefix(limit - records.count)
+            for record in collection.ledger.toSend(collection.name) where !refused.contains(Self.key(record)) {
+                // One that fills a message by itself (another app's, written differently here) would only cut the connection.
+                guard let size = try? encoder.encode(record).count + 1, size < HubProtocol.maxMessageBytes - 1024 else { continue }
+                if records.count >= limit || (!records.isEmpty && bytes + size > Self.bytesPerPut) { return records }
+                records.append(record)
+                bytes += size
+            }
         }
         return records
     }
@@ -217,44 +233,58 @@ public final class SharedRecordStore {
         }
     }
 
-    private nonisolated static func write(_ jobs: [Job], _ files: any SharedRecordFiles) -> [String: String] {
-        var failed: [String: String] = [:]
-        for job in jobs {
-            do { try files.write(job.ledger.encoded(), to: job.url) } catch { failed[job.name] = error.localizedDescription }
+    /// One write of some collections. `run` on the writer's queue; `failed` (the errors, by collection) once that is over.
+    private final class Write: @unchecked Sendable {
+        let jobs: [Job]
+        private(set) var failed: [String: String] = [:]
+
+        init(_ jobs: [Job]) { self.jobs = jobs }
+
+        func run(_ files: any SharedRecordFiles) {
+            for job in jobs {
+                do { try files.write(job.ledger.encoded(), to: job.url) } catch { failed[job.name] = error.localizedDescription }
+            }
         }
-        return failed
     }
 
-    private func save() {
+    func save() {
         saveTask = nil
-        let jobs = jobs()
-        guard !jobs.isEmpty else { return }
-        unsaved.subtract(jobs.map(\.name))
-        writes += 1
-        let number = writes
-        writing.append((number, unsaved.isEmpty ? waiting : []))
+        let write = Write(jobs())
+        guard !write.jobs.isEmpty else { return }
+        unsaved.subtract(write.jobs.map(\.name))
+        writing.append((write, unsaved.isEmpty ? waiting : []))
         if unsaved.isEmpty { waiting = [] }
         writer.async { [files] in
-            let failed = Self.write(jobs, files)
-            Task { @MainActor [weak self] in self?.wrote(number, failed) }
+            write.run(files)
+            Task { @MainActor [weak self] in self?.wrote(write) }
         }
     }
 
-    private func wrote(_ number: Int, _ failed: [String: String]) {
-        guard let i = writing.firstIndex(where: { $0.number == number }) else { return }  // `flush` was faster
-        let done = writing.remove(at: i).done
-        guard failed.isEmpty else {
-            for (name, error) in failed { onDiagnostic?("couldn't save \(name).json: \(error)") }
-            unsaved.formUnion(failed.keys)
-            waiting = done + waiting
-            saveTask = saveTask ?? Task { [weak self] in
-                try? await Task.sleep(for: .seconds(30))
-                guard !Task.isCancelled else { return }
-                self?.save()
-            }
-            return
+    private func wrote(_ write: Write) {
+        guard let i = writing.firstIndex(where: { $0.write === write }) else { return }  // `flush` was faster
+        if write.failed.isEmpty {
+            let done = writing.remove(at: i).done
+            // What waits for this one waits for the ones before it too.
+            if i > 0 { writing[i - 1].done += done } else { for body in done { body() } }
+        } else {
+            // What waits for a later one needs this one's records as well.
+            waiting = writing[i...].flatMap(\.done) + waiting
+            for later in i..<writing.count { writing[later].done = [] }
+            writing.remove(at: i)
+            retry(write.failed)
         }
-        for body in done { body() }
+    }
+
+    /// These couldn't be written: once more in a while.
+    private func retry(_ failed: [String: String]) {
+        for (name, error) in failed { onDiagnostic?("couldn't save \(name).json: \(error)") }
+        unsaved.formUnion(failed.keys)
+        guard saveTask == nil else { return }
+        saveTask = Task { [weak self, retryDelay] in
+            try? await Task.sleep(for: .seconds(retryDelay))
+            guard !Task.isCancelled else { return }
+            self?.save()
+        }
     }
 
     /// Writes what is waiting at once: the app goes to the background.
@@ -262,13 +292,17 @@ public final class SharedRecordStore {
         guard !unsaved.isEmpty || !writing.isEmpty else { return }
         saveTask?.cancel()
         saveTask = nil
-        let jobs = jobs()
-        let failed = writer.sync { [files] in Self.write(jobs, files) }
-        unsaved.subtract(jobs.map(\.name))
-        unsaved.formUnion(failed.keys)
-        guard unsaved.isEmpty else { return }
-        let done = writing.flatMap(\.done) + waiting
+        // The ones on their way first: what they couldn't write is written again here.
+        writer.sync {}
+        for one in writing { unsaved.formUnion(one.write.failed.keys) }
+        waiting = writing.flatMap(\.done) + waiting
         writing = []
+        let write = Write(jobs())
+        writer.sync { [files] in write.run(files) }
+        unsaved.subtract(write.jobs.map(\.name))
+        if !write.failed.isEmpty { retry(write.failed) }
+        guard unsaved.isEmpty else { return }
+        let done = waiting
         waiting = []
         for body in done { body() }
     }

@@ -38,6 +38,9 @@ public sealed partial class HubService
     /// <summary>The library was fetched from the hub again after a damaged file (once per run).</summary>
     private bool _libraryStartedOver;
     private bool _catchingUp;
+    /// <summary>What the hub had in new collections is still to be read (<see cref="ReadSharedAsync"/>); these are sent after
+    /// that.</summary>
+    private bool _sharedWaits;
     private bool _catchUpAgain;
     private bool _pushing;
     private bool _pushAgain;
@@ -618,7 +621,7 @@ public sealed partial class HubService
         _catchingUp = true;
         try
         {
-            await library!.CatchUpSharedAsync(since => SharedPageAsync(client, library, since));
+            _sharedWaits = library!.AdoptShared();
             var since = library.Revision;
             var received = 0;
             var everything = false;
@@ -654,6 +657,7 @@ public sealed partial class HubService
                 if (IsCurrent(client, library) && client.State == HubConnectionState.Connected) _ = CatchUpAsync(client, library);
             }
         }
+        if (_sharedWaits && !_catchingUp && IsCurrent(client, library)) await ReadSharedAsync(client, library!);
     }
 
     /// <summary>Another device changed something.</summary>
@@ -727,7 +731,7 @@ public sealed partial class HubService
         });
         var plays = await PutAsync(client, library, "plays", library.PendingPlays);
         var transitions = await PutAsync(client, library, "transitions", library.PendingTransitions);
-        var shared = await PutSharedAsync(client, library);
+        var shared = _sharedWaits ? 0 : await PutSharedAsync(client, library);
         if (mixes > 0 || plays > 0 || transitions > 0 || shared > 0)
             Log.Info($"hub: library: sent {mixes} playlist change(s), {plays} play(s), {transitions} transition change(s) and {shared} other change(s)");
     }

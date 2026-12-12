@@ -29,6 +29,13 @@ import Testing
 
         init(_ id: String) { self.id = id }
 
+        /// What a device sends. A message that is too large ends the connection.
+        func take(_ sent: [HubLibraryRecord]) throws {
+            let message = try HubEnvelope.encode("library.put", id: "r1", data: LibraryPutData(records: sent))
+            guard message.utf8.count <= HubProtocol.maxMessageBytes else { throw HubError.disconnected }
+            put(sent)
+        }
+
         func put(_ sent: [HubLibraryRecord]) {
             for record in sent {
                 let key = record.collection + "/" + record.id
@@ -127,12 +134,12 @@ import Testing
         }
 
         /// Returns how many records the hub took, and how often it was asked.
-        func sync() async throws -> (sent: Int, fetched: Int) {
+        /// - Parameter pages: the connection ends when this many pages of the first reading came.
+        func sync(breaksOffAfter pages: Int? = nil) async throws -> (sent: Int, fetched: Int) {
             guard world.hubHasLibrary, shares else { return (0, 0) }
             let hub = world.hub, before = hub.fetches
-            let revision = seen[hub.id] ?? 0
-            if knows { try await store.catchUp(hub: hub.id, seen: revision) { hub.since($0) } }
-            var since = revision
+            var since = seen[hub.id] ?? 0
+            let isBehind = knows && store.adopt(hub: hub.id, seen: since)
             while true {
                 let page = hub.since(since)
                 if knows {
@@ -144,8 +151,18 @@ import Testing
                 if page.more != true { break }
             }
             guard knows else { return (0, hub.fetches - before) }
+            if isBehind {
+                var left = pages ?? .max
+                do {
+                    try await store.catchUp(hub: hub.id) {
+                        guard left > 0 else { throw HubError.disconnected }
+                        left -= 1
+                        return hub.since($0)
+                    }
+                } catch { #expect(pages != nil) }
+            }
             let sent = try await store.send(hubNow: { world.now }) { records in
-                hub.put(records)
+                try hub.take(records)
                 return records
             }
             return (sent, hub.fetches - before)
@@ -172,11 +189,16 @@ import Testing
             var changes: Int?
             var ms: Int64?
             var at: Int64?
+            /// Not after the start, as it is.
+            var exactly: Int64?
             var deleted: Bool?
             var hub: String?
             var `is`: Bool?
             var idLength: Int?
             var nameLength: Int?
+            /// What a name of `nameLength` consists of.
+            var letter: String?
+            var breaksOffAfter: Int?
             var expect: String?
             var records: [String: HubJSON]?
             var readable: [String]?
@@ -225,7 +247,7 @@ import Testing
                 world.hubs[step.hub!] = hub
                 world.hub = hub
             case "hubPut":
-                world.hub.put([HubLibraryRecord(collection: collection, id: step.id!, updatedAt: Self.start + step.at!,
+                world.hub.put([HubLibraryRecord(collection: collection, id: step.id!, updatedAt: step.exactly ?? Self.start + step.at!,
                                                 deleted: step.deleted == true, data: step.data)])
             default: Issue.record("unknown step \(step.do ?? "")")
             }
@@ -235,12 +257,12 @@ import Testing
         switch step.do {
         case "set":
             let id = step.id ?? String(repeating: "i", count: step.idLength!)
-            let value = try step.nameLength.map { TestRecord(name: String(repeating: "n", count: $0)) } ?? step.data!.decode(TestRecord.self)
+            let value = try step.nameLength.map { TestRecord(name: String(repeating: step.letter ?? "n", count: $0)) } ?? step.data!.decode(TestRecord.self)
             let result = device.collection(collection).set(value, for: id, byHand: step.byHand == true)
             if let gives = step.gives { #expect("\(result)" == gives, at) }
         case "remove": #expect(device.collection(collection).remove(step.id!), at)
         case "sync":
-            let result = try await device.sync()
+            let result = try await device.sync(breaksOffAfter: step.breaksOffAfter)
             if let sent = step.sent { #expect(result.sent == sent, at) }
             if let fetched = step.fetched { #expect(result.fetched == fetched, at) }
         case "restart": device.restart()
@@ -296,10 +318,15 @@ import Testing
         private let lock = NSLock()
         private var _writes = 0
         private var _fails = false
+        private var _failsFor: String?
         var writes: Int { lock.withLock { _writes } }
         var fails: Bool {
             get { lock.withLock { _fails } }
             set { lock.withLock { _fails = newValue } }
+        }
+        var failsFor: String? {
+            get { lock.withLock { _failsFor } }
+            set { lock.withLock { _failsFor = newValue } }
         }
 
         func read<Value>(_ url: URL, decode: (Data) throws -> (value: Value, skipped: Int)) -> (value: Value?, problem: SharedFileProblem?) {
@@ -307,7 +334,7 @@ import Testing
         }
 
         func write(_ data: Data, to url: URL) throws {
-            if fails { throw CocoaError(.fileWriteOutOfSpace) }
+            if fails || failsFor == url.lastPathComponent { throw CocoaError(.fileWriteOutOfSpace) }
             lock.withLock { _writes += 1 }
             try PlainRecordFiles().write(data, to: url)
         }
@@ -352,6 +379,46 @@ import Testing
         #expect(self.store(folder)[Self.test]["a"]?.name == "y")
     }
 
+    @Test func aWriteThatFailsWhileTheAppGoesAwayIsWrittenLater() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("shared-records-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let files = CountingFiles()
+        let store = SharedRecordStore(directory: folder, files: files, specs: Self.specs, now: { Self.start }, saveDelay: { _ in 3600 }, retryDelay: 0.05)
+        let test = store[Self.test]
+        var saved = false
+        files.fails = true
+        test.set(TestRecord(name: "x"), for: "a")
+        store.whenSaved { saved = true }
+        store.save()
+        store.flush()  // the write is still on its way, and fails
+        #expect(!saved && files.writes == 0)
+        files.fails = false
+        let done = await eventually { saved }
+        #expect(done && files.writes == 1)
+        #expect(self.store(folder)[Self.test]["a"]?.name == "x")
+    }
+
+    @Test func whatWaitsForALaterWriteWaitsForAFailedOneToo() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("shared-records-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let files = CountingFiles()
+        let store = SharedRecordStore(directory: folder, files: files, specs: Self.specs, now: { Self.start }, saveDelay: { _ in 3600 }, retryDelay: 3600)
+        var failures = 0, saved = false
+        store.onDiagnostic = { _ in failures += 1 }
+        files.failsFor = "test.json"
+        store[Self.test].set(TestRecord(name: "x"), for: "a")
+        store.save()
+        store[Self.auto].set(TestRecord(name: "y"), for: "b")
+        store.whenSaved { saved = true }
+        store.save()
+        let failed = await eventually { failures == 1 && files.writes == 1 }
+        try await Task.sleep(for: .milliseconds(60))
+        #expect(failed && !saved)
+        files.failsFor = nil
+        store.flush()
+        #expect(saved && files.writes == 2)
+    }
+
     @Test func aFileThatCouldntBeOpenedIsLeftAlone() async throws {
         struct Locked: SharedRecordFiles {
             func read<Value>(_ url: URL, decode: (Data) throws -> (value: Value, skipped: Int)) -> (value: Value?, problem: SharedFileProblem?) {
@@ -361,7 +428,7 @@ import Testing
         }
         let store = store(FileManager.default.temporaryDirectory, files: Locked())
         var saved = false
-        _ = store.adopt(hub: "h")
+        store.adopt(hub: "h", seen: 0)
         store.apply([HubLibraryRecord(collection: "test", id: "c", updatedAt: Self.start, data: .object(["name": .string("c")]))])
         store.whenSaved { saved = true }
         #expect(store[Self.test]["c"]?.name == "c")
@@ -369,6 +436,18 @@ import Testing
         try await Task.sleep(for: .milliseconds(60))
         // The hub's revision isn't kept, so the next launch fetches the record again.
         #expect(!saved)
+    }
+
+    /// What another app or a damaged disk left in a file.
+    @Test func numbersThatCantBeTimesAreLeftOutOfAFile() throws {
+        let read = try SharedLedger.decode(Data("""
+            {"version":1,"hub":"h","missing":{"from":2,"to":6},"records":{"a":{"at":10.0,"data":{"name":"a"}},"b":{"at":9223372036854775807,"data":{"name":"b"}}},
+             "removed":{"c":20,"d":1e19,"e":"x"},"pending":{"a":5,"c":9223372036854775807}}
+            """.utf8))
+        #expect(read.skipped == 1)
+        #expect(read.value.records["a"]?.at == 10 && read.value.removals == ["c": 20] && read.value.pending == ["a": 5])
+        #expect(read.value.missing == SharedLedger.Missing(from: 2, to: 6))
+        #expect(try SharedLedger.decode(read.value.encoded()).value == read.value)
     }
 
     // MARK: Speed
@@ -385,7 +464,7 @@ import Testing
         let opening = clock.measure { #expect(many.count == 5000) }
         let reading = clock.measure { #expect(many.all.count == 5000) }
         let writing = clock.measure { for i in 0..<100 { many.set(TestRecord(name: "changed"), for: "youtubeMusic:\(i)") } }
-        _ = store.adopt(hub: "h")
+        store.adopt(hub: "h", seen: 0)
         let sending = clock.measure { #expect(store.pending(hubNow: Self.start).count == 400) }
         print("shared records, 5000: opening \(opening), reading all \(reading), 100 changes \(writing), a message \(sending)")
         // Generous: a slow test machine. A change must not copy or write the whole collection.

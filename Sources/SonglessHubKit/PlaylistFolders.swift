@@ -16,6 +16,14 @@ public struct FolderRecord: Codable, Sendable, Hashable {
         self.created = created
         self.order = order
     }
+
+    /// A date or an order that can't be one is left out: the folder is still there.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = try container.decode(String.self, forKey: .name)
+        created = container.sharedTime(forKey: .created) ?? 0
+        order = container.sharedNumber(forKey: .order)
+    }
 }
 
 /// Where a playlist stands; its id is a `PlaylistRef`. One that is in no folder and not pinned has no record.
@@ -33,6 +41,15 @@ public struct PlaceRecord: Codable, Sendable, Hashable {
         self.pinned = pinned
         self.title = title
         self.cover = cover
+    }
+
+    /// A time that can't be one counts as not pinned.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        folder = try container.decodeIfPresent(String.self, forKey: .folder)
+        pinned = container.sharedTime(forKey: .pinned)
+        title = try container.decodeIfPresent(String.self, forKey: .title)
+        cover = try container.decodeIfPresent(String.self, forKey: .cover)
     }
 }
 

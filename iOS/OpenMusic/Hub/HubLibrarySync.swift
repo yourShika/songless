@@ -18,7 +18,9 @@ final class HubLibrarySync {
     let shared: SharedRecordStore
     let hubID: String
     private var pushTask: Task<Void, Never>?
-    private var catchingUp = false
+    private(set) var catchingUp = false
+    /// What the hub had in new collections is still to be read (`readShared`); these are sent after that.
+    var sharedWaits = false
     /// A new welcome came while the last catch-up still ran (a quick reconnect): once more after it.
     private var catchUpAgain = false
     private var pushing = false
@@ -125,9 +127,9 @@ final class HubLibrarySync {
             return
         }
         catchingUp = true
+        sharedWaits = shared.adopt(hub: hubID, seen: revision)
         Task {
             do {
-                try await catchUpShared(client, seen: revision)
                 var since = revision, everything = false
                 while true {
                     let page = try await client.librarySync(since: since)
@@ -154,8 +156,9 @@ final class HubLibrarySync {
             catchingUp = false
             if catchUpAgain {
                 catchUpAgain = false
-                if client.connectionState == .connected { connected(client) }
+                if client.connectionState == .connected { return connected(client) }
             }
+            if sharedWaits { await readShared(client) }
         }
     }
 
@@ -280,7 +283,7 @@ final class HubLibrarySync {
 
     /// Sends the playlists changed or deleted here since the hub last had them, the plays it hasn't got, the ones taken
     /// out of the statistics and the transitions changed or reset here. One at a time.
-    private func push(_ client: HubClient) async throws {
+    func push(_ client: HubClient) async throws {
         guard !pushing else {
             pushAgain = true
             return
@@ -294,7 +297,9 @@ final class HubLibrarySync {
             do { try await pushMixes(client) } catch { failure = error }
             do { try await pushPlays(client) } catch { failure = failure ?? error }
             do { try await pushTransitions(client) } catch { failure = failure ?? error }
-            do { try await pushShared(client) } catch { failure = failure ?? error }
+            if !sharedWaits {
+                do { try await pushShared(client) } catch { failure = failure ?? error }
+            }
             if let failure { throw failure }
         } while pushAgain
     }
