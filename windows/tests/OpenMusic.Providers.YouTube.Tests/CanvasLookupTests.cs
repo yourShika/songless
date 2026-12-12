@@ -7,6 +7,7 @@ using Xunit;
 namespace OpenMusic.Providers.YouTube.Tests;
 
 /// <summary>A song's Canvas from the search to the clip, against a fake YouTube.</summary>
+[Collection("YouTubeBotCheck")] // a bot check in another test pauses every lookup
 public sealed class CanvasLookupTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "songless-canvas-" + Guid.NewGuid().ToString("N"));

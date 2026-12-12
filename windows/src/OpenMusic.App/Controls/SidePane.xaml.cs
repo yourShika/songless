@@ -165,7 +165,8 @@ public sealed partial class SidePane : UserControl
 
     private void Clear_Click(object sender, RoutedEventArgs e)
     {
-        Player.Player.ClearUpNext(App.Services.Undo);
+        // The list is one group, as on the iPhone: Autoplay's songs go too.
+        Player.Player.ClearUpNext(App.Services.Undo, includingAutoplay: true);
         App.MainWindow?.Shell.ShowNotice(Strings.T("Cleared Playing Next"), InfoBarSeverity.Informational, Strings.T("Undo"), () => ShellPage.Current.Undo());
     }
 

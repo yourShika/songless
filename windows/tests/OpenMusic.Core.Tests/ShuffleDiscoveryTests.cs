@@ -13,7 +13,7 @@ public sealed class ShuffleDiscoveryTests
         ProviderID = id ?? title + artist, Provider = ProviderId.YouTubeMusic, Title = title, Artists = [new ArtistRef(null, artist)], Duration = duration,
     };
 
-    private static Place[] Places(string s) => s.Select(c => c switch { 'q' => Place.Queued, 'd' => Place.Discovery, 'a' => Place.Autoplay, _ => Place.Own }).ToArray();
+    private static Place[] Places(string s) => s.Select(c => c switch { 'q' => Place.Queued, 'd' => Place.Discovery, _ => Place.Own }).ToArray();
 
     [Theory]
     [InlineData("oooooooo", 1, 1, new[] { 0, 1, 2 })]
@@ -24,8 +24,6 @@ public sealed class ShuffleDiscoveryTests
     [InlineData("odododo", 2, 2, new[] { 0 })]
     [InlineData("odoooo", 1, 1, new[] { 3, 4 })] // the one waiting stays the next
     [InlineData("ddd", 1, 1, new int[0])]
-    [InlineData("oaaa", 1, 2, new int[0])]
-    [InlineData("aaaa", 2, 1, new int[0])]
     [InlineData("", 2, 1, new int[0])]
     public void SpotsComeAfterOneOrTwoSongs(string upNext, int since, int gap, int[] expected) =>
         Assert.Equal(expected, ShuffleDiscovery.Spots(Places(upNext), since, () => gap));
@@ -128,6 +126,57 @@ public sealed class ShuffleDiscoveryTests
         Assert.DoesNotContain(player.UpNext, e => e.IsDiscovery);
         Assert.Equal(list.Count, player.Queue.Count(e => !e.IsDiscovery));
         Assert.False(player.Shuffle);
+        player.Pause();
+    });
+
+    [Fact]
+    public void AutoplaysSongsGetDiscoveriesToo() => OnMain(async () =>
+    {
+        // One song and what Autoplay put after it: nothing of a playlist's own is left.
+        var (player, provider) = Make();
+        player.Autoplay = true;
+        provider.RadioResult = Enumerable.Range(0, 12).Select(i => Song($"Auto {i}", $"Auto Artist {i}", id: $"auto{i}")).ToList();
+        player.Play(MakeTracks(1));
+        await player.SettleAsync();
+        Assert.Equal(12, player.UpNext.Count(e => e.IsAutoplay));
+        var order = player.UpNext.Select(e => e.Uid).ToList();
+
+        provider.RadioResult = Enumerable.Range(0, 25).Select(i => Song($"New {i}", $"Artist {i}", id: $"new{i}")).ToList();
+        player.ShuffleMode = ShuffleMode.On;
+        Assert.NotEqual(order, player.UpNext.Select(e => e.Uid)); // 1 in 479 million that chance keeps the order
+        player.ShuffleMode = ShuffleMode.Discover;
+        await player.SettleAsync();
+        Assert.Equal(3, player.UpNext.Count(e => e.IsDiscovery));
+        CheckGaps(player);
+        for (var i = 0; i < 6; i++)
+        {
+            player.Next();
+            await player.SettleAsync();
+            Assert.Equal(3, player.UpNext.Count(e => e.IsDiscovery));
+            CheckGaps(player);
+        }
+
+        player.ShuffleMode = ShuffleMode.Off;
+        Assert.DoesNotContain(player.UpNext, e => e.IsDiscovery);
+        var left = player.UpNext.Select(e => e.Uid).ToList();
+        Assert.Equal(order.Where(left.Contains), left); // Autoplay's own order is back
+        player.Pause();
+    });
+
+    [Fact]
+    public void ARadioThatFailsIsAskedAgainWithTheNextSong() => OnMain(async () =>
+    {
+        var (player, provider) = Make();
+        var songs = provider.RadioResult;
+        provider.RadioResult = [];
+        player.Play(MakeTracks(10), shuffled: true);
+        player.ShuffleMode = ShuffleMode.Discover;
+        for (var i = 0; i < 4; i++) await player.SettleAsync();
+        Assert.DoesNotContain(player.Queue, e => e.IsDiscovery);
+        provider.RadioResult = songs;
+        player.Next();
+        for (var i = 0; i < 4; i++) await player.SettleAsync();
+        Assert.Contains(player.UpNext, e => e.IsDiscovery);
         player.Pause();
     });
 

@@ -18,6 +18,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.73.00",
+          "buildVersion": "15",
+          "date": "2026-12-12",
+          "localizedDescription": "Everything since 1.2.1 (versions now read major.features.fixes). Flow transitions with an editor, Shuffle & Discover with a Shuffle + mark, Discord status, Stats and Recap, an equalizer, Keep Downloaded, search in your own music, editing your own YouTube Music and Spotify playlists, lyrics cards, Now Playing sideways and an accent color that follows the song. Canvas for more songs, and fewer requests to YouTube.",
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.73.00/Songless-1.73.00.ipa",
+          "size": 8242693,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.2.1",
           "buildVersion": "5",
           "date": "2026-12-11",
@@ -65,7 +74,10 @@
       ],
       "appPermissions": {
         "entitlements": [],
-        "privacy": {}
+        "privacy": {
+          "NSCameraUsageDescription": "Songless scans the QR code your Songless Hub shows, to pair this iPhone with it.",
+          "NSLocalNetworkUsageDescription": "Songless finds and connects to your own Songless Hub on your local network, to show your other devices and play on them."
+        }
       }
     }
   ],

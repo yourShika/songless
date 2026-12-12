@@ -16,13 +16,11 @@ public sealed class ShuffleDiscovery
     /// <summary>What a place in Up Next holds.</summary>
     public enum Place
     {
-        /// <summary>A song of the album or playlist.</summary>
+        /// <summary>A song of the album or playlist, or one Autoplay added after them.</summary>
         Own,
         /// <summary>Added with Play Next or Add to Queue: discoveries never go between those, and they don't count.</summary>
         Queued,
         Discovery,
-        /// <summary>Autoplay's, after the queue's end.</summary>
-        Autoplay,
     }
 
     /// <summary>Discoveries kept ready in Up Next.</summary>
@@ -51,7 +49,7 @@ public sealed class ShuffleDiscovery
         var spots = new List<int>();
         var ready = 0;
         var target = gap();
-        for (var offset = 0; offset < upNext.Count && ready < Ahead && upNext[offset] != Place.Autoplay; offset++)
+        for (var offset = 0; offset < upNext.Count && ready < Ahead; offset++)
         {
             if (upNext[offset] == Place.Discovery)
             {

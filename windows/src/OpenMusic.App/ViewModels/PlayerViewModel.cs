@@ -363,11 +363,11 @@ public sealed partial class PlayerViewModel : ObservableObject
 
     private void SyncQueue()
     {
-        Replace(UpNext, _player.UpNext.Select(e => new QueueRow(e)));
-        Replace(History, _player.ListeningHistory.Take(30).Select(p => new QueueRow(new QueueEntry(p.Track, context: p.Context))));
+        Sync(UpNext, [.. _player.UpNext], (a, b) => a == b);
+        Sync(History, [.. _player.ListeningHistory.Take(30).Select(p => new QueueEntry(p.Track, context: p.Context))], (a, b) => a.Track == b.Track && a.Context == b.Context);
         SourceLabel = Source();
         IsDiscovery = _player.CurrentEntry is { IsDiscovery: true };
-        var next = _player.UpNext.FirstOrDefault();
+        var next = _player.UpNext.FirstOrDefault(e => !e.IsDiscovery);
         UpNextHeader = next?.IsAutoplay == true ? Strings.T("Autoplay")
             : _player.CurrentContext is { Kind: not PlaybackContextKind.Autoplay } context ? $"{Strings.T("Playing Next")} · {ContextTitle(context)}"
             : Strings.T("Playing Next");
@@ -376,10 +376,32 @@ public sealed partial class PlayerViewModel : ObservableObject
     /// <summary>Where the current song comes from; one of Shuffle &amp; Discover's isn't in the playlist at all.</summary>
     private string Source() => _player.CurrentEntry is { IsDiscovery: true } ? Strings.T("Discovered for you") : ContextLabel(_player.CurrentContext);
 
-    private static void Replace<T>(ObservableCollection<T> target, IEnumerable<T> items)
+    /// <summary>Changes only the rows that changed: rebuilding the whole list on every queue change made it blink, also
+    /// when nothing in it was different.</summary>
+    private static void Sync(ObservableCollection<QueueRow> rows, IReadOnlyList<QueueEntry> entries, Func<QueueEntry, QueueEntry, bool> same)
     {
-        target.Clear();
-        foreach (var i in items) target.Add(i);
+        var start = 0;
+        while (start < rows.Count && start < entries.Count && same(rows[start].Entry, entries[start])) start++;
+        var end = 0; // rows that stay at the end
+        while (end < rows.Count - start && end < entries.Count - start && same(rows[rows.Count - 1 - end].Entry, entries[entries.Count - 1 - end])) end++;
+        if (rows.Count - start - end <= 200 && entries.Count - start - end <= 200)
+        {
+            for (var i = rows.Count - end - 1; i >= start; i--)
+                if (!entries.Skip(start).Take(entries.Count - end - start).Any(e => same(rows[i].Entry, e)))
+                    rows.RemoveAt(i);
+            for (var i = start; i < entries.Count - end; i++)
+            {
+                var from = i;
+                while (from < rows.Count - end && !same(rows[from].Entry, entries[i])) from++;
+                if (from >= rows.Count - end) rows.Insert(i, new QueueRow(entries[i]));
+                else if (from != i) rows.Move(from, i);
+            }
+            while (rows.Count > entries.Count) rows.RemoveAt(entries.Count - end);
+            return;
+        }
+        // A long list in another order (a big playlist shuffled): its rows anew.
+        while (rows.Count > start + end) rows.RemoveAt(rows.Count - end - 1);
+        for (var i = start; i < entries.Count - end; i++) rows.Insert(i, new QueueRow(entries[i]));
     }
 
     /// <summary>A song without artwork (handed over from another device): show its listing's once it's found.</summary>

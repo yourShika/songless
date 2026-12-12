@@ -6,7 +6,7 @@ import Testing
 /// ShuffleDiscoveryTests.cs, which also runs them through the player.
 @Suite struct ShuffleDiscoveryTests {
     private func places(_ text: String) -> [ShuffleDiscovery.Place] {
-        text.map { $0 == "q" ? .queued : $0 == "d" ? .discovery : $0 == "a" ? .autoplay : .own }
+        text.map { $0 == "q" ? .queued : $0 == "d" ? .discovery : .own }
     }
 
     @Test(arguments: [
@@ -18,8 +18,6 @@ import Testing
         ("odododo", 2, 2, [0]),
         ("odoooo", 1, 1, [3, 4]),      // the one waiting stays the next
         ("ddd", 1, 1, []),
-        ("oaaa", 1, 2, []),
-        ("aaaa", 2, 1, []),
         ("", 2, 1, []),
     ] as [(String, Int, Int, [Int])])
     func spotsComeAfterOneOrTwoSongs(upNext: String, since: Int, gap: Int, expected: [Int]) {

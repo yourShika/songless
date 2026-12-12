@@ -7,13 +7,11 @@ import Foundation
 public struct ShuffleDiscovery: Sendable {
     /// What a place in Up Next holds.
     public enum Place: Sendable, Hashable {
-        /// A song of the album or playlist.
+        /// A song of the album or playlist, or one Autoplay added after them.
         case own
         /// Added with Play Next or Add to Queue: discoveries never go between those, and they don't count.
         case queued
         case discovery
-        /// Autoplay's, after the queue's end.
-        case autoplay
     }
 
     /// Discoveries kept ready in Up Next.
@@ -47,7 +45,7 @@ public struct ShuffleDiscovery: Sendable {
         var spots: [Int] = []
         var since = since, ready = 0, target = gap()
         for (offset, place) in upNext.enumerated() {
-            if ready >= ahead || place == .autoplay { break }
+            if ready >= ahead { break }
             if place == .discovery {
                 ready += 1
                 since = 0
