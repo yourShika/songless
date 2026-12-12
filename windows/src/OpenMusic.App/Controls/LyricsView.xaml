@@ -79,7 +79,7 @@
         </StackPanel>
         <!-- Why there is no translation while one is wanted; the bar that moves the lyrics (LyricsView.Tools.cs). -->
         <Border x:Name="NoteHost" MaxWidth="420" Padding="12,8,12,10" CornerRadius="10" BorderThickness="1"
-                Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="8,4,48,0" Visibility="Collapsed" />
+                Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="8,0,8,12" Visibility="Collapsed" />
         <Border x:Name="TimingHost" MaxWidth="380" Padding="12,8,12,10" CornerRadius="10" BorderThickness="1"
                 Background="{ThemeResource SolidBackgroundFillColorSecondaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="8,0,8,12" Visibility="Collapsed" />
     </Grid>

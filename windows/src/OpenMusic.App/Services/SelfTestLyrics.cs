@@ -63,8 +63,18 @@ internal static class SelfTestLyrics
                 App.Services.Lyrics.SetTranslates(arg != "off");
                 if (arg == "on" && App.Services.PlayerViewModel.FoundLyrics is { } found) App.Services.Lyrics.FakeTranslation(App.Services.Player.Current!, found);
                 return true;
-            case "translator-probe":
-                await TranslatorProbe.RunAsync(ShellPage.Current);
+            case "sound-picture":
+                App.Services.Settings.Values.SoundPicture = arg != "off";
+                App.Services.Settings.Save();
+                return true;
+            case "lights-state":
+                foreach (var lights in All<SoundPictureView>(ShellPage.Current.XamlRoot.Content)) Log.Info($"selftest: lights {lights.DebugState}");
+                return true;
+            case "lyrics-search":
+                // "lyrics-search <words>": keeps neutral lines for two songs, then searches for the words.
+                foreach (var song in App.Services.Player.Queue.Select(q => q.Track).DistinctBy(t => t.Id).Take(2))
+                    await App.Services.Lyrics.Library.KeepAsync(song, new OpenMusic.Core.Lyrics { Lines = [new() { Time = 4, Text = "First test line" }, new() { Time = 9, Text = "The blue train leaves at nine" }, new() { Time = 15, Text = "Third test line" }], Source = "LRCLIB" }, null);
+                ShellPage.Current.Navigate("search", arg);
                 return true;
             case "lyrics-state":
                 Log.Info($"selftest: karaoke {(Karaoke.IsOn ? "on" : "off")}, vocals {VocalReduction.Amount:0.00}, style {Karaoke.Style}");

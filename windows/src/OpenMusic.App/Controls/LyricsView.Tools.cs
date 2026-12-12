@@ -130,7 +130,7 @@ public sealed partial class LyricsView
         Button Step(int ms)
         {
             var label = LyricsService.OffsetLabel(ms);
-            var button = new Button { Content = label, MinWidth = 0, Padding = new Thickness(9, 6, 9, 6), VerticalAlignment = VerticalAlignment.Center };
+            var button = new Button { Content = label, MinWidth = 0, Padding = new Thickness(7, 6, 7, 6), VerticalAlignment = VerticalAlignment.Center };
             AutomationProperties.SetAutomationId(button, $"LyricsStep{ms}");
             AutomationProperties.SetName(button, ms > 0 ? F("Lyrics {0} later", label) : F("Lyrics {0} earlier", label));
             button.Click += (_, _) =>
@@ -143,7 +143,8 @@ public sealed partial class LyricsView
         AutomationProperties.SetLiveSetting(_offsetText, AutomationLiveSetting.Polite);
         _offsetNote = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), HorizontalAlignment = HorizontalAlignment.Center };
         var value = new StackPanel { Children = { _offsetText, _offsetNote } };
-        _offsetReset = new Button { Content = value, MinWidth = 76, Padding = new Thickness(6, 2, 6, 2), Style = Ui.Style("BarIconButtonStyle") };
+        // The style is for icons: its font has no letters.
+        _offsetReset = new Button { Content = value, Width = 72, Height = 42, Padding = new Thickness(2), Style = Ui.Style("BarIconButtonStyle"), FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("XamlAutoFontFamily") };
         AutomationProperties.SetAutomationId(_offsetReset, "LyricsOffsetReset");
         ToolTipService.SetToolTip(_offsetReset, T("Back to the original times"));
         _offsetReset.Click += (_, _) => { if (ViewModel.LyricsTrack is { } track) Took(Service.SetOffset(track, 0)); };
@@ -177,7 +178,7 @@ public sealed partial class LyricsView
     /// <summary>Says plainly where translations come from, while one is wanted and not there.</summary>
     private void UpdateNote()
     {
-        var shows = !_noteClosed && ViewModel.HasLyrics && ViewModel.LyricsTrack is { } track && ViewModel.FoundLyrics is { } found && Service.MissesTranslation(track, found);
+        var shows = !IsTiming && !_noteClosed && ViewModel.HasLyrics && ViewModel.LyricsTrack is { } track && ViewModel.FoundLyrics is { } found && Service.MissesTranslation(track, found);
         if (shows && NoteHost.Child is null)
         {
             var text = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Text = NoTranslation };

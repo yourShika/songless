@@ -106,7 +106,10 @@ public sealed partial class NowPlayingView : UserControl
         ShowCover(Player.Artwork, animate: false, forward: true);
         UpdateServiceMark();
         CoverHost.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-        Canvas = new CanvasLayer(CanvasHost, CanvasCurtain, CanvasScrim, CanvasMark, CanvasMarkText);
+        // Over the song's colors, under the Canvas' curtain with them.
+        var lights = new SoundPictureView();
+        CanvasCurtain.Children.Add(lights);
+        Canvas = new CanvasLayer(CanvasHost, CanvasCurtain, CanvasScrim, CanvasMark, CanvasMarkText) { Lights = lights };
         Canvas.FillsChanged += UpdateCanvasLayout;
         var close = Strings.T("Close Now Playing");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CloseButton, close);

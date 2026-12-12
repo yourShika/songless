@@ -85,6 +85,10 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `nowPlaying.songColoredProgress` | bool | | |
 | `nowPlaying.cleanTitles` | bool | | Clean Up Song Titles: hides tags such as (Official Video) in shown titles. |
 | `nowPlaying.lyricsStyle` | text | | `classic`, `glow`, `focus`, `bounce` or `wave`. |
+| `nowPlaying.soundPicture` | bool | | Sound Picture: songs without a Canvas get a moving picture in their cover's colors. Off by default. |
+| `lyrics.keep` | bool | | The lyrics of songs heard stay on the device, for Search and without internet. On by default. The lyrics themselves aren't in a backup. |
+| `lyrics.translate` | bool | | A translation below each line. Off by default. |
+| `lyrics.translateTo` | text | | Into this language (`de`, `zh-Hans`, …); `""` is the app's. |
 | `app.accent` | text | | Accent Color: `auto` (from the color scheme on Windows, else from the playing song), `songless` (the sea green) or `#RRGGBB`. |
 | `eq.on` | bool | | |
 | `eq.preset` | text | | The preset the gains came from; missing when they were set by hand. Without `eq.gains`, the preset's gains are taken. |

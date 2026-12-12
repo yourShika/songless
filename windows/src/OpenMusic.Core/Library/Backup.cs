@@ -203,6 +203,10 @@ public static class BackupKeys
         new("nowPlaying.songColoredProgress", BackupValueKind.Bool),
         new("nowPlaying.cleanTitles", BackupValueKind.Bool),
         new("nowPlaying.lyricsStyle", BackupValueKind.Text),
+        new("nowPlaying.soundPicture", BackupValueKind.Bool),
+        new("lyrics.keep", BackupValueKind.Bool),
+        new("lyrics.translate", BackupValueKind.Bool),
+        new("lyrics.translateTo", BackupValueKind.Text),
         new("app.accent", BackupValueKind.Text),
         new("eq.on", BackupValueKind.Bool),
         new("eq.preset", BackupValueKind.Text),
@@ -253,6 +257,10 @@ public sealed class BackupState
     public bool SongColoredProgress { get; set; } = true;
     public bool CleanTitles { get; set; } = true;
     public string LyricsStyle { get; set; } = "classic";
+    public bool SoundPicture { get; set; }
+    public bool LyricsKeep { get; set; } = true;
+    public bool LyricsTranslate { get; set; }
+    public string LyricsTranslateTo { get; set; } = "";
     public string Accent { get; set; } = AccentShades.Automatic;
     public EqualizerSettings Equalizer { get; set; } = new();
     public bool DownloadLiked { get; set; }
@@ -304,6 +312,10 @@ public static class BackupSettings
             ["nowPlaying.songColoredProgress"] = state.SongColoredProgress,
             ["nowPlaying.cleanTitles"] = state.CleanTitles,
             ["nowPlaying.lyricsStyle"] = state.LyricsStyle,
+            ["nowPlaying.soundPicture"] = state.SoundPicture,
+            ["lyrics.keep"] = state.LyricsKeep,
+            ["lyrics.translate"] = state.LyricsTranslate,
+            ["lyrics.translateTo"] = state.LyricsTranslateTo,
             ["app.accent"] = AccentShades.Valid(state.Accent),
             ["eq.on"] = eq.IsOn,
             ["eq.gains"] = Numbers(eq.Gains),
@@ -427,6 +439,10 @@ public static class BackupSettings
                 case "playback.flowPlaylists": ok = ParseStrings(value) is { } lists && Apply(() => MergePlaylists(state.Flow.FlowPlaylists, lists)); break;
                 case "nowPlaying.songColoredProgress": ok = Bool(value, v => state.SongColoredProgress = v); break;
                 case "nowPlaying.cleanTitles": ok = Bool(value, v => state.CleanTitles = v); break;
+                case "nowPlaying.soundPicture": ok = Bool(value, v => state.SoundPicture = v); break;
+                case "lyrics.keep": ok = Bool(value, v => state.LyricsKeep = v); break;
+                case "lyrics.translate": ok = Bool(value, v => state.LyricsTranslate = v); break;
+                case "lyrics.translateTo": ok = Text(value, v => state.LyricsTranslateTo = v); break;
                 case "nowPlaying.lyricsStyle": ok = Text(value, v => state.LyricsStyle = v.Length > 0 ? v : "classic"); break;
                 case "app.accent": ok = Text(value, v => state.Accent = AccentShades.Valid(v)); break;
                 case "eq.on": ok = Bool(value, v => state.Equalizer.IsOn = v); break;

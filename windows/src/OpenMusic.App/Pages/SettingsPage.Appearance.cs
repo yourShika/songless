@@ -156,6 +156,8 @@ public sealed partial class SettingsPage
         look.Children.Add(Card("", T("Cover in Full-Screen Lyrics"), T("The cover, the song and its controls beside the lyrics"),
             Toggle(values.FullscreenCover, on => { values.FullscreenCover = on; S.Settings.Save(); }, "FullscreenCoverSwitch")));
 
+        AddLyricsCards(look);
+
         look.Children.Add(Header(T("More")));
         look.Children.Add(Card("", T("Keyboard Shortcuts"), T("Ctrl+/ shows them any time"),
             Plain(T("Show"), "ShowShortcuts", () => Shortcuts.ShowDialogAsync())));

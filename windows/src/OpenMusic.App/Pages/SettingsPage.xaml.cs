@@ -390,6 +390,7 @@ public sealed partial class SettingsPage : Page
         var values = S.Settings.Values;
         Body.Children.Add(Card("", T("Canvas"), T("A short, silent loop of the song's music video plays behind Now Playing, when there is one."),
             Toggle(values.Canvas, on => { values.Canvas = on; S.Settings.Save(); }, "CanvasSwitch")));
+        Body.Children.Add(SoundPictureCard());
         Body.Children.Add(Card("", T("Song-Colored Progress Bar"), T("The progress bar takes the color of the song's artwork."),
             Toggle(values.SongColoredProgress, on => { values.SongColoredProgress = on; S.Settings.Save(); }, "SongColoredSwitch")));
         Body.Children.Add(Card("\uE8AC", T("Clean Up Song Titles"), T("Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same."),

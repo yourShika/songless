@@ -271,6 +271,10 @@ public sealed partial class SettingsPage
             SongColoredProgress = v.SongColoredProgress,
             CleanTitles = v.CleanTitles,
             LyricsStyle = v.LyricsStyle,
+            LyricsKeep = v.LyricsKeep,
+            LyricsTranslate = v.LyricsTranslate,
+            LyricsTranslateTo = v.LyricsTranslateTo,
+            SoundPicture = v.SoundPicture,
             Accent = v.Accent,
             Equalizer = v.Equalizer,
             DownloadLiked = v.DownloadLiked,
@@ -306,6 +310,10 @@ public sealed partial class SettingsPage
         v.SongColoredProgress = state.SongColoredProgress;
         v.CleanTitles = state.CleanTitles;
         v.LyricsStyle = state.LyricsStyle;
+        v.LyricsKeep = state.LyricsKeep;
+        v.LyricsTranslate = state.LyricsTranslate;
+        v.LyricsTranslateTo = state.LyricsTranslateTo;
+        v.SoundPicture = state.SoundPicture;
         v.Accent = state.Accent;
         v.Language = state.Language;
         v.BackupCarried = state.Carried.Select(p => (p.Key, Value: CarriedElement(p.Value)))
@@ -318,6 +326,7 @@ public sealed partial class SettingsPage
         S.Settings.Save(); // the player's crossfade, the engine's style and speakers, the equalizer, Canvas, the tint
         v.Flow.Changed?.Invoke();
         Controls.LyricsView.NotifyLookChanged();
+        S.Lyrics.SetTranslates(v.LyricsTranslate);
         AccentColor.Apply();
     }
 
