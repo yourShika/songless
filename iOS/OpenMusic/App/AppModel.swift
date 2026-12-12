@@ -1167,23 +1167,27 @@ final class AppModel {
         return provider.isSignedIn && provider.capabilities.contains(.like)
     }
 
-    func toggleLike(_ playing: Track) {
+    /// The task says whether the service took it (the hub answers another device with that).
+    @discardableResult
+    func toggleLike(_ playing: Track) -> Task<Bool, Never>? {
         let track = playing.chosen
-        guard canLike(track), let provider = provider(track.provider) else { return }
+        guard canLike(track), let provider = provider(track.provider) else { return nil }
         let liked = !isLiked(track)
         likeAnswers[track.id] = (liked, Date())
         syncLikeCommand()
-        Task {
+        return Task {
             do {
                 try await provider.setLiked(track, liked: liked)
                 noteLibraryEdit(.track(track), added: liked)
                 likedSongs.note(track, liked: liked)
                 // Download Liked Songs: a new like is saved too.
                 if liked, downloads.downloadLiked { downloads.download([playing], liked: true) }
+                return true
             } catch {
                 likeAnswers[track.id] = (!liked, Date())
                 syncLikeCommand()
                 report(error)
+                return false
             }
         }
     }
@@ -1199,6 +1203,8 @@ final class AppModel {
             playback.nowPlaying.onLike = nil
         }
         playback.nowPlaying.isCurrentTrackLiked = likeable && (track.map(isLiked) ?? false)
+        // The other devices on the hub show the heart too.
+        hub?.schedulePublish()
     }
 
     @ObservationIgnored private var likeLookup: Task<Void, Never>?

@@ -185,18 +185,77 @@ struct HubRemoteBanner: View {
 }
 
 /// Now Playing for another device: its song, artwork and position from what it publishes, with controls that send it
-/// commands.
+/// commands. Lyrics and Playing Next take the artwork's place as in this iPhone's own player; the display button fills
+/// the screen with the lyrics and the Canvas (`RemoteDisplay`). Shuffle, repeat, the heart and the queue's buttons show
+/// only for a device that runs them.
 struct RemoteNowPlayingView: View {
     let remote: HubSession.Remote
     @Environment(AppModel.self) private var model
     @State private var palette: ArtworkPalette?
+    @State private var clock = RemoteClock()
+    @State private var showsDisplay = false
 
     var body: some View {
         let artwork = remote.track.artwork
+        let colors = palette ?? ArtworkPalette.cached(artwork) ?? .neutral
         ZStack {
-            Backdrop(palette: palette ?? ArtworkPalette.cached(artwork) ?? .neutral)
-            VStack(spacing: 0) {
-                topBar
+            Backdrop(palette: colors, dimmed: mode == .lyrics || showsDisplay)
+            if showsDisplay {
+                RemoteDisplay(remote: remote, accent: colors.accent) {
+                    withAnimation(.easeInOut(duration: 0.35)) { showsDisplay = false }
+                    if mode != .lyrics { model.karaoke = false }
+                }
+                .transition(.opacity)
+            } else {
+                player(artwork, accent: colors.accent).transition(.opacity)
+            }
+        }
+        .preferredColorScheme(.dark)
+        .foregroundStyle(.white)
+        .tint(.white)
+        .environment(\.remoteClock, clock)
+        .animation(.easeInOut(duration: 0.3), value: remote.track.id)
+        .animation(.easeInOut(duration: 0.4), value: mode)
+        .task(id: remote.track.artworkUrl) {
+            if let sampled = await ArtworkPalette.load(artwork) {
+                withAnimation(.easeInOut(duration: 0.9)) { palette = sampled }
+            }
+        }
+        .task(id: clockKey) {
+            if let hub = model.hub { await clock.follow(hub) }
+        }
+        .task(id: model.hub?.isReachable(remote.device)) { await model.hub?.waitForWatched(remote.device) }
+        .onChange(of: remote.device.id, initial: true) { _, id in
+            model.hub?.watched = id
+            model.hub?.watchLost = false
+        }
+        // Karaoke belongs to the full lyrics, as in this iPhone's own player.
+        .onChange(of: mode) { _, mode in if mode != .lyrics, !showsDisplay { model.karaoke = false } }
+        .onDisappear {
+            model.hub?.watched = nil
+            model.karaoke = false
+        }
+    }
+
+    /// Changes with every state the device publishes.
+    private var clockKey: String {
+        "\(remote.device.id)|\(remote.track.id)|\(remote.state.positionMs)|\(remote.state.positionAt ?? 0)|\(remote.state.isPlaying)"
+    }
+
+    /// The song as this app knows it; nil from a service it doesn't have.
+    private var song: Track? { Track(hub: remote.track) }
+
+    /// Lyrics and Playing Next as chosen, except where there is nothing to show them for.
+    private var mode: NowPlayingMode {
+        if model.nowPlayingMode == .lyrics, !(song.map { model.can(.lyrics, $0.provider) } ?? false) { return .artwork }
+        return model.nowPlayingMode
+    }
+
+    private func player(_ artwork: Artwork?, accent: Color) -> some View {
+        VStack(spacing: 0) {
+            topBar
+            switch mode {
+            case .artwork:
                 GeometryReader { geo in
                     let side = min(geo.size.width, geo.size.height)
                     ArtworkView(artwork: artwork, points: side)
@@ -209,42 +268,31 @@ struct RemoteNowPlayingView: View {
                         .accessibilityLabel("Artwork for \(remote.track.displayTitle)")
                 }
                 .padding(.vertical, 24)
-                VStack(alignment: .leading, spacing: 2) {
-                    MarqueeText(text: remote.track.displayTitle, font: .title2.weight(.heavy))
-                    Text(remote.track.artistLine)
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.65))
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .id(remote.track.id)
-                .transition(.opacity)
-                .padding(.bottom, 18)
-                VStack(spacing: 14) {
-                    RemoteScrubber(remote: remote)
-                    RemoteTransport(remote: remote)
-                    if let volume = remote.state.volume, remote.device.kind != HubDeviceKind.iPhone {
-                        RemoteVolume(remote: remote, volume: volume)
-                    }
-                    HStack(spacing: 6) {
-                        HubDevicesButton()
-                        Spacer()
-                    }
-                }
-                .padding(.bottom, 6)
+                RemoteTitleRow(remote: remote, large: true)
+                    .id(remote.track.id)
+                    .transition(.opacity)
+                    .padding(.bottom, 18)
+            case .lyrics:
+                RemoteCompactHeader(remote: remote)
+                if let song { LyricsPane(track: song, accent: accent).id(song.id) }
+            case .queue:
+                RemoteCompactHeader(remote: remote)
+                RemoteQueuePane(remote: remote)
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 8)
-        }
-        .preferredColorScheme(.dark)
-        .foregroundStyle(.white)
-        .tint(.white)
-        .animation(.easeInOut(duration: 0.3), value: remote.track.id)
-        .task(id: remote.track.artworkUrl) {
-            if let sampled = await ArtworkPalette.load(artwork) {
-                withAnimation(.easeInOut(duration: 0.9)) { palette = sampled }
+            VStack(spacing: 14) {
+                RemoteScrubber(remote: remote)
+                RemoteTransport(remote: remote)
+                if let volume = remote.state.volume, remote.device.kind != HubDeviceKind.iPhone {
+                    RemoteVolume(remote: remote, volume: volume)
+                }
+                RemoteBottomBar(song: song, mode: mode) {
+                    withAnimation(.easeInOut(duration: 0.35)) { showsDisplay = true }
+                }
             }
+            .padding(.bottom, 6)
         }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 8)
     }
 
     private var topBar: some View {
@@ -258,7 +306,7 @@ struct RemoteNowPlayingView: View {
             .buttonStyle(PressScale())
             .accessibilityLabel("Close Now Playing")
             VStack(spacing: 2) {
-                Text("PLAYING ON")
+                (model.hub?.isReachable(remote.device) == false ? Text("Connecting…") : Text("PLAYING ON"))
                     .font(.caption2.weight(.bold))
                     .tracking(1.4)
                     .foregroundStyle(.white.opacity(0.6))
@@ -301,8 +349,10 @@ private struct PlayHereButton: View {
     }
 }
 
-private struct RemoteScrubber: View {
+struct RemoteScrubber: View {
     let remote: HubSession.Remote
+    /// Told when a finger takes the bar and when it lets go.
+    var scrubs: (Bool) -> Void = { _ in }
     @Environment(AppModel.self) private var model
     @State private var drag: ScrubDrag?
 
@@ -345,16 +395,22 @@ private struct RemoteScrubber: View {
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: drag == nil)
+        .onChange(of: drag == nil) { _, free in scrubs(!free) }
     }
 }
 
-private struct RemoteTransport: View {
+struct RemoteTransport: View {
     let remote: HubSession.Remote
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let playing = remote.state.isPlaying
+        let hub = model.hub
         HStack {
+            if hub?.remoteRuns(HubCommandKind.setShuffle) == true {
+                let on = remote.state.shuffle == true
+                ModeToggle(symbol: "shuffle", isOn: on, label: "Shuffle") { hub?.sendToRemote(.setShuffle(!on)) }
+            }
             Spacer()
             Button { model.hub?.sendToRemote(.previous) } label: {
                 Image(systemName: "backward.fill").font(.system(size: 32)).skipButtonArea()
@@ -377,6 +433,13 @@ private struct RemoteTransport: View {
             }
             .accessibilityLabel("Next")
             Spacer()
+            if hub?.remoteRuns(HubCommandKind.setRepeat) == true {
+                let mode = remote.state.repeat ?? "off"
+                ModeToggle(symbol: mode == "one" ? "repeat.1" : "repeat", isOn: mode != "off",
+                           label: mode == "one" ? "Repeat One" : mode == "all" ? "Repeat All" : "Repeat Off") {
+                    hub?.sendToRemote(.setRepeat(mode == "off" ? "all" : mode == "all" ? "one" : "off"))
+                }
+            }
         }
         .buttonStyle(PressScale())
         .sensoryFeedback(.impact(weight: .medium), trigger: playing)

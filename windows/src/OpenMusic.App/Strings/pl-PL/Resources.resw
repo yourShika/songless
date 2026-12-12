@@ -20,6 +20,10 @@
     <value>Odtwarzanie przeniesiono na ten komputer</value>
     <comment>Playback moved to this PC</comment>
   </data>
+  <data name="T_00B0A402" xml:space="preserve">
+    <value>Ekran z tekstem i Canvas</value>
+    <comment>Lyrics and Canvas Display</comment>
+  </data>
   <data name="T_00FE04DB" xml:space="preserve">
     <value>Redukcja sopranów</value>
     <comment>Treble Reducer</comment>
@@ -1167,6 +1171,10 @@
   <data name="T_2400EF7E" xml:space="preserve">
     <value>Nie udało się wczytać utworów.</value>
     <comment>Couldn't load the songs.</comment>
+  </data>
+  <data name="T_24127A2F" xml:space="preserve">
+    <value>Kolejka na {0}</value>
+    <comment>Queue on {0}</comment>
   </data>
   <data name="T_245AD233" xml:space="preserve">
     <value>Z SoundCloud. YouTube blokuje teraz tę sieć.</value>
@@ -3495,6 +3503,10 @@
   <data name="T_6C24B457" xml:space="preserve">
     <value>wykonawców</value>
     <comment>artists</comment>
+  </data>
+  <data name="T_6C484E31" xml:space="preserve">
+    <value>Zamknij ekran</value>
+    <comment>Close Display</comment>
   </data>
   <data name="T_6C540C8C" xml:space="preserve">
     <value>Przy pierwszym uruchomieniu huba Windows zapyta, czy Songless może przyjmować połączenia. Zezwól w sieciach prywatnych (domowe Wi-Fi), aby iPhone mógł połączyć się z tym komputerem. Songless sam nie zmienia ustawień zapory; jeśli odmówiłeś, zezwól Songless w Zabezpieczeniach Windows › Zapora.</value>
@@ -7539,6 +7551,10 @@
   <data name="T_F6B16427" xml:space="preserve">
     <value>Otwórz {0} na urządzeniu: {1}</value>
     <comment>Open {0} on {1}</comment>
+  </data>
+  <data name="T_F707A035" xml:space="preserve">
+    <value>Usuń {0} z kolejki</value>
+    <comment>Remove {0} from the Queue</comment>
   </data>
   <data name="T_F714D8B8" xml:space="preserve">
     <value>Użyj utworów: {0}</value>

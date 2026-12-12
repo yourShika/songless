@@ -333,6 +333,8 @@ struct KaraokeLyrics: View {
     private let timing: [KaraokeTiming.Line?]
     private let cues: [(index: Int, time: TimeInterval)]
     @Environment(AppModel.self) private var model
+    /// Another device's song: its clock, and no Reduce Vocals (the sound is there).
+    @Environment(\.remoteClock) private var remote
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The last time the player reported, and when.
     @State private var anchorTime: TimeInterval = 0
@@ -348,20 +350,24 @@ struct KaraokeLyrics: View {
     }
 
     var body: some View {
-        let playing = model.player.state == .playing
+        let playing = remote?.isPlaying ?? (model.player.state == .playing)
         VStack(spacing: 0) {
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !playing)) { context in
                 let now = estimate(at: context.date, playing: playing)
                 stage(at: now)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            ReduceVocalsControl(track: track)
-                .padding(.bottom, 10)
+            if remote == nil {
+                ReduceVocalsControl(track: track)
+                    .padding(.bottom, 10)
+            }
         }
-        .onAppear { anchor(model.player.currentTime) }
-        .onChange(of: model.player.currentTime) { _, time in anchor(time) }
-        .onChange(of: playing) { _, _ in anchor(model.player.currentTime) }
+        .onAppear { anchor(time) }
+        .onChange(of: time) { _, time in anchor(time) }
+        .onChange(of: playing) { _, _ in anchor(time) }
     }
+
+    private var time: TimeInterval { remote?.currentTime ?? model.player.currentTime }
 
     private func anchor(_ time: TimeInterval) {
         anchorTime = time

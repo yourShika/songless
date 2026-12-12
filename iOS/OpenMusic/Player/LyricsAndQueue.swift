@@ -9,6 +9,8 @@ struct LyricsPane: View {
     let track: Track
     /// The song's color (`ArtworkPalette.accent`): Glow and karaoke use it.
     var accent: Color = .white
+    /// Karaoke and Share at the top: hidden with the other controls of the remote display.
+    var showsButtons = true
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var phase: LoadPhase<Lyrics?> = .loading
@@ -37,12 +39,16 @@ struct LyricsPane: View {
                             KaraokeButton()
                             ShareLyricsButton(track: track, lyrics: lyrics, accent: accent)
                         }
+                        .opacity(showsButtons ? 1 : 0)
+                        .allowsHitTesting(showsButtons)
                         .offset(x: 8)
                     }
                 } else {
                     PlainLyrics(lyrics: lyrics)
                         .overlay(alignment: .topTrailing) {
                             ShareLyricsButton(track: track, lyrics: lyrics, accent: accent).offset(x: 8)
+                                .opacity(showsButtons ? 1 : 0)
+                                .allowsHitTesting(showsButtons)
                         }
                 }
             case .loaded:
@@ -86,6 +92,8 @@ private struct SyncedLyrics: View {
     /// Each timed line's index and time, in order, for the clock's lookup.
     private let cues: [LyricCue]
     @Environment(AppModel.self) private var model
+    /// Another device's song: its clock, and seeks go there.
+    @Environment(\.remoteClock) private var remote
     @State private var active: Int?
     /// After the listener scrolls by hand, following the song waits a few seconds.
     @State private var manualScrollAt: Date?
@@ -110,7 +118,10 @@ private struct SyncedLyrics: View {
                         LyricRow(text: line.text, emphasis: LyricRow.Emphasis(i, active: active),
                                  blur: manualScrollAt == nil ? LyricRow.blur(distance: abs(i - (active ?? 0)), style: style) : 0,
                                  style: style, accent: accent) {
-                            if let time = line.time { model.player.seek(to: time); setManualScroll(nil) }
+                            if let time = line.time {
+                                if let remote { remote.seek(to: time) } else { model.player.seek(to: time) }
+                                setManualScroll(nil)
+                            }
                         }
                         .equatable()
                         .id(i)
@@ -136,7 +147,7 @@ private struct SyncedLyrics: View {
             }
             .onAppear {
                 // Read once here, not in `body`: the clock owns the per-tick updates.
-                let start = LyricsClock.line(in: cues, at: model.player.currentTime)
+                let start = LyricsClock.line(in: cues, at: remote?.currentTime ?? model.player.currentTime)
                 var instant = Transaction()
                 instant.disablesAnimations = true
                 withTransaction(instant) {
@@ -177,9 +188,10 @@ private struct LyricsClock: View {
     let cues: [LyricCue]
     @Binding var active: Int?
     @Environment(AppModel.self) private var model
+    @Environment(\.remoteClock) private var remote
 
     var body: some View {
-        let line = Self.line(in: cues, at: model.player.currentTime)
+        let line = Self.line(in: cues, at: remote?.currentTime ?? model.player.currentTime)
         Color.clear
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)

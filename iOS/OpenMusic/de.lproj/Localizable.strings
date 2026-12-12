@@ -1443,3 +1443,8 @@
 "That song isn't in the queue on %@ any more." = "Der Song ist nicht mehr in der Warteschlange auf %@.";
 "%@ can't play songs of that service." = "%@ kann keine Songs von diesem Dienst abspielen.";
 "Nothing comes after this song." = "Nach diesem Song kommt nichts mehr.";
+"Queue on %@" = "Warteschlange auf %@";
+"Remove %@ from the Queue" = "%@ aus der Warteschlange entfernen";
+"and %lld more" = "und %lld weitere";
+"Lyrics and Canvas Display" = "Songtext und Canvas als Anzeige";
+"Close Display" = "Anzeige schließen";

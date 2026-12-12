@@ -16,6 +16,10 @@
     <value>Artwork for {0}</value>
     <comment>Artwork for {0}</comment>
   </data>
+  <data name="T_00B0A402" xml:space="preserve">
+    <value>Lyrics and Canvas Display</value>
+    <comment>Lyrics and Canvas Display</comment>
+  </data>
   <data name="T_00FE04DB" xml:space="preserve">
     <value>Treble Reducer</value>
     <comment>Treble Reducer</comment>
@@ -827,6 +831,10 @@
   <data name="T_2400EF7E" xml:space="preserve">
     <value>Couldn't load the songs.</value>
     <comment>Couldn't load the songs.</comment>
+  </data>
+  <data name="T_24127A2F" xml:space="preserve">
+    <value>Queue on {0}</value>
+    <comment>Queue on {0}</comment>
   </data>
   <data name="T_245AD233" xml:space="preserve">
     <value>From SoundCloud. YouTube is blocking this network right now.</value>
@@ -2292,6 +2300,10 @@
     <value>Spotify refused the request (403). Development-mode apps need the app owner to have Premium. {0}</value>
     <comment>Spotify refused the request (403). Development-mode apps need the app owner to have Premium. {0}</comment>
   </data>
+  <data name="T_6C484E31" xml:space="preserve">
+    <value>Close Display</value>
+    <comment>Close Display</comment>
+  </data>
   <data name="T_6C6080DD" xml:space="preserve">
     <value>Download over Cellular</value>
     <comment>Download over Cellular</comment>
@@ -3535,6 +3547,10 @@
   <data name="T_AE595053" xml:space="preserve">
     <value>Email address</value>
     <comment>Email address</comment>
+  </data>
+  <data name="T_AFFCF2A5" xml:space="preserve">
+    <value>and {0} more</value>
+    <comment>and {0} more</comment>
   </data>
   <data name="T_B01927CC" xml:space="preserve">
     <value>The rest couldn't be loaded.</value>
@@ -4851,6 +4867,10 @@
   <data name="T_F6B16427" xml:space="preserve">
     <value>Open {0} on {1}</value>
     <comment>Open {0} on {1}</comment>
+  </data>
+  <data name="T_F707A035" xml:space="preserve">
+    <value>Remove {0} from the Queue</value>
+    <comment>Remove {0} from the Queue</comment>
   </data>
   <data name="T_F715B338" xml:space="preserve">
     <value>Liked Songs</value>

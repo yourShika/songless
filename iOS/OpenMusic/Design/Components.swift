@@ -335,6 +335,7 @@ struct TrackMenu: View {
     var body: some View {
         Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.playNext(.track(track)) }
         Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { model.addToQueue(.track(track)) }
+        RemoteQueueItems(item: .track(track))
         AddToMixMenu(item: .track(track))
         if model.canLike(track) {
             let liked = model.isLiked(track)
@@ -384,6 +385,7 @@ struct ItemMenu: View {
             Divider()
             Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.playNext(item) }
             Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { model.addToQueue(item) }
+            RemoteQueueItems(item: item)
             if case .artist = item {} else {
                 AddToMixMenu(item: item)
                 ConvertMenuButton(source: .item(item))

@@ -20,6 +20,10 @@
     <value>Wiedergabe auf diesen PC geholt</value>
     <comment>Playback moved to this PC</comment>
   </data>
+  <data name="T_00B0A402" xml:space="preserve">
+    <value>Songtext und Canvas als Anzeige</value>
+    <comment>Lyrics and Canvas Display</comment>
+  </data>
   <data name="T_00FE04DB" xml:space="preserve">
     <value>Höhen-Reduzierer</value>
     <comment>Treble Reducer</comment>
@@ -1167,6 +1171,10 @@
   <data name="T_2400EF7E" xml:space="preserve">
     <value>Die Songs konnten nicht geladen werden.</value>
     <comment>Couldn't load the songs.</comment>
+  </data>
+  <data name="T_24127A2F" xml:space="preserve">
+    <value>Warteschlange auf {0}</value>
+    <comment>Queue on {0}</comment>
   </data>
   <data name="T_245AD233" xml:space="preserve">
     <value>Von SoundCloud. YouTube sperrt dieses Netz gerade.</value>
@@ -3495,6 +3503,10 @@
   <data name="T_6C24B457" xml:space="preserve">
     <value>Künstler</value>
     <comment>artists</comment>
+  </data>
+  <data name="T_6C484E31" xml:space="preserve">
+    <value>Anzeige schließen</value>
+    <comment>Close Display</comment>
   </data>
   <data name="T_6C540C8C" xml:space="preserve">
     <value>Beim ersten Start des Hubs fragt Windows, ob Songless Verbindungen annehmen darf. Erlaube es für private Netzwerke (dein WLAN zu Hause), damit dein iPhone diesen PC erreicht. Songless ändert die Firewall-Einstellungen nicht selbst; falls du abgelehnt hast, erlaube Songless unter Windows-Sicherheit › Firewall.</value>
@@ -7535,6 +7547,10 @@
   <data name="T_F6B16427" xml:space="preserve">
     <value>Öffne {0} auf {1}</value>
     <comment>Open {0} on {1}</comment>
+  </data>
+  <data name="T_F707A035" xml:space="preserve">
+    <value>{0} aus der Warteschlange entfernen</value>
+    <comment>Remove {0} from the Queue</comment>
   </data>
   <data name="T_F714D8B8" xml:space="preserve">
     <value>{0} Songs nehmen</value>
