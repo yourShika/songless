@@ -1966,12 +1966,17 @@ extension AVPlaybackEngine {
     public func cue(at seconds: TimeInterval) async -> Bool? {
         timedStart?.cancel()
         guard !isLoading else { return nil }
-        guard let item = active.item, item.status != .failed, !isRecovering, !hasFailed, !Self.isExpired(active.stream) else { return false }
         let slot = active, generation = loadGeneration
         cueCount += 1
         let mine = cueCount
-        func isCurrent() -> Bool { mine == cueCount && generation == loadGeneration && slot === active }
+        func isCurrent() -> Bool { !Task.isCancelled && mine == cueCount && generation == loadGeneration && slot === active }
         wantsToPlay = false
+        // It just gets a fresh stream, which is all it needs.
+        while isRecovering {
+            try? await Task.sleep(for: .milliseconds(100))
+            guard isCurrent() else { return nil }
+        }
+        guard let item = slot.item, item.status != .failed, !hasFailed, !Self.isExpired(slot.stream) else { return false }
         finishFade()
         cancelStallWatch()
         pauseRamp?.cancel()
@@ -1986,7 +1991,8 @@ extension AVPlaybackEngine {
         while item.status != .readyToPlay || slot.player.status != .readyToPlay {
             try? await Task.sleep(for: .milliseconds(30))
             guard isCurrent() else { return nil }
-            if slot.item !== item || item.status == .failed || isRecovering || hasFailed { return false }
+            if isRecovering { return await cue(at: seconds) }
+            if slot.item !== item || item.status == .failed || hasFailed { return false }
         }
         let at = slot.player.currentTime().seconds
         if !(at.isFinite && abs(at - seconds) < 0.002) {
@@ -2001,6 +2007,9 @@ extension AVPlaybackEngine {
 
     public func play(at seconds: TimeInterval, in delay: TimeInterval) {
         timedStart?.cancel()
+        // Taken first: getting the audio session may take a while.
+        let wait = max(0.01, delay)
+        let start = CMTimeAdd(CMClockGetTime(CMClockGetHostTimeClock()), CMTime(seconds: wait, preferredTimescale: 1_000_000_000))
         onTransportCommand?(.play)
         wantsToPlay = true
         guard !isLoading, !isRecovering, !hasFailed else { return }
@@ -2010,8 +2019,6 @@ extension AVPlaybackEngine {
         }
         let slot = active
         slot.player.automaticallyWaitsToMinimizeStalling = false
-        let wait = max(0.01, delay)
-        let start = CMTimeAdd(CMClockGetTime(CMClockGetHostTimeClock()), CMTime(seconds: wait, preferredTimescale: 1_000_000_000))
         // Prerolled where it was cued: started from there (an item time would seek again).
         slot.player.setRate(1, time: .invalid, atHostTime: start)
         timedStart = Task { [weak self] in
