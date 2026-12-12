@@ -106,6 +106,8 @@ public sealed class EndToEndTests : IDisposable
         private readonly CancellationTokenSource _stop = new();
         private volatile CancellationTokenSource _line = new();
         private readonly int _port;
+        /// <summary>Held, so that a silent connection stays open: one nobody holds is closed with the next garbage collection.</summary>
+        private readonly System.Collections.Concurrent.ConcurrentBag<TcpClient> _ends = [];
 
         public Cable(int port)
         {
@@ -130,6 +132,8 @@ public sealed class EndToEndTests : IDisposable
                     Connections++;
                     var far = new TcpClient();
                     await far.ConnectAsync(IPAddress.Loopback, _port, _stop.Token);
+                    _ends.Add(near);
+                    _ends.Add(far);
                     var line = _line.Token;
                     _ = PassAsync(near, far, line);
                     _ = PassAsync(far, near, line);
@@ -156,6 +160,7 @@ public sealed class EndToEndTests : IDisposable
             _stop.Cancel();
             _line.Cancel();
             _listener.Stop();
+            foreach (var end in _ends) end.Dispose();
         }
     }
 

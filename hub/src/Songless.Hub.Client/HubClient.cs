@@ -27,6 +27,9 @@ public sealed class HubClientOptions
     /// Runs on a thread-pool thread; marshal to the UI thread yourself.</summary>
     public Func<CommandData, CancellationToken, Task<CommandResultData>>? CommandHandler { get; set; }
 
+    /// <summary>Gives a part of a downloaded song to another device (<see cref="SongFileGiver"/>). Runs on a thread-pool thread.</summary>
+    public Func<SongAskedData, CancellationToken, Task<SongPartData>>? SongHandler { get; set; }
+
     public TimeSpan MinReconnectDelay { get; set; } = TimeSpan.FromMilliseconds(500);
     public TimeSpan MaxReconnectDelay { get; set; } = TimeSpan.FromSeconds(30);
     public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(10);
@@ -90,6 +93,9 @@ public sealed class HubClient : IAsyncDisposable
     /// <summary>The hub keeps shared records (<see cref="HubFeatures.Library"/> in its welcome): Songless playlists, plays.
     /// Known from the last welcome; false before the first.</summary>
     public bool HasLibrary { get; private set; }
+
+    /// <summary>The hub passes song files on (<see cref="HubFeatures.SongFiles"/>).</summary>
+    public bool HasSongFiles { get; private set; }
 
     public HubConnectionState State
     {
@@ -354,6 +360,14 @@ public sealed class HubClient : IAsyncDisposable
         var reply = await RequestAsync(MessageTypes.LibraryPut, new LibraryPutData { Records = [.. records] }, _options.RequestTimeout, ct)
             .ConfigureAwait(false);
         return reply.DataAs<LibraryPutResult>() ?? throw new HubException(ErrorCodes.Internal, "empty library put result");
+    }
+
+    /// <summary>One part of a song that is downloaded on another device (<see cref="SongFileFetcher"/> asks for them all).
+    /// Throws <see cref="HubException"/>, with <see cref="SongFileReasons"/> as its reason when the device gives none.</summary>
+    public async Task<SongPartData> AskSongAsync(SongAskData ask, CancellationToken ct = default)
+    {
+        var reply = await RequestAsync(MessageTypes.SongAsk, ask, _options.RequestTimeout, ct).ConfigureAwait(false);
+        return reply.DataAs<SongPartData>() ?? throw new HubException(ErrorCodes.Internal, "empty song part");
     }
 
     public async Task<long> PingAsync(CancellationToken ct = default)
@@ -640,6 +654,7 @@ public sealed class HubClient : IAsyncDisposable
         {
             Hub = welcome.Hub;
             HasLibrary = welcome.Features.Contains(HubFeatures.Library);
+            HasSongFiles = welcome.Features.Contains(HubFeatures.SongFiles);
             _devices.Clear();
             foreach (var device in welcome.Snapshot.Devices) _devices[device.Id] = device;
             _states.Clear();
@@ -716,6 +731,9 @@ public sealed class HubClient : IAsyncDisposable
             case MessageTypes.Command when envelope.DataAs<CommandData>() is { } command:
                 _ = RunCommandAsync(command, connection);
                 return;
+            case MessageTypes.SongAsked when envelope.DataAs<SongAskedData>() is { } asked:
+                _ = GiveSongAsync(asked, connection);
+                return;
             case MessageTypes.LibraryChanged when envelope.DataAs<LibraryChangedData>() is { } library:
                 LibraryChanged?.Invoke(library);
                 return;
@@ -746,6 +764,27 @@ public sealed class HubClient : IAsyncDisposable
         }
         result = result with { CommandId = command.CommandId };
         lock (_gate) _outbox?.Writer.TryWrite(Envelope.Create(MessageTypes.CommandResult, result).ToJson());
+    }
+
+    private async Task GiveSongAsync(SongAskedData asked, CancellationToken connection)
+    {
+        SongPartData part;
+        try
+        {
+            part = _options.SongHandler is { } handler
+                ? await Task.Run(() => handler(asked, connection), connection).ConfigureAwait(false)
+                : new SongPartData { Reason = SongFileReasons.Off };
+        }
+        catch (OperationCanceledException) when (connection.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception e)
+        {
+            Diagnostic?.Invoke($"couldn't give a song: {e.Message}");
+            part = new SongPartData { Reason = SongFileReasons.Failed };
+        }
+        lock (_gate) _outbox?.Writer.TryWrite(Envelope.Create(MessageTypes.SongPart, part with { AskId = asked.AskId }).ToJson());
     }
 
     private void FailRequests(HubException error)

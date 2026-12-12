@@ -276,7 +276,7 @@ after the current track. Publish again when songs of the window change, also whi
 `{ "id", "name", "kind", "model"?, "appVersion"?, "online": bool, "lastSeenAt": int, "pairedAt": int, "commands"?: [string] }`
 
 `commands`: the announced commands (section 8) the device runs; only while it is online. Missing: the device or the hub
-doesn't know them. Accept names you don't know.
+doesn't know them. Accept names you don't know. `songFile` in it says that the device gives its downloaded songs (7b).
 
 ### `HubCommand`
 
@@ -298,6 +298,7 @@ doesn't know them. Accept names you don't know.
 | `device.rename` | `{ deviceId, name }` | none | `notFound`, `badRequest` |
 | `device.remove` | `{ deviceId }` | none | `notFound` |
 | `pairing.create` | none | `{ code, expiresAt, uri?, fingerprint?, hubUrl? }` | |
+| `song.ask`, `song.part` | see 7b | | |
 
 Send `command.send` and `transfer` **with** an `id`: their outcome arrives only as the reply, so without one a failure
 goes unreported. `commandId` in `command.send` is the client's idempotency key: send the same one again (after a reconnect) within 60
@@ -315,6 +316,7 @@ rename or remove any device, and make pairing codes: all devices are equal.
 | `state.changed` | `{ deviceId, state: PlaybackState \| null }` | Another device published or cleared its state, or went offline while playing (then `isPlaying` is `false`). Not sent back to the publisher. |
 | `active.changed` | `{ deviceId: string \| null }` | The active device changed (section 9). Sent to everyone. |
 | `command` | `{ commandId, from, command: HubCommand, expiresAt }` | Another device wants this one to do something |
+| `song.asked` | see 7b | Another device wants a part of a song that is downloaded here |
 | `revoked` | `{ reason }` | This device was removed; the connection closes with 4403 right after |
 
 Examples:
@@ -495,6 +497,47 @@ A song's id is `<provider>:<trackId>` (a stand-in's is the one of the song it st
   its folder again when it is restored. Places of deleted folders go when the collection is full.
 - A `place` with neither `folder` nor `pinned` is removed.
 
+## 7b. Song files (a downloaded song from device to device)
+
+A device can fetch a song that is downloaded on another one instead of streaming it from its service: the iPhone asks the PC,
+or the PC the iPhone. Available when `welcome.features` contains `songFiles`; only a device with the word `songFile` in
+`DeviceView.commands` is asked (it isn't a command, it says that the device gives songs). An older hub has neither, so
+nothing changes there.
+
+| Type | Direction | `data` |
+| --- | --- | --- |
+| `song.ask` | client → hub, with an `id` | `{ target: deviceId, song: "provider:trackId", formats: [string], offset: int, hash?: string }` |
+| `song.asked` | hub → the target | `{ askId, from: deviceId, song, formats, offset, hash?, expiresAt }` |
+| `song.part` | the target → hub | `{ askId, offset, size, hash, format, data, source?: Track, durationMs?, loudnessDb? }` or `{ askId, reason }` |
+
+The hub answers `song.ask` with the part as its `ok` data, or with `commandFailed` and the `reason`, `targetOffline`,
+`notFound`, `targetIsSelf`, `badRequest`, or `timeout` after 20 s. It passes parts on and keeps nothing of them.
+
+```json
+→ {"type":"song.ask","id":"r9","data":{"target":"9e41…","song":"youtubeMusic:abc","formats":["m4a","mp3"],"offset":393216,"hash":"5f2c…"}}
+   (the target receives) ← {"type":"song.asked","data":{"askId":"s_1a…","from":"d1e1…","song":"youtubeMusic:abc","formats":["m4a","mp3"],"offset":393216,"hash":"5f2c…","expiresAt":1765396820000}}
+   (the target answers)  → {"type":"song.part","data":{"askId":"s_1a…","offset":393216,"size":3400000,"hash":"5f2c…","format":"m4a","data":"AAAA…"}}
+← {"type":"ok","re":"r9","data":{"askId":"s_1a…","offset":393216,"size":3400000,"hash":"5f2c…","format":"m4a","data":"AAAA…"}}
+```
+
+- `song` is the song as the listener chose it. `source` comes with the first part when the file holds another song's audio (a
+  Spotify song's copy on YouTube Music), so the asking device keeps it as its own download of that copy would be kept.
+- `formats` are the file extensions the asking device plays. An iPhone names `m4a`, `mp3`, `aac` and `wav`; it plays no
+  Opus and no WebM, and a file in another format is refused with `format`, never converted.
+- A part is at most 393 216 bytes (384 KiB) before base64, a file at most 120 MiB. `size` and `hash` (SHA-256 of the whole
+  file, lower-case hexadecimal) are the same in every part.
+- The asking device asks for one part after the other, each time with the offset it has reached and the `hash`. A part with
+  another offset, size or hash than expected ends the transfer. After a lost connection it goes on at the same offset. At the
+  end the file's hash has to be right, or the file is thrown away.
+- Reasons: `notThere`, `off` (turned off there, or that device isn't at home), `format`, `tooLarge`, `changed` (another file
+  than the one begun: once again from the start), `busy` (a moment later), `failed`. Whatever the reason, the asking device
+  then downloads the song from its service as before.
+- **Only at home and only encrypted.** The apps ask and answer only while they reach the hub over the local network (a
+  private or link-local address, on the iPhone not over a mobile connection) and with TLS, which is what a hub in the Windows
+  app has; a hub on the same machine (loopback) counts as both. The hub itself, which is the listener's, could read the parts
+  (section 15).
+- Limits: a device has at most 4 asks open; a device gives at most 13 parts a second (5 MB/s) after a first burst of 26.
+
 ## 8. Commands
 
 | `kind` | Fields | The target should |
@@ -632,6 +675,8 @@ the truth.
 | Track: id 256, title/artist/album 500, artists 20, URL 2048, extra 16 entries (key 64, value 1024) | |
 | Queue window, songs of a `queueNext` or `queueAdd` | 500 tracks |
 | Announced commands | 64 short words |
+| A song file's part / a song file | 384 KiB / 120 MiB |
+| Open `song.ask` per connection | 4 |
 | Messages per connection | 50/s sustained, bursts of 200 |
 | Devices per hub | 64 |
 | Valid pairing codes at once | 5 |

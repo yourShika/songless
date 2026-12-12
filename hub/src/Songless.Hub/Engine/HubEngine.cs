@@ -15,7 +15,7 @@ internal readonly record struct PairOutcome(int Status, PairResponse? Response, 
 /// The hub's state machine, independent of the transport: devices, sessions, published states, the active device,
 /// commands and transfers, pairing and presence. All state is guarded by one lock; nothing awaits while holding it.
 /// </summary>
-internal sealed class HubEngine
+internal sealed partial class HubEngine
 {
     private readonly object _gate = new();
     private readonly HubStore _store;
@@ -283,6 +283,12 @@ internal sealed class HubEngine
                     case MessageTypes.LibraryPut:
                         LibraryPutLocked(session, envelope);
                         return Task.CompletedTask;
+                    case MessageTypes.SongAsk:
+                        SongAskLocked(session, envelope);
+                        return Task.CompletedTask;
+                    case MessageTypes.SongPart:
+                        SongPartLocked(session, envelope);
+                        return Task.CompletedTask;
                     case MessageTypes.PairingCreate:
                         creator = Name(session.DeviceId);
                         break; // the code is made outside the lock (it raises an event)
@@ -360,7 +366,7 @@ internal sealed class HubEngine
                 States = _states.Select(kv => new DeviceStateEntry { DeviceId = kv.Key, State = kv.Value }).ToList(),
                 ActiveDeviceId = _activeDeviceId,
             },
-            Features = [HubFeatures.Library],
+            Features = [HubFeatures.Library, HubFeatures.SongFiles],
         };
         SendLocked(session, Envelope.Create(MessageTypes.Welcome, welcome, re: envelope.Id));
         BroadcastLocked(Envelope.Create(MessageTypes.DeviceUpdated, new DeviceUpdatedData { Device = ViewLocked(device) }), except: device.Id);
@@ -654,6 +660,7 @@ internal sealed class HubEngine
 
     private void FailPendingForLocked(string target, string code, string message)
     {
+        FailAsksForLocked(target, code, message);
         foreach (var pending in _pending.Values.Where(p => p.Target == target).ToList())
         {
             _pending.Remove(pending.CommandId);
@@ -698,6 +705,7 @@ internal sealed class HubEngine
                 _pending.Remove(pending.CommandId);
                 pending.Completion.TrySetResult(new CommandOutcome(false, ErrorCodes.Timeout, null, $"{Name(pending.Target)} didn't answer in time"));
             }
+            ExpireAsksLocked(now);
             foreach (var (key, entry) in _dedupe.Where(kv => kv.Value.ExpiresAt <= now).ToList()) _dedupe.Remove(key);
             _pairing.Sweep(now);
             if (_options.PairingCodeWhenEmpty && _devices.Count == 0 && !_pairing.HasActiveCode(now))
