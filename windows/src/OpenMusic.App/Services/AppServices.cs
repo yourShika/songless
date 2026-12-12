@@ -632,17 +632,42 @@ public sealed class LyricsService(PlayerController player)
 /// whenever the account changes.</summary>
 public sealed class BrowseCache
 {
-    private readonly Dictionary<string, object> _items = [];
+    /// <summary>Older than this, a page opened again shows what's here and asks anew behind it (<see cref="IsStale"/>).</summary>
+    public static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(20);
 
-    public async Task<T> GetAsync<T>(string key, Func<Task<T>> load) where T : notnull
+    private readonly Dictionary<string, object> _items = [];
+    private readonly Dictionary<string, DateTime> _loaded = [];
+
+    /// <summary>Something is kept under <paramref name="key"/>, loaded more than <see cref="MaxAge"/> ago.</summary>
+    public bool IsStale(string key) =>
+        _items.ContainsKey(key) && _loaded.TryGetValue(key, out var at) && DateTime.UtcNow - at > MaxAge;
+
+    /// <summary>What's kept under <paramref name="key"/> was compared with the service and is current.</summary>
+    public void Touch(string key)
     {
-        if (_items.TryGetValue(key, out var hit) && hit is T value) return value;
+        if (_items.ContainsKey(key)) _loaded[key] = DateTime.UtcNow;
+    }
+
+#if DEBUG
+    /// <summary>Debug self-test (<c>age-cache</c>): everything kept counts as loaded long ago.</summary>
+    public void AgeAll()
+    {
+        foreach (var key in _items.Keys) _loaded[key] = DateTime.UtcNow - MaxAge - MaxAge;
+    }
+#endif
+
+    public Task<T> GetAsync<T>(string key, Func<Task<T>> load) where T : notnull =>
+        _items.TryGetValue(key, out var hit) && hit is T value ? Task.FromResult(value) : LoadAsync(key, load);
+
+    /// <summary>Asks again, whatever is kept; the new answer replaces it once it's there (a failure leaves it).</summary>
+    public async Task<T> LoadAsync<T>(string key, Func<Task<T>> load) where T : notnull
+    {
         var session = App.Services.Provider.Session;
         var loaded = await load();
         // What came back for an account that is no longer current is neither kept nor shown (the page reloads for the
         // new one; Run treats the cancellation as quiet).
         if (App.Services.Provider.Session != session) throw new OperationCanceledException("The account changed during the request.");
-        _items[key] = loaded;
+        Set(key, loaded);
         return loaded;
     }
 
@@ -657,7 +682,11 @@ public sealed class BrowseCache
         return false;
     }
 
-    public void Set(string key, object value) => _items[key] = value;
+    public void Set(string key, object value)
+    {
+        _items[key] = value;
+        _loaded[key] = DateTime.UtcNow;
+    }
 
     public void Remove(string key) => _items.Remove(key);
 
@@ -666,7 +695,11 @@ public sealed class BrowseCache
         foreach (var key in _items.Keys.Where(match).ToList()) _items.Remove(key);
     }
 
-    public void Clear() => _items.Clear();
+    public void Clear()
+    {
+        _items.Clear();
+        _loaded.Clear();
+    }
 }
 
 /// <summary>The demo's Spotify without Connect: every song fails to load with <paramref name="why"/>.</summary>

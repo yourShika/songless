@@ -10,7 +10,13 @@
     NavigationCacheMode="Enabled">
     <ScrollViewer x:Name="Scroller">
         <StackPanel Padding="{StaticResource PagePadding}">
-            <TextBlock x:Name="Heading" Style="{StaticResource PageTitleTextStyle}" AutomationProperties.AutomationId="PageHeading" />
+            <Grid x:Name="HeadingRow">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="Heading" Style="{StaticResource PageTitleTextStyle}" AutomationProperties.AutomationId="PageHeading" />
+            </Grid>
             <TextBlock x:Name="BrowseHint" Visibility="Collapsed" Margin="0,-8,0,16" Opacity="0.75"
                        Text="Type in the search box above to find songs, albums, artists and playlists. Or browse:" TextWrapping="Wrap" />
             <StackPanel x:Name="BrowseExtras" Visibility="Collapsed" Spacing="8" Margin="0,0,0,24" />

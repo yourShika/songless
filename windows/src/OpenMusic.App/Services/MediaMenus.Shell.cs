@@ -87,7 +87,8 @@ public static partial class MediaMenus
         }
     }
 
-    /// <summary>All of a playlist's songs (every page, up to 10,000 songs), or null when it couldn't be loaded.</summary>
+    /// <summary>All of a playlist's songs (every page, up to 10,000 songs), loaded anew. Null when it couldn't be loaded, or
+    /// only in part and the listener left it at that (<see cref="WholeAsync"/>).</summary>
     public static async Task<IReadOnlyList<Track>?> AllTracksAsync(Playlist playlist)
     {
         try
@@ -95,9 +96,7 @@ public static partial class MediaMenus
             var service = P(playlist.Provider);
             var detail = await service.PlaylistAsync(playlist.ProviderID);
             var pager = new PlaylistPager(detail);
-            while (pager.HasMore && pager.Tracks.Count < 10_000 && pager.PagesLoaded < 200)
-                await pager.LoadNextAsync((token, ct) => service.PlaylistTracksAsync(token, ct));
-            return pager.Tracks;
+            return await WholeAsync(detail.Playlist, pager, (token, ct) => service.PlaylistTracksAsync(token, ct));
         }
         catch (Exception e)
         {

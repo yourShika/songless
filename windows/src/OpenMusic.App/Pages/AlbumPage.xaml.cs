@@ -8,8 +8,10 @@ using Microsoft.UI.Xaml.Navigation;
 
 namespace OpenMusic.App.Pages;
 
-public sealed partial class AlbumPage : Page
+public sealed partial class AlbumPage : Page, IRefreshable
 {
+    public Task RefreshAsync() => ViewModel.RefreshAsync();
+
     public AlbumViewModel ViewModel { get; } = new();
 
     public AlbumPage()

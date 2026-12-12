@@ -3,6 +3,7 @@ using OpenMusic.App.Controls;
 using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core.Library;
+using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -14,7 +15,7 @@ namespace OpenMusic.App.Pages;
 /// A Songless playlist: a cover mosaic, its name, which services its songs come from, Play and Shuffle, and its songs
 /// (each plays through its own service). Songs are added from any song's menu (Add to Playlist).
 /// </summary>
-public sealed partial class MixPage : Page
+public sealed partial class MixPage : Page, IFindable
 {
     private readonly TrackList _list = new();
     private readonly Grid _header = new() { ColumnSpacing = 28, Padding = new Thickness(8, 28, 8, 20) };
@@ -30,6 +31,7 @@ public sealed partial class MixPage : Page
         _header.ColumnDefinitions.Add(new ColumnDefinition());
         _list.Header = _header;
         _list.Filterable = true;
+        _list.Sortable = true;
         _list.Padding = new Thickness(28, 0, 28, 24);
         Content = _list;
         Loaded += (_, _) => App.Services.Mixes.Changed += Reload;
@@ -42,25 +44,44 @@ public sealed partial class MixPage : Page
         Draw();
     }
 
+    public bool Find() => _list.FocusFilter();
+
+    /// <summary>Some playlist changed. Only when it's this one the header is drawn again, and only the rows that differ
+    /// change: the place in the list and the selection stay.</summary>
     private void Reload()
     {
-        if (_mix is null) return;
-        _mix = App.Services.Mixes.Get(_mix.Id);
-        if (_mix is null)
+        if (_mix is not { } before) return;
+        _mix = App.Services.Mixes.Get(before.Id);
+        if (_mix is not { } mix)
         {
             ShellPage.Current.Navigate("library");
             return;
         }
-        Draw();
+        if (ReferenceEquals(mix, before)) return;
+        if (_list.Rows is not ObservableCollection<TrackRow> rows)
+        {
+            Draw();
+            return;
+        }
+        DrawHeader();
+        ListSync.Apply(rows, mix.Tracks, r => r.Track.Id, t => t.Id, PlaylistViewModel.SameSong, Row);
     }
 
+    private static TrackRow Row(OpenMusic.Core.Track track, int index) => new(track, index) { ShowArtist = true };
+
     private void Draw()
+    {
+        DrawHeader();
+        _list.Mix = _mix?.Id;
+        _list.Rows = _mix is { } mix ? new ObservableCollection<TrackRow>(mix.Tracks.Select(Row)) : [];
+    }
+
+    private void DrawHeader()
     {
         _header.Children.Clear();
         if (_mix is not { } mix)
         {
             _header.Children.Add(Secondary(Strings.Get("Mix_Missing", "This playlist isn't here anymore.")));
-            _list.Rows = [];
             return;
         }
         var cover = MixCover(mix, 232);
@@ -97,7 +118,7 @@ public sealed partial class MixPage : Page
             return b;
         }
         var player = App.Services.Player;
-        buttons.Children.Add(Action("", Strings.Get("Play", "Play"), () => player.Play(mix.Tracks.ToList(), shuffled: false, context: mix.Context), accent: true));
+        buttons.Children.Add(Action("", Strings.Get("Play", "Play"), () => player.Play(_list.SortedTracks ?? mix.Tracks.ToList(), shuffled: false, context: mix.Context), accent: true));
         buttons.Children.Add(Action("", Strings.Get("Shuffle", "Shuffle"), () => player.Play(mix.Tracks.ToList(), shuffled: true, context: mix.Context)));
         // win-flow: the playlist's Flow switch.
         _list.Context = mix.Context;
@@ -111,9 +132,6 @@ public sealed partial class MixPage : Page
             () => Task.FromResult<IReadOnlyList<OpenMusic.Core.Track>?>(mix.Tracks.ToList())));
         _header.Children.Add(text);
 
-        _list.Context = mix.Context;
-        _list.Mix = mix.Id;
-        _list.Rows = new ObservableCollection<TrackRow>(mix.Tracks.Select((t, i) => new TrackRow(t, i) { ShowArtist = true }));
         if (mix.Tracks.Count == 0)
             text.Children.Add(Secondary(Strings.Get("Mix_Empty", "Add songs from any service: right-click a song and choose Add to Playlist.")));
     }

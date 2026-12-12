@@ -60,6 +60,27 @@ public static class ListHelpers
         else menu.ShowAt(target);
     }
 
+    /// <summary>Runs <paramref name="change"/> (which gives the list other items) without losing the place in it.</summary>
+    public static void KeepScroll(ListViewBase list, Action change)
+    {
+        var scroller = Descendant<ScrollViewer>(list);
+        var offset = scroller?.VerticalOffset ?? 0;
+        change();
+        if (scroller is null || offset <= 0) return;
+        list.UpdateLayout();
+        scroller.ChangeView(null, offset, null, disableAnimation: true);
+    }
+
+    /// <summary>The cursor goes into the find box at the top of <paramref name="list"/>'s header. False when it's there
+    /// already (Ctrl+F once more goes to the app's search).</summary>
+    public static bool FocusFind(ListViewBase list, TextBox box)
+    {
+        if (box.FocusState != FocusState.Unfocused) return false;
+        Descendant<ScrollViewer>(list)?.ChangeView(null, 0, null, disableAnimation: true);
+        box.SelectAll();
+        return box.Focus(FocusState.Keyboard);
+    }
+
     /// <summary>Calls <paramref name="nearEnd"/> when <paramref name="list"/>'s own scroller comes within a screen of its end.</summary>
     public static void OnNearEnd(ListViewBase list, Action nearEnd)
     {

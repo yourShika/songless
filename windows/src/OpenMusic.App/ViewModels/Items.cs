@@ -144,6 +144,32 @@ public sealed partial class TrackRow : ObservableObject
     [NotifyPropertyChangedFor(nameof(IndicatorGlyph))]
     public partial bool IsPlaying { get; set; }
 
+    /// <summary>The song is saved on this PC: a small arrow before the artist (<see cref="SongMarks"/> keeps it and the next
+    /// two current).</summary>
+    [ObservableProperty]
+    public partial bool IsDownloaded { get; set; }
+
+    /// <summary>The PC is offline and the song isn't saved: the row is dimmed.</summary>
+    [ObservableProperty]
+    public partial bool IsOutOfReach { get; set; }
+
+    /// <summary>The song is known to be liked: a small heart before the artist. Not in Liked Songs itself.</summary>
+    [ObservableProperty]
+    public partial bool IsLiked { get; set; }
+
+    /// <summary>In Downloads every row would have the arrow: none has.</summary>
+    public bool HidesDownloaded { get; init; }
+
+    /// <summary>In Liked Songs every row would have the heart: none has.</summary>
+    public bool HidesLiked { get; init; }
+
+    /// <summary>The pointer is on the row: a Play button covers the cover or the number.</summary>
+    [ObservableProperty]
+    public partial bool IsHovered { get; set; }
+
+    /// <summary>The album's column holds the album's name (Downloads and History put a size or a time there): a link.</summary>
+    public bool HasAlbumLink => Album.Length > 0 && Album == Track.Album?.Title;
+
     public string IndicatorGlyph => IsPlaying ? "\uE995" : "\uE768";
 }
 

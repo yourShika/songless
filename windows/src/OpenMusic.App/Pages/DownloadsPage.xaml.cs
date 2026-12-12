@@ -127,73 +127,127 @@ public sealed partial class DownloadsPage : Page
             var size = DownloadCenter.FormatBytes(song.Bytes);
             var album = song.Track.Album?.Title;
             var from = song.Source is null ? "" : " · " + Strings.F("from {0}", ProviderId.YouTubeMusic.DisplayName());
-            rows.Add(new TrackRow(song.Track, index++) { ShowArtist = true, Album = (string.IsNullOrEmpty(album) ? size : $"{size} · {album}") + from });
+            rows.Add(new TrackRow(song.Track, index++) { ShowArtist = true, HidesDownloaded = true, Album = (string.IsNullOrEmpty(album) ? size : $"{size} · {album}") + from });
         }
         _list.Rows = rows;
         _list.Visibility = songs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void DrawPending(IReadOnlyList<(Track Track, double Progress, bool Running)> pending, IReadOnlyList<(Track Track, string Message)> failed)
+    private readonly TextBlock _pendingHeading = new() { Style = Style("SubtitleTextBlockStyle") };
+    private readonly Grid _pendingHead = new() { Margin = new Thickness(0, 20, 0, 4), Visibility = Visibility.Collapsed };
+    private readonly StackPanel _pendingRows = new() { Spacing = 4 };
+    private readonly TextBlock _pendingMore = Secondary("");
+    private readonly TextBlock _failedHeading = Section(Strings.T("Couldn't Download"));
+    private readonly StackPanel _failedRows = new() { Spacing = 4 };
+    private readonly Dictionary<string, SongRow> _pendingById = [], _failedById = [];
+
+    /// <summary>A song on its way or failed, as long as it's listed: its row stays, only what it says changes, so a click
+    /// on its buttons (and the keyboard focus) isn't lost to the next bit of progress.</summary>
+    private sealed record SongRow(Track Track, Grid View, TextBlock Detail, ProgressBar? Bar)
     {
-        _pending.Children.Clear();
-        if (pending.Count > 0)
+        public void Say(string status, double progress = 0, bool running = false)
         {
-            var heading = new Grid { Margin = new Thickness(0, 20, 0, 4) };
-            heading.ColumnDefinitions.Add(new ColumnDefinition());
-            heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            heading.Children.Add(new TextBlock { Text = Strings.F("Downloading ({0})", pending.Count), Style = Style("SubtitleTextBlockStyle") });
-            var cancelAll = new HyperlinkButton { Content = Strings.T("Cancel All"), VerticalAlignment = VerticalAlignment.Center };
-            AutomationProperties.SetAutomationId(cancelAll, "DownloadsCancelAll");
-            cancelAll.Click += (_, _) => Center.CancelAll();
-            Grid.SetColumn(cancelAll, 1);
-            heading.Children.Add(cancelAll);
-            _pending.Children.Add(heading);
-            foreach (var (track, progress, running) in pending.Take(30))
-            {
-                var bar = new ProgressBar { Value = progress * 100, IsIndeterminate = running && progress <= 0, Width = 160, VerticalAlignment = VerticalAlignment.Center, Opacity = running ? 1 : 0.4 };
-                var cancel = new Button { Content = new FontIcon { Glyph = "", FontSize = 12 }, Padding = new Thickness(8, 6, 8, 6) };
-                AutomationProperties.SetName(cancel, Strings.T("Cancel Download"));
-                ToolTipService.SetToolTip(cancel, Strings.T("Cancel Download"));
-                var t = track;
-                cancel.Click += (_, _) => Center.Cancel(t);
-                _pending.Children.Add(Row(track, running ? $"{(int)Math.Round(progress * 100)} %" : Strings.T("Waiting"), bar, cancel));
-            }
-            if (pending.Count > 30) _pending.Children.Add(Secondary(Strings.F("and {0} more", pending.Count - 30)));
-        }
-        if (failed.Count > 0)
-        {
-            var heading = Section(Strings.T("Couldn't Download"));
-            heading.Margin = new Thickness(0, 20, 0, 4);
-            _pending.Children.Add(heading);
-            foreach (var (track, message) in failed.Take(30))
-            {
-                var t = track;
-                var retry = new Button { Content = Strings.T("Try Again") };
-                retry.Click += (_, _) => Center.Download([t]);
-                var dismiss = new Button { Content = new FontIcon { Glyph = "", FontSize = 12 }, Padding = new Thickness(8, 6, 8, 6) };
-                AutomationProperties.SetName(dismiss, Strings.T("Dismiss"));
-                dismiss.Click += (_, _) => Center.DismissFailure(t);
-                _pending.Children.Add(Row(track, message, retry, dismiss));
-            }
+            var detail = string.Join(" · ", new[] { Track.ArtistLine, Track.Provider.DisplayName(), status }.Where(s => s.Length > 0));
+            if (Detail.Text != detail) Detail.Text = detail;
+            if (Bar is null) return;
+            Bar.IsIndeterminate = running && progress <= 0;
+            Bar.Value = progress * 100;
+            Bar.Opacity = running ? 1 : 0.4;
         }
     }
 
+    private void BuildPending()
+    {
+        _pendingHead.ColumnDefinitions.Add(new ColumnDefinition());
+        _pendingHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _pendingHead.Children.Add(_pendingHeading);
+        var cancelAll = new HyperlinkButton { Content = Strings.T("Cancel All"), VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAutomationId(cancelAll, "DownloadsCancelAll");
+        cancelAll.Click += (_, _) => Center.CancelAll();
+        Grid.SetColumn(cancelAll, 1);
+        _pendingHead.Children.Add(cancelAll);
+        _failedHeading.Margin = new Thickness(0, 20, 0, 4);
+        foreach (var part in new UIElement[] { _pendingHead, _pendingRows, _pendingMore, _failedHeading, _failedRows }) _pending.Children.Add(part);
+    }
+
+    private void DrawPending(IReadOnlyList<(Track Track, double Progress, bool Running)> pending, IReadOnlyList<(Track Track, string Message)> failed)
+    {
+        if (_pending.Children.Count == 0) BuildPending();
+        _pendingHead.Visibility = pending.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _pendingHeading.Text = Strings.F("Downloading ({0})", pending.Count);
+        var shown = pending.Take(30).ToList();
+        Sync(_pendingRows, _pendingById, shown.Select(p => p.Track).ToList(), PendingRow);
+        foreach (var (track, progress, running) in shown)
+            _pendingById[track.Id].Say(running ? $"{(int)Math.Round(progress * 100)} %" : Strings.T("Waiting"), progress, running);
+        _pendingMore.Visibility = pending.Count > 30 ? Visibility.Visible : Visibility.Collapsed;
+        _pendingMore.Text = Strings.F("and {0} more", pending.Count - 30);
+
+        _failedHeading.Visibility = failed.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var lost = failed.Take(30).ToList();
+        Sync(_failedRows, _failedById, lost.Select(f => f.Track).ToList(), FailedRow);
+        foreach (var (track, message) in lost) _failedById[track.Id].Say(message);
+    }
+
+    /// <summary>Takes out the rows of songs that left, puts new ones in at their place, and leaves the others alone. The
+    /// keyboard focus goes from a row that left to the one now in its place.</summary>
+    private static void Sync(StackPanel panel, Dictionary<string, SongRow> rows, IReadOnlyList<Track> songs, Func<Track, SongRow> make)
+    {
+        var wanted = songs.Select(s => s.Id).ToHashSet();
+        var focusAt = -1;
+        foreach (var (id, row) in rows.Where(r => !wanted.Contains(r.Key)).ToList())
+        {
+            if (panel.XamlRoot is { } root && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(root) is DependencyObject focused && ListHelpers.IsInside(focused, row.View))
+                focusAt = panel.Children.IndexOf(row.View);
+            panel.Children.Remove(row.View);
+            rows.Remove(id);
+        }
+        for (var i = 0; i < songs.Count; i++)
+        {
+            if (!rows.TryGetValue(songs[i].Id, out var row)) panel.Children.Insert(i, (rows[songs[i].Id] = make(songs[i])).View);
+            else if (panel.Children.IndexOf(row.View) is var at && at != i) panel.Children.Move((uint)at, (uint)i);
+        }
+        if (focusAt < 0 || panel.Children.Count == 0) return;
+        var next = (Grid)panel.Children[Math.Min(focusAt, panel.Children.Count - 1)];
+        next.UpdateLayout();
+        ListHelpers.Descendant<Button>(next)?.Focus(FocusState.Programmatic);
+    }
+
+    private static SongRow PendingRow(Track track)
+    {
+        var bar = new ProgressBar { Width = 160, VerticalAlignment = VerticalAlignment.Center };
+        var cancel = new Button { Content = new FontIcon { Glyph = "\uE711", FontSize = 12 }, Padding = new Thickness(8, 6, 8, 6) };
+        AutomationProperties.SetName(cancel, Strings.T("Cancel Download"));
+        ToolTipService.SetToolTip(cancel, Strings.T("Cancel Download"));
+        cancel.Click += (_, _) => Center.Cancel(track);
+        return Row(track, bar, bar, cancel);
+    }
+
+    private static SongRow FailedRow(Track track)
+    {
+        var retry = new Button { Content = Strings.T("Try Again") };
+        retry.Click += (_, _) => Center.Download([track]);
+        var dismiss = new Button { Content = new FontIcon { Glyph = "\uE711", FontSize = 12 }, Padding = new Thickness(8, 6, 8, 6) };
+        AutomationProperties.SetName(dismiss, Strings.T("Dismiss"));
+        dismiss.Click += (_, _) => Center.DismissFailure(track);
+        return Row(track, null, retry, dismiss);
+    }
+
     /// <summary>A pending or failed song: title and artist, a status line, and controls on the right.</summary>
-    private static Grid Row(Track track, string status, params FrameworkElement[] right)
+    private static SongRow Row(Track track, ProgressBar? bar, params FrameworkElement[] right)
     {
         var grid = new Grid { Style = Style("OpenMusicCardGridStyle") };
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock { Text = track.DisplayTitle, TextTrimming = TextTrimming.CharacterEllipsis });
-        var detail = string.Join(" · ", new[] { track.ArtistLine, track.Provider.DisplayName(), status }.Where(s => s.Length > 0));
-        text.Children.Add(new TextBlock { Text = detail, Style = Style("OpenMusicSecondaryCaptionStyle"), TextTrimming = TextTrimming.CharacterEllipsis });
+        var detail = new TextBlock { Style = Style("OpenMusicSecondaryCaptionStyle"), TextTrimming = TextTrimming.CharacterEllipsis };
+        text.Children.Add(detail);
         grid.Children.Add(text);
         var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
         foreach (var r in right) controls.Children.Add(r);
         Grid.SetColumn(controls, 1);
         grid.Children.Add(controls);
-        return grid;
+        return new SongRow(track, grid, detail, bar);
     }
 
     private void PlayAll(bool shuffled)

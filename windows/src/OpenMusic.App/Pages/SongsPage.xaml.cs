@@ -7,7 +7,7 @@ using Microsoft.UI.Xaml.Navigation;
 
 namespace OpenMusic.App.Pages;
 
-public sealed partial class SongsPage : Page
+public sealed partial class SongsPage : Page, IRefreshable, IFindable
 {
     public const string Songs = "songs";
     public const string Liked = "liked";
@@ -29,30 +29,48 @@ public sealed partial class SongsPage : Page
         HeaderPanel.Children.Insert(2, _tools);
         // Rows start at the page inset (36 px, PagePadding): 28 here plus the row's own 8.
         SongsList.Padding = new Thickness(28, 0, 28, 24);
+        // The column heads, under all of it.
+        SongsList.Sortable = true;
+        // An order picked in Sort and Filter is the one shown.
+        _tools.SortPicked += SongsList.ClearSort;
         ViewModel.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(LibraryViewModel.Songs)) SongsList.Rows = ViewModel.Songs;
+            if (e.PropertyName != nameof(LibraryViewModel.Songs)) return;
+            if (ViewModel.IsSameList) SongsList.Replace(ViewModel.Songs);
+            else SongsList.Rows = ViewModel.Songs;
         };
     }
+
+    public Task RefreshAsync() => _tools.Refresh.RunAsync();
+
+    public bool Find() => SongsList.Focus(_tools.FindBox);
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         var kind = e.Parameter as string ?? Songs;
         var accounts = LibraryViewModel.Signature;
-        if (kind == _kind && _version == App.Services.SessionVersion && accounts == _accounts) return;
+        if (kind == _kind && _version == App.Services.SessionVersion && accounts == _accounts)
+        {
+            _ = ViewModel.FreshenAsync();
+            return;
+        }
         _kind = kind;
         _version = App.Services.SessionVersion;
         _accounts = accounts;
         Heading.Text = kind == Liked ? Strings.T("Liked Songs") : Strings.T("Songs");
         _tools.Reset(Heading.Text);
+        SongsList.ClearSort();
         SongsList.Context = new PlaybackContext(kind == Liked ? PlaybackContextKind.LikedSongs : PlaybackContextKind.Library, Heading.Text);
         await ViewModel.LoadSongsAsync(kind == Liked ? LibraryKind.LikedSongs : LibraryKind.Songs);
-        SongsList.Rows = ViewModel.Songs;
+        _ = ViewModel.FreshenAsync();
     }
 
+    /// <summary>The songs as listed: found, and in the order picked.</summary>
+    private IReadOnlyList<Track> Shown => SongsList.SortedTracks ?? ViewModel.Songs.Select(r => r.Track).ToList();
+
     private void Play_Click(object sender, RoutedEventArgs e) =>
-        App.Services.Player.Play(ViewModel.Songs.Select(r => r.Track).ToList(), shuffled: false, context: SongsList.Context);
+        App.Services.Player.Play(Shown, shuffled: false, context: SongsList.Context);
 
     private void Shuffle_Click(object sender, RoutedEventArgs e) =>
-        App.Services.Player.Play(ViewModel.Songs.Select(r => r.Track).ToList(), shuffled: true, context: SongsList.Context);
+        App.Services.Player.Play(Shown, shuffled: true, context: SongsList.Context);
 }

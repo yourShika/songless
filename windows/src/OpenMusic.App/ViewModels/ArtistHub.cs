@@ -127,11 +127,14 @@ public sealed class ArtistHub
         if (Detail(provider.Id) is null) Set(provider.Id, new Slot.Loading());
         try
         {
-            if (force) App.Services.Cache.Remove(key);
-            var detail = await App.Services.Cache.GetAsync(key, () => provider.ArtistAsync(raw));
+            var due = !force && Refresh.IsDue(key);
+            // A failed refresh leaves what's kept.
+            var detail = force ? await App.Services.Cache.LoadAsync(key, () => provider.ArtistAsync(raw))
+                : await App.Services.Cache.GetAsync(key, () => provider.ArtistAsync(raw));
             if (generation != _generation) return;
             _keys[provider.Id] = key;
             Set(provider.Id, new Slot.Loaded(detail));
+            if (due) _ = FreshenAsync(provider, key, raw, detail, generation);
         }
         catch (OperationCanceledException)
         {
@@ -141,9 +144,26 @@ public sealed class ArtistHub
             Log.Error($"artist ({provider.Id.DisplayName()}): {e.GetType().Name}: {e.Message}");
             if (generation != _generation) return;
             // A failed refresh keeps what's shown.
-            if (Detail(provider.Id) is null) Set(provider.Id, new Slot.Failed(ViewModels.PageViewModel.Friendly(e)));
+            if (Detail(provider.Id) is null) Set(provider.Id, new Slot.Failed(ViewModels.PageViewModel.Friendly(e, provider.Id)));
             if (provider.Id == OriginService && e is ProviderException { Kind: ProviderErrorKind.NotSignedIn }) throw;
         }
+    }
+
+    /// <summary>The page was kept for long: the service is asked again behind it, and what's new is shown.</summary>
+    private async Task FreshenAsync(IMusicProvider provider, string key, string raw, ArtistDetail shown, int generation)
+    {
+        App.Services.Cache.Touch(key);
+        try
+        {
+            var detail = await App.Services.Cache.LoadAsync(key, () => provider.ArtistAsync(raw));
+            if (generation == _generation && Signature(detail) != Signature(shown)) Set(provider.Id, new Slot.Loaded(detail));
+        }
+        catch (Exception e)
+        {
+            Log.Info($"artist ({provider.Id.DisplayName()}): couldn't ask again: {Log.Redact(e.Message)}");
+        }
+
+        static string Signature(ArtistDetail d) => string.Join(' ', d.TopTracks.Select(t => t.Id).Append("|").Concat(d.Albums.Concat(d.Singles).Concat(d.AppearsOn).Select(a => a.Id)));
     }
 
     private async Task Link(Artist origin, ProviderId service, bool force, int generation)
@@ -169,7 +189,7 @@ public sealed class ArtistHub
             catch (Exception e)
             {
                 Log.Error($"artist link ({service.DisplayName()}): {e.GetType().Name}: {e.Message}");
-                if (generation == _generation && Detail(service) is null) Set(service, new Slot.Failed(ViewModels.PageViewModel.Friendly(e)));
+                if (generation == _generation && Detail(service) is null) Set(service, new Slot.Failed(ViewModels.PageViewModel.Friendly(e, service)));
                 return;
             }
         }

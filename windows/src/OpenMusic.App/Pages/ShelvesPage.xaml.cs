@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Navigation;
 
 namespace OpenMusic.App.Pages;
 
-public sealed partial class ShelvesPage : Page
+public sealed partial class ShelvesPage : Page, Services.IRefreshable
 {
     public const string Home = "home";
     public const string New = "new";
@@ -33,7 +33,15 @@ public sealed partial class ShelvesPage : Page
         {
             if (e.PropertyName == nameof(ShelvesViewModel.Shelves)) Draw();
         };
+        _refresh = new Services.RefreshButton(() => ViewModel.LoadAsync(_kind ?? Home, refresh: true));
+        _refresh.View.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(_refresh.View, 1);
+        HeadingRow.Children.Add(_refresh.View);
     }
+
+    private readonly Services.RefreshButton _refresh;
+
+    public Task RefreshAsync() => _refresh.RunAsync();
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -41,7 +49,14 @@ public sealed partial class ShelvesPage : Page
         // The recent searches change between visits, even when the shelves don't.
         if (kind == Browse) DrawBrowseExtras();
         var accounts = ShelvesViewModel.Signature(kind);
-        if (kind == _kind && _version == App.Services.SessionVersion && accounts == _accounts) return; // cached page, same screen and accounts: already drawn
+        // Cached page, same screen and accounts: already drawn. The greeting is the hour's, and shelves kept for long are
+        // asked for again behind what's shown.
+        if (kind == _kind && _version == App.Services.SessionVersion && accounts == _accounts)
+        {
+            if (kind == Home) Heading.Text = Greeting();
+            if (ShelvesViewModel.IsDue(kind)) _ = ViewModel.LoadAsync(kind);
+            return;
+        }
         if (kind != _kind) Scroller.ChangeView(null, 0, null, disableAnimation: true);
         _kind = kind;
         _version = App.Services.SessionVersion;
@@ -76,9 +91,16 @@ public sealed partial class ShelvesPage : Page
             _loggedFirstDraw = true;
             Services.Log.Info($"timing: {Heading.Text} drawn at {App.SinceLaunch:F0} ms ({shelves.Count} shelves{(ViewModel.IsRefreshing ? ", from the disk cache" : "")})");
         }
+        // Refreshed while the listener reads further down: the page stays there.
+        var offset = _drawn is null ? 0 : Scroller.VerticalOffset;
         _drawn = shelves;
         Loading.IsActive = false;
         ShelfHost.ItemsSource = shelves;
+        if (offset > 0)
+        {
+            ShelfHost.UpdateLayout();
+            Scroller.ChangeView(null, offset, null, disableAnimation: true);
+        }
         if (shelves.Count > 0) Drawn?.Invoke();
     }
 

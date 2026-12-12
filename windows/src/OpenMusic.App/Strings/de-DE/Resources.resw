@@ -32,6 +32,10 @@
     <value>Von SoundCloud. Auf YouTube nicht verfügbar.</value>
     <comment>From SoundCloud. Not available on YouTube.</comment>
   </data>
+  <data name="T_01CB0EA6" xml:space="preserve">
+    <value>Reihenfolge umkehren</value>
+    <comment>Reverse the Order</comment>
+  </data>
   <data name="T_01E26AD2" xml:space="preserve">
     <value>Spotify weist gerade Anfragen von {0} ab. Versuche es in ein paar Minuten noch einmal oder melde dich mit deiner eigenen Client-ID an („Einstellungen“ › „Spotify“ › „Erweitert“).</value>
     <comment>Spotify is turning away requests from {0} right now. Try again in a few minutes, or sign in with your own Client ID (Settings › Spotify › Advanced).</comment>
@@ -71,6 +75,10 @@
   <data name="T_03B88622" xml:space="preserve">
     <value>YouTube bittet um eine Pause: Downloads gehen um {0} weiter</value>
     <comment>YouTube asked for a break: downloads go on at {0}</comment>
+  </data>
+  <data name="T_03BBC86B" xml:space="preserve">
+    <value>{0} hat {1} gebeten, langsamer zu machen. Versuch es in einer Minute noch einmal.</value>
+    <comment>{0} asked {1} to slow down. Try again in a minute.</comment>
   </data>
   <data name="T_03EF03CC" xml:space="preserve">
     <value>Kein gleichmäßiger Beat</value>
@@ -548,6 +556,10 @@
     <value>Weitere Playlists</value>
     <comment>More Playlists</comment>
   </data>
+  <data name="T_12664B08" xml:space="preserve">
+    <value>Es fehlen Songs aus „{0}“. Mit den bisher geladenen weitermachen?</value>
+    <comment>Songs of “{0}” are missing. Go on with the songs loaded so far?</comment>
+  </data>
   <data name="T_127B6C28" xml:space="preserve">
     <value>Download abbrechen ({0})</value>
     <comment>Cancel Download ({0})</comment>
@@ -591,6 +603,10 @@
   <data name="T_13B0B5FC" xml:space="preserve">
     <value>{0}-Server einrichten</value>
     <comment>Set up an {0} server</comment>
+  </data>
+  <data name="T_13C9A1EC" xml:space="preserve">
+    <value>Sortieren nach: {0}</value>
+    <comment>Sort by {0}</comment>
   </data>
   <data name="T_13E9ADB1" xml:space="preserve">
     <value>Zurück zu Songless</value>
@@ -640,9 +656,17 @@
     <value>Wo die Zeilen stehen</value>
     <comment>Where the lines sit</comment>
   </data>
+  <data name="T_14A09858" xml:space="preserve">
+    <value>Die Playlist ist noch länger.</value>
+    <comment>The playlist is longer than this.</comment>
+  </data>
   <data name="T_14A1C863" xml:space="preserve">
     <value>WIEDERGABE VON</value>
     <comment>PLAYING FROM</comment>
+  </data>
+  <data name="T_14B936E9" xml:space="preserve">
+    <value>„{0}“ aus „Letzte Suchen“ entfernen</value>
+    <comment>Remove “{0}” from Recent Searches</comment>
   </data>
   <data name="T_14DE38DA" xml:space="preserve">
     <value>Wird abgespielt · {0}</value>
@@ -1688,6 +1712,10 @@
     <value>Open Source unter der MIT-Lizenz. Songless ist als Fork von OpenMusic entstanden (© 2026 The OpenMusic Authors, MIT). Songtexte stammen von den Diensten oder von LRCLIB.</value>
     <comment>Open source under the MIT License. Songless began as a fork of OpenMusic (© 2026 The OpenMusic Authors, MIT). Lyrics come from the services or LRCLIB.</comment>
   </data>
+  <data name="T_370F4A6F" xml:space="preserve">
+    <value>Zurück zur eigenen Reihenfolge</value>
+    <comment>Back to the Original Order</comment>
+  </data>
   <data name="T_3771B715" xml:space="preserve">
     <value>Spiel etwas Musik, dann füllt sich Home mit Empfehlungen für dich.</value>
     <comment>Play some music and Home fills up with picks for you.</comment>
@@ -1967,6 +1995,10 @@
   <data name="T_40CD1632" xml:space="preserve">
     <value>Später</value>
     <comment>Do This Later</comment>
+  </data>
+  <data name="T_412BCB6A" xml:space="preserve">
+    <value>{0}, absteigend sortiert</value>
+    <comment>{0}, sorted descending</comment>
   </data>
   <data name="T_4165F1B6" xml:space="preserve">
     <value>Bei YouTube Music anmelden</value>
@@ -2380,6 +2412,10 @@
     <value>Die Codes stimmten nicht überein</value>
     <comment>The codes didn't match</comment>
   </data>
+  <data name="T_4FFD0CE4" xml:space="preserve">
+    <value>Nur {0} von {1} Songs geladen</value>
+    <comment>Only {0} of {1} songs loaded</comment>
+  </data>
   <data name="T_506FF519" xml:space="preserve">
     <value>Färbt das ganze Fenster mit einem Verlauf. Wähl eins aus oder mach dein eigenes.</value>
     <comment>Colors the whole window with a gradient. Pick one, or make your own.</comment>
@@ -2515,6 +2551,10 @@
   <data name="T_55235E63" xml:space="preserve">
     <value>Dieser Songtext ist nicht synchronisiert</value>
     <comment>These lyrics aren't synced</comment>
+  </data>
+  <data name="T_553C30C2" xml:space="preserve">
+    <value>{0}, aufsteigend sortiert</value>
+    <comment>{0}, sorted ascending</comment>
   </data>
   <data name="T_5561FD0B" xml:space="preserve">
     <value>Allgemein</value>
@@ -2915,6 +2955,10 @@
   <data name="T_62A0AB3B" xml:space="preserve">
     <value>Spotify-Songs spielen nur in der Spotify-App, daher kommt ihre Vorschau vom selben Song auf YouTube Music.</value>
     <comment>Spotify songs play only in the Spotify app, so their previews play the same song from YouTube Music.</comment>
+  </data>
+  <data name="T_62C37A39" xml:space="preserve">
+    <value>In der Liste finden oder suchen</value>
+    <comment>Find in the List or Search</comment>
   </data>
   <data name="T_62C703D1" xml:space="preserve">
     <value>Warteschlange als Playlist sichern</value>
@@ -3932,6 +3976,10 @@
     <value>Nichts auf {0}? Öffne dort {1} und lass es online; es fragt dich, ob du diesen PC erlaubst.</value>
     <comment>Nothing on {0}? Open {1} there and keep it online; it asks you to allow this PC.</comment>
   </data>
+  <data name="T_872005F7" xml:space="preserve">
+    <value>„{0}“ wird ganz geladen, um alles zu mischen …</value>
+    <comment>Loading all of “{0}” to shuffle it…</comment>
+  </data>
   <data name="T_87248424" xml:space="preserve">
     <value>Zeitraum</value>
     <comment>Period</comment>
@@ -4468,6 +4516,10 @@
     <value>Suche {0} von {1} …</value>
     <comment>Looking up {0} of {1}…</comment>
   </data>
+  <data name="T_9BB63651" xml:space="preserve">
+    <value>Playlist suchen</value>
+    <comment>Find a Playlist</comment>
+  </data>
   <data name="T_9BD717F6" xml:space="preserve">
     <value>Farbe entfernen</value>
     <comment>Remove Color</comment>
@@ -4964,10 +5016,6 @@
     <value>Eigenen Server verwenden</value>
     <comment>Use your own server</comment>
   </data>
-  <data name="T_AD3A6DF0" xml:space="preserve">
-    <value>YouTube Music hat {0} gebeten, langsamer zu machen. Versuch es in einer Minute noch einmal.</value>
-    <comment>YouTube Music asked {0} to slow down. Try again in a minute.</comment>
-  </data>
   <data name="T_AD4BBD04" xml:space="preserve">
     <value>Immer</value>
     <comment>Always</comment>
@@ -5287,6 +5335,10 @@
   <data name="T_B826075C" xml:space="preserve">
     <value>Diese Songs lassen sich hier nicht mischen: Der Song endet zu früh.</value>
     <comment>These songs can't be mixed here: the song ends too soon.</comment>
+  </data>
+  <data name="T_B837E5FD" xml:space="preserve">
+    <value>Alle Playlists …</value>
+    <comment>All Playlists…</comment>
   </data>
   <data name="T_B8821900" xml:space="preserve">
     <value>Anmeldungen werden geteilt</value>
@@ -6884,6 +6936,10 @@
     <value>Öffne {0} auf {1}</value>
     <comment>Open {0} on {1}</comment>
   </data>
+  <data name="T_F714D8B8" xml:space="preserve">
+    <value>{0} Songs nehmen</value>
+    <comment>Use {0} Songs</comment>
+  </data>
   <data name="T_F715B338" xml:space="preserve">
     <value>Lieblingstitel</value>
     <comment>Liked Songs</comment>
@@ -6891,6 +6947,10 @@
   <data name="T_F729271F" xml:space="preserve">
     <value>Diese beiden Lieder lassen sich gerade nicht messen (offline, oder der Dienst hat den Ton nicht geliefert).</value>
     <comment>These two songs can't be measured right now (offline, or the service didn't give the audio).</comment>
+  </data>
+  <data name="T_F73F0723" xml:space="preserve">
+    <value>Nur die ersten {0} Songs geladen</value>
+    <comment>Only the first {0} songs loaded</comment>
   </data>
   <data name="T_F77AF95F" xml:space="preserve">
     <value>Suchen …</value>

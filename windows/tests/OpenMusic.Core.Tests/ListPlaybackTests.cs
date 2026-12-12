@@ -52,7 +52,7 @@ public class PlaylistPlaybackTests
         Assert.Equal("s0-0", player.Current?.ProviderID);
         Assert.Equal(4, player.Queue.Count);
         pages.Gates["p1"].SetResult();
-        Assert.Equal(PlaylistPlayback.Result.Whole, await playing);
+        Assert.Equal(PlaylistPlayback.Result.Whole, (await playing).Result);
         Assert.Equal(pager.Tracks.Select(t => t.Id), player.Queue.Select(e => e.Track.Id));
         Assert.Equal(12, player.Queue.Count);
         // As if they had been there from the start: the playlist's own songs, not ones queued by hand.
@@ -84,7 +84,7 @@ public class PlaylistPlaybackTests
         var playing = PlaylistPlayback.PlayAsync(player, pages.Pager(), pages.Fetch, Context, shuffled: false);
         player.Play(MakeTracks(2, "other"));
         pages.Gates["p1"].SetResult();
-        Assert.Equal(PlaylistPlayback.Result.Replaced, await playing);
+        Assert.Equal(PlaylistPlayback.Result.Replaced, (await playing).Result);
         Assert.Equal(["other0", "other1"], player.Queue.Select(e => e.Track.ProviderID));
         Assert.Equal(["p1"], pages.Asked);
         await player.SettleAsync();
@@ -99,7 +99,7 @@ public class PlaylistPlaybackTests
         var playing = PlaylistPlayback.PlayAsync(player, pages.Pager(), pages.Fetch, Context, shuffled: false);
         player.ClearUpNext();
         pages.Gates["p1"].SetResult();
-        Assert.Equal(PlaylistPlayback.Result.Replaced, await playing);
+        Assert.Equal(PlaylistPlayback.Result.Replaced, (await playing).Result);
         Assert.Single(player.Queue);
         await player.SettleAsync();
     });
@@ -114,7 +114,7 @@ public class PlaylistPlaybackTests
         var playing = PlaylistPlayback.PlayAsync(player, pages.Pager(), pages.Fetch, Context, shuffled: true);
         Assert.Equal("before0", player.Current?.ProviderID); // plays on until all of it is there
         pages.Gates["p3"].SetResult();
-        Assert.Equal(PlaylistPlayback.Result.Whole, await playing);
+        Assert.Equal(PlaylistPlayback.Result.Whole, (await playing).Result);
         Assert.Equal(100, player.Queue.Count);
         Assert.True(player.Shuffle);
         // Songs of every page among the first half: not the first page in front.
@@ -149,11 +149,21 @@ public class PlaylistPlaybackTests
         var pages = new Pages(3, 2);
         pages.Failures["p1"] = 1;
         var pager = pages.Pager();
-        Assert.Equal(PlaylistPlayback.Result.Partial, await PlaylistPlayback.PlayAsync(player, pager, pages.Fetch, Context, shuffled: false));
+        var partial = await PlaylistPlayback.PlayAsync(player, pager, pages.Fetch, Context, shuffled: false);
+        Assert.Equal(PlaylistPlayback.Result.Partial, partial.Result);
         Assert.Equal(2, player.Queue.Count);
         Assert.True(pager.IsPartial);
-        Assert.Equal(PlaylistPlayback.Result.Whole, await PlaylistPlayback.PlayAsync(player, pager, pages.Fetch, Context, shuffled: false));
+        player.Next();
+        var second = player.Current?.Id;
+        Assert.Equal(PlaylistPlayback.Result.Whole, (await PlaylistPlayback.ContinueAsync(player, pager, pages.Fetch, Context, partial)).Result);
+        // The rest joins; what plays plays on.
+        Assert.Equal(second, player.Current?.Id);
+        Assert.Equal(pager.Tracks.Select(x => x.Id), player.Queue.Select(e => e.Track.Id));
         Assert.Equal(6, player.Queue.Count);
+        // Asked again later, with another queue playing: that one stays as it is.
+        player.Play(pages.Songs(2).Take(1).ToList(), shuffled: false);
+        Assert.Equal(PlaylistPlayback.Result.Replaced, (await PlaylistPlayback.ContinueAsync(player, pager, pages.Fetch, Context, partial)).Result);
+        Assert.Single(player.Queue);
         await player.SettleAsync();
     });
 

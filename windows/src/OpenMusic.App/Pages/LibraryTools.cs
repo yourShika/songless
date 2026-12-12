@@ -19,6 +19,15 @@ internal sealed class LibraryTools : Grid
     private readonly DropDownButton _menuButton = new();
     private readonly FontIcon _menuIcon = new() { Glyph = "\uE71C", FontSize = 14 };
 
+    /// <summary>The find box (Ctrl+F goes there).</summary>
+    public TextBox FindBox => _find;
+
+    /// <summary>Loads the list again (F5 too).</summary>
+    public RefreshButton Refresh { get; }
+
+    /// <summary>An order was picked in the menu.</summary>
+    public event Action? SortPicked;
+
     public LibraryTools(LibraryViewModel vm)
     {
         _vm = vm;
@@ -43,6 +52,11 @@ internal sealed class LibraryTools : Grid
         _menuButton.Flyout = menu;
         SetColumn(_menuButton, 2);
         Children.Add(_menuButton);
+
+        Refresh = new RefreshButton(_vm.RefreshAsync);
+        ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        SetColumn(Refresh.View, 3);
+        Children.Add(Refresh.View);
 
         _vm.PropertyChanged += (_, e) =>
         {
@@ -97,7 +111,9 @@ internal sealed class LibraryTools : Grid
         // Picked (a click checks it): the radio's check, not Click, so keyboard and automation pick it too.
         item.RegisterPropertyChangedCallback(ToggleMenuFlyoutItem.IsCheckedProperty, (_, _) =>
         {
-            if (item.IsChecked && _vm.Sort != sort) _vm.SetSort(sort);
+            if (!item.IsChecked || _vm.Sort == sort) return;
+            _vm.SetSort(sort);
+            SortPicked?.Invoke();
         });
         menu.Items.Add(item);
     }

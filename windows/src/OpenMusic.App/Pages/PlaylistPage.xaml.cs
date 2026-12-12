@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Navigation;
 
 namespace OpenMusic.App.Pages;
 
-public sealed partial class PlaylistPage : Page
+public sealed partial class PlaylistPage : Page, Services.IRefreshable, Services.IFindable
 {
     public PlaylistViewModel ViewModel { get; } = new();
 
@@ -13,8 +13,13 @@ public sealed partial class PlaylistPage : Page
     {
         InitializeComponent();
         OpenMusic.App.Services.Strings.Localize(this);
-        // Set once the header exists: the filter box goes under it.
+        // Set once the header exists: the filter box goes under it, the column heads under that.
         Songs.Filterable = true;
+        Songs.Sortable = true;
+        // A row plays the whole playlist from there, sorted rows as sorted.
+        Songs.PlayWhole = (tracks, index) => ViewModel.PlayFrom(tracks, index);
+        ViewModel.SortedOrder = () => Songs.SortedTracks;
+        Songs.NeedsAll += () => _ = ViewModel.LoadAllAsync();
         // Rows start at the page inset (36 px, PagePadding): 28 here plus the row's own 8; the header adds 8 to match.
         Songs.Padding = new Thickness(28, 0, 28, 24);
         SizeChanged += (_, e) => HeaderLayout.Apply(e.NewSize.Width, Cover, HeaderText, TitleText);
@@ -26,6 +31,7 @@ public sealed partial class PlaylistPage : Page
         Unloaded += (_, _) =>
         {
             ViewModel.PlayState.Detach();
+            ViewModel.Detach();
             Services.MediaMenus.SavedChanged -= OnSavedChanged;
         };
         // Long playlists load their next page as the list nears its end.
@@ -35,6 +41,8 @@ public sealed partial class PlaylistPage : Page
         // win-flow: the playlist's Flow switch, after Shuffle.
         var flow = Controls.FlowToggle.Make(Songs, () => ViewModel.Context);
         Buttons.Children.Insert(2, flow);
+        _refresh = new Services.RefreshButton(() => ViewModel.RefreshAsync());
+        Buttons.Children.Add(_refresh.View);
         ViewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(PlaylistViewModel.Playlist))
@@ -55,6 +63,12 @@ public sealed partial class PlaylistPage : Page
             HeaderText.Children.Add(new Controls.CollectionDownloadRow(OpenMusic.Core.Library.KeptCollection.Of(playlist),
                 () => ViewModel.Tracks.Select(r => r.Track).ToList(), () => Services.MediaMenus.AllTracksAsync(playlist)));
     }
+
+    private readonly Services.RefreshButton _refresh;
+
+    public Task RefreshAsync() => _refresh.RunAsync();
+
+    public bool Find() => Songs.FocusFilter();
 
     private void Play_Click(object sender, RoutedEventArgs e) => ViewModel.PlayState.Press();
 

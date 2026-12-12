@@ -69,7 +69,15 @@ public sealed partial class AlbumViewModel : PageViewModel
         ChipsChanged?.Invoke();
         // The copies arrive while the page shows.
         _ = FindCopiesAsync(origin, generation);
-    }, Strings.T("this album"));
+    }, Strings.T("this album"), Services.Resolve(id).Provider.Id);
+
+    /// <summary>F5: the album's own copy as its service has it now.</summary>
+    public async Task RefreshAsync()
+    {
+        if (_originId is not { } id) return;
+        Services.Cache.Remove($"album:{id}");
+        await LoadAsync(id);
+    }
 
     private void Show(AlbumDetail detail)
     {
@@ -122,7 +130,7 @@ public sealed partial class AlbumViewModel : PageViewModel
         catch (Exception e)
         {
             Log.Error($"album copy ({service.DisplayName()}): {e.GetType().Name}: {e.Message}");
-            ShellPage.Current.ShowNotice(Friendly(e), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error);
+            ShellPage.Current.ShowNotice(Friendly(e, service), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error);
         }
         finally
         {
