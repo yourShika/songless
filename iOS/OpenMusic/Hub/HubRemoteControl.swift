@@ -42,6 +42,11 @@ extension HubSession {
         case HubCommandKind.queueRemove:
             guard let at = entry(command, in: player.queue), at != player.currentIndex else { return gone }
             player.remove(player.queue[at].uid)
+        case HubCommandKind.syncJoin:
+            // Answered at once: the song is loaded first, and the group shows how this iPhone gets on.
+            Task { await sync.join() }
+        case HubCommandKind.syncLeave:
+            sync.stop()
         default:
             return .failure(HubCommandFailure.unsupported)
         }

@@ -1776,3 +1776,6 @@
 "Delay of This Device" = "Opóźnienie tego urządzenia";
 "Bluetooth speakers sound a little late. When this device is heard after the others, move to the right until they sound as one; when before them, to the left." = "Głośniki Bluetooth grają z lekkim opóźnieniem. Jeśli to urządzenie słychać po innych, przesuń w prawo, aż zabrzmią jednocześnie; jeśli przed nimi, w lewo.";
 "The other devices can't be reached. This device plays on alone." = "Inne urządzenia są poza zasięgiem. To urządzenie gra dalej samo.";
+"Let %@ Play Along" = "Dołącz %@";
+"Couldn't play %@: %@" = "Nie można odtworzyć „%1$@”: %2$@";
+"%@: %@" = "%1$@: %2$@";

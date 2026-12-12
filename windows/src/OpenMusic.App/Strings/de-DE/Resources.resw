@@ -2356,6 +2356,10 @@
     <value>Zufällig aus</value>
     <comment>Shuffle Off</comment>
   </data>
+  <data name="T_396B3383" xml:space="preserve">
+    <value>{0} mitspielen lassen</value>
+    <comment>Let {0} Play Along</comment>
+  </data>
   <data name="T_397967E6" xml:space="preserve">
     <value>Kürzer</value>
     <comment>Shorter</comment>
@@ -4051,6 +4055,10 @@
   <data name="T_676A0CC4" xml:space="preserve">
     <value>Tageshörer</value>
     <comment>Daytime Listener</comment>
+  </data>
+  <data name="T_676BD2FA" xml:space="preserve">
+    <value>{0}: {1}</value>
+    <comment>{0}: {1}</comment>
   </data>
   <data name="T_678C790D" xml:space="preserve">
     <value>Wähle „Laden“ im Menü eines Songs, um ihn auf diesem iPhone zu speichern. Geladene Songs spielen auch ohne Verbindung.</value>

@@ -12,7 +12,8 @@ struct HubDevicesButton: View {
 
     var body: some View {
         if let hub = model.hub, hub.isPaired {
-            let elsewhere = hub.remote != nil
+            // Elsewhere, or on several devices at once.
+            let elsewhere = hub.remote != nil || hub.sync.isActive
             Button { isPresented = true } label: {
                 Image(systemName: elsewhere ? "hifispeaker.and.homepod.fill" : "hifispeaker.and.homepod")
                     .font(.title3)

@@ -1776,3 +1776,6 @@
 "Delay of This Device" = "Delay of This Device";
 "Bluetooth speakers sound a little late. When this device is heard after the others, move to the right until they sound as one; when before them, to the left." = "Bluetooth speakers sound a little late. When this device is heard after the others, move to the right until they sound as one; when before them, to the left.";
 "The other devices can't be reached. This device plays on alone." = "The other devices can't be reached. This device plays on alone.";
+"Let %@ Play Along" = "Let %@ Play Along";
+"Couldn't play %@: %@" = "Couldn't play %@: %@";
+"%@: %@" = "%@: %@";

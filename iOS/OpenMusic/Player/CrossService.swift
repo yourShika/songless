@@ -72,7 +72,10 @@ extension AppModel {
                 text = self.youtubeStandIn ? known.noCopyDescription : known.localizedDescription
             }
             let reason = text.count > 90 ? String(text.prefix(87)) + "…" : text
-            self.show(Toast(text: String(localized: "Skipped \(track.displayTitle): \(reason)", bundle: .app), symbol: "exclamationmark.triangle.fill"))
+            // In sync the others play it, so this iPhone waits instead of skipping.
+            let told = self.player.isInSync ? String(localized: "Couldn't play \(track.displayTitle): \(reason)", bundle: .app)
+                : String(localized: "Skipped \(track.displayTitle): \(reason)", bundle: .app)
+            self.show(Toast(text: told, symbol: "exclamationmark.triangle.fill"))
         }
     }
 

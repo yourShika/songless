@@ -1592,6 +1592,10 @@
     <value>Shuffle Off</value>
     <comment>Shuffle Off</comment>
   </data>
+  <data name="T_396B3383" xml:space="preserve">
+    <value>Let {0} Play Along</value>
+    <comment>Let {0} Play Along</comment>
+  </data>
   <data name="T_399DECBB" xml:space="preserve">
     <value>Sign-in response didn't match the request. Try again.</value>
     <comment>Sign-in response didn't match the request. Try again.</comment>
@@ -2340,6 +2344,10 @@
     <value>Account</value>
     <comment>Account</comment>
   </data>
+  <data name="T_5A3A9892" xml:space="preserve">
+    <value>Couldn't play {0}: {1}</value>
+    <comment>Couldn't play {0}: {1}</comment>
+  </data>
   <data name="T_5A97DC75" xml:space="preserve">
     <value>Couldn't Download</value>
     <comment>Couldn't Download</comment>
@@ -2651,6 +2659,10 @@
   <data name="T_676A0CC4" xml:space="preserve">
     <value>Daytime Listener</value>
     <comment>Daytime Listener</comment>
+  </data>
+  <data name="T_676BD2FA" xml:space="preserve">
+    <value>{0}: {1}</value>
+    <comment>{0}: {1}</comment>
   </data>
   <data name="T_678C790D" xml:space="preserve">
     <value>Choose Download in a song's menu to save it on this iPhone. Downloaded songs play without a connection.</value>

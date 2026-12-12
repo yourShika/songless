@@ -2116,7 +2116,8 @@ extension PlayerController {
             guard cued else { throw ProviderError.unplayable("the stream ended") }
             syncLoads = false
             gate.loaded()
-            return token == loadToken
+            // Not when it was refused (`syncRefuse`).
+            return token == loadToken && state != .failed
         }
     }
 

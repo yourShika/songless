@@ -2356,6 +2356,10 @@
     <value>Losowanie wyłączone</value>
     <comment>Shuffle Off</comment>
   </data>
+  <data name="T_396B3383" xml:space="preserve">
+    <value>Dołącz {0}</value>
+    <comment>Let {0} Play Along</comment>
+  </data>
   <data name="T_397967E6" xml:space="preserve">
     <value>Krócej</value>
     <comment>Shorter</comment>
@@ -4051,6 +4055,10 @@
   <data name="T_676A0CC4" xml:space="preserve">
     <value>Słuchacz dzienny</value>
     <comment>Daytime Listener</comment>
+  </data>
+  <data name="T_676BD2FA" xml:space="preserve">
+    <value>{0}: {1}</value>
+    <comment>{0}: {1}</comment>
   </data>
   <data name="T_678C790D" xml:space="preserve">
     <value>Wybierz „Pobierz” w menu utworu, aby zapisać go na tym iPhonie. Pobrane utwory grają bez połączenia.</value>

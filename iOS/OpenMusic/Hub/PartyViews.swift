@@ -7,10 +7,13 @@ struct TogetherSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if let hub = model.hub, let client = hub.client, client.hasParty || hub.party.state != nil {
+        if let hub = model.hub, let client = hub.client, client.hasParty || hub.party.state != nil || hub.sync.isAvailable || hub.sync.isActive {
             Section {
                 if client.hasParty || hub.party.state != nil {
                     NavigationLink { PartyPage() } label: { PartyRow(party: hub.party) }
+                }
+                if hub.sync.isAvailable || hub.sync.isActive {
+                    NavigationLink { SyncPage() } label: { SyncRow(sync: hub.sync) }
                 }
             } header: {
                 Text("Listening Together").foregroundStyle(.secondaryText)
