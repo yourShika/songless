@@ -64,29 +64,11 @@ nonisolated struct SongList: Hashable, Sendable {
                 model.show(AppModel.Toast(text: text, symbol: "exclamationmark.triangle.fill"), seconds: 4)
                 return
             }
-            await clearTheWay(in: model)
+            // Now Playing, Settings and Auto Mode give way; what the listener is in the middle of is waited for.
+            await model.clearTheWay { model.whatsNew != nil }
             guard !Task.isCancelled else { return }
             sheet = next
         }
-    }
-
-    /// Now Playing and Settings give way; what the listener is in the middle of is waited for.
-    private func clearTheWay(in model: AppModel) async {
-        func isBusy() -> Bool {
-            (sheet != nil && holdsWork) || model.firstRun != nil || model.convertRequest != nil || model.signInProvider != nil || model.whatsNew != nil || !model.fileProblems.isEmpty
-                || model.mixPrompt != nil || model.mixEdit != nil || model.addSongsTo != nil || model.songSelection != nil
-        }
-        var waited = false
-        while isBusy(), !Task.isCancelled {
-            waited = true
-            try? await Task.sleep(for: .milliseconds(500))
-        }
-        guard !Task.isCancelled, waited || model.isNowPlayingPresented || model.isSettingsPresented || sheet != nil else { return }
-        model.isNowPlayingPresented = false
-        model.isSettingsPresented = false
-        sheet = nil
-        // Until what was in front is gone: a sheet asked for before that doesn't come.
-        try? await Task.sleep(for: .milliseconds(700))
     }
 
     // MARK: Adding a received playlist
@@ -199,7 +181,7 @@ struct TransferSheets: ViewModifier {
                 case .list(let list): PlaylistImportSheet(opened: list)
                 }
             }
-            .sheetToasts()
+            .sheetToasts(givesWay: true)
             .environment(\.locale, model.locale)
         }
     }

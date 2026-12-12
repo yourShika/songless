@@ -102,8 +102,8 @@ extension AppModel {
         updateCheckedAt = UpdateCheck.lastCheck
         availableUpdate = UpdateCheck.update(in: releases)
         guard let found = availableUpdate else { return .upToDate }
-        // Asked by hand, the answer is on the page.
-        if UpdateCheck.shouldTell(found), !force {
+        // Asked by hand, the answer is on the page. Not told while nobody can see it: then the next check does.
+        if force || UIApplication.shared.applicationState == .active, UpdateCheck.shouldTell(found), !force {
             show(Toast(text: String(localized: "Songless \(found.version) is available. See Settings.", bundle: .app),
                        symbol: "arrow.down.app.fill"), seconds: 5)
         }
@@ -141,9 +141,7 @@ extension AppModel {
             }
             // After the launch curtain, and never over something the listener already opened.
             try? await Task.sleep(for: .seconds(2))
-            guard firstRun == nil, !isNowPlayingPresented, !isSettingsPresented, signInProvider == nil, convertRequest == nil, transfer.sheet == nil,
-                  mixPrompt == nil, mixEdit == nil, fileProblems.isEmpty,
-                  UIApplication.shared.applicationState == .active else { return }
+            guard !isCoverInUse, !isCovered, UIApplication.shared.applicationState == .active else { return }
             whatsNew = ReleaseNotes(releases: releases)
         }
     }

@@ -46,7 +46,7 @@ struct AutoModeSettingsPage: View {
                 Toggle("Like Button", isOn: $auto.showsLike)
                 Picker("Wide Button", selection: $auto.button) {
                     ForEach(AutoModeButton.allCases, id: \.self) { button in
-                        Text(button.title ?? "None").tag(button)
+                        Text(button.title ?? "No Button").tag(button)
                     }
                 }
                 Toggle("Black Background", isOn: $auto.plainBackground)

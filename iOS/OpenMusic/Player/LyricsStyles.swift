@@ -377,7 +377,7 @@ struct KaraokeLyrics: View {
     /// The player's time moves in half-second steps; between them, the clock carries it on (at most a second).
     private func estimate(at date: Date, playing: Bool) -> TimeInterval {
         guard playing else { return anchorTime }
-        return anchorTime + min(1, max(0, date.timeIntervalSince(anchorDate))) * model.player.rate
+        return anchorTime + min(1, max(0, date.timeIntervalSince(anchorDate))) * (remote?.rate ?? model.player.rate)
     }
 
     /// The line sung at `time`: a tenth of a second early, so its first word starts filling on the beat.

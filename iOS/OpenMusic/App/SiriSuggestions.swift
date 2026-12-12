@@ -52,12 +52,13 @@ extension AppModel {
     /// A service's playlist that was played before: that very one, and only when it can't be had one of its name.
     private func play(donated playlist: Playlist, link: URL) async {
         await readyToPlay()
+        let before = toast?.id
         guard var answer = await start(.playlist(playlist), shuffled: false) else { return }
         if !answer.worked, downloads.isOnline, let command = SonglessCommand.parse(link) {
             guard let other = await run(command) else { return }
             if other.worked { answer = other }
         }
-        show(Toast(text: answer.text, symbol: answer.symbol), seconds: answer.worked ? 2 : 4)
+        say(answer, since: before)
     }
 }
 

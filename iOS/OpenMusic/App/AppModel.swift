@@ -391,9 +391,24 @@ final class AppModel {
         startDownloads()
         replaceLyricCanvases()
         restoreFoundUpdate()
-        showWhatsNew(usedBefore: usedBefore)
-        Task { await checkForUpdate() }
-        noteSignInCheck()
+        // Siri can start Songless without a window: what is said once waits until somebody can see it.
+        launchNotes = { [weak self] in
+            guard let self else { return }
+            showWhatsNew(usedBefore: usedBefore)
+            Task { await self.checkForUpdate() }
+            noteSignInCheck()
+        }
+        if UIApplication.shared.applicationState == .active { tellLaunchNotes() }
+    }
+
+    /// What `launch()` has to say to the listener, until it was said.
+    @ObservationIgnored private var launchNotes: (() -> Void)?
+
+    /// Songless is in front (the end of the launch, or `RootView` when it comes later).
+    func tellLaunchNotes() {
+        let notes = launchNotes
+        launchNotes = nil
+        notes?()
     }
 
     /// Once per run: YouTube didn't confirm the saved sign-in at launch. It stays; its page in Settings has Check Again.
@@ -452,21 +467,22 @@ final class AppModel {
         tab = .home
     }
 
-    /// Opens Settings at `path`. Now Playing (or What's New) closes first, and Settings comes once it, or the first
-    /// run, has really gone: a sheet asked for under another never shows.
+    /// Opens Settings at `path`. What is in front (Now Playing, Auto Mode, What's New) closes first, and Settings comes
+    /// once it, or what the listener is in the middle of, has really gone: a sheet asked for under another never shows.
     func openSettings(_ path: [SettingsRoute]) {
         settingsPath = path
-        guard isNowPlayingPresented || firstRun != nil || whatsNew != nil else {
+        // Already open (with a sheet of its own, perhaps): only the page changes.
+        guard !isSettingsPresented, isCovered || isCoverInUse else {
             isSettingsPresented = true
             return
         }
         settingsAfterCover = true
-        isNowPlayingPresented = false
-        whatsNew = nil
-        // Should the cover go without a word.
+        // A full-screen cover says when it has gone (`coverDismissed`), the two seconds are only in case; a sheet doesn't.
+        let pause: Duration = isNowPlayingPresented || autoMode.isPresented || firstRun != nil ? .seconds(2) : .milliseconds(700)
+        closeCovers()
         Task {
-            try? await Task.sleep(for: .seconds(2))
-            if !isNowPlayingPresented, firstRun == nil { coverDismissed() }
+            repeat { try? await Task.sleep(for: pause) } while settingsAfterCover && (isCovered || isCoverInUse)
+            coverDismissed()
         }
     }
 
@@ -506,6 +522,10 @@ final class AppModel {
     /// Pushes a page on the current tab. From Now Playing, closes it first.
     func open(_ route: Route) {
         if isNowPlayingPresented { isNowPlayingPresented = false }
+        leaveAutoMode()
+        // They would come up again over the page.
+        if isStreamInfoPresented { isStreamInfoPresented = false }
+        if cardTrack != nil { cardTrack = nil }
         paths[tab, default: []].append(route)
     }
 
@@ -548,8 +568,7 @@ final class AppModel {
                 case .track(_, let id):
                     let track = try await withLoadingHint(ticket) { try await provider.track(id: id) }
                     guard isCurrent(ticket) else { return }
-                    play([track], from: nil)
-                    show(Toast(text: String(localized: "Playing \(track.displayTitle)", bundle: .app), symbol: "play.fill"))
+                    playLinked(track)
                 case .album(let service, let id):
                     open(.album(Album(providerID: id, provider: service, title: "")))
                 case .playlist(let service, let id):
@@ -561,8 +580,7 @@ final class AppModel {
                     let item = try await withLoadingHint(ticket) { try await soundcloud.resolve(link: url) }
                     if case .track(let track) = item {
                         guard isCurrent(ticket) else { return }
-                        play([track], from: nil)
-                        show(Toast(text: String(localized: "Playing \(track.displayTitle)", bundle: .app), symbol: "play.fill"))
+                        playLinked(track)
                     } else {
                         open(item: item)
                     }
@@ -573,6 +591,13 @@ final class AppModel {
                 if isCurrent(ticket) { report(error) }
             }
         }
+    }
+
+    /// Plays a link's song and says so, unless that replaced a queue that can be taken back.
+    private func playLinked(_ track: Track) {
+        let before = toast?.id
+        play([track], from: nil)
+        say(CommandAnswer(text: String(localized: "Playing \(track.displayTitle)", bundle: .app), symbol: "play.fill"), since: before)
     }
 
     /// "Go to Album" / "Go to Artist" for a track, filling in links the list left out.

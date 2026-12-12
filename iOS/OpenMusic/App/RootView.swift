@@ -36,6 +36,7 @@ struct OpenMusicMobileApp: App {
                     if phase == .active {
                         model.backfillSpotifyHistory()
                         model.downloads.syncKept()
+                        model.tellLaunchNotes()
                     }
                 }
                 // A short note when the connection goes or comes back; a flicker under 1.5 s says nothing.
@@ -96,13 +97,13 @@ struct RootView: View {
         }
         .sheet(isPresented: $model.isSettingsPresented) {
             SettingsView()
-                .sheetToasts()
+                .sheetToasts(givesWay: true)
                 .environment(\.locale, model.locale)
         }
         // Once after an update: what it changed.
         .sheet(item: $model.whatsNew, onDismiss: { model.coverDismissed() }) { notes in
             WhatsNewSheet(notes: notes)
-                .sheetToasts()
+                .sheetToasts(givesWay: true)
                 .environment(\.locale, model.locale)
         }
         .sheet(item: $model.convertRequest) { request in

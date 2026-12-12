@@ -330,6 +330,8 @@ struct PlayingIndicator: View {
 
 struct TrackMenu: View {
     let track: Track
+    /// Off where `AdjustMenu` stands beside it, which has Remove Start and End itself.
+    var removesTrim = true
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -342,7 +344,7 @@ struct TrackMenu: View {
             Button(liked ? "Unlike" : "Like", systemImage: liked ? "heart.slash" : "heart") { model.toggleLike(track) }
         }
         DownloadMenuItem(track: track)
-        RemoveTrimButton(track: track)
+        if removesTrim { RemoveTrimButton(track: track) }
         Divider()
         if model.can(.radio, track.provider) {
             Button("Start Radio", systemImage: "dot.radiowaves.left.and.right") { model.startRadio(track) }
