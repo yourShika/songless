@@ -1558,5 +1558,13 @@
   "kind": "feature",
   "commit": "",
   "text": "Shuffle and repeat move as on the iPhone: the symbol dips and springs back, changes into the next one, and a small dot pops up under it when it's on."
+ },
+ {
+  "app": "ios",
+  "version": "1.72.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Songless opens again: 1.72.00 closed at launch. Picking an accent color of your own no longer makes the picker jump."
  }
 ]

@@ -7,6 +7,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.72.01** · 2026-12-12 · Fix: Songless opens again: 1.72.00 closed at launch. Picking an accent color of your own no longer makes the picker jump.
 - **1.72.00** · 2026-12-12 · New: Shuffle & Discover: a third step of the shuffle button. After every one or two songs of your playlist comes a new one that fits, marked with a sparkle in the queue; turning it off takes the waiting ones out again.
 - **1.71.00** · 2026-12-12 · New: Accent color: buttons, sliders and switches follow your color scheme, or without one the playing song's cover; or pick Songless's sea green, one of eight colors or your own in Settings > Appearance.
 - **1.70.00** · 2026-12-11 · New: Flow transitions sync with Windows through the Songless Hub (newest change wins, a reset resets the other device too); the hub's sharing switch is now Share Playlists, Plays and Transitions

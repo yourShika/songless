@@ -74,7 +74,7 @@ import UIKit
 
     private static func color(_ shades: AccentShades) -> Color {
         let dark = uiColor(shades.light2), light = uiColor(shades.dark1)
-        return Color(UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+        return Color(UIColor { @Sendable traits in traits.userInterfaceStyle == .dark ? dark : light })
     }
 
     private static func glow(_ shades: AccentShades) -> Color {
@@ -82,7 +82,7 @@ import UIKit
         shades == .songless ? Color(red: 0.247, green: 0.420, blue: 0.435) : Color(uiColor: uiColor(shades.dark1)).mix(with: Color(white: 0.4), by: 0.35)
     }
 
-    private static func uiColor(_ c: AccentShades.RGB) -> UIColor {
+    static func uiColor(_ c: AccentShades.RGB) -> UIColor {
         UIColor(red: Double(c.r) / 255, green: Double(c.g) / 255, blue: Double(c.b) / 255, alpha: 1)
     }
 
@@ -94,8 +94,9 @@ import UIKit
 }
 
 /// Hands the playing song's colors to the accent. An empty view of its own, so the root doesn't redraw with every song.
+/// It sits beside the root, outside its environment, so it's handed the model: reading it from there stops the app.
 struct AccentFollower: View {
-    @Environment(AppModel.self) private var model
+    let model: AppModel
 
     var body: some View {
         let artwork = model.player.current?.artwork
@@ -127,7 +128,8 @@ struct AccentSettingsPage: View {
                 }
                 .padding(.vertical, 8)
                 ColorPicker(selection: Binding {
-                    store.color(for: store.choice)
+                    // Your own as you picked it, not its shade: the picker would jump away from under the finger.
+                    AccentShades.RGB(hex: store.choice).map { Color(uiColor: AccentStore.uiColor($0)) } ?? store.color(for: store.choice)
                 } set: { picked in
                     store.choice = AccentStore.rgb(picked).hex
                 }, supportsOpacity: false) {
