@@ -638,7 +638,6 @@
     "New songs download by themselves.": "Neue Songs werden automatisch geladen.",
     "None of these songs are downloaded.": "Keiner dieser Songs ist geladen.",
     "Nothing is playing.": "Gerade läuft nichts.",
-    "Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Play, pause, next, previous and Like leave the window where it is. Click a link to copy it.": "Leg einen dieser Links in eine Desktop-Verknüpfung, ein Hotkey-Tool, eine Stream-Deck-Taste oder ein Browser-Lesezeichen: Beim Öffnen führt Songless den Befehl aus. Wiedergabe, Pause, Weiter, Zurück und „Gefällt mir“ lassen das Fenster, wo es ist. Klick auf einen Link, um ihn zu kopieren.",
     "Removed the downloads of “{0}”": "Downloads von „{0}“ entfernt",
     "Saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved.": "Lädt jeden Song, den du likest, und die, die du schon gelikt hast, aus allen angemeldeten Diensten, ein paar auf einmal. Spotify-Songs werden von YouTube Music geladen, da sich Spotifys eigener Ton nicht speichern lässt.",
     "Shortcuts & Links": "Kurzbefehle & Links",
@@ -816,7 +815,12 @@
     "Imported plays stay on this PC and in its backup; they aren't sent to your Songless Hub. To count them on another device too, import the same files there.": "Importierte Wiedergaben bleiben auf diesem PC und in seinem Backup; an deinen Songless Hub werden sie nicht geschickt. Damit sie auch auf einem anderen Gerät zählen, importier dort dieselben Dateien.",
     "These files can't be read.": "Diese Dateien lassen sich nicht lesen.",
     "Before Songless": "Vor Songless",
-    "{0} plays added to Stats": "{0} Wiedergaben zur Statistik hinzugefügt"
+    "{0} plays added to Stats": "{0} Wiedergaben zur Statistik hinzugefügt",
+    "Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Controls and switches leave the window where it is. Click a link to copy it.": "Setz einen dieser Links in eine Desktop-Verknüpfung, ein Hotkey-Tool, eine Stream-Deck-Taste oder ein Lesezeichen im Browser: Beim Öffnen führt Songless den Befehl aus. Steuerung und Schalter lassen das Fenster, wo es ist. Klick auf einen Link, um ihn zu kopieren.",
+    "In Task Scheduler, create a basic task for the morning with “Start a program”. Program: explorer.exe, arguments: the link below in quotes.": "Erstelle in der Aufgabenplanung eine einfache Aufgabe für den Morgen mit „Programm starten“. Programm: explorer.exe, Argumente: der Link unten in Anführungszeichen.",
+    "Put the link in a desktop shortcut: right-click the desktop, New, Shortcut, and paste it as the location. A double-click starts the sleep timer.": "Leg eine Desktop-Verknüpfung an: Rechtsklick auf den Desktop, Neu, Verknüpfung, und füg den Link als Speicherort ein. Ein Doppelklick startet den Schlaftimer.",
+    "One key for your favorite playlist": "Eine Taste für deine Lieblingsplaylist",
+    "On a Stream Deck, add “Open” or “Website” and paste the link with your playlist's name (a space is %20).": "Füge auf dem Stream Deck „Öffnen“ oder „Website“ hinzu und setz den Link mit dem Namen deiner Playlist ein (ein Leerzeichen ist %20)."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1457,7 +1461,6 @@
     "New songs download by themselves.": "Nowe utwory pobierają się same.",
     "None of these songs are downloaded.": "Żaden z tych utworów nie jest pobrany.",
     "Nothing is playing.": "Nic nie jest odtwarzane.",
-    "Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Play, pause, next, previous and Like leave the window where it is. Click a link to copy it.": "Umieść jeden z tych linków w skrócie na pulpicie, narzędziu do skrótów klawiszowych, przycisku Stream Deck lub zakładce przeglądarki: otwarcie go wykonuje polecenie w Songless. Odtwarzanie, pauza, następny, poprzedni i „Lubię to” nie ruszają okna. Kliknij link, aby go skopiować.",
     "Removed the downloads of “{0}”": "Usunięto pobrane z „{0}”",
     "Saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved.": "Pobiera każdy polubiony utwór, także te polubione wcześniej, ze wszystkich zalogowanych serwisów, po kilka naraz. Utwory ze Spotify są pobierane z YouTube Music, bo dźwięku Spotify nie da się zapisać.",
     "Shortcuts & Links": "Skróty i linki",
@@ -1636,6 +1639,11 @@
     "Imported plays stay on this PC and in its backup; they aren't sent to your Songless Hub. To count them on another device too, import the same files there.": "Zaimportowane odtworzenia zostają na tym komputerze i w jego kopii zapasowej; nie są wysyłane do Songless Hub. Aby liczyły się też na innym urządzeniu, zaimportuj tam te same pliki.",
     "These files can't be read.": "Nie można odczytać tych plików.",
     "Before Songless": "Przed Songless",
-    "{0} plays added to Stats": "Dodano do statystyk odtworzenia: {0}"
+    "{0} plays added to Stats": "Dodano do statystyk odtworzenia: {0}",
+    "Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Controls and switches leave the window where it is. Click a link to copy it.": "Umieść jeden z tych linków w skrócie na pulpicie, narzędziu do skrótów klawiszowych, przycisku Stream Deck lub zakładce przeglądarki: po otwarciu Songless wykona polecenie. Sterowanie i przełączniki zostawiają okno tam, gdzie jest. Kliknij link, aby go skopiować.",
+    "In Task Scheduler, create a basic task for the morning with “Start a program”. Program: explorer.exe, arguments: the link below in quotes.": "W Harmonogramie zadań utwórz zadanie podstawowe na rano z opcją „Uruchom program”. Program: explorer.exe, argumenty: poniższy link w cudzysłowie.",
+    "Put the link in a desktop shortcut: right-click the desktop, New, Shortcut, and paste it as the location. A double-click starts the sleep timer.": "Utwórz skrót na pulpicie: kliknij pulpit prawym przyciskiem, Nowy, Skrót, i wklej link jako lokalizację. Dwukrotne kliknięcie włącza wyłącznik czasowy.",
+    "One key for your favorite playlist": "Jeden klawisz do ulubionej playlisty",
+    "On a Stream Deck, add “Open” or “Website” and paste the link with your playlist's name (a space is %20).": "Na Stream Decku dodaj „Otwórz” lub „Strona internetowa” i wklej link z nazwą playlisty (spacja to %20)."
   }
 }

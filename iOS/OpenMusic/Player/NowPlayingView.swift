@@ -450,6 +450,7 @@ struct NowPlayingView: View {
                 Divider()
                 TransitionMenu(track: track)
                 AdjustMenu(track: track)
+                Button("Auto Mode", systemImage: "car") { model.openAutoMode() }
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 19, weight: .bold))
@@ -1213,7 +1214,7 @@ private struct BottomBar: View {
 
 /// A thin arc around the play button while a song loads, turned by Core Animation (nothing re-renders in SwiftUI per
 /// frame). With Reduce Motion the whole ring pulses gently instead of turning.
-private struct LoadingRing: UIViewRepresentable {
+struct LoadingRing: UIViewRepresentable {
     let color: Color
     let active: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

@@ -116,6 +116,10 @@ jobs:
       - name: iPhone strings (en, de, pl)
         run: python3 -I scripts/check-strings.py
 
+      # The index of the Siri actions (iOS/AppIntents) and their sentences in three languages match the Swift files.
+      - name: Siri and Shortcuts actions
+        run: python3 -I scripts/app-intents.py --check
+
       - name: Windows string resources up to date
         run: python3 -I scripts/windows-strings.py --check
 

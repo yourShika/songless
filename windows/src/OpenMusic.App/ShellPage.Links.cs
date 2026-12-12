@@ -6,8 +6,8 @@ using Microsoft.UI.Xaml.Controls;
 namespace OpenMusic.App;
 
 /// <summary>
-/// <c>songless://</c> commands (toggle, play, pause, next, previous, like, playlist?name=, open?url=; iOS
-/// <c>AppModel.handle(url:)</c>) and Spotify, YouTube and SoundCloud links (pasted into Search or sent through
+/// <c>songless://</c> commands (toggle, play, pause, next, previous, like, playlist?name=, open?url=; the others are in
+/// ShellPage.Commands.cs; iOS <c>AppModel.handle(url:)</c>) and Spotify, YouTube and SoundCloud links (pasted into Search or sent through
 /// <c>songless://open?url=</c>; iOS <c>open(link:)</c>).
 /// </summary>
 public sealed partial class ShellPage
@@ -58,6 +58,9 @@ public sealed partial class ShellPage
                 break;
             case SonglessCommand.Open { Link: var target }:
                 OpenLink(target);
+                break;
+            default:
+                RunMore(command);
                 break;
         }
     }

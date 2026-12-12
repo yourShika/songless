@@ -353,6 +353,7 @@ struct TrackMenu: View {
             Button("Stream Info", systemImage: "info.circle") { model.isStreamInfoPresented = true }
         }
         ShareItems(url: track.webURL, title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine))
+        Button("Share as Picture…", systemImage: "photo") { model.cardTrack = track }
     }
 }
 

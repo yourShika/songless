@@ -51,8 +51,10 @@ final class PrivateSession {
         }
     }
 
-    func start(_ length: Length) {
-        let end = length.end
+    func start(_ length: Length) { start(until: length.end) }
+
+    /// On until `end` (a songless:// link's "for two hours").
+    func start(until end: Date) {
         if isOn, !windows.isEmpty {
             windows[windows.count - 1][1] = end.timeIntervalSince1970
         } else {

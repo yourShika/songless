@@ -40,7 +40,9 @@ UI_CALL = re.compile(
     r'\.confirmationDialog)\s*\(\s*(?=")'
     # The app's own views that take a LocalizedStringKey.
     r'|(?<![\w.])(?:(?:SettingsTile|PrimaryButton|SecondaryButton|MixNameSheet|TileUnavailableView)\s*\(\s*title:|DoneLabel\s*\(\s*text:|'
-    r'(?:WarningText|Notice|ProviderSettingsHeader)\s*\(\s*(?:text:)?|prompt:)\s*(?=")')
+    r'(?:WarningText|Notice|ProviderSettingsHeader)\s*\(\s*(?:text:)?|prompt:)\s*(?=")'
+    # The songless:// links' descriptions and the help page's recipes.
+    r'|(?<![\w.])(?:what:|steps:|symbol:\s*"[^"]*",\s*title:)\s*(?=")')
 CODE_KEY = re.compile(r'(?:String\s*\(\s*localized:\s*|LocalizedStringResource\s*\(\s*|LocalizedStringKey\s*\(\s*)(?=")')
 SPEC = re.compile(r'%(?:(\d+)\$)?(@|lld|llu|ld|lu|lf|d|u|f|i|ll?x|%)')
 

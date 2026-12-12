@@ -6,7 +6,7 @@ import YouTubeMusicKit
 enum SettingsRoute: Hashable {
     case provider(ProviderID)
     case diagnostics
-    case playback, crossfade, nowPlaying, about, backup, language, downloads, lyricsStyle, shortcuts, equalizer, accent
+    case playback, crossfade, nowPlaying, about, backup, language, downloads, lyricsStyle, shortcuts, equalizer, accent, autoMode
     /// What each version changed (About, or the update's "Show All Changes").
     case whatsNew
     /// Settings › Devices & Hub (Songless Hub).
@@ -54,6 +54,10 @@ struct SettingsView: View {
                     }
                     NavigationLink(value: SettingsRoute.nowPlaying) {
                         SettingsTile(title: "Now Playing", symbol: "play.rectangle.fill", color: .pink)
+                    }
+                    NavigationLink(value: SettingsRoute.autoMode) {
+                        SettingsTile(title: "Auto Mode", symbol: "car.fill", color: .blue,
+                                     value: model.autoMode.opens ? Text("On") : nil)
                     }
                     NavigationLink(value: SettingsRoute.downloads) {
                         SettingsTile(title: "Downloads", symbol: "arrow.down.circle.fill", color: .green,
@@ -132,6 +136,7 @@ struct SettingsView: View {
                 case .shortcuts: ShortcutsHelpPage()
                 case .equalizer: EqualizerPage()
                 case .accent: AccentSettingsPage()
+                case .autoMode: AutoModeSettingsPage()
                 }
             }
             .toolbar {

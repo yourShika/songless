@@ -93,6 +93,7 @@ public static partial class MediaMenus
             AddAdjustItems(menu, track);
             if (StreamInfoItem(track) is { } info) menu.Items.Add(info);
             menu.Items.Add(CopyLinkItem(MediaItem.Of(track)));
+            menu.Items.Add(ShareAsPictureItem(track));
         };
         return WithShellItems(menu, () => TrackShellItems([track]));
     }

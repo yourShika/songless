@@ -53,6 +53,31 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # The index of the Siri and Shortcuts actions as Xcode makes it, with the trained phrases, for the Linux release
+      # build: download it, then `python3 scripts/app-intents.py adopt <folder>` (docs/siri.md).
+      - name: Index of the Siri actions
+        run: |
+          app=build/device/Build/Products/Release-iphoneos/OpenMusic.app
+          mkdir -p appintents
+          cp -R "$app/Metadata.appintents" appintents/
+          for model in "$app"/*.lproj/nlu.appintents; do
+            [ -e "$model" ] || continue
+            lang=$(basename "$(dirname "$model")"); mkdir -p "appintents/$lang"; cp -R "$model" "appintents/$lang/"
+          done
+          find appintents -type f | sort
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AppIntents
+          path: appintents/
+          if-no-files-found: error
+          retention-days: 30
+
+      # Says where Xcode's index differs from the checked-in one, without stopping the screenshots.
+      - name: Compare with the checked-in index
+        continue-on-error: true
+        run: python3 -I scripts/app-intents.py adopt appintents
+
       - name: Build for the Simulator (Debug)
         run: |
           set -o pipefail

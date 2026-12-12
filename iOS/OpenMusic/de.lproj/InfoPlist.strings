@@ -2,3 +2,4 @@
 "NSLocalNetworkUsageDescription" = "Songless findet deinen eigenen Songless Hub in deinem lokalen Netzwerk und verbindet sich mit ihm, um deine anderen Geräte zu zeigen und auf ihnen abzuspielen.";
 "NSCameraUsageDescription" = "Songless scannt den QR-Code, den dein Songless Hub zeigt, um dieses iPhone mit ihm zu koppeln.";
 "Songless Playlist" = "Songless-Playlist";
+"NSPhotoLibraryAddUsageDescription" = "Songless sichert ein Bild, das du von einem Song oder seinem Text gemacht hast, in deinen Fotos.";

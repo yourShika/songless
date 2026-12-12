@@ -1,0 +1,1759 @@
+{
+ "actions": {
+  "AutoModeIntent": {
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Opens Songless with the large cover and buttons for the car."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.AutoModeIntent",
+   "identifier": "AutoModeIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic14AutoModeIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic14AutoModeIntentV",
+   "openAppWhenRun": true,
+   "outputFlags": 0,
+   "parameters": [],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 2,
+   "systemProtocolMetadata": [],
+   "systemProtocolMetadataV2": [],
+   "systemProtocols": [],
+   "title": {
+    "alternatives": [],
+    "key": "Open Auto Mode"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "LikeSongIntent": {
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Adds the song that's playing to your liked songs."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.LikeSongIntent",
+   "identifier": "LikeSongIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic14LikeSongIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic14LikeSongIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [],
+   "systemProtocolMetadataV2": [],
+   "systemProtocols": [],
+   "title": {
+    "alternatives": [],
+    "key": "Like This Song"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "NextSongIntent": {
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.NextSongIntent",
+   "identifier": "NextSongIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic14NextSongIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic14NextSongIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 0,
+   "parameters": [],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.AudioStarting"
+   ],
+   "title": {
+    "alternatives": [],
+    "key": "Next Song"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "PauseIntent": {
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.PauseIntent",
+   "identifier": "PauseIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic11PauseIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic11PauseIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 0,
+   "parameters": [],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.AudioStarting"
+   ],
+   "title": {
+    "alternatives": [],
+    "key": "Pause"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "PlayChoiceIntent": {
+   "actionConfiguration": {
+    "actionSummary": {
+     "wrapper": {
+      "otherParameterIdentifiers": [],
+      "summaryString": {
+       "formatString": "Play ${choice}",
+       "parameterIdentifiers": [
+        "choice"
+       ]
+      }
+     }
+    }
+   },
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Plays one of your Songless playlists, or an artist or song you play often."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.PlayChoiceIntent",
+   "identifier": "PlayChoiceIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic16PlayChoiceIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic16PlayChoiceIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [
+    {
+     "capabilities": 0,
+     "dynamicOptionsSupport": 2,
+     "inputConnectionBehavior": 0,
+     "isInput": false,
+     "isOptional": false,
+     "name": "choice",
+     "resolvableInputTypes": [],
+     "title": {
+      "alternatives": [],
+      "key": "Playlist, Artist or Song"
+     },
+     "typeSpecificMetadata": [],
+     "valueType": {
+      "entity": {
+       "wrapper": {
+        "typeName": "SiriChoice"
+       }
+      }
+     }
+    }
+   ],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.AudioStarting"
+   ],
+   "title": {
+    "alternatives": [],
+    "key": "Play Playlist, Artist or Song"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "PlayDownloadsIntent": {
+   "actionConfiguration": {
+    "actionSummary": {
+     "wrapper": {
+      "otherParameterIdentifiers": [
+       "shuffled"
+      ],
+      "summaryString": {
+       "formatString": "Play downloads",
+       "parameterIdentifiers": []
+      }
+     }
+    }
+   },
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Plays everything you downloaded. Works without a connection."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.PlayDownloadsIntent",
+   "identifier": "PlayDownloadsIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic19PlayDownloadsIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic19PlayDownloadsIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [
+    {
+     "capabilities": 1,
+     "dynamicOptionsSupport": 0,
+     "inputConnectionBehavior": 0,
+     "isInput": false,
+     "isOptional": false,
+     "name": "shuffled",
+     "resolvableInputTypes": [
+      {
+       "kindValue": 0,
+       "valueType": {
+        "primitive": {
+         "wrapper": {
+          "typeIdentifier": 1
+         }
+        }
+       }
+      }
+     ],
+     "title": {
+      "alternatives": [],
+      "key": "Shuffle"
+     },
+     "typeSpecificMetadata": [
+      "LNValueTypeSpecificMetadataKeyDefaultValue",
+      {
+       "int": {
+        "wrapper": 1
+       }
+      }
+     ],
+     "valueType": {
+      "primitive": {
+       "wrapper": {
+        "typeIdentifier": 1
+       }
+      }
+     }
+    }
+   ],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.AudioStarting"
+   ],
+   "title": {
+    "alternatives": [],
+    "key": "Play Downloads"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "PlayLikedIntent": {
+   "actionConfiguration": {
+    "actionSummary": {
+     "wrapper": {
+      "otherParameterIdentifiers": [
+       "shuffled"
+      ],
+      "summaryString": {
+       "formatString": "Play liked songs",
+       "parameterIdentifiers": []
+      }
+     }
+    }
+   },
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Plays the liked songs of all your services."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.PlayLikedIntent",
+   "identifier": "PlayLikedIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic15PlayLikedIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic15PlayLikedIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [
+    {
+     "capabilities": 1,
+     "dynamicOptionsSupport": 0,
+     "inputConnectionBehavior": 0,
+     "isInput": false,
+     "isOptional": false,
+     "name": "shuffled",
+     "resolvableInputTypes": [
+      {
+       "kindValue": 0,
+       "valueType": {
+        "primitive": {
+         "wrapper": {
+          "typeIdentifier": 1
+         }
+        }
+       }
+      }
+     ],
+     "title": {
+      "alternatives": [],
+      "key": "Shuffle"
+     },
+     "typeSpecificMetadata": [
+      "LNValueTypeSpecificMetadataKeyDefaultValue",
+      {
+       "int": {
+        "wrapper": 1
+       }
+      }
+     ],
+     "valueType": {
+      "primitive": {
+       "wrapper": {
+        "typeIdentifier": 1
+       }
+      }
+     }
+    }
+   ],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.AudioStarting"
+   ],
+   "title": {
+    "alternatives": [],
+    "key": "Play Liked Songs"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "PlayPlaylistIntent": {
+   "actionConfiguration": {
+    "actionSummary": {
+     "wrapper": {
+      "otherParameterIdentifiers": [
+       "shuffled"
+      ],
+      "summaryString": {
+       "formatString": "Play ${playlist}",
+       "parameterIdentifiers": [
+        "playlist"
+       ]
+      }
+     }
+    }
+   },
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Plays one of your Songless playlists."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.PlayPlaylistIntent",
+   "identifier": "PlayPlaylistIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic18PlayPlaylistIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic18PlayPlaylistIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [
+    {
+     "capabilities": 0,
+     "dynamicOptionsSupport": 2,
+     "inputConnectionBehavior": 0,
+     "isInput": false,
+     "isOptional": false,
+     "name": "playlist",
+     "resolvableInputTypes": [],
+     "title": {
+      "alternatives": [],
+      "key": "Playlist"
+     },
+     "typeSpecificMetadata": [],
+     "valueType": {
+      "entity": {
+       "wrapper": {
+        "typeName": "SiriPlaylist"
+       }
+      }
+     }
+    },
+    {
+     "capabilities": 1,
+     "dynamicOptionsSupport": 0,
+     "inputConnectionBehavior": 0,
+     "isInput": false,
+     "isOptional": false,
+     "name": "shuffled",
+     "resolvableInputTypes": [
+      {
+       "kindValue": 0,
+       "valueType": {
+        "primitive": {
+         "wrapper": {
+          "typeIdentifier": 1
+         }
+        }
+       }
+      }
+     ],
+     "title": {
+      "alternatives": [],
+      "key": "Shuffle"
+     },
+     "typeSpecificMetadata": [
+      "LNValueTypeSpecificMetadataKeyDefaultValue",
+      {
+       "int": {
+        "wrapper": 0
+       }
+      }
+     ],
+     "valueType": {
+      "primitive": {
+       "wrapper": {
+        "typeIdentifier": 1
+       }
+      }
+     }
+    }
+   ],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.AudioStarting"
+   ],
+   "title": {
+    "alternatives": [],
+    "key": "Play Songless Playlist"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "PlaySongsIntent": {
+   "actionConfiguration": {
+    "actionSummary": {
+     "wrapper": {
+      "otherParameterIdentifiers": [],
+      "summaryString": {
+       "formatString": "Play ${wanted}",
+       "parameterIdentifiers": [
+        "wanted"
+       ]
+      }
+     }
+    }
+   },
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Plays a song, an artist, an album or a playlist by name. Left empty, Siri asks what you want to hear."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.PlaySongsIntent",
+   "identifier": "PlaySongsIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic15PlaySongsIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic15PlaySongsIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [
+    {
+     "capabilities": 0,
+     "dynamicOptionsSupport": 0,
+     "inputConnectionBehavior": 0,
+     "isInput": false,
+     "isOptional": true,
+     "name": "wanted",
+     "resolvableInputTypes": [
+      {
+       "kindValue": 0,
+       "valueType": {
+        "primitive": {
+         "wrapper": {
+          "typeIdentifier": 0
+         }
+        }
+       }
+      },
+      {
+       "kindValue": 0,
+       "valueType": {
+        "array": {
+         "wrapper": {
+          "capabilities": 3,
+          "memberValueType": {
+           "primitive": {
+            "wrapper": {
+             "typeIdentifier": 2
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      {
+       "kindValue": 0,
+       "valueType": {
+        "primitive": {
+         "wrapper": {
+          "typeIdentifier": 2
+         }
+        }
+       }
+      }
+     ],
+     "title": {
+      "alternatives": [],
+      "key": "What to Play"
+     },
+     "typeSpecificMetadata": [],
+     "valueType": {
+      "primitive": {
+       "wrapper": {
+        "typeIdentifier": 0
+       }
+      }
+     }
+    }
+   ],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.AudioStarting"
+   ],
+   "title": {
+    "alternatives": [],
+    "key": "Play Music"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "PreviousSongIntent": {
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.PreviousSongIntent",
+   "identifier": "PreviousSongIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic18PreviousSongIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic18PreviousSongIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 0,
+   "parameters": [],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.AudioStarting"
+   ],
+   "title": {
+    "alternatives": [],
+    "key": "Previous Song"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "ResumeIntent": {
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Goes on where you stopped. With nothing in the queue, plays your liked songs or downloads."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.ResumeIntent",
+   "identifier": "ResumeIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic12ResumeIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic12ResumeIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.AudioStarting"
+   ],
+   "title": {
+    "alternatives": [],
+    "key": "Continue Playing"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "SleepTimerIntent": {
+   "actionConfiguration": {
+    "actionSummary": {
+     "wrapper": {
+      "otherParameterIdentifiers": [],
+      "summaryString": {
+       "formatString": "Stop the music in ${minutes} minutes",
+       "parameterIdentifiers": [
+        "minutes"
+       ]
+      }
+     }
+    }
+   },
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Stops the music after some minutes. 0 turns the timer off; left empty, it takes the length you used last."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.SleepTimerIntent",
+   "identifier": "SleepTimerIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic16SleepTimerIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic16SleepTimerIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [
+    {
+     "capabilities": 0,
+     "dynamicOptionsSupport": 0,
+     "inputConnectionBehavior": 0,
+     "isInput": false,
+     "isOptional": true,
+     "name": "minutes",
+     "resolvableInputTypes": [
+      {
+       "kindValue": 0,
+       "valueType": {
+        "primitive": {
+         "wrapper": {
+          "typeIdentifier": 7
+         }
+        }
+       }
+      },
+      {
+       "kindValue": 0,
+       "valueType": {
+        "primitive": {
+         "wrapper": {
+          "typeIdentifier": 0
+         }
+        }
+       }
+      },
+      {
+       "kindValue": 0,
+       "valueType": {
+        "primitive": {
+         "wrapper": {
+          "typeIdentifier": 2
+         }
+        }
+       }
+      }
+     ],
+     "title": {
+      "alternatives": [],
+      "key": "Minutes"
+     },
+     "typeSpecificMetadata": [],
+     "valueType": {
+      "primitive": {
+       "wrapper": {
+        "typeIdentifier": 2
+       }
+      }
+     }
+    }
+   ],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [],
+   "systemProtocolMetadataV2": [],
+   "systemProtocols": [],
+   "title": {
+    "alternatives": [],
+    "key": "Set Sleep Timer"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "StartRadioIntent": {
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Plays songs like the one that's playing."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.StartRadioIntent",
+   "identifier": "StartRadioIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic16StartRadioIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic16StartRadioIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocolMetadataV2": [
+    "com.apple.link.systemProtocol.AudioStarting",
+    {
+     "empty": {}
+    }
+   ],
+   "systemProtocols": [
+    "com.apple.link.systemProtocol.AudioStarting"
+   ],
+   "title": {
+    "alternatives": [],
+    "key": "Start Radio"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "TurnOffIntent": {
+   "actionConfiguration": {
+    "actionSummary": {
+     "wrapper": {
+      "otherParameterIdentifiers": [],
+      "summaryString": {
+       "formatString": "Turn off ${feature}",
+       "parameterIdentifiers": [
+        "feature"
+       ]
+      }
+     }
+    }
+   },
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Turns off Flow, a Private Session, Shuffle, Shuffle & Discover or Repeat."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.TurnOffIntent",
+   "identifier": "TurnOffIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic13TurnOffIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic13TurnOffIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [
+    {
+     "capabilities": 0,
+     "dynamicOptionsSupport": 0,
+     "inputConnectionBehavior": 0,
+     "isInput": false,
+     "isOptional": false,
+     "name": "feature",
+     "resolvableInputTypes": [],
+     "title": {
+      "alternatives": [],
+      "key": "Switch"
+     },
+     "typeSpecificMetadata": [],
+     "valueType": {
+      "linkEnumeration": {
+       "wrapper": {
+        "identifier": "SiriSwitch"
+       }
+      }
+     }
+    }
+   ],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [],
+   "systemProtocolMetadataV2": [],
+   "systemProtocols": [],
+   "title": {
+    "alternatives": [],
+    "key": "Turn Off"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "TurnOnIntent": {
+   "actionConfiguration": {
+    "actionSummary": {
+     "wrapper": {
+      "otherParameterIdentifiers": [],
+      "summaryString": {
+       "formatString": "Turn on ${feature}",
+       "parameterIdentifiers": [
+        "feature"
+       ]
+      }
+     }
+    }
+   },
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Turns on Flow, a Private Session, Shuffle, Shuffle & Discover or Repeat."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.TurnOnIntent",
+   "identifier": "TurnOnIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic12TurnOnIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic12TurnOnIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "parameters": [
+    {
+     "capabilities": 0,
+     "dynamicOptionsSupport": 0,
+     "inputConnectionBehavior": 0,
+     "isInput": false,
+     "isOptional": false,
+     "name": "feature",
+     "resolvableInputTypes": [],
+     "title": {
+      "alternatives": [],
+      "key": "Switch"
+     },
+     "typeSpecificMetadata": [],
+     "valueType": {
+      "linkEnumeration": {
+       "wrapper": {
+        "identifier": "SiriSwitch"
+       }
+      }
+     }
+    }
+   ],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [],
+   "systemProtocolMetadataV2": [],
+   "systemProtocols": [],
+   "title": {
+    "alternatives": [],
+    "key": "Turn On"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "WhatsPlayingIntent": {
+   "assistantDefinedSchemaTraits": [],
+   "assistantDefinedSchemas": [],
+   "authenticationPolicy": 0,
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "descriptionMetadata": {
+    "descriptionText": {
+     "alternatives": [],
+     "key": "Says the song that's playing, and hands its title and artist to the next action."
+    },
+    "searchKeywords": []
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.WhatsPlayingIntent",
+   "identifier": "WhatsPlayingIntent",
+   "isAuthPolExplicit": false,
+   "isDiscoverable": true,
+   "mangledTypeName": "9OpenMusic18WhatsPlayingIntentV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "mangledTypeNameByBundleIdentifierV2": {},
+   "mangledTypeNameV2": "9OpenMusic18WhatsPlayingIntentV",
+   "openAppWhenRun": false,
+   "outputFlags": 4,
+   "outputType": {
+    "primitive": {
+     "wrapper": {
+      "typeIdentifier": 0
+     }
+    }
+   },
+   "parameters": [],
+   "presentationStyle": 0,
+   "requiredCapabilities": [],
+   "supportedModes": 1,
+   "systemProtocolMetadata": [],
+   "systemProtocolMetadataV2": [],
+   "systemProtocols": [],
+   "title": {
+    "alternatives": [],
+    "key": "What's Playing"
+   },
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  }
+ },
+ "assistantEntities": [],
+ "assistantIntentNegativePhrases": [],
+ "assistantIntents": [],
+ "autoShortcutProviderMangledName": "9OpenMusic17SonglessShortcutsV",
+ "autoShortcuts": [
+  {
+   "actionIdentifier": "PlaySongsIntent",
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "phraseTemplates": [
+    {
+     "alternatives": [],
+     "key": "Play music in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Play music on ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Play something in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Play something on ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Can you play something on ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Play a song in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Play a song on ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Find music in ${applicationName}"
+    }
+   ],
+   "shortTitle": {
+    "alternatives": [],
+    "key": "Play Music"
+   },
+   "systemImageName": "play.fill"
+  },
+  {
+   "actionIdentifier": "PlayChoiceIntent",
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "phraseTemplates": [
+    {
+     "alternatives": [],
+     "key": "Play ${choice} in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Play ${choice} on ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Play ${choice} with ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Can you play ${choice} on ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Start ${choice} in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Play music by ${choice} in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Play the playlist ${choice} in ${applicationName}"
+    }
+   ],
+   "shortTitle": {
+    "alternatives": [],
+    "key": "Play by Name"
+   },
+   "systemImageName": "music.note.list"
+  },
+  {
+   "actionIdentifier": "PlayLikedIntent",
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "phraseTemplates": [
+    {
+     "alternatives": [],
+     "key": "Play my liked songs in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Play my liked songs on ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Play my favorites in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Play my favorites on ${applicationName}"
+    }
+   ],
+   "shortTitle": {
+    "alternatives": [],
+    "key": "Liked Songs"
+   },
+   "systemImageName": "heart.fill"
+  },
+  {
+   "actionIdentifier": "PlayDownloadsIntent",
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "phraseTemplates": [
+    {
+     "alternatives": [],
+     "key": "Play my downloads in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Play my downloads on ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Shuffle my downloads in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Shuffle my downloads on ${applicationName}"
+    }
+   ],
+   "shortTitle": {
+    "alternatives": [],
+    "key": "Downloads"
+   },
+   "systemImageName": "arrow.down.circle.fill"
+  },
+  {
+   "actionIdentifier": "ResumeIntent",
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "phraseTemplates": [
+    {
+     "alternatives": [],
+     "key": "Continue in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Continue playing in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Continue the music in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Resume ${applicationName}"
+    }
+   ],
+   "shortTitle": {
+    "alternatives": [],
+    "key": "Continue Playing"
+   },
+   "systemImageName": "playpause.fill"
+  },
+  {
+   "actionIdentifier": "LikeSongIntent",
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "phraseTemplates": [
+    {
+     "alternatives": [],
+     "key": "Like this song in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Like this song on ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "I like this song in ${applicationName}"
+    }
+   ],
+   "shortTitle": {
+    "alternatives": [],
+    "key": "Like This Song"
+   },
+   "systemImageName": "heart"
+  },
+  {
+   "actionIdentifier": "SleepTimerIntent",
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "phraseTemplates": [
+    {
+     "alternatives": [],
+     "key": "Set the sleep timer in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Start the sleep timer in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Sleep timer in ${applicationName}"
+    }
+   ],
+   "shortTitle": {
+    "alternatives": [],
+    "key": "Sleep Timer"
+   },
+   "systemImageName": "moon.zzz.fill"
+  },
+  {
+   "actionIdentifier": "WhatsPlayingIntent",
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "phraseTemplates": [
+    {
+     "alternatives": [],
+     "key": "What's playing in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "What's playing on ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Which song is playing in ${applicationName}"
+    }
+   ],
+   "shortTitle": {
+    "alternatives": [],
+    "key": "What's Playing"
+   },
+   "systemImageName": "waveform"
+  },
+  {
+   "actionIdentifier": "TurnOnIntent",
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "phraseTemplates": [
+    {
+     "alternatives": [],
+     "key": "Turn on ${feature} in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Activate ${feature} in ${applicationName}"
+    }
+   ],
+   "shortTitle": {
+    "alternatives": [],
+    "key": "Turn On"
+   },
+   "systemImageName": "switch.2"
+  },
+  {
+   "actionIdentifier": "TurnOffIntent",
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "phraseTemplates": [
+    {
+     "alternatives": [],
+     "key": "Turn off ${feature} in ${applicationName}"
+    },
+    {
+     "alternatives": [],
+     "key": "Deactivate ${feature} in ${applicationName}"
+    }
+   ],
+   "shortTitle": {
+    "alternatives": [],
+    "key": "Turn Off"
+   },
+   "systemImageName": "power"
+  }
+ ],
+ "entities": {
+  "SiriChoice": {
+   "assistantDefinedSchemas": [],
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "defaultQueryIdentifier": "OpenMusic.SiriChoiceQuery",
+   "displayTypeName": {
+    "alternatives": [],
+    "key": "Playlist, Artist or Song"
+   },
+   "effectiveBundleIdentifiers": [],
+   "entitySyncMetadata": {
+    "entitySyncType": 0
+   },
+   "fullyQualifiedTypeName": "OpenMusic.SiriChoice",
+   "mangledTypeName": "9OpenMusic10SiriChoiceV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "properties": [],
+   "requiredCapabilities": [],
+   "systemProtocolMetadata": [],
+   "systemProtocolMetadataV2": [],
+   "transient": false,
+   "typeName": "SiriChoice",
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "SiriPlaylist": {
+   "assistantDefinedSchemas": [],
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "defaultQueryIdentifier": "OpenMusic.SiriPlaylistQuery",
+   "displayTypeName": {
+    "alternatives": [],
+    "key": "Songless Playlist"
+   },
+   "effectiveBundleIdentifiers": [],
+   "entitySyncMetadata": {
+    "entitySyncType": 0
+   },
+   "fullyQualifiedTypeName": "OpenMusic.SiriPlaylist",
+   "mangledTypeName": "9OpenMusic12SiriPlaylistV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "properties": [],
+   "requiredCapabilities": [],
+   "systemProtocolMetadata": [],
+   "systemProtocolMetadataV2": [],
+   "transient": false,
+   "typeName": "SiriPlaylist",
+   "typeSpecificMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  }
+ },
+ "enums": [
+  {
+   "assistantDefinedSchemas": [],
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "cases": [
+    {
+     "displayRepresentation": {
+      "title": {
+       "alternatives": [],
+       "key": "Flow"
+      }
+     },
+     "identifier": "flow"
+    },
+    {
+     "displayRepresentation": {
+      "title": {
+       "alternatives": [],
+       "key": "Private Session"
+      }
+     },
+     "identifier": "privateSession"
+    },
+    {
+     "displayRepresentation": {
+      "title": {
+       "alternatives": [],
+       "key": "Shuffle"
+      }
+     },
+     "identifier": "shuffle"
+    },
+    {
+     "displayRepresentation": {
+      "title": {
+       "alternatives": [],
+       "key": "Shuffle & Discover"
+      }
+     },
+     "identifier": "discover"
+    },
+    {
+     "displayRepresentation": {
+      "title": {
+       "alternatives": [],
+       "key": "Repeat"
+      }
+     },
+     "identifier": "repeatAll"
+    }
+   ],
+   "displayTypeName": {
+    "alternatives": [],
+    "key": "Switch"
+   },
+   "effectiveBundleIdentifiers": [],
+   "fullyQualifiedTypeName": "OpenMusic.SiriSwitch",
+   "identifier": "SiriSwitch",
+   "isSystem": false,
+   "mangledTypeName": "9OpenMusic10SiriSwitchO",
+   "mangledTypeNameByBundleIdentifier": {},
+   "systemProtocolMetadata": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  }
+ ],
+ "generator": {
+  "name": "xcode-tools",
+  "version": "27B52"
+ },
+ "negativePhrases": [],
+ "queries": {
+  "SiriChoiceQuery": {
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "capabilities": 70,
+   "defaultQueryForEntity": true,
+   "effectiveBundleIdentifiers": [],
+   "entityType": "SiriChoice",
+   "fullyQualifiedIdentifier": "OpenMusic.SiriChoiceQuery",
+   "identifier": "SiriChoiceQuery",
+   "mangledTypeName": "9OpenMusic15SiriChoiceQueryV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "parameters": [],
+   "queryType": "SiriChoiceQuery",
+   "resultValueType": {
+    "entity": {
+     "wrapper": {
+      "typeName": "SiriChoice"
+     }
+    }
+   },
+   "sortingOptions": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  },
+  "SiriPlaylistQuery": {
+   "availabilityAnnotations": {
+    "LNPlatformNameWildcard": {
+     "introducedVersion": "*"
+    }
+   },
+   "capabilities": 70,
+   "defaultQueryForEntity": true,
+   "effectiveBundleIdentifiers": [],
+   "entityType": "SiriPlaylist",
+   "fullyQualifiedIdentifier": "OpenMusic.SiriPlaylistQuery",
+   "identifier": "SiriPlaylistQuery",
+   "mangledTypeName": "9OpenMusic17SiriPlaylistQueryV",
+   "mangledTypeNameByBundleIdentifier": {},
+   "parameters": [],
+   "queryType": "SiriPlaylistQuery",
+   "resultValueType": {
+    "entity": {
+     "wrapper": {
+      "typeName": "SiriPlaylist"
+     }
+    }
+   },
+   "sortingOptions": [],
+   "visibilityMetadata": {
+    "assistantOnly": false,
+    "isDiscoverable": true
+   }
+  }
+ },
+ "shortcutTileColor": 14,
+ "version": 1
+}

@@ -1,4 +1,5 @@
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 
 namespace OpenMusic.App.Services;
 
@@ -18,6 +19,15 @@ public static class LibraryPlaylists
     {
         var page = await App.Services.Cache.GetAsync(Key(service.Id), () => service.LibraryAsync(LibraryKind.Playlists, null));
         return page.Items.OfType<MediaItem.PlaylistItem>().Where(p => !p.Playlist.IsLikedSongs).ToList();
+    }
+
+    /// <summary>The pages after the first, for a playlist asked for by its name: five pages in all, as on the iPhone. The
+    /// lists in the pane and in Library stay as they are.</summary>
+    public static async Task<IReadOnlyList<MediaItem.PlaylistItem>> LoadMoreAsync(IMusicProvider service)
+    {
+        var first = await App.Services.Cache.GetAsync(Key(service.Id), () => service.LibraryAsync(LibraryKind.Playlists, null));
+        var more = await PageLoads.MoreAsync(first.Continuation, token => service.LibraryAsync(LibraryKind.Playlists, token), maxPages: 4);
+        return more.OfType<MediaItem.PlaylistItem>().Where(p => !p.Playlist.IsLikedSongs).ToList();
     }
 
     /// <summary>The playlists of <paramref name="id"/> loaded so far (none before Library or the pane asked).</summary>

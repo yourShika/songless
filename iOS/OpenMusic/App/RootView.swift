@@ -3,7 +3,7 @@ import SwiftUI
 
 @main
 struct OpenMusicMobileApp: App {
-    @State private var model = AppModel()
+    @State private var model = AppModel.shared
     /// Takes iOS's wake-up for downloads that finished in the background.
     @UIApplicationDelegateAdaptor(SonglessAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
@@ -17,7 +17,7 @@ struct OpenMusicMobileApp: App {
                     // A link that arrives during launch (a cold start from a link) waits for the handlers.
                     if let url = model.options.openURL { model.handle(url: url) }
                     #endif
-                    await model.launch()
+                    await model.launchOnce()
                     #if DEBUG
                     if let screen = model.options.screen { await SnapshotDriver(model: model).run(screen) }
                     if model.options.selfTest == "live" { await SelfTest(model: model).run() }
@@ -28,6 +28,7 @@ struct OpenMusicMobileApp: App {
                 .overlay { LaunchCurtain(ready: model.homeShown) }
                 .onOpenURL { model.handle(url: $0) }
                 .onContinueUserActivity(AppModel.playPlaylistActivity) { model.continueActivity($0) }
+                .onContinueUserActivity(AppModel.playLinkActivity) { model.continueActivity($0) }
                 // The hub connection only while in the foreground or playing; coming back reconnects at once.
                 .onChange(of: scenePhase) { _, phase in
                     model.hub?.setForeground(phase == .active)
@@ -49,8 +50,8 @@ struct OpenMusicMobileApp: App {
                     }
                 }
                 // Keep Screen On While Playing.
-                .onChange(of: "\(model.keepScreenOnMinutes)|\(model.player.isPlaying)|\(scenePhase == .active)|\(model.isNowPlayingPresented)", initial: true) {
-                    ScreenKeeper.shared.update(minutes: model.keepScreenOnMinutes, playing: model.player.isPlaying,
+                .onChange(of: "\(model.screenOnMinutes)|\(model.player.isPlaying)|\(scenePhase == .active)|\(model.isNowPlayingPresented)", initial: true) {
+                    ScreenKeeper.shared.update(minutes: model.screenOnMinutes, playing: model.player.isPlaying,
                                                foreground: scenePhase == .active, watching: model.isNowPlayingPresented)
                 }
         }
@@ -87,6 +88,7 @@ struct RootView: View {
             NowPlayingView()
                 .mixSheets(inNowPlaying: true)
                 .streamInfoSheet(inNowPlaying: true)
+                .nowPlayingCardSheet(inNowPlaying: true)
                 // Now Playing covers the root, and its toasts (a YouTube stand-in, a skipped song) belong on top.
                 .overlay(alignment: .top) { ToastView() }
                 .navigationTransition(.zoom(sourceID: "nowplaying", in: transition))
@@ -131,6 +133,9 @@ struct RootView: View {
         }
         .mixSheets()
         .streamInfoSheet()
+        .nowPlayingCardSheet()
+        .autoModeHost()
+        .systemSearchHost()
         .overlay(alignment: .top) { ToastView() }
         .onGeometryChange(for: Bool.self) { geo in
             geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom < 740

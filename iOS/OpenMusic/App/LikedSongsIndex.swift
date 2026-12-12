@@ -34,9 +34,20 @@ final class LikedSongsIndex {
             .appendingPathComponent("OpenMusic", isDirectory: true).appendingPathComponent("liked.json")
     }
 
+    @ObservationIgnored private var restoring: Task<Void, Never>?
+
     /// Reads the file (off the main actor). A missing or damaged one is simply read from the services again.
     func restore(from url: URL) async {
         file = url
+        let reading = Task { await read(url) }
+        restoring = reading
+        await reading.value
+    }
+
+    /// Returns once the file was read.
+    func restored() async { await restoring?.value }
+
+    private func read(_ url: URL) async {
         let saved = await Task.detached(priority: .userInitiated) {
             (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(LikedIndex.self, from: $0) }
         }.value

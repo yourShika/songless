@@ -10,6 +10,8 @@ cd iOS
 # --ipa would need `zip`; the .app is packed here instead.
 nice -n 15 xtool dev build -c "$config" --scheme OpenMusic
 app=xtool/.xtool-tmp/Install/arm64-apple-ios/OpenMusic.app
+# The index of the Siri and Shortcuts actions, which only a Mac's Xcode would make (docs/siri.md). The app works without.
+python3 -I ../scripts/app-intents.py install "$app" || echo "error: app intents: this build has no Siri actions"
 mkdir -p ../build
 python3 - "$app" ../build/Songless.ipa <<'PY'
 import os, sys, zipfile

@@ -2,70 +2,73 @@ import Foundation
 import Intents
 import OpenMusicCore
 
-/// Songless playlists played here are offered to Siri Suggestions and the Shortcuts app ("Play Road Trip in
-/// Songless"): each play donates an activity that opens the app on songless://playlist?name=…, so a suggestion or a
-/// shortcut made from it plays the playlist again. (App Intents need a Mac build step this app's Linux build lacks.)
+/// What is played here is offered to Siri Suggestions and the Shortcuts app ("Play Road Trip in Songless"): each play
+/// donates an activity that opens the app on a songless:// link, so a suggestion or a shortcut made from it plays the
+/// same again. Nothing is donated during a Private Session. The Siri actions are in iOS/OpenMusic/Intents.
 extension AppModel {
     static let playPlaylistActivity = "dev.songless.play-playlist"
+    /// Everything else: the link is in `userInfo`.
+    static let playLinkActivity = "dev.songless.play-link"
 
     func donate(_ mix: Mix) {
-        let activity = NSUserActivity(activityType: Self.playPlaylistActivity)
-        activity.title = String(localized: "Play \(mix.title)", bundle: .app)
-        activity.suggestedInvocationPhrase = String(localized: "Play \(mix.title)", bundle: .app)
-        activity.userInfo = ["name": mix.title]
-        activity.persistentIdentifier = "mix:" + mix.id.uuidString
-        activity.isEligibleForSearch = true
+        donate(Self.playPlaylistActivity, title: mix.title, info: ["name": mix.title], id: "mix:" + mix.id.uuidString, from: nil)
+    }
+
+    /// Liked songs, downloads, a service's playlist and an artist. Songless playlists come from `donate(_ mix:)`.
+    func donate(_ context: PlaybackContext?) {
+        guard let context, let link = DonatedLink.link(for: context.donatable) else { return }
+        donate(Self.playLinkActivity, title: context.title, info: ["link": link], id: "link:" + link, from: context.provider)
+    }
+
+    private func donate(_ type: String, title: String, info: [String: String], id: String, from provider: ProviderID?) {
+        guard !privateSession.isOn else { return }
+        let activity = NSUserActivity(activityType: type)
+        activity.title = String(localized: "Play \(title)", bundle: .app)
+        activity.suggestedInvocationPhrase = String(localized: "Play \(title)", bundle: .app)
+        activity.userInfo = info
+        // Without this, iOS's search hands the activity back without its values.
+        activity.requiredUserInfoKeys = Set(info.keys)
+        activity.persistentIdentifier = id
+        activity.isEligibleForSearch = systemSearch.isOn
         activity.isEligibleForPrediction = true
         activity.becomeCurrent()
         donatedActivity = activity
+        if let provider { systemSearch.donated(id, from: provider) }
     }
 
     /// A suggestion or shortcut made from a donated activity was used.
     func continueActivity(_ activity: NSUserActivity) {
+        if activity.activityType == Self.playLinkActivity {
+            // Only what Songless itself donates: a link that plays, nothing that opens a page or a web address.
+            guard let link = activity.userInfo?["link"] as? String, let url = URL(string: link), DonatedLink.isPlayable(url) else { return }
+            if let playlist = DonatedLink.playlist(in: url) { Task { await play(donated: playlist, link: url) } } else { handle(url: url) }
+            return
+        }
         guard activity.activityType == Self.playPlaylistActivity, let name = activity.userInfo?["name"] as? String,
-              var components = URLComponents(string: "songless://playlist") else { return }
-        components.queryItems = [URLQueryItem(name: "name", value: name)]
-        if let url = components.url { handle(url: url) }
+              let url = DonatedLink.link("playlist", ["name": name]).flatMap(URL.init(string:)) else { return }
+        handle(url: url)
+    }
+
+    /// A service's playlist that was played before: that very one, and only when it can't be had one of its name.
+    private func play(donated playlist: Playlist, link: URL) async {
+        await readyToPlay()
+        guard var answer = await start(.playlist(playlist), shuffled: false) else { return }
+        if !answer.worked, downloads.isOnline, let command = SonglessCommand.parse(link) {
+            guard let other = await run(command) else { return }
+            if other.worked { answer = other }
+        }
+        show(Toast(text: answer.text, symbol: answer.symbol), seconds: answer.worked ? 2 : 4)
     }
 }
 
-import SwiftUI
-import UIKit
-
-/// Settings › Shortcuts & Action Button: the songless:// links a Shortcut's "Open URL" action can use. Tapping one
-/// copies it.
-struct ShortcutsHelpPage: View {
-    @Environment(AppModel.self) private var model
-
-    private let commands: [(String, LocalizedStringKey)] = [
-        ("songless://toggle", "Play or pause"),
-        ("songless://play", "Play"),
-        ("songless://pause", "Pause"),
-        ("songless://next", "Next song"),
-        ("songless://previous", "Previous song"),
-        ("songless://like", "Like the song that's playing"),
-        ("songless://playlist?name=Road%20Trip", "Play a Songless playlist by name (add &shuffle=1 to shuffle)"),
-        ("songless://open?url=", "Open a Spotify, YouTube or SoundCloud link (put the link after url=)"),
-    ]
-
-    var body: some View {
-        List {
-            Section {
-                ForEach(commands, id: \.0) { link, what in
-                    Button {
-                        UIPasteboard.general.string = link
-                        model.show(AppModel.Toast(text: String(localized: "Copied", bundle: .app), symbol: "doc.on.doc"))
-                    } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(what).foregroundStyle(.primary)
-                            Text(verbatim: link).font(.footnote.monospaced()).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            } footer: {
-                Text("In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions.")
-            }
+private extension PlaybackContext {
+    var donatable: DonatedLink.Source? {
+        switch kind {
+        case .likedSongs: .liked
+        case .library where id == "downloads": .downloads
+        case .playlist: provider.map { .playlist(name: title, service: $0, id: id) }
+        case .artist: .artist(name: title)
+        default: nil
         }
-        .navigationTitle("Shortcuts & Action Button")
     }
 }

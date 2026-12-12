@@ -29,8 +29,7 @@ extension HubSession {
                 return .failure(HubCommandFailure.providerUnavailable)
             }
             if model.isLiked(track) != liked {
-                let taken = await model.toggleLike(track)?.value ?? false
-                guard taken else { return .failure(HubCommandFailure.failed) }
+                guard let asked = model.toggleLike(track), await asked.value == nil else { return .failure(HubCommandFailure.failed) }
             }
         case HubCommandKind.queueNext, HubCommandKind.queueAdd:
             let tracks = (command.tracks ?? []).compactMap { Track(hub: $0) }.filter { unavailable($0) == nil }
