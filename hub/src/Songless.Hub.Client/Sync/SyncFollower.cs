@@ -219,7 +219,7 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
         if (_started || !_ready || _asked || Room is not { Phase: SyncPhases.Playing, At: { } at } room) return;
         var due = Due(_liveAt ?? at);
         var left = due - HubNow;
-        if (left >= -LateMs)
+        if (left >= -LateMs && !double.IsNaN(_cuedAt))
         {
             _started = true;
             player.StartAt(_cuedAt, Math.Max(0, left));

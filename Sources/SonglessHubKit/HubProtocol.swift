@@ -44,6 +44,12 @@ public enum HubMessageType {
     public static let partyAct = "party.act"
     public static let partyResult = "party.result"
     public static let partyClose = "party.close"
+    public static let syncStart = "sync.start"
+    public static let syncJoin = "sync.join"
+    public static let syncLeave = "sync.leave"
+    public static let syncSet = "sync.set"
+    public static let syncQueue = "sync.queue"
+    public static let syncReport = "sync.report"
     // Hub to client
     public static let welcome = "welcome"
     public static let ok = "ok"
@@ -58,6 +64,7 @@ public enum HubMessageType {
     public static let partyChanged = "party.changed"
     public static let partySearch = "party.search"
     public static let partyEnded = "party.ended"
+    public static let syncChanged = "sync.changed"
 }
 
 /// What a hub can do beyond protocol 1's core (`welcome.features`).
@@ -66,6 +73,8 @@ public enum HubFeature {
     public static let library = "library"
     /// A party (section 7b): the hub serves a page where guests in the same Wi-Fi wish for songs.
     public static let party = "party"
+    /// Several devices play the same song at the same time (section 7c).
+    public static let sync = "sync"
 }
 
 /// Error codes in `error` messages and HTTP error bodies. Unknown codes may appear.
@@ -90,6 +99,12 @@ public enum HubErrorCode {
     public static let noParty = "noParty"
     /// No home network or no free port for the page.
     public static let partyUnavailable = "partyUnavailable"
+    /// Other devices play in sync already.
+    public static let syncBusy = "syncBusy"
+    /// Nobody plays in sync, or this device doesn't.
+    public static let noSync = "noSync"
+    /// The group has moved on.
+    public static let syncStale = "syncStale"
     public static let `internal` = "internal"
     /// Not from the hub: the connection isn't up, or closed while a request waited.
     public static let disconnected = "disconnected"
@@ -144,8 +159,11 @@ public enum HubCommandKind {
     public static let queueAdd = "queueAdd"
     public static let playIndex = "playIndex"
     public static let queueRemove = "queueRemove"
+    /// Play along with the group (section 7c), or stop.
+    public static let syncJoin = "syncJoin"
+    public static let syncLeave = "syncLeave"
     /// The kinds a device has to announce before anyone sends them to it, in the order they're announced.
-    public static let announced = [setShuffle, setRepeat, like, queueNext, queueAdd, playIndex, queueRemove]
+    public static let announced = [setShuffle, setRepeat, like, queueNext, queueAdd, playIndex, queueRemove, syncJoin, syncLeave]
 }
 
 /// `command.result.reason` when a target can't run a command.

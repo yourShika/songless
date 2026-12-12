@@ -84,6 +84,9 @@ public final class HubClient {
     public private(set) var features: Set<String> = []
     /// The party of this device on the hub (section 7b, HubParty.swift).
     @ObservationIgnored public var onParty: (@MainActor (HubPartyEvent) -> Void)?
+    /// Who plays in sync now (section 7c, HubSync.swift); nil: nobody.
+    public internal(set) var sync: HubSyncState?
+    @ObservationIgnored public var onSync: (@MainActor (HubSyncState?) -> Void)?
 
     @ObservationIgnored private let transport: any HubTransport
     @ObservationIgnored private let options: Options
@@ -366,6 +369,8 @@ public final class HubClient {
         activeDeviceId = welcome.snapshot.activeDeviceId
         hasLibrary = welcome.features?.contains(HubFeature.library) == true
         features = Set(welcome.features ?? [])
+        // When somebody plays together, the hub says so next.
+        sync = nil
         connectionState = .connected
         failures = 0
         lookedAt = nil
@@ -443,7 +448,7 @@ public final class HubClient {
             diagnostic("this device was removed from the hub: \(envelope.data(as: RevokedData.self)?.reason ?? "")")
         default:
             // Newer hubs may send types this client doesn't know.
-            dispatchParty(envelope)
+            if !dispatchSync(envelope) { dispatchParty(envelope) }
         }
     }
 
