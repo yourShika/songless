@@ -728,9 +728,9 @@ public sealed class PlayerController : INotifyPropertyChanged
 
     /// <summary><see cref="ClearUpNext"/>, registered with <paramref name="undo"/> as "Clear Up Next": Undo puts the songs
     /// back and Redo removes those same songs again (not ones queued since).</summary>
-    public void ClearUpNext(UndoStack? undo)
+    public void ClearUpNext(UndoStack? undo, bool includingAutoplay = false)
     {
-        if (ClearUpNext() is not { } cleared) return;
+        if (ClearUpNext(includingAutoplay) is not { } cleared) return;
         RegisterUndo(cleared, undo);
     }
 
@@ -969,6 +969,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         _listenedSeconds = 0;
         _playRecorded = false;
         _needsLoad = false;
+        _discoveryTries = 0;
         LoadAutoplays = autoplay;
         _loadToken++;
         var token = _loadToken;
@@ -1368,20 +1369,22 @@ public sealed class PlayerController : INotifyPropertyChanged
         var rest = tail.Skip(pinned.Count).ToList();
         var autoEntries = rest.Where(e => e.IsAutoplay).ToList();
         var body = rest.Where(e => !e.IsAutoplay).ToList();
+        // Autoplay's songs stay behind the queue's own. With none of those left, they are what plays next: shuffle them.
+        var onlyAutoplay = body.Count == 0;
 
         if (on)
         {
             _originalRank = RankMap(_queue);
-            ShuffleInPlace(body);
+            ShuffleInPlace(onlyAutoplay ? autoEntries : body);
             ReplaceQueue([.. head, .. pinned, .. body, .. autoEntries]);
         }
         else
         {
             var rank = _originalRank ?? [];
             var position = new Dictionary<Guid, int>();
-            for (var i = 0; i < body.Count; i++) position.TryAdd(body[i].Uid, i);
+            for (var i = 0; i < rest.Count; i++) position.TryAdd(rest[i].Uid, i);
             // Entries from before the shuffle return to their old order; ones added since keep theirs, after them.
-            var sorted = body.Order(Comparer<QueueEntry>.Create((a, b) =>
+            var before = Comparer<QueueEntry>.Create((a, b) =>
             {
                 var hasA = rank.TryGetValue(a.Uid, out var ra);
                 var hasB = rank.TryGetValue(b.Uid, out var rb);
@@ -1389,8 +1392,8 @@ public sealed class PlayerController : INotifyPropertyChanged
                 if (hasA) return -1;
                 if (hasB) return 1;
                 return position.GetValueOrDefault(a.Uid).CompareTo(position.GetValueOrDefault(b.Uid));
-            })).ToList();
-            ReplaceQueue([.. head, .. pinned, .. sorted, .. autoEntries]);
+            });
+            ReplaceQueue([.. head, .. pinned, .. body.Order(before), .. autoEntries.Order(before)]);
             _originalRank = null;
         }
         QueueDidChange();
@@ -1439,10 +1442,9 @@ public sealed class PlayerController : INotifyPropertyChanged
     {
         if (!_discovers || !_shuffleEnabled || _currentIndex is not { } index || index < 0 || index >= _queue.Count) return;
         var start = UpNextStartIndex;
-        var places = _queue.Skip(start).Select(e => e.IsAutoplay ? ShuffleDiscovery.Place.Autoplay
-            : e.IsUserQueued ? ShuffleDiscovery.Place.Queued : e.IsDiscovery ? ShuffleDiscovery.Place.Discovery : ShuffleDiscovery.Place.Own).ToList();
+        var places = _queue.Skip(start).Select(e => e.IsUserQueued ? ShuffleDiscovery.Place.Queued : e.IsDiscovery ? ShuffleDiscovery.Place.Discovery : ShuffleDiscovery.Place.Own).ToList();
         var since = 0;
-        for (var i = index; i >= 0 && since < 2 && _queue[i] is { IsDiscovery: false, IsAutoplay: false }; i--) since++;
+        for (var i = index; i >= 0 && since < 2 && !_queue[i].IsDiscovery; i--) since++;
         var heard = _recentlyPlayed.Select(p => p.Track).ToList();
         int? open = null;
         var changed = _queue.ToList();
@@ -1470,7 +1472,7 @@ public sealed class PlayerController : INotifyPropertyChanged
     {
         if (_discoveryTask is not null || _discoveryTries >= 3) return;
         var from = Math.Max(0, place - 1);
-        var seeds = _queue.Skip(from).Concat(_queue.Take(from)).Where(e => !e.IsDiscovery && !e.IsAutoplay
+        var seeds = _queue.Skip(from).Concat(_queue.Take(from)).Where(e => !e.IsDiscovery
             && _providers.TryGetValue(e.Track.Provider, out var p) && p.Capabilities.HasFlag(ProviderCapabilities.Radio)).Select(e => e.Track);
         if (_discovery.NextSeed(seeds) is not { } seed || !_providers.TryGetValue(seed.Provider, out var provider)) return;
         _discoveryTries++;
@@ -1560,6 +1562,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         {
             MutateQueue(q => q.AddRange(fresh.Select(t => new QueueEntry(WithKnownDuration(t), isAutoplay: true, context: PlaybackContext.Autoplay))));
             QueueDidChange();
+            AddDiscoveries();
         }
         if (_pendingRadioAdvance is { } shouldPlay)
         {

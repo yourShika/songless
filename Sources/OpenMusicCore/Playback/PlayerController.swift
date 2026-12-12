@@ -1111,15 +1111,17 @@ public final class PlayerController {
         let rest = tail.dropFirst(pinned.count)
         let autoEntries = rest.filter(\.isAutoplay)
         let body = rest.filter { !$0.isAutoplay }
+        // Autoplay's songs stay behind the queue's own. With none of those left, they are what plays next: shuffle them.
+        let onlyAutoplay = body.isEmpty
 
         if on {
             originalRank = Self.rankMap(queue)
-            queue = head + pinned + body.shuffled() + autoEntries
+            queue = head + pinned + body.shuffled() + (onlyAutoplay ? autoEntries.shuffled() : autoEntries)
         } else {
             let rank = originalRank ?? [:]
-            let position = Dictionary(body.enumerated().map { ($1.uid, $0) }, uniquingKeysWith: { a, _ in a })
+            let position = Self.rankMap(Array(rest))
             // Entries from before the shuffle return to their old order; ones added since keep theirs, after them.
-            let sorted = body.sorted { a, b in
+            let before: (QueueEntry, QueueEntry) -> Bool = { a, b in
                 switch (rank[a.uid], rank[b.uid]) {
                 case let (ra?, rb?): ra < rb
                 case (.some, nil): true
@@ -1127,7 +1129,7 @@ public final class PlayerController {
                 case (nil, nil): position[a.uid, default: 0] < position[b.uid, default: 0]
                 }
             }
-            queue = head + pinned + sorted + autoEntries
+            queue = head + pinned + body.sorted(by: before) + autoEntries.sorted(by: before)
             originalRank = nil
         }
         queueDidChange()
@@ -1160,9 +1162,9 @@ public final class PlayerController {
         guard discovers, shuffleEnabled, let index = currentIndex, queue.indices.contains(index) else { return }
         let start = upNextStartIndex
         let places = upNext.map { entry -> ShuffleDiscovery.Place in
-            entry.isAutoplay ? .autoplay : entry.isUserQueued ? .queued : entry.isDiscovery ? .discovery : .own
+            entry.isUserQueued ? .queued : entry.isDiscovery ? .discovery : .own
         }
-        let since = queue[...index].reversed().prefix { !$0.isDiscovery && !$0.isAutoplay }.prefix(2).count
+        let since = queue[...index].reversed().prefix { !$0.isDiscovery }.prefix(2).count
         let spots = ShuffleDiscovery.spots(in: places, since: since) { Int.random(in: 1...2) }
         let heard = recentlyPlayed.map(\.track)
         var open: Int?
@@ -1188,7 +1190,7 @@ public final class PlayerController {
         guard discoveryTask == nil, discoveryTries < 3 else { return }
         let from = max(0, place - 1)
         let seeds = (queue[from...] + queue[..<from]).filter { entry in
-            !entry.isDiscovery && !entry.isAutoplay && providers[entry.track.provider]?.capabilities.contains(.radio) == true
+            !entry.isDiscovery && providers[entry.track.provider]?.capabilities.contains(.radio) == true
         }
         guard let seed = discovery.nextSeed(seeds.map(\.track)), let provider = providers[seed.provider] else { return }
         discoveryTries += 1
@@ -1238,6 +1240,7 @@ public final class PlayerController {
         } else {
             queue.append(contentsOf: fresh.map { QueueEntry(track: withKnownDuration($0), isAutoplay: true, context: .autoplay) })
             queueDidChange()
+            addDiscoveries()
         }
         if let shouldPlay = pendingRadioAdvance {
             pendingRadioAdvance = nil

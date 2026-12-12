@@ -1614,5 +1614,21 @@
   "kind": "feature",
   "commit": "",
   "text": "Shuffle + at discovered songs, also in the queue; a Canvas found for more songs; volume, repeat and the queue in full screen, the cover always on its left; lyrics back to the top"
+ },
+ {
+  "app": "ios",
+  "version": "1.73.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Shuffle & Discover also puts songs between Autoplay's, and shuffle reorders a queue that is only Autoplay"
+ },
+ {
+  "app": "windows",
+  "version": "1.46.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Shuffle & Discover also puts songs between Autoplay's, shuffle reorders a queue that is only Autoplay, Clear empties it, and the queue no longer blinks on every change"
  }
 ]
