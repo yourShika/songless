@@ -1,0 +1,69 @@
+#if DEBUG
+using System.Globalization;
+using OpenMusic.Core;
+using OpenMusic.Core.Library;
+
+namespace OpenMusic.App.Services;
+
+/// <summary>Debug self-test commands for folders, pins, smart and linked playlists, Sort for Flow and Clean Up.</summary>
+internal static partial class SelfTestPlaylists
+{
+    public static async Task<bool> Run(string command, string arg)
+    {
+        var folders = App.Services.Folders;
+        switch (command)
+        {
+            case "demo-folders":
+                // Three folders (the last one empty), a pinned playlist of a service and a pinned album.
+                var all = await AllAsync();
+                var road = folders.Create(arg.Length > 0 ? arg : "Road Trip")!;
+                var work = folders.Create("Work")!;
+                folders.Create("Someday");
+                PlaylistPlaces.Put([.. all.Where((_, i) => i % 3 == 0)], road.Id);
+                PlaylistPlaces.Put([.. all.Where((_, i) => i % 3 == 1)], work.Id);
+                PlaylistPlaces.SetOpen(work.Id, false);
+                PlaylistPlaces.SetPinned(all[^1], true);
+                PlaylistPlaces.SetPinned(ListedPlaylist.Of(App.Services.Mock!.Catalog.Albums[0]), true);
+                return true;
+            case "folder-open":
+                // "folder-open <name> on|off"
+                PlaylistPlaces.SetOpen(Folder(arg[..arg.LastIndexOf(' ')]).Id, arg.EndsWith(" on", StringComparison.Ordinal));
+                return true;
+            case "folder-move":
+                // "folder-move <title>|<folder>": out of its folder without one.
+                var words = arg.Split('|');
+                MediaMenus.MoveToFolder(await PlaylistAsync(words[0]), words.Length > 1 ? Folder(words[1]).Id : null);
+                return true;
+            case "folder-remove": MediaMenus.DeleteFolder(Folder(arg)); return true;
+            case "pin": PlaylistPlaces.SetPinned(await PlaylistAsync(arg), true); return true;
+            case "unpin": PlaylistPlaces.SetPinned(await PlaylistAsync(arg), false); return true;
+            case "pin-move":
+                // "pin-move <from> <to>"
+                var places = arg.Split(' ').Select(n => int.Parse(n, CultureInfo.InvariantCulture)).ToList();
+                PlaylistPlaces.MovePin(PlaylistPlaces.Pins[places[0]].Id, places[1]);
+                return true;
+            case "places":
+                var shelf = PlaylistPlaces.Arrange(await LibraryAsync());
+                Log.Info($"selftest: places pinned [{Titles(shelf.Pinned)}] {string.Join(" ", shelf.Folders.Select(f => $"{f.Folder.Name} [{Titles(f.Playlists)}]"))} rest [{Titles(shelf.Rest)}]");
+                return true;
+            default:
+                return false;
+        }
+        static string Titles(IEnumerable<ListedPlaylist> some) => string.Join(", ", some.Select(p => p.Title));
+    }
+
+    private static PlaylistFolder Folder(string name) => App.Services.Folders.All.First(f => f.Name == name);
+
+    private static async Task<List<MediaItem.PlaylistItem>> LibraryAsync()
+    {
+        var all = new List<MediaItem.PlaylistItem>();
+        foreach (var service in LibraryPlaylists.Services) all.AddRange(await LibraryPlaylists.LoadAsync(service));
+        return all;
+    }
+
+    private static async Task<List<ListedPlaylist>> AllAsync() =>
+        [.. App.Services.Mixes.Sorted.Select(ListedPlaylist.Of), .. (await LibraryAsync()).Select(p => ListedPlaylist.Of(p.Playlist))];
+
+    private static async Task<ListedPlaylist> PlaylistAsync(string title) => (await AllAsync()).First(p => p.Title == title);
+}
+#endif

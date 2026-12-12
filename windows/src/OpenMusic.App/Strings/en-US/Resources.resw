@@ -592,6 +592,10 @@
     <value>Check the spelling or try a new search.</value>
     <comment>Check the spelling or try a new search.</comment>
   </data>
+  <data name="T_166C256A" xml:space="preserve">
+    <value>1 playlist</value>
+    <comment>1 playlist</comment>
+  </data>
   <data name="T_16956CF1" xml:space="preserve">
     <value>YouTube changed something. Songless needs an update.</value>
     <comment>YouTube changed something. Songless needs an update.</comment>
@@ -791,6 +795,10 @@
   <data name="T_1CED5349" xml:space="preserve">
     <value>{0} by {1}</value>
     <comment>{0} by {1}</comment>
+  </data>
+  <data name="T_1D01F10E" xml:space="preserve">
+    <value>Delete Folder</value>
+    <comment>Delete Folder</comment>
   </data>
   <data name="T_1D33D51E" xml:space="preserve">
     <value>{0} paused answering requests for your sign-ins after several tries. It answers again later.</value>
@@ -1107,6 +1115,10 @@
   <data name="T_2999FEF8" xml:space="preserve">
     <value>Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.</value>
     <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.</comment>
+  </data>
+  <data name="T_299B4B39" xml:space="preserve">
+    <value>Moved “{0}” to {1}</value>
+    <comment>Moved “{0}” to {1}</comment>
   </data>
   <data name="T_299D5B59" xml:space="preserve">
     <value>Reading the files…</value>
@@ -1779,6 +1791,10 @@
   <data name="T_4507A548" xml:space="preserve">
     <value>Scan QR Code</value>
     <comment>Scan QR Code</comment>
+  </data>
+  <data name="T_454EB3E8" xml:space="preserve">
+    <value>There is no room for more folders.</value>
+    <comment>There is no room for more folders.</comment>
   </data>
   <data name="T_45570065" xml:space="preserve">
     <value>Dark</value>
@@ -2836,6 +2852,10 @@
     <value>SoundCloud only streams in a format the filter can't reach. Download the song to use it.</value>
     <comment>SoundCloud only streams in a format the filter can't reach. Download the song to use it.</comment>
   </data>
+  <data name="T_7395F3D1" xml:space="preserve">
+    <value>New Folder…</value>
+    <comment>New Folder…</comment>
+  </data>
   <data name="T_73E4B8B6" xml:space="preserve">
     <value>Shown</value>
     <comment>Shown</comment>
@@ -3364,6 +3384,10 @@
     <value>Music stops when this song ends.</value>
     <comment>Music stops when this song ends.</comment>
   </data>
+  <data name="T_8B7AEF47" xml:space="preserve">
+    <value>New Folder</value>
+    <comment>New Folder</comment>
+  </data>
   <data name="T_8BB8038D" xml:space="preserve">
     <value>Pink</value>
     <comment>Pink</comment>
@@ -3495,6 +3519,10 @@
   <data name="T_91563F03" xml:space="preserve">
     <value>{0} albums</value>
     <comment>{0} albums</comment>
+  </data>
+  <data name="T_917566C4" xml:space="preserve">
+    <value>Folder Name</value>
+    <comment>Folder Name</comment>
   </data>
   <data name="T_918B5934" xml:space="preserve">
     <value>Song</value>
@@ -3903,6 +3931,10 @@
   <data name="T_A3BF9B95" xml:space="preserve">
     <value>Give it any name and description, and tick **Web API**.</value>
     <comment>Give it any name and description, and tick **Web API**.</comment>
+  </data>
+  <data name="T_A3CB8FA7" xml:space="preserve">
+    <value>Deleted the folder “{0}”. Its playlists are still in Library.</value>
+    <comment>Deleted the folder “{0}”. Its playlists are still in Library.</comment>
   </data>
   <data name="T_A3D1F9AA" xml:space="preserve">
     <value>Development-mode apps work only if the app owner has **Premium**, for up to 5 accounts. To add another account, list its email under **User Management** in the dashboard.</value>
@@ -4780,6 +4812,10 @@
     <value>Not Now</value>
     <comment>Not Now</comment>
   </data>
+  <data name="T_C9BEC8DB" xml:space="preserve">
+    <value>Move to Folder</value>
+    <comment>Move to Folder</comment>
+  </data>
   <data name="T_C9DD5827" xml:space="preserve">
     <value>Sample Rate</value>
     <comment>Sample Rate</comment>
@@ -4935,6 +4971,10 @@
   <data name="T_D1D335B3" xml:space="preserve">
     <value>Like All Songs</value>
     <comment>Like All Songs</comment>
+  </data>
+  <data name="T_D1E4942A" xml:space="preserve">
+    <value>Took “{0}” out of its folder</value>
+    <comment>Took “{0}” out of its folder</comment>
   </data>
   <data name="T_D20AD0B1" xml:space="preserve">
     <value>Sign in to use this.</value>
@@ -5284,6 +5324,10 @@
     <value>Daytime Listener: your music keeps you company through the day.</value>
     <comment>Daytime Listener: your music keeps you company through the day.</comment>
   </data>
+  <data name="T_DEDB4070" xml:space="preserve">
+    <value>There is no room for more playlists in folders.</value>
+    <comment>There is no room for more playlists in folders.</comment>
+  </data>
   <data name="T_DEF970B2" xml:space="preserve">
     <value>Add Playlist</value>
     <comment>Add Playlist</comment>
@@ -5295,6 +5339,10 @@
   <data name="T_DF450AD5" xml:space="preserve">
     <value>Playing</value>
     <comment>Playing</comment>
+  </data>
+  <data name="T_DF854C79" xml:space="preserve">
+    <value>Take Out of Folder</value>
+    <comment>Take Out of Folder</comment>
   </data>
   <data name="T_E01E5706" xml:space="preserve">
     <value>Couldn't load the songs for the preview.</value>
@@ -5759,6 +5807,10 @@
   <data name="T_F5F8E36F" xml:space="preserve">
     <value>No songs found in the picture. A screenshot of the list with titles and artists works best.</value>
     <comment>No songs found in the picture. A screenshot of the list with titles and artists works best.</comment>
+  </data>
+  <data name="T_F61E3969" xml:space="preserve">
+    <value>Rename Folder</value>
+    <comment>Rename Folder</comment>
   </data>
   <data name="T_F6408CE8" xml:space="preserve">
     <value>Downloaded songs still play.</value>

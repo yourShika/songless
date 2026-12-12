@@ -20,6 +20,7 @@ public static partial class MediaMenus
         menu.Items.Add(mix.Pinned is null
             ? Item(T("Pin to Top"), PinGlyph, "MenuPinMix", () => S.Mixes.SetPinned(mix.Id, true))
             : Item(T("Unpin"), UnpinGlyph, "MenuUnpinMix", () => S.Mixes.SetPinned(mix.Id, false)));
+        AddPlaceItems(menu, ListedPlaylist.Of(mix)); // Move Up / Move Down among the pins, Move to Folder
         AddEarlierVersions(menu, mix);
     }
 

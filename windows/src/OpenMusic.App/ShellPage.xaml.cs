@@ -109,6 +109,7 @@ public sealed partial class ShellPage : Page
         ActualThemeChanged += (_, _) => UpdateGlowStrength();
         ShelvesPage.Drawn += () => Splash.Ready();
         App.Services.Mixes.Changed += () => _ = LoadPlaylistsAsync();
+        InitFolders();
         InitPrivateSession();
     }
 
@@ -549,6 +550,12 @@ public sealed partial class ShellPage : Page
         public Action<IReadOnlyList<Track>>? Add { get; set; }
         /// <summary>What its icon shows, or is loading; null when the cover couldn't be loaded, so the next update asks again.</summary>
         public string? Icon { get; set; }
+        public required string Key { get; init; }
+        /// <summary>What it lists: a playlist (or a pinned album), or a folder.</summary>
+        public ListedPlaylist? Playlist { get; set; }
+        public OpenMusic.Core.Library.PlaylistFolder? Folder { get; set; }
+        /// <summary>The folder it is listed in.</summary>
+        public string? In { get; set; }
     }
 
     /// <summary>Lists the playlists, changing only what changed: rows that stay keep their cover, and the open playlist
@@ -574,31 +581,35 @@ public sealed partial class ShellPage : Page
             }
             if (generation != _playlistsGeneration) return;
         }
-        // Songless's own playlists first (newest first), then the service's; the group item after them.
-        var keep = new HashSet<string>();
-        var rows = new List<PlaylistRow>();
-        foreach (var mix in services.Mixes.Sorted)
-        {
-            var key = "mix:" + mix.Id;
-            if (!keep.Add(key)) continue;
-            rows.Add(UpdateRow(key, mix.Title, Strings.T("Songless Playlist"), "\uE8D6", () => MediaMenus.ForMix(mix), tracks =>
+        _libraryPlaylists = items;
+        ListPlaylists();
+    }
+
+    /// <summary>The row of a Songless playlist or a service's.</summary>
+    private PlaylistRow RowFor(ListedPlaylist listed, string key)
+    {
+        if (listed.Mix is { } mix)
+            return UpdateRow(key, mix.Title, Strings.T("Songless Playlist"), "\uE8D6", () => MediaMenus.ForMix(mix), tracks =>
             {
                 var added = App.Services.Mixes.Add(tracks, mix.Id);
                 ShowNotice(added == 0 ? Strings.F("Already in {0}", mix.Title) : Strings.F("Added to {0}", mix.Title), InfoBarSeverity.Success);
-            }, Controls.MixCoverImage.For(mix, 64), mix.Covers(120).FirstOrDefault())); // win-n-data: the photo
-        }
-        foreach (var item in items)
-        {
-            var key = "playlist:" + AppServices.PageId(item.Playlist.Provider, item.Playlist.ProviderID);
-            if (!keep.Add(key)) continue;
-            Action<IReadOnlyList<Track>>? add = null;
-            if (item.Playlist.IsEditable && LibraryPlaylists.Services.FirstOrDefault(p => p.Id == item.Playlist.Provider) is { } owner
-                && owner.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing))
-                add = tracks => _ = AddToServicePlaylistAsync(owner, item.Playlist, tracks);
-            // Which service it's on, as the Library card's mark says.
-            rows.Add(UpdateRow(key, item.Playlist.Title, Strings.F("On {0}", item.Playlist.Provider.DisplayName()), MediaMenus.PlaylistGlyph,
-                () => MediaMenus.For(item), add, null, item.Playlist.Artwork?.Url(120)));
-        }
+            }, Controls.MixCoverImage.For(mix, 64), mix.Covers(120).FirstOrDefault()); // win-n-data: the photo
+        var item = listed.Item!;
+        Action<IReadOnlyList<Track>>? add = null;
+        if (item is MediaItem.PlaylistItem { Playlist: { IsEditable: true } playlist } && LibraryPlaylists.Services.FirstOrDefault(p => p.Id == playlist.Provider) is { } owner
+            && owner.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing))
+            add = tracks => _ = AddToServicePlaylistAsync(owner, playlist, tracks);
+        // Which service it's on, as the Library card's mark says.
+        return UpdateRow(key, item.Title, Strings.F("On {0}", item.Provider.DisplayName()), item is MediaItem.AlbumItem ? MediaMenus.AlbumGlyph : MediaMenus.PlaylistGlyph,
+            () => MediaMenus.For(item), add, null, item.Artwork?.Url(120));
+    }
+
+    /// <summary>Puts the rows into the pane: Songless's own playlists first (newest first), then the services'; pinned ones and
+    /// folders before all of them, the group item after them.</summary>
+    private void ListPlaylists()
+    {
+        var rows = ArrangeRows();
+        var keep = rows.Select(r => r.Key).ToHashSet();
         _syncingSelection = true;
         foreach (var (key, row) in _playlistItems.Where(p => !keep.Contains(p.Key)).ToList())
         {
@@ -618,8 +629,7 @@ public sealed partial class ShellPage : Page
         _syncingSelection = false;
         _playlistOrder.Clear();
         _playlistOrder.AddRange(rows.Select(r => r.Item));
-        _groupChildren.Clear();
-        _groupChildren.AddRange(rows.Select(r => r.Child));
+        _paneRows = rows;
         // Fit them afresh (the last fit was for the old list).
         _shownPlaylists = -1;
         _shownCompact = null;
@@ -635,9 +645,10 @@ public sealed partial class ShellPage : Page
     {
         if (!_playlistItems.TryGetValue(key, out var row))
         {
-            _playlistItems[key] = row = new PlaylistRow();
+            _playlistItems[key] = row = new PlaylistRow { Key = key };
             AcceptSongs(row.Item, row);
             AcceptSongs(row.Child, row);
+            AcceptPlaylists(row);
         }
         row.Add = add;
         var icon = photo is not null ? $"photo:{photo.GetHashCode()}" : art?.ToString() ?? glyph;
@@ -647,7 +658,6 @@ public sealed partial class ShellPage : Page
         {
             nav.Content = title;
             nav.Tag = key;
-            nav.AllowDrop = add is not null;
             nav.ContextFlyout = menu();
             ToolTipService.SetToolTip(nav, $"{title}\n{where}");
             if (!newIcon) continue;
@@ -663,7 +673,6 @@ public sealed partial class ShellPage : Page
     }
 
     private readonly List<NavigationViewItem> _playlistOrder = [];
-    private readonly List<NavigationViewItem> _groupChildren = [];
     private int _shownPlaylists = -1;
     private bool? _shownCompact;
 
@@ -692,7 +701,7 @@ public sealed partial class ShellPage : Page
         for (var i = 0; i < count; i++) _playlistOrder[i].Visibility = i < shown ? Visibility.Visible : Visibility.Collapsed;
         _syncingSelection = true;
         PlaylistsGroup.MenuItems.Clear();
-        foreach (var child in _groupChildren.Skip(shown)) PlaylistsGroup.MenuItems.Add(child);
+        FillGroup(shown);
         _syncingSelection = false;
         PlaylistsGroup.Content = compact ? Strings.T("Playlists") : Strings.T("More Playlists");
         ToolTipService.SetToolTip(PlaylistsGroup, PlaylistsGroup.Content);
@@ -830,6 +839,7 @@ public sealed partial class ShellPage : Page
             "downloads" => (typeof(DownloadsPage), null),
             "convert" => (typeof(ConvertPage), parameter),
             _ when tag.StartsWith("playlist:", StringComparison.Ordinal) => (typeof(PlaylistPage), tag["playlist:".Length..]),
+            _ when tag.StartsWith("album:", StringComparison.Ordinal) => (typeof(AlbumPage), tag["album:".Length..]), // pinned
             _ => (typeof(ShelvesPage), ShelvesPage.Home),
         };
         // Same page with the same argument: nothing to do (clicking the selected item again).
@@ -864,6 +874,7 @@ public sealed partial class ShellPage : Page
     private void Nav_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
         if (args.InvokedItemContainer is NavigationViewItem { Tag: string tag, SelectsOnInvoked: true }) OpenItemAgain(tag);
+        else if (args.InvokedItemContainer is NavigationViewItem folder) ToggleFolder(folder);
     }
 
     /// <summary>For the self-test: More Playlists opened or closed.</summary>
@@ -906,6 +917,7 @@ public sealed partial class ShellPage : Page
             nameof(SearchPage) => "search",
             nameof(RadioPage) => "search",
             nameof(PlaylistPage) => "playlist:" + parameter,
+            nameof(AlbumPage) => "album:" + parameter, // in the pane only while pinned
             nameof(DevicesPage) => "devices",
             nameof(SettingsPage) => "settings",
             nameof(DownloadsPage) => "downloads",
@@ -915,7 +927,7 @@ public sealed partial class ShellPage : Page
         var item = tag is null ? null : FindItem(tag);
         // Under the closed group the group is marked: the pane can't mark an entry that isn't on screen. It refuses to
         // select an item that doesn't select when pressed, so the group does for a moment.
-        if (item is not null && !PlaylistsGroup.IsExpanded && PlaylistsGroup.MenuItems.Contains(item)) item = PlaylistsGroup;
+        if (item is not null && !PlaylistsGroup.IsExpanded && IsInGroup(item)) item = PlaylistsGroup;
         PlaylistsGroup.SelectsOnInvoked = item == PlaylistsGroup;
         Nav.SelectedItem = item;
         PlaylistsGroup.SelectsOnInvoked = false;
@@ -924,7 +936,7 @@ public sealed partial class ShellPage : Page
 
     /// <summary>The item on show for <paramref name="tag"/>: a playlist without a row of its own is under More Playlists.</summary>
     private NavigationViewItem? FindItem(string tag) =>
-        Nav.MenuItems.Concat(Nav.FooterMenuItems).Concat(PlaylistsGroup.MenuItems).OfType<NavigationViewItem>()
+        Nav.MenuItems.Concat(Nav.FooterMenuItems).Concat(GroupItems).OfType<NavigationViewItem>()
             .FirstOrDefault(i => i.Tag as string == tag && i.Visibility == Visibility.Visible);
 
     private void UpdateBackButton() =>

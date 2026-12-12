@@ -174,6 +174,7 @@ public static partial class MediaMenus
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(AddToPlaylistMenu([], P(album.Provider), album));
             AddLibraryItem(menu, MediaItem.Of(album), inLibrary);
+            AddPlaceItems(menu, ListedPlaylist.Of(album));
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(CopyLinkItem(MediaItem.Of(album)));
         };
@@ -210,6 +211,7 @@ public static partial class MediaMenus
             if (P(playlist.Provider).Capabilities.HasFlag(ProviderCapabilities.Radio))
                 menu.Items.Add(Item(T("Start Radio"), RadioGlyph, "MenuStartRadio", () => _ = StartSeedRadioAsync(playlist.ProviderID, playlist.Title, playlist.Artwork?.Url(300), provider: playlist.Provider)));
             AddLibraryItem(menu, MediaItem.Of(playlist), inLibrary);
+            AddPlaceItems(menu, ListedPlaylist.Of(playlist));
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(CopyLinkItem(MediaItem.Of(playlist)));
         };

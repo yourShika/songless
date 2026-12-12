@@ -1691,3 +1691,16 @@
 "Story" = "Story";
 "Square" = "Square";
 "Song Colors" = "Song Colors";
+"Move to Folder" = "Move to Folder";
+"New Folder…" = "New Folder…";
+"New Folder" = "New Folder";
+"Folder Name" = "Folder Name";
+"Rename Folder" = "Rename Folder";
+"Delete Folder" = "Delete Folder";
+"Take Out of Folder" = "Take Out of Folder";
+"Moved “%1$@” to %2$@" = "Moved “%1$@” to %2$@";
+"Took “%@” out of its folder" = "Took “%@” out of its folder";
+"Deleted the folder “%@”. Its playlists are still in Library." = "Deleted the folder “%@”. Its playlists are still in Library.";
+"There is no room for more folders." = "There is no room for more folders.";
+"There is no room for more playlists in folders." = "There is no room for more playlists in folders.";
+"1 playlist" = "1 playlist";

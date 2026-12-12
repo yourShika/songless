@@ -1691,3 +1691,16 @@
 "Story" = "Relacja";
 "Square" = "Kwadrat";
 "Song Colors" = "Kolory utworu";
+"Move to Folder" = "Przenieś do folderu";
+"New Folder…" = "Nowy folder…";
+"New Folder" = "Nowy folder";
+"Folder Name" = "Nazwa folderu";
+"Rename Folder" = "Zmień nazwę folderu";
+"Delete Folder" = "Usuń folder";
+"Take Out of Folder" = "Wyjmij z folderu";
+"Moved “%1$@” to %2$@" = "Przeniesiono „%1$@” do: %2$@";
+"Took “%@” out of its folder" = "Wyjęto „%@” z folderu";
+"Deleted the folder “%@”. Its playlists are still in Library." = "Usunięto folder „%@”. Jego playlisty są nadal w bibliotece.";
+"There is no room for more folders." = "Nie ma miejsca na więcej folderów.";
+"There is no room for more playlists in folders." = "Nie ma miejsca na więcej playlist w folderach.";
+"1 playlist" = "1 playlista";

@@ -872,6 +872,10 @@
     <value>Alben</value>
     <comment>albums</comment>
   </data>
+  <data name="T_166C256A" xml:space="preserve">
+    <value>1 Playlist</value>
+    <comment>1 playlist</comment>
+  </data>
   <data name="T_16956CF1" xml:space="preserve">
     <value>YouTube hat etwas geändert. Songless braucht ein Update.</value>
     <comment>YouTube changed something. Songless needs an update.</comment>
@@ -1131,6 +1135,10 @@
   <data name="T_1CED5349" xml:space="preserve">
     <value>{0} von {1}</value>
     <comment>{0} by {1}</comment>
+  </data>
+  <data name="T_1D01F10E" xml:space="preserve">
+    <value>Ordner löschen</value>
+    <comment>Delete Folder</comment>
   </data>
   <data name="T_1D2873BA" xml:space="preserve">
     <value>die Ergebnisse</value>
@@ -1504,6 +1512,10 @@
     <value>Dieser Song kann nicht spielen: {0}</value>
     <comment>Can't play this song: {0}</comment>
   </data>
+  <data name="T_275D166E" xml:space="preserve">
+    <value>Zugeklappt</value>
+    <comment>Collapsed</comment>
+  </data>
   <data name="T_2789A680" xml:space="preserve">
     <value>Neu in deiner Statistik</value>
     <comment>New in Your Stats</comment>
@@ -1612,6 +1624,10 @@
     <value>Andere Geräte sehen dieses iPhone, solange Songless geöffnet ist oder spielt. Deine Songless-Playlists, dein Hörverlauf für die Statistik und deine Übergänge sind auf allen Geräten an diesem Hub gleich.</value>
     <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.</comment>
   </data>
+  <data name="T_299B4B39" xml:space="preserve">
+    <value>„{0}“ ist jetzt in {1}</value>
+    <comment>Moved “{0}” to {1}</comment>
+  </data>
   <data name="T_299D5B59" xml:space="preserve">
     <value>Dateien werden gelesen …</value>
     <comment>Reading the files…</comment>
@@ -1663,6 +1679,10 @@
   <data name="T_2A90CFCD" xml:space="preserve">
     <value>Stumm an oder aus</value>
     <comment>Mute or Unmute</comment>
+  </data>
+  <data name="T_2A98185B" xml:space="preserve">
+    <value>In {0} verschieben</value>
+    <comment>Move to {0}</comment>
   </data>
   <data name="T_2ACF07CE" xml:space="preserve">
     <value>Der Schlüssel für die Anmeldedaten auf diesem Gerät gehört nicht zu deinem Account.</value>
@@ -2667,6 +2687,10 @@
   <data name="T_4507A548" xml:space="preserve">
     <value>QR-Code scannen</value>
     <comment>Scan QR Code</comment>
+  </data>
+  <data name="T_454EB3E8" xml:space="preserve">
+    <value>Mehr Ordner passen nicht.</value>
+    <comment>There is no room for more folders.</comment>
   </data>
   <data name="T_45570065" xml:space="preserve">
     <value>Dunkel</value>
@@ -4364,6 +4388,10 @@
     <value>Um abzuspielen, was {0} spielt, gib diesen PC auf einem schon eingerichteten Gerät frei. Einstellungen › Geräte zeigt, wie.</value>
     <comment>To play what {0} is playing, approve this PC on a device that's already set up. Settings › Devices shows how.</comment>
   </data>
+  <data name="T_7395F3D1" xml:space="preserve">
+    <value>Neuer Ordner …</value>
+    <comment>New Folder…</comment>
+  </data>
   <data name="T_73E4B8B6" xml:space="preserve">
     <value>Eingeblendet</value>
     <comment>Shown</comment>
@@ -4700,6 +4728,10 @@
     <value>In {0} sind keine Songs.</value>
     <comment>No songs found in {0}.</comment>
   </data>
+  <data name="T_7BEC1098" xml:space="preserve">
+    <value>Aufgeklappt</value>
+    <comment>Expanded</comment>
+  </data>
   <data name="T_7BED0390" xml:space="preserve">
     <value>Bei Anhebungen wird der ganze Song vorher etwas leiser, damit nichts verzerrt.</value>
     <comment>Boosts lower the whole song a little first, so it doesn't distort.</comment>
@@ -5032,6 +5064,10 @@
     <value>{0} hat nicht geantwortet.</value>
     <comment>{0} didn't answer.</comment>
   </data>
+  <data name="T_87647DBC" xml:space="preserve">
+    <value>Noch nichts hier. Klick mit rechts auf eine Playlist und wähle „In Ordner verschieben“, oder zieh eine auf den Ordner.</value>
+    <comment>Nothing here yet. Right-click a playlist and choose Move to Folder, or drag one onto the folder.</comment>
+  </data>
   <data name="T_877F726C" xml:space="preserve">
     <value>In Demo-Läufen aus.</value>
     <comment>Off in demo runs.</comment>
@@ -5167,6 +5203,10 @@
   <data name="T_8B44849E" xml:space="preserve">
     <value>Die Musik stoppt, wenn dieser Titel endet.</value>
     <comment>Music stops when this song ends.</comment>
+  </data>
+  <data name="T_8B7AEF47" xml:space="preserve">
+    <value>Neuer Ordner</value>
+    <comment>New Folder</comment>
   </data>
   <data name="T_8BB8038D" xml:space="preserve">
     <value>Rosa</value>
@@ -5371,6 +5411,10 @@
   <data name="T_91563F03" xml:space="preserve">
     <value>{0} Alben</value>
     <comment>{0} albums</comment>
+  </data>
+  <data name="T_917566C4" xml:space="preserve">
+    <value>Name des Ordners</value>
+    <comment>Folder Name</comment>
   </data>
   <data name="T_918B5934" xml:space="preserve">
     <value>Titel</value>
@@ -5691,6 +5735,10 @@
   <data name="T_9A73DB9B" xml:space="preserve">
     <value>Sprache</value>
     <comment>Language</comment>
+  </data>
+  <data name="T_9A81788A" xml:space="preserve">
+    <value>Hierher verschieben</value>
+    <comment>Move Here</comment>
   </data>
   <data name="T_9A9DE44F" xml:space="preserve">
     <value>„URLs öffnen“ öffnet Songless, dafür muss das iPhone entsperrt sein. Nimm einen anderen Link, um etwas anderes abzuspielen.</value>
@@ -6063,6 +6111,10 @@
   <data name="T_A3BF9B95" xml:space="preserve">
     <value>Gib ihr einen beliebigen Namen und eine Beschreibung und aktiviere **Web API**.</value>
     <comment>Give it any name and description, and tick **Web API**.</comment>
+  </data>
+  <data name="T_A3CB8FA7" xml:space="preserve">
+    <value>Ordner „{0}“ gelöscht. Seine Playlists sind noch in der Mediathek.</value>
+    <comment>Deleted the folder “{0}”. Its playlists are still in Library.</comment>
   </data>
   <data name="T_A3D1F9AA" xml:space="preserve">
     <value>Apps im Entwicklungsmodus funktionieren nur, wenn der Besitzer der App **Premium** hat, und für höchstens 5 Accounts. Um einen weiteren Account hinzuzufügen, trage seine E-Mail-Adresse im Dashboard unter **User Management** ein.</value>
@@ -7452,6 +7504,10 @@
     <value>Nicht jetzt</value>
     <comment>Not Now</comment>
   </data>
+  <data name="T_C9BEC8DB" xml:space="preserve">
+    <value>In Ordner verschieben</value>
+    <comment>Move to Folder</comment>
+  </data>
   <data name="T_C9C24137" xml:space="preserve">
     <value>YouTube Music: {0}</value>
     <comment>YouTube Music: {0}</comment>
@@ -7715,6 +7771,10 @@
   <data name="T_D1D335B3" xml:space="preserve">
     <value>Wie alle Songs</value>
     <comment>Like All Songs</comment>
+  </data>
+  <data name="T_D1E4942A" xml:space="preserve">
+    <value>„{0}“ ist in keinem Ordner mehr</value>
+    <comment>Took “{0}” out of its folder</comment>
   </data>
   <data name="T_D20AD0B1" xml:space="preserve">
     <value>Melde dich an, um dies zu nutzen.</value>
@@ -8256,6 +8316,10 @@
     <value>Tageshörer: Deine Musik begleitet dich durch den Tag.</value>
     <comment>Daytime Listener: your music keeps you company through the day.</comment>
   </data>
+  <data name="T_DEDB4070" xml:space="preserve">
+    <value>Mehr Playlists passen nicht in Ordner.</value>
+    <comment>There is no room for more playlists in folders.</comment>
+  </data>
   <data name="T_DEF78D50" xml:space="preserve">
     <value>Zufall an (on=0: aus, ohne on: umschalten)</value>
     <comment>Shuffle on (on=0: off, without on: switch over)</comment>
@@ -8271,6 +8335,10 @@
   <data name="T_DF450AD5" xml:space="preserve">
     <value>Wird abgespielt</value>
     <comment>Playing</comment>
+  </data>
+  <data name="T_DF854C79" xml:space="preserve">
+    <value>Aus dem Ordner nehmen</value>
+    <comment>Take Out of Folder</comment>
   </data>
   <data name="T_DFB9CAF9" xml:space="preserve">
     <value>Direkt (AAC, empfohlen)</value>
@@ -9015,6 +9083,10 @@
   <data name="T_F5F8E36F" xml:space="preserve">
     <value>Im Bild wurden keine Songs gefunden. Am besten klappt ein Screenshot der Liste mit Titeln und Künstlern.</value>
     <comment>No songs found in the picture. A screenshot of the list with titles and artists works best.</comment>
+  </data>
+  <data name="T_F61E3969" xml:space="preserve">
+    <value>Ordner umbenennen</value>
+    <comment>Rename Folder</comment>
   </data>
   <data name="T_F6408CE8" xml:space="preserve">
     <value>Geladene Songs spielen weiter.</value>

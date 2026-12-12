@@ -912,7 +912,12 @@
     "Folder": "Ordner",
     "Empty While Paused": "Bei Pause leer",
     "All Commands and Examples": "Alle Befehle und Beispiele",
-    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Zeigt die Programme, die auf diesem PC gerade Ton ausgeben können. Fehlt deins, starte es zuerst."
+    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Zeigt die Programme, die auf diesem PC gerade Ton ausgeben können. Fehlt deins, starte es zuerst.",
+    "Move Here": "Hierher verschieben",
+    "Move to {0}": "In {0} verschieben",
+    "Expanded": "Aufgeklappt",
+    "Collapsed": "Zugeklappt",
+    "Nothing here yet. Right-click a playlist and choose Move to Folder, or drag one onto the folder.": "Noch nichts hier. Klick mit rechts auf eine Playlist und wähle „In Ordner verschieben“, oder zieh eine auf den Ordner."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1828,6 +1833,11 @@
     "Folder": "Folder",
     "Empty While Paused": "Puste podczas pauzy",
     "All Commands and Examples": "Wszystkie polecenia i przykłady",
-    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Pokazuje programy, które mogą teraz odtwarzać dźwięk na tym komputerze. Jeśli brakuje Twojego, najpierw je uruchom."
+    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Pokazuje programy, które mogą teraz odtwarzać dźwięk na tym komputerze. Jeśli brakuje Twojego, najpierw je uruchom.",
+    "Move Here": "Przenieś tutaj",
+    "Move to {0}": "Przenieś do: {0}",
+    "Expanded": "Rozwinięty",
+    "Collapsed": "Zwinięty",
+    "Nothing here yet. Right-click a playlist and choose Move to Folder, or drag one onto the folder.": "Jeszcze nic tu nie ma. Kliknij playlistę prawym przyciskiem i wybierz „Przenieś do folderu” albo przeciągnij ją na folder."
   }
 }

@@ -97,14 +97,17 @@ internal static class PageParts
     public static StackPanel MixMarks(Mix mix, double size = 11)
     {
         var marks = ServiceMarks(mix.Services, size);
-        if (mix.Pinned is not null)
-        {
-            var pin = new FontIcon { Glyph = "\uE840", FontSize = size, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pin, Strings.T("Pinned"));
-            ToolTipService.SetToolTip(pin, Strings.T("Pinned"));
-            marks.Children.Insert(0, pin);
-        }
+        if (mix.Pinned is not null) marks.Children.Insert(0, PinMark(size));
         return marks;
+    }
+
+    /// <summary>The small pin of a pinned playlist or album.</summary>
+    public static FontIcon PinMark(double size)
+    {
+        var pin = new FontIcon { Glyph = "\uE840", FontSize = size, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pin, Strings.T("Pinned"));
+        ToolTipService.SetToolTip(pin, Strings.T("Pinned"));
+        return pin;
     }
 
     /// <summary>A card: artwork, then a title and a line under it. <paramref name="open"/> runs on click.</summary>
@@ -179,6 +182,8 @@ internal static class PageParts
     }
 
     public static string Songs(int count) => count == 1 ? Strings.Get("OneSong", "1 song") : Strings.Format("NSongs", "{0} songs", count);
+
+    public static string Playlists(int count) => count == 1 ? Strings.T("1 playlist") : Strings.F("{0} playlists", count);
 }
 
 /// <summary>Lays children out in rows of equal columns that fit the width (cards, tiles).</summary>

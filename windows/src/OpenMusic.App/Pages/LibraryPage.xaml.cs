@@ -17,7 +17,6 @@ namespace OpenMusic.App.Pages;
 public sealed partial class LibraryPage : Page, IRefreshable
 {
     private readonly StackPanel _content = new() { Padding = (Thickness)Application.Current.Resources["PagePadding"] };
-    private readonly WrapGrid _playlists = new() { ItemWidth = 188, Spacing = 4, Justify = true };
     private int _generation;
 
     public LibraryPage()
@@ -39,12 +38,14 @@ public sealed partial class LibraryPage : Page, IRefreshable
             App.Services.Mixes.Changed -= Redraw;
             LibraryPlaylists.Changed -= Redraw;
             MediaMenus.SavedChanged -= OnSavedChanged;
+            WatchFolders(false);
         };
         Loaded += (_, _) =>
         {
             App.Services.Mixes.Changed += Redraw;
             LibraryPlaylists.Changed += Redraw;
             MediaMenus.SavedChanged += OnSavedChanged;
+            WatchFolders(true);
         };
     }
 
@@ -166,20 +167,16 @@ public sealed partial class LibraryPage : Page, IRefreshable
             deleted.Click += (_, _) => ShellPage.Current.Navigate("deleted");
             actions.Children.Add(deleted);
         }
+        actions.Children.Add(NewFolderButton());
         actions.Children.Add(create);
         Grid.SetColumn(actions, 1);
         header.Children.Add(actions);
         _content.Children.Add(header);
 
-        _playlists.Children.Clear();
-        _content.Children.Add(_playlists);
-        foreach (var mix in services.Mixes.Sorted)
-        {
-            var m = mix;
-            var card = Card(MixCover(m, 172), m.Title, Songs(m.Tracks.Count), () => ShellPage.Current.Navigate("mix", m.Id.ToString()), MixMarks(m));
-            card.ContextFlyout = MediaMenus.ForMix(m);
-            _playlists.Children.Add(card);
-        }
+        _content.Children.Add(_places);
+        _listed = [];
+        _cards.Clear();
+        Fill();
         if (services.Mixes.All.Count == 0)
             _content.Children.Insert(_content.Children.Count - 1, Secondary(Strings.Get("Library_NoMixes",
                 "Make a playlist here and put songs from YouTube Music, Spotify and SoundCloud in it, side by side.")));
@@ -193,14 +190,8 @@ public sealed partial class LibraryPage : Page, IRefreshable
             {
                 var items = await LibraryPlaylists.LoadAsync(service);
                 if (generation != _generation) return;
-                foreach (var item in items)
-                {
-                    var p = item.Playlist;
-                    var art = new Controls.ArtworkView { Source = p.Artwork?.Url(300), Pixels = 172, Width = 172, Height = 172, CornerRadius = new CornerRadius(8) };
-                    var card = Card(art, p.Title, p.Owner ?? service.Id.DisplayName(), () => ShellPage.Current.Navigate("playlist", AppServices.PageId(p.Provider, p.ProviderID)), BrandMarks.For(service.Id, 11));
-                    card.ContextFlyout = MediaMenus.For(item, inLibrary: true);
-                    _playlists.Children.Add(card);
-                }
+                _listed.AddRange(items);
+                Fill();
             }
             catch (Exception e)
             {

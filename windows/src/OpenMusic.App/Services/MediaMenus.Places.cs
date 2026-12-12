@@ -87,6 +87,15 @@ public static partial class MediaMenus
         return menu;
     }
 
+    /// <summary>What can be made: New Playlist in the pane has it on the right button.</summary>
+    public static MenuFlyout ForNewPlaylists()
+    {
+        var menu = new MenuFlyout();
+        menu.Items.Add(Item(T("New Playlist…"), NewPlaylistGlyph, "MenuNewPlaylist", () => _ = Shell.NewMixAsync()));
+        menu.Items.Add(Item(T("New Folder…"), NewFolderGlyph, "MenuNewFolder", () => _ = NewFolderAsync()));
+        return menu;
+    }
+
     private static async Task NewPlaylistInAsync(string folder)
     {
         if (await Shell.NewMixAsync() is { } mix) S.Folders.Put(PlaylistRef.Mix(mix.Id), folder);
