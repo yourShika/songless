@@ -20,6 +20,10 @@
     <value>Treble Reducer</value>
     <comment>Treble Reducer</comment>
   </data>
+  <data name="T_0136E1A9" xml:space="preserve">
+    <value>Private Session on</value>
+    <comment>Private Session on</comment>
+  </data>
   <data name="T_014D8D55" xml:space="preserve">
     <value>No other devices yet</value>
     <comment>No other devices yet</comment>
@@ -180,6 +184,10 @@
     <value>Next Page</value>
     <comment>Next Page</comment>
   </data>
+  <data name="T_08DD9D78" xml:space="preserve">
+    <value>Sleep timer off</value>
+    <comment>Sleep timer off</comment>
+  </data>
   <data name="T_08EC4E42" xml:space="preserve">
     <value>{0} signs in through your Spotify developer app. Takes effect the next time you sign in.</value>
     <comment>{0} signs in through your Spotify developer app. Takes effect the next time you sign in.</comment>
@@ -207,6 +215,10 @@
   <data name="T_0A81D27E" xml:space="preserve">
     <value>Length: {0} s</value>
     <comment>Length: {0} s</comment>
+  </data>
+  <data name="T_0AAA4A95" xml:space="preserve">
+    <value>Radio from “{0}”</value>
+    <comment>Radio from “{0}”</comment>
   </data>
   <data name="T_0AB1F4D6" xml:space="preserve">
     <value>No Artists</value>
@@ -363,6 +375,10 @@
   <data name="T_0FF87F71" xml:space="preserve">
     <value>Restore</value>
     <comment>Restore</comment>
+  </data>
+  <data name="T_100CE7A3" xml:space="preserve">
+    <value>Shuffle On</value>
+    <comment>Shuffle On</comment>
   </data>
   <data name="T_10389B0A" xml:space="preserve">
     <value>Add Songs</value>
@@ -616,6 +632,10 @@
     <value>You chose to use your own Client ID. Paste it in Settings › Spotify › Advanced, or turn that option off.</value>
     <comment>You chose to use your own Client ID. Paste it in Settings › Spotify › Advanced, or turn that option off.</comment>
   </data>
+  <data name="T_1B3BE313" xml:space="preserve">
+    <value>Private Session on (0: off, &amp;hours=2: for two hours)</value>
+    <comment>Private Session on (0: off, &amp;hours=2: for two hours)</comment>
+  </data>
   <data name="T_1B510A1D" xml:space="preserve">
     <value>The Whole Playlist Couldn't Be Loaded</value>
     <comment>The Whole Playlist Couldn't Be Loaded</comment>
@@ -696,6 +716,10 @@
     <value>Spotify didn't start the song.</value>
     <comment>Spotify didn't start the song.</comment>
   </data>
+  <data name="T_1EA50394" xml:space="preserve">
+    <value>Recipes</value>
+    <comment>Recipes</comment>
+  </data>
   <data name="T_1F1D77B7" xml:space="preserve">
     <value>No other devices yet. Pair one with a code from this iPhone or from the hub.</value>
     <comment>No other devices yet. Pair one with a code from this iPhone or from the hub.</comment>
@@ -735,6 +759,10 @@
   <data name="T_20DB71EE" xml:space="preserve">
     <value>Codes Don't Match</value>
     <comment>Codes Don't Match</comment>
+  </data>
+  <data name="T_20E9066E" xml:space="preserve">
+    <value>Play a playlist from your library by name (service: spotify, youtube or soundcloud)</value>
+    <comment>Play a playlist from your library by name (service: spotify, youtube or soundcloud)</comment>
   </data>
   <data name="T_21048C7A" xml:space="preserve">
     <value>{0} selected</value>
@@ -1120,6 +1148,10 @@
     <value>Three-Band Handover</value>
     <comment>Three-Band Handover</comment>
   </data>
+  <data name="T_30FB1D25" xml:space="preserve">
+    <value>Copies the link</value>
+    <comment>Copies the link</comment>
+  </data>
   <data name="T_31319A6A" xml:space="preserve">
     <value>Flow picks how many beats each transition takes, to fit the two songs.</value>
     <comment>Flow picks how many beats each transition takes, to fit the two songs.</comment>
@@ -1192,6 +1224,10 @@
     <value>Optional. Songless works fully without it; you can set it up any time in Settings › Devices &amp; Hub.</value>
     <comment>Optional. Songless works fully without it; you can set it up any time in Settings › Devices &amp; Hub.</comment>
   </data>
+  <data name="T_33C09C80" xml:space="preserve">
+    <value>Nothing found for “{0}”</value>
+    <comment>Nothing found for “{0}”</comment>
+  </data>
   <data name="T_349F9818" xml:space="preserve">
     <value>With Reduce Motion on, Bounce and Wave fade like Classic. Karaoke, in the full lyrics, fills each line word by word in any style.</value>
     <comment>With Reduce Motion on, Bounce and Wave fade like Classic. Karaoke, in the full lyrics, fills each line word by word in any style.</comment>
@@ -1239,6 +1275,10 @@
   <data name="T_367B514A" xml:space="preserve">
     <value>Playback and settings already sync. To use your YouTube Music and Spotify sign-ins here, sign in to them on this iPhone.</value>
     <comment>Playback and settings already sync. To use your YouTube Music and Spotify sign-ins here, sign in to them on this iPhone.</comment>
+  </data>
+  <data name="T_36831E9C" xml:space="preserve">
+    <value>Music when the car connects</value>
+    <comment>Music when the car connects</comment>
   </data>
   <data name="T_369709F7" xml:space="preserve">
     <value>That file isn't a Songless backup ({0}).</value>
@@ -1300,6 +1340,10 @@
     <value>SoundCloud didn't answer.</value>
     <comment>SoundCloud didn't answer.</comment>
   </data>
+  <data name="T_3964AE67" xml:space="preserve">
+    <value>Shuffle Off</value>
+    <comment>Shuffle Off</comment>
+  </data>
   <data name="T_399DECBB" xml:space="preserve">
     <value>Sign-in response didn't match the request. Try again.</value>
     <comment>Sign-in response didn't match the request. Try again.</comment>
@@ -1360,6 +1404,10 @@
     <value>SoundCloud can't play this song.</value>
     <comment>SoundCloud can't play this song.</comment>
   </data>
+  <data name="T_3CDC4A08" xml:space="preserve">
+    <value>Make a shortcut with the action “Open URLs” and this link. Then choose it in the iPhone's Settings under Action Button.</value>
+    <comment>Make a shortcut with the action “Open URLs” and this link. Then choose it in the iPhone's Settings under Action Button.</comment>
+  </data>
   <data name="T_3CE49C86" xml:space="preserve">
     <value>It can't be restored after that. The songs stay on their services.</value>
     <comment>It can't be restored after that. The songs stay on their services.</comment>
@@ -1383,6 +1431,10 @@
   <data name="T_3DF462B5" xml:space="preserve">
     <value>Flow</value>
     <comment>Flow</comment>
+  </data>
+  <data name="T_3E343530" xml:space="preserve">
+    <value>Play Music</value>
+    <comment>Play Music</comment>
   </data>
   <data name="T_3E59180B" xml:space="preserve">
     <value>Quick In</value>
@@ -1439,6 +1491,10 @@
   <data name="T_40CD1632" xml:space="preserve">
     <value>Do This Later</value>
     <comment>Do This Later</comment>
+  </data>
+  <data name="T_41A66BBD" xml:space="preserve">
+    <value>Wake up with music</value>
+    <comment>Wake up with music</comment>
   </data>
   <data name="T_41A68F32" xml:space="preserve">
     <value>Small Speakers</value>
@@ -2524,6 +2580,10 @@
     <value>Downloading: {0} of {1}</value>
     <comment>Downloading: {0} of {1}</comment>
   </data>
+  <data name="T_78371964" xml:space="preserve">
+    <value>Fall asleep to music</value>
+    <comment>Fall asleep to music</comment>
+  </data>
   <data name="T_78DCE9DB" xml:space="preserve">
     <value>Play Now</value>
     <comment>Play Now</comment>
@@ -2836,6 +2896,10 @@
     <value>The other device</value>
     <comment>The other device</comment>
   </data>
+  <data name="T_898A82E9" xml:space="preserve">
+    <value>In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the action “Open URLs” with this link.</value>
+    <comment>In the Shortcuts app open Automation, tap + and choose Alarm, “Is Stopped” and “Run Immediately”. Add the action “Open URLs” with this link.</comment>
+  </data>
   <data name="T_89A71BBA" xml:space="preserve">
     <value>Sync</value>
     <comment>Sync</comment>
@@ -2863,6 +2927,10 @@
   <data name="T_8B314BC1" xml:space="preserve">
     <value>More for {0}</value>
     <comment>More for {0}</comment>
+  </data>
+  <data name="T_8B44849E" xml:space="preserve">
+    <value>Music stops when this song ends.</value>
+    <comment>Music stops when this song ends.</comment>
   </data>
   <data name="T_8BB8038D" xml:space="preserve">
     <value>Pink</value>
@@ -2943,6 +3011,10 @@
   <data name="T_8F60C22B" xml:space="preserve">
     <value>Syncing with 1 other device</value>
     <comment>Syncing with 1 other device</comment>
+  </data>
+  <data name="T_8F7725BE" xml:space="preserve">
+    <value>Sleep timer (minutes=off turns it off, end=song waits for the end of the song)</value>
+    <comment>Sleep timer (minutes=off turns it off, end=song waits for the end of the song)</comment>
   </data>
   <data name="T_8FDADF79" xml:space="preserve">
     <value>Keeps every song on its own service.</value>
@@ -3156,6 +3228,10 @@
     <value>Language</value>
     <comment>Language</comment>
   </data>
+  <data name="T_9A9DE44F" xml:space="preserve">
+    <value>“Open URLs” opens Songless, so the iPhone has to be unlocked for it. Replace the link to play something else.</value>
+    <comment>“Open URLs” opens Songless, so the iPhone has to be unlocked for it. Replace the link to play something else.</comment>
+  </data>
   <data name="T_9AC75B94" xml:space="preserve">
     <value>Not available on SoundCloud here</value>
     <comment>Not available on SoundCloud here</comment>
@@ -3219,6 +3295,10 @@
   <data name="T_9EF3EBE4" xml:space="preserve">
     <value>Nothing logged yet. Play a song, then come back.</value>
     <comment>Nothing logged yet. Play a song, then come back.</comment>
+  </data>
+  <data name="T_9EF8936A" xml:space="preserve">
+    <value>Music stops at {0}.</value>
+    <comment>Music stops at {0}.</comment>
   </data>
   <data name="T_9F64D2E3" xml:space="preserve">
     <value>Install it with SideStore (or the app you installed Songless with). Your library and settings stay.</value>
@@ -3391,6 +3471,10 @@
   <data name="T_A8761BA5" xml:space="preserve">
     <value>Month</value>
     <comment>Month</comment>
+  </data>
+  <data name="T_A878E765" xml:space="preserve">
+    <value>Private Session off</value>
+    <comment>Private Session off</comment>
   </data>
   <data name="T_A87C4D69" xml:space="preserve">
     <value>Night Owl: most of your music plays late at night.</value>
@@ -3708,9 +3792,17 @@
     <value>Waiting for Spotify…</value>
     <comment>Waiting for Spotify…</comment>
   </data>
+  <data name="T_B7DE4AE8" xml:space="preserve">
+    <value>Flow on (0: off)</value>
+    <comment>Flow on (0: off)</comment>
+  </data>
   <data name="T_B7F9064A" xml:space="preserve">
     <value>days in a row with music, your longest streak</value>
     <comment>days in a row with music, your longest streak</comment>
+  </data>
+  <data name="T_B8513F7A" xml:space="preserve">
+    <value>Shuffle on (0: off, discover: Shuffle &amp; Discover)</value>
+    <comment>Shuffle on (0: off, discover: Shuffle &amp; Discover)</comment>
   </data>
   <data name="T_B899B053" xml:space="preserve">
     <value>Use This Server</value>
@@ -3968,6 +4060,10 @@
     <value>Saved as {0}</value>
     <comment>Saved as {0}</comment>
   </data>
+  <data name="T_C57AA590" xml:space="preserve">
+    <value>Search and play the best match</value>
+    <comment>Search and play the best match</comment>
+  </data>
   <data name="T_C5E4E9C5" xml:space="preserve">
     <value>Created {0}</value>
     <comment>Created {0}</comment>
@@ -4112,6 +4208,10 @@
     <value>{0} songs matched</value>
     <comment>{0} songs matched</comment>
   </data>
+  <data name="T_D0C6A0A2" xml:space="preserve">
+    <value>Repeat (off, all or one)</value>
+    <comment>Repeat (off, all or one)</comment>
+  </data>
   <data name="T_D0C7689C" xml:space="preserve">
     <value>Shows playlists for this mood or genre</value>
     <comment>Shows playlists for this mood or genre</comment>
@@ -4171,6 +4271,10 @@
   <data name="T_D2B6C6C1" xml:space="preserve">
     <value>{0}: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start.</value>
     <comment>{0}: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start.</comment>
+  </data>
+  <data name="T_D300EA5C" xml:space="preserve">
+    <value>Flow Off</value>
+    <comment>Flow Off</comment>
   </data>
   <data name="T_D3580309" xml:space="preserve">
     <value>{0} songs couldn't be downloaded</value>
@@ -4280,6 +4384,10 @@
     <value>Paste your Client ID in Settings, or turn off Use My Own Client ID.</value>
     <comment>Paste your Client ID in Settings, or turn off Use My Own Client ID.</comment>
   </data>
+  <data name="T_D78C14FD" xml:space="preserve">
+    <value>Go on where you stopped</value>
+    <comment>Go on where you stopped</comment>
+  </data>
   <data name="T_D7A67CA7" xml:space="preserve">
     <value>Search {0}</value>
     <comment>Search {0}</comment>
@@ -4300,6 +4408,10 @@
     <value>{0} of the copies have no entry id to remove them by.</value>
     <comment>{0} of the copies have no entry id to remove them by.</comment>
   </data>
+  <data name="T_D9243334" xml:space="preserve">
+    <value>Play your liked songs shuffled</value>
+    <comment>Play your liked songs shuffled</comment>
+  </data>
   <data name="T_D93C0DE5" xml:space="preserve">
     <value>Sign out of {0} and sign in again to fix it.</value>
     <comment>Sign out of {0} and sign in again to fix it.</comment>
@@ -4307,6 +4419,10 @@
   <data name="T_D9BB90E4" xml:space="preserve">
     <value>This sign-in came from the library this device left, so it isn't shared here. Sign in again to share one.</value>
     <comment>This sign-in came from the library this device left, so it isn't shared here. Sign in again to share one.</comment>
+  </data>
+  <data name="T_D9CB2FBD" xml:space="preserve">
+    <value>Switches</value>
+    <comment>Switches</comment>
   </data>
   <data name="T_D9CDEC69" xml:space="preserve">
     <value>Yellow</value>
@@ -4464,6 +4580,10 @@
     <value>Position</value>
     <comment>Position</comment>
   </data>
+  <data name="T_E28847A6" xml:space="preserve">
+    <value>Downloads on the Action Button</value>
+    <comment>Downloads on the Action Button</comment>
+  </data>
   <data name="T_E2AB4AD2" xml:space="preserve">
     <value>Into the Next Song</value>
     <comment>Into the Next Song</comment>
@@ -4499,6 +4619,10 @@
   <data name="T_E4308559" xml:space="preserve">
     <value>Discord signed Songless out. Connect again.</value>
     <comment>Discord signed Songless out. Connect again.</comment>
+  </data>
+  <data name="T_E4E101B4" xml:space="preserve">
+    <value>Start a radio from the song that's playing</value>
+    <comment>Start a radio from the song that's playing</comment>
   </data>
   <data name="T_E512C5EC" xml:space="preserve">
     <value>Leave It as It Is</value>
@@ -4559,6 +4683,10 @@
   <data name="T_E75FDABB" xml:space="preserve">
     <value>Pick up where you left off.</value>
     <comment>Pick up where you left off.</comment>
+  </data>
+  <data name="T_E7B5091C" xml:space="preserve">
+    <value>No playlist called “{0}”</value>
+    <comment>No playlist called “{0}”</comment>
   </data>
   <data name="T_E7C0775E" xml:space="preserve">
     <value>Today</value>
@@ -4820,6 +4948,10 @@
     <value>Open {0} on {1}</value>
     <comment>Open {0} on {1}</comment>
   </data>
+  <data name="T_F6F22637" xml:space="preserve">
+    <value>Controls</value>
+    <comment>Controls</comment>
+  </data>
   <data name="T_F715B338" xml:space="preserve">
     <value>Liked Songs</value>
     <comment>Liked Songs</comment>
@@ -4843,6 +4975,10 @@
   <data name="T_F91F074D" xml:space="preserve">
     <value>All Time</value>
     <comment>All Time</comment>
+  </data>
+  <data name="T_F9715281" xml:space="preserve">
+    <value>Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add “Open URLs” with this link: the music goes on where you stopped.</value>
+    <comment>Automation, +, Bluetooth, your car, “Is Connected” and “Run Immediately”. Add “Open URLs” with this link: the music goes on where you stopped.</comment>
   </data>
   <data name="T_F9800C10" xml:space="preserve">
     <value>Back to Automatic</value>
@@ -4896,6 +5032,10 @@
     <value>Songs you play from now on are counted here, from every service.</value>
     <comment>Songs you play from now on are counted here, from every service.</comment>
   </data>
+  <data name="T_FC46C909" xml:space="preserve">
+    <value>Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add “Open URLs” with this link: the music stops after half an hour.</value>
+    <comment>Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add “Open URLs” with this link: the music stops after half an hour.</comment>
+  </data>
   <data name="T_FCCC59E0" xml:space="preserve">
     <value>Linear</value>
     <comment>Linear</comment>
@@ -4903,6 +5043,10 @@
   <data name="T_FD4A408E" xml:space="preserve">
     <value>{0} on this iPhone so far</value>
     <comment>{0} on this iPhone so far</comment>
+  </data>
+  <data name="T_FD9A4ECA" xml:space="preserve">
+    <value>Play your downloads shuffled</value>
+    <comment>Play your downloads shuffled</comment>
   </data>
   <data name="T_FDA31335" xml:space="preserve">
     <value>Allow {0}?</value>

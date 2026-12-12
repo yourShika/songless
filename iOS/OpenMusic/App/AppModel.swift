@@ -328,6 +328,7 @@ final class AppModel {
             self.discord?.privacyChanged()
         }
         await resumeSessions()
+        playerIsReady()
         // All at once: one slow service doesn't hold up the others.
         let checks = providers.map { provider in Task { await provider.restoreSession() } }
         for check in checks { await check.value }
@@ -575,38 +576,15 @@ final class AppModel {
     /// `openmusic://` links. Extension handlers get the first look. Links that arrive before
     /// `launch()` installed the handlers (a cold start from a link) wait for it.
     func handle(url: URL) {
-        guard isLaunched else {
+        // Controls for Shortcuts and the Action Button ("Open URL"): songless://play, sleep?minutes=30 and the others
+        // (`SonglessCommand`, AppModel+Commands.swift). They only need the player and the saved sign-ins.
+        let command = SonglessCommand.parse(url)
+        guard isLaunched || (command != nil && isReadyToPlay) else {
             if pendingURLs.count < 8 { pendingURLs.append(url) }
             diag("links", "URL queued until launch finishes")
             return
         }
-        // Controls for Shortcuts and the Action Button ("Open URL"): songless://play, pause, toggle, next, previous,
-        // like, and songless://playlist?name=<a Songless playlist> (shuffle=1 to shuffle).
-        if url.scheme == "songless" || url.scheme == "openmusic", let command = url.host() {
-            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-            switch command {
-            case "play": return player.resume()
-            case "pause": return player.pause()
-            case "toggle", "playpause": return player.togglePlayPause()
-            case "next": return player.next()
-            case "previous", "back": return player.previous()
-            case "like":
-                if let track = player.current, !isLiked(track) { toggleLike(track) }
-                return
-            case "playlist":
-                let name = items.first { $0.name == "name" }?.value ?? ""
-                let shuffle = items.contains { $0.name == "shuffle" && $0.value == "1" }
-                if let mix = mixes.mixes.first(where: { $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame })
-                    ?? mixes.mixes.first(where: { $0.title.localizedCaseInsensitiveContains(name) && !name.isEmpty }) {
-                    play(mix, shuffled: shuffle)
-                } else {
-                    show(Toast(text: String(localized: "No Songless playlist called “\(name)”", bundle: .app), symbol: "music.note.list"))
-                }
-                return
-            default:
-                break
-            }
-        }
+        if let command, handle(command) { return }
         // songless://open?url=<a Spotify, YouTube or SoundCloud link> (a Shortcut in the share sheet can send links here).
         if url.host() == "open", let shared = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "url" })?.value,
            let link = ServiceLink.find(in: shared) {
@@ -617,6 +595,22 @@ final class AppModel {
 
     @ObservationIgnored private var isLaunched = false
     @ObservationIgnored private var pendingURLs: [URL] = []
+    /// The queue is back and the saved sign-ins are in place: songs can play, though the services weren't asked yet.
+    @ObservationIgnored private(set) var isReadyToPlay = false
+    /// Siri actions that came before that (`readyToPlay`).
+    @ObservationIgnored var waitingForPlayer: [CheckedContinuation<Void, Never>] = []
+    /// The one launch, also when Siri started the app in the background first (`launchOnce`).
+    @ObservationIgnored var launching: Task<Void, Never>?
+
+    /// Songs can play now: the commands that came meanwhile run, the other links wait for the rest of the launch.
+    private func playerIsReady() {
+        isReadyToPlay = true
+        for waiting in waitingForPlayer { waiting.resume() }
+        waitingForPlayer = []
+        let commands = pendingURLs.filter { SonglessCommand.parse($0) != nil }
+        pendingURLs.removeAll(where: commands.contains)
+        for url in commands { handle(url: url) }
+    }
 
     // MARK: Playback
 

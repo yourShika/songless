@@ -3,7 +3,7 @@ import SwiftUI
 
 @main
 struct OpenMusicMobileApp: App {
-    @State private var model = AppModel()
+    @State private var model = AppModel.shared
     /// Takes iOS's wake-up for downloads that finished in the background.
     @UIApplicationDelegateAdaptor(SonglessAppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
@@ -17,7 +17,7 @@ struct OpenMusicMobileApp: App {
                     // A link that arrives during launch (a cold start from a link) waits for the handlers.
                     if let url = model.options.openURL { model.handle(url: url) }
                     #endif
-                    await model.launch()
+                    await model.launchOnce()
                     #if DEBUG
                     if let screen = model.options.screen { await SnapshotDriver(model: model).run(screen) }
                     if model.options.selfTest == "live" { await SelfTest(model: model).run() }

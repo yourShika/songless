@@ -84,9 +84,11 @@ public sealed class PrivateSession
         }
     }
 
-    public void Start(Length length)
+    public void Start(Length length) => StartUntil(End(length));
+
+    /// <summary>On until <paramref name="end"/> (a songless:// link's "for two hours").</summary>
+    public void StartUntil(DateTimeOffset end)
     {
-        var end = End(length);
         if (IsOn && _windows.Count > 0) _windows[^1] = (_windows[^1].Start, end);
         else _windows.Add((_clock(), end));
         Until = end;

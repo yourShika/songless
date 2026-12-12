@@ -21,39 +21,72 @@ public sealed partial class SettingsPage
     /// <c>ShortcutsHelpPage</c>). Clicking one copies it.</summary>
     private void BuildShortcutsPage()
     {
-        foreach (var (link, what) in SonglessCommand.Help)
+        string[] titles = [T("Controls"), T("Play Music"), T("Switches")];
+        for (var section = 0; section < SonglessCommand.Help.Count; section++)
         {
-            var text = new StackPanel { Spacing = 2 };
-            text.Children.Add(new TextBlock { Text = T(what), TextWrapping = TextWrapping.Wrap });
-            text.Children.Add(new TextBlock
-            {
-                Text = link, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12,
-                Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), IsTextSelectionEnabled = true,
-            });
-            var row = new Button
-            {
-                Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(16, 10, 16, 10), CornerRadius = new CornerRadius(6),
-                Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
-                BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"], BorderThickness = new Thickness(1),
-            };
-            ToolTipService.SetToolTip(row, T("Copy"));
-            AutomationProperties.SetName(row, T(what));
-            AutomationProperties.SetAutomationId(row, "ShortcutLink-" + link.Split('?')[0].Replace("songless://", ""));
-            row.Click += (_, _) =>
-            {
-                var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
-                data.SetText(link);
-                Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
-                ShellPage.Current.ShowNotice(T("Copied"), InfoBarSeverity.Success);
-            };
-            Body.Children.Add(row);
+            Body.Children.Add(Header(titles[section]));
+            foreach (var (link, what) in SonglessCommand.Help[section]) Body.Children.Add(LinkRow(link, T(what)));
         }
         Body.Children.Add(new TextBlock
         {
-            Text = T("Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Play, pause, next, previous and Like leave the window where it is. Click a link to copy it."),
+            Text = T("Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Controls and switches leave the window where it is. Click a link to copy it."),
             Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 8, 4, 0),
         });
+        Body.Children.Add(Header(T("Recipes")));
+        Body.Children.Add(Recipe("\uE787", T("Wake up with music"), "songless://liked?shuffle=1",
+            T("In Task Scheduler, create a basic task for the morning with “Start a program”. Program: explorer.exe, arguments: the link below in quotes.")));
+        Body.Children.Add(Recipe("\uE708", T("Fall asleep to music"), "songless://sleep?minutes=30",
+            T("Put the link in a desktop shortcut: right-click the desktop, New, Shortcut, and paste it as the location. A double-click starts the sleep timer.")));
+        Body.Children.Add(Recipe("\uE765", T("One key for your favorite playlist"), "songless://playlist?name=Road%20Trip&shuffle=1",
+            T("On a Stream Deck, add “Open” or “Website” and paste the link with your playlist's name (a space is %20).")));
+    }
+
+    /// <summary>A recipe: what it does, how to set it up, and its link to copy.</summary>
+    private static Grid Recipe(string glyph, string title, string link, string how)
+    {
+        var copy = new Button { Content = T("Copy Link") };
+        AutomationProperties.SetName(copy, $"{T("Copy Link")}: {title}");
+        AutomationProperties.SetAutomationId(copy, "Recipe-" + link.Split('?')[0].Replace("songless://", ""));
+        copy.Click += (_, _) => CopyLink(link);
+        var text = new StackPanel { Spacing = 2 };
+        text.Children.Add(new TextBlock { Text = how, Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap });
+        text.Children.Add(new TextBlock
+        {
+            Text = link, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12, TextWrapping = TextWrapping.Wrap,
+            Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), IsTextSelectionEnabled = true,
+        });
+        return Card(glyph, title, text, copy);
+    }
+
+    private static void CopyLink(string link)
+    {
+        var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        data.SetText(link);
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
+        ShellPage.Current.ShowNotice(T("Copied"), InfoBarSeverity.Success);
+    }
+
+    private static Button LinkRow(string link, string what)
+    {
+        var text = new StackPanel { Spacing = 2 };
+        text.Children.Add(new TextBlock { Text = what, TextWrapping = TextWrapping.Wrap });
+        text.Children.Add(new TextBlock
+        {
+            Text = link, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = 12, TextWrapping = TextWrapping.Wrap,
+            Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), IsTextSelectionEnabled = true,
+        });
+        var row = new Button
+        {
+            Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(16, 10, 16, 10), CornerRadius = new CornerRadius(6),
+            Background = (Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"],
+            BorderBrush = (Brush)Application.Current.Resources["CardStrokeColorDefaultBrush"], BorderThickness = new Thickness(1),
+        };
+        ToolTipService.SetToolTip(row, T("Copy"));
+        AutomationProperties.SetName(row, what);
+        AutomationProperties.SetAutomationId(row, "ShortcutLink-" + link.Split('?')[0].Replace("songless://", ""));
+        row.Click += (_, _) => CopyLink(link);
+        return row;
     }
 
     // MARK: Downloads

@@ -98,7 +98,7 @@ extension AppModel {
     }
 
     /// Every liked song of every signed-in service, page by page (at most 50 pages each).
-    private func allLikedSongs() async -> [Track] {
+    func allLikedSongs() async -> [Track] {
         var all: [Track] = []
         for provider in libraryProviders where provider.capabilities.contains(.like) {
             // The hearts' index just read them.
