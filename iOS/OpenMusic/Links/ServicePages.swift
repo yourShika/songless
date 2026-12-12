@@ -1,5 +1,6 @@
 import Foundation
 import OpenMusicCore
+import SoundCloudKit
 
 /// The same song or album on the other services, for Share Links: found by the matching Convert Playlist and the album
 /// page use, asked when the sheet opens, and remembered, so a service is asked once a month. Windows: ServicePages.cs.

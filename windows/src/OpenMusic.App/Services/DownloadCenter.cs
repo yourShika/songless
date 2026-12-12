@@ -61,6 +61,7 @@ public sealed partial class DownloadCenter
         _services = services;
         Store = new DownloadStore(Path.Combine(AppPaths.Root, services.IsDemo ? "Downloads-demo" : "Downloads"));
         services.ReportFileProblem("Downloads", Store.Problem);
+        Smart = new SmartDownloader(this, services);
         Store.Changed += () => services.Dispatcher.TryEnqueue(Raise);
         ResumeQueue();
         WatchNetwork();
@@ -92,6 +93,7 @@ public sealed partial class DownloadCenter
             center.Pump(); // the songs still waiting when the app was closed
             center.SyncLiked();
             center.SyncKept(force: true);
+            center.Smart.Start();
         };
         later.Start();
         // A song whose own service can't play it now (Spotify offline or without Connect) plays its saved copy. Not a song
@@ -150,6 +152,7 @@ public sealed partial class DownloadCenter
     public int Download(IEnumerable<Track> tracks, string? what = null, bool auto = false)
     {
         var list = tracks.Where(t => t.IsPlayable).ToList();
+        Smart.Claim(list);
         if (auto) list = [.. list.Where(t => !_queue.Failed.ContainsKey(DownloadStore.SongId(t)))];
         else foreach (var t in list) _failedTracks.Remove(DownloadStore.SongId(t));
         var added = _queue.Enqueue(list, IsDownloaded);
@@ -169,6 +172,7 @@ public sealed partial class DownloadCenter
     public void Cancel(Track track)
     {
         var id = DownloadStore.SongId(track);
+        if (_queue.IsSmart(id)) Smart.Decline(track);
         if (_active.Remove(id, out var a)) a.Cts.Cancel();
         if (_queue.Cancel(id)) WriteQueue(); // at once: what was cancelled must not come back at the next start
         Pump();
@@ -180,6 +184,7 @@ public sealed partial class DownloadCenter
         foreach (var a in _active.Values) a.Cts.Cancel();
         _active.Clear();
         _queue.CancelAll();
+        Smart.Rest();
         WriteQueue();
         Raise();
     }
@@ -187,12 +192,14 @@ public sealed partial class DownloadCenter
     public void Remove(Track track)
     {
         Cancel(track);
+        Smart.Decline(track);
         Store.Remove(DownloadStore.SongId(track));
     }
 
     public void RemoveAll()
     {
         CancelAll();
+        Smart.Rest(removed: true);
         Store.RemoveAll();
     }
 
@@ -203,7 +210,7 @@ public sealed partial class DownloadCenter
         Raise();
     }
 
-    private void Raise() => Changed?.Invoke();
+    internal void Raise() => Changed?.Invoke();
 
     private void Pump()
     {
@@ -297,6 +304,7 @@ public sealed partial class DownloadCenter
                 File.Delete(Path.Combine(Store.Folder, file));
                 return;
             }
+            if (_queue.IsSmart(job.Id)) Smart.Finished(job.Id);
             Store.Save(new DownloadedSong
             {
                 Track = track,
@@ -322,17 +330,21 @@ public sealed partial class DownloadCenter
         catch (Exception e)
         {
             var message = e is ProviderException pe ? pe.Detail is { Length: > 0 } d ? $"{pe.Message} {d}" : pe.Message : e.Message;
+            var smart = _queue.IsSmart(job.Id);
             switch (_queue.Fail(job.Id, message, DownloadQueue.IsNetworkFailure(e) || LostConnection(e)))
             {
                 case DownloadQueue.Outcome.Paused:
                     Log.Info("downloads: YouTube asks to confirm this isn't a bot: downloads pause for 30 min");
+                    if (smart) Smart.Failed(job.Id, botCheck: true, disk: false);
+                    if (smart && _queue.Waiting.Count == 0) break;
                     ShellPage.Current?.ShowNotice(Strings.T("YouTube asks to confirm this isn't a bot. Downloads wait 30 minutes."), InfoBarSeverity.Warning);
                     break;
                 case DownloadQueue.Outcome.Retrying:
                     Log.Info($"downloads: the network failed a {track.Provider.RawValue()} song, it's tried again: {Log.Redact(message)}");
                     break;
                 default:
-                    _failedTracks[job.Id] = track;
+                    if (smart) Smart.Failed(job.Id, botCheck: false, disk: e is IOException and not HttpIOException or UnauthorizedAccessException);
+                    else _failedTracks[job.Id] = track;
                     Log.Info($"downloads: couldn't save a {track.Provider.RawValue()} song: {Log.Redact(message)}");
                     break;
             }
