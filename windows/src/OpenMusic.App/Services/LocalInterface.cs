@@ -55,7 +55,8 @@ public sealed class LocalInterface : ILocalHost
         };
         services.PlayerViewModel.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(PlayerViewModel.IsLiked) or nameof(PlayerViewModel.CanLike) or nameof(PlayerViewModel.Palette)) Changed();
+            if (e.PropertyName is nameof(PlayerViewModel.IsLiked) or nameof(PlayerViewModel.CanLike) or nameof(PlayerViewModel.Palette)
+                or nameof(PlayerViewModel.Artwork)) Changed();
         };
         services.Private.Changed += Changed;
         TitleNoise.EnabledChanged += () => _dispatcher.TryEnqueue(Changed);
@@ -319,12 +320,13 @@ public sealed class LocalInterface : ILocalHost
     /// <summary>What the files hold, so they're only written when it changes.</summary>
     private LocalTrack? _written;
     private bool _wroteOnce;
+    private int _coverTurn;
     private Task _writing = Task.CompletedTask;
 
     /// <summary>The last write failed (a folder that's gone or read-only).</summary>
     public bool FilesFailed { get; private set; }
 
-    public string FilesFolder => _settings.Values.ObsFolder is { Length: > 0 } chosen ? chosen : Path.Combine(AppPaths.Root, "obs");
+    public string FilesFolder => _settings.Values.ObsFolder is { Length: > 0 } chosen ? ObsFiles.FolderIn(chosen) : Path.Combine(AppPaths.Root, "obs");
 
     private void UpdateFiles()
     {
@@ -342,7 +344,7 @@ public sealed class LocalInterface : ILocalHost
         var player = _services.Player;
         var show = player.Current is not null && !_services.Private.IsOn && (player.IsPlaying || !_settings.Values.ObsFilesEmptyPaused);
         // Without the length, which often becomes known a moment later.
-        var track = show ? LocalTrack.From(player.Current!) with { Duration = null } : null;
+        var track = show ? LocalTrack.From(player.Current!, cover: _services.PlayerViewModel.Artwork) with { Duration = null } : null;
         if (_wroteOnce && track == _written) return;
         var newCover = !_wroteOnce || track?.Id != _written?.Id || track?.Cover != _written?.Cover;
         (_written, _wroteOnce) = (track, true);
@@ -352,9 +354,17 @@ public sealed class LocalInterface : ILocalHost
 
     private async Task WriteCoverAsync(ObsFiles files, LocalTrack? track)
     {
-        var png = track is null ? null : await CurrentCoverAsync();
-        // The next song came while it loaded: its own cover is on the way.
-        if (ReferenceEquals(files, _files) && track?.Id == _written?.Id) Write(files, () => files.WriteCover(png));
+        var turn = ++_coverTurn;
+        for (var tries = 1; ; tries++)
+        {
+            var png = track is null ? null : await CurrentCoverAsync();
+            // The next song, or this one's late cover, came while it loaded: that one is on the way.
+            if (turn != _coverTurn || !ReferenceEquals(files, _files)) return;
+            Write(files, () => files.WriteCover(png));
+            if (png is not null || track?.Cover is null || tries == 3) return;
+            await Task.Delay(Beat); // it couldn't be loaded right now
+            if (turn != _coverTurn) return;
+        }
     }
 
     /// <summary>In order, off the UI thread.</summary>

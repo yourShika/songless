@@ -22,15 +22,28 @@ public sealed class Autostart(IAutostartStore store, string exe)
     public const string ValueName = ProductInfo.Name;
 
     public enum Status { Off, On, /// <summary>The entry is there, but turned off in Windows.</summary>
-        BlockedByWindows }
+        BlockedByWindows, /// <summary>The entry starts a Songless in another folder.</summary>
+        OtherCopy }
 
     private string OwnCommand => $"\"{exe}\" {Flag}";
 
-    public Status State => string.IsNullOrWhiteSpace(store.Command) ? Status.Off : IsBlocked(store.Approval) ? Status.BlockedByWindows : Status.On;
+    public Status State
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(store.Command)) return Status.Off;
+            var blocked = IsBlocked(store.Approval);
+            if (IsOwn(store.Command)) return blocked ? Status.BlockedByWindows : Status.On;
+            return blocked ? Status.Off : Status.OtherCopy;
+        }
+    }
+
+    private bool IsOwn(string command) => string.Equals(ProgramOf(command), exe, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Windows marks an entry turned off with an odd first byte (3, 7), one that runs with an even one (2, 6).</summary>
     public static bool IsBlocked(byte[]? approval) => approval is { Length: > 0 } && (approval[0] & 1) == 1;
 
+    /// <summary>Another copy's entry becomes this one's: there is only one.</summary>
     public void TurnOn()
     {
         store.Command = OwnCommand;
@@ -54,7 +67,7 @@ public sealed class Autostart(IAutostartStore store, string exe)
     /// <summary>For the uninstaller: another copy's entry stays.</summary>
     public bool RemoveOwn()
     {
-        if (store.Command is not { } command || !string.Equals(ProgramOf(command), exe, StringComparison.OrdinalIgnoreCase)) return false;
+        if (store.Command is not { } command || !IsOwn(command)) return false;
         TurnOff();
         return true;
     }

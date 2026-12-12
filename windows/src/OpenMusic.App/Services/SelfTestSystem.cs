@@ -6,7 +6,7 @@ internal static class SelfTestSystem
 {
     /// <summary>
     /// <code>
-    ///   autostart on|off|blocked    the entry of this run (kept in memory)
+    ///   autostart on|off|blocked|other   the entry of this run (kept in memory); other: one of another copy
     ///   ducking on|off|state|programs|peak <0…1|off>   music quieter while someone speaks; peak stands in for the programs
     ///   local on|off|port <n>|files on|files off|save <file>   the local interface; save writes its links to a file
     ///   redirect [link]             a second start, or a link, handed to this run
@@ -19,6 +19,7 @@ internal static class SelfTestSystem
             case "autostart":
                 if (arg == "off") AutostartRegistry.Current.TurnOff();
                 else AutostartRegistry.Current.TurnOn();
+                if (arg == "other") AutostartRegistry.Store.Command = "\"C:\\Other\\Songless.exe\" --autostart";
                 AutostartRegistry.Store.Approval = arg == "blocked" ? [3] : null;
                 Log.Info($"selftest: autostart {AutostartRegistry.Current.State}: {AutostartRegistry.Store.Command}");
                 return Task.FromResult(true);

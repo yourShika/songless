@@ -8,7 +8,7 @@ public sealed partial class ShellPage
     private List<Action>? _waiting = [];
 
     /// <summary>Runs <paramref name="open"/> once the window has its first page: one started with Windows opens it only
-    /// when it first shows, which would cover what a link or the jump list asked for.</summary>
+    /// when it first shows (<see cref="MainWindow.Seen"/>), which would cover what a link or the jump list asked for.</summary>
     public void OnceOpened(Action open)
     {
         if (_waiting is { } waiting) waiting.Add(open);

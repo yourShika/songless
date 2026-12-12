@@ -36,6 +36,10 @@ const text = words[(options.get('lang') || navigator.language || 'en').slice(0, 
 let status = null;
 let received = 0;
 let shownTrack = null;
+let shownCover = null;
+let coverMissing = false;
+let coverTries = 0;
+let coverCount = 0;
 let hideTimer = 0;
 
 function clock(seconds) {
@@ -61,11 +65,29 @@ const fitAll = () => document.querySelectorAll('.line:not([hidden])').forEach(fi
 function drawTrack(track) {
   $('title').textContent = track.title;
   $('artist').textContent = track.artist;
-  // The address changes with the song, so the old cover isn't kept.
-  const picture = `/api/cover?token=${encodeURIComponent(token)}&song=${encodeURIComponent(track.id)}`;
-  $('cover').onerror = () => $('cover').removeAttribute('src');
-  $('cover').src = picture;
+  coverTries = 0;
+  drawCover(track);
   fitAll();
+}
+
+function drawCover(track) {
+  shownCover = track.cover;
+  coverMissing = false;
+  coverTries += 1;
+  // The address is a new one every time, so the old cover isn't kept.
+  coverCount += 1;
+  $('cover').onerror = () => {
+    coverMissing = true;
+    $('cover').removeAttribute('src');
+  };
+  $('cover').src = `/api/cover?token=${encodeURIComponent(token)}&n=${coverCount}`;
+}
+
+// A song can get its cover a moment after it started, and one that couldn't be loaded is asked for again.
+function checkCover(track) {
+  if (track.cover !== shownCover) coverTries = 0;
+  else if (!coverMissing || coverTries >= 3) return;
+  drawCover(track);
 }
 
 function draw() {
@@ -100,7 +122,10 @@ function draw() {
         if (status && status.track && status.track.id === track.id) drawTrack(track);
       }, 230);
     }
-  } else if ($('title').textContent !== track.title && !overlay.classList.contains('changing')) drawTrack(track);
+  } else if (!overlay.classList.contains('changing')) {
+    if ($('title').textContent !== track.title) drawTrack(track);
+    else checkCover(track);
+  }
   requestAnimationFrame(() => overlay.classList.add('shown'));
   drawProgress();
 }

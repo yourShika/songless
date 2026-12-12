@@ -198,7 +198,8 @@ public sealed partial class SettingsPage
             var picker = new Windows.Storage.Pickers.FolderPicker();
             picker.FileTypeFilter.Add("*");
             WinRT.Interop.InitializeWithWindow.Initialize(picker, Hwnd);
-            if (await picker.PickSingleFolderAsync() is not { } chosen) return;
+            // The folder in use, chosen again: not another one inside it.
+            if (await picker.PickSingleFolderAsync() is not { } chosen || string.Equals(chosen.Path, local.FilesFolder, StringComparison.OrdinalIgnoreCase)) return;
             values.ObsFolder = chosen.Path;
             S.Settings.Save();
             Show();

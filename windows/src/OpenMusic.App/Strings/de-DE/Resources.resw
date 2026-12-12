@@ -1140,6 +1140,10 @@
     <value>Anmelden, um mit deinen anderen Geräten zu synchronisieren</value>
     <comment>Sign in to sync with your other devices</comment>
   </data>
+  <data name="T_22074FD7" xml:space="preserve">
+    <value>Eine andere Kopie von {0} auf diesem PC startet mit Windows. Schalte das hier ein, damit stattdessen diese startet.</value>
+    <comment>Another copy of {0} on this PC starts with Windows. Turn this on to start this one instead.</comment>
+  </data>
   <data name="T_22119171" xml:space="preserve">
     <value>Kontowechsel fehlgeschlagen. {0}</value>
     <comment>Couldn't switch accounts. {0}</comment>

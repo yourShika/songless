@@ -39,6 +39,8 @@ public sealed partial class SettingsPage
             }
             place.Children.Add(Card("\uE7E8", T("Start with Windows"), blocked
                 ? F("Turned off in Windows: under Startup Apps or in Task Manager. Turn {0} on there to start it with Windows.", ProductInfo.Name)
+                : state == Autostart.Status.OtherCopy
+                ? F("Another copy of {0} on this PC starts with Windows. Turn this on to start this one instead.", ProductInfo.Name)
                 : F("{0} starts when you sign in and waits in the notification area, without opening its window.", ProductInfo.Name), right, "AutostartCard"));
             if (state != Autostart.Status.On) return;
             var play = Toggle(values.AutostartPlay, on => { values.AutostartPlay = on; S.Settings.Save(); }, "AutostartPlaySwitch");

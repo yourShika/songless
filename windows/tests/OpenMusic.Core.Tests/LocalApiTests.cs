@@ -409,11 +409,46 @@ public sealed class LocalApiTests : IAsyncLifetime
             files.Clear();
             Assert.Equal("", File.ReadAllText(Path.Combine(folder, "song.txt")));
             Assert.Equal(ObsFiles.NoCover, File.ReadAllBytes(Path.Combine(folder, "cover.png")));
-            Assert.Equal(5, Directory.GetFiles(folder).Length);
+            Assert.Equal(6, Directory.GetFiles(folder).Length); // with the mark
         }
         finally
         {
             if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TheObsFilesNeverTouchFilesThatWereThere()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "songless-obs-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(Path.Combine(folder, "cover.png"), [9, 9]);
+            File.WriteAllText(Path.Combine(folder, "title.txt"), "mine");
+            var song = new LocalTrack { Id = "1", Title = "Song" };
+            // The listener's own folder itself is refused, and left alone.
+            var refused = new ObsFiles(folder);
+            Assert.Throws<IOException>(() => refused.WriteTexts(song));
+            Assert.Throws<IOException>(() => refused.WriteCover([1]));
+            refused.Clear();
+            Assert.Equal(2, Directory.GetFiles(folder).Length);
+            // Songless writes into its own folder inside it.
+            var files = new ObsFiles(ObsFiles.FolderIn(folder));
+            files.WriteTexts(song);
+            files.WriteCover([1]);
+            Assert.Equal("Song", File.ReadAllText(Path.Combine(files.Folder, "title.txt")));
+            // After a crash the files still hold a song: they are known as Songless's.
+            new ObsFiles(files.Folder).WriteTexts(song with { Title = "Next" });
+            Assert.Equal("Next", File.ReadAllText(Path.Combine(files.Folder, "title.txt")));
+            new ObsFiles(files.Folder).Clear();
+            Assert.Equal("", File.ReadAllText(Path.Combine(files.Folder, "title.txt")));
+            Assert.Equal("mine", File.ReadAllText(Path.Combine(folder, "title.txt")));
+            Assert.Equal([9, 9], File.ReadAllBytes(Path.Combine(folder, "cover.png")));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
         }
     }
 }

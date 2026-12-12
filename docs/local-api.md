@@ -149,7 +149,8 @@ the two starts first. It asks for nothing outside this PC.
 
 ## Text and cover files
 
-**Text and Cover Files** in the same place writes `song.txt` ("Title – Artist"), `title.txt`, `artist.txt`, `album.txt` and
-`cover.png` into a folder you choose, for OBS text ("Read from file") and image sources. It works without the local
-interface. When nothing is loaded, during a Private Session and after quitting, the text files are empty and the cover is
-see-through. **Empty While Paused** does the same for a pause.
+**Text and Cover Files** in the same place writes `song.txt` ("Title – Artist"), `title.txt`, `artist.txt`, `album.txt`
+and `cover.png` into a folder named `Songless` inside the folder you choose, for OBS text ("Read from file") and image
+sources; your own files stay as they are. It works without the local interface. When nothing is loaded, during a Private
+Session and after quitting, the text files are empty and the cover is see-through. **Empty While Paused** does the same
+for a pause.

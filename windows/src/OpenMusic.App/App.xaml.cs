@@ -93,7 +93,7 @@ public partial class App : Application
             bool hidden;
             lock (Pending) hidden = options.Autostart && !_wanted;
             if (hidden) _window.StartHidden();
-            else _window.Activate();
+            else _window.StartShown();
             _shown = true;
         }
         catch (Exception e)

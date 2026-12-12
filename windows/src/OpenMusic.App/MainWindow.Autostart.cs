@@ -9,12 +9,18 @@ public sealed partial class MainWindow
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _trayWait;
     /// <summary>It was maximized last time: done when it first shows (maximizing shows a window).</summary>
     private bool _maximizeOnShow;
+    private TaskCompletionSource? _firstShow;
+
+    /// <summary>Done once the window is there to be seen; at once unless it started hidden. Its pages load then: at
+    /// sign-in there may be no network yet, and the window may not be opened for hours.</summary>
+    public Task Seen => _firstShow?.Task ?? Task.CompletedTask;
 
     /// <summary>At sign-in the taskbar can come after Songless: the icon is tried again until it's there. A window that
     /// can't have one shows instead, so Songless never runs without anything to open it with.</summary>
     public void StartHidden()
     {
         _hiddenToTray = true;
+        _firstShow = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Controls.CanvasLayer.InBackground = true;
         UpdateTray();
         if (_tray?.IsShown == true) return;
@@ -31,6 +37,13 @@ public sealed partial class MainWindow
             BringToFront();
         };
         _trayWait.Start();
+    }
+
+    /// <summary>A launch by hand, or Songless was opened while it was still starting with Windows.</summary>
+    public void StartShown()
+    {
+        Activate();
+        MaximizeIfWaiting();
     }
 
     private void MaximizeIfWaiting()

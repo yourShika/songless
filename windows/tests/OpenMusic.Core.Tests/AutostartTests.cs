@@ -48,6 +48,22 @@ public class AutostartTests
     }
 
     [Fact]
+    public void AnotherCopysEntryIsNotOnAndTurningItOnTakesItOver()
+    {
+        var store = new Store { Command = "\"D:\\Unzipped\\Songless.exe\" --autostart" };
+        var autostart = new Autostart(store, Exe);
+        autostart.Repair(_ => true);
+        Assert.Equal(Autostart.Status.OtherCopy, autostart.State);
+        store.Approval = [3]; // neither starts
+        Assert.Equal(Autostart.Status.Off, autostart.State);
+        store.Approval = null;
+        autostart.TurnOn();
+        Assert.Equal(Autostart.Status.On, autostart.State);
+        store.Command = $"\"{Exe.ToUpperInvariant()}\" --autostart";
+        Assert.Equal(Autostart.Status.On, autostart.State);
+    }
+
+    [Fact]
     public void AnEntryIsRepairedOnlyWhenItsProgramIsGone()
     {
         var old = "\"C:\\Old\\Songless.exe\" --autostart";
