@@ -81,7 +81,7 @@ public sealed partial class SettingsPage
             AutomationProperties.SetAutomationId(chip, "EqPreset-" + preset.RawValue());
             chip.Click += (_, _) =>
             {
-                eq.Apply(preset);
+                eq.Pick(preset, available);
                 Changed();
             };
             chips.Children.Add(chip);

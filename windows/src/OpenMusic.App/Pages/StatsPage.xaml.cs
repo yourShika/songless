@@ -14,7 +14,7 @@ using Color = Windows.UI.Color;
 namespace OpenMusic.App.Pages;
 
 /// <summary>
-/// History › Stats (iOS StatsPage.swift): what was played, from every service and every device that shares the play log
+/// Stats (iOS StatsPage.swift), from the navigation pane, the library and the history: what was played, from every service and every device that shares the play log
 /// through the hub, for a week, a month, this year or all time: minutes, songs, artists and the longest streak counting
 /// up, minutes per service, top artists and songs, and when you listen. The yearly Recap sits on top once a year has
 /// at least 10 plays.
@@ -188,7 +188,32 @@ public sealed partial class StatsPage : Page
         hours.Children.Add(Secondary(StatsParts.KindSentence(ListeningStats.Kind(stats.Hours))));
         var when = Box(Strings.T("When You Listen"), hours);
         _body.Children.Add(Columns(services, when));
-        _body.Children.Add(Columns(Box(Strings.T("Top Artists"), TopArtists(stats)), Box(Strings.T("Top Songs"), TopSongs(stats))));
+        _body.Children.Add(Columns(Box(Strings.T("Top Artists"), TopArtists(stats)), Box(Strings.T("Top Songs"), TopSongs(stats), SaveButton(stats))));
+    }
+
+    /// <summary>Makes a Songless playlist of the top songs (all 25, not only the ten shown).</summary>
+    private Button SaveButton(ListeningStats stats)
+    {
+        var button = new Button
+        {
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = 8,
+                Children = { new FontIcon { Glyph = "\uE710", FontSize = 12 }, new TextBlock { Text = Strings.T("Save as Playlist") } },
+            },
+        };
+        AutomationProperties.SetAutomationId(button, "StatsSavePlaylist");
+        AutomationProperties.SetName(button, Strings.T("Save as Playlist"));
+        ToolTipService.SetToolTip(button, Strings.T("Save as Playlist"));
+        button.Click += (_, _) =>
+        {
+            var period = (_periods.SelectedItem as SelectorBarItem)?.Text;
+            var title = string.IsNullOrEmpty(period) ? Strings.T("Top Songs") : $"{Strings.T("Top Songs")} · {period}";
+            var mix = App.Services.Mixes.Create(title, stats.TopSongs.Select(s => s.Track).ToList());
+            ShellPage.Current.ShowNotice(Strings.F("Saved as {0}", mix.Title), InfoBarSeverity.Success, Strings.T("Show"),
+                () => ShellPage.Current.Navigate("mix", mix.Id.ToString()));
+        };
+        return button;
     }
 
     /// <summary>The Songless sea green: deep on light, bright on dark.</summary>
@@ -210,10 +235,41 @@ public sealed partial class StatsPage : Page
         return Motion.Rise(tile, delay);
     }
 
-    private static StackPanel Box(string title, UIElement content)
+    /// <param name="action">A button on the title's line, at its end.</param>
+    private static StackPanel Box(string title, UIElement content, Button? action = null)
     {
         var panel = new StackPanel { Spacing = 0 };
-        panel.Children.Add(Section(title));
+        if (action is null) panel.Children.Add(Section(title));
+        else
+        {
+            var line = new Grid { ColumnSpacing = 12 };
+            line.ColumnDefinitions.Add(new ColumnDefinition());
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var text = Section(title);
+            text.TextTrimming = TextTrimming.CharacterEllipsis;
+            text.TextWrapping = TextWrapping.NoWrap;
+            line.Children.Add(text);
+            // Where both don't fit beside each other, the button keeps its icon only (its tooltip says the rest).
+            if (action.Content is StackPanel { Children: [_, TextBlock label] })
+            {
+                double full = 0;
+                line.SizeChanged += (_, e) =>
+                {
+                    if (full == 0)
+                    {
+                        var probe = Section(title);
+                        probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+                        full = probe.DesiredSize.Width + line.ColumnSpacing + action.ActualWidth;
+                    }
+                    label.Visibility = e.NewSize.Width >= full ? Visibility.Visible : Visibility.Collapsed;
+                };
+            }
+            action.VerticalAlignment = VerticalAlignment.Bottom;
+            action.Margin = new Thickness(0, 0, 0, 8);
+            Grid.SetColumn(action, 1);
+            line.Children.Add(action);
+            panel.Children.Add(line);
+        }
         var card = new Border
         {
             Child = content, Padding = new Thickness(18), CornerRadius = new CornerRadius(12),
@@ -245,7 +301,7 @@ public sealed partial class StatsPage : Page
 
     private static StackPanel TopArtists(ListeningStats stats)
     {
-        var list = new StackPanel { Spacing = 10 };
+        var list = new StackPanel { Spacing = 2 };
         var i = 0;
         foreach (var artist in stats.TopArtists.Take(5))
         {
@@ -262,8 +318,16 @@ public sealed partial class StatsPage : Page
             text.Children.Add(new TextBlock { Text = Strings.F("{0} plays · {1} min", artist.Plays, artist.Minutes), Style = Style("CardSubtitleTextStyle") });
             Grid.SetColumn(text, 2);
             row.Children.Add(text);
-            AutomationProperties.SetName(row, $"{i}. {artist.Name}, {Strings.F("{0} plays · {1} min", artist.Plays, artist.Minutes)}");
-            list.Children.Add(Motion.Rise(row, 0.15 + i * 0.05));
+            var button = RowButton(row, $"{i}. {artist.Name}, {Strings.F("{0} plays · {1} min", artist.Plays, artist.Minutes)}");
+            AutomationProperties.SetAutomationId(button, $"StatsArtist-{i}");
+            if (artist.ArtistId is { } id)
+            {
+                button.Click += (_, _) => ShellPage.Current.Navigate("artist", AppServices.PageId(artist.Provider, id));
+                button.ContextFlyout = MediaMenus.ForArtist(new Artist { ProviderID = id, Provider = artist.Provider, Name = artist.Name, Artwork = artist.Artwork });
+            }
+            // An old play can carry the name only: the search has the artist then.
+            else button.Click += (_, _) => ShellPage.Current.Navigate("search", artist.Name);
+            list.Children.Add(Motion.Rise(button, 0.15 + i * 0.05));
         }
         return list;
     }
@@ -294,23 +358,44 @@ public sealed partial class StatsPage : Page
             var count = new TextBlock { Text = $"{song.Plays}×", Style = Style("SecondaryBodyTextStyle"), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(count, 3);
             row.Children.Add(count);
-            var button = new Button
-            {
-                Content = row, Padding = new Thickness(6, 4, 10, 4), BorderThickness = new Thickness(0),
-                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            };
-            AutomationProperties.SetName(button, $"{i + 1}. {song.Track.DisplayTitle}, {song.Track.ArtistLine}, {song.Plays}×");
+            var button = RowButton(row, $"{i + 1}. {song.Track.DisplayTitle}, {song.Track.ArtistLine}, {song.Plays}×");
             button.Click += (_, _) => App.Services.Player.Play(songs, startAt: index, context: context);
             button.ContextFlyout = MediaMenus.ForTrack(song.Track, () => (songs, index, context));
-            list.Children.Add(Motion.Rise(button, 0.15 + i * 0.04));
+            var more = new Button
+            {
+                Content = "\uE712", Style = Style("BarIconButtonStyle"), VerticalAlignment = VerticalAlignment.Center,
+                Flyout = MediaMenus.ForTrack(song.Track, () => (songs, index, context)),
+            };
+            AutomationProperties.SetName(more, $"{Strings.T("More")}: {song.Track.DisplayTitle}");
+            AutomationProperties.SetAutomationId(more, $"StatsSongMore-{i + 1}");
+            ToolTipService.SetToolTip(more, Strings.T("More"));
+            var line = new Grid { ColumnSpacing = 2 };
+            line.ColumnDefinitions.Add(new ColumnDefinition());
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.Children.Add(button);
+            Grid.SetColumn(more, 1);
+            line.Children.Add(more);
+            list.Children.Add(Motion.Rise(line, 0.15 + i * 0.04));
         }
         return list;
     }
 
+    private static Button RowButton(UIElement row, string name)
+    {
+        var button = new Button
+        {
+            Content = row, Padding = new Thickness(6, 4, 10, 4), BorderThickness = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+        };
+        AutomationProperties.SetName(button, name);
+        return button;
+    }
+
     private static TextBlock Rank(int rank) => new()
     {
-        Text = rank.ToString(CultureInfo.CurrentCulture), FontWeight = Microsoft.UI.Text.FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center,
-        HorizontalAlignment = HorizontalAlignment.Center, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        // The style's color follows the window's theme, which can differ from the app's.
+        Text = rank.ToString(CultureInfo.CurrentCulture), Style = Style("SecondaryBodyTextStyle"), FontWeight = Microsoft.UI.Text.FontWeights.Bold,
+        VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
     };
 }

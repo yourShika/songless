@@ -40,9 +40,12 @@ public sealed class CollectionDownloadRow : StackPanel
         AutomationProperties.SetAutomationId(_remove, "CollectionRemoveDownloads");
         AutomationProperties.SetAutomationId(_keep, "CollectionKeepDownloaded");
         _remove.Content = Strings.T("Remove Downloads");
-        var keepLabel = new TextBlock { Text = Strings.T("Keep Downloaded"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-        AutomationProperties.SetName(_keep, Strings.T("Keep Downloaded"));
-        ToolTipService.SetToolTip(_keep, Strings.T("New songs download by themselves."));
+        // An album gets no new songs: there the switch keeps the whole album on this PC.
+        var album = collection.Kind == "album";
+        var keep = album ? Strings.T("Keep Offline") : Strings.T("Keep Downloaded");
+        var keepLabel = new TextBlock { Text = keep, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        AutomationProperties.SetName(_keep, keep);
+        ToolTipService.SetToolTip(_keep, album ? Strings.T("The whole album stays on this PC.") : Strings.T("New songs download by themselves."));
         Children.Add(icon);
         Children.Add(_status);
         Children.Add(_download);

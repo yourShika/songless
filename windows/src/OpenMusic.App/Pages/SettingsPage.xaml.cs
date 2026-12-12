@@ -229,32 +229,38 @@ public sealed partial class SettingsPage : Page
     {
         var player = S.Player;
         var options = new List<(string, string)> { ("off", T("Off")) };
-        foreach (var m in new[] { 5, 10, 15, 30, 45, 60, 90 }) options.Add((m.ToString(System.Globalization.CultureInfo.InvariantCulture), F("{0} min", m)));
+        foreach (var m in SleepTimerMenu.Minutes) options.Add((m.ToString(System.Globalization.CultureInfo.InvariantCulture), F("{0} min", m)));
         options.Add(("end", T("End of Song")));
-        var current = player.SleepTimer.Kind switch
+        string Current() => player.SleepTimer.Kind switch
         {
             SleepTimerKind.EndOfTrack => "end",
             SleepTimerKind.Off => "off",
             _ => S.Settings.Values.SleepTimerMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture),
         };
+        ComboBox? box = null;
+        var following = false;
         var caption = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap };
         void Update()
         {
             caption.Text = player.SleepTimerRemaining is { } left
                 ? F("Music stops in {0}.", TimeSpan.FromSeconds(Math.Ceiling(left)).ToString(left >= 3600 ? @"h\:mm\:ss" : @"m\:ss", System.Globalization.CultureInfo.InvariantCulture))
                 : player.SleepTimer.Kind == SleepTimerKind.EndOfTrack ? T("Music stops when this song ends.") : T("Stop the music after a while.");
+            // Set or turned off in the player bar or the tray menu, or run out.
+            var index = options.FindIndex(o => o.Item1 == Current());
+            if (box is null || index < 0 || box.SelectedIndex == index || box.IsDropDownOpen) return;
+            following = true;
+            box.SelectedIndex = index;
+            following = false;
         }
-        var combo = Combo(options, current, tag =>
+        var combo = box = Combo(options, Current(), tag =>
         {
+            if (following) return;
             switch (tag)
             {
                 case "off": player.CancelSleepTimer(); break;
                 case "end": player.SetSleepTimerEndOfTrack(); break;
                 default:
-                    var minutes = int.Parse(tag, System.Globalization.CultureInfo.InvariantCulture);
-                    S.Settings.Values.SleepTimerMinutes = minutes;
-                    S.Settings.Save();
-                    player.SetSleepTimer(minutes);
+                    SleepTimerMenu.Start(int.Parse(tag, System.Globalization.CultureInfo.InvariantCulture));
                     break;
             }
             Update();
@@ -379,7 +385,7 @@ public sealed partial class SettingsPage : Page
             Toggle(values.Canvas, on => { values.Canvas = on; S.Settings.Save(); }, "CanvasSwitch")));
         Body.Children.Add(Card("", T("Song-Colored Progress Bar"), T("The progress bar takes the color of the song's artwork."),
             Toggle(values.SongColoredProgress, on => { values.SongColoredProgress = on; S.Settings.Save(); }, "SongColoredSwitch")));
-        Body.Children.Add(Card("", T("Clean Up Song Titles"), T("Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same."),
+        Body.Children.Add(Card("\uE8AC", T("Clean Up Song Titles"), T("Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same."),
             Toggle(values.CleanTitles, on => { values.CleanTitles = on; S.Settings.Save(); }, "CleanTitlesSwitch")));
         Body.Children.Add(KeepScreenOnCard());
     }
@@ -605,8 +611,6 @@ public sealed partial class SettingsPage : Page
         var icon = new Image { Source = new BitmapImage(new Uri("ms-appx:///Assets/Songless.png")), Width = 48, Height = 48 };
         Body.Children.Add(Card(icon, ProductInfo.Name, text, null, "AboutCard"));
         AddAboutLinks();
-        Body.Children.Add(Card("", T("Open Source"),
-            F("{0} is open source: a fork of {1}, under the MIT License. Not affiliated with YouTube, Google, Spotify or SoundCloud.", ProductInfo.Name, ProductInfo.UpstreamName), null));
         BuildUpdatesSection(); // win-update
     }
 

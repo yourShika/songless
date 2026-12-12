@@ -56,7 +56,8 @@ public sealed class CardItem
                 ? a.Album.ArtistLine
                 : $"{Format.AlbumKind(a.Album.Kind)} · {a.Album.ArtistLine}",
             MediaItem.PlaylistItem p => p.Playlist.Summary ?? p.Playlist.Owner ?? "",
-            MediaItem.ArtistItem a => a.Artist.Subtitle ?? "Artist",
+            // Spotify's artists carry just "Artist" there.
+            MediaItem.ArtistItem a => a.Artist.Subtitle is { } about and not "Artist" ? about : Strings.T("Artist"),
             MediaItem.TrackItem t => t.Track.ArtistLine,
             _ => "",
         };
@@ -245,10 +246,10 @@ public sealed class SearchSuggestion
         Text = item.DisplayTitle,
         Detail = item switch
         {
-            MediaItem.ArtistItem => "Artist",
-            MediaItem.TrackItem t => $"Song · {t.Track.ArtistLine}",
+            MediaItem.ArtistItem => Strings.T("Artist"),
+            MediaItem.TrackItem t => $"{Strings.T("Song")} · {t.Track.ArtistLine}",
             MediaItem.AlbumItem a => $"{Format.AlbumKind(a.Album.Kind)} · {a.Album.ArtistLine}",
-            MediaItem.PlaylistItem p => $"Playlist · {p.Playlist.Owner}",
+            MediaItem.PlaylistItem p => p.Playlist.Owner is { Length: > 0 } owner ? $"{Strings.T("Playlist")} · {owner}" : Strings.T("Playlist"),
             _ => "",
         },
         Artwork = item.Artwork?.Url(64),

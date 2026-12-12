@@ -1180,6 +1180,10 @@
     <value>Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.</value>
     <comment>Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.</comment>
   </data>
+  <data name="T_382B0F47" xml:space="preserve">
+    <value>Insert</value>
+    <comment>Insert Key</comment>
+  </data>
   <data name="T_3833E145" xml:space="preserve">
     <value>The YouTube Music sign-in from your other device couldn't be read. Update {0} on both devices.</value>
     <comment>The YouTube Music sign-in from your other device couldn't be read. Update {0} on both devices.</comment>
@@ -1191,6 +1195,10 @@
   <data name="T_38ADBB1B" xml:space="preserve">
     <value>Use {0}'s Server</value>
     <comment>Use {0}'s Server</comment>
+  </data>
+  <data name="T_38AF8F9C" xml:space="preserve">
+    <value>Right</value>
+    <comment>Right Arrow</comment>
   </data>
   <data name="T_3915DF92" xml:space="preserve">
     <value>Songless {0} is available. See Settings.</value>
@@ -1596,6 +1604,10 @@
     <value>Using without an account</value>
     <comment>Using without an account</comment>
   </data>
+  <data name="T_5275BCC9" xml:space="preserve">
+    <value>Left</value>
+    <comment>Left Arrow</comment>
+  </data>
   <data name="T_528ED16E" xml:space="preserve">
     <value>Too many tries. Wait a minute, then send a new code.</value>
     <comment>Too many tries. Wait a minute, then send a new code.</comment>
@@ -1847,6 +1859,10 @@
   <data name="T_5F52C28B" xml:space="preserve">
     <value>You're Offline</value>
     <comment>You're Offline</comment>
+  </data>
+  <data name="T_5F8C4F21" xml:space="preserve">
+    <value>Home</value>
+    <comment>Home Key</comment>
   </data>
   <data name="T_604605DA" xml:space="preserve">
     <value>6-digit code</value>
@@ -2543,6 +2559,10 @@
   <data name="T_84807FBA" xml:space="preserve">
     <value>No Albums</value>
     <comment>No Albums</comment>
+  </data>
+  <data name="T_84CC17D9" xml:space="preserve">
+    <value>Up</value>
+    <comment>Up Arrow</comment>
   </data>
   <data name="T_84F219E2" xml:space="preserve">
     <value>Only Forget the Hub Here</value>
@@ -3319,6 +3339,10 @@
   <data name="T_B25E17D9" xml:space="preserve">
     <value>Try All Again</value>
     <comment>Try All Again</comment>
+  </data>
+  <data name="T_B2B36745" xml:space="preserve">
+    <value>Delete</value>
+    <comment>Delete Key</comment>
   </data>
   <data name="T_B2D3579B" xml:space="preserve">
     <value>Too many tries. Wait a moment and try again.</value>
@@ -4248,6 +4272,10 @@
     <value>This replaces the pairing with {0}.</value>
     <comment>This replaces the pairing with {0}.</comment>
   </data>
+  <data name="T_E93EFF65" xml:space="preserve">
+    <value>End</value>
+    <comment>End Key</comment>
+  </data>
   <data name="T_E944958C" xml:space="preserve">
     <value>Set Up the Hub</value>
     <comment>Set Up the Hub</comment>
@@ -4403,6 +4431,10 @@
   <data name="T_F40D8E05" xml:space="preserve">
     <value>Resend Code in {0} s</value>
     <comment>Resend Code in {0} s</comment>
+  </data>
+  <data name="T_F4A831AC" xml:space="preserve">
+    <value>Down</value>
+    <comment>Down Arrow</comment>
   </data>
   <data name="T_F4A8C527" xml:space="preserve">
     <value>Unfollow</value>

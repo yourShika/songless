@@ -460,6 +460,10 @@
     <value>Nicht gefunden ({0})</value>
     <comment>Not found ({0})</comment>
   </data>
+  <data name="T_0F8E744F" xml:space="preserve">
+    <value>Offline behalten</value>
+    <comment>Keep Offline</comment>
+  </data>
   <data name="T_0F9DF142" xml:space="preserve">
     <value>Songless {0} ist da</value>
     <comment>Songless {0} is available</comment>
@@ -1020,6 +1024,10 @@
     <value>EP</value>
     <comment>EP</comment>
   </data>
+  <data name="T_231FE044" xml:space="preserve">
+    <value>Von {0} abgemeldet</value>
+    <comment>Signed out of {0}</comment>
+  </data>
   <data name="T_232D579F" xml:space="preserve">
     <value>Mit einem Hub koppeln</value>
     <comment>Pair With a Hub</comment>
@@ -1556,6 +1564,10 @@
     <value>Bei YouTube Music angemeldet als {0}</value>
     <comment>Signed in to YouTube Music as {0}</comment>
   </data>
+  <data name="T_329313E6" xml:space="preserve">
+    <value>Als Playlist sichern</value>
+    <comment>Save as Playlist</comment>
+  </data>
   <data name="T_32BDD954" xml:space="preserve">
     <value>Durch ein Browser-Cookie ersetzen</value>
     <comment>Replace with a browser cookie</comment>
@@ -1716,6 +1728,10 @@
     <value>Benachrichtigungen</value>
     <comment>Notifications</comment>
   </data>
+  <data name="T_382B0F47" xml:space="preserve">
+    <value>Einfg</value>
+    <comment>Insert Key</comment>
+  </data>
   <data name="T_3833E145" xml:space="preserve">
     <value>Die YouTube-Music-Anmeldung von deinem anderen Gerät konnte nicht gelesen werden. Aktualisiere {0} auf beiden Geräten.</value>
     <comment>The YouTube Music sign-in from your other device couldn't be read. Update {0} on both devices.</comment>
@@ -1755,6 +1771,10 @@
   <data name="T_38ADBB1B" xml:space="preserve">
     <value>Server von {0} verwenden</value>
     <comment>Use {0}'s Server</comment>
+  </data>
+  <data name="T_38AF8F9C" xml:space="preserve">
+    <value>Pfeil rechts</value>
+    <comment>Right Arrow</comment>
   </data>
   <data name="T_38B9F4B2" xml:space="preserve">
     <value>Lückenlose Alben</value>
@@ -2027,6 +2047,10 @@
   <data name="T_43352167" xml:space="preserve">
     <value>E-Mail</value>
     <comment>Email</comment>
+  </data>
+  <data name="T_4341E6DF" xml:space="preserve">
+    <value>Bild auf</value>
+    <comment>Page Up</comment>
   </data>
   <data name="T_435CC1C2" xml:space="preserve">
     <value>Der Befehl ist abgelaufen, bevor er {0} erreicht hat.</value>
@@ -2396,6 +2420,10 @@
     <value>Öffne im Quellcode von {0} den Ordner sync/self-host, trage deine Clerk-Schlüssel in .env ein und führe ./deploy.sh aus. Dafür brauchst du Docker oder Podman.</value>
     <comment>In the {0} source, open sync/self-host, put your Clerk keys in .env and run ./deploy.sh. It needs Docker or Podman.</comment>
   </data>
+  <data name="T_51CBE0FE" xml:space="preserve">
+    <value>Die Einrichtung ist noch nicht fertig</value>
+    <comment>The setup isn't finished</comment>
+  </data>
   <data name="T_521C53CF" xml:space="preserve">
     <value>Deine Geräte erscheinen hier.</value>
     <comment>Your devices show up here.</comment>
@@ -2415,6 +2443,10 @@
   <data name="T_526BD9E4" xml:space="preserve">
     <value>Kopple nur mit einem Hub, den du selbst betreibst. Ein gekoppelter Hub sieht, was dieser PC spielt, und kann ihn steuern.</value>
     <comment>Pair only with a hub you run yourself. A paired hub sees what this PC plays and can control it.</comment>
+  </data>
+  <data name="T_5275BCC9" xml:space="preserve">
+    <value>Pfeil links</value>
+    <comment>Left Arrow</comment>
   </data>
   <data name="T_528ED16E" xml:space="preserve">
     <value>Zu viele Versuche. Warte eine Minute und fordere dann einen neuen Code an.</value>
@@ -2539,6 +2571,10 @@
   <data name="T_55F6025E" xml:space="preserve">
     <value>Auf {0} pausiert</value>
     <comment>Paused on {0}</comment>
+  </data>
+  <data name="T_55F680BA" xml:space="preserve">
+    <value>Nicht mit YouTube, Google, Spotify oder SoundCloud verbunden.</value>
+    <comment>Not affiliated with YouTube, Google, Spotify or SoundCloud.</comment>
   </data>
   <data name="T_55F9B238" xml:space="preserve">
     <value>Auf {0} erstellen</value>
@@ -2819,6 +2855,10 @@
   <data name="T_5F86181C" xml:space="preserve">
     <value>{0} Sync ist im Demomodus aus.</value>
     <comment>{0} Sync isn't on in demo runs.</comment>
+  </data>
+  <data name="T_5F8C4F21" xml:space="preserve">
+    <value>Pos1</value>
+    <comment>Home Key</comment>
   </data>
   <data name="T_5F9270B8" xml:space="preserve">
     <value>Das Foto lässt sich nicht lesen.</value>
@@ -3303,6 +3343,10 @@
   <data name="T_6EBC2674" xml:space="preserve">
     <value>Effekt</value>
     <comment>Effect</comment>
+  </data>
+  <data name="T_6F2CAC9D" xml:space="preserve">
+    <value>Wenn du mit Spotify fertig bist, geht es hier weiter.</value>
+    <comment>When you're done with Spotify, go on from here.</comment>
   </data>
   <data name="T_6F4E5761" xml:space="preserve">
     <value>Öffne {0} auf {1}, um diesen PC freizugeben. Bis dahin bleiben deine Anmeldungen und was anderswo läuft hier gesperrt.</value>
@@ -3872,6 +3916,10 @@
     <value>Keine Alben</value>
     <comment>No Albums</comment>
   </data>
+  <data name="T_84CC17D9" xml:space="preserve">
+    <value>Pfeil hoch</value>
+    <comment>Up Arrow</comment>
+  </data>
   <data name="T_84F1E406" xml:space="preserve">
     <value>Konto wechseln …</value>
     <comment>Switch Account…</comment>
@@ -3915,6 +3963,10 @@
   <data name="T_863F19EE" xml:space="preserve">
     <value>Gestoppt</value>
     <comment>Stopped</comment>
+  </data>
+  <data name="T_8644F384" xml:space="preserve">
+    <value>Strg</value>
+    <comment>Ctrl</comment>
   </data>
   <data name="T_8650E9F5" xml:space="preserve">
     <value>Serverwechsel fehlgeschlagen</value>
@@ -4107,6 +4159,10 @@
   <data name="T_8DA9FDC0" xml:space="preserve">
     <value>Beim Schließen in den Infobereich</value>
     <comment>Close to Tray</comment>
+  </data>
+  <data name="T_8DB7EA09" xml:space="preserve">
+    <value>Einrichtung fortsetzen</value>
+    <comment>Continue Setup</comment>
   </data>
   <data name="T_8DC21305" xml:space="preserve">
     <value>Kopiert</value>
@@ -4636,6 +4692,10 @@
     <value>Geräte einrichten …</value>
     <comment>Set Up Devices…</comment>
   </data>
+  <data name="T_A1CBF950" xml:space="preserve">
+    <value>Das ganze Album bleibt auf diesem PC.</value>
+    <comment>The whole album stays on this PC.</comment>
+  </data>
   <data name="T_A1D7F0D9" xml:space="preserve">
     <value>Deine Mediathek konnte nicht geändert werden. {0}</value>
     <comment>Couldn't change your library. {0}</comment>
@@ -4787,6 +4847,14 @@
   <data name="T_A73AE30C" xml:space="preserve">
     <value>Knöpfe, Schalter und der laufende Song. Automatisch nimmt die Farbe aus dem Cover des Songs; bei grauen Covern bleibt es das Meergrün von Songless.</value>
     <comment>Buttons, switches and the playing song. Automatic takes the color from the song's cover; a gray cover gets Songless's sea green.</comment>
+  </data>
+  <data name="T_A8186BCB" xml:space="preserve">
+    <value>{0}: nicht angemeldet</value>
+    <comment>{0}: not signed in</comment>
+  </data>
+  <data name="T_A82B91A9" xml:space="preserve">
+    <value>Von {0} abmelden …</value>
+    <comment>Sign Out of {0}…</comment>
   </data>
   <data name="T_A846F211" xml:space="preserve">
     <value>Wähle einen Song zum Starten</value>
@@ -5056,6 +5124,10 @@
     <value>Abspielen oder Pause</value>
     <comment>Play or Pause</comment>
   </data>
+  <data name="T_B131744B" xml:space="preserve">
+    <value>Der Songtext konnte nicht geladen werden</value>
+    <comment>Lyrics couldn't be loaded</comment>
+  </data>
   <data name="T_B1360C38" xml:space="preserve">
     <value>Mit Google anmelden</value>
     <comment>Sign In with Google</comment>
@@ -5111,6 +5183,10 @@
   <data name="T_B26BDC1B" xml:space="preserve">
     <value>YouTube Music durchsuchen</value>
     <comment>Search YouTube Music</comment>
+  </data>
+  <data name="T_B2B36745" xml:space="preserve">
+    <value>Entf</value>
+    <comment>Delete Key</comment>
   </data>
   <data name="T_B2C3D406" xml:space="preserve">
     <value>Konnte hier nicht weiterspielen</value>
@@ -5381,7 +5457,7 @@
     <comment>Lyrics Alignment</comment>
   </data>
   <data name="T_BBD15D06" xml:space="preserve">
-    <value>Downloads pausieren</value>
+    <value>Downloads sind pausiert</value>
     <comment>Downloads are paused</comment>
   </data>
   <data name="T_BBE4371E" xml:space="preserve">
@@ -5563,6 +5639,10 @@
   <data name="T_C1C1265B" xml:space="preserve">
     <value>Zufällig &amp; Entdecken</value>
     <comment>Shuffle &amp; Discover</comment>
+  </data>
+  <data name="T_C1C43225" xml:space="preserve">
+    <value>Leertaste</value>
+    <comment>Space</comment>
   </data>
   <data name="T_C214A513" xml:space="preserve">
     <value>Das sind {0} Stunden Musik.</value>
@@ -6568,6 +6648,10 @@
     <value>Das ersetzt die Kopplung mit {0}.</value>
     <comment>This replaces the pairing with {0}.</comment>
   </data>
+  <data name="T_E93EFF65" xml:space="preserve">
+    <value>Ende</value>
+    <comment>End Key</comment>
+  </data>
   <data name="T_E944958C" xml:space="preserve">
     <value>Hub einrichten</value>
     <comment>Set Up the Hub</comment>
@@ -6643,6 +6727,10 @@
   <data name="T_EBA73F68" xml:space="preserve">
     <value>Streamformat</value>
     <comment>Stream Format</comment>
+  </data>
+  <data name="T_EBB3047A" xml:space="preserve">
+    <value>Bild ab</value>
+    <comment>Page Down</comment>
   </data>
   <data name="T_EBFEA55F" xml:space="preserve">
     <value>Neue Songs nicht mehr laden</value>
@@ -6832,6 +6920,10 @@
     <value>Globale Tastenkürzel</value>
     <comment>Global Hotkeys</comment>
   </data>
+  <data name="T_F4A831AC" xml:space="preserve">
+    <value>Pfeil runter</value>
+    <comment>Down Arrow</comment>
+  </data>
   <data name="T_F4A8C527" xml:space="preserve">
     <value>Nicht mehr folgen</value>
     <comment>Unfollow</comment>
@@ -6935,6 +7027,10 @@
   <data name="T_F9941D7A" xml:space="preserve">
     <value>Der Equalizer läuft auf diesem PC nicht, deshalb blendet Flow ohne Filter und Echo über.</value>
     <comment>The equalizer can't run on this PC, so Flow crossfades without filters or echo.</comment>
+  </data>
+  <data name="T_F9BD04E7" xml:space="preserve">
+    <value>Umschalt</value>
+    <comment>Shift</comment>
   </data>
   <data name="T_FA03DE70" xml:space="preserve">
     <value>{0} wird nicht unterstützt.</value>

@@ -92,7 +92,7 @@ internal static class StatsParts
                 HorizontalAlignment = i == 0 ? HorizontalAlignment.Left : i == marks.Length - 1 ? HorizontalAlignment.Right : HorizontalAlignment.Center,
             };
             if (labels is not null) text.Foreground = labels;
-            else text.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+            else text.Style = Ui.Style("OpenMusicSecondaryCaptionStyle"); // its color follows the window's theme
             Grid.SetColumn(text, i);
             axis.Children.Add(text);
         }

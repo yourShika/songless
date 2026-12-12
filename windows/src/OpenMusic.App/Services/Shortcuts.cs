@@ -64,10 +64,23 @@ public static class Shortcuts
     /// <summary>A tooltip naming the shortcut: "Lyrics (Ctrl+L)", with the label already translated.</summary>
     public static string Tip(string label, string id) => KeysFor(id) is { Length: > 0 } keys ? $"{label} ({keys})" : label;
 
-    /// <summary>Key names in the language in use (German keyboards say Strg and Umschalt).</summary>
+    /// <summary>Key names in the language in use (German keyboards say Strg and Umschalt). Words that mean something else
+    /// elsewhere in the app ("Left" is an alignment, "Home" a page) have names of their own here.</summary>
     public static string KeysText(string keys) => string.Join("+", keys.Split('+').Select(k => k switch
     {
-        "Ctrl" or "Shift" or "Alt" or "Space" or "Left" or "Right" or "Up" or "Down" => Strings.T(k),
+        "Ctrl" => Strings.T("Ctrl"),
+        "Shift" => Strings.T("Shift"),
+        "Space" => Strings.T("Space"),
+        "Left" => Strings.T("Left Arrow"),
+        "Right" => Strings.T("Right Arrow"),
+        "Up" => Strings.T("Up Arrow"),
+        "Down" => Strings.T("Down Arrow"),
+        "PageUp" => Strings.T("Page Up"),
+        "PageDown" => Strings.T("Page Down"),
+        "Home" => Strings.T("Home Key"),
+        "End" => Strings.T("End Key"),
+        "Insert" => Strings.T("Insert Key"),
+        "Delete" => Strings.T("Delete Key"),
         _ => k,
     }));
 
@@ -116,7 +129,8 @@ public static class Shortcuts
     /// <summary>Help › Keyboard Shortcuts.</summary>
     public static async Task ShowDialogAsync()
     {
-        var list = new StackPanel { Spacing = 4, MinWidth = 420 };
+        // In a narrow window the dialog is narrower than its usual width: the texts wrap then instead of being cut off.
+        var list = new StackPanel { Spacing = 4, MinWidth = ShellPage.Current.ActualWidth < 600 ? 0 : 420 };
         foreach (var group in All.GroupBy(s => s.Group))
         {
             list.Children.Add(new TextBlock
@@ -130,7 +144,7 @@ public static class Shortcuts
                 var row = new Grid { ColumnSpacing = 24, Padding = new Thickness(0, 3, 0, 3) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                row.Children.Add(new TextBlock { Text = Strings.T(byAction.Key), VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(new TextBlock { Text = Strings.T(byAction.Key), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
                 var keys = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
                 foreach (var s in byAction) keys.Children.Add(KeyCap(KeysText(s.Keys)));
                 Grid.SetColumn(keys, 1);
@@ -142,7 +156,7 @@ public static class Shortcuts
         var mouse = new Grid { ColumnSpacing = 24, Padding = new Thickness(0, 3, 0, 3) };
         mouse.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         mouse.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        mouse.Children.Add(new TextBlock { Text = Strings.T("Back and Forward"), VerticalAlignment = VerticalAlignment.Center });
+        mouse.Children.Add(new TextBlock { Text = Strings.T("Back and Forward"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
         var buttons = KeyCap(Strings.T("Mouse Side Buttons"));
         Grid.SetColumn(buttons, 1);
         mouse.Children.Add(buttons);
