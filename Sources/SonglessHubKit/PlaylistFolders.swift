@@ -26,7 +26,8 @@ public struct FolderRecord: Codable, Sendable, Hashable {
     }
 }
 
-/// Where a playlist stands; its id is a `PlaylistRef`. One that is in no folder and not pinned has no record.
+/// Where a playlist stands; its id is a `PlaylistRef`. One that is in no folder and not pinned has no record. An album can
+/// be pinned too.
 public struct PlaceRecord: Codable, Sendable, Hashable {
     /// The folder's id. A folder that isn't there (deleted on another device) counts as none.
     public var folder: String?
@@ -61,7 +62,8 @@ extension SharedSpec where Value == PlaceRecord {
     public static var place: SharedSpec<PlaceRecord> { SharedSpec("place", cap: 5000, whenFull: .refuse) }
 }
 
-/// A playlist of any kind: `mix:<UUID>` for a Songless one, `<provider>:<playlistId>` for a service's.
+/// A playlist of any kind: `mix:<UUID>` for a Songless one, `<provider>:<playlistId>` for a service's. And an album, which
+/// can only be pinned: `<provider>:album:<albumId>`.
 public struct PlaylistRef: Sendable, Hashable, Identifiable {
     public let id: String
 
@@ -73,13 +75,26 @@ public struct PlaylistRef: Sendable, Hashable, Identifiable {
     /// A service's playlist (`provider` as in `Track`: `youtubeMusic`, `spotify`, `soundcloud`).
     public static func service(_ provider: String, _ playlistID: String) -> PlaylistRef { PlaylistRef(id: provider + ":" + playlistID) }
 
+    /// A service's album.
+    public static func album(_ provider: String, _ albumID: String) -> PlaylistRef { PlaylistRef(id: provider + ":" + albumPart + albumID) }
+
+    private static let albumPart = "album:"
+
     public var mixID: UUID? { id.hasPrefix("mix:") ? UUID(uuidString: String(id.dropFirst(4))) : nil }
 
-    /// The service and its playlist id. Nil for a Songless playlist.
-    public var service: (provider: String, playlistID: String)? {
+    /// The service and its playlist id. Nil for a Songless playlist and for an album.
+    public var service: (provider: String, playlistID: String)? { parts.flatMap { $0.rest.hasPrefix(Self.albumPart) ? nil : ($0.provider, $0.rest) } }
+
+    /// The service and its album id. Nil for a playlist.
+    public var album: (provider: String, albumID: String)? {
+        guard let parts, parts.rest.hasPrefix(Self.albumPart), parts.rest.count > Self.albumPart.count else { return nil }
+        return (parts.provider, String(parts.rest.dropFirst(Self.albumPart.count)))
+    }
+
+    private var parts: (provider: String, rest: String)? {
         guard let colon = id.firstIndex(of: ":"), !id.hasPrefix("mix:") else { return nil }
-        let playlist = String(id[id.index(after: colon)...])
-        return playlist.isEmpty || colon == id.startIndex ? nil : (String(id[..<colon]), playlist)
+        let rest = String(id[id.index(after: colon)...])
+        return rest.isEmpty || colon == id.startIndex ? nil : (String(id[..<colon]), rest)
     }
 }
 
@@ -236,7 +251,7 @@ public final class PlaylistFolders {
 
     // MARK: Pins
 
-    /// A service's playlists that are pinned, in the order they were pinned. (Songless playlists: `Mix.pinned`.)
+    /// A service's playlists and albums that are pinned, in the order they were pinned. (Songless playlists: `Mix.pinned`.)
     public var pinned: [PlaylistRef] {
         var found: [(id: String, at: Int64)] = []
         for (id, place) in places.all {
@@ -249,15 +264,46 @@ public final class PlaylistFolders {
     /// When a service's playlist was pinned (unix ms), to sort it among the pinned Songless playlists. Nil: it isn't.
     public func pinnedAt(_ playlist: PlaylistRef) -> Int64? { playlist.mixID == nil ? places[playlist.id]?.pinned : nil }
 
-    /// Pins a service's playlist to the top of Library, after the ones that are pinned, or unpins it. False for a Songless
+    /// Pins a service's playlist or album to the top of Library, after the ones that are pinned, or unpins it. False for a Songless
     /// playlist (`MixStore.setPinned`) and when there is no room.
     @discardableResult
-    public func setPinned(_ playlist: PlaylistRef, _ on: Bool, title: String? = nil, cover: String? = nil) -> Bool {
-        guard playlist.service != nil else { return false }
+    public func setPinned(_ playlist: PlaylistRef, _ on: Bool, title: String? = nil, cover: String? = nil, after: Int64 = 0) -> Bool {
+        guard playlist.service != nil || playlist.album != nil else { return false }
         if (places[playlist.id]?.pinned != nil) == on { return true }
-        let last = places.all.values.compactMap(\.pinned).max() ?? 0
+        let last = max(after, places.all.values.compactMap(\.pinned).max() ?? 0)
         let at = max(store.now(), last + 1)
         return write([playlist], about: title.map { [playlist: ($0, cover)] } ?? [:]) { $0.pinned = on ? at : nil }
+    }
+
+    /// The order of the pins, moved by hand (`pinOrder`): the pins of a service's playlists and albums get these times.
+    public func setPinTimes(_ times: [PlaylistRef: Int64]) {
+        var records: [String: PlaceRecord] = [:]
+        for (playlist, at) in times where playlist.mixID == nil {
+            guard var place = places[playlist.id], place.pinned != nil, place.pinned != at else { continue }
+            place.pinned = at
+            records[playlist.id] = place
+        }
+        places.set(records)
+    }
+
+    /// Moves one of the pins (`pins`: in their order, with their times, Songless playlists and the rest together) to another
+    /// place: the times that make it so, only for those whose time changes. Whole seconds, which is all a Songless playlist
+    /// keeps; all get new times when there is no room between two.
+    public static func pinOrder(_ pins: [(id: PlaylistRef, at: Int64)], moving from: Int, to: Int, now: Int64) -> [PlaylistRef: Int64] {
+        guard pins.indices.contains(from) else { return [:] }
+        var list = pins
+        let moved = list.remove(at: from)
+        let to = min(max(0, to), list.count)
+        guard to != from else { return [:] }
+        let before = to > 0 ? list[to - 1].at : nil, after = to < list.count ? list[to].at : nil
+        let at: Int64 = before.map { ($0 / 1000 + 1) * 1000 } ?? after.map { ($0 - 1) / 1000 * 1000 } ?? now
+        if at > 0, before.map({ $0 < at }) ?? true, after.map({ at < $0 }) ?? true { return [moved.id: at] }
+        list.insert(moved, at: to)
+        // All before now, so the next one that is pinned still comes last.
+        let first = now / 1000 - Int64(list.count)
+        var times: [PlaylistRef: Int64] = [:]
+        for (i, pin) in list.enumerated() where pin.at != (first + Int64(i)) * 1000 { times[pin.id] = (first + Int64(i)) * 1000 }
+        return times
     }
 
     /// What is kept about a playlist: its title and cover when it was put into a folder or pinned.

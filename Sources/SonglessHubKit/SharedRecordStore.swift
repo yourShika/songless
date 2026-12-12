@@ -17,6 +17,8 @@ public final class SharedRecordStore {
         // shared-collections:begin
         SharedSpec<FolderRecord>.folder,
         SharedSpec<PlaceRecord>.place,
+        SharedSpec<SmartRules>.rule,
+        SharedSpec<PlaylistLink>.link,
         // shared-collections:end
     ]
 

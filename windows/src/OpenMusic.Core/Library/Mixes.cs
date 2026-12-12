@@ -153,6 +153,21 @@ public sealed class MixStore
         Touch(i, _mixes[i] with { Tracks = list });
     }
 
+    /// <summary>All of its songs at once, in this order: what a smart playlist found, an order made for Flow, Clean Up.
+    /// Nothing happens when they are the same songs in the same order.</summary>
+    /// <param name="keep">What is replaced stays as an earlier version.</param>
+    public bool SetTracks(Guid id, IEnumerable<Track> tracks, bool keep = false)
+    {
+        var i = Index(id);
+        if (i < 0) return false;
+        var list = Unique(Songs(tracks));
+        if (list.Select(t => t.Id).SequenceEqual(_mixes[i].Tracks.Select(t => t.Id))) return false;
+        var mix = _mixes[i] with { Tracks = list };
+        if (keep) Keep(KeptMix.Replacing(_mixes[i], mix, _kept, _clock(), fromHub: false));
+        Touch(i, mix);
+        return true;
+    }
+
     public void Rename(Guid id, string title)
     {
         var name = title.Trim();
@@ -189,6 +204,15 @@ public sealed class MixStore
         if (pinned && _mixes.Where(m => m.Pinned is not null).Select(m => m.Pinned!.Value).DefaultIfEmpty(DateTimeOffset.MinValue).Max() is var last && last >= at)
             at = last.AddSeconds(1);
         Touch(i, _mixes[i] with { Pinned = pinned ? at : null });
+    }
+
+    /// <summary>The order of the pinned playlists, moved by hand: each one's pin gets this time (whole seconds). Ones that
+    /// aren't pinned are left alone.</summary>
+    public void SetPinTimes(IReadOnlyDictionary<Guid, DateTimeOffset> times)
+    {
+        for (var i = 0; i < _mixes.Count; i++)
+            if (_mixes[i].Pinned is { } pinned && times.TryGetValue(_mixes[i].Id, out var at) && WholeSeconds(at) != pinned)
+                Touch(i, _mixes[i] with { Pinned = WholeSeconds(at) });
     }
 
     /// <summary>Removes the playlist; returns it and where it was, for Undo (<see cref="Reinsert"/>).</summary>

@@ -19,7 +19,7 @@ public sealed record FolderRecord
 }
 
 /// <summary>Where a playlist stands; its id is a <see cref="PlaylistRef"/>. One that is in no folder and not pinned has no
-/// record.</summary>
+/// record. An album can be pinned too.</summary>
 public sealed record PlaceRecord
 {
     /// <summary>The folder's id. A folder that isn't there (deleted on another device) counts as none.</summary>
@@ -41,7 +41,7 @@ public sealed record PlaceRecord
 internal sealed partial class PlaylistFoldersJson : JsonSerializerContext;
 
 /// <summary>A playlist of any kind: <c>mix:&lt;UUID&gt;</c> for a Songless one, <c>&lt;provider&gt;:&lt;playlistId&gt;</c>
-/// for a service's.</summary>
+/// for a service's. And an album, which can only be pinned: <c>&lt;provider&gt;:album:&lt;albumId&gt;</c>.</summary>
 public readonly record struct PlaylistRef(string Id)
 {
     /// <summary>A Songless playlist.</summary>
@@ -50,11 +50,22 @@ public readonly record struct PlaylistRef(string Id)
     /// <summary>A service's playlist.</summary>
     public static PlaylistRef Service(ProviderId provider, string playlistId) => new(provider.RawValue() + ":" + playlistId);
 
+    /// <summary>A service's album.</summary>
+    public static PlaylistRef Album(ProviderId provider, string albumId) => new(provider.RawValue() + ":" + AlbumPart + albumId);
+
+    private const string AlbumPart = "album:";
+
     public Guid? MixId => Id.StartsWith("mix:", StringComparison.Ordinal) && Guid.TryParse(Id.AsSpan(4), out var id) ? id : null;
 
     /// <summary>The service (as in <c>Track</c>: <c>youtubeMusic</c>, <c>spotify</c>, <c>soundcloud</c>) and its playlist id.
-    /// Null for a Songless playlist.</summary>
-    public (string Provider, string PlaylistId)? ServicePlaylist =>
+    /// Null for a Songless playlist and for an album.</summary>
+    public (string Provider, string PlaylistId)? ServicePlaylist => Parts is var (provider, rest) && !rest.StartsWith(AlbumPart, StringComparison.Ordinal) ? (provider, rest) : null;
+
+    /// <summary>The service and its album id. Null for a playlist.</summary>
+    public (string Provider, string AlbumId)? ServiceAlbum =>
+        Parts is var (provider, rest) && rest.StartsWith(AlbumPart, StringComparison.Ordinal) && rest.Length > AlbumPart.Length ? (provider, rest[AlbumPart.Length..]) : null;
+
+    private (string Provider, string After)? Parts =>
         Id.IndexOf(':', StringComparison.Ordinal) is > 0 and var colon && colon < Id.Length - 1 && !Id.StartsWith("mix:", StringComparison.Ordinal)
             ? (Id[..colon], Id[(colon + 1)..]) : null;
 
@@ -201,7 +212,7 @@ public sealed class PlaylistFolders
 
     // MARK: Pins
 
-    /// <summary>A service's playlists that are pinned, in the order they were pinned. (Songless playlists:
+    /// <summary>A service's playlists and albums that are pinned, in the order they were pinned. (Songless playlists:
     /// <see cref="Mix.Pinned"/>.)</summary>
     public IReadOnlyList<PlaylistRef> Pinned =>
     [
@@ -213,15 +224,50 @@ public sealed class PlaylistFolders
     /// isn't.</summary>
     public long? PinnedAt(PlaylistRef playlist) => playlist.MixId is null ? _places.Get(playlist.Id)?.Pinned : null;
 
-    /// <summary>Pins a service's playlist to the top of Library, after the ones that are pinned, or unpins it. False for a
+    /// <summary>Pins a service's playlist or album to the top of Library, after the ones that are pinned, or unpins it. False for a
     /// Songless playlist (<see cref="MixStore.SetPinned"/>) and when there is no room.</summary>
-    public bool SetPinned(PlaylistRef playlist, bool on, string? title = null, string? cover = null)
+    /// <param name="after">The last pin of a Songless playlist (Unix ms): it goes behind that too.</param>
+    public bool SetPinned(PlaylistRef playlist, bool on, string? title = null, string? cover = null, long after = 0)
     {
-        if (playlist.ServicePlaylist is null) return false;
+        if (playlist.ServicePlaylist is null && playlist.ServiceAlbum is null) return false;
         if (_places.Get(playlist.Id)?.Pinned is not null == on) return true;
-        var last = _places.All.Values.Max(p => p.Pinned) ?? 0;
+        var last = Math.Max(after, _places.All.Values.Max(p => p.Pinned) ?? 0);
         var at = Math.Max(_store.Now(), last + 1);
         return Write([playlist], About(playlist, title, cover), place => place with { Pinned = on ? at : null });
+    }
+
+    /// <summary>The order of the pins, moved by hand (<see cref="PinOrder"/>): the pins of a service's playlists and albums get
+    /// these times.</summary>
+    public void SetPinTimes(IReadOnlyDictionary<PlaylistRef, long> times) =>
+        _places.Set([.. times.Where(t => t.Key.MixId is null && _places.Get(t.Key.Id) is { Pinned: { } at } && at != t.Value)
+            .Select(t => KeyValuePair.Create(t.Key.Id, _places.Get(t.Key.Id)! with { Pinned = t.Value }))]);
+
+    /// <summary>Moves one of the pins (<paramref name="pins"/>: in their order, with their times, Songless playlists and the
+    /// rest together) to another place: the times that make it so, only for those whose time changes. Whole seconds, which is
+    /// all a Songless playlist keeps; all get new times when there is no room between two.</summary>
+    public static IReadOnlyDictionary<PlaylistRef, long> PinOrder(IReadOnlyList<(PlaylistRef Id, long At)> pins, int from, int to, long now)
+    {
+        var times = new Dictionary<PlaylistRef, long>();
+        if (from < 0 || from >= pins.Count) return times;
+        var list = pins.ToList();
+        var moved = list[from];
+        list.RemoveAt(from);
+        to = Math.Clamp(to, 0, list.Count);
+        if (to == from) return times;
+        var before = to > 0 ? list[to - 1].At : (long?)null;
+        var after = to < list.Count ? list[to].At : (long?)null;
+        var at = before is { } b ? (b / 1000 + 1) * 1000 : after is { } a ? (a - 1) / 1000 * 1000 : now;
+        if (at > 0 && (before is null || before < at) && (after is null || at < after))
+        {
+            times[moved.Id] = at;
+            return times;
+        }
+        list.Insert(to, moved);
+        // All before now, so the next one that is pinned still comes last.
+        var first = now / 1000 - list.Count;
+        for (var i = 0; i < list.Count; i++)
+            if (list[i].At != (first + i) * 1000) times[list[i].Id] = (first + i) * 1000;
+        return times;
     }
 
     /// <summary>What is kept about a playlist: its title and cover when it was put into a folder or pinned.</summary>

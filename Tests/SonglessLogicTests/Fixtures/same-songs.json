@@ -1,0 +1,28 @@
+{
+  "about": "The same song more than once in a list (SameSongs), for both apps. A song: [service, id, title, artists, seconds].",
+  "cases": [
+    { "name": "The same recording on three services, a channel name and an upload title",
+      "songs": [["spotify", "1", "Get Lucky", "Daft Punk, Pharrell Williams", 248], ["youtubeMusic", "2", "Get Lucky (Official Audio)", "Daft Punk", 249],
+                ["soundcloud", "3", "Daft Punk - Get Lucky", "DaftPunkVEVO", 247], ["spotify", "4", "One More Time", "Daft Punk", 320]],
+      "duplicates": [[0, 1, 2]], "versions": [] },
+    { "name": "A single and its album are the same song, a live take and a remix aren't",
+      "songs": [["spotify", "1", "Creep", "Radiohead", 238], ["spotify", "2", "Creep - 2008 Remaster", "Radiohead", 239],
+                ["spotify", "3", "Creep (Live)", "Radiohead", 240], ["youtubeMusic", "4", "Creep (Somebody Remix)", "Radiohead", 238]],
+      "duplicates": [[0, 1]], "versions": [[0, 2, 3]] },
+    { "name": "Another length is another version",
+      "songs": [["spotify", "1", "Blue Monday", "New Order", 449], ["youtubeMusic", "2", "Blue Monday", "New Order", 244]],
+      "duplicates": [], "versions": [[0, 1]] },
+    { "name": "The same title by somebody else is another song",
+      "songs": [["spotify", "1", "Hello", "Adele", 295], ["spotify", "2", "Hello", "Lionel Richie", 295]],
+      "duplicates": [], "versions": [] },
+    { "name": "No length is no doubt, accents and capitals neither",
+      "songs": [["youtubeMusic", "1", "Krzyż", "Kult", null], ["spotify", "2", "KRZYZ", "Kult", 200]],
+      "duplicates": [[0, 1]], "versions": [] },
+    { "name": "A song without an artist or a name is left alone",
+      "songs": [["soundcloud", "1", "Untitled", "", 60], ["soundcloud", "2", "Untitled", "", 60], ["soundcloud", "3", "???", "A", 60], ["soundcloud", "4", "!!!", "A", 60]],
+      "duplicates": [], "versions": [] },
+    { "name": "The same song twice by its id",
+      "songs": [["spotify", "1", "A", "B", 100], ["spotify", "2", "C", "B", 100], ["spotify", "1", "A", "B", 100]],
+      "duplicates": [[0, 2]], "versions": [] }
+  ]
+}

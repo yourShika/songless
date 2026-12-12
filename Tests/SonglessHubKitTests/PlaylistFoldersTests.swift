@@ -161,4 +161,36 @@ import Testing
         for i in 0..<600 { folders.create("\(i)") }
         #expect(folders.folders.count == 500 && !folders.canCreate && folders.create("one more") == nil)
     }
+
+    @Test func anAlbumCanBePinnedButIsNoPlaylist() {
+        let device = Device(), folders = device.folders!
+        let album = PlaylistRef.album("spotify", "4x:y")
+        #expect(album.id == "spotify:album:4x:y")
+        #expect(album.service == nil && album.mixID == nil && album.album?.provider == "spotify" && album.album?.albumID == "4x:y")
+        #expect(PlaylistRef(id: "spotify:album:").album == nil && spotify.album == nil && mix.album == nil)
+        #expect(folders.setPinned(spotify, true) && folders.setPinned(album, true, title: "Album", cover: "https://example.com/a.jpg"))
+        #expect(folders.pinned == [spotify, album] && folders.place(of: album)?.title == "Album")
+        // Behind a Songless playlist that was pinned by a clock that is ahead.
+        #expect(folders.setPinned(youtube, true, after: device.now + 90_000))
+        #expect(folders.pinnedAt(youtube) == device.now + 90_001)
+    }
+
+    @Test func pinsAreMovedByHand() {
+        let now: Int64 = 100_000_000
+        let a = PlaylistRef(id: "a:1"), b = PlaylistRef(id: "b:1"), c = PlaylistRef(id: "c:1")
+        let pins = [(id: a, at: Int64(50_000)), (id: b, at: Int64(60_500)), (id: c, at: Int64(61_000))]
+        #expect(PlaylistFolders.pinOrder(pins, moving: 1, to: 1, now: now).isEmpty)
+        #expect(PlaylistFolders.pinOrder(pins, moving: 7, to: 1, now: now).isEmpty)
+        #expect(PlaylistFolders.pinOrder(pins, moving: 2, to: 1, now: now) == [c: 51_000])
+        #expect(PlaylistFolders.pinOrder(pins, moving: 2, to: 0, now: now) == [c: 49_000])
+        #expect(PlaylistFolders.pinOrder(pins, moving: 0, to: 9, now: now) == [a: 62_000])
+        // No whole second between the two: all anew, before now.
+        #expect(PlaylistFolders.pinOrder(pins, moving: 0, to: 1, now: now) == [b: 99_997_000, a: 99_998_000, c: 99_999_000])
+
+        let device = Device(), folders = device.folders!
+        folders.setPinned(spotify, true)
+        folders.setPinned(youtube, true)
+        folders.setPinTimes([youtube: 5000, mix: 6000, PlaylistRef(id: "spotify:new"): 7000])
+        #expect(folders.pinned == [youtube, spotify] && device.store[.place].count == 2)
+    }
 }

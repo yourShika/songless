@@ -28,6 +28,8 @@ public sealed class SharedRecordStore
         // shared-collections:begin
         PlaylistFolders.Folders,
         PlaylistFolders.Places,
+        SmartRules.Shared,
+        PlaylistLink.Shared,
         // shared-collections:end
     ];
 

@@ -18,10 +18,10 @@ let foundationTargets: [Target] = [
     .target(name: "SonglessLogic"),
 
     // The Songless Hub client (hub/PROTOCOL.md): pairing, pinning, the WebSocket session, discovery.
-    .target(name: "SonglessHubKit"),
+    .target(name: "SonglessHubKit", dependencies: ["SonglessLogic"]),
 
     .testTarget(name: "SonglessLogicTests", dependencies: ["SonglessLogic"], resources: [.copy("Fixtures")]),
-    .testTarget(name: "SonglessHubKitTests", dependencies: ["SonglessHubKit"]),
+    .testTarget(name: "SonglessHubKitTests", dependencies: ["SonglessHubKit", "SonglessLogic"]),
 ]
 
 let package = Package(
