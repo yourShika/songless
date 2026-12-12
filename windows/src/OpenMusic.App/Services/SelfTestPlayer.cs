@@ -10,7 +10,7 @@ namespace OpenMusic.App.Services;
 /// brings the n-th earlier queue back and <c>player-state</c> logs what plays and which queues are kept. <c>tempo &lt;rate&gt;
 /// [free]</c> sets the tempo (free: the pitch goes with it), <c>tempo-panel</c> opens its panel, <c>remember</c> keeps it for
 /// the song; <c>trim &lt;start&gt;-&lt;end&gt;</c> sets the song's own start and end, <c>trim-edit</c> shows both handles;
-/// <c>song-menu</c> opens the song's menu at the bar.
+/// <c>song-menu</c> opens the song's menu at the bar; <c>soft-next on|off</c> is Settings' Soft Next.
 /// </summary>
 internal static class SelfTestPlayer
 {
@@ -50,6 +50,10 @@ internal static class SelfTestPlayer
             }
             case "trim-edit": ShellPage.Current.EditTrim(arg != "off"); return true;
             case "song-menu": ShellPage.Current.ShowSongMenu(); return true;
+            case "soft-next":
+                App.Services.Settings.Values.SoftNext = arg != "off";
+                App.Services.Settings.Save();
+                return true;
             case "player-state":
                 Log.Info($"selftest: tempo {player.Tempo}, trim {player.CurrentTrim}, soft next {player.SoftNext}");
                 Log.Info($"selftest: player {player.State} {player.Current?.Title} at {player.CurrentTime.ToString("F1", CultureInfo.InvariantCulture)} ({player.CurrentIndex + 1} of {player.Queue.Count}), "
