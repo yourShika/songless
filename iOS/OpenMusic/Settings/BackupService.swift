@@ -109,6 +109,10 @@ enum BackupService {
         .init("downloads.liked", .bool),
         .init("downloads.kept", .kept),
         .init("downloads.cellular", .bool, only: .iPhone),
+        .init("downloads.smart", .bool),
+        .init("downloads.smartLimit", .number),
+        .init("downloads.smartSources", .strings),
+        .init("downloads.smartPlaylists", .kept),
         .init("home.stats", .bool),
         .init("app.language", .text),
         .init("spotlight.on", .bool, only: .iPhone),
@@ -189,6 +193,8 @@ enum BackupService {
             "eq.on": .bool(eq.isOn),
             "downloads.liked": .bool(model.downloads.downloadLiked),
             "downloads.cellular": .bool(model.downloads.overCellular),
+            "downloads.smart": .bool(model.downloads.smart.isOn),
+            "downloads.smartLimit": .number(Double(model.downloads.smart.limit)),
             "home.stats": .bool(defaults.object(forKey: HomeStats.key) as? Bool ?? true),
             "app.language": .text(model.language),
             "spotlight.on": .bool(model.systemSearch.isOn),
@@ -202,6 +208,8 @@ enum BackupService {
         if !canvases.isEmpty { settings["canvas.choices.v1"] = encoded(canvases) }
         let kept = model.downloads.kept.compactMap { $0.reference { model.mixes.mix($0)?.title } }
         if !kept.isEmpty { settings["downloads.kept"] = encoded(kept) }
+        settings["downloads.smartSources"] = encoded(model.downloads.smart.sources.map(\.rawValue))
+        if !model.downloads.smart.playlists.isEmpty { settings["downloads.smartPlaylists"] = encoded(model.downloads.smart.playlists) }
         if let preset = eq.preset { settings["eq.preset"] = .text(preset.rawValue) }
         if let cleared = defaults.object(forKey: "history.clearedAt") as? NSNumber, cleared.doubleValue > 0 {
             settings["history.clearedAt"] = .number(cleared.doubleValue)
@@ -239,6 +247,8 @@ enum BackupService {
         var canvases: [String: CanvasChoice] = [:]
         /// Keep Downloaded, for `DownloadCenter.restoreKept`.
         var kept: [KeptReference] = []
+        /// Smart Downloads' playlists, which join the ones here.
+        var smartPlaylists: [KeptReference] = []
     }
 
     /// Restores a backup: playlists replace the ones with the same id and join the rest, history and plays join (no
@@ -257,6 +267,7 @@ enum BackupService {
         model.reloadSettings(defaults)
         model.restoreCanvasChoices(applied.canvases)
         model.downloads.restoreKept(applied.kept)
+        if !applied.smartPlaylists.isEmpty { model.downloads.smart.set(model.downloads.smart.playlists + applied.smartPlaylists) }
         diag("backup", "restored \(backup.playlists.count) playlists, \(backup.history.count) history entries, \(plays) new plays, \(shared) shared records, \(backup.settings.count) settings (version \(backup.version))")
         return plays
     }
@@ -312,7 +323,9 @@ enum BackupService {
             }
         case (.strings, .text(let json)):
             guard let list = parse(json) as? [String] else { return false }
-            if key.name == "history.forgotten" {
+            if key.name == "downloads.smartSources" {
+                defaults.set(list, forKey: key.name)
+            } else if key.name == "history.forgotten" {
                 var all = defaults.stringArray(forKey: key.name) ?? []
                 for id in list where !all.contains(id) { all.append(id) }
                 defaults.set(Array(all.suffix(300)), forKey: key.name)
@@ -331,7 +344,7 @@ enum BackupService {
             }
         case (.kept, .text(let json)):
             guard let kept = KeptReference.list(json) else { return false }
-            applied.kept = kept
+            if key.name == "downloads.smartPlaylists" { applied.smartPlaylists = kept } else { applied.kept = kept }
         default:
             return false
         }
@@ -432,6 +445,7 @@ extension AppModel {
         if downloads.downloadLiked != liked { downloads.downloadLiked = liked }
         let cellular = defaults.bool(forKey: "downloads.cellular")
         if downloads.overCellular != cellular { downloads.overCellular = cellular }
+        downloads.smart.restore(defaults)
         let stored = defaults.string(forKey: AppLanguage.defaultsKey) ?? ""
         let choice = AppLanguage.codes.contains(stored) ? stored : ""
         if language != choice { language = choice }

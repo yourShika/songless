@@ -39,7 +39,7 @@ Written as Swift's `JSONEncoder` writes it: keys sorted, dates as ISO 8601 text 
 The list is the same in both apps (`BackupService.keys` in Swift, `BackupKeys.All` in C#, between `backup-keys:begin`
 and `backup-keys:end`). Both apps write every key with the value in use, defaults included (a key left out would keep
 the other app's value, which would then come back in its backup); only `eq.preset` (when the gains were set by hand)
-and the keys that join (`canvas.choices.v1`, `downloads.kept`, `history.*`, `mixes.removed`, when there is nothing in
+and the keys that join (`canvas.choices.v1`, `downloads.kept`, `downloads.smartPlaylists`, `history.*`, `mixes.removed`, when there is nothing in
 them) may be missing. A key that isn't
 in a file leaves the device's value alone. Flow's transitions and playlists join the device's: the backup's wins for
 the same song, pair or playlist, and the ones only on the device stay. A value that can't be read is skipped (both
@@ -92,6 +92,10 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `downloads.liked` | bool | | Download Liked Songs. |
 | `downloads.kept` | kept | | Keep Downloaded: `kind` is `album`, `playlist` (both with their service in `provider`) or `mix` (a Songless playlist, its UUID in `providerID`). Joins the device's; what is new starts to download. |
 | `downloads.cellular` | bool | iPhone | Download over Cellular. Windows keeps it as it came and writes it back. |
+| `downloads.smart` | bool | | Smart Downloads: songs saved by themselves, up to a limit. Off by default. The songs themselves and which ones were saved this way stay on the device. |
+| `downloads.smartLimit` | number | | What they may take, in GB: 1, 2, 5, 10, 20 or 50. |
+| `downloads.smartSources` | strings | | Where the songs come from: `next` (the queue), `played`, `liked`, `playlists`. Taken over as it is. |
+| `downloads.smartPlaylists` | kept | | The playlists for `playlists` (`playlist` or `mix`). Joins the device's. |
 | `home.stats` | bool | | Stats and the Recap of the last week and month on Home (Windows: only the Recap). On by default. |
 | `app.language` | text | | `""` (the system's), `en`, `de` or `pl`. |
 | `spotlight.on` | bool | iPhone | Playlists, downloaded albums and the artists played most in the iPhone's search. On by default. |

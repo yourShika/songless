@@ -416,6 +416,10 @@
     <value>{0} signs in through Spotify's own desktop client. If Spotify starts refusing it, set up a free developer app and use its Client ID here.</value>
     <comment>{0} signs in through Spotify's own desktop client. If Spotify starts refusing it, set up a free developer app and use its Client ID here.</comment>
   </data>
+  <data name="T_0F642905" xml:space="preserve">
+    <value>The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay.</value>
+    <comment>The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay.</comment>
+  </data>
   <data name="T_0F67AA26" xml:space="preserve">
     <value>Keep Screen On While Playing</value>
     <comment>Keep Screen On While Playing</comment>
@@ -463,6 +467,10 @@
   <data name="T_10389B0A" xml:space="preserve">
     <value>Add Songs</value>
     <comment>Add Songs</comment>
+  </data>
+  <data name="T_10501E2A" xml:space="preserve">
+    <value>Saves songs you'll probably want to hear, one every few minutes: only on Wi-Fi, and only while the iPhone is charging or has at least 30% battery. When the limit is reached, songs saved this way make room for others. Songs you download yourself always stay.</value>
+    <comment>Saves songs you'll probably want to hear, one every few minutes: only on Wi-Fi, and only while the iPhone is charging or has at least 30% battery. When the limit is reached, songs saved this way make room for others. Songs you download yourself always stay.</comment>
   </data>
   <data name="T_1080C849" xml:space="preserve">
     <value>Playing here</value>
@@ -916,6 +924,10 @@
     <value>Removed “{0}”</value>
     <comment>Removed “{0}”</comment>
   </data>
+  <data name="T_20ADFBEE" xml:space="preserve">
+    <value>Waits until the battery is charging or above 30%</value>
+    <comment>Waits until the battery is charging or above 30%</comment>
+  </data>
   <data name="T_20DB71EE" xml:space="preserve">
     <value>Codes Don't Match</value>
     <comment>Codes Don't Match</comment>
@@ -1240,6 +1252,10 @@
     <value>The Spotify app can't be controlled on iPhone.</value>
     <comment>The Spotify app can't be controlled on iPhone.</comment>
   </data>
+  <data name="T_2D465C3D" xml:space="preserve">
+    <value>Nothing to save yet. Play or like songs, or choose playlists.</value>
+    <comment>Nothing to save yet. Play or like songs, or choose playlists.</comment>
+  </data>
   <data name="T_2D8A81DE" xml:space="preserve">
     <value>No Songs Yet</value>
     <comment>No Songs Yet</comment>
@@ -1371,6 +1387,10 @@
   <data name="T_316D51D2" xml:space="preserve">
     <value>Loading the songs…</value>
     <comment>Loading the songs…</comment>
+  </data>
+  <data name="T_316D7A11" xml:space="preserve">
+    <value>Remove Smart Downloads</value>
+    <comment>Remove Smart Downloads</comment>
   </data>
   <data name="T_31783E18" xml:space="preserve">
     <value>High-Pass In</value>
@@ -1812,6 +1832,10 @@
     <value>YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data.</value>
     <comment>YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data.</comment>
   </data>
+  <data name="T_44101C9C" xml:space="preserve">
+    <value>Set Up</value>
+    <comment>Set Up</comment>
+  </data>
   <data name="T_4410CF0A" xml:space="preserve">
     <value>Appears On</value>
     <comment>Appears On</comment>
@@ -1984,6 +2008,10 @@
     <value>The account changed before this was sent.</value>
     <comment>The account changed before this was sent.</comment>
   </data>
+  <data name="T_4CF27EDD" xml:space="preserve">
+    <value>“{0}” stays downloaded</value>
+    <comment>“{0}” stays downloaded</comment>
+  </data>
   <data name="T_4D125E57" xml:space="preserve">
     <value>Nothing Deleted</value>
     <comment>Nothing Deleted</comment>
@@ -2135,6 +2163,10 @@
   <data name="T_53583D57" xml:space="preserve">
     <value>Even Crossfade</value>
     <comment>Even Crossfade</comment>
+  </data>
+  <data name="T_5373F2A2" xml:space="preserve">
+    <value>{0} of {1} used</value>
+    <comment>{0} of {1} used</comment>
   </data>
   <data name="T_5375E0CF" xml:space="preserve">
     <value>Night Owl</value>
@@ -2408,6 +2440,10 @@
     <value>You're Offline</value>
     <comment>You're Offline</comment>
   </data>
+  <data name="T_5FD0234C" xml:space="preserve">
+    <value>Chosen Playlists</value>
+    <comment>Chosen Playlists</comment>
+  </data>
   <data name="T_604605DA" xml:space="preserve">
     <value>6-digit code</value>
     <comment>6-digit code</comment>
@@ -2419,6 +2455,10 @@
   <data name="T_60E47DF0" xml:space="preserve">
     <value>On</value>
     <comment>On</comment>
+  </data>
+  <data name="T_60EEEB72" xml:space="preserve">
+    <value>Saving “{0}”</value>
+    <comment>Saving “{0}”</comment>
   </data>
   <data name="T_60F3DE7B" xml:space="preserve">
     <value>Advanced</value>
@@ -2820,6 +2860,10 @@
     <value>Bass Reducer</value>
     <comment>Bass Reducer</comment>
   </data>
+  <data name="T_6E815769" xml:space="preserve">
+    <value>Their most played, liked and newest songs.</value>
+    <comment>Their most played, liked and newest songs.</comment>
+  </data>
   <data name="T_6EA41304" xml:space="preserve">
     <value>Show Artwork</value>
     <comment>Show Artwork</comment>
@@ -2963,6 +3007,10 @@
   <data name="T_74F576AF" xml:space="preserve">
     <value>Volume</value>
     <comment>Volume</comment>
+  </data>
+  <data name="T_751B9323" xml:space="preserve">
+    <value>Most Played Songs</value>
+    <comment>Most Played Songs</comment>
   </data>
   <data name="T_75352208" xml:space="preserve">
     <value>This server's sign-in also asks for {0}, which {1} doesn't support. Its Clerk app should ask only for an email address.</value>
@@ -3292,6 +3340,10 @@
     <value>Try downloading {0} again</value>
     <comment>Try downloading {0} again</comment>
   </data>
+  <data name="T_826EA6F1" xml:space="preserve">
+    <value>No playlists chosen</value>
+    <comment>No playlists chosen</comment>
+  </data>
   <data name="T_82C1599E" xml:space="preserve">
     <value>Bass Booster</value>
     <comment>Bass Booster</comment>
@@ -3504,6 +3556,10 @@
     <value>Check First</value>
     <comment>Check First</comment>
   </data>
+  <data name="T_8C6EA463" xml:space="preserve">
+    <value>Waiting for the internet connection</value>
+    <comment>Waiting for the internet connection</comment>
+  </data>
   <data name="T_8C795379" xml:space="preserve">
     <value>– BPM</value>
     <comment>– BPM</comment>
@@ -3511,6 +3567,10 @@
   <data name="T_8C8240C0" xml:space="preserve">
     <value>Playing on {0}</value>
     <comment>Playing on {0}</comment>
+  </data>
+  <data name="T_8C82D528" xml:space="preserve">
+    <value>Keep Download</value>
+    <comment>Keep Download</comment>
   </data>
   <data name="T_8CADC296" xml:space="preserve">
     <value>Last checked {0}</value>
@@ -3683,6 +3743,10 @@
   <data name="T_9476D7FE" xml:space="preserve">
     <value>Artist</value>
     <comment>Artist</comment>
+  </data>
+  <data name="T_94A9997C" xml:space="preserve">
+    <value>Newest Liked Songs</value>
+    <comment>Newest Liked Songs</comment>
   </data>
   <data name="T_94B6FE47" xml:space="preserve">
     <value>SoundCloud has no stream this iPhone can play.</value>
@@ -3872,6 +3936,10 @@
     <value>Search and play without an account. Sign in for your likes, playlists and the artists you follow.</value>
     <comment>Search and play without an account. Sign in for your likes, playlists and the artists you follow.</comment>
   </data>
+  <data name="T_9DA1D11A" xml:space="preserve">
+    <value>Everything is up to date</value>
+    <comment>Everything is up to date</comment>
+  </data>
   <data name="T_9DE04614" xml:space="preserve">
     <value>{0} didn't answer. Check the address, or try again once the server is running.</value>
     <comment>{0} didn't answer. Check the address, or try again once the server is running.</comment>
@@ -4055,6 +4123,14 @@
   <data name="T_A474CA48" xml:space="preserve">
     <value>Imported Listening History</value>
     <comment>Imported Listening History</comment>
+  </data>
+  <data name="T_A474FFC9" xml:space="preserve">
+    <value>Your own downloads go first</value>
+    <comment>Your own downloads go first</comment>
+  </data>
+  <data name="T_A4775317" xml:space="preserve">
+    <value>Choose Playlists</value>
+    <comment>Choose Playlists</comment>
   </data>
   <data name="T_A4CE8607" xml:space="preserve">
     <value>All links copied</value>
@@ -4340,6 +4416,10 @@
     <value>In a browser signed in to music.youtube.com, open the developer tools, copy the Cookie request header from any request to music.youtube.com, and paste it here. It's stored only in your Keychain.</value>
     <comment>In a browser signed in to music.youtube.com, open the developer tools, copy the Cookie request header from any request to music.youtube.com, and paste it here. It's stored only in your Keychain.</comment>
   </data>
+  <data name="T_B0688337" xml:space="preserve">
+    <value>Smart Downloads</value>
+    <comment>Smart Downloads</comment>
+  </data>
   <data name="T_B0B13F81" xml:space="preserve">
     <value>Unpin</value>
     <comment>Unpin</comment>
@@ -4391,6 +4471,10 @@
   <data name="T_B29F9676" xml:space="preserve">
     <value>Links for All Services</value>
     <comment>Links for All Services</comment>
+  </data>
+  <data name="T_B2C00F3F" xml:space="preserve">
+    <value>Keep what you'll probably hear next offline, up to a limit</value>
+    <comment>Keep what you'll probably hear next offline, up to a limit</comment>
   </data>
   <data name="T_B2D3579B" xml:space="preserve">
     <value>Too many tries. Wait a moment and try again.</value>
@@ -4572,6 +4656,10 @@
     <value>Canvas set</value>
     <comment>Canvas set</comment>
   </data>
+  <data name="T_BA29EB34" xml:space="preserve">
+    <value>Next song at {0}</value>
+    <comment>Next song at {0}</comment>
+  </data>
   <data name="T_BA33C5CA" xml:space="preserve">
     <value>Signed in, but this iPhone can't sync yet: {0} It keeps trying; Settings › Account shows how it's going.</value>
     <comment>Signed in, but this iPhone can't sync yet: {0} It keeps trying; Settings › Account shows how it's going.</comment>
@@ -4743,6 +4831,10 @@
   <data name="T_BF134721" xml:space="preserve">
     <value>Added to Library</value>
     <comment>Added to Library</comment>
+  </data>
+  <data name="T_BF3FC623" xml:space="preserve">
+    <value>YouTube asked for a break. It goes on at {0} or later.</value>
+    <comment>YouTube asked for a break. It goes on at {0} or later.</comment>
   </data>
   <data name="T_BF8D95CC" xml:space="preserve">
     <value>Not connected to your hub.</value>
@@ -5204,6 +5296,10 @@
     <value>Adds the song that's playing to your liked songs.</value>
     <comment>Adds the song that's playing to your liked songs.</comment>
   </data>
+  <data name="T_D5618F59" xml:space="preserve">
+    <value>What Plays Next</value>
+    <comment>What Plays Next</comment>
+  </data>
   <data name="T_D57C9A3E" xml:space="preserve">
     <value>SoundCloud didn't accept this sign-in. Sign in again.</value>
     <comment>SoundCloud didn't accept this sign-in. Sign in again.</comment>
@@ -5291,6 +5387,10 @@
   <data name="T_D885481F" xml:space="preserve">
     <value>Enter only the server's address, without a path, for example https://sync.example.com:3443.</value>
     <comment>Enter only the server's address, without a path, for example https://sync.example.com:3443.</comment>
+  </data>
+  <data name="T_D8964AD4" xml:space="preserve">
+    <value>Limit</value>
+    <comment>Limit</comment>
   </data>
   <data name="T_D89D4365" xml:space="preserve">
     <value>Imported</value>
@@ -5508,6 +5608,10 @@
     <value>Show All {0}</value>
     <comment>Show All {0}</comment>
   </data>
+  <data name="T_E216799D" xml:space="preserve">
+    <value>Paused until {0}</value>
+    <comment>Paused until {0}</comment>
+  </data>
   <data name="T_E2365AA8" xml:space="preserve">
     <value>Spotify didn't finish the sign-in ({0}). Check that your Spotify app's redirect URI matches the one in Settings exactly.</value>
     <comment>Spotify didn't finish the sign-in ({0}). Check that your Spotify app's redirect URI matches the one in Settings exactly.</comment>
@@ -5628,6 +5732,10 @@
     <value>Cancel and Turn Off</value>
     <comment>Cancel and Turn Off</comment>
   </data>
+  <data name="T_E6EBC8D3" xml:space="preserve">
+    <value>Songs to Keep</value>
+    <comment>Songs to Keep</comment>
+  </data>
   <data name="T_E6EDF55A" xml:space="preserve">
     <value>Approve</value>
     <comment>Approve</comment>
@@ -5735,6 +5843,10 @@
   <data name="T_EA6473DC" xml:space="preserve">
     <value>Glow</value>
     <comment>Glow</comment>
+  </data>
+  <data name="T_EAA60E3E" xml:space="preserve">
+    <value>Smart Download</value>
+    <comment>Smart Download</comment>
   </data>
   <data name="T_EAD1FB48" xml:space="preserve">
     <value>Previous</value>
@@ -6072,6 +6184,10 @@
     <value>Sign in on your Mac with the same account and it shows up here.</value>
     <comment>Sign in on your Mac with the same account and it shows up here.</comment>
   </data>
+  <data name="T_FBAE3374" xml:space="preserve">
+    <value>Getting ready</value>
+    <comment>Getting ready</comment>
+  </data>
   <data name="T_FBB7A037" xml:space="preserve">
     <value>Start and End</value>
     <comment>Start and End</comment>
@@ -6115,6 +6231,10 @@
   <data name="T_FD4A408E" xml:space="preserve">
     <value>{0} on this iPhone so far</value>
     <comment>{0} on this iPhone so far</comment>
+  </data>
+  <data name="T_FD57566A" xml:space="preserve">
+    <value>Remove Smart Downloads?</value>
+    <comment>Remove Smart Downloads?</comment>
   </data>
   <data name="T_FD9A4ECA" xml:space="preserve">
     <value>Play your downloads shuffled</value>

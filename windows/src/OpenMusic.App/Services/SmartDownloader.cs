@@ -102,10 +102,10 @@ public sealed class SmartDownloader
     }
 
     /// <summary>A restored backup's settings.</summary>
-    public void Restore(bool on, int limit, IReadOnlyList<string>? sources, IEnumerable<KeptCollection> playlists)
+    public void Restore(bool on, int limit, IReadOnlyList<string> sources, IEnumerable<KeptCollection> playlists)
     {
         Values.SmartLimit = limit;
-        Values.SmartSources = sources is null ? null : [.. sources];
+        Values.SmartSources = [.. sources];
         SetPlaylists(playlists);
         IsOn = on;
     }

@@ -59,6 +59,37 @@ internal static class SelfTestMore
                     }
                 }
                 return true;
+            case "smart-downloads":
+            {
+                // "smart-downloads on|off", "metered on|off|auto", "playlist" (the demo's first two and a Songless one),
+                // "fill <n>": the next n songs at once, "keep|remove" the newest one by hand; every one logs how it stands.
+                var smart = DownloadCenter.Shared.Smart;
+                var words = arg.Split(' ');
+                switch (words[0])
+                {
+                    case "on": smart.IsOn = true; break;
+                    case "off": smart.IsOn = false; break;
+                    case "metered": smart.ForceMetered(words[1] == "auto" ? null : words[1] == "on"); break;
+                    case "playlist" when services.Mock is { } mock:
+                        smart.SetPlaylists([.. mock.Catalog.Playlists.Where(p => !p.IsLikedSongs).Take(2).Select(KeptCollection.Of),
+                            KeptCollection.Of(services.Mixes.Create("Road Trip", mock.Catalog.AlbumTracks[mock.Catalog.Albums[0].ProviderID].Take(3)))]);
+                        break;
+                    case "fill":
+                        for (var i = 0; i < int.Parse(words[1], System.Globalization.CultureInfo.InvariantCulture) * 4; i++)
+                        {
+                            if (!DownloadCenter.Shared.IsLoadingSmart) smart.DebugHurry();
+                            await Task.Delay(300);
+                        }
+                        break;
+                    case "keep" when Newest() is { } kept: smart.Keep([kept]); break;
+                    case "remove" when Newest() is { } removed: DownloadCenter.Shared.Remove(removed); break;
+                    case "choose": _ = Pages.SettingsPage.ChooseSmartPlaylistsAsync(); break;
+                }
+                await Task.Delay(500);
+                Log.Info($"selftest: smart downloads {arg}: {smart.DebugState}");
+                return true;
+                Track? Newest() => DownloadCenter.Shared.Store.All.Select(s => s.Track).FirstOrDefault(smart.IsSmart);
+            }
             default: return false;
         }
     }

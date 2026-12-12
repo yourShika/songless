@@ -210,6 +210,10 @@ public static class BackupKeys
         new("downloads.liked", BackupValueKind.Bool),
         new("downloads.kept", BackupValueKind.Kept),
         new("downloads.cellular", BackupValueKind.Bool, BackupPlatform.IPhone),
+        new("downloads.smart", BackupValueKind.Bool),
+        new("downloads.smartLimit", BackupValueKind.Number),
+        new("downloads.smartSources", BackupValueKind.Strings),
+        new("downloads.smartPlaylists", BackupValueKind.Kept),
         new("home.stats", BackupValueKind.Bool),
         new("app.language", BackupValueKind.Text),
         new("spotlight.on", BackupValueKind.Bool, BackupPlatform.IPhone),
@@ -261,6 +265,13 @@ public sealed class BackupState
     public bool DownloadLiked { get; set; }
     /// <summary>Keep Downloaded (a restore joins these).</summary>
     public List<KeptCollection> Kept { get; set; } = [];
+    public bool SmartDownloads { get; set; }
+    /// <summary>What Smart Downloads may take, in GB.</summary>
+    public int SmartLimit { get; set; } = Library.SmartDownloads.DefaultLimit;
+    /// <summary>Where their songs come from.</summary>
+    public List<string> SmartSources { get; set; } = [.. Library.SmartDownloads.AllSources];
+    /// <summary>Their playlists (a restore joins these).</summary>
+    public List<KeptCollection> SmartPlaylists { get; set; } = [];
     /// <summary>"" follows the system; else en, de or pl.</summary>
     public string Language { get; set; } = "";
     public HistoryForgetting HistoryForgetting { get; set; } = new();
@@ -311,6 +322,9 @@ public static class BackupSettings
             ["eq.on"] = eq.IsOn,
             ["eq.gains"] = Numbers(eq.Gains),
             ["downloads.liked"] = state.DownloadLiked,
+            ["downloads.smart"] = state.SmartDownloads,
+            ["downloads.smartLimit"] = (double)state.SmartLimit,
+            ["downloads.smartSources"] = Strings(state.SmartSources),
             ["home.stats"] = state.HomeStats,
             ["app.language"] = state.Language,
         };
@@ -321,19 +335,8 @@ public static class BackupSettings
             foreach (var (song, choice) in state.CanvasChoices.OrderBy(p => p.Key, StringComparer.Ordinal)) choices[song] = choice.DeepClone();
             d["canvas.choices.v1"] = choices.ToJsonString(Compact);
         }
-        if (state.Kept.Count > 0)
-        {
-            var kept = new JsonArray();
-            foreach (var k in state.Kept)
-            {
-                var entry = new JsonObject { ["kind"] = k.Kind };
-                if (k.Kind != "mix") entry["provider"] = k.Provider;
-                entry["providerID"] = k.Kind == "mix" ? k.ProviderID.ToUpperInvariant() : k.ProviderID;
-                entry["title"] = k.Title;
-                kept.Add((JsonNode)entry);
-            }
-            d["downloads.kept"] = kept.ToJsonString(Compact);
-        }
+        if (state.Kept.Count > 0) d["downloads.kept"] = KeptText(state.Kept);
+        if (state.SmartPlaylists.Count > 0) d["downloads.smartPlaylists"] = KeptText(state.SmartPlaylists);
         // Left out when unset, as the iPhone has no value then.
         if (eq.Preset is { } preset) d["eq.preset"] = preset;
         if (state.HistoryForgetting.ClearedAt > 0) d["history.clearedAt"] = state.HistoryForgetting.ClearedAt;
@@ -444,6 +447,14 @@ public static class BackupSettings
                         foreach (var k in kept)
                             if (state.Kept.All(here => here.Id != k.Id)) state.Kept.Add(k);
                     });
+                    break;
+                case "downloads.smart": ok = Bool(value, v => state.SmartDownloads = v); break;
+                case "downloads.smartLimit": ok = Number(value, v => state.SmartLimit = SmartDownloads.Limit(v is > 0 and < 1000 ? (int)v : null)); break;
+                case "downloads.smartSources":
+                    ok = ParseStrings(value) is { } sources && Apply(() => state.SmartSources = [.. SmartDownloads.ReadSources(sources)]);
+                    break;
+                case "downloads.smartPlaylists":
+                    ok = ParseKept(value) is { } chosen && Apply(() => state.SmartPlaylists.AddRange(chosen.Where(k => state.SmartPlaylists.All(here => here.Id != k.Id))));
                     break;
                 case "app.language": ok = Text(value, v => state.Language = Languages.Contains(v) ? v : ""); break;
                 case "history.clearedAt":
@@ -601,6 +612,20 @@ public static class BackupSettings
     }
 
     /// <summary>The Keep Downloaded list; entries that name nothing this version knows are left out.</summary>
+    private static string KeptText(IEnumerable<KeptCollection> kept)
+    {
+        var list = new JsonArray();
+        foreach (var k in kept)
+        {
+            var entry = new JsonObject { ["kind"] = k.Kind };
+            if (k.Kind != "mix") entry["provider"] = k.Provider;
+            entry["providerID"] = k.Kind == "mix" ? k.ProviderID.ToUpperInvariant() : k.ProviderID;
+            entry["title"] = k.Title;
+            list.Add((JsonNode)entry);
+        }
+        return list.ToJsonString(Compact);
+    }
+
     private static List<KeptCollection>? ParseKept(object value)
     {
         if (Node(value) is not JsonArray array) return null;

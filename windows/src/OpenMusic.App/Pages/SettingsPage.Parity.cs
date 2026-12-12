@@ -108,6 +108,7 @@ public sealed partial class SettingsPage
         Body.Children.Add(Card("\uEB51", T("Download Liked Songs"),
             T("Saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved."),
             Toggle(center.DownloadLiked, on => center.DownloadLiked = on, "DownloadLikedSwitch")));
+        Body.Children.Add(SmartDownloadsSection());
         var store = center.Store;
         Body.Children.Add(Card("\uE8B7", T("Storage Used"), $"{DownloadCenter.FormatBytes(store.TotalBytes)} · {F("{0} songs", store.Count)}",
             Plain(T("Show Downloads"), "SettingsShowDownloads", () =>
@@ -275,6 +276,10 @@ public sealed partial class SettingsPage
             Equalizer = v.Equalizer,
             DownloadLiked = v.DownloadLiked,
             HomeStats = v.HomeStats,
+            SmartDownloads = v.SmartDownloads,
+            SmartLimit = DownloadCenter.Shared.Smart.Limit,
+            SmartSources = [.. DownloadCenter.Shared.Smart.Sources],
+            SmartPlaylists = [.. v.SmartPlaylists],
             Kept = [.. v.KeptCollections],
             Language = v.Language,
             HistoryForgetting = v.HistoryForgetting,
@@ -316,6 +321,7 @@ public sealed partial class SettingsPage
         CanvasVideos.TakeBackupChoices(state.CanvasChoices);
         DownloadCenter.Shared.DownloadLiked = state.DownloadLiked;
         DownloadCenter.Shared.RestoreKept(state.Kept);
+        DownloadCenter.Shared.Smart.Restore(state.SmartDownloads, state.SmartLimit, state.SmartSources, state.SmartPlaylists);
         S.Mixes.MergeRemoved(state.RemovedMixes);
         S.Settings.Save(); // the player's crossfade, the engine's style and speakers, the equalizer, Canvas, the tint
         v.Flow.Changed?.Invoke();

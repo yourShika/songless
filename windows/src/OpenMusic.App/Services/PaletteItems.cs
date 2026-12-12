@@ -62,6 +62,7 @@ public static class PaletteItems
         Page("History", "\uE81C", "history", "history"),
         Page("Stats", "\uE9D2", "stats"),
         Page("Downloads", "\uE896", "downloads"),
+        new(T("Smart Downloads"), T("Downloads"), T("Settings"), "\uE945", () => Shell.Navigate("settings", "downloads")) { Also = "Smart Downloads", Bonus = 4 },
         Page("Liked Songs", "\uEB51", "liked"),
         Page("Songs", "\uEC4F", "songs"),
         Page("Albums", "\uE93C", "albums"),

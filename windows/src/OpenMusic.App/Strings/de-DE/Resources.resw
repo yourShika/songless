@@ -588,6 +588,10 @@
     <value>{0} meldet sich über Spotifys eigenen Desktop-Client an. Falls Spotify das ablehnt, richte eine kostenlose Entwickler-App ein und verwende hier deren Client-ID.</value>
     <comment>{0} signs in through Spotify's own desktop client. If Spotify starts refusing it, set up a free developer app and use its Client ID here.</comment>
   </data>
+  <data name="T_0F642905" xml:space="preserve">
+    <value>Die so gespeicherten Songs werden gelöscht und „Intelligente Downloads“ wird ausgeschaltet. Songs, die du selbst geladen hast, bleiben.</value>
+    <comment>The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay.</comment>
+  </data>
   <data name="T_0F67AA26" xml:space="preserve">
     <value>Bildschirm beim Abspielen anlassen</value>
     <comment>Keep Screen On While Playing</comment>
@@ -659,6 +663,10 @@
   <data name="T_10389B0A" xml:space="preserve">
     <value>Songs hinzufügen</value>
     <comment>Add Songs</comment>
+  </data>
+  <data name="T_10501E2A" xml:space="preserve">
+    <value>Speichert Songs, die du wahrscheinlich hören willst, alle paar Minuten einen: nur im WLAN und nur, wenn das iPhone lädt oder mindestens 30 % Akku hat. Ist das Limit erreicht, machen so gespeicherte Songs Platz für andere. Songs, die du selbst lädst, bleiben immer.</value>
+    <comment>Saves songs you'll probably want to hear, one every few minutes: only on Wi-Fi, and only while the iPhone is charging or has at least 30% battery. When the limit is reached, songs saved this way make room for others. Songs you download yourself always stay.</comment>
   </data>
   <data name="T_1080C849" xml:space="preserve">
     <value>Wird hier abgespielt</value>
@@ -1296,6 +1304,10 @@
     <value>„{0}“ entfernt</value>
     <comment>Removed “{0}”</comment>
   </data>
+  <data name="T_20ADFBEE" xml:space="preserve">
+    <value>Wartet, bis der Akku lädt oder über 30 % hat</value>
+    <comment>Waits until the battery is charging or above 30%</comment>
+  </data>
   <data name="T_20D9478C" xml:space="preserve">
     <value>Von Spotify abmelden?</value>
     <comment>Sign out of Spotify?</comment>
@@ -1808,6 +1820,10 @@
     <value>Die Spotify-App lässt sich auf dem iPhone nicht steuern.</value>
     <comment>The Spotify app can't be controlled on iPhone.</comment>
   </data>
+  <data name="T_2D465C3D" xml:space="preserve">
+    <value>Noch nichts zu speichern. Höre oder like Songs oder wähle Playlists aus.</value>
+    <comment>Nothing to save yet. Play or like songs, or choose playlists.</comment>
+  </data>
   <data name="T_2D8A81DE" xml:space="preserve">
     <value>Noch keine Titel</value>
     <comment>No Songs Yet</comment>
@@ -1999,6 +2015,10 @@
   <data name="T_316D51D2" xml:space="preserve">
     <value>Songs werden geladen …</value>
     <comment>Loading the songs…</comment>
+  </data>
+  <data name="T_316D7A11" xml:space="preserve">
+    <value>Intelligente Downloads entfernen</value>
+    <comment>Remove Smart Downloads</comment>
   </data>
   <data name="T_31783E18" xml:space="preserve">
     <value>Hochpassfilter eingehend</value>
@@ -2684,6 +2704,10 @@
     <value>YouTube sperrt dieses Netz gerade (zu viele Anfragen). Versuch es später noch mal oder wechsle zwischen WLAN und mobilen Daten.</value>
     <comment>YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data.</comment>
   </data>
+  <data name="T_44101C9C" xml:space="preserve">
+    <value>Einrichten</value>
+    <comment>Set Up</comment>
+  </data>
   <data name="T_4410CF0A" xml:space="preserve">
     <value>Enthalten in</value>
     <comment>Appears On</comment>
@@ -2976,6 +3000,10 @@
     <value>Der Account hat sich geändert, bevor dies gesendet wurde.</value>
     <comment>The account changed before this was sent.</comment>
   </data>
+  <data name="T_4CF27EDD" xml:space="preserve">
+    <value>„{0}“ bleibt geladen</value>
+    <comment>“{0}” stays downloaded</comment>
+  </data>
   <data name="T_4D125E57" xml:space="preserve">
     <value>Nichts gelöscht</value>
     <comment>Nothing Deleted</comment>
@@ -3207,6 +3235,10 @@
   <data name="T_53583D57" xml:space="preserve">
     <value>Gleichmäßig überblenden</value>
     <comment>Even Crossfade</comment>
+  </data>
+  <data name="T_5373F2A2" xml:space="preserve">
+    <value>{0} von {1} belegt</value>
+    <comment>{0} of {1} used</comment>
   </data>
   <data name="T_5375E0CF" xml:space="preserve">
     <value>Nachteule</value>
@@ -3692,6 +3724,10 @@
     <value>Das Foto lässt sich nicht lesen.</value>
     <comment>Couldn't read that photo.</comment>
   </data>
+  <data name="T_5FD0234C" xml:space="preserve">
+    <value>Ausgewählte Playlists</value>
+    <comment>Chosen Playlists</comment>
+  </data>
   <data name="T_5FF38DFE" xml:space="preserve">
     <value>Erneute Anfrage fehlgeschlagen. {0}</value>
     <comment>Couldn't ask again. {0}</comment>
@@ -3723,6 +3759,10 @@
   <data name="T_60E47DF0" xml:space="preserve">
     <value>Ein</value>
     <comment>On</comment>
+  </data>
+  <data name="T_60EEEB72" xml:space="preserve">
+    <value>Speichert „{0}“</value>
+    <comment>Saving “{0}”</comment>
   </data>
   <data name="T_60F3DE7B" xml:space="preserve">
     <value>Erweitert</value>
@@ -4308,6 +4348,10 @@
     <value>Bass-Reduzierer</value>
     <comment>Bass Reducer</comment>
   </data>
+  <data name="T_6E815769" xml:space="preserve">
+    <value>Ihre meistgehörten, gelikten und neuesten Songs.</value>
+    <comment>Their most played, liked and newest songs.</comment>
+  </data>
   <data name="T_6E8D4C31" xml:space="preserve">
     <value>Dieser PC ist freigegeben.</value>
     <comment>This PC is approved.</comment>
@@ -4519,6 +4563,10 @@
   <data name="T_74F576AF" xml:space="preserve">
     <value>Lautstärke</value>
     <comment>Volume</comment>
+  </data>
+  <data name="T_751B9323" xml:space="preserve">
+    <value>Meistgehörte Songs</value>
+    <comment>Most Played Songs</comment>
   </data>
   <data name="T_75352208" xml:space="preserve">
     <value>Die Anmeldung dieses Servers fragt auch nach {0}, was {1} nicht unterstützt. Seine Clerk-App sollte nur nach einer E-Mail-Adresse fragen.</value>
@@ -5020,6 +5068,10 @@
     <value>{0} noch einmal laden</value>
     <comment>Try downloading {0} again</comment>
   </data>
+  <data name="T_826EA6F1" xml:space="preserve">
+    <value>Keine Playlists ausgewählt</value>
+    <comment>No playlists chosen</comment>
+  </data>
   <data name="T_82C1599E" xml:space="preserve">
     <value>Bass-Booster</value>
     <comment>Bass Booster</comment>
@@ -5320,6 +5372,10 @@
     <value>Erst prüfen</value>
     <comment>Check First</comment>
   </data>
+  <data name="T_8C6EA463" xml:space="preserve">
+    <value>Wartet auf die Internetverbindung</value>
+    <comment>Waiting for the internet connection</comment>
+  </data>
   <data name="T_8C795379" xml:space="preserve">
     <value>– BPM</value>
     <comment>– BPM</comment>
@@ -5327,6 +5383,10 @@
   <data name="T_8C8240C0" xml:space="preserve">
     <value>Wird auf {0} abgespielt</value>
     <comment>Playing on {0}</comment>
+  </data>
+  <data name="T_8C82D528" xml:space="preserve">
+    <value>Download behalten</value>
+    <comment>Keep Download</comment>
   </data>
   <data name="T_8CADC296" xml:space="preserve">
     <value>Zuletzt geprüft: {0}</value>
@@ -5599,6 +5659,10 @@
   <data name="T_9476D7FE" xml:space="preserve">
     <value>Künstler</value>
     <comment>Artist</comment>
+  </data>
+  <data name="T_94A9997C" xml:space="preserve">
+    <value>Neueste Lieblingstitel</value>
+    <comment>Newest Liked Songs</comment>
   </data>
   <data name="T_94B5C3A2" xml:space="preserve">
     <value>Rückgängig gemacht</value>
@@ -5920,6 +5984,10 @@
     <value>Mittig</value>
     <comment>Middle</comment>
   </data>
+  <data name="T_9DA1D11A" xml:space="preserve">
+    <value>Alles ist auf dem neuesten Stand</value>
+    <comment>Everything is up to date</comment>
+  </data>
   <data name="T_9DE04614" xml:space="preserve">
     <value>{0} hat nicht geantwortet. Prüfe die Adresse oder versuche es noch einmal, sobald der Server läuft.</value>
     <comment>{0} didn't answer. Check the address, or try again once the server is running.</comment>
@@ -6231,6 +6299,14 @@
   <data name="T_A474CA48" xml:space="preserve">
     <value>Importierter Hörverlauf</value>
     <comment>Imported Listening History</comment>
+  </data>
+  <data name="T_A474FFC9" xml:space="preserve">
+    <value>Deine eigenen Downloads gehen vor</value>
+    <comment>Your own downloads go first</comment>
+  </data>
+  <data name="T_A4775317" xml:space="preserve">
+    <value>Playlists auswählen</value>
+    <comment>Choose Playlists</comment>
   </data>
   <data name="T_A49E4E11" xml:space="preserve">
     <value>Befehlspalette</value>
@@ -6676,6 +6752,10 @@
     <value>Schließe Songless und öffne es erneut, um die Sprache zu wechseln.</value>
     <comment>Close and open Songless again to switch the language.</comment>
   </data>
+  <data name="T_B0688337" xml:space="preserve">
+    <value>Intelligente Downloads</value>
+    <comment>Smart Downloads</comment>
+  </data>
   <data name="T_B0B13F81" xml:space="preserve">
     <value>Lösen</value>
     <comment>Unpin</comment>
@@ -6767,6 +6847,10 @@
   <data name="T_B2B36745" xml:space="preserve">
     <value>Entf</value>
     <comment>Delete Key</comment>
+  </data>
+  <data name="T_B2C00F3F" xml:space="preserve">
+    <value>Was du wahrscheinlich als Nächstes hörst, offline bereithalten, bis zu einem Limit</value>
+    <comment>Keep what you'll probably hear next offline, up to a limit</comment>
   </data>
   <data name="T_B2C3D406" xml:space="preserve">
     <value>Konnte hier nicht weiterspielen</value>
@@ -7044,6 +7128,10 @@
     <value>Den Schlaftimer starten (end=song: am Ende des Songs, minutes=0: aus)</value>
     <comment>Start the sleep timer (end=song: at the end of the song, minutes=0: off)</comment>
   </data>
+  <data name="T_BA29EB34" xml:space="preserve">
+    <value>Nächster Song um {0}</value>
+    <comment>Next song at {0}</comment>
+  </data>
   <data name="T_BA33C5CA" xml:space="preserve">
     <value>Angemeldet, aber dieses iPhone kann noch nicht synchronisieren: {0} Es versucht es weiter; unter „Einstellungen“ › „Account“ siehst du den Stand.</value>
     <comment>Signed in, but this iPhone can't sync yet: {0} It keeps trying; Settings › Account shows how it's going.</comment>
@@ -7315,6 +7403,10 @@
   <data name="T_BF34A91F" xml:space="preserve">
     <value>Bei YouTube Music angemeldet</value>
     <comment>Signed in to YouTube Music</comment>
+  </data>
+  <data name="T_BF3FC623" xml:space="preserve">
+    <value>YouTube bittet um eine Pause. Weiter geht es um {0} oder später.</value>
+    <comment>YouTube asked for a break. It goes on at {0} or later.</comment>
   </data>
   <data name="T_BF6C1231" xml:space="preserve">
     <value>Spotify hat den Titel nicht gestartet.</value>
@@ -8064,6 +8156,10 @@
     <value>Fügt den laufenden Song deinen Lieblingssongs hinzu.</value>
     <comment>Adds the song that's playing to your liked songs.</comment>
   </data>
+  <data name="T_D5618F59" xml:space="preserve">
+    <value>Was als Nächstes läuft</value>
+    <comment>What Plays Next</comment>
+  </data>
   <data name="T_D565E6AB" xml:space="preserve">
     <value>Mit Overtone {0} verbunden. Dein Discord-Status zeigt, was Songless spielt.</value>
     <comment>Connected to Overtone {0}. Your Discord status shows what Songless plays.</comment>
@@ -8196,6 +8292,10 @@
     <value>Gib nur die Adresse des Servers ohne Pfad ein, zum Beispiel https://sync.example.com:3443.</value>
     <comment>Enter only the server's address, without a path, for example https://sync.example.com:3443.</comment>
   </data>
+  <data name="T_D8964AD4" xml:space="preserve">
+    <value>Limit</value>
+    <comment>Limit</comment>
+  </data>
   <data name="T_D89D4365" xml:space="preserve">
     <value>Importiert</value>
     <comment>Imported</comment>
@@ -8215,6 +8315,10 @@
   <data name="T_D8BB5A12" xml:space="preserve">
     <value>Automatisches Backup</value>
     <comment>Automatic Backup</comment>
+  </data>
+  <data name="T_D8CEF976" xml:space="preserve">
+    <value>Wartet, bis das Spiel vorbei ist</value>
+    <comment>Waits until the game is over</comment>
   </data>
   <data name="T_D8D135B2" xml:space="preserve">
     <value>Abendhörer: Deine Musik läuft, wenn der Tag geschafft ist.</value>
@@ -8524,6 +8628,10 @@
     <value>Alle {0} anzeigen</value>
     <comment>Show All {0}</comment>
   </data>
+  <data name="T_E216799D" xml:space="preserve">
+    <value>Pausiert bis {0}</value>
+    <comment>Paused until {0}</comment>
+  </data>
   <data name="T_E225B976" xml:space="preserve">
     <value>Textgröße</value>
     <comment>Lyrics Size</comment>
@@ -8716,6 +8824,10 @@
     <value>{0} macht weiter, wenn du fertig bist.</value>
     <comment>{0} continues when you're done.</comment>
   </data>
+  <data name="T_E6EBC8D3" xml:space="preserve">
+    <value>Welche Songs</value>
+    <comment>Songs to Keep</comment>
+  </data>
   <data name="T_E6EDF55A" xml:space="preserve">
     <value>Bestätigen</value>
     <comment>Approve</comment>
@@ -8860,6 +8972,10 @@
     <value>Leuchten</value>
     <comment>Glow</comment>
   </data>
+  <data name="T_EAA60E3E" xml:space="preserve">
+    <value>Intelligenter Download</value>
+    <comment>Smart Download</comment>
+  </data>
   <data name="T_EAD1FB48" xml:space="preserve">
     <value>Vorheriger</value>
     <comment>Previous</comment>
@@ -8955,6 +9071,10 @@
   <data name="T_ECC08160" xml:space="preserve">
     <value>Importieren …</value>
     <comment>Import…</comment>
+  </data>
+  <data name="T_ECDF7D3F" xml:space="preserve">
+    <value>Speichert Songs, die du wahrscheinlich hören willst, alle paar Minuten einen und nur über eine Verbindung, die nicht getaktet ist. Ist das Limit erreicht, machen so gespeicherte Songs Platz für andere. Songs, die du selbst lädst, bleiben immer.</value>
+    <comment>Saves songs you'll probably want to hear, one every few minutes, and only on a connection that isn't metered. When the limit is reached, songs saved this way make room for others. Songs you download yourself always stay.</comment>
   </data>
   <data name="T_ED34A1D1" xml:space="preserve">
     <value>Dieser Song kommt nur in Stücken (HLS) und kann nicht geladen werden.</value>
@@ -9067,6 +9187,10 @@
   <data name="T_F0CE5203" xml:space="preserve">
     <value>Hörverlauf importieren …</value>
     <comment>Import Listening History…</comment>
+  </data>
+  <data name="T_F11F3DF9" xml:space="preserve">
+    <value>Wartet auf eine Verbindung, die nicht getaktet ist</value>
+    <comment>Waits for a connection that isn't metered</comment>
   </data>
   <data name="T_F1328E01" xml:space="preserve">
     <value>Erlaube Songless im Browser. Diese Seite aktualisiert sich, wenn du zurück bist.</value>
@@ -9416,6 +9540,10 @@
     <value>Melde dich auf deinem Mac mit demselben Account an, dann erscheint er hier.</value>
     <comment>Sign in on your Mac with the same account and it shows up here.</comment>
   </data>
+  <data name="T_FBAE3374" xml:space="preserve">
+    <value>Wird vorbereitet</value>
+    <comment>Getting ready</comment>
+  </data>
   <data name="T_FBB7A037" xml:space="preserve">
     <value>Anfang und Ende</value>
     <comment>Start and End</comment>
@@ -9479,6 +9607,10 @@
   <data name="T_FD4A408E" xml:space="preserve">
     <value>Bisher {0} auf diesem iPhone</value>
     <comment>{0} on this iPhone so far</comment>
+  </data>
+  <data name="T_FD57566A" xml:space="preserve">
+    <value>Intelligente Downloads entfernen?</value>
+    <comment>Remove Smart Downloads?</comment>
   </data>
   <data name="T_FD9A4ECA" xml:space="preserve">
     <value>Deine Downloads zufällig abspielen</value>

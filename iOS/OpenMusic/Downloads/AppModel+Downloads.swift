@@ -63,6 +63,7 @@ extension AppModel {
                 self?.show(Toast(text: text, symbol: "exclamationmark.triangle.fill"), seconds: 4)
             }
         ))
+        downloads.smart.start(center: downloads, model: self)
     }
 
     /// The audio to save for a song: its own (YouTube Music, SoundCloud), or its YouTube Music copy (Spotify, whose
@@ -289,6 +290,12 @@ struct DownloadMenuItem: View {
     var body: some View {
         let downloads = model.downloads
         if downloads.isDownloaded(track) {
+            if downloads.smart.isSmart(track) {
+                Button("Keep Download", systemImage: "arrow.down.circle") {
+                    downloads.smart.claim([track])
+                    model.show(AppModel.Toast(text: String(localized: "“\(track.displayTitle)” stays downloaded", bundle: .app), symbol: "arrow.down.circle.fill"))
+                }
+            }
             Button("Remove Download", systemImage: "trash", role: .destructive) { downloads.remove(track) }
         } else {
             switch downloads.phase(track) {

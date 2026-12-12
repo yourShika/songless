@@ -50,6 +50,7 @@ public sealed partial class DownloadsPage : Page
         header.Children.Add(_actions);
         _content.Children.Add(header);
         _content.Children.Add(_paused);
+        _content.Children.Add(SmartCard());
 
         _content.Children.Add(_pending);
 
@@ -111,6 +112,7 @@ public sealed partial class DownloadsPage : Page
         _empty.Visibility = songs.Count == 0 && pending.Count == 0 && failed.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         _savedHeading.Visibility = songs.Count > 0 && (pending.Count > 0 || failed.Count > 0) ? Visibility.Visible : Visibility.Collapsed;
         _folder.Text = Strings.F("Saved in {0}", store.Folder);
+        DrawSmart();
         _paused.IsOpen = Center.PausedUntil is { } until;
         if (Center.PausedUntil is { } resume)
         {
@@ -126,7 +128,7 @@ public sealed partial class DownloadsPage : Page
         DrawPending(pending, failed);
 
         // The saved list only changes when a song was saved or removed: keep it (and its scroll and selection) otherwise.
-        var shape = string.Join('|', songs.Select(s => s.Id));
+        var shape = string.Join('|', songs.Select(s => Center.Smart.IsSmart(s.Track) ? s.Id + "*" : s.Id));
         if (shape == _shape) return;
         _shape = shape;
         var rows = new ObservableCollection<TrackRow>();
@@ -135,8 +137,9 @@ public sealed partial class DownloadsPage : Page
         {
             var size = DownloadCenter.FormatBytes(song.Bytes);
             var album = song.Track.Album?.Title;
+            var mark = Center.Smart.IsSmart(song.Track) ? " · " + Strings.T("Smart Download") : "";
             var from = song.Source is null ? "" : " · " + Strings.F("from {0}", ProviderId.YouTubeMusic.DisplayName());
-            rows.Add(new TrackRow(song.Track, index++) { ShowArtist = true, HidesDownloaded = true, Album = (string.IsNullOrEmpty(album) ? size : $"{size} · {album}") + from });
+            rows.Add(new TrackRow(song.Track, index++) { ShowArtist = true, HidesDownloaded = true, Album = (string.IsNullOrEmpty(album) ? size : $"{size} · {album}") + mark + from });
         }
         _list.Rows = rows;
         _list.Visibility = songs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
