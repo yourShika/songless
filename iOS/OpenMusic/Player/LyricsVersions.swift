@@ -18,7 +18,7 @@ enum LyricsVersions {
     }
 
     /// Neutral lines for the screenshots.
-    private static var samples: [[String: Any]] {
+    private nonisolated static var samples: [[String: Any]] {
         func synced(_ step: Int) -> String {
             (0..<24).map { i in String(format: "[%02d:%02d.00]Test line number \(i + 1)", (i * step + 6) / 60, (i * step + 6) % 60) }.joined(separator: "\n")
         }
