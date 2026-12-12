@@ -28,7 +28,7 @@ struct HubSettingsPage: View {
                         }
                     }
                     .padding(.vertical, 4)
-                    LabeledContent("Address", value: client.credentials.hubURL.absoluteString)
+                    LabeledContent("Address", value: client.address.absoluteString)
                     if let pin = client.credentials.fingerprint {
                         LabeledContent("Fingerprint") {
                             Text(verbatim: HubFingerprint.short(pin)).monospaced()
@@ -47,6 +47,10 @@ struct HubSettingsPage: View {
                     if hub.sharesLibrary {
                         Text("Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.")
                             .foregroundStyle(.secondaryText)
+                        if !hub.tooLargeToShare.isEmpty {
+                            Text("Too large for the hub, only on this iPhone: \(hub.tooLargeToShare.formatted(.list(type: .and).locale(AppLanguage.locale)))")
+                                .foregroundStyle(.secondaryText)
+                        }
                     } else {
                         Text("Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay on this iPhone.")
                             .foregroundStyle(.secondaryText)
@@ -672,7 +676,7 @@ struct HubInviteSheet: View {
     private func link(for invite: HubPairingCodeData) -> String {
         if let uri = invite.uri, !uri.isEmpty { return uri }
         let credentials = model.hub?.client?.credentials
-        let url = invite.hubUrl.flatMap(URL.init(string:)) ?? credentials?.hubURL ?? URL(string: "http://localhost")!
+        let url = invite.hubUrl.flatMap(URL.init(string:)) ?? model.hub?.client?.address ?? URL(string: "http://localhost")!
         return HubPairingLink(hubURL: url, code: invite.code, fingerprint: invite.fingerprint ?? credentials?.fingerprint,
                               hubName: credentials?.hubName).string
     }

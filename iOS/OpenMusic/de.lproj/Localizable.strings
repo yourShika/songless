@@ -949,7 +949,6 @@
 /* History, Backup */
 "Clear your listening history?" = "Hörverlauf löschen?";
 "Clear History" = "Verlauf löschen";
-"Songs you played are removed from History on this iPhone. Your playlists, likes and downloads stay." = "Gespielte Songs werden auf diesem iPhone aus dem Verlauf entfernt. Playlists, Likes und Downloads bleiben.";
 "Restore this backup?" = "Dieses Backup wiederherstellen?";
 "Restore" = "Wiederherstellen";
 "From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's." = "Vom %@: %lld Playlists, %lld Songs Verlauf und deine Einstellungen. Playlists, die im Backup und auf diesem iPhone sind, werden durch die aus dem Backup ersetzt.";
@@ -1330,3 +1329,24 @@
 "Shuffle & Discover: a new song that fits after every one or two." = "Zufällig & Entdecken: Nach jedem ein oder zwei Songs kommt ein neuer, der passt.";
 "Shuffle +" = "Zufällig +";
 "Discovered for you" = "Für dich entdeckt";
+
+/* Hub sync: Recently Deleted, earlier versions, clearing History */
+"Recently Deleted" = "Zuletzt gelöscht";
+"Nothing Deleted" = "Nichts gelöscht";
+"Songless playlists you delete stay here for 30 days." = "Songless-Playlists, die du löschst, bleiben 30 Tage hier.";
+"Deleted playlists stay here for 30 days. Restoring one brings it back with its songs, on your other devices too." = "Gelöschte Playlists bleiben 30 Tage hier. Beim Wiederherstellen kommt die Playlist mit ihren Titeln zurück, auch auf deinen anderen Geräten.";
+"Delete All" = "Alle löschen";
+"Delete Now" = "Jetzt löschen";
+"Delete all of these playlists for good?" = "Alle diese Playlists endgültig löschen?";
+"They can't be restored after that. The songs stay on their services." = "Danach lassen sie sich nicht mehr wiederherstellen. Die Songs bleiben auf ihren Diensten.";
+"Delete “%@” for good?" = "„%@“ endgültig löschen?";
+"It can't be restored after that. The songs stay on their services." = "Danach lässt sie sich nicht mehr wiederherstellen. Die Songs bleiben auf ihren Diensten.";
+"Kept until %@" = "Bleibt bis %@";
+"Restore “%@”" = "„%@“ wiederherstellen";
+"Restored “%@”" = "„%@“ wiederhergestellt";
+"Restore Earlier Version" = "Frühere Fassung wiederherstellen";
+"Restored an earlier version of “%@”" = "Frühere Fassung von „%@“ wiederhergestellt";
+"Too large for the hub, only on this iPhone: %@" = "Zu groß für den Hub, nur auf diesem iPhone: %@";
+"History Only" = "Nur Verlauf";
+"History and Statistics" = "Verlauf und Statistik";
+"History Only: Stats and Recap stay as they are. History and Statistics: every play counted so far is removed too, also on the devices that share a hub with this one. Your playlists, likes and downloads stay." = "Nur Verlauf: Statistik und Rückblick bleiben, wie sie sind. Verlauf und Statistik: Auch alle bisher gezählten Wiedergaben werden entfernt, auch auf den Geräten, die sich einen Hub mit diesem teilen. Playlists, Likes und Downloads bleiben.";

@@ -9,6 +9,8 @@ public struct PlayRecord: Codable, Hashable, Identifiable, Sendable {
     public var seconds: Double
     /// On the hub already (sent from here, or heard from there).
     public var synced: Bool?
+    /// When it was put back after it had been removed (`PlayRemovals`).
+    public var restored: Date?
 
     public init(track: Track, at: Date, seconds: Double, synced: Bool? = nil) {
         self.track = track

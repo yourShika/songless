@@ -30,10 +30,17 @@ public final class HubClient {
         public var transferTimeout: TimeInterval = 60
         /// A connection that stayed up this long resets the backoff.
         public var stableAfter: TimeInterval = 30
+        /// Failed connections in a row before the hub is looked for on the local network (`locate`), and again after
+        /// this many more.
+        public var locateAfter = 3
+        public var locateEvery = 5
         public init() {}
     }
 
-    public let credentials: HubCredentials
+    /// `foundURL` changes when the hub was found at a new address (`onAddressChanged`).
+    public private(set) var credentials: HubCredentials
+    /// The address the last connection used (or the next one will).
+    public private(set) var address: URL
     public var deviceId: String { credentials.deviceId }
 
     public private(set) var connectionState: ConnectionState = .disconnected
@@ -63,6 +70,12 @@ public final class HubClient {
     @ObservationIgnored public var onStateChanged: (@MainActor (String, HubPlaybackState?) -> Void)?
     /// Transport failures and hub errors without a request, for logs.
     @ObservationIgnored public var onDiagnostic: (@MainActor (String) -> Void)?
+    /// Looks for the hub with these credentials' id on the local network and returns its address, checked against the
+    /// pinned key (`HubLocator.find`). Asked after several failed connections, only for a hub with a pinned key: anyone
+    /// can announce any hub id, and the token must not go to a stranger.
+    @ObservationIgnored public var locate: (@MainActor (HubCredentials) async -> URL?)?
+    /// The hub was found at another address: save the credentials.
+    @ObservationIgnored public var onAddressChanged: (@MainActor (HubCredentials) -> Void)?
     /// Another device changed shared records (section 7a).
     @ObservationIgnored public var onLibraryChanged: (@MainActor (HubLibraryChanged) -> Void)?
     /// Whether the connected hub keeps shared records.
@@ -81,6 +94,8 @@ public final class HubClient {
     @ObservationIgnored private var connection = 0
     /// The last connection whose socket opened (to tell an unreachable hub from a silent one).
     @ObservationIgnored private var openedConnection = 0
+    /// The last connection that was welcomed.
+    @ObservationIgnored private var welcomedConnection = 0
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var heartbeat: Task<Void, Never>?
     @ObservationIgnored private var nap: Task<Void, Never>?
@@ -89,6 +104,7 @@ public final class HubClient {
     public init(credentials: HubCredentials, device: HubDeviceInfo, transport: any HubTransport = URLSessionHubTransport(),
                 options: Options = Options()) {
         self.credentials = credentials
+        address = credentials.foundURL ?? credentials.hubURL
         self.device = device
         self.transport = transport
         self.options = options
@@ -160,6 +176,7 @@ public final class HubClient {
 
     private func run() async {
         var attempt = 0
+        var failures = 0
         while !Task.isCancelled, !suspended {
             connectionState = .connecting
             let started = Date()
@@ -177,6 +194,15 @@ public final class HubClient {
                 return
             }
             connectionState = .disconnected
+            if welcomedConnection == connection { failures = 0 } else {
+                failures += 1
+                nextAddress()
+                if failures >= options.locateAfter, (failures - options.locateAfter) % options.locateEvery == 0 {
+                    let found = await findHub()
+                    guard !Task.isCancelled, !suspended else { return }
+                    if found { continue }
+                }
+            }
             if Date().timeIntervalSince(started) > options.stableAfter { attempt = 0 }
             let delay = code == HubCloseCode.presenceTimeout && attempt == 0 ? 0 : backoff(attempt)
             attempt += 1
@@ -188,6 +214,26 @@ public final class HubClient {
         }
     }
 
+    /// The hub didn't answer: the address it was found at and the one it was paired with take turns (a hub paired over a
+    /// VPN answers there away from home, and at its local address at home).
+    private func nextAddress() {
+        guard let found = credentials.foundURL else { return }
+        address = address == found ? credentials.hubURL : found
+    }
+
+    /// Looks for the hub on the local network. True when it answers at another address than the last one tried.
+    private func findHub() async -> Bool {
+        guard let locate, credentials.fingerprint != nil, let url = await locate(credentials), HubAddress.isAllowed(url) else { return false }
+        let found = url == credentials.hubURL ? nil : url
+        if credentials.foundURL != found {
+            credentials.foundURL = found
+            diagnostic("the hub is at \(url.host ?? "?") now")
+            onAddressChanged?(credentials)
+        }
+        address = url
+        return true
+    }
+
     /// 0.5 s doubling to 30 s, times a random 0.5–1.0.
     func backoff(_ attempt: Int) -> TimeInterval {
         let base = min(options.maxReconnectDelay, options.minReconnectDelay * pow(2, Double(min(attempt, 16))))
@@ -196,7 +242,7 @@ public final class HubClient {
 
     /// One connection, from opening to close. Returns the close code and reason.
     private func runConnection() async -> (Int?, String?) {
-        guard let url = HubAddress.webSocketURL(for: credentials.hubURL), HubAddress.isAllowed(credentials.hubURL) else {
+        guard let url = HubAddress.webSocketURL(for: address), HubAddress.isAllowed(address) else {
             return (HubCloseCode.unsupportedProtocol, "the hub's address isn't allowed")
         }
         connection += 1
@@ -234,6 +280,7 @@ public final class HubClient {
                 }
                 if !welcomed, envelope.type == HubMessageType.welcome, let welcome = envelope.data(as: HubWelcome.self) {
                     welcomed = true
+                    welcomedConnection = current
                     watchdog.cancel()
                     takeWelcome(welcome, socket: socket)
                 } else if !welcomed, envelope.type == HubMessageType.error, envelope.re == "hello" {

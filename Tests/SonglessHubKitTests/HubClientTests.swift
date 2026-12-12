@@ -138,6 +138,91 @@ func welcomeText(serverTime: Int64 = 1_765_396_800_000, active: String? = "pc", 
         client.stop()
     }
 
+    // MARK: A hub whose address changed
+
+    private func pinned(_ transport: FakeHubTransport, found: URL? = nil) -> HubClient {
+        var credentials = HubCredentials(hubURL: URL(string: "https://192.168.1.5:7843")!, deviceId: "me", token: "slh1_secret",
+                                         fingerprint: "pin", hubId: "h1", hubName: "Test Hub")
+        credentials.foundURL = found
+        var options = HubClient.Options()
+        options.minReconnectDelay = 0.01
+        options.maxReconnectDelay = 0.02
+        return HubClient(credentials: credentials, device: HubDeviceInfo(kind: "iphone"), transport: transport, options: options)
+    }
+
+    @Test func looksForTheHubAfterSeveralFailures() async throws {
+        let transport = FakeHubTransport()
+        let client = pinned(transport)
+        var asked = 0, saved: [HubCredentials] = []
+        client.locate = { credentials in
+            asked += 1
+            #expect(credentials.hubId == "h1")
+            return URL(string: "https://192.168.1.9:7843")
+        }
+        client.onAddressChanged = { saved.append($0) }
+        client.start()
+        for n in 1...3 {
+            #expect(await eventually { transport.sockets.count == n })
+            #expect(asked == 0)
+            transport.sockets[n - 1].hubCloses(code: nil, reason: "unreachable")
+        }
+        #expect(await eventually { transport.sockets.count == 4 })
+        #expect(asked == 1)
+        #expect(transport.urls.map { $0.host ?? "" } == ["192.168.1.5", "192.168.1.5", "192.168.1.5", "192.168.1.9"])
+        #expect(saved.map(\.foundURL) == [URL(string: "https://192.168.1.9:7843")])
+        // The address it was paired with stays.
+        #expect(client.credentials.hubURL.host == "192.168.1.5")
+        transport.sockets[3].open()
+        transport.sockets[3].hubSends(welcomeText())
+        #expect(await eventually { client.connectionState == .connected })
+        #expect(client.address.host == "192.168.1.9")
+        client.stop()
+    }
+
+    @Test func bothAddressesTakeTurns() async throws {
+        let transport = FakeHubTransport()
+        let client = pinned(transport, found: URL(string: "https://192.168.1.9:7843"))
+        client.start()
+        for n in 1...4 {
+            #expect(await eventually { transport.sockets.count == n })
+            transport.sockets[n - 1].hubCloses(code: nil)
+        }
+        #expect(transport.urls.prefix(4).map { $0.host ?? "" } == ["192.168.1.9", "192.168.1.5", "192.168.1.9", "192.168.1.5"])
+        client.stop()
+    }
+
+    @Test func aHubWithoutAPinnedKeyIsNotLookedFor() async throws {
+        let transport = FakeHubTransport()
+        let client = client(transport)
+        var asked = 0
+        client.locate = { _ in asked += 1; return nil }
+        client.start()
+        for n in 1...5 {
+            #expect(await eventually { transport.sockets.count == n })
+            transport.sockets[n - 1].hubCloses(code: nil)
+        }
+        #expect(await eventually { transport.sockets.count == 6 })
+        #expect(asked == 0)
+        client.stop()
+    }
+
+    @Test func onlyTheHubWithTheSameIdAndKeyCounts() async throws {
+        let credentials = HubCredentials(hubURL: URL(string: "https://192.168.1.5:7843")!, deviceId: "me", token: "t", fingerprint: "pin",
+                                         hubId: "h1", hubName: "Test Hub")
+        func hub(_ id: String, _ url: String) -> DiscoveredHub { DiscoveredHub(id: id, name: id, url: URL(string: url), tls: true, fingerprintHint: nil) }
+        let info = try JSONDecoder().decode(HubInfoResponse.self, from: Data(#"{"id":"h1","name":"Test Hub","version":"1","protocols":[1],"tls":true}"#.utf8))
+        let answer: @Sendable (URL, String) async throws -> HubInfoResponse = { url, pin in
+            // Somebody else announces the id; their key isn't the pinned one.
+            guard pin == "pin", url.host != "192.168.1.66" else { throw HubError(HubErrorCode.pinMismatch) }
+            return info
+        }
+        let found = await HubLocator.verified([hub("h2", "https://192.168.1.7:7843"), hub("h1", "https://192.168.1.66:7843"),
+                                               hub("h1", "http://192.168.1.8:7843"), hub("h1", "https://192.168.1.9:7843")],
+                                              for: credentials, info: answer)
+        #expect(found?.host == "192.168.1.9")
+        #expect(await HubLocator.verified([hub("h2", "https://192.168.1.7:7843")], for: credentials, info: answer) == nil)
+    }
+
     @Test func commandsRunThroughTheHandlerAndAnswerOnce() async throws {
         let transport = FakeHubTransport()
         let (client, socket) = try await connected(transport)

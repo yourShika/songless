@@ -1,0 +1,213 @@
+import Foundation
+
+// Changes to one Songless playlist on two devices at once (D1), and the versions and playlists that are kept for a month
+// after they went. Port: windows/src/OpenMusic.Core/Library/MixMerge.cs, with the same cases (Fixtures/mix-merge.json).
+
+extension Mix {
+    /// `now`, but at least a second after `previous`: the hub compares whole seconds, and a change in the same second as
+    /// the version it has (or with a clock that is behind) would not count as newer.
+    public static func later(than previous: Date, now: Date = Date()) -> Date {
+        let next = previous.timeIntervalSince1970.rounded(.down) + 1
+        return Date(timeIntervalSince1970: max(now.timeIntervalSince1970.rounded(.down), next))
+    }
+
+    /// The version the hub compares: whole Unix seconds of the last change.
+    public var version: Int64 { Int64(updated.timeIntervalSince1970.rounded(.down)) }
+
+    /// The same name, description, cover and songs in the same order (pins and dates don't count).
+    public func hasSameContent(as other: Mix) -> Bool {
+        title == other.title && (about ?? "") == (other.about ?? "") && (cover ?? Data()) == (other.cover ?? Data())
+            && tracks.map(\.id) == other.tracks.map(\.id)
+    }
+}
+
+/// What a playlist was like the last time a device and the hub had the same version, as little as merging needs. Kept per
+/// hub on each device.
+public struct MixSnapshot: Codable, Hashable, Sendable {
+    /// Unix seconds (`Mix.version`).
+    public var version: Int64
+    public var title: String
+    public var about: String?
+    /// `MixSnapshot.hash` of the cover; nil: none.
+    public var cover: String?
+    /// Unix seconds.
+    public var pinned: Int64?
+    /// The songs' ids, in order.
+    public var songs: [String]
+
+    public init(_ mix: Mix) {
+        version = mix.version
+        title = mix.title
+        about = mix.about
+        cover = mix.cover.flatMap { $0.isEmpty ? nil : Self.hash($0) }
+        pinned = mix.pinned.map { Int64($0.timeIntervalSince1970.rounded(.down)) }
+        songs = mix.tracks.map(\.id)
+    }
+
+    /// FNV-1a (64 bit) as 16 hex digits: enough to see whether a cover changed.
+    public static func hash(_ data: Data) -> String {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for byte in data { hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01b3 }
+        let text = String(hash, radix: 16)
+        return String(repeating: "0", count: 16 - text.count) + text
+    }
+}
+
+public enum MixMerge {
+    /// What a version of a playlist from the hub does to the one here.
+    public enum Arrival: String, Sendable {
+        /// The newer one stays, as ever (`Mix.takes`).
+        case newest
+        /// Both were changed since the version they had in common.
+        case merge
+    }
+
+    /// - Parameters:
+    ///   - known: the version this device and the hub last had in common (0: none yet).
+    ///   - madeFrom: the version `remote` was made from, when it says so.
+    ///   - own: this device sent it itself.
+    public static func arrival(of remote: Mix, madeFrom: Int64?, own: Bool, local: Mix?, known: Int64) -> Arrival {
+        guard let local, !own, known > 0, local.version > known, remote.version > known, madeFrom != local.version else { return .newest }
+        return local.hasSameContent(as: remote) && local.pinned == remote.pinned ? .newest : .merge
+    }
+
+    /// One playlist from two that were changed on different devices since `base`:
+    /// - A song removed on either side is gone; songs added on either side are there, once.
+    /// - The order is that of the side that moved songs (both: the newer one's); the other side's new songs go behind the
+    ///   song they stood behind there.
+    /// - Name, description, cover and pin come from the side that changed them (both: the newer one).
+    ///
+    /// Without a `base` nothing is known to be removed, so every song of both is kept. The result is newer than both.
+    public static func merge(base: MixSnapshot?, local: Mix, remote: Mix, now: Date = Date()) -> Mix {
+        let localIsNewer = local.version > remote.version
+        let newer = localIsNewer ? local : remote, older = localIsNewer ? remote : local
+        let newerIDs = unique(newer.tracks.map(\.id)), olderIDs = unique(older.tracks.map(\.id))
+        let inNewer = Set(newerIDs), inOlder = Set(olderIDs)
+        let baseIDs = base.map { unique($0.songs) } ?? newerIDs.filter(inOlder.contains)
+        let inBase = Set(baseIDs)
+
+        // Who moved songs, judged by the ones all three have.
+        let both: (String) -> Bool = { inBase.contains($0) && inNewer.contains($0) && inOlder.contains($0) }
+        let baseOrder = baseIDs.filter(both)
+        // The newer side leads when it did. Else the older one: either it did, or nobody did, and then what was added
+        // later stands behind what was added first.
+        let newerLeads = newerIDs.filter(both) != baseOrder
+        let lead = newerLeads ? newerIDs : olderIDs, other = newerLeads ? olderIDs : newerIDs
+        let inLead = newerLeads ? inNewer : inOlder, inOther = newerLeads ? inOlder : inNewer
+
+        // Songs the other side removed leave; songs only the other side added come in.
+        var order = lead.filter { inOther.contains($0) || !inBase.contains($0) }
+        var placed = Set(order)
+        var previous: String?
+        for id in other {
+            if placed.contains(id) {
+                previous = id
+                continue
+            }
+            // In the common version but not in the lead: removed there.
+            guard !inLead.contains(id), !inBase.contains(id) else { continue }
+            var at = previous.flatMap { order.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+            // Behind the songs the lead added in the same place.
+            while at < order.count, !inOther.contains(order[at]) { at += 1 }
+            order.insert(id, at: at)
+            placed.insert(id)
+            previous = id
+        }
+
+        var songs: [String: Track] = [:]
+        for track in older.tracks { songs[track.id] = songs[track.id] ?? track }
+        for track in newer.tracks.reversed() { songs[track.id] = track }
+
+        // Fields this version doesn't know how to merge come from the newer side.
+        var merged = newer
+        merged.tracks = order.compactMap { songs[$0] }
+        if let base {
+            if newer.title == base.title { merged.title = older.title }
+            if (newer.about ?? "") == (base.about ?? "") { merged.about = older.about }
+            if newer.cover.flatMap({ $0.isEmpty ? nil : MixSnapshot.hash($0) }) == base.cover { merged.cover = older.cover }
+            if newer.pinned.map({ Int64($0.timeIntervalSince1970.rounded(.down)) }) == base.pinned { merged.pinned = older.pinned }
+        } else {
+            merged.about = newer.about ?? older.about
+            merged.cover = newer.cover ?? older.cover
+        }
+        merged.created = min(local.created, remote.created)
+        merged.updated = Mix.later(than: max(local.updated, remote.updated), now: now)
+        return merged
+    }
+
+    private static func unique(_ ids: [String]) -> [String] {
+        var seen = Set<String>()
+        return ids.filter { seen.insert($0).inserted }
+    }
+}
+
+/// A playlist that was deleted, or a version of one that was replaced by another device's change, a merge or a restored
+/// backup. Kept on this device for a month, for Recently Deleted and Restore Earlier Version. Saved as JSON like the
+/// playlists (`mixes-kept.json`), the oldest first.
+public struct KeptMix: Identifiable, Codable, Hashable, Sendable {
+    public enum Reason: String, Codable, Sendable { case deleted, replaced }
+
+    public var id: UUID
+    public var mix: Mix
+    /// When it was deleted or replaced.
+    public var at: Date
+    public var reason: Reason
+
+    public init(id: UUID = UUID(), mix: Mix, at: Date, reason: Reason) {
+        self.id = id
+        self.mix = mix
+        self.at = at
+        self.reason = reason
+    }
+
+    public static let keepFor: TimeInterval = 30 * 86_400
+    /// Earlier versions kept of one playlist.
+    public static let versionsPerMix = 10
+    /// Changes arriving this close together replace one version, not one each: what was there before them is kept.
+    public static let sameChangeWindow: TimeInterval = 600
+
+    /// Whole days until it goes for good, at least 1.
+    public func daysLeft(now: Date = Date()) -> Int {
+        max(1, Int(((Self.keepFor - now.timeIntervalSince(at)) / 86_400).rounded(.up)))
+    }
+
+    /// `kept` without what is older than a month.
+    public static func current(_ kept: [KeptMix], now: Date = Date()) -> [KeptMix] {
+        kept.filter { now.timeIntervalSince($0.at) < keepFor }
+    }
+
+    /// `kept` with a deleted playlist (once each, its last deletion).
+    public static func deleting(_ mix: Mix, in kept: [KeptMix], now: Date = Date()) -> [KeptMix] {
+        current(kept, now: now).filter { !($0.reason == .deleted && $0.mix.id == mix.id) } + [KeptMix(mix: mix, at: now, reason: .deleted)]
+    }
+
+    /// `kept` with a version that is being replaced by `replacement`. Nothing is added when both have the same content, or
+    /// when a version of the playlist was kept a moment ago (a song at a time arriving from another device), unless
+    /// `always` (it holds changes made here).
+    public static func replacing(_ mix: Mix, with replacement: Mix, in kept: [KeptMix], always: Bool = false, now: Date = Date()) -> [KeptMix] {
+        var list = current(kept, now: now)
+        guard !mix.hasSameContent(as: replacement) else { return list }
+        let versions = list.filter { $0.reason == .replaced && $0.mix.id == mix.id }
+        if let last = versions.last {
+            if last.mix.hasSameContent(as: mix) { return list }
+            if !always, now.timeIntervalSince(last.at) < sameChangeWindow { return list }
+        }
+        list.append(KeptMix(mix: mix, at: now, reason: .replaced))
+        let surplus = versions.count + 1 - versionsPerMix
+        if surplus > 0 {
+            let oldest = Set(versions.prefix(surplus).map(\.id))
+            list.removeAll { oldest.contains($0.id) }
+        }
+        return list
+    }
+
+    /// Deleted playlists, the last deleted first.
+    public static func deleted(_ kept: [KeptMix]) -> [KeptMix] {
+        kept.filter { $0.reason == .deleted }.reversed()
+    }
+
+    /// Earlier versions of one playlist, the newest first.
+    public static func versions(of id: UUID, in kept: [KeptMix]) -> [KeptMix] {
+        kept.filter { $0.reason == .replaced && $0.mix.id == id }.reversed()
+    }
+}

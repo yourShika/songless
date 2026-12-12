@@ -42,6 +42,8 @@ final class HubSession {
     var pendingLink: PendingLink?
     /// This iPhone shares its Songless playlists, plays and transitions with the hub (Settings › Devices & Hub).
     private(set) var sharesLibrary = false
+    /// The names of Songless playlists that are too large for the hub, for a note there.
+    private(set) var tooLargeToShare: [String] = []
 
     struct PendingLink: Identifiable {
         let id = UUID()
@@ -157,10 +159,19 @@ final class HubSession {
             self?.publishNow()
             if let client { library?.connected(client) }
         }
-        client.onLibraryChanged = { change in library?.changed(change) }
+        client.onLibraryChanged = { [weak client] change in
+            if let client { library?.changed(change, client) }
+        }
+        tooLargeToShare = []
+        library?.onLeftOut = { [weak self] names in
+            if self?.tooLargeToShare != names { self?.tooLargeToShare = names }
+        }
         model?.mixes.onChange = { [weak self] in self?.library?.localChange(self?.client) }
         model?.playLog.onChange = { [weak self] in self?.library?.localChange(self?.client) }
         client.onDiagnostic = { message in diag("hub", message) }
+        // The hub's address changed: it is looked for by its id, and its new address kept.
+        client.locate = { await HubLocator.find($0) }
+        client.onAddressChanged = { credentials in try? Keychain.storeCodable(credentials, for: Self.credentialsKey) }
         self.client = client
         endedReason = nil
         publishNow()
@@ -192,6 +203,7 @@ final class HubSession {
         guard let library else { return }
         library.isSharing = on
         sharesLibrary = on
+        if !on { tooLargeToShare = [] }
         if on, let client, client.connectionState == .connected { library.connected(client) }
     }
 

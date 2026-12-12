@@ -53,15 +53,10 @@ struct HistoryTab: View {
                 ToolbarItem(placement: .topBarTrailing) { AccountButton() }
             }
             .confirmationDialog("Clear your listening history?", isPresented: $confirmClear, titleVisibility: .visible) {
-                Button("Clear History", role: .destructive) {
-                    HistoryForgetting.forgetAll()
-                    model.playLog.forget(model.player.recentlyPlayed)
-                    // Neither queue.json.bak nor play-log.json.bak keeps what was taken out on purpose.
-                    model.playback.persistence.historyRemoved()
-                    model.player.removeFromHistory(Set(model.player.recentlyPlayed.map(\.id)))
-                }
+                Button("History Only", role: .destructive) { clear(statistics: false) }
+                Button("History and Statistics", role: .destructive) { clear(statistics: true) }
             } message: {
-                Text("Songs you played are removed from History on this iPhone. Your playlists, likes and downloads stay.")
+                Text("History Only: Stats and Recap stay as they are. History and Statistics: every play counted so far is removed too, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.")
             }
             .openMusicDestinations()
         }
@@ -89,6 +84,14 @@ struct HistoryTab: View {
             else { result.append(Day(title: title, entries: [entry])) }
         }
         return result
+    }
+
+    private func clear(statistics: Bool) {
+        HistoryForgetting.forgetAll()
+        if statistics { model.playLog.forgetAll() }
+        // Neither queue.json.bak nor play-log.json.bak keeps what was taken out on purpose.
+        model.playback.persistence.historyRemoved()
+        model.player.removeFromHistory(Set(model.player.recentlyPlayed.map(\.id)))
     }
 
     private func remove(_ entries: [PlayedTrack]) {

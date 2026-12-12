@@ -4,8 +4,9 @@ import SonglessHubKit
 
 /// Keeps the Songless playlists, the plays (for Stats and Recap) and Flow's transitions (`HubTransitions`) the same on
 /// every device paired with the hub: on connecting it takes what changed elsewhere, then sends what changed here; while
-/// connected, changes go both ways as they happen. The newest change of a playlist or transition wins; plays only add
-/// up.
+/// connected, changes go both ways as they happen. The newest change of a playlist or transition wins; a playlist
+/// changed on two devices at once is merged (`MixMerge`). Plays add up, except the ones taken out of the statistics
+/// (`PlayRemovals`).
 ///
 /// Only while the listener shares the library with this hub (`isSharing`): a new pairing asks, and nothing goes either
 /// way until the listener turns it on, so a hub paired by mistake never gets the playlists or can delete them.
@@ -16,6 +17,23 @@ final class HubLibrarySync {
     private let hubID: String
     private var pushTask: Task<Void, Never>?
     private var catchingUp = false
+    /// A new welcome came while the last catch-up still ran (a quick reconnect): once more after it.
+    private var catchUpAgain = false
+    private var pushing = false
+    private var pushAgain = false
+    /// Playlists that came in parts.
+    private var inbox = HubMixInbox()
+    /// What else is kept per hub, in a file: for merging and for tidying up parts.
+    private var memory = Memory()
+    /// The names of playlists that are too large for the hub, whenever they were looked at.
+    var onLeftOut: (([String]) -> Void)?
+
+    private struct Memory: Codable, Equatable {
+        /// Each playlist as it was in the version this iPhone and the hub last had in common.
+        var bases: [String: MixSnapshot] = [:]
+        /// The parts the hub has of each large playlist.
+        var parts: [String: HubMixParts] = [:]
+    }
 
     init(model: AppModel, hubID: String, transitions: HubTransitions?) {
         self.model = model
@@ -28,7 +46,26 @@ final class HubLibrarySync {
             UserDefaults.standard.removeObject(forKey: defaultsPrefix + "revision")
             UserDefaults.standard.removeObject(forKey: defaultsPrefix + "mixes")
             UserDefaults.standard.removeObject(forKey: defaultsPrefix + "transitions")
+        } else if let data = try? Data(contentsOf: memoryURL), let saved = try? JSONDecoder().decode(Memory.self, from: data) {
+            memory = saved
         }
+        // Playlists that are as the hub has them, from before this was kept (or after the file was lost).
+        let known = self.known
+        for mix in model.mixes.mixes where known[mix.id.uuidString] == mix.version && memory.bases[mix.id.uuidString]?.version != mix.version {
+            memory.bases[mix.id.uuidString] = MixSnapshot(mix)
+        }
+    }
+
+    private var memoryURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("OpenMusic", isDirectory: true)
+            .appendingPathComponent("hub-library-\(MixSnapshot.hash(Data(hubID.utf8))).json")
+    }
+
+    private func saveMemory(since before: Memory) {
+        guard memory != before, let data = try? JSONEncoder().encode(memory) else { return }
+        try? FileManager.default.createDirectory(at: memoryURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: memoryURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     // MARK: State kept per hub
@@ -70,32 +107,53 @@ final class HubLibrarySync {
 
     /// After every welcome from a hub that keeps a library.
     func connected(_ client: HubClient) {
-        guard isSharing, client.hasLibrary, !catchingUp else { return }
+        guard isSharing, client.hasLibrary else { return }
+        guard !catchingUp else {
+            catchUpAgain = true
+            return
+        }
         catchingUp = true
         Task {
-            defer { catchingUp = false }
             do {
-                var since = revision
+                var since = revision, everything = false
                 while true {
                     let page = try await client.librarySync(since: since)
-                    apply(page.records)
+                    apply(page.records, me: client.deviceId)
                     since = page.revision
-                    revision = since
-                    guard page.more == true else { break }
+                    // While everything is fetched once more, what was seen before stays seen.
+                    if !everything || page.more != true { revision = since }
+                    if page.more == true { continue }
+                    // A large playlist came without all of its parts (they were seen before Songless was closed, their
+                    // playlist only now): everything once more, then it is whole.
+                    guard !inbox.incomplete.isEmpty, !everything else { break }
+                    everything = true
+                    since = 0
+                }
+                if !inbox.incomplete.isEmpty {
+                    diag("hub", "library: \(inbox.incomplete.count) playlist(s) without all of their parts")
+                    inbox.giveUp()
                 }
                 try await push(client)
             } catch {
                 diag("hub", "library sync: \(error.localizedDescription)")
             }
+            catchingUp = false
+            if catchUpAgain {
+                catchUpAgain = false
+                if client.connectionState == .connected { connected(client) }
+            }
         }
     }
 
     /// Another device changed something.
-    func changed(_ change: HubLibraryChanged) {
+    func changed(_ change: HubLibraryChanged, _ client: HubClient) {
         // Not shared: the revision stays, so turning sharing on later catches up from here.
         guard isSharing else { return }
-        apply(change.records)
+        apply(change.records, me: client.deviceId)
+        // While catching up the pages before it may still be missing: the catch-up moves the revision on.
+        guard !catchingUp else { return }
         revision = max(revision, change.revision)
+        if !inbox.incomplete.isEmpty { connected(client) }
     }
 
     /// A playlist, a play or a transition changed here: sent a moment later (changes in a row go together).
@@ -103,36 +161,48 @@ final class HubLibrarySync {
         guard isSharing, let client, client.hasLibrary, client.connectionState == .connected else { return }
         pushTask?.cancel()
         pushTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1.5))
-            guard !Task.isCancelled, let self, !self.catchingUp, self.isSharing else { return }
+            // The catch-up sends what changed here when it's done; after it, in case this came too late for that.
+            repeat { try? await Task.sleep(for: .seconds(1.5)) } while !Task.isCancelled && self?.catchingUp == true
+            guard !Task.isCancelled, let self, self.isSharing, client.connectionState == .connected else { return }
             do { try await self.push(client) } catch { diag("hub", "library send: \(error.localizedDescription)") }
         }
     }
 
     // MARK: Records
 
-    private func apply(_ records: [HubLibraryRecord]) {
+    /// - Parameter me: this iPhone's id on the hub; its own records come back in a catch-up.
+    private func apply(_ records: [HubLibraryRecord], me: String) {
         guard let model else { return }
         var plays: [PlayLog.Play] = []
+        var removedPlays: [(id: String, at: Int64)] = []
+        var clearedBefore: Int64?
         var transitionRecords: [HubLibraryRecord] = []
-        var known = self.known
         var knownTransitions = self.knownTransitions
+        let before = memory
         for record in records {
             switch record.collection {
-            case "mix":
-                guard let id = UUID(uuidString: record.id) else { continue }
-                let at = Date(timeIntervalSince1970: TimeInterval(record.updatedAt) / 1000)
-                if record.isDeleted {
-                    model.mixes.removeRemote(id, at: at)
-                } else if let data = record.data, let shared = try? data.decode(SharedMix.self) {
-                    model.mixes.applyRemote(shared.mix(id: id))
+            case HubMixRecords.partCollection:
+                if let (mix, key) = HubMixRecords.part(record) {
+                    memory.parts[mix, default: HubMixParts()].take(key, deleted: record.isDeleted)
+                    if memory.parts[mix]?.isEmpty == true { memory.parts[mix] = nil }
                 }
-                known[record.id] = max(known[record.id] ?? 0, record.updatedAt / 1000)
+                inbox.take(part: record)
+            case HubMixRecords.collection:
+                applyMix(record, own: record.deviceId == me)
             case "play":
-                guard !record.isDeleted, let data = record.data, let shared = try? data.decode(SharedPlay.self),
-                      let track = Track(hub: shared.track) else { continue }
-                plays.append(PlayLog.Play(track: track, at: Date(timeIntervalSince1970: TimeInterval(shared.at) / 1000),
-                                          seconds: shared.seconds, synced: true))
+                let version = record.updatedAt / 1000
+                if record.isDeleted {
+                    removedPlays.append((record.id, version))
+                } else if record.id == SharedPlaysCleared.id {
+                    guard let marker = try? record.data?.decode(SharedPlaysCleared.self) else { continue }
+                    clearedBefore = max(clearedBefore ?? 0, marker.before / 1000)
+                } else if let data = record.data, let shared = try? data.decode(SharedPlay.self), let track = Track(hub: shared.track) {
+                    var play = PlayLog.Play(track: track, at: Date(timeIntervalSince1970: TimeInterval(shared.at) / 1000),
+                                            seconds: shared.seconds, synced: true)
+                    // Newer than the play itself: put back after it had been removed.
+                    if version > play.second { play.restored = Date(timeIntervalSince1970: TimeInterval(version)) }
+                    plays.append(play)
+                }
             case TransitionLedger.collection:
                 guard transitions != nil else { continue }
                 transitionRecords.append(record)
@@ -141,7 +211,8 @@ final class HubLibrarySync {
                 continue  // a kind this version doesn't know
             }
         }
-        self.known = known
+        saveMemory(since: before)
+        if !removedPlays.isEmpty || clearedBefore != nil { model.playLog.applyRemote(removed: removedPlays, clearedBefore: clearedBefore) }
         if !plays.isEmpty { model.playLog.mergeRemote(plays) }
         if let transitions, !transitionRecords.isEmpty {
             transitions.apply(transitionRecords)
@@ -149,77 +220,169 @@ final class HubLibrarySync {
         }
     }
 
-    /// Sends the playlists changed or deleted here since the hub last had them, the plays it hasn't got and the
-    /// transitions changed or reset here.
-    private func push(_ client: HubClient) async throws {
-        guard let model else { return }
-        var known = self.known
-        var records: [HubLibraryRecord] = []
-        for mix in model.mixes.mixes {
-            let version = Int64(mix.updated.timeIntervalSince1970)
-            guard version > (known[mix.id.uuidString] ?? 0) else { continue }
-            records.append(HubLibraryRecord(collection: "mix", id: mix.id.uuidString, updatedAt: version * 1000,
-                                            data: try HubJSON.from(SharedMix(mix))))
-            known[mix.id.uuidString] = version
+    private func applyMix(_ record: HubLibraryRecord, own: Bool) {
+        guard let store = model?.mixes, let id = UUID(uuidString: record.id) else { return }
+        let key = id.uuidString, version = record.updatedAt / 1000, known = self.known[key] ?? 0
+        if record.isDeleted {
+            store.removeRemote(id, at: Date(timeIntervalSince1970: TimeInterval(version)))
+            inbox.forget(record.id)
+            hubHas(key, version, nil)
+            return
         }
-        for (id, date) in model.mixes.removed {
+        switch inbox.take(mix: record) {
+        case .waiting:
+            return
+        case .unreadable:
+            hubHas(key, version, nil)
+        case .mix(let shared):
+            let local = store.mix(id)
+            var mix = Mix(id: id, shared)
+            // Too large to come along: the cover here stays.
+            if shared.coverApart == true { mix.cover = local?.cover }
+            switch MixMerge.arrival(of: mix, madeFrom: shared.base.map { $0 / 1000 }, own: own, local: local, known: known) {
+            case .merge:
+                store.mergeRemote(mix, base: memory.bases[key].flatMap { $0.version == known ? $0 : nil })
+                diag("hub", "library: merged a playlist changed on two devices")
+            case .newest:
+                if !store.applyRemote(mix), known == 0, !own { store.keepEarlier(mix) }
+            }
+            hubHas(key, version, MixSnapshot(mix))
+        }
+    }
+
+    /// The hub has this version of a playlist (from here or from another device). Not a copy from before a put: while it
+    /// waited, `apply` may have kept a later one, and that stays.
+    private func hubHas(_ id: String, _ version: Int64, _ snapshot: MixSnapshot?) {
+        guard version >= known[id] ?? 0 else { return }
+        known[id] = version
+        memory.bases[id] = snapshot
+    }
+
+    /// Sends the playlists changed or deleted here since the hub last had them, the plays it hasn't got, the ones taken
+    /// out of the statistics and the transitions changed or reset here. One at a time.
+    private func push(_ client: HubClient) async throws {
+        guard !pushing else {
+            pushAgain = true
+            return
+        }
+        pushing = true
+        defer { pushing = false }
+        repeat {
+            pushAgain = false
+            // Whatever goes wrong with the playlists, the plays and transitions still go.
+            var failure: (any Error)?
+            do { try await pushMixes(client) } catch { failure = error }
+            do { try await pushPlays(client) } catch { failure = failure ?? error }
+            do { try await pushTransitions(client) } catch { failure = failure ?? error }
+            if let failure { throw failure }
+        } while pushAgain
+    }
+
+    private func pushMixes(_ client: HubClient) async throws {
+        guard let model else { return }
+        let known = self.known
+        var leftOut: [String] = []
+        var records: [HubLibraryRecord] = []
+        var sent: [String: MixSnapshot] = [:]
+        for mix in model.mixes.mixes {
+            let id = mix.id.uuidString
+            guard mix.version > (known[id] ?? 0), !inbox.incomplete.contains(id) else { continue }
+            switch try HubMixRecords.pack(HubSharedMix(mix, base: known[id]), id: id, had: memory.parts[id] ?? HubMixParts()) {
+            case .tooLarge:
+                leftOut.append(mix.title)
+            case .records(let some):
+                records += some
+                sent[id] = MixSnapshot(mix)
+            }
+        }
+        onLeftOut?(leftOut)
+        if !leftOut.isEmpty { diag("hub", "library: \(leftOut.count) playlist(s) too large to share") }
+        // A playlist that is here isn't removed, whatever an old removal says.
+        for (id, date) in model.mixes.removed where model.mixes.mix(id) == nil {
             let version = Int64(date.timeIntervalSince1970)
             guard version > (known[id.uuidString] ?? 0) else { continue }
-            records.append(HubLibraryRecord(collection: "mix", id: id.uuidString, updatedAt: version * 1000, deleted: true, data: nil))
-            known[id.uuidString] = version
+            records += HubMixRecords.removal(id: id.uuidString, at: version * 1000, had: memory.parts[id.uuidString] ?? HubMixParts())
         }
         // At most 20 playlists and about 700 KB a message (one holds 1 MiB; covers make playlists big).
-        var batch: [HubLibraryRecord] = []
+        try await put(records, limit: 20, client) { batch in
+            let before = self.memory
+            for record in batch {
+                if let (mix, key) = HubMixRecords.part(record) {
+                    self.memory.parts[mix, default: HubMixParts()].take(key, deleted: record.isDeleted)
+                    if self.memory.parts[mix]?.isEmpty == true { self.memory.parts[mix] = nil }
+                } else {
+                    self.hubHas(record.id, record.updatedAt / 1000, record.isDeleted ? nil : sent[record.id])
+                }
+            }
+            self.saveMemory(since: before)
+        }
+        if !records.isEmpty { diag("hub", "library: sent \(records.filter { $0.collection == HubMixRecords.collection }.count) playlist change(s)") }
+    }
+
+    private func pushPlays(_ client: HubClient) async throws {
+        guard let log = model?.playLog else { return }
+        if let before = log.removals.unsyncedClear {
+            try await client.libraryPut([HubLibraryRecord(collection: "play", id: SharedPlaysCleared.id, updatedAt: before * 1000,
+                                                          data: try HubJSON.from(SharedPlaysCleared(before: before * 1000)))])
+            log.markSynced(removals: [], clear: before)
+        }
+        for batch in log.removals.unsynced.pieces(of: 400) {
+            try await client.libraryPut(batch.map {
+                HubLibraryRecord(collection: "play", id: $0.id, updatedAt: $0.removed * 1000, deleted: true, data: nil)
+            })
+            log.markSynced(removals: batch, clear: nil)
+        }
+        let plays = log.unsynced
+        for batch in plays.pieces(of: 400) {
+            let records = try batch.map { play in
+                HubLibraryRecord(collection: "play", id: play.id, updatedAt: play.version * 1000, data: try HubJSON.from(SharedPlay(play)))
+            }
+            try await client.libraryPut(records)
+            log.markSynced(Set(batch.map(\.id)))
+        }
+        if !plays.isEmpty { diag("hub", "library: sent \(plays.count) play(s)") }
+    }
+
+    private func pushTransitions(_ client: HubClient) async throws {
+        guard let transitions else { return }
+        let pending = try transitions.pending(known: knownTransitions)
+        // At most 400 a message and about 700 KB (drawn curves make transitions bigger).
+        try await put(pending, limit: 400, client) { self.hubHasTransitions($0) }
+        // Only what the ledger still keeps: a forgotten removal needs no time.
+        knownTransitions = knownTransitions.filter { transitions.tracks($0.key) }
+        if !pending.isEmpty { diag("hub", "library: sent \(pending.count) transition change(s)") }
+    }
+
+    /// Sends records in order, in messages of at most `limit` records and about 700 KB; `done` after each. One the hub
+    /// refuses is left out and the rest go on.
+    private func put(_ records: [HubLibraryRecord], limit: Int, _ client: HubClient, done: ([HubLibraryRecord]) -> Void) async throws {
+        var batches: [[HubLibraryRecord]] = []
         var bytes = 0
         for record in records {
             let size = (try? JSONEncoder().encode(record).count) ?? 0
-            if !batch.isEmpty, batch.count >= 20 || bytes + size > 700_000 {
-                try await client.libraryPut(batch)
-                batch = []
+            if batches.isEmpty || batches[batches.count - 1].count >= limit || bytes + size > 700_000 {
+                batches.append([])
                 bytes = 0
             }
-            batch.append(record)
+            batches[batches.count - 1].append(record)
             bytes += size
         }
-        if !batch.isEmpty { try await client.libraryPut(batch) }
-        self.known = known
-
-        let plays = model.playLog.unsynced
-        for batch in plays.pieces(of: 400) {
-            let records = try batch.map { play in
-                HubLibraryRecord(collection: "play", id: play.id, updatedAt: Int64(play.at.timeIntervalSince1970) * 1000,
-                                 data: try HubJSON.from(SharedPlay(play)))
-            }
-            try await client.libraryPut(records)
-            model.playLog.markSynced(Set(batch.map(\.id)))
-        }
-        var transitionCount = 0
-        if let transitions {
-            let pending = try transitions.pending(known: knownTransitions)
-            // At most 400 a message and about 700 KB (drawn curves make transitions bigger).
-            var batch: [HubLibraryRecord] = []
-            var bytes = 0
-            for record in pending {
-                let size = (try? JSONEncoder().encode(record).count) ?? 0
-                if !batch.isEmpty, batch.count >= 400 || bytes + size > 700_000 {
-                    try await client.libraryPut(batch)
-                    hubHasTransitions(batch)
-                    batch = []
-                    bytes = 0
-                }
-                batch.append(record)
-                bytes += size
-            }
-            if !batch.isEmpty {
+        for batch in batches {
+            do {
                 try await client.libraryPut(batch)
-                hubHasTransitions(batch)
+                done(batch)
+            } catch let error as HubError where error.code == HubErrorCode.badRequest {
+                diag("hub", "library: the hub refused \(batch.count) record(s): \(error.message ?? "")")
+                // It refuses a message as a whole: the others go on their own.
+                for record in batch where batch.count > 1 {
+                    do {
+                        try await client.libraryPut([record])
+                        done([record])
+                    } catch let error as HubError where error.code == HubErrorCode.badRequest {
+                        continue
+                    }
+                }
             }
-            // Only what the ledger still keeps: a forgotten removal needs no time.
-            knownTransitions = knownTransitions.filter { transitions.tracks($0.key) }
-            transitionCount = pending.count
-        }
-        if !records.isEmpty || !plays.isEmpty || transitionCount > 0 {
-            diag("hub", "library: sent \(records.count) playlist change(s), \(plays.count) play(s) and \(transitionCount) transition change(s)")
         }
     }
 
@@ -232,37 +395,33 @@ final class HubLibrarySync {
     }
 }
 
-/// A Songless playlist as the hub carries it (the same shape the PC reads).
-private struct SharedMix: Codable {
-    var title: String
-    var tracks: [HubTrack]
+// MARK: - Playlists and plays as the hub carries them
+
+extension HubSharedMix {
+    /// - Parameter base: the version (Unix seconds) this iPhone and the hub last had in common.
+    init(_ mix: Mix, base: Int64?) {
+        self.init(title: mix.title, tracks: mix.tracks.map(HubTrack.init), created: Int64(mix.created.timeIntervalSince1970 * 1000),
+                  updated: mix.version * 1000, about: mix.about, cover: mix.cover,
+                  pinned: mix.pinned.map { Int64($0.timeIntervalSince1970 * 1000) }, base: base.map { $0 * 1000 })
+    }
+}
+
+extension Mix {
+    init(id: UUID, _ shared: HubSharedMix) {
+        self.init(id: id, title: shared.title, tracks: shared.tracks.compactMap(Track.init(hub:)),
+                  created: Date(timeIntervalSince1970: TimeInterval(shared.created) / 1000))
+        updated = Date(timeIntervalSince1970: TimeInterval(shared.updated / 1000))
+        about = shared.about
+        cover = shared.cover
+        pinned = shared.pinned.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) }
+    }
+}
+
+/// Every play up to then was taken out of the statistics (Clear › History and Statistics): a `play` record of its own.
+private struct SharedPlaysCleared: Codable {
+    static let id = "cleared"
     /// Unix ms.
-    var created: Int64
-    var updated: Int64
-    /// Description, cover (base64 JPEG) and when it was pinned (unix ms); left out when unset.
-    var about: String?
-    var cover: Data?
-    var pinned: Int64?
-
-    init(_ mix: Mix) {
-        title = mix.title
-        tracks = mix.tracks.map(HubTrack.init)
-        created = Int64(mix.created.timeIntervalSince1970 * 1000)
-        updated = Int64(mix.updated.timeIntervalSince1970) * 1000
-        about = mix.about
-        cover = mix.cover
-        pinned = mix.pinned.map { Int64($0.timeIntervalSince1970 * 1000) }
-    }
-
-    func mix(id: UUID) -> Mix {
-        var mix = Mix(id: id, title: title, tracks: tracks.compactMap(Track.init(hub:)),
-                      created: Date(timeIntervalSince1970: TimeInterval(created) / 1000))
-        mix.updated = Date(timeIntervalSince1970: TimeInterval(updated) / 1000)
-        mix.about = about
-        mix.cover = cover
-        mix.pinned = pinned.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) }
-        return mix
-    }
+    var before: Int64
 }
 
 private struct SharedPlay: Codable {
