@@ -1,0 +1,479 @@
+{
+ "choices": [
+  {
+   "text": "none",
+   "off": true
+  },
+  {
+   "text": "lrclib:4711",
+   "lrclib": 4711
+  },
+  {
+   "text": "lrclib:0"
+  },
+  {
+   "text": "lrclib:"
+  },
+  {
+   "text": "lrclib:-3"
+  },
+  {
+   "text": "lrclib:12x"
+  },
+  {
+   "text": "other:1"
+  },
+  {
+   "text": ""
+  }
+ ],
+ "moves": [
+  {
+   "ms": 0,
+   "by": 100,
+   "want": 100
+  },
+  {
+   "ms": 100,
+   "by": -500,
+   "want": -400
+  },
+  {
+   "ms": 599900,
+   "by": 500,
+   "want": 600000
+  },
+  {
+   "ms": -600000,
+   "by": -100,
+   "want": -600000
+  },
+  {
+   "ms": 149,
+   "by": 0,
+   "want": 100
+  },
+  {
+   "ms": 150,
+   "by": 0,
+   "want": 200
+  },
+  {
+   "ms": -150,
+   "by": 0,
+   "want": -200
+  }
+ ],
+ "synced": [
+  {
+   "line": 10,
+   "now": 12.5,
+   "want": 2300
+  },
+  {
+   "line": 10,
+   "now": 9.0,
+   "want": -1200
+  },
+  {
+   "line": 0,
+   "now": 5000,
+   "want": 600000
+  },
+  {
+   "line": 30.04,
+   "now": 30.2,
+   "want": 0
+  }
+ ],
+ "texts": [
+  {
+   "ms": 0,
+   "want": "0.0"
+  },
+  {
+   "ms": 300,
+   "want": "+0.3"
+  },
+  {
+   "ms": -1500,
+   "want": "−1.5"
+  },
+  {
+   "ms": 40,
+   "want": "0.0"
+  },
+  {
+   "ms": -12300,
+   "want": "−12.3"
+  }
+ ],
+ "moved": [
+  {
+   "ms": 1500,
+   "lines": [
+    {
+     "time": 1,
+     "text": "first test line"
+    },
+    {
+     "text": "a note"
+    },
+    {
+     "time": 4.5,
+     "text": "second test line"
+    }
+   ],
+   "want": [
+    2.5,
+    null,
+    6
+   ]
+  },
+  {
+   "ms": -2000,
+   "lines": [
+    {
+     "time": 1,
+     "text": "first test line"
+    },
+    {
+     "time": 4.5,
+     "text": "second test line"
+    }
+   ],
+   "want": [
+    0,
+    2.5
+   ]
+  },
+  {
+   "ms": 700,
+   "lines": [
+    {
+     "text": "first test line"
+    },
+    {
+     "text": "second test line"
+    }
+   ],
+   "want": [
+    null,
+    null
+   ]
+  }
+ ],
+ "keys": [
+  {
+   "text": "first test line",
+   "key": "ad3ecdf701e676c7"
+  },
+  {
+   "text": "  first   test line ",
+   "key": "ad3ecdf701e676c7"
+  },
+  {
+   "text": "First test line",
+   "key": "cccb466b204e9ea7"
+  },
+  {
+   "text": "Zażółć gęślą jaźń",
+   "key": "df50c24584740b05"
+  },
+  {
+   "text": "♪",
+   "key": null
+  },
+  {
+   "text": "",
+   "key": null
+  },
+  {
+   "text": "123",
+   "key": null
+  },
+  {
+   "text": "чёрный поезд",
+   "key": "74b257a5142260d3"
+  },
+  {
+   "text": "青い電車",
+   "key": "becdb4439fedd017"
+  }
+ ],
+ "below": [
+  {
+   "lines": [
+    {
+     "time": 1,
+     "text": "first test line"
+    },
+    {
+     "time": 2,
+     "text": "♪"
+    },
+    {
+     "time": 3,
+     "text": "The same"
+    },
+    {
+     "time": 4,
+     "text": "not translated"
+    }
+   ],
+   "translations": {
+    "ad3ecdf701e676c7": " erste Testzeile ",
+    "8ad1b53c59c5cd42": "the same"
+   },
+   "want": [
+    "erste Testzeile",
+    null,
+    null,
+    null
+   ],
+   "covers": true
+  },
+  {
+   "lines": [
+    {
+     "time": 1,
+     "text": "one line"
+    },
+    {
+     "time": 2,
+     "text": "two lines"
+    },
+    {
+     "time": 3,
+     "text": "three lines"
+    }
+   ],
+   "translations": {
+    "815f634a2a258def": "eine Zeile"
+   },
+   "want": [
+    "eine Zeile",
+    null,
+    null
+   ],
+   "covers": false
+  },
+  {
+   "lines": [
+    {
+     "time": 1,
+     "text": "♪"
+    }
+   ],
+   "translations": {},
+   "want": [
+    null
+   ],
+   "covers": false
+  }
+ ],
+ "included": [
+  {
+   "name": "every line twice",
+   "lines": [
+    {
+     "time": 1,
+     "text": "first test line"
+    },
+    {
+     "time": 1,
+     "text": "erste Testzeile"
+    },
+    {
+     "time": 5,
+     "text": "second test line"
+    },
+    {
+     "time": 5,
+     "text": "zweite Testzeile"
+    },
+    {
+     "time": 9,
+     "text": "third test line"
+    },
+    {
+     "time": 9,
+     "text": "dritte Testzeile"
+    },
+    {
+     "time": 12,
+     "text": ""
+    }
+   ],
+   "want": [
+    "first test line",
+    "second test line",
+    "third test line",
+    ""
+   ],
+   "below": [
+    "erste Testzeile",
+    "zweite Testzeile",
+    "dritte Testzeile",
+    null
+   ]
+  },
+  {
+   "name": "only two pairs",
+   "lines": [
+    {
+     "time": 1,
+     "text": "a one"
+    },
+    {
+     "time": 1,
+     "text": "b one"
+    },
+    {
+     "time": 5,
+     "text": "a two"
+    },
+    {
+     "time": 5,
+     "text": "b two"
+    },
+    {
+     "time": 7,
+     "text": "c"
+    }
+   ]
+  },
+  {
+   "name": "mostly alone",
+   "lines": [
+    {
+     "time": 1,
+     "text": "a one"
+    },
+    {
+     "time": 1,
+     "text": "b one"
+    },
+    {
+     "time": 2,
+     "text": "a two"
+    },
+    {
+     "time": 2,
+     "text": "b two"
+    },
+    {
+     "time": 3,
+     "text": "a three"
+    },
+    {
+     "time": 3,
+     "text": "b three"
+    },
+    {
+     "time": 4,
+     "text": "c"
+    },
+    {
+     "time": 5,
+     "text": "d"
+    }
+   ]
+  },
+  {
+   "name": "three at a time",
+   "lines": [
+    {
+     "time": 1,
+     "text": "a one"
+    },
+    {
+     "time": 1,
+     "text": "b one"
+    },
+    {
+     "time": 1,
+     "text": "c one"
+    },
+    {
+     "time": 2,
+     "text": "a two"
+    },
+    {
+     "time": 2,
+     "text": "b two"
+    },
+    {
+     "time": 3,
+     "text": "a three"
+    },
+    {
+     "time": 3,
+     "text": "b three"
+    }
+   ]
+  },
+  {
+   "name": "no times",
+   "lines": [
+    {
+     "text": "a"
+    },
+    {
+     "text": "b"
+    },
+    {
+     "text": "c"
+    },
+    {
+     "text": "d"
+    },
+    {
+     "text": "e"
+    },
+    {
+     "text": "f"
+    }
+   ]
+  },
+  {
+   "name": "an untranslated line is repeated",
+   "lines": [
+    {
+     "time": 1,
+     "text": "la la"
+    },
+    {
+     "time": 1,
+     "text": "la la"
+    },
+    {
+     "time": 2,
+     "text": "a two"
+    },
+    {
+     "time": 2,
+     "text": "b two"
+    },
+    {
+     "time": 3,
+     "text": "a three"
+    },
+    {
+     "time": 3,
+     "text": "b three"
+    }
+   ],
+   "want": [
+    "la la",
+    "a two",
+    "a three"
+   ],
+   "below": [
+    null,
+    "b two",
+    "b three"
+   ]
+  }
+ ]
+}
