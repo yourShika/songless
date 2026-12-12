@@ -1,3 +1,4 @@
+using Songless.Hub.Engine;
 using Songless.Hub.Protocol;
 using Songless.Hub.Tests.Support;
 
