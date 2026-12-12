@@ -203,7 +203,7 @@ import Testing
     private func run(_ step: Fixture.Step, _ world: World, _ at: Comment) async throws {
         let collection = step.in ?? "test"
         if let who = step.expect {
-            let records = who == "hub" ? world.hub.live(collection) : world.device(who).collection(collection).ledger.records.mapValues(\.data)
+            let records = who == "hub" ? world.hub.live(collection) : world.device(who).collection(collection).backup()
             if records != step.records { print("✘ failed: \(at): \(who) has \(records)") }
             #expect(records == step.records, at)
             if who != "hub" {
