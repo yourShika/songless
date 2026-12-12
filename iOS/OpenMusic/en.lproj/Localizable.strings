@@ -1702,3 +1702,7 @@
 "From your PC" = "From your PC";
 "From your iPhone" = "From your iPhone";
 "From your other device" = "From your other device";
+
+/* A conversion that broke off */
+"Check Songs Again" = "Check Songs Again";
+"Leave It and Make a New Playlist" = "Leave It and Make a New Playlist";

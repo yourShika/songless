@@ -1702,3 +1702,7 @@
 "From your PC" = "Von deinem PC";
 "From your iPhone" = "Von deinem iPhone";
 "From your other device" = "Von deinem anderen Gerät";
+
+/* A conversion that broke off */
+"Check Songs Again" = "Songs noch einmal prüfen";
+"Leave It and Make a New Playlist" = "So lassen und neue Playlist erstellen";

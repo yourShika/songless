@@ -276,6 +276,10 @@
     <value>Przywrócono playlisty: {0}. Ustawienia zaczną działać po następnym uruchomieniu Songless.</value>
     <comment>Restored {0} playlists. Settings take effect the next time Songless starts.</comment>
   </data>
+  <data name="T_0834DEFB" xml:space="preserve">
+    <value>Zostaw ją i utwórz nową playlistę</value>
+    <comment>Leave It and Make a New Playlist</comment>
+  </data>
   <data name="T_0855387F" xml:space="preserve">
     <value>Karta</value>
     <comment>Card</comment>
@@ -843,6 +847,10 @@
   <data name="T_14DE38DA" xml:space="preserve">
     <value>Odtwarzanie · {0}</value>
     <comment>Playing · {0}</comment>
+  </data>
+  <data name="T_1502F51D" xml:space="preserve">
+    <value>Sprawdź utwory ponownie</value>
+    <comment>Check Songs Again</comment>
   </data>
   <data name="T_155EE43C" xml:space="preserve">
     <value>Rok</value>

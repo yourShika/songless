@@ -1702,3 +1702,7 @@
 "From your PC" = "Z komputera";
 "From your iPhone" = "Z iPhone’a";
 "From your other device" = "Z innego urządzenia";
+
+/* A conversion that broke off */
+"Check Songs Again" = "Sprawdź utwory ponownie";
+"Leave It and Make a New Playlist" = "Zostaw ją i utwórz nową playlistę";

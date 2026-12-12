@@ -196,6 +196,10 @@
     <value>Enter the address of your {0} server. {1} checks it before switching, and sign-in then goes through that server.</value>
     <comment>Enter the address of your {0} server. {1} checks it before switching, and sign-in then goes through that server.</comment>
   </data>
+  <data name="T_0834DEFB" xml:space="preserve">
+    <value>Leave It and Make a New Playlist</value>
+    <comment>Leave It and Make a New Playlist</comment>
+  </data>
   <data name="T_085E4E8A" xml:space="preserve">
     <value>Some choices come from an earlier conversion.</value>
     <comment>Some choices come from an earlier conversion.</comment>
@@ -571,6 +575,10 @@
   <data name="T_14DE38DA" xml:space="preserve">
     <value>Playing · {0}</value>
     <comment>Playing · {0}</comment>
+  </data>
+  <data name="T_1502F51D" xml:space="preserve">
+    <value>Check Songs Again</value>
+    <comment>Check Songs Again</comment>
   </data>
   <data name="T_155EE43C" xml:space="preserve">
     <value>Year</value>

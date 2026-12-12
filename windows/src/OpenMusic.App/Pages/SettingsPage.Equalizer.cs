@@ -65,7 +65,7 @@ public sealed partial class SettingsPage
                 : T("The equalizer couldn't start on this PC."),
             toggle, "EqualizerCard"));
         if (S.Hub.IsPaired || S.Settings.Values.SameEqualizer)
-            Body.Children.Add(Card("", T("Same Equalizer on All Devices"),
+            Body.Children.Add(Card("\uE772", T("Same Equalizer on All Devices"),
                 T("What you change here also changes on your other devices that have this switched on, and the other way round. Leave it off if you listen with different headphones or speakers."),
                 Toggle(S.Settings.Values.SameEqualizer, on =>
                 {
