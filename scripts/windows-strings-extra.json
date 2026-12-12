@@ -745,7 +745,9 @@
     "Home Key": "Pos1",
     "End Key": "Ende",
     "Insert Key": "Einfg",
-    "Delete Key": "Entf"
+    "Delete Key": "Entf",
+    "Width of the Right Pane": "Breite des rechten Bereichs",
+    "Drag to change the width. Double-click for the standard width.": "Ziehen, um die Breite zu ändern. Doppelklick für die Standardbreite."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1494,6 +1496,8 @@
     "Home Key": "Home",
     "End Key": "End",
     "Insert Key": "Insert",
-    "Delete Key": "Delete"
+    "Delete Key": "Delete",
+    "Width of the Right Pane": "Szerokość prawego panelu",
+    "Drag to change the width. Double-click for the standard width.": "Przeciągnij, aby zmienić szerokość. Kliknij dwukrotnie, aby przywrócić standardową."
   }
 }

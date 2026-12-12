@@ -216,6 +216,7 @@ public static class SelfTest
                 if (await SelfTestParity.Run(parts[0], arg)) break; // win-parity-links
                 if (await SelfTestLyrics.Run(parts[0], arg)) break; // win-par-lyrics
                 if (await SelfTestPlayback.Run(parts[0], arg)) break;
+                if (await SelfTestWindow.Run(parts[0], arg)) break;
                 Log.Error($"selftest: unknown command {line}");
                 break;
         }

@@ -1420,6 +1420,10 @@
     <value>{0} zeigt ebenfalls einen Code. Wenn er gleich ist, wähle dort „Erlauben“ und hier „Codes stimmen überein“.</value>
     <comment>{0} shows a code too. If it's the same, choose Allow there and Codes Match here.</comment>
   </data>
+  <data name="T_2BD42F6D" xml:space="preserve">
+    <value>Breite des rechten Bereichs</value>
+    <comment>Width of the Right Pane</comment>
+  </data>
   <data name="T_2BF57FFE" xml:space="preserve">
     <value>Erstelle einen Code am Hub oder auf einem gekoppelten Gerät mit „Neues Gerät koppeln“. Jeder Code funktioniert einmal.</value>
     <comment>Make a code on the hub, or on a paired device with Pair a New Device. Each code works once.</comment>
@@ -7235,6 +7239,10 @@
   <data name="T_EBB3047A" xml:space="preserve">
     <value>Bild ab</value>
     <comment>Page Down</comment>
+  </data>
+  <data name="T_EBEAC1EC" xml:space="preserve">
+    <value>Ziehen, um die Breite zu ändern. Doppelklick für die Standardbreite.</value>
+    <comment>Drag to change the width. Double-click for the standard width.</comment>
   </data>
   <data name="T_EBFEA55F" xml:space="preserve">
     <value>Neue Songs nicht mehr laden</value>

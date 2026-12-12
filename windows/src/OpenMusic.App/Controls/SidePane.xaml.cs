@@ -220,6 +220,13 @@ public sealed partial class SidePane : UserControl
         }
     }
 
+    /// <summary>The edge that changes the pane's width, over its left side.</summary>
+    internal void AddGrip(PaneGrip grip)
+    {
+        Grid.SetRowSpan(grip, 2);
+        PaneRoot.Children.Add(grip);
+    }
+
     public static Visibility EmptyVisibility(int count) => count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public static Visibility CountVisibility(int count) => count > 0 ? Visibility.Visible : Visibility.Collapsed;
