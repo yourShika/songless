@@ -22,18 +22,23 @@ public static class YouTubePageCheck
     static readonly HashSet<string> Entries =
     [
         "musicResponsiveListItemRenderer", "musicTwoRowItemRenderer", "musicNavigationButtonRenderer",
-        "musicMultiRowListItemRenderer", "playlistPanelVideoRenderer", "playlistPanelVideoWrapperRenderer",
+        "playlistPanelVideoRenderer", "playlistPanelVideoWrapperRenderer",
     ];
 
-    /// <summary>Parts of an answer that aren't the list: what they link to (a playlist's owner, its radio) says nothing
-    /// about it.</summary>
+    /// <summary>Not looked at: parts of an answer beside the list (a playlist's owner, an entry's menu), which say nothing
+    /// about it, and podcast episodes, which the parsers skip on purpose.</summary>
     static readonly HashSet<string> Aside =
     [
-        "responseContext", "header", "microformat", "frameworkUpdates", "background", "musicResponsiveHeaderRenderer",
-        "musicDetailHeaderRenderer", "musicEditablePlaylistDetailHeaderRenderer",
+        "responseContext", "header", "microformat", "frameworkUpdates", "background", "menu", "musicResponsiveHeaderRenderer",
+        "musicDetailHeaderRenderer", "musicEditablePlaylistDetailHeaderRenderer", "musicMultiRowListItemRenderer",
     ];
 
-    /// <summary>So many different songs, albums or playlists make content; an empty page links to one or two at most.</summary>
+    /// <summary>Where blocks keep their entries.</summary>
+    static readonly string[] Lists = ["contents", "items", "continuationItems"];
+
+    static readonly string[] SpokenPages = ["PODCAST", "AUDIOBOOK", "NON_MUSIC_AUDIO"];
+
+    /// <summary>So many entries make content. Fewer can be odd ones on an otherwise empty page.</summary>
     const int ContentMinimum = 3;
 
     /// <summary>Takes the log lines; set by the app.</summary>
@@ -46,11 +51,12 @@ public static class YouTubePageCheck
     static bool _told;
     static readonly HashSet<string> Logged = [];
 
-    /// <summary>The ids in a page, and those in each block the parsers don't go into, by the block's name.</summary>
-    internal static (HashSet<string> Ids, Dictionary<string, HashSet<string>> Blocks) Contents(JsonObject root)
+    /// <summary>The entries in a page that lead to songs, albums, artists or playlists, and how many of them are in each
+    /// block the parsers don't go into, by the block's name.</summary>
+    internal static (int Entries, Dictionary<string, int> Blocks) Contents(JsonObject root)
     {
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        var blocks = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var entries = 0;
+        var blocks = new Dictionary<string, int>(StringComparer.Ordinal);
         void Visit(JsonNode? node, string? block)
         {
             if (node is JsonArray list)
@@ -62,29 +68,86 @@ public static class YouTubePageCheck
                 foreach (var (key, value) in obj)
                 {
                     if (Aside.Contains(key)) continue;
-                    if (key is "videoId" or "browseId" or "playlistId" && value is JsonValue v && v.TryGetValue<string>(out var id))
+                    if (value is JsonArray inner && Lists.Contains(key)) VisitEntries(inner, block);
+                    else Visit(value, block);
+                }
+            }
+        }
+        void VisitEntries(JsonArray list, string? block)
+        {
+            foreach (var wrapper in list.OfType<JsonObject>())
+            {
+                foreach (var (key, value) in wrapper)
+                {
+                    if (Aside.Contains(key)) continue;
+                    if (Containers.Contains(key)) Visit(value, block);
+                    else if (!Entries.Contains(key) && HasList(value)) Visit(value, block ?? key);
+                    else if (IsMusic(value))
                     {
-                        // The app's own pages (FEmusic_…): tabs and filters, not entries.
-                        if (id.Length == 0 || id.StartsWith("FEmusic", StringComparison.Ordinal)) continue;
-                        ids.Add(id);
-                        if (block != null) blocks[block].Add(id);
-                    }
-                    else if (block == null && !Containers.Contains(key) &&
-                             (key.EndsWith("Renderer", StringComparison.Ordinal) || key.EndsWith("ViewModel", StringComparison.Ordinal)))
-                    {
-                        blocks.TryAdd(key, new HashSet<string>(StringComparer.Ordinal));
-                        Visit(value, key);
-                    }
-                    else
-                    {
-                        Visit(value, block);
+                        entries++;
+                        blocks[block ?? key] = blocks.GetValueOrDefault(block ?? key) + 1;
                     }
                 }
             }
         }
         Visit(root, null);
-        return (ids, blocks);
+        return (entries, blocks);
     }
+
+    /// <summary>Whether a block holds a list of its own, directly or in the block it wraps.</summary>
+    static bool HasList(JsonNode? node) =>
+        node is JsonObject block && (Lists.Any(l => block[l] is JsonArray) || (block["content"] is JsonObject content && content.Any(c => HasList(c.Value))));
+
+    /// <summary>Whether an entry leads to a song, an album, an artist or a playlist. Podcasts, audiobooks and people's own
+    /// channels don't count: the parsers skip them on purpose.</summary>
+    static bool IsMusic(JsonNode? entry)
+    {
+        bool leads = false, spoken = false;
+        void Scan(JsonNode? node)
+        {
+            if (node is JsonArray list)
+            {
+                foreach (var item in list) Scan(item);
+            }
+            else if (node is JsonObject obj)
+            {
+                foreach (var (key, value) in obj)
+                {
+                    if (Aside.Contains(key)) continue;
+                    if (value is not JsonValue v || !v.TryGetValue<string>(out var text))
+                    {
+                        Scan(value);
+                        continue;
+                    }
+                    switch (key)
+                    {
+                        case "videoId" or "playlistId":
+                            leads |= text.Length > 0;
+                            break;
+                        case "browseId":
+                            var page = PageType(obj);
+                            if (text.StartsWith("MPED", StringComparison.Ordinal) || text.StartsWith("MPSP", StringComparison.Ordinal) ||
+                                SpokenPages.Any(s => page.Contains(s, StringComparison.Ordinal))) spoken = true;
+                            // Not the app's own pages (FEmusic_…) either: tabs and filters.
+                            else if (text.Length > 0 && !text.StartsWith("FEmusic", StringComparison.Ordinal) && !page.Contains("USER_CHANNEL", StringComparison.Ordinal)) leads = true;
+                            break;
+                        case "musicVideoType":
+                            spoken |= text == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE";
+                            break;
+                        case "text":
+                            spoken |= text == "Episode";
+                            break;
+                    }
+                }
+            }
+        }
+        Scan(entry);
+        return leads && !spoken;
+    }
+
+    static string PageType(JsonObject endpoint) =>
+        endpoint["browseEndpointContextSupportedConfigs"] is JsonObject context && context["browseEndpointContextMusicConfig"] is JsonObject config &&
+        config["pageType"] is JsonValue v && v.TryGetValue<string>(out var type) ? type : "";
 
     /// <summary>
     /// After reading a page: whether it came with content and nothing of it could be read (<paramref name="read"/>: how
@@ -92,18 +155,17 @@ public static class YouTubePageCheck
     /// </summary>
     public static bool IsUnreadable(JsonObject root, int read, string page)
     {
-        var (ids, blocks) = Contents(root);
+        var (entries, blocks) = Contents(root);
         if (read > 0)
         {
-            foreach (var (block, inBlock) in blocks.OrderBy(b => b.Key, StringComparer.Ordinal))
+            foreach (var (block, count) in blocks.OrderBy(b => b.Key, StringComparer.Ordinal))
             {
-                if (!Entries.Contains(block) && inBlock.Count >= ContentMinimum) LogOnce($"{page}: skipped a block Songless doesn't know: {block}");
+                if (!Entries.Contains(block) && count >= ContentMinimum) LogOnce($"{page}: skipped a block Songless doesn't know: {block}");
             }
             return false;
         }
-        if (ids.Count < ContentMinimum) return false;
-        var names = blocks.Where(b => b.Value.Count > 0).Select(b => b.Key).Order(StringComparer.Ordinal).Take(12).ToList();
-        LogOnce($"{page}: {ids.Count} entries, none readable; blocks: {(names.Count == 0 ? "none" : string.Join(", ", names))}");
+        if (entries < ContentMinimum) return false;
+        LogOnce($"{page}: {entries} entries, none readable; blocks: {string.Join(", ", blocks.Keys.Order(StringComparer.Ordinal).Take(12))}");
         return true;
     }
 
@@ -127,13 +189,26 @@ public static class YouTubePageCheck
     {
         if (loaded >= total) return;
         LogOnce($"playlist: {loaded} of {total} songs came");
-        if (!EndedEarly(onPage, loaded, total)) return;
+        if (EndedEarly(onPage, loaded, total)) Tell();
+    }
+
+    /// <summary>Tells the listener (<see cref="OnChange"/>), once per run: something of YouTube's is missing where the page
+    /// itself can't say so, because another service or another page filled it.</summary>
+    public static void Tell()
+    {
         lock (Gate)
         {
             if (_told) return;
             _told = OnChange != null;
         }
         OnChange?.Invoke();
+    }
+
+    /// <summary>For a page merged from several services that shows something: a service that failed is only left out, so this
+    /// tells when YouTube's pages were the reason.</summary>
+    public static void TellIf(Exception? failure)
+    {
+        if (failure is YouTubeChangedException) Tell();
     }
 
     static void LogOnce(string text)

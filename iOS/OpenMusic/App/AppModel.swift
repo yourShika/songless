@@ -96,7 +96,7 @@ final class AppModel {
     var nowPlayingMode: NowPlayingMode = .artwork
     var isSettingsPresented = false
     var settingsPath: [SettingsRoute] = []
-    /// Settings was asked for under a full-screen cover (`openSettings`).
+    /// Settings was asked for under a full-screen cover or What's New (`openSettings`).
     @ObservationIgnored private var settingsAfterCover = false
     /// The provider whose sign-in sheet is up.
     var signInProvider: ProviderID?
@@ -339,7 +339,8 @@ final class AppModel {
 
     /// Once per run: YouTube didn't confirm the saved sign-in at launch. It stays; its page in Settings has Check Again.
     private func noteSignInCheck() {
-        guard firstRun == nil, (provider(.youtubeMusic) as? YouTubeMusicProvider)?.signInNeedsCheck == true else { return }
+        guard firstRun == nil, let youtube = provider(.youtubeMusic) as? YouTubeMusicProvider, youtube.signInNeedsCheck else { return }
+        guard !youtube.signInCheckUnreadable else { return YouTubePageCheck.tell() }
         show(Toast(text: String(localized: "Check your YouTube Music sign-in", bundle: .app), symbol: "person.crop.circle.badge.exclamationmark"), seconds: 5)
     }
 
@@ -372,16 +373,17 @@ final class AppModel {
         tab = .home
     }
 
-    /// Opens Settings at `path`. Now Playing closes first, and Settings comes once the full-screen cover (Now Playing,
-    /// or the first run) has really gone: a sheet asked for under one never shows.
+    /// Opens Settings at `path`. Now Playing (or What's New) closes first, and Settings comes once it, or the first
+    /// run, has really gone: a sheet asked for under another never shows.
     func openSettings(_ path: [SettingsRoute]) {
         settingsPath = path
-        guard isNowPlayingPresented || firstRun != nil else {
+        guard isNowPlayingPresented || firstRun != nil || whatsNew != nil else {
             isSettingsPresented = true
             return
         }
         settingsAfterCover = true
         isNowPlayingPresented = false
+        whatsNew = nil
         // Should the cover go without a word.
         Task {
             try? await Task.sleep(for: .seconds(2))
@@ -389,7 +391,7 @@ final class AppModel {
         }
     }
 
-    /// A full-screen cover has gone (`RootView`).
+    /// A full-screen cover or What's New has gone (`RootView`).
     func coverDismissed() {
         guard settingsAfterCover else { return }
         settingsAfterCover = false
@@ -994,7 +996,7 @@ final class AppModel {
         let tasks = browseProviders(.search).map { provider in Task { try await provider.search(query, scope: scope) } }
         return try await withTaskCancellationHandler {
             var merged = SearchResults()
-            var firstError: (any Error)?
+            var errors: [any Error] = []
             for task in tasks {
                 do {
                     let r = try await task.value
@@ -1004,11 +1006,12 @@ final class AppModel {
                     merged.artists += r.artists
                     merged.playlists += r.playlists
                 } catch {
-                    firstError = firstError ?? error
+                    errors.append(error)
                 }
             }
             try Task.checkCancellation()
-            if merged.isEmpty, let firstError { throw firstError }
+            if merged.isEmpty, let first = errors.first { throw first }
+            YouTubePageCheck.tell(ifIn: errors)
             merged.tracks = Self.combineSameSongs(merged.tracks)
             return merged
         } onCancel: {

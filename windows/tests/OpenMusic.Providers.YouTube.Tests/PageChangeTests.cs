@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using OpenMusic.Core;
 using OpenMusic.Providers.YouTube.Auth;
 using OpenMusic.Providers.YouTube.InnerTube;
+using OpenMusic.Providers.YouTube.Json;
 using OpenMusic.Providers.YouTube.Parsing;
 using Xunit;
 
@@ -44,11 +45,14 @@ public class SignInCheckTests
         Assert.True(provider.AuthStatus.IsSignedIn);
         Assert.Equal(Saved, store.LoadCredentials());
         Assert.True(provider.SignInNeedsCheck);
+        Assert.False(provider.SignInCheckUnreadable);
         Assert.Equal("youtube: sign-in check unclear (HTTP 403); the sign-in stays", Assert.Single(log));
         // Check Again: still no account in the answer, still signed in.
         refuse = false;
         await provider.CheckSignInAgainAsync();
         Assert.True(provider.SignInNeedsCheck);
+        // Signing in again would read the same answer: Settings doesn't offer it then.
+        Assert.True(provider.SignInCheckUnreadable);
         Assert.Contains("no account in the answer", log[^1]);
         Assert.Equal(Saved, store.LoadCredentials());
     }
@@ -97,6 +101,7 @@ public class PageChangeTests
     static string Renamed(string fixture) => Fixture.Text(fixture)
         .Replace("\"musicResponsiveListItemRenderer\"", "\"lockupViewModel\"", StringComparison.Ordinal)
         .Replace("\"musicTwoRowItemRenderer\"", "\"lockupViewModel\"", StringComparison.Ordinal)
+        .Replace("\"musicNavigationButtonRenderer\"", "\"lockupViewModel\"", StringComparison.Ordinal)
         .Replace("\"musicCardShelfRenderer\"", "\"cardViewModel\"", StringComparison.Ordinal);
 
     static InnerTubeClient Client(string json) => new(handler: new FakeHandler(r =>
@@ -109,6 +114,48 @@ public class PageChangeTests
         await Assert.ThrowsAsync<YouTubeChangedException>(() => search.SearchAsync("daft punk", SearchScope.All));
         using var playlist = Client(Renamed("live_playlist.json"));
         await Assert.ThrowsAsync<YouTubeChangedException>(() => playlist.PlaylistAsync("PLx"));
+    }
+
+    static InnerTubeClient Explore(string explore, string charts) => new(handler: new FakeHandler(r =>
+        r.Url.AbsolutePath == "/sw.js_data" ? FakeHandler.ServiceWorker() : FakeHandler.Json(r.Json.S("browseId") == "FEmusic_charts" ? charts : explore)));
+
+    [Fact]
+    public async Task OneOfTwoExplorePagesChangedKeepsTheOther()
+    {
+        var told = 0;
+        YouTubePageCheck.Reset();
+        YouTubePageCheck.OnChange = () => Interlocked.Increment(ref told);
+        try
+        {
+            using var explore = Explore(Renamed("live_explore.json"), Fixture.Text("charts.json"));
+            Assert.NotEmpty(await explore.ExploreAsync());
+            Assert.Equal(1, told);
+            using var both = Explore(Renamed("live_explore.json"), Renamed("charts.json"));
+            await Assert.ThrowsAsync<YouTubeChangedException>(() => both.ExploreAsync());
+            using var refused = new InnerTubeClient(handler: new FakeHandler(r => r.Url.AbsolutePath == "/sw.js_data" ? FakeHandler.ServiceWorker()
+                : r.Json.S("browseId") == "FEmusic_charts" ? FakeHandler.Json(Fixture.Text("charts.json")) : FakeHandler.Status(HttpStatusCode.TooManyRequests)));
+            Assert.Equal(ProviderErrorKind.RateLimited, (await Assert.ThrowsAsync<ProviderException>(() => refused.ExploreAsync())).Kind);
+        }
+        finally
+        {
+            YouTubePageCheck.OnChange = null;
+            YouTubePageCheck.Reset();
+        }
+    }
+
+    /// <summary>The recorded playlist with the recorded podcast episodes as its entries, as "Episodes for Later" has.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(8)]
+    public async Task APlaylistOfEpisodesOpensEmpty(int count)
+    {
+        var episodes = JsonWalk.All("musicMultiRowListItemRenderer", Fixture.Json("live_explore.json"), count)
+            .Select(e => (JsonNode)new JsonObject { ["musicMultiRowListItemRenderer"] = e!.DeepClone() }).ToArray();
+        Assert.Equal(count, episodes.Length);
+        var root = Fixture.Json("live_playlist.json");
+        JsonWalk.FirstObject("musicPlaylistShelfRenderer", root)!["contents"] = new JsonArray(episodes);
+        using var client = Client(root.ToJsonString());
+        Assert.Empty((await client.PlaylistAsync("SE")).Tracks);
     }
 
     [Fact]

@@ -133,6 +133,56 @@ import Testing
         #expect(!YouTubePageCheck.isUnreadable(page("musicNovelShelfRenderer", 4), read: 12, page: "home"))
     }
 
+    private func endpoint(_ id: String, _ type: String) -> [String: Any] {
+        ["browseEndpoint": ["browseId": id, "browseEndpointContextSupportedConfigs": ["browseEndpointContextMusicConfig": ["pageType": type]]]]
+    }
+
+    private func list(_ key: String, _ rows: [[String: Any]]) -> [String: Any] {
+        ["contents": ["sectionListRenderer": ["contents": [["musicShelfRenderer": ["contents": rows.map { [key: $0] }]]]]]]
+    }
+
+    /// A song as YouTube sends it: one row links to several things.
+    private func song(_ i: Int) -> [String: Any] {
+        ["playlistItemData": ["videoId": "v\(i)"],
+         "flexColumns": [["column": ["text": ["runs": [["text": "Title", "navigationEndpoint": ["watchEndpoint": ["videoId": "v\(i)", "playlistId": "PL"]]]]]]],
+                         ["column": ["text": ["runs": [["text": "Artist", "navigationEndpoint": endpoint("UC1", "MUSIC_PAGE_TYPE_ARTIST")],
+                                                       ["text": "Album", "navigationEndpoint": endpoint("MPRE1", "MUSIC_PAGE_TYPE_ALBUM")]]]]]],
+         "menu": ["menuRenderer": ["items": [["menuNavigationItemRenderer": ["navigationEndpoint": ["watchEndpoint": ["videoId": "v\(i)"]]]]]]]]
+    }
+
+    private func episode(_ i: Int) -> [String: Any] {
+        ["title": ["runs": [["text": "Title", "navigationEndpoint": endpoint("MPED\(i)", "MUSIC_PAGE_TYPE_NON_MUSIC_AUDIO_TRACK_PAGE")]]],
+         "subtitle": ["runs": [["text": "Show", "navigationEndpoint": endpoint("MPSP\(i)", "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE")]]],
+         "onTap": ["watchEndpoint": ["videoId": "e\(i)", "watchEndpointMusicSupportedConfigs": ["watchEndpointMusicConfig": ["musicVideoType": "MUSIC_VIDEO_TYPE_PODCAST_EPISODE"]]]]]
+    }
+
+    @Test func whatIsSkippedOnPurposeIsNoChange() {
+        for count in [1, 20] {
+            for row in ["musicMultiRowListItemRenderer", "musicResponsiveListItemRenderer", "lockupViewModel"] {
+                #expect(!YouTubePageCheck.isUnreadable(list(row, (0..<count).map(episode)), read: 0, page: "playlist"))
+            }
+        }
+        // A podcast show, an audiobook and a listener's channel.
+        for (id, type) in [("MPSP", "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE"), ("B", "MUSIC_PAGE_TYPE_AUDIOBOOK"), ("UC", "MUSIC_PAGE_TYPE_USER_CHANNEL")] {
+            let rows = (0..<5).map { ["navigationEndpoint": endpoint("\(id)\($0)", type)] as [String: Any] }
+            #expect(!YouTubePageCheck.isUnreadable(list("musicResponsiveListItemRenderer", rows), read: 0, page: "library"))
+        }
+    }
+
+    /// One row links to a song, its artist and its album: still one entry.
+    @Test func anEntryCountsOnce() {
+        #expect(YouTubePageCheck.contents(of: list("lockupViewModel", [song(0)])) == .init(entries: 1, blocks: ["lockupViewModel": 1]))
+        #expect(!YouTubePageCheck.isUnreadable(list("lockupViewModel", [song(0)]), read: 0, page: "search"))
+        #expect(YouTubePageCheck.isUnreadable(list("lockupViewModel", (0..<3).map(song)), read: 0, page: "search"))
+        // A song someone uploaded themselves links to their channel, and is a song.
+        var upload = song(0)
+        upload["byline"] = endpoint("UC2", "MUSIC_PAGE_TYPE_USER_CHANNEL")
+        #expect(YouTubePageCheck.contents(of: list("lockupViewModel", [upload])).entries == 1)
+        // Entries wrapped once more, in a block that is new too.
+        let wrapped: [String: Any] = ["contents": ["richGridRenderer": ["contents": (0..<4).map { ["richItemRenderer": ["content": ["lockupViewModel": song($0)]]] }]]]
+        #expect(YouTubePageCheck.contents(of: wrapped).entries == 4)
+    }
+
     @Test(arguments: [(100, 100, 100, false), (100, 100, 130, false), (100, 100, 500, true), (100, 2900, 3000, false), (40, 340, 500, false)])
     func aPlaylistThatStopsAfterAFullPageEndedEarly(onPage: Int, loaded: Int, total: Int, early: Bool) {
         #expect(YouTubePageCheck.endedEarly(onPage: onPage, loaded: loaded, total: total) == early)
@@ -150,6 +200,7 @@ import Testing
         #expect(told.value == 0)
         YouTubePageCheck.noteEnd(onPage: 100, loaded: 100, total: 500)
         YouTubePageCheck.noteEnd(onPage: 100, loaded: 100, total: 600)
+        YouTubePageCheck.tell()
         #expect(told.value == 1)
     }
 }

@@ -4328,6 +4328,10 @@
     <value>Dieses iPhone</value>
     <comment>This iPhone</comment>
   </data>
+  <data name="T_95BCB066" xml:space="preserve">
+    <value>Deine Anmeldung bleibt gespeichert.</value>
+    <comment>Your sign-in stays saved.</comment>
+  </data>
   <data name="T_9615070E" xml:space="preserve">
     <value>Was Songless zuletzt getan hat. Anmelde-Tokens werden ausgelassen.</value>
     <comment>What Songless did recently. Sign-in tokens are left out.</comment>

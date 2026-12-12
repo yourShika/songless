@@ -247,12 +247,19 @@ private struct ProviderSettingsPage: View {
                             }
                         }
                         .disabled(checking)
-                        Button("Sign In Again", action: signIn)
+                        if !youtube.signInCheckUnreadable { Button("Sign In Again", action: signIn) }
                     } header: {
                         Text("Check your sign-in").foregroundStyle(.secondaryText)
                     } footer: {
-                        Text("YouTube didn't confirm this sign-in. It stays saved. Check again, or sign in again if your library doesn't load.")
-                            .foregroundStyle(.secondaryText)
+                        VStack(alignment: .leading, spacing: 4) {
+                            if youtube.signInCheckUnreadable {
+                                Text("YouTube changed something. Songless needs an update.")
+                                Text("Your sign-in stays saved.")
+                            } else {
+                                Text("YouTube didn't confirm this sign-in. It stays saved. Check again, or sign in again if your library doesn't load.")
+                            }
+                        }
+                        .foregroundStyle(.secondaryText)
                     }
                 }
                 provider.makeSettingsView()

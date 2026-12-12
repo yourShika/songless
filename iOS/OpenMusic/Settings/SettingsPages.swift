@@ -365,7 +365,8 @@ struct AboutSettingsPage: View {
             switch result {
             case .upToDate?: AccessibilityNotification.Announcement(String(localized: "Songless is up to date.", bundle: .app)).post()
             case .failed?: AccessibilityNotification.Announcement(String(localized: "Couldn't check for updates", bundle: .app)).post()
-            default: break
+            case .found(let version)?: AccessibilityNotification.Announcement(String(localized: "Songless \(version) is available", bundle: .app)).post()
+            case nil: break
             }
         }
     }

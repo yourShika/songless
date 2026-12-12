@@ -64,6 +64,7 @@ public sealed partial class SearchPage
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
                     Log.Info($"your music: {provider.Id} {kind} unavailable: {e.Message}");
+                    YouTubePageCheck.TellIf(e);
                 }
                 catch (OperationCanceledException) { return; }
             }

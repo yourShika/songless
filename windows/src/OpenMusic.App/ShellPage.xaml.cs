@@ -238,8 +238,13 @@ public sealed partial class ShellPage : Page
     /// <summary>Once per run: YouTube didn't confirm the saved sign-in (it stays; Settings › Services has Check Again).</summary>
     private void NoteSignInCheck()
     {
-        if (_signInCheckNoted || App.Services.YouTube?.SignInNeedsCheck != true) return;
+        if (_signInCheckNoted || App.Services.YouTube is not { SignInNeedsCheck: true } youtube) return;
         _signInCheckNoted = true;
+        if (youtube.SignInCheckUnreadable)
+        {
+            YouTubePageCheck.Tell();
+            return;
+        }
         ShowNotice(Strings.T("Check your YouTube Music sign-in"), InfoBarSeverity.Informational, Strings.T("Settings"), () => Navigate("settings", "services"));
     }
 
@@ -562,6 +567,7 @@ public sealed partial class ShellPage : Page
             catch (Exception e)
             {
                 Log.Error($"playlists ({service.Id.DisplayName()}): {e.Message}");
+                YouTubePageCheck.TellIf(e);
             }
             if (generation != _playlistsGeneration) return;
         }

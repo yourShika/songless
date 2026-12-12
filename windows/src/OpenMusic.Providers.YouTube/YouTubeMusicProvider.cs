@@ -224,7 +224,7 @@ public sealed partial class YouTubeMusicProvider : IMusicProvider, IDisposable
             Client.SetCredentials(creds);
             _session = _session.Next(creds != null ? SessionIdentity.ForAccount(AccountIdOf(creds)) : SessionIdentity.SignedOut);
             _installedSaved = saved && creds != null;
-            _signInNeedsCheck = false;
+            _signInNeedsCheck = _signInCheckUnreadable = false;
             _likes = new Dictionary<string, bool>(StringComparer.Ordinal);
             _committed = status;
         }
@@ -358,6 +358,11 @@ public sealed partial class YouTubeMusicProvider : IMusicProvider, IDisposable
     public bool SignInNeedsCheck { get { lock (_lock) return _signInNeedsCheck; } }
     bool _signInNeedsCheck;
 
+    /// <summary>With <see cref="SignInNeedsCheck"/>: YouTube answered, but Songless didn't find the account in it. Signing in
+    /// again would fail the same way, so Settings doesn't offer it.</summary>
+    public bool SignInCheckUnreadable { get { lock (_lock) return _signInCheckUnreadable; } }
+    bool _signInCheckUnreadable;
+
     /// <summary>Takes the reason of an unclear check; set by the app.</summary>
     public Action<string>? Log { get; set; }
 
@@ -397,7 +402,7 @@ public sealed partial class YouTubeMusicProvider : IMusicProvider, IDisposable
         if (answer.Unclear is { } reason)
         {
             Log?.Invoke($"youtube: sign-in check unclear ({reason}); the sign-in stays");
-            Commit(ticket, () => { lock (_lock) _signInNeedsCheck = true; });
+            Commit(ticket, () => { lock (_lock) (_signInNeedsCheck, _signInCheckUnreadable) = (true, answer.Unreadable); });
             return false;
         }
         if (answer.SignedOut)
@@ -417,7 +422,7 @@ public sealed partial class YouTubeMusicProvider : IMusicProvider, IDisposable
         Commit(ticket, () =>
         {
             SetCommitted(AuthStatus.SignedIn(info));
-            lock (_lock) _signInNeedsCheck = false;
+            lock (_lock) _signInNeedsCheck = _signInCheckUnreadable = false;
             WantSummary(info);
         });
         return false;

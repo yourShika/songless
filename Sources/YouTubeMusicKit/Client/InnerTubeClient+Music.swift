@@ -33,16 +33,21 @@ extension InnerTubeClient {
         }
         async let explorePage = shelves(browseId: "FEmusic_explore", skip: skip)
         async let chartsPage = shelves(browseId: "FEmusic_charts", skip: skip)
-        var shelves = try await explorePage
-        shelves += (try? await chartsPage) ?? []
+        let explore = try await explorePage
+        let charts = try? await chartsPage
+        let shelves = explore.shelves + (charts?.shelves ?? [])
+        if explore.unreadable || charts?.unreadable == true {
+            guard !shelves.isEmpty else { throw YouTubeChangedError() }
+            // One of the two pages still reads: shown, and said that the other is missing.
+            YouTubePageCheck.tell()
+        }
         return Self.uniqueIDs(shelves, prefix: "explore")
     }
 
-    private func shelves(browseId: String, skip: @Sendable (Shelf) -> Bool) async throws -> [Shelf] {
+    private func shelves(browseId: String, skip: @Sendable (Shelf) -> Bool) async throws -> (shelves: [Shelf], unreadable: Bool) {
         let root = try await browse(browseId)
         let shelves = PageParser.shelves(root).filter { !skip($0) }
-        try Self.check(root, read: shelves.count, page: browseId)
-        return shelves
+        return (shelves, YouTubePageCheck.isUnreadable(root, read: shelves.count, page: browseId))
     }
 
     /// Throws when YouTube sent content and none of it could be read: an error, not an empty page.
@@ -154,9 +159,9 @@ extension InnerTubeClient {
     /// A playlist's first page, checked: songs Songless can't read are an error, and the pages after it are counted.
     private func playlistPage(_ root: JSONObject, playlistId: String) throws -> PlaylistDetail {
         let detail = try PageParser.playlist(root, playlistId: playlistId)
-        // The header's own number; without one there is nothing to compare with.
+        // The header's own number; without one ("No songs") there is nothing to compare with.
         let total = PageParser.trackCount(detail.playlist.extra["stats"])
-        if total != 0 || !detail.tracks.isEmpty { try Self.check(root, read: detail.tracks.count, page: "playlist") }
+        if total ?? 0 > 0 || !detail.tracks.isEmpty { try Self.check(root, read: detail.tracks.count, page: "playlist") }
         if let total { notePlaylistPage(detail.tracks.count, after: 0, of: total, next: detail.continuation) }
         return detail
     }
@@ -321,8 +326,10 @@ extension InnerTubeClient {
         case signedIn(AccountInfo)
         /// 401, or an answer that itself says nobody is signed in (asked twice).
         case signedOut
-        /// Refused (403) or not readable: says nothing about the sign-in. The reason is for the log.
+        /// Refused (403) or no answer at all: says nothing about the sign-in. The reason is for the log.
         case unclear(String)
+        /// Answered, but not with an account Songless finds: signing in again would end the same way.
+        case unreadable
     }
 
     /// Asks for the account the saved sign-in belongs to. Unlike `account()` it tells a sign-out from an answer that
@@ -340,7 +347,7 @@ extension InnerTubeClient {
                 return .unclear("no JSON object")
             }
             if let info = PageParser.account(root) { return .signedIn(info) }
-            guard SignInAnswer.saysSignedOut(root) else { return .unclear("no account in the answer") }
+            guard SignInAnswer.saysSignedOut(root) else { return .unreadable }
             if attempt == 0 { try await Task.sleep(for: retryDelay) }
         }
         return .signedOut

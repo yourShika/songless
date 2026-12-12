@@ -18,6 +18,9 @@ public final class YouTubeMusicProvider: MusicProvider {
     /// YouTube refused the saved sign-in's check or answered something unreadable, without saying it is signed out:
     /// the sign-in stays, and Settings offers to check again or sign in anew.
     public private(set) var signInNeedsCheck = false
+    /// With `signInNeedsCheck`: YouTube answered, but Songless didn't find the account in it. Signing in again would
+    /// fail the same way, so Settings doesn't offer it.
+    public private(set) var signInCheckUnreadable = false
     /// Bumped by every `swapCredentials`; only the newest one settles `session`.
     @ObservationIgnored private var swapEpoch = 0
 
@@ -94,6 +97,7 @@ public final class YouTubeMusicProvider: MusicProvider {
             Keychain.setCodable(info, for: YTMCredentials.accountKey)
             authStatus = .signedIn(info)
             signInNeedsCheck = false
+            signInCheckUnreadable = false
         case .signedOut:
             // Cookies expired or were revoked. Deleting them is best effort: if it fails, the next launch finds
             // them revoked again.
@@ -104,6 +108,11 @@ public final class YouTubeMusicProvider: MusicProvider {
         case .unclear(let reason):
             diag("youtube", "sign-in check unclear (\(reason)); the sign-in stays")
             signInNeedsCheck = true
+            signInCheckUnreadable = false
+        case .unreadable:
+            diag("youtube", "sign-in check unclear (no account in the answer); the sign-in stays")
+            signInNeedsCheck = true
+            signInCheckUnreadable = true
         }
     }
 
@@ -140,6 +149,7 @@ public final class YouTubeMusicProvider: MusicProvider {
         }
         guard applied, epoch == swapEpoch else { return false }
         signInNeedsCheck = false
+        signInCheckUnreadable = false
         session = session.next(creds.map { .account(id: Self.accountID($0)) } ?? .signedOut)
         return true
     }

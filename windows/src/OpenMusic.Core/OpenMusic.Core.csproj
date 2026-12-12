@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="OpenMusic.Core.Tests" />
+    <InternalsVisibleTo Include="OpenMusic.Providers.YouTube.Tests" />
     <EmbeddedResource Include="Mock\DemoCatalogData.json" LogicalName="OpenMusic.Core.Mock.DemoCatalogData.json" />
   </ItemGroup>
 </Project>

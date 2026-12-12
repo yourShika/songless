@@ -95,7 +95,7 @@ struct RootView: View {
                 .environment(\.locale, model.locale)
         }
         // Once after an update: what it changed.
-        .sheet(item: $model.whatsNew) { notes in
+        .sheet(item: $model.whatsNew, onDismiss: { model.coverDismissed() }) { notes in
             WhatsNewSheet(notes: notes)
                 .environment(\.locale, model.locale)
         }

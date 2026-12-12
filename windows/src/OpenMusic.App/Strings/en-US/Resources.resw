@@ -2864,6 +2864,10 @@
     <value>This iPhone</value>
     <comment>This iPhone</comment>
   </data>
+  <data name="T_95BCB066" xml:space="preserve">
+    <value>Your sign-in stays saved.</value>
+    <comment>Your sign-in stays saved.</comment>
+  </data>
   <data name="T_96595CD4" xml:space="preserve">
     <value>Signed In</value>
     <comment>Signed In</comment>

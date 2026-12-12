@@ -76,6 +76,67 @@ public class YouTubePageCheckTests : IDisposable
         Assert.Single(_log);
     }
 
+    private static JsonObject Endpoint(string id, string type) =>
+        O("browseEndpoint", new JsonObject { ["browseId"] = id, ["browseEndpointContextSupportedConfigs"] = O("browseEndpointContextMusicConfig", O("pageType", type)) });
+
+    private static JsonObject Rows(string key, int count, Func<int, JsonObject> row) =>
+        O("contents", O("sectionListRenderer", O("contents", new JsonArray(O("musicShelfRenderer",
+            O("contents", new JsonArray(Enumerable.Range(0, count).Select(i => (JsonNode)O(key, row(i))).ToArray())))))));
+
+    private static JsonObject Run(string text, JsonObject endpoint) => new() { ["text"] = text, ["navigationEndpoint"] = endpoint };
+
+    /// <summary>A song as YouTube sends it: one row links to several things.</summary>
+    private static JsonObject Song(int i) => new()
+    {
+        ["playlistItemData"] = O("videoId", $"v{i}"),
+        ["flexColumns"] = new JsonArray(
+            O("column", O("text", O("runs", new JsonArray(Run("Title", O("watchEndpoint", new JsonObject { ["videoId"] = $"v{i}", ["playlistId"] = "PL" })))))),
+            O("column", O("text", O("runs", new JsonArray(Run("Artist", Endpoint("UC1", "MUSIC_PAGE_TYPE_ARTIST")), Run("Album", Endpoint("MPRE1", "MUSIC_PAGE_TYPE_ALBUM"))))))),
+        ["menu"] = O("menuRenderer", O("items", new JsonArray(O("menuNavigationItemRenderer", O("navigationEndpoint", O("watchEndpoint", O("videoId", $"v{i}"))))))),
+    };
+
+    private static JsonObject Episode(int i) => new()
+    {
+        ["title"] = O("runs", new JsonArray(Run("Title", Endpoint($"MPED{i}", "MUSIC_PAGE_TYPE_NON_MUSIC_AUDIO_TRACK_PAGE")))),
+        ["subtitle"] = O("runs", new JsonArray(Run("Show", Endpoint($"MPSP{i}", "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE")))),
+        ["onTap"] = O("watchEndpoint", new JsonObject
+        {
+            ["videoId"] = $"e{i}",
+            ["watchEndpointMusicSupportedConfigs"] = O("watchEndpointMusicConfig", O("musicVideoType", "MUSIC_VIDEO_TYPE_PODCAST_EPISODE")),
+        }),
+    };
+
+    [Fact]
+    public void WhatIsSkippedOnPurposeIsNoChange()
+    {
+        foreach (var count in new[] { 1, 20 })
+        {
+            foreach (var row in new[] { "musicMultiRowListItemRenderer", "musicResponsiveListItemRenderer", "lockupViewModel" })
+                Assert.False(YouTubePageCheck.IsUnreadable(Rows(row, count, Episode), 0, "playlist"));
+        }
+        // A podcast show, an audiobook and a listener's channel.
+        foreach (var (id, type) in new[] { ("MPSP", "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE"), ("B", "MUSIC_PAGE_TYPE_AUDIOBOOK"), ("UC", "MUSIC_PAGE_TYPE_USER_CHANNEL") })
+            Assert.False(YouTubePageCheck.IsUnreadable(Rows("musicResponsiveListItemRenderer", 5, i => O("navigationEndpoint", Endpoint($"{id}{i}", type))), 0, "library"));
+        Assert.Empty(_log);
+    }
+
+    /// <summary>One row links to a song, its artist and its album: still one entry.</summary>
+    [Fact]
+    public void AnEntryCountsOnce()
+    {
+        Assert.Equal(1, YouTubePageCheck.Contents(Rows("lockupViewModel", 1, Song)).Entries);
+        Assert.False(YouTubePageCheck.IsUnreadable(Rows("lockupViewModel", 1, Song), 0, "search"));
+        Assert.True(YouTubePageCheck.IsUnreadable(Rows("lockupViewModel", 3, Song), 0, "search"));
+        // A song someone uploaded themselves links to their channel, and is a song.
+        var upload = Song(0);
+        upload["byline"] = Endpoint("UC2", "MUSIC_PAGE_TYPE_USER_CHANNEL");
+        Assert.Equal(1, YouTubePageCheck.Contents(Rows("lockupViewModel", 1, _ => upload)).Entries);
+        // Entries wrapped once more, in a block that is new too.
+        var wrapped = O("contents", O("richGridRenderer", O("contents", new JsonArray(
+            Enumerable.Range(0, 4).Select(i => (JsonNode)O("richItemRenderer", O("content", O("lockupViewModel", Song(i))))).ToArray()))));
+        Assert.Equal(4, YouTubePageCheck.Contents(wrapped).Entries);
+    }
+
     [Theory]
     [InlineData(100, 100, 100, false)]
     [InlineData(100, 100, 130, false)] // some removed or private videos
@@ -84,6 +145,16 @@ public class YouTubePageCheckTests : IDisposable
     [InlineData(40, 340, 500, false)] // a short last page is an end
     public void APlaylistThatStopsAfterAFullPageEndedEarly(int onPage, int loaded, int total, bool early) =>
         Assert.Equal(early, YouTubePageCheck.EndedEarly(onPage, loaded, total));
+
+    [Fact]
+    public void AMergedPageTellsOnlyAboutAChange()
+    {
+        YouTubePageCheck.TellIf(null);
+        YouTubePageCheck.TellIf(ProviderException.Network("offline"));
+        Assert.Equal(0, _told);
+        YouTubePageCheck.TellIf(new YouTubeChangedException());
+        Assert.Equal(1, _told);
+    }
 
     [Fact]
     public void TellsOncePerRun()
@@ -95,6 +166,7 @@ public class YouTubePageCheckTests : IDisposable
         Assert.Equal(0, _told);
         YouTubePageCheck.NoteEnd(100, 100, 500);
         YouTubePageCheck.NoteEnd(100, 100, 600);
+        YouTubePageCheck.TellIf(new YouTubeChangedException());
         Assert.Equal(1, _told);
         Assert.Equal(3, _log.Count);
     }

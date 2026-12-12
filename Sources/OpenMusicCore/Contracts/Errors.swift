@@ -30,6 +30,14 @@ public struct YouTubeChangedError: LocalizedError, Sendable, Equatable {
     public var errorDescription: String? { String(localized: "YouTube changed something. Songless needs an update.", bundle: .app) }
 }
 
+extension YouTubePageCheck {
+    /// For a page merged from several services that shows something: the services that failed are only left out, so
+    /// this tells when YouTube's pages were the reason.
+    public static func tell(ifIn errors: [any Error]) {
+        if errors.contains(where: { $0 is YouTubeChangedError }) { tell() }
+    }
+}
+
 public enum ProviderError: LocalizedError, Sendable, Equatable {
     case notSignedIn
     case notSupported(String)

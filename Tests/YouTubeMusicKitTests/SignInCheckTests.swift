@@ -48,7 +48,7 @@ final class FixedAnswerProtocol: URLProtocol, @unchecked Sendable {
         FixedAnswerProtocol.answer(403, "{}")
         #expect(try await check() == .unclear("HTTP 403"))
         FixedAnswerProtocol.answer(200, #"{"actions":[{"later":1}]}"#)
-        #expect(try await check() == .unclear("no account in the answer"))
+        #expect(try await check() == .unreadable)
         FixedAnswerProtocol.answer(200, "<html>Sorry</html>")
         #expect(try await check() == .unclear("no JSON object"))
     }
@@ -60,6 +60,6 @@ final class FixedAnswerProtocol: URLProtocol, @unchecked Sendable {
         #expect(try await check() == .signedOut)
         // Said once, then something else.
         FixedAnswerProtocol.answer(200, Self.loggedOut, "{}")
-        #expect(try await check() == .unclear("no account in the answer"))
+        #expect(try await check() == .unreadable)
     }
 }

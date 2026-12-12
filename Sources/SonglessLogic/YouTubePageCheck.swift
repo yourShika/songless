@@ -14,20 +14,24 @@ public enum YouTubePageCheck {
     /// Entries the parsers read. Named only when a page full of them gave nothing.
     static let entries: Set<String> = [
         "musicResponsiveListItemRenderer", "musicTwoRowItemRenderer", "musicNavigationButtonRenderer",
-        "musicMultiRowListItemRenderer", "playlistPanelVideoRenderer", "playlistPanelVideoWrapperRenderer",
+        "playlistPanelVideoRenderer", "playlistPanelVideoWrapperRenderer",
     ]
-    /// Parts of an answer that aren't the list: what they link to (a playlist's owner, its radio) says nothing about it.
+    /// Not looked at: parts of an answer beside the list (a playlist's owner, an entry's menu), which say nothing about
+    /// it, and podcast episodes, which the parsers skip on purpose.
     static let aside: Set<String> = [
-        "responseContext", "header", "microformat", "frameworkUpdates", "background", "musicResponsiveHeaderRenderer",
-        "musicDetailHeaderRenderer", "musicEditablePlaylistDetailHeaderRenderer",
+        "responseContext", "header", "microformat", "frameworkUpdates", "background", "menu", "musicResponsiveHeaderRenderer",
+        "musicDetailHeaderRenderer", "musicEditablePlaylistDetailHeaderRenderer", "musicMultiRowListItemRenderer",
     ]
-    /// So many different songs, albums or playlists make content; an empty page links to one or two at most.
+    /// Where blocks keep their entries.
+    static let lists: Set<String> = ["contents", "items", "continuationItems"]
+    /// So many entries make content. Fewer can be odd ones on an otherwise empty page.
     static let contentMinimum = 3
 
-    /// What a page holds: the ids in it, and those in each block the parsers don't go into, by the block's name.
+    /// The entries in a page that lead to songs, albums, artists or playlists, and how many of them are in each block
+    /// the parsers don't go into, by the block's name.
     struct Contents: Equatable {
-        var ids: Set<String> = []
-        var blocks: [String: Set<String>] = [:]
+        var entries = 0
+        var blocks: [String: Int] = [:]
     }
 
     static func contents(of root: [String: Any]) -> Contents {
@@ -37,16 +41,20 @@ public enum YouTubePageCheck {
                 for item in list { visit(item, in: block) }
             } else if let object = node as? [String: Any] {
                 for (key, value) in object where !aside.contains(key) {
-                    if ["videoId", "browseId", "playlistId"].contains(key), let id = value as? String {
-                        // The app's own pages (FEmusic_…): tabs and filters, not entries.
-                        guard !id.isEmpty, !id.hasPrefix("FEmusic") else { continue }
-                        found.ids.insert(id)
-                        if let block { found.blocks[block, default: []].insert(id) }
-                    } else if block == nil, key.hasSuffix("Renderer") || key.hasSuffix("ViewModel"), !containers.contains(key) {
-                        if found.blocks[key] == nil { found.blocks[key] = [] }
-                        visit(value, in: key)
-                    } else {
+                    if lists.contains(key), let list = value as? [Any] { visitEntries(list, in: block) } else { visit(value, in: block) }
+                }
+            }
+        }
+        func visitEntries(_ list: [Any], in block: String?) {
+            for case let wrapper as [String: Any] in list {
+                for (key, value) in wrapper where !aside.contains(key) {
+                    if containers.contains(key) {
                         visit(value, in: block)
+                    } else if !entries.contains(key), hasList(value) {
+                        visit(value, in: block ?? key)
+                    } else if isMusic(value) {
+                        found.entries += 1
+                        found.blocks[block ?? key, default: 0] += 1
                     }
                 }
             }
@@ -55,19 +63,61 @@ public enum YouTubePageCheck {
         return found
     }
 
+    /// Whether a block holds a list of its own, directly or in the block it wraps.
+    private static func hasList(_ block: Any) -> Bool {
+        guard let block = block as? [String: Any] else { return false }
+        if lists.contains(where: { block[$0] is [Any] }) { return true }
+        return (block["content"] as? [String: Any])?.values.contains(where: hasList) ?? false
+    }
+
+    /// Whether an entry leads to a song, an album, an artist or a playlist. Podcasts, audiobooks and people's own
+    /// channels don't count: the parsers skip them on purpose.
+    private static func isMusic(_ entry: Any) -> Bool {
+        var leads = false, spoken = false
+        func scan(_ node: Any) {
+            if let list = node as? [Any] {
+                for item in list { scan(item) }
+            } else if let object = node as? [String: Any] {
+                for (key, value) in object where !aside.contains(key) {
+                    guard let text = value as? String else { scan(value); continue }
+                    switch key {
+                    case "videoId", "playlistId":
+                        if !text.isEmpty { leads = true }
+                    case "browseId":
+                        let context = object["browseEndpointContextSupportedConfigs"] as? [String: Any]
+                        let page = (context?["browseEndpointContextMusicConfig"] as? [String: Any])?["pageType"] as? String ?? ""
+                        if text.hasPrefix("MPED") || text.hasPrefix("MPSP") || ["PODCAST", "AUDIOBOOK", "NON_MUSIC_AUDIO"].contains(where: { page.contains($0) }) {
+                            spoken = true
+                        } else if !text.isEmpty, !text.hasPrefix("FEmusic"), !page.contains("USER_CHANNEL") {
+                            // Not the app's own pages (FEmusic_…) either: tabs and filters.
+                            leads = true
+                        }
+                    case "musicVideoType":
+                        if text == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" { spoken = true }
+                    case "text":
+                        if text == "Episode" { spoken = true }
+                    default:
+                        break
+                    }
+                }
+            }
+        }
+        scan(entry)
+        return leads && !spoken
+    }
+
     /// After reading a page: whether it came with content and nothing of it could be read (`read`: how many entries
     /// were). Then, or when only single blocks were skipped, their names go to the log.
     public static func isUnreadable(_ root: [String: Any], read: Int, page: String) -> Bool {
         let found = contents(of: root)
         if read > 0 {
-            for (block, ids) in found.blocks.sorted(by: { $0.key < $1.key }) where !entries.contains(block) && ids.count >= contentMinimum {
+            for (block, count) in found.blocks.sorted(by: { $0.key < $1.key }) where !entries.contains(block) && count >= contentMinimum {
                 logOnce("\(page): skipped a block Songless doesn't know: \(block)")
             }
             return false
         }
-        guard found.ids.count >= contentMinimum else { return false }
-        let names = found.blocks.filter { !$0.value.isEmpty }.keys.sorted()
-        logOnce("\(page): \(found.ids.count) entries, none readable; blocks: \(names.isEmpty ? "none" : names.prefix(12).joined(separator: ", "))")
+        guard found.entries >= contentMinimum else { return false }
+        logOnce("\(page): \(found.entries) entries, none readable; blocks: \(found.blocks.keys.sorted().prefix(12).joined(separator: ", "))")
         return true
     }
 
@@ -89,15 +139,20 @@ public enum YouTubePageCheck {
     public static func noteEnd(onPage: Int, loaded: Int, total: Int) {
         guard loaded < total else { return }
         logOnce("playlist: \(loaded) of \(total) songs came")
-        guard endedEarly(onPage: onPage, loaded: loaded, total: total) else { return }
+        if endedEarly(onPage: onPage, loaded: loaded, total: total) { tell() }
+    }
+
+    // MARK: Telling
+
+    /// Tells the listener (`onChange`), once per run: something of YouTube's is missing where the page itself can't say
+    /// so, because another service or another page filled it.
+    public static func tell() {
         lock.lock()
         let tell = told ? nil : onChange
         if tell != nil { told = true }
         lock.unlock()
         tell?()
     }
-
-    // MARK: Telling
 
     /// Called once per run when YouTube changed something and no page says so itself. Set by the app at launch.
     nonisolated(unsafe) public static var onChange: (@Sendable () -> Void)?

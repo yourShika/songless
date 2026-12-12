@@ -52,20 +52,25 @@ public sealed partial class InnerTubeClient
             // The untitled grid at the top only links to New releases / Charts / Moods / Podcasts.
             return t.Length == 0 || t.Contains("podcast", StringComparison.Ordinal) || t.Contains("episode", StringComparison.Ordinal);
         }
-        List<Shelf> charts;
+        (List<Shelf> Shelves, bool Unreadable) charts;
         try { charts = await chartsPage.ConfigureAwait(false); }
-        catch (Exception e) when (e is not OperationCanceledException) { charts = []; }
-        var shelves = (await explorePage.ConfigureAwait(false)).ToList();
-        shelves.AddRange(charts);
+        catch (Exception e) when (e is not OperationCanceledException) { charts = ([], false); }
+        var (shelves, unreadable) = await explorePage.ConfigureAwait(false);
+        shelves.AddRange(charts.Shelves);
+        if (unreadable || charts.Unreadable)
+        {
+            if (shelves.Count == 0) throw new YouTubeChangedException();
+            // One of the two pages still reads: shown, and said that the other is missing.
+            YouTubePageCheck.Tell();
+        }
         return UniqueIds(shelves, "explore");
     }
 
-    async Task<List<Shelf>> ShelvesAsync(string browseId, Predicate<Shelf> skip, CancellationToken ct)
+    async Task<(List<Shelf> Shelves, bool Unreadable)> ShelvesAsync(string browseId, Predicate<Shelf> skip, CancellationToken ct)
     {
         var root = await BrowseAsync(browseId, cancellationToken: ct).ConfigureAwait(false);
         var shelves = PageParser.Shelves(root).Where(s => !skip(s)).ToList();
-        Check(root, shelves.Count, browseId);
-        return shelves;
+        return (shelves, YouTubePageCheck.IsUnreadable(root, shelves.Count, browseId));
     }
 
     /// <summary>Throws when YouTube sent content and none of it could be read: an error, not an empty page.</summary>
@@ -188,9 +193,9 @@ public sealed partial class InnerTubeClient
     PlaylistDetail PlaylistPage(JsonObject root, string playlistId)
     {
         var detail = PageParser.Playlist(root, playlistId);
-        // The header's own number; without one there is nothing to compare with.
+        // The header's own number; without one ("No songs") there is nothing to compare with.
         var total = PageParser.TrackCount(detail.Playlist.Extra.GetValueOrDefault("stats"));
-        if (total != 0 || detail.Tracks.Count > 0) Check(root, detail.Tracks.Count, "playlist");
+        if (total > 0 || detail.Tracks.Count > 0) Check(root, detail.Tracks.Count, "playlist");
         if (total is { } count) NotePlaylistPage(detail.Tracks.Count, 0, count, detail.Continuation);
         return detail;
     }
@@ -397,8 +402,9 @@ public sealed partial class InnerTubeClient
     }
 
     /// <summary>What YouTube says about the saved sign-in: an account, a clear sign-out, or neither
-    /// (<paramref name="Unclear"/>, the reason for the log).</summary>
-    internal sealed record AccountCheck(AccountInfo? Account, bool SignedOut = false, string? Unclear = null);
+    /// (<paramref name="Unclear"/>, the reason for the log). <paramref name="Unreadable"/>: it answered, but not with an
+    /// account Songless finds, so signing in again would end the same way.</summary>
+    internal sealed record AccountCheck(AccountInfo? Account, bool SignedOut = false, string? Unclear = null, bool Unreadable = false);
 
     /// <summary>
     /// Asks for the account the saved sign-in belongs to. Unlike <see cref="AccountAsync"/> it tells a sign-out (401, or an
@@ -418,7 +424,7 @@ public sealed partial class InnerTubeClient
             catch (ProviderException e) when (e is { Kind: ProviderErrorKind.Server, StatusCode: 403 }) { return new(null, Unclear: "HTTP 403"); }
             catch (Exception e) when (e is JsonException or ProviderException { Kind: ProviderErrorKind.Decoding }) { return new(null, Unclear: "no JSON object"); }
             if (PageParser.Account(root) is { } info) return new(info);
-            if (!SignInAnswer.SaysSignedOut(root)) return new(null, Unclear: "no account in the answer");
+            if (!SignInAnswer.SaysSignedOut(root)) return new(null, Unclear: "no account in the answer", Unreadable: true);
             if (attempt == 0) await Task.Delay(SignedOutRetryDelay, ct).ConfigureAwait(false);
         }
         return new(null, SignedOut: true);

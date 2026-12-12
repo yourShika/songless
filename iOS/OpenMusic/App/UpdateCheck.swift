@@ -142,9 +142,9 @@ extension AppModel {
             // After the launch curtain, and never over something the listener already opened.
             try? await Task.sleep(for: .seconds(2))
             guard firstRun == nil, !isNowPlayingPresented, !isSettingsPresented, signInProvider == nil, convertRequest == nil,
+                  mixPrompt == nil, mixEdit == nil, fileProblems.isEmpty,
                   UIApplication.shared.applicationState == .active else { return }
             whatsNew = ReleaseNotes(releases: releases)
-            UpdateCheck.seen = running
         }
     }
 
@@ -229,6 +229,8 @@ struct WhatsNewSheet: View {
                 }
         }
         .presentationDetents([.medium, .large])
+        // Only now: a sheet that didn't come up (something else was open) is tried again at the next launch.
+        .onAppear { UpdateCheck.seen = UpdateCheck.running }
     }
 }
 

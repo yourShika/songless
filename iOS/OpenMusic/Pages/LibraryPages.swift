@@ -168,17 +168,18 @@ private struct RecentlyPlayedShelf: View {
         // When every service failed (offline), nothing is cached, so the next visit asks again.
         let items = try? await model.cached("library:recent") {
             var items: [MediaItem] = []
-            var failure: (any Error)?
+            var errors: [any Error] = []
             var answered = false
             for provider in providers {
                 do {
                     items += try await provider.library(.recentlyPlayed, continuation: nil).items
                     answered = true
                 } catch {
-                    failure = failure ?? error
+                    errors.append(error)
                 }
             }
-            if !answered, let failure { throw failure }
+            YouTubePageCheck.tell(ifIn: errors)
+            if !answered, let first = errors.first { throw first }
             return items
         }
         return items ?? []
@@ -534,6 +535,7 @@ struct LibraryListPage: View {
             if !(error is CancellationError) {
                 diag("library", "\(kind) page of \(id.displayName): \(error.localizedDescription)")
                 failedServices.insert(id)
+                YouTubePageCheck.tell(ifIn: [error])
             }
             return nil
         }
@@ -555,20 +557,21 @@ struct LibraryListPage: View {
         let tasks = providers.map { provider in (provider.id, Task { try await provider.library(kind, continuation: nil) }) }
         var merged: [MediaItem] = []
         var next: [ProviderID: String] = [:]
-        var firstError: (any Error)?
+        var errors: [any Error] = []
         for (id, task) in tasks {
             do {
                 let page = try await task.value
                 merged += page.items
                 if let c = page.continuation { next[id] = c }
             } catch {
-                firstError = firstError ?? error
+                errors.append(error)
             }
         }
-        if merged.isEmpty, let firstError, !(firstError is CancellationError) {
-            phase = .failed(firstError.localizedDescription)
+        if merged.isEmpty, let first = errors.first, !(first is CancellationError) {
+            phase = .failed(first.localizedDescription)
             return
         }
+        YouTubePageCheck.tell(ifIn: errors)
         listGeneration += 1
         items = merged
         continuations = next
