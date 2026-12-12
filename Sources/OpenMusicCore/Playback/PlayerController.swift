@@ -248,6 +248,8 @@ public final class PlayerController {
     public static let maxRadioBatch = 25
     public static let maxCrossfade: TimeInterval = 12
     static let maxConsecutiveFailures = 5
+    /// Seconds the position may be off from what the others were told before they are told again.
+    static let toldDrift: TimeInterval = 1.5
 
     public init(scheduler: (any PlaybackScheduler)? = nil) {
         self.scheduler = scheduler ?? SystemScheduler()
@@ -1224,6 +1226,9 @@ public final class PlayerController {
             let wall = lastTickWall.map { scheduler.now.timeIntervalSince($0) }
             // In seconds of listening, whatever the song's tempo.
             listenedSeconds += Self.listenedDelta(position: (current - lastTickTime) / rate, wall: wall, playing: state == .playing)
+            // The engine is elsewhere than was told: it started the song at its own start, or where its sound begins. The
+            // lock screen counts on from the place it heard last.
+            var retime = state == .playing && abs(current - lastTickTime - (wall ?? 0) * rate) > Self.toldDrift
             lastTickTime = current
             lastTickWall = scheduler.now
             currentTime = current
@@ -1239,9 +1244,10 @@ public final class PlayerController {
                 let shown = Self.reconciledDuration(catalog: currentEntry?.track.duration, stream: total)
                 if shown != duration {
                     duration = shown
-                    notify(.timing)
+                    retime = true
                 }
             }
+            if retime { notify(.timing) }
             recordPlayIfNeeded()
             if reachedOwnEnd(current) { trackFinished() }
         case .finished:
