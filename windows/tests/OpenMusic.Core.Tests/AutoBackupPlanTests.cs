@@ -35,7 +35,17 @@ public sealed class AutoBackupPlanTests
     public void Old_ones_go()
     {
         foreach (var c in Cases["surplus"]!.AsArray())
-            Assert.Equal(c!["expect"]!.AsArray().Select(n => (string)n!), AutoBackupPlan.Surplus(c["files"]!.AsArray().Select(n => (string)n!), Source(c["source"]), (int)c["keep"]!));
+            Assert.Equal(Names(c!["expect"]), AutoBackupPlan.Surplus(Names(c["files"]), Source(c["source"]), Names(c["written"] ?? c["files"]), (int)c["keep"]!));
+    }
+
+    private static IEnumerable<string> Names(JsonNode? list) => list!.AsArray().Select(n => (string)n!);
+
+    [Fact]
+    public void Remembers_what_it_wrote()
+    {
+        var names = AutoBackupPlan.Remembered(["a", "b", "c"], "d", ["a"]);
+        Assert.Equal(["b", "c", "d"], names);
+        Assert.Equal(["b", "d", "c"], AutoBackupPlan.Remembered(names, "c", []));
     }
 
     [Fact]
@@ -46,14 +56,18 @@ public sealed class AutoBackupPlanTests
         {
             File.WriteAllText(Path.Combine(folder, "Songless Backup 2020-01-01.json"), "by hand");
             var start = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
-            for (var week = 0; week < 8; week++) AutoBackupPlan.Write(folder, $"{{\"week\":{week}}}", start.AddDays(7 * week));
-            var own = Directory.GetFiles(folder).Select(Path.GetFileName).Where(n => AutoBackupPlan.IsOwn(n!, AutoBackupSource.Windows)).Order().ToList();
+            // Another PC's, in the same folder.
+            var other = AutoBackupPlan.Write(folder, "{}", start.AddYears(-1), []).Path;
+            IReadOnlyList<string> written = [];
+            for (var week = 0; week < 8; week++) (_, written) = AutoBackupPlan.Write(folder, $"{{\"week\":{week}}}", start.AddDays(7 * week), written);
+            Assert.True(File.Exists(other));
+            var own = written.Order().ToList();
             Assert.Equal(AutoBackupPlan.Keep, own.Count);
-            Assert.Equal("{\"week\":7}", File.ReadAllText(Path.Combine(folder, own[^1]!)));
-            Assert.Equal("{\"week\":3}", File.ReadAllText(Path.Combine(folder, own[0]!)));
-            Assert.Equal(AutoBackupPlan.Keep + 1, Directory.GetFiles(folder).Length);
+            Assert.Equal("{\"week\":7}", File.ReadAllText(Path.Combine(folder, own[^1])));
+            Assert.Equal("{\"week\":3}", File.ReadAllText(Path.Combine(folder, own[0])));
+            Assert.Equal(AutoBackupPlan.Keep + 2, Directory.GetFiles(folder).Length);
             var gone = Path.Combine(folder, "gone");
-            Assert.Throws<DirectoryNotFoundException>(() => AutoBackupPlan.Write(gone, "{}", start));
+            Assert.Throws<DirectoryNotFoundException>(() => AutoBackupPlan.Write(gone, "{}", start, []));
             Assert.False(Directory.Exists(gone));
         }
         finally

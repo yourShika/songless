@@ -223,8 +223,15 @@ public sealed class LocalApiTests : IAsyncLifetime
     public async Task ATooLongBodyIsRefused()
     {
         using var content = new StringContent("{\"command\":\"" + new string('a', 20_000) + "\"}", Encoding.UTF8, "application/json");
-        using var response = await _http.PostAsync(Url("/api/command", Tokens.Control), content);
-        Assert.False(response.IsSuccessStatusCode);
+        try
+        {
+            using var response = await _http.PostAsync(Url("/api/command", Tokens.Control), content);
+            Assert.False(response.IsSuccessStatusCode);
+        }
+        catch (HttpRequestException)
+        {
+            // The server answers before it has read everything and closes: whoever still sends may see only that.
+        }
         Assert.Empty(_host.Commands);
     }
 

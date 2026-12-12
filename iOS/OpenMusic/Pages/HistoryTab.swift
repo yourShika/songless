@@ -110,6 +110,8 @@ struct HistoryTab: View {
         // Neither queue.json.bak nor play-log.json.bak keeps what was taken out on purpose.
         model.playback.persistence.historyRemoved()
         model.player.removeFromHistory(Set(model.player.recentlyPlayed.map(\.id)))
+        // The iPhone's search names the artists played most, and what was played here.
+        if statistics { model.forgetPlaysInSearch() }
     }
 
     private func remove(_ entries: [PlayedTrack]) {
@@ -117,6 +119,7 @@ struct HistoryTab: View {
         model.playLog.forget(entries)
         model.playback.persistence.historyRemoved()
         model.player.removeFromHistory(Set(entries.map(\.id)))
+        model.systemSearch.refreshSoon(model)
     }
 
     /// Plays from this song on in the order they were heard: the list shows the newest first, so what follows a

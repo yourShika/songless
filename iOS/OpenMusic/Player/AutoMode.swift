@@ -17,6 +17,8 @@ final class AutoMode {
 
     /// On screen.
     var isPresented = false
+    /// Waits for what is still in front (`AppModel.showAutoMode`).
+    @ObservationIgnored fileprivate var opening: Task<Void, Never>?
 
     // MARK: Settings
 
@@ -124,7 +126,9 @@ final class AutoMode {
             switch action {
             case .open: model.showAutoMode()
             case .resume: if model.player.current != nil, !model.player.isPlaying { model.player.resume() }
-            case .close: isPresented = false
+            case .close:
+                opening?.cancel()
+                isPresented = false
             }
         }
     }
@@ -164,23 +168,20 @@ extension AppModel {
         showAutoMode()
     }
 
-    /// Now Playing and Settings go first: a full-screen view asked for over another never shows.
+    /// What is in front goes first, or is waited for (`clearTheWay`).
     fileprivate func showAutoMode() {
         guard !autoMode.isPresented else { return }
-        let covered = isNowPlayingPresented || isSettingsPresented || whatsNew != nil
-        isNowPlayingPresented = false
-        isSettingsPresented = false
-        whatsNew = nil
-        guard covered else { return autoMode.isPresented = true }
-        Task {
-            try? await Task.sleep(for: .milliseconds(700))
-            autoMode.isPresented = true
+        autoMode.opening?.cancel()
+        guard isCovered || isCoverInUse else { return autoMode.isPresented = true }
+        autoMode.opening = Task {
+            await clearTheWay()
+            if !Task.isCancelled { autoMode.isPresented = true }
         }
     }
 
     /// Something is open that Auto Mode must not push away by itself.
     fileprivate var isBusyForAutoMode: Bool {
-        firstRun != nil || signInProvider != nil || convertRequest != nil || isSettingsPresented
+        isCoverInUse || isSettingsPresented || transfer.sheet != nil
     }
 
     /// Keep Screen On, for `ScreenKeeper`: always in Auto Mode, when wanted.
@@ -195,7 +196,7 @@ private struct AutoModeHost: ViewModifier {
     func body(content: Content) -> some View {
         @Bindable var auto = model.autoMode
         content
-            .fullScreenCover(isPresented: $auto.isPresented) {
+            .fullScreenCover(isPresented: $auto.isPresented, onDismiss: { model.coverDismissed() }) {
                 AutoModeView()
                     .overlay(alignment: .top) { ToastView() }
                     .environment(\.locale, model.locale)

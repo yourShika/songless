@@ -123,17 +123,18 @@ enum BackupService {
     // MARK: Saving
 
     /// The whole backup as JSON, the way the file is written.
-    static func make(from model: AppModel, defaults: UserDefaults = .standard) throws -> Data {
-        try encode(content(of: model, defaults: defaults))
+    static func make(from model: AppModel, defaults: UserDefaults = .standard) async throws -> Data {
+        try encode(await content(of: model, defaults: defaults))
     }
 
-    static func content(of model: AppModel, defaults: UserDefaults = .standard) -> SonglessBackup {
+    static func content(of model: AppModel, defaults: UserDefaults = .standard) async -> SonglessBackup {
+        let imports = await model.playImports.backupText()
         let plays = model.playLog.plays.map { play in
             var play = play
             play.synced = nil
             return play
         }
-        return SonglessBackup(playlists: model.mixes.mixes, history: model.player.recentlyPlayed, plays: plays, playImports: model.playImports.backupText(),
+        return SonglessBackup(playlists: model.mixes.mixes, history: model.player.recentlyPlayed, plays: plays, playImports: imports,
                               settings: settings(of: model, defaults: defaults), shared: model.sharedRecords.backup())
     }
 

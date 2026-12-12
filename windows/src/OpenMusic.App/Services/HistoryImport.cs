@@ -72,9 +72,10 @@ public static class HistoryImport
             var progress = new Progress<double>(value => bar.Value = value);
             try
             {
+                (DateTimeOffset, DateTimeOffset)[] hidden = [.. S.Private.Windows];
                 var (reading, history) = await Task.Run(() =>
                 {
-                    var read = ListeningFiles.Read(paths, progress, cancel.Token);
+                    var read = ListeningFiles.Read(paths, progress, cancel.Token, hidden);
                     return (read, read.Import.History(read.Name));
                 });
                 if (history is null)

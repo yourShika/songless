@@ -19,9 +19,11 @@ public static class ListeningFiles
     public sealed record Reading(ListeningImport Import, string Name, IReadOnlyList<string> Failed, IReadOnlyList<string> Unread, int Short);
 
     /// <summary>Blocking; call it off the UI thread. <paramref name="progress"/> gets 0…1.</summary>
-    public static Reading Read(IReadOnlyList<string> paths, IProgress<double>? progress, CancellationToken cancellation)
+    /// <param name="privateTimes">Songless' own private sessions (<see cref="PrivateSession.Windows"/>), as a copy.</param>
+    public static Reading Read(IReadOnlyList<string> paths, IProgress<double>? progress, CancellationToken cancellation,
+        IReadOnlyList<(DateTimeOffset Start, DateTimeOffset End)>? privateTimes = null)
     {
-        var import = new ListeningImport();
+        var import = new ListeningImport(privateTimes);
         var names = new List<string>();
         var failed = new List<string>();
         var unread = new List<string>();

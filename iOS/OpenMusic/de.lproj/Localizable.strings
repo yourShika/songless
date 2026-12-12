@@ -35,7 +35,7 @@
 "Turn Off" = "Ausschalten";
 "Sleep Timer" = "Schlaftimer";
 "Stops the music after a while, or at the end of the song." = "Stoppt die Musik nach einer gewissen Zeit oder am Ende des Titels.";
-"End of Song" = "Ende des Titels";
+"End of Song" = "Ende des Songs";
 "Until %@" = "Bis %@";
 "Length" = "Dauer";
 "12 s" = "12 s";
@@ -1675,6 +1675,7 @@
 "Connect your car or speaker over Bluetooth once while Songless is open, and it appears here." = "Verbinde dein Auto oder deinen Lautsprecher einmal per Bluetooth, während Songless offen ist. Dann taucht das Gerät hier auf.";
 "On Screen" = "Auf dem Bildschirm";
 "Like Button" = "Like-Taste";
+"No Button" = "Keine";
 "Wide Button" = "Breite Taste";
 "Black Background" = "Schwarzer Hintergrund";
 "Keep Screen On While Playing" = "Bildschirm beim Abspielen anlassen";

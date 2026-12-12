@@ -63,26 +63,33 @@ public sealed partial class SettingsPage : Page
 
     private string _youtubeShape = "";
 
-    private sealed record Category(string Key, string Glyph, string Title, string Caption);
+    private sealed record Category(string Key, string Glyph, string Title, string Caption)
+    {
+        /// <summary>What is on the page, for the command palette.</summary>
+        public string Also { get; init; } = "";
+    }
+
+    /// <summary>Names from the pages, translated and in English.</summary>
+    private static string Names(params string[] english) => string.Join(' ', english.Select(e => T(e) == e ? e : $"{T(e)} {e}"));
 
     private static IEnumerable<Category> Categories()
     {
-        yield return new("general", "\uE770", T("General"), GeneralSummary());
-        yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs."));
-        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}");
+        yield return new("general", "\uE770", T("General"), GeneralSummary()) { Also = Names("Tray", "Notifications", "Overlay at a Song Change", "Game Mode", "Start with Windows", "Go On Playing", "Global Hotkeys") };
+        yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs.")) { Also = Names("YouTube Music", "Spotify", "SoundCloud") };
+        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}") { Also = Names("Flow", "Spotify Songs", "SoundCloud Previews", "Play On", "When Someone Speaks") };
         yield return new("crossfade", "", T("Crossfade"), CrossfadeSummary());
         yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()); // win-eq
-        yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}");
-        yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary());
-        yield return new("devices", "", T("Devices & Hub"), DevicesSummary());
+        yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}") { Also = Names("Clean Up Song Titles") };
+        yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary()) { Also = Names("Keep Downloaded") };
+        yield return new("devices", "", T("Devices & Hub"), DevicesSummary()) { Also = Names("Run the Hub on This PC", "Locking This PC") };
         yield return new("discord", "", T("Discord Status"), S.Overtone.StatusText);
-        yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows"));
+        yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows")) { Also = Names("Theme", "Color Scheme", "Accent Color", "Lyrics Size", "Lyrics Alignment", "Cover in Full-Screen Lyrics") };
         yield return new("language", "", T("Language"), LanguageName(S.Settings.Values.Language));
-        yield return new("shortcuts", "\uE71B", T("Shortcuts & Links"), T("songless:// links for desktop shortcuts, hotkeys and the Stream Deck"));
-        yield return new("streamdeck", "\uE93E", T("Stream Deck & OBS"), LocalInterfaceSummary());
-        yield return new("backup", "", T("Backup"), T("Save a backup of your playlists, history and settings as a file."));
+        yield return new("shortcuts", "\uE71B", T("Shortcuts & Links"), T("songless:// links for desktop shortcuts, hotkeys and the Stream Deck")) { Also = Names("Recipes") };
+        yield return new("streamdeck", "\uE93E", T("Stream Deck & OBS"), LocalInterfaceSummary()) { Also = Names("Overlay for OBS", "Files for OBS") };
+        yield return new("backup", "", T("Backup"), T("Save a backup of your playlists, history and settings as a file.")) { Also = Names("Automatic Backup") };
         yield return new("log", "", T("Diagnostics Log"), T("The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play."));
-        yield return new("about", "", F("About {0}", ProductInfo.Name), F("Version {0}", ProductInfo.Version));
+        yield return new("about", "", F("About {0}", ProductInfo.Name), F("Version {0}", ProductInfo.Version)) { Also = Names("Updates") };
     }
 
     private static string CrossfadeSummary()
@@ -492,15 +499,19 @@ public sealed partial class SettingsPage : Page
     }
 
     /// <summary>The whole backup as it would be saved now.</summary>
-    internal static SonglessBackup MakeBackup() => new()
+    internal static async Task<SonglessBackup> MakeBackupAsync()
     {
-        Playlists = S.Mixes.All,
-        History = S.Player.RecentlyPlayed,
-        Plays = S.PlayLog.Plays,
-        PlayImports = S.PlayImports.BackupText(),
-        Settings = BackupSettings(),
-        Shared = S.SharedRecords.Backup(),
-    };
+        var imports = await S.PlayImports.BackupTextAsync();
+        return new()
+        {
+            Playlists = S.Mixes.All,
+            History = S.Player.RecentlyPlayed,
+            Plays = S.PlayLog.Plays,
+            PlayImports = imports,
+            Settings = BackupSettings(),
+            Shared = S.SharedRecords.Backup(),
+        };
+    }
 
     /// <summary>Restores a backup: playlists replace the ones with the same id and join the rest, history and plays join
     /// (no play twice), settings are taken over.</summary>
@@ -511,13 +522,19 @@ public sealed partial class SettingsPage : Page
         var plays = S.PlayLog.Restore(backup.Plays);
         var shared = S.SharedRecords.Restore(backup.Shared);
         S.SharedRecords.Flush();
-        _ = S.PlayImports.RestoreAsync(backup.PlayImports);
+        _ = RestoreImportsAsync(backup.PlayImports);
         var languageChanged = ApplyBackupSettings(backup.Settings);
         Log.Info($"backup: restored {backup.Playlists.Count} playlists, {backup.History.Count} history entries, {plays} new plays, {shared} shared records, {backup.Settings.Count} settings (version {backup.Version})");
         var restored = F("Restored {0} playlists, your history and your settings.", backup.Playlists.Count);
         // One toast: a second one would replace the first at once. A new language needs a restart, offered there.
         if (languageChanged) ShellPage.Current?.ShowNotice(restored + " " + T("Restart Songless to switch the language."), InfoBarSeverity.Success, T("Restart Now"), Restart);
         else ShellPage.Current?.ShowNotice(restored, InfoBarSeverity.Success);
+    }
+
+    private static async Task RestoreImportsAsync(string? text)
+    {
+        if (await S.PlayImports.RestoreAsync(text) is not { } imports) Log.Error("backup: the backup's imported listening histories can't be read");
+        else if (imports > 0) Log.Info($"backup: {imports} imported listening histories restored");
     }
 
     private static nint Hwnd => App.MainWindow?.Hwnd ?? 0;
@@ -528,9 +545,9 @@ public sealed partial class SettingsPage : Page
         picker.FileTypeChoices.Add(T("Songless Backup"), [".json"]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, Hwnd);
         if (await picker.PickSaveFileAsync() is not { } file) return;
-        var backup = MakeBackup();
         try
         {
+            var backup = await MakeBackupAsync();
             await File.WriteAllTextAsync(file.Path, backup.Encode());
             ShellPage.Current.ShowNotice(F("Saved {0}", file.Name), InfoBarSeverity.Success);
         }

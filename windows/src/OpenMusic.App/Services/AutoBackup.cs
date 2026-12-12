@@ -79,10 +79,12 @@ public static class AutoBackup
         {
             Changed?.Invoke();
             // Copies: the lists go on changing while the file is made.
-            var backup = SettingsPage.MakeBackup();
+            var backup = await SettingsPage.MakeBackupAsync();
             backup = backup with { Playlists = [.. backup.Playlists], History = [.. backup.History], Plays = [.. backup.Plays] };
             var now = DateTimeOffset.Now;
-            var path = await Task.Run(() => AutoBackupPlan.Write(folder, backup.Encode(), now));
+            string[] before = [.. Values.AutoBackupWritten];
+            var (path, written) = await Task.Run(() => AutoBackupPlan.Write(folder, backup.Encode(), now, before));
+            Values.AutoBackupWritten = [.. written];
             Values.AutoBackupLast = now.ToUnixTimeSeconds();
             App.Services.Settings.Save();
             Log.Info($"backup: automatic backup saved as {Path.GetFileName(path)}");

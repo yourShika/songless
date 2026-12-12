@@ -85,8 +85,7 @@ internal sealed partial class RemoteNowPlaying : Grid
         AutomationProperties.SetAutomationId(_heart, "RemoteNowPlayingLike");
         _heart.Click += (_, _) =>
         {
-            if (Device() is { } d && App.Services.Hub.StateOf(d.Id) is { Track: { } song, Liked: { } liked })
-                _ = App.Services.Hub.AskAsync(d, new H.HubCommand { Kind = H.CommandKinds.Like, Track = song, Liked = !liked });
+            if (Device() is { } d) Transport.ToggleLikeOn(d);
         };
         about.Children.Add(_heart);
         AutomationProperties.SetAutomationId(_more, "RemoteNowPlayingMore");
@@ -114,12 +113,12 @@ internal sealed partial class RemoteNowPlaying : Grid
         AutomationProperties.SetAutomationId(_shuffle, "RemoteNowPlayingShuffle");
         _shuffle.Click += (_, _) =>
         {
-            if (Device() is { } d) _ = App.Services.Hub.AskAsync(d, new H.HubCommand { Kind = H.CommandKinds.SetShuffle, Shuffle = App.Services.Hub.StateOf(d.Id)?.Shuffle != true });
+            if (Device() is { } d) Transport.ToggleShuffleOn(d);
         };
         AutomationProperties.SetAutomationId(_repeat, "RemoteNowPlayingRepeat");
         _repeat.Click += (_, _) =>
         {
-            if (Device() is { } d) _ = App.Services.Hub.AskAsync(d, new H.HubCommand { Kind = H.CommandKinds.SetRepeat, Repeat = App.Services.Hub.StateOf(d.Id)?.Repeat switch { "all" => "one", "one" => "off", _ => "all" } });
+            if (Device() is { } d) Transport.CycleRepeatOn(d);
         };
         transport.Children.Add(_shuffle);
         transport.Children.Add(Command("\uE892", Strings.T("Previous"), H.CommandKinds.Previous));

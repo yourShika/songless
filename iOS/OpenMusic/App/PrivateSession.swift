@@ -13,7 +13,8 @@ final class PrivateSession {
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored private var endTask: Task<Void, Never>?
     @ObservationIgnored private let defaults: UserDefaults
-    /// Earlier private times (start, end), kept a month, so later imports (Spotify) leave them out too.
+    /// Earlier private times (start, end), kept for over a year, so later imports leave them out too: Spotify's recently
+    /// played, and the listening histories the services hand out weeks later.
     @ObservationIgnored private var windows: [[Double]]
 
     private static let untilKey = "privateSession.until"
@@ -77,9 +78,12 @@ final class PrivateSession {
         return windows.contains { $0.count == 2 && t >= $0[0] && t <= $0[1] }
     }
 
+    /// The private times in Unix seconds, for `ListeningImport`.
+    var times: [(start: Double, end: Double)] { windows.filter { $0.count == 2 }.map { (start: $0[0], end: $0[1]) } }
+
     private func save() {
-        let monthAgo = Date().addingTimeInterval(-31 * 86400).timeIntervalSince1970
-        windows.removeAll { $0.count != 2 || $0[1] < monthAgo }
+        let longAgo = Date().addingTimeInterval(-400 * 86400).timeIntervalSince1970
+        windows.removeAll { $0.count != 2 || $0[1] < longAgo }
         defaults.set(windows, forKey: Self.windowsKey)
         defaults.set(until?.timeIntervalSince1970 ?? 0, forKey: Self.untilKey)
         scheduleEnd()

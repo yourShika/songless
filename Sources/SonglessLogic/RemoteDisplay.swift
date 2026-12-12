@@ -19,11 +19,12 @@ public struct RemotePosition: Sendable, Equatable {
     /// Another song: what was asked for is over.
     public mutating func forget() { asked = nil }
 
-    /// The place to show: `reported` (the device's position now), or the place asked for until the device is there.
-    public mutating func time(reported: TimeInterval, isPlaying: Bool, at now: Date = Date()) -> TimeInterval {
+    /// The place to show: `reported` (the device's position now), or the place asked for until the device is there, moving
+    /// on at the device's tempo (`rate`).
+    public mutating func time(reported: TimeInterval, isPlaying: Bool, rate: Double = 1, at now: Date = Date()) -> TimeInterval {
         guard let asked else { return reported }
         let waited = max(0, now.timeIntervalSince(askedAt))
-        let expected = asked + (isPlaying ? waited : 0)
+        let expected = asked + (isPlaying ? waited * rate : 0)
         if waited >= Self.patience || abs(reported - expected) < 1.2 {
             self.asked = nil
             return reported

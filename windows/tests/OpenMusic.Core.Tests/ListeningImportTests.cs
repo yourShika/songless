@@ -26,7 +26,8 @@ public sealed class ListeningImportTests
         foreach (var c in Json("listening-import")["cases"]!.AsArray())
         {
             var name = (string)c!["name"]!;
-            var reading = new ListeningImport();
+            var reading = new ListeningImport(c["privateTimes"]?.AsArray()
+                .Select(t => (DateTimeOffset.FromUnixTimeSeconds((long)t![0]!), DateTimeOffset.FromUnixTimeSeconds((long)t[1]!))).ToList());
             var files = Strings(c["files"]).ToList();
             var found = files.Count(file => reading.Add(Encoding.UTF8.GetBytes(file), TimeZoneInfo.Utc));
             Assert.True(found == ((int?)c["files_found"] ?? files.Count), name);
@@ -263,14 +264,26 @@ public sealed class ListeningImportTests
             Same(history, Assert.Single(await again.AllAsync()));
 
             // A backup carries them; the same import doesn't come twice.
-            var backup = SonglessBackup.Decode((new SonglessBackup { PlayImports = again.BackupText() }).Encode());
+            var backup = SonglessBackup.Decode((new SonglessBackup { PlayImports = await again.BackupTextAsync() }).Encode());
             Assert.Equal(0, await again.RestoreAsync(backup.PlayImports));
             await again.RemoveAsync(history.Id);
             Assert.True(again.IsEmpty && !File.Exists(file) && !File.Exists(file + ".bak"));
-            Assert.Null(again.BackupText());
+            Assert.Null(await again.BackupTextAsync());
             Assert.Equal(1, await again.RestoreAsync(backup.PlayImports));
             Same(history, Assert.Single(await again.AllAsync()));
-            Assert.Equal(0, await again.RestoreAsync("[1]"));
+            Assert.Equal(0, await again.RestoreAsync(null));
+            Assert.Null(await again.RestoreAsync("[1]"));
+            Assert.Null(await again.RestoreAsync("not JSON"));
+
+            // A damaged file: the backup carries what its .bak still has, never the damaged text.
+            var text = await File.ReadAllTextAsync(file);
+            await File.WriteAllTextAsync(file, text[..(text.Length / 2)]);
+            await File.WriteAllTextAsync(file + ".bak", text);
+            Same(history, Assert.Single(ImportedHistories.Decode(System.Text.Encoding.UTF8.GetBytes((await new PlayImports(file, log).BackupTextAsync())!)).Imports));
+            await File.WriteAllTextAsync(file, text[..(text.Length / 2)]);
+            await File.WriteAllTextAsync(file + ".bak", "");
+            Assert.Null(await new PlayImports(file, log).BackupTextAsync());
+            await File.WriteAllTextAsync(file, text);
 
             // Clear statistics takes them along, Undo brings them back.
             var cleared = await again.AllAsync();

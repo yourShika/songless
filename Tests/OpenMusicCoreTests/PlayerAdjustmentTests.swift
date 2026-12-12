@@ -197,6 +197,36 @@ struct PlayerAdjustmentTests {
         #expect(engine.of(0) == .none)
     }
 
+    /// The lock screen counts on from what it was told last, and a song handed over starts at its own start.
+    @Test func aPlaceTheEngineChoseItselfIsTold() async throws {
+        let clock = ManualScheduler()
+        let player = PlayerController(scheduler: clock)
+        player.autoplay = false
+        let engine = AdjustingFakeEngine()
+        player.register(FakeProvider(engine: engine))
+        player.play(makeTracks(3))
+        await player.settle()
+        var told: [TimeInterval] = []
+        player.addChangeHandler { change in if change == .timing { told.append(player.currentTime) } }
+        engine.emit(.state(.playing))
+        engine.tick(0.2)
+        clock.advance(by: 0.5)
+        engine.tick(0.7)
+        #expect(told.isEmpty)
+
+        player.next()
+        await player.settle()
+        engine.emit(.state(.playing))
+        engine.tick(30.2)
+        #expect(told.last == 30.2)
+        let count = told.count
+        for step in 1...6 {
+            clock.advance(by: 0.5)
+            engine.tick(30.2 + 0.5 * Double(step))
+        }
+        #expect(told.count == count)
+    }
+
     @Test func anEngineThatOnlyPlaysWholeSongsIsStartedAndEndedByThePlayer() async throws {
         let (player, engine, clock) = makePlain()
         player.setSongRecords(trims: trims(SongTrim(startMs: 30_000, endMs: 60_000), for: "spotify:t0"))

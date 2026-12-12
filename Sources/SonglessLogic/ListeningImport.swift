@@ -18,7 +18,7 @@ public struct ListeningImport: Sendable {
     public static let maxPlays = 2_000_000
 
     /// Entries left out: under 30 seconds, not a song (podcasts, audiobooks, videos on YouTube), heard in one of
-    /// Spotify's private sessions, and ones that can't be read.
+    /// Spotify's or Songless' own private sessions, and ones that can't be read.
     public private(set) var short = 0
     public private(set) var notSongs = 0
     public private(set) var hidden = 0
@@ -37,7 +37,14 @@ public struct ListeningImport: Sendable {
     private var heard: [Heard] = []
     private var watched: [Watched] = []
 
-    public init() {}
+    /// Songless' own private times, start and end in Unix seconds: what started in one isn't counted.
+    private let privateTimes: [(start: Double, end: Double)]
+
+    public init(privateTimes: [(start: Double, end: Double)] = []) { self.privateTimes = privateTimes }
+
+    private func isPrivate(_ start: Int64) -> Bool {
+        privateTimes.contains { Double(start) >= $0.start && Double(start) <= $0.end }
+    }
 
     private mutating func index(_ song: ImportedSong) -> Int {
         if let known = indexes[song] { return known }
@@ -110,6 +117,7 @@ public struct ListeningImport: Sendable {
         if title == "Unknown Track", artist == "Unknown Artist" { unreadable += 1; return }
         guard ms >= Double(Self.shortest * 1000) else { short += 1; return }
         let seconds = Int(min(ms / 1000, 86_400))
+        if isPrivate(end - Int64(seconds)) { hidden += 1; return }
         heard.append(Heard(song: index(ImportedSong(provider: .spotify, trackID: id, title: title, artist: artist, album: album)),
                            start: end - Int64(seconds), seconds: min(Self.longest, seconds)))
     }
@@ -132,6 +140,11 @@ public struct ListeningImport: Sendable {
         let isMusic = header == "YouTube Music" || url?.contains("://music.youtube.com/") == true || ending != nil
         guard isMusic, let id = Self.videoID(url), let channel, !channel.isEmpty, !title.isEmpty, !title.hasPrefix("http") else {
             notSongs += 1
+            watched.append(Watched(at: at, song: nil))
+            return
+        }
+        if isPrivate(at) {
+            hidden += 1
             watched.append(Watched(at: at, song: nil))
             return
         }

@@ -17,7 +17,8 @@ namespace OpenMusic.App.Services;
 /// </summary>
 public sealed class LocalInterface : ILocalHost
 {
-    private const string SecretName = "local-api";
+    /// <summary>A demo run in the real data folder has its own keys and files.</summary>
+    private string SecretName => _services.IsDemo ? "local-api-demo" : "local-api";
     private const int CoverPixels = 640;
     /// <summary>While music plays the position is told again, so nobody's count drifts away.</summary>
     private static readonly TimeSpan Beat = TimeSpan.FromSeconds(5);
@@ -327,7 +328,7 @@ public sealed class LocalInterface : ILocalHost
     /// <summary>The last write failed (a folder that's gone or read-only).</summary>
     public bool FilesFailed { get; private set; }
 
-    public string FilesFolder => _settings.Values.ObsFolder is { Length: > 0 } chosen ? ObsFiles.FolderIn(chosen) : Path.Combine(AppPaths.Root, "obs");
+    public string FilesFolder => _settings.Values.ObsFolder is { Length: > 0 } chosen ? ObsFiles.FolderIn(chosen) : Path.Combine(AppPaths.Root, _services.IsDemo ? "obs-demo" : "obs");
 
     private void UpdateFiles()
     {

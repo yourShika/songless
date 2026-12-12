@@ -11,6 +11,7 @@ import Testing
             var name: String
             var files: [String]
             var files_found: Int?
+            var privateTimes: [[Double]]?
             var short: Int
             var notSongs: Int
             var hidden: Int
@@ -44,7 +45,7 @@ import Testing
 
     @Test func readsEveryKind() throws {
         for c in try files().cases {
-            var reading = ListeningImport()
+            var reading = ListeningImport(privateTimes: (c.privateTimes ?? []).map { (start: $0[0], end: $0[1]) })
             var found = 0
             for file in c.files where reading.add(Data(file.utf8), zone: utc) { found += 1 }
             let expected = c.files_found ?? c.files.count

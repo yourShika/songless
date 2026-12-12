@@ -93,7 +93,8 @@ final class SystemSearch {
         }
     }
 
-    /// Takes out everything at once, in the background too: the entries, and the activities, which the search also finds.
+    /// Takes out the activities, which the search also finds, and every entry that may not be there (all of them when
+    /// switched off or in a Private Session), at once and in the background too.
     func empty(_ model: AppModel) {
         guard !model.options.mock, !model.options.demo, !model.options.isSnapshot else { return }
         waiting?.cancel()
@@ -276,6 +277,12 @@ extension AppModel {
         systemSearch.signedOut(of: provider)
     }
 
+    /// History and statistics were cleared: what was offered to Siri Suggestions goes, and the artists from the index.
+    func forgetPlaysInSearch() {
+        forgetCurrentActivity()
+        systemSearch.empty(self)
+    }
+
     private func forgetCurrentActivity() {
         donatedActivity?.invalidate()
         donatedActivity = nil
@@ -287,8 +294,7 @@ extension AppModel {
               let page = SystemSearchIndex.Page(identifier: id) else { return }
         Task {
             await readyToPlay()
-            isSettingsPresented = false
-            autoMode.isPresented = false
+            closeCovers()
             switch page {
             case .mix(let id):
                 guard mixes.mix(id) != nil else {

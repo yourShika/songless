@@ -446,7 +446,7 @@ struct NowPlayingView: View {
             }
             .frame(width: 44, height: 44)
             Menu {
-                TrackMenu(track: track)
+                TrackMenu(track: track, removesTrim: false)
                 Divider()
                 TransitionMenu(track: track)
                 AdjustMenu(track: track)

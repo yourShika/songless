@@ -136,11 +136,11 @@ public sealed class HubClient : IAsyncDisposable
     public long LivePositionMs(PlaybackState state) => state.LivePositionMs(ServerNow);
 
     /// <summary>Where a playTrack should start once this device is ready: the command's position moved on by the time since
-    /// the hub sent it (only when it says to play).</summary>
+    /// the hub sent it, at the song's tempo (only when it says to play).</summary>
     public long StartPositionMs(HubCommand command)
     {
         var position = command.PositionMs ?? 0;
-        if (command.Play != false && command.PositionAt is { } at) position += Math.Max(0, ServerNow - at);
+        if (command.Play != false && command.PositionAt is { } at) position += PlaybackState.Moved(ServerNow - at, command.Rate);
         if (command.Track?.DurationMs is { } duration && duration > 0) position = Math.Min(position, duration);
         return position;
     }

@@ -169,7 +169,7 @@ private struct NowPlayingCardHost: ViewModifier {
         let active = model.isNowPlayingPresented == inNowPlaying
         content.sheet(item: Binding(get: { active ? model.cardTrack : nil }, set: { model.cardTrack = $0 })) { track in
             NowPlayingCardSheet(track: track)
-                .sheetToasts()
+                .sheetToasts(givesWay: true)
                 .environment(\.locale, model.locale)
         }
     }

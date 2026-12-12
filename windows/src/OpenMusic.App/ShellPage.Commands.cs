@@ -229,7 +229,7 @@ public sealed partial class ShellPage
     {
         if (ServiceLink.Find(words) is { } link)
         {
-            OpenLink(link);
+            OpenLink(link, bringUp: true);
             return;
         }
         if (MusicRequest.Parse(words) is not { } request) return;

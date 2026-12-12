@@ -181,13 +181,17 @@ public class PrivateSessionTests
             Assert.Equal(start.AddHours(5), session.Windows[1].End);
             Assert.Equal(5, changes);
 
-            // Kept a month (31 days), then forgotten at the next change.
+            // Still there when a listening history comes weeks later; forgotten after 400 days, at the next change.
             clock.Now = start.AddDays(40);
             session.Start(PrivateSession.Length.Hour);
-            Assert.Single(session.Windows);
+            Assert.Equal(3, session.Windows.Count);
+            Assert.True(session.Covers(start.AddHours(1)));
+            clock.Now = start.AddDays(410);
+            session.Start(PrivateSession.Length.Hour);
+            Assert.Equal(2, session.Windows.Count);
             Assert.False(session.Covers(start.AddHours(1)));
             var reread = new PrivateSession(path, () => clock.Now, TimeZoneInfo.Utc);
-            Assert.Single(reread.Windows);
+            Assert.Equal(2, reread.Windows.Count);
         }
         finally
         {

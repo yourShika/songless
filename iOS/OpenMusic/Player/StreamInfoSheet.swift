@@ -62,7 +62,10 @@ extension AppModel {
             let seconds = Int(playback.settings.crossfadeSeconds.rounded())
             add("transitions", "Transitions", seconds > 0 ? text("Crossfade · \(seconds) s") : text("Off"))
         }
-        add("silence", "Skip Silence", engine == nil ? text("Off") : silenceText(facts))
+        let trim = player.currentTrim
+        add("silence", "Skip Silence", engine == nil ? text("Off") : silenceText(facts, trim))
+        add("trim", "Start and End", trim.isEmpty ? nil : trimText(trim))
+        add("tempo", "Tempo", player.rate == 1 ? nil : tempoLabel(player.rate))
         return lines
     }
 
@@ -83,17 +86,24 @@ extension AppModel {
                                              in: player.currentContext)
     }
 
-    /// On or off, and the part of this song that is heard once its silence was measured.
-    private func silenceText(_ facts: StreamFacts?) -> String {
+    private func clock(_ seconds: TimeInterval) -> String { Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond)) }
+
+    /// The song's own start and end: "0:12 – 3:40".
+    private func trimText(_ trim: SongTrim) -> String {
+        clock(trim.start ?? 0) + " –" + ((trim.end ?? player.duration).map { " " + clock($0) } ?? "")
+    }
+
+    /// On or off, and the part of this song that is heard once its silence was measured. Where the song has its own start
+    /// or end, that counts instead.
+    private func silenceText(_ facts: StreamFacts?, _ trim: SongTrim) -> String {
         guard playback.settings.skipSilence else { return String(localized: "Off", bundle: .app) }
         guard let info = facts?.silence else { return String(localized: "On", bundle: .app) }
-        func time(_ seconds: TimeInterval) -> String {
-            Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond))
-        }
-        return switch (info.introSkip, info.endTime(duration: facts?.duration)) {
-        case let (start?, end?): String(localized: "On · plays \(time(start)) to \(time(end))", bundle: .app)
-        case let (start?, nil): String(localized: "On · starts at \(time(start))", bundle: .app)
-        case let (nil, end?): String(localized: "On · ends at \(time(end))", bundle: .app)
+        let start = trim.start == nil ? info.introSkip : nil
+        let end = trim.end == nil ? info.endTime(duration: facts?.duration) : nil
+        return switch (start, end) {
+        case let (start?, end?): String(localized: "On · plays \(clock(start)) to \(clock(end))", bundle: .app)
+        case let (start?, nil): String(localized: "On · starts at \(clock(start))", bundle: .app)
+        case let (nil, end?): String(localized: "On · ends at \(clock(end))", bundle: .app)
         default: String(localized: "On · nothing to skip", bundle: .app)
         }
     }
@@ -215,7 +225,7 @@ private struct StreamInfoPresenter: ViewModifier {
         let active = model.isNowPlayingPresented == inNowPlaying
         content.sheet(isPresented: Binding(get: { active && model.isStreamInfoPresented }, set: { if !$0 { model.isStreamInfoPresented = false } })) {
             StreamInfoSheet()
-                .sheetToasts()
+                .sheetToasts(givesWay: true)
                 .environment(model)
                 .environment(\.locale, model.locale)
                 .presentationDetents([.medium, .large])

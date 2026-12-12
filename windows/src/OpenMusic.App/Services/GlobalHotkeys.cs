@@ -97,13 +97,13 @@ internal sealed class GlobalHotkeys
             case HotkeyAction.PlayPause: Transport.TogglePlayPause(); break;
             case HotkeyAction.Next: Transport.Next(); break;
             case HotkeyAction.Previous: Transport.Previous(); break;
-            case HotkeyAction.Like: _ = App.Services.PlayerViewModel.ToggleLike(); break;
+            case HotkeyAction.Like: Transport.ToggleLike(); break;
             case HotkeyAction.VolumeUp: Transport.VolumeBy(0.05); break;
             case HotkeyAction.VolumeDown: Transport.VolumeBy(-0.05); break;
             case HotkeyAction.WhatsPlaying: SongOverlayHost.Current?.Show(); break;
             case HotkeyAction.Back10: Transport.SeekBy(-10); break;
             case HotkeyAction.Forward10: Transport.SeekBy(10); break;
-            case HotkeyAction.Shuffle: App.Services.Player.Shuffle = !App.Services.Player.Shuffle; break;
+            case HotkeyAction.Shuffle: Transport.ToggleShuffle(); break;
             case HotkeyAction.MiniPlayer: App.MainWindow?.ToggleMiniPlayer(); break;
         }
     }

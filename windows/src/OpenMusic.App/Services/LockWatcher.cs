@@ -76,6 +76,9 @@ internal sealed class LockWatcher
     private LockAction OnLock => LockHandover.ParseLock(_services.Settings.Values.WhenLocked);
     private UnlockAction OnUnlock => LockHandover.ParseUnlock(_services.Settings.Values.WhenUnlocked);
 
+    /// <summary>The PC is locked, and the music is to stop then.</summary>
+    public bool KeepsQuiet => _locked && OnLock != LockAction.Keep;
+
     /// <summary>Asks Windows for the session's messages while a setting needs them.</summary>
     private void Register()
     {

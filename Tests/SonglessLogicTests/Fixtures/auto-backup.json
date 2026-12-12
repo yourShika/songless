@@ -29,6 +29,24 @@
       ],
       "expect": ["Songless iPhone Backup 2026-11-01 10-00-00.json", "Songless iPhone Backup 2025-12-31 23-59-59.json"]
     },
+    {
+      "name": "another iPhone writes into the same folder",
+      "source": "iPhone",
+      "keep": 2,
+      "files": [
+        "Songless iPhone Backup 2026-11-01 10-00-00.json",
+        "Songless iPhone Backup 2026-11-08 10-00-00.json",
+        "Songless iPhone Backup 2026-12-01 10-00-00.json",
+        "Songless iPhone Backup 2026-12-02 10-00-00.json",
+        "Songless iPhone Backup 2026-12-03 10-00-00.json"
+      ],
+      "written": [
+        "Songless iPhone Backup 2026-12-01 10-00-00.json",
+        "Songless iPhone Backup 2026-12-02 10-00-00.json",
+        "Songless iPhone Backup 2026-12-03 10-00-00.json"
+      ],
+      "expect": ["Songless iPhone Backup 2026-12-01 10-00-00.json"]
+    },
     { "name": "fewer than are kept", "source": "Windows", "keep": 5, "files": ["Songless Windows Backup 2026-11-01 10-00-00.json"], "expect": [] }
   ]
 }

@@ -202,20 +202,20 @@ struct AutoModeView: View {
         .buttonStyle(PressScale())
     }
 
-    private func startAnything() async { say(await model.playAnything()) }
-
-    private func start(_ button: AutoModeButton) async {
-        switch button {
-        case .downloads: say(model.playDownloads(shuffled: true))
-        case .liked: say(await model.playLiked(shuffled: true))
-        case .radio: say(await model.run(.radio))
-        case .none: break
-        }
+    private func startAnything() async {
+        let before = model.toast?.id
+        model.say(await model.playAnything(), since: before)
     }
 
-    private func say(_ answer: AppModel.CommandAnswer?) {
-        guard let answer else { return }
-        model.show(AppModel.Toast(text: answer.text, symbol: answer.symbol), seconds: answer.worked ? 2 : 4)
+    private func start(_ button: AutoModeButton) async {
+        let before = model.toast?.id
+        let answer: AppModel.CommandAnswer? = switch button {
+        case .downloads: model.playDownloads(shuffled: true)
+        case .liked: await model.playLiked(shuffled: true)
+        case .radio: await model.run(.radio)
+        case .none: nil
+        }
+        model.say(answer, since: before)
     }
 }
 

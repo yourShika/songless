@@ -11,6 +11,8 @@ public sealed partial class AppSettings
         [JsonPropertyName("autoBackupFolder")] public string AutoBackupFolder { get; set; } = "";
         /// <summary>When the last one was made, unix seconds (0: none yet).</summary>
         [JsonPropertyName("autoBackupLast")] public long AutoBackupLast { get; set; }
+        /// <summary>The names of the files this PC wrote: only those are ever deleted.</summary>
+        [JsonPropertyName("autoBackupWritten")] public List<string> AutoBackupWritten { get; set; } = [];
         /// <summary>The offer on the Backup page was answered; it doesn't come back.</summary>
         [JsonPropertyName("autoBackupOffered")] public bool AutoBackupOffered { get; set; }
     }

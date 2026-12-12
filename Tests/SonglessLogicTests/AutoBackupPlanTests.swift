@@ -8,7 +8,7 @@ import Testing
     private struct Cases: Decodable {
         struct Due: Decodable { var name: String; var last: Double?; var now: Double; var expect: Bool }
         struct Name: Decodable { var source: String; var at: Double; var expect: String }
-        struct Surplus: Decodable { var name: String; var source: String; var keep: Int; var files: [String]; var expect: [String] }
+        struct Surplus: Decodable { var name: String; var source: String; var keep: Int; var files: [String]; var written: [String]?; var expect: [String] }
         var due: [Due]
         var names: [Name]
         var surplus: [Surplus]
@@ -33,10 +33,16 @@ import Testing
         }
     }
 
+    @Test func remembersWhatItWrote() {
+        let names = AutoBackupPlan.remembered(["a", "b", "c"], adding: "d", without: ["a"])
+        #expect(names == ["b", "c", "d"])
+        #expect(AutoBackupPlan.remembered(names, adding: "c", without: []) == ["b", "d", "c"])
+    }
+
     @Test func oldOnesGo() throws {
         for c in cases.surplus {
             let source = try #require(AutoBackupPlan.Source(rawValue: c.source))
-            #expect(AutoBackupPlan.surplus(c.files, source: source, keep: c.keep) == c.expect, "\(c.name)")
+            #expect(AutoBackupPlan.surplus(c.files, source: source, written: c.written ?? c.files, keep: c.keep) == c.expect, "\(c.name)")
         }
     }
 }

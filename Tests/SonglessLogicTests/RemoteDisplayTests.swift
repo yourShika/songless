@@ -26,6 +26,18 @@ import Testing
         #expect(later == 30)
     }
 
+    @Test func theAskedPlaceMovesOnAtTheDevicesTempo() {
+        var position = RemotePosition()
+        position.ask(60, at: start)
+        let waiting = position.time(reported: 12, isPlaying: true, rate: 2, at: start + 2)
+        #expect(waiting == 64)
+        // At normal tempo this would be 2 s off, and the old place would never be given up before its time.
+        let arrived = position.time(reported: 64.2, isPlaying: true, rate: 2, at: start + 2)
+        #expect(arrived == 64.2)
+        let reported = position.time(reported: 30, isPlaying: true, rate: 2, at: start + 2.1)
+        #expect(reported == 30)
+    }
+
     @Test func aSeekNobodyAnswersIsForgotten() {
         var position = RemotePosition()
         position.ask(60, at: start)

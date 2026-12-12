@@ -10,7 +10,7 @@ namespace OpenMusic.App.Services;
 /// <summary>The song playing now at its own tempo, and where a song starts and ends (iOS: AdjustMenu).</summary>
 public static partial class MediaMenus
 {
-    private const string TempoGlyph = "\uEC4A"; // SpeedHigh
+    internal const string TempoGlyph = "\uEC4A"; // SpeedHigh
     private const string TrimGlyph = "\uE7A8"; // Crop
 
     private static bool IsPlayingNow(Track track) => S.Player.Current is { } current && SongKey.Of(current) == SongKey.Of(track);

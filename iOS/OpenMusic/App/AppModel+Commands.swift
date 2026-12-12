@@ -50,18 +50,24 @@ extension AppModel {
         case .open:
             return false
         case .search(let words):
-            isNowPlayingPresented = false
-            isSettingsPresented = false
-            autoMode.isPresented = false
+            closeCovers()
             tab = .search
             submitSearch(words)
         default:
             Task {
-                guard let answer = await run(command) else { return }
-                show(Toast(text: answer.text, symbol: answer.symbol), seconds: answer.worked ? 2 : 4)
+                let before = toast?.id
+                say(await run(command), since: before)
             }
         }
         return true
+    }
+
+    /// Tells what a command did. `before` is the toast from before it ran: a queue it replaced can be taken back for a few
+    /// seconds, and that offer stays.
+    func say(_ answer: CommandAnswer?, since before: UUID?) {
+        guard let answer else { return }
+        if answer.worked, let toast, toast.undo != nil, toast.id != before { return }
+        show(Toast(text: answer.text, symbol: answer.symbol), seconds: answer.worked ? 2 : 4)
     }
 
     /// Does what the command says and tells what happened; nil when something else was chosen meanwhile.

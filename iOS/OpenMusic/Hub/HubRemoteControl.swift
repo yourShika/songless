@@ -151,6 +151,8 @@ extension HubSession {
 final class RemoteClock {
     private(set) var currentTime: TimeInterval = 0
     private(set) var isPlaying = false
+    /// How fast the song plays there (1 = normal), to carry the place on between two ticks.
+    @ObservationIgnored private(set) var rate = 1.0
     @ObservationIgnored private var position = RemotePosition()
     @ObservationIgnored private var song = ""
     @ObservationIgnored private weak var hub: HubSession?
@@ -177,7 +179,8 @@ final class RemoteClock {
             song = remote.track.id
             position.forget()
         }
-        let time = position.time(reported: hub.livePosition(remote), isPlaying: remote.state.isPlaying)
+        rate = remote.state.rate ?? 1
+        let time = position.time(reported: hub.livePosition(remote), isPlaying: remote.state.isPlaying, rate: rate)
         if time != currentTime { currentTime = time }
         if isPlaying != remote.state.isPlaying { isPlaying = remote.state.isPlaying }
     }

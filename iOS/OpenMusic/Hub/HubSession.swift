@@ -71,6 +71,10 @@ final class HubSession {
     @ObservationIgnored private var pathSatisfied = true
     @ObservationIgnored private var isForeground = true
     @ObservationIgnored private var wasPlaying = false
+    /// Playback started here before the hub was connected (Siri or a link started Songless): whoever played then pauses
+    /// once it is. Not for a connection that only comes back much later.
+    @ObservationIgnored private var startedUnconnected: Date?
+    private static let unconnectedReach: TimeInterval = 60
     /// Commands from other devices under way: playback they start doesn't pause the others.
     @ObservationIgnored private var runningCommands = 0
     /// Songless playlists, plays and transitions shared with the other devices.
@@ -88,6 +92,10 @@ final class HubSession {
     func start() {
         guard let model, changeHandler == nil else { return }
         wasPlaying = model.player.isPlaying
+        // Songs can play before this: what Siri or a link asked for.
+        if wasPlaying { startedUnconnected = Date() }
+        // Siri can start Songless without a window, and then no scene says so.
+        isForeground = UIApplication.shared.applicationState != .background
         changeHandler = model.player.addChangeHandler { [weak self] change in self?.playerChanged(change) }
         model.extensions.urlHandlers.insert({ [weak self] url in self?.handle(url) ?? false }, at: 0)
         let monitor = NWPathMonitor()
@@ -165,6 +173,7 @@ final class HubSession {
         sharesLibrary = library?.isSharing ?? false
         client.onWelcome = { [weak self, weak client] _ in
             self?.publishNow()
+            self?.takeOver()
             if let client { library?.connected(client) }
         }
         client.onLibraryChanged = { [weak client] change in
@@ -405,6 +414,7 @@ final class HubSession {
         if change == .state {
             let playing = model.player.isPlaying
             if playing, !wasPlaying { startedPlaying() }
+            if !playing { startedUnconnected = nil }
             wasPlaying = playing
             updateConnection()
         }
@@ -415,9 +425,18 @@ final class HubSession {
     /// transfer started it, where the hub pauses the source itself).
     private func startedPlaying() {
         selectedRemote = nil
-        guard runningCommands == 0, let client, let candidate = remoteCandidate, candidate.state.isPlaying else { return }
+        guard runningCommands == 0, let client else { return }
+        guard client.connectionState == .connected else { return startedUnconnected = Date() }
+        guard let candidate = remoteCandidate, candidate.state.isPlaying else { return }
         let target = candidate.device.id
         Task { try? await client.send(.pause, to: target) }
+    }
+
+    /// Connected: what started here shortly before counts now.
+    private func takeOver() {
+        guard let started = startedUnconnected else { return }
+        startedUnconnected = nil
+        if Date().timeIntervalSince(started) < Self.unconnectedReach, model?.player.isPlaying == true { startedPlaying() }
     }
 
     func schedulePublish() {
