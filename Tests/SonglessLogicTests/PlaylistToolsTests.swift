@@ -191,8 +191,11 @@ import Testing
 
     private static func many(_ count: Int) -> [FlowOrder.Song] {
         (0..<count).map { i in
-            let bpm: Double? = i % 9 == 8 ? nil : Double(80 + i * 37 % 97)
-            return FlowOrder.Song(artist: "\(i % 7)", start: bpm, end: bpm, startEnergy: Double(i * 13 % 10) / 10, endEnergy: Double(i * 7 % 10) / 10)
+            let tempo = 80 + (i * 37) % 97
+            let bpm: Double? = i % 9 == 8 ? nil : Double(tempo)
+            let start: Double = Double((i * 13) % 10) / 10
+            let end: Double = Double((i * 7) % 10) / 10
+            return FlowOrder.Song(artist: "\(i % 7)", start: bpm, end: bpm, startEnergy: start, endEnergy: end)
         }
     }
 
@@ -200,11 +203,18 @@ import Testing
 
     /// Five thousand songs are no reason to wait.
     @Test func fiveThousandSongs() {
-        let songs = (0..<5000).map { i in
-            Self.song((i % 2 == 0 ? "spotify:" : "youtubeMusic:") + "\(i)", "Song \(i / 2)", "Artist \(i / 2 % 300)", Double(180 + i / 2 % 90))
+        let songs: [Track] = (0..<5000).map { (i: Int) -> Track in
+            let pair = i / 2
+            let service = i % 2 == 0 ? "spotify" : "youtubeMusic"
+            let seconds = Double(180 + pair % 90)
+            return Self.song("\(service):\(i)", "Song \(pair)", "Artist \(pair % 300)", seconds)
         }
         #expect(SameSongs.find(in: songs).duplicates.count == 2500)
-        let pool = SmartPool(songs.enumerated().map { SmartSong($1, plays: [Int64($0), Int64($0 + 5000)], isLiked: $0 % 3 == 0) })
-        #expect(SmartPlaylist.find(SmartRules(rules: [.init(.played)], order: .random, limit: nil), in: pool, now: 1_000_000, day: "1", seed: "x").count == 1000)
+        let known: [SmartSong] = songs.enumerated().map { (i: Int, track: Track) -> SmartSong in
+            SmartSong(track, plays: [Int64(i), Int64(i + 5000)], isLiked: i % 3 == 0)
+        }
+        let rules = SmartRules(rules: [.init(.played)], order: .random, limit: nil)
+        let found = SmartPlaylist.find(rules, in: SmartPool(known), now: 1_000_000, day: "1", seed: "x")
+        #expect(found.count == 1000)
     }
 }
