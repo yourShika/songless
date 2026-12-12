@@ -61,6 +61,7 @@ public sealed partial class DownloadCenter
         Store = new DownloadStore(Path.Combine(AppPaths.Root, services.IsDemo ? "Downloads-demo" : "Downloads"));
         services.ReportFileProblem("Downloads", Store.Problem);
         Store.Changed += () => services.Dispatcher.TryEnqueue(Raise);
+        ResumeQueue();
         WatchNetwork();
     }
 
@@ -80,6 +81,7 @@ public sealed partial class DownloadCenter
         later.Interval = TimeSpan.FromSeconds(8);
         later.Tick += (_, _) =>
         {
+            center.Pump(); // the songs still waiting when the app was closed
             center.SyncLiked();
             center.SyncKept(force: true);
         };
@@ -131,6 +133,7 @@ public sealed partial class DownloadCenter
                 : added == 1 ? Strings.F("Downloading “{0}”", what) : Strings.F("Downloading {0} songs", added);
             ShellPage.Current?.ShowNotice(text, InfoBarSeverity.Informational, Strings.T("Downloads"), () => ShellPage.Current.Navigate("downloads"));
         }
+        if (added > 0) SaveQueue();
         Pump();
         Raise();
         return added;
@@ -140,7 +143,7 @@ public sealed partial class DownloadCenter
     {
         var id = DownloadStore.SongId(track);
         if (_active.Remove(id, out var a)) a.Cts.Cancel();
-        _queue.Cancel(id);
+        if (_queue.Cancel(id)) SaveQueue();
         Pump();
         Raise();
     }
@@ -150,6 +153,7 @@ public sealed partial class DownloadCenter
         foreach (var a in _active.Values) a.Cts.Cancel();
         _active.Clear();
         _queue.CancelAll();
+        SaveQueue();
         Raise();
     }
 
@@ -193,10 +197,10 @@ public sealed partial class DownloadCenter
         ScheduleResume();
     }
 
-    /// <summary>After a bot check: one timer for the end of the pause (nothing runs until then).</summary>
+    /// <summary>After a bot check or a network failure: one timer for the end of the pause (nothing runs until then).</summary>
     private void ScheduleResume(DateTimeOffset? botPause = null)
     {
-        if ((botPause ?? _queue.PausedUntil) is not { } until)
+        if ((botPause ?? _queue.PausedUntil ?? _queue.RetryAt) is not { } until)
         {
             _resume?.Stop();
             return;
@@ -208,7 +212,8 @@ public sealed partial class DownloadCenter
             _resume.Tick += (_, _) => Pump();
         }
         _resume.Stop();
-        _resume.Interval = until - DateTimeOffset.UtcNow + TimeSpan.FromSeconds(1);
+        var wait = until - DateTimeOffset.UtcNow;
+        _resume.Interval = (wait > TimeSpan.Zero ? wait : TimeSpan.Zero) + TimeSpan.FromSeconds(1);
         _resume.Start();
     }
 
@@ -285,21 +290,26 @@ public sealed partial class DownloadCenter
         catch (Exception e)
         {
             var message = e is ProviderException pe ? pe.Detail is { Length: > 0 } d ? $"{pe.Message} {d}" : pe.Message : e.Message;
-            if (_queue.Fail(job.Id, message) == DownloadQueue.Outcome.Paused)
+            switch (_queue.Fail(job.Id, message, DownloadQueue.IsNetworkFailure(e) || LostConnection(e)))
             {
-                Log.Info("downloads: YouTube asks to confirm this isn't a bot: downloads pause for 30 min");
-                ShellPage.Current?.ShowNotice(Strings.T("YouTube asks to confirm this isn't a bot. Downloads wait 30 minutes."), InfoBarSeverity.Warning);
-            }
-            else
-            {
-                _failedTracks[job.Id] = track;
-                Log.Info($"downloads: couldn't save a {track.Provider.RawValue()} song: {Log.Redact(message)}");
+                case DownloadQueue.Outcome.Paused:
+                    Log.Info("downloads: YouTube asks to confirm this isn't a bot: downloads pause for 30 min");
+                    ShellPage.Current?.ShowNotice(Strings.T("YouTube asks to confirm this isn't a bot. Downloads wait 30 minutes."), InfoBarSeverity.Warning);
+                    break;
+                case DownloadQueue.Outcome.Retrying:
+                    Log.Info($"downloads: the network failed a {track.Provider.RawValue()} song, it's tried again: {Log.Redact(message)}");
+                    break;
+                default:
+                    _failedTracks[job.Id] = track;
+                    Log.Info($"downloads: couldn't save a {track.Provider.RawValue()} song: {Log.Redact(message)}");
+                    break;
             }
         }
         finally
         {
             _active.Remove(job.Id);
         }
+        SaveQueue();
         Pump();
         Raise();
     }

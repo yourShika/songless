@@ -10,6 +10,8 @@ namespace OpenMusic.Core.Support;
 /// <item>Opening loads the rest at once only for a playlist whose total is known and at most <see cref="EagerLoadLimit"/>
 /// songs, for at most <see cref="EagerPageBudget"/> pages; longer ones load as the list scrolls to its end.</item>
 /// <item>A request overtaken by a newer one, or cancelled, publishes nothing.</item>
+/// <item><see cref="LoadRestAsync"/> loads everything left (playing, exporting, downloading the whole playlist). A page
+/// and the player may share one pager: it joins a request already running, and <see cref="Added"/> tells both.</item>
 /// </list>
 /// </summary>
 public sealed class PlaylistPager
@@ -17,12 +19,18 @@ public sealed class PlaylistPager
     public const int EagerLoadLimit = 200;
     public const int EagerPageBudget = 8;
     public const int EmptyPageBudget = 5;
+    /// <summary>As much of one playlist as is ever loaded: for playing it (the iPhone's limit), and for its file or download.</summary>
+    public const int PlayPageBudget = 40, MaxPages = 200, MaxSongs = 10_000;
 
     private readonly List<Track> _tracks = [];
     private readonly HashSet<string> _ids = new(StringComparer.Ordinal);
     private readonly HashSet<string> _usedTokens = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _copies = new(StringComparer.Ordinal);
     private int _generation;
+    private Task<int>? _running;
+
+    /// <summary>A page arrived (its songs are in <see cref="Tracks"/>).</summary>
+    public event Action? Added;
 
     public PlaylistPager(IReadOnlyList<Track> firstPage, string? continuation, int? knownTotal, int? entryCount = null)
     {
@@ -66,11 +74,40 @@ public sealed class PlaylistPager
     /// <summary>More to load when the listener scrolls to the end.</summary>
     public bool HasMore => Continuation is not null && Error is null;
 
+    /// <summary>Songs are missing from <see cref="Tracks"/>: pages are left (a failure or the limit stopped the loading), or
+    /// the service went round in circles before its own total. A service listing fewer songs than it counts (some can't
+    /// be shown) isn't that.</summary>
+    public bool IsPartial => Error is not null || Continuation is not null || (StoppedOnRepeatedToken && KnownTotal > EntriesSeen);
+
     public void ClearError() => Error = null;
 
+    /// <summary>Loads the pages left, one after the other, until the end, a failure (<see cref="Error"/>), the limits, or
+    /// <paramref name="goOn"/> says no. Waits for a page someone else asked for instead of asking again. Returns whether
+    /// every song is listed now (not <see cref="IsPartial"/>).</summary>
+    public async Task<bool> LoadRestAsync(Func<string, CancellationToken, Task<Page<Track>>> fetch, int maxPages = MaxPages,
+        Func<bool>? goOn = null, CancellationToken ct = default)
+    {
+        for (var pages = 0; HasMore && pages < maxPages && _tracks.Count < MaxSongs; pages++)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (goOn?.Invoke() == false) break;
+            if (_running is { IsCompleted: false } running) await running;
+            else await LoadNextAsync(fetch, ct: ct);
+        }
+        ct.ThrowIfCancellationRequested();
+        return !IsPartial;
+    }
+
     /// <summary>Fetches the next page and appends its new songs. Returns how many rows it added (0 when nothing changed).</summary>
-    public async Task<int> LoadNextAsync(Func<string, CancellationToken, Task<Page<Track>>> fetch, bool eager = false, bool empty = false,
+    public Task<int> LoadNextAsync(Func<string, CancellationToken, Task<Page<Track>>> fetch, bool eager = false, bool empty = false,
         CancellationToken ct = default)
+    {
+        var request = RequestAsync(fetch, eager, empty, ct);
+        if (!request.IsCompleted) _running = request;
+        return request;
+    }
+
+    private async Task<int> RequestAsync(Func<string, CancellationToken, Task<Page<Track>>> fetch, bool eager, bool empty, CancellationToken ct)
     {
         if (Error is not null || Continuation is not { } token || ct.IsCancellationRequested) return 0;
         var mine = ++_generation;
@@ -109,6 +146,7 @@ public sealed class PlaylistPager
         PagesLoaded++;
         if (eager || empty) EagerPages++;
         if (empty) EmptyPages++;
+        Added?.Invoke();
         return added;
     }
 
