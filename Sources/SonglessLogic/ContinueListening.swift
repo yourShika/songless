@@ -10,12 +10,15 @@ public enum ContinueListening {
     public static let longSong: TimeInterval = 15 * 60
     /// A long one counts once this much was heard, and while as much is left.
     static let margin: TimeInterval = 60
+    /// With less left than this the last song of a list counts as over.
+    static let ending: TimeInterval = 15
     /// Nothing older comes from the history.
     static let oldest: TimeInterval = 60 * 86400
 
     /// Something that could be gone on with.
     public struct Place: Sendable, Equatable {
-        public enum Kind: Sendable { case now, queue, history }
+        /// `over`: no place itself. Its list was played to the end, so what the history says of it until then is none either.
+        public enum Kind: Sendable { case now, queue, history, over }
 
         public var kind: Kind
         /// The album or playlist it is in, as text; nil when it is in none that can be opened again.
@@ -36,12 +39,51 @@ public enum ContinueListening {
         return position >= margin && length - position >= margin
     }
 
+    /// What has become of a kept queue's album or playlist.
+    public enum End: Sendable {
+        /// It isn't over.
+        case none
+        /// Its songs are over and Autoplay had gone on: the place is the song's, not the list's.
+        case autoplay
+        /// It was left when its last song was over.
+        case finished
+    }
+
+    /// - Parameters:
+    ///   - isAutoplay: the song it was left at came from Autoplay.
+    ///   - isLast: none of its own songs comes after that one.
+    public static func end(isAutoplay: Bool, isLast: Bool, position: TimeInterval, length: TimeInterval?) -> End {
+        if isAutoplay { return .autoplay }
+        // The player goes back to the last song's start at the end.
+        guard isLast, position < 1 || (length.map { $0 - position < ending } ?? false) else { return .none }
+        return .finished
+    }
+
+    /// Where `song` is in an album or playlist that was opened again: the song the listener chose, also when a stand-in
+    /// played for it, else one of the same title and artist (a service can list a song under another id). Nil: it isn't in it
+    /// any more.
+    public static func index(of song: Track, in songs: [Track]) -> Int? {
+        let id = song.settingsID
+        if let index = songs.firstIndex(where: { $0.settingsID == id }) { return index }
+        guard !SongMatching.normalize(song.title).isEmpty else { return nil }
+        let key = ShuffleDiscovery.key(song)
+        return songs.firstIndex { ShuffleDiscovery.key($0) == key }
+    }
+
     /// Which of `places` are shown, in order: the one in the player first, then the newest. Each album or playlist once: the
     /// player's and a kept queue know the exact place, the history only the song. A history entry without a list is no
     /// place.
     public static func pick(_ places: [Place], now: Date, limit: Int = limit) -> [Int] {
+        let over = places.filter { $0.kind == .over }
         var order = places.indices.filter { i in
-            places[i].kind != .history || (places[i].list != nil && now.timeIntervalSince(places[i].at) < oldest)
+            let place = places[i]
+            switch place.kind {
+            case .over: return false
+            case .now, .queue: return true
+            case .history:
+                return place.list != nil && now.timeIntervalSince(place.at) < oldest
+                    && !over.contains { $0.list == place.list && place.at <= $0.at }
+            }
         }
         // What knows the exact place wins its list.
         func rank(_ kind: Place.Kind) -> Int { kind == .now ? 0 : kind == .queue ? 1 : 2 }

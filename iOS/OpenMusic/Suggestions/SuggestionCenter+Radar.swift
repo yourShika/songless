@@ -49,20 +49,37 @@ extension SuggestionCenter {
     }
 
     func lookForReleases() async {
-        guard let model, !isLooking, watchesReleases, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+        guard let model, !isLooking, watchesReleases else { return }
         isLooking = true
         defer { isLooking = false }
         await radarRead?.value
-        guard model.downloads.isOnline, !radar.isDone(day: Self.today) else { return }
+        tellReleases(model)
+        guard !ProcessInfo.processInfo.isLowPowerModeEnabled, model.downloads.isOnline, !radar.isDone(day: Self.today) else { return }
         let found = await YouTubeBotCheck.$background.withValue(true) { await askArtists(model) }
-        guard !found.isEmpty else { return }
-        diag("suggestions", "release radar: \(found.count) new")
-        let blocks = blocks
-        if tellsReleases { notices.tell(found.filter { !blocks.blocks(artist: $0.artist) }, model) }
+        if found > 0 { diag("suggestions", "release radar: \(found) new") }
+        tellReleases(model)
     }
 
-    private func askArtists(_ model: AppModel) async -> [ReleaseRadar.Release] {
-        var found: [ReleaseRadar.Release] = []
+    /// Once a day at most, when the day's artists were all asked; what was found before Songless was closed, at the next
+    /// start.
+    private func tellReleases(_ model: AppModel) {
+        let isFirst = isFirstLook
+        isFirstLook = false
+        guard radar.hasUntold else { return }
+        if !tellsReleases {
+            radar.keepQuiet()
+        } else {
+            guard isFirst || radar.isDone(day: Self.today) else { return }
+            let new = radar.tell(day: Self.today, blocks: blocks)
+            guard !new.isEmpty else { return }
+            notices.tell(new, model)
+        }
+        saveRadar()
+    }
+
+    /// Returns how many releases are new.
+    private func askArtists(_ model: AppModel) async -> Int {
+        var found = 0
         let artists = await artists(model)
         for artist in radar.due(artists, day: Self.today) {
             guard watchesReleases, model.downloads.isOnline, let provider = model.provider(artist.provider) else { break }
@@ -73,7 +90,7 @@ extension SuggestionCenter {
             guard radar.due([artist], day: day).contains(artist) else { continue }
             do {
                 let out = try await provider.newReleases(artistID: artist.id)
-                found += radar.learn(out, of: artist, day: day)
+                found += radar.learn(out, of: artist, day: day).count
             } catch {
                 // iOS puts the app to sleep in the middle of a request, or the connection went: not the artist's fault.
                 if !model.downloads.isOnline || error is CancellationError { break }
@@ -98,8 +115,17 @@ extension SuggestionCenter {
             var artists: [ReleaseRadar.Artist] = []
             for provider in model.libraryProviders {
                 do {
-                    let page = try await provider.library(.artists, continuation: nil)
-                    for case .artist(let artist) in page.items { artists.append(.init(name: artist.name, provider: artist.provider, id: artist.providerID)) }
+                    // Page after page, as many as are ever looked at.
+                    var token: String?, asked: Set<String> = [], count = 0
+                    repeat {
+                        if token != nil { try await Task.sleep(for: .seconds(1)) }
+                        let page = try await provider.library(.artists, continuation: token)
+                        for case .artist(let artist) in page.items {
+                            artists.append(.init(name: artist.name, provider: artist.provider, id: artist.providerID))
+                            count += 1
+                        }
+                        token = page.continuation.flatMap { asked.insert($0).inserted ? $0 : nil }
+                    } while token != nil && count < ReleaseRadar.artistLimit
                 } catch {
                     diag("suggestions", "release radar: no followed artists from \(provider.id.rawValue): \(error.localizedDescription)")
                 }

@@ -57,6 +57,20 @@ import Testing
         #expect(!Finds.isFind(suggested: true, known: .init(isBlocked: true)))
     }
 
+    /// A YouTube Music copy that played for a Spotify song.
+    private func copy(_ title: String, _ artist: String, of id: String) -> Track {
+        var copy = song(title, artist, id: "yt-\(id)", artistID: "UC-\(artist)")
+        copy.extra = ["substituteFor": "spotify:\(id)", "substituteFrom": "spotify"]
+        return copy
+    }
+
+    @Test func aRadiosOwnSongIsNoFindAlsoWhenACopyPlays() {
+        let playing = copy("Song", "Artist", of: "x")
+        #expect(Finds.isSeed(playing, of: "x")) // the radio of the Spotify song
+        #expect(Finds.isSeed(playing, of: "yt-x")) // the radio of the copy
+        #expect(!Finds.isSeed(song("Other", "Artist"), of: "x"))
+    }
+
     // MARK: Continue Listening
 
     @Test func aLongMixIsAPlaceOnItsOwn() {
@@ -86,6 +100,36 @@ import Testing
         #expect(ContinueListening.pick(places, now: now) == [0, 4, 2, 1])
         #expect(ContinueListening.pick(places, now: now, limit: 2) == [0, 4])
         #expect(ContinueListening.pick([], now: now).isEmpty)
+    }
+
+    @Test func aListThatIsOverIsNoPlace() {
+        func end(_ isAutoplay: Bool, _ isLast: Bool, _ position: TimeInterval, _ length: TimeInterval? = 200) -> ContinueListening.End {
+            ContinueListening.end(isAutoplay: isAutoplay, isLast: isLast, position: position, length: length)
+        }
+        #expect(end(false, false, 195) == .none)
+        #expect(end(false, true, 100) == .none)
+        #expect(end(false, true, 100, nil) == .none)
+        #expect(end(false, true, 190) == .finished)
+        #expect(end(false, true, 0) == .finished) // the player went back to the start at the end
+        #expect(end(true, true, 100) == .autoplay)
+        // What the history says of it is none either, until it is played again.
+        let places: [ContinueListening.Place] = [
+            .init(kind: .over, list: "album a", at: ago(2)), .init(kind: .queue, at: ago(2)), .init(kind: .history, list: "album a", at: ago(2.1)),
+            .init(kind: .over, list: "album b", at: ago(3)), .init(kind: .history, list: "album b", at: ago(1)),
+        ]
+        #expect(ContinueListening.pick(places, now: now) == [4, 1])
+    }
+
+    @Test func aPlaceFindsItsSongAlsoWhenACopyPlayed() {
+        let list = [song("One", "A", id: "1", provider: .spotify), song("Two", "A", id: "2", provider: .spotify), song("Three", "A", id: "3", provider: .spotify)]
+        #expect(ContinueListening.index(of: copy("Two", "A", of: "2"), in: list) == 1)
+        #expect(ContinueListening.index(of: list[2], in: list) == 2)
+        // The list has the copy (a download), the history the song.
+        #expect(ContinueListening.index(of: list[1], in: [copy("One", "A", of: "1"), copy("Two", "A", of: "2")]) == 1)
+        // The service lists it under another id now.
+        #expect(ContinueListening.index(of: song("Three", "A", id: "old", provider: .spotify), in: list) == 2)
+        #expect(ContinueListening.index(of: song("Four", "A"), in: list) == nil)
+        #expect(ContinueListening.index(of: song("", "", id: "4"), in: [song("", "", id: "5")]) == nil)
     }
 
     // MARK: Your Mix
@@ -144,6 +188,18 @@ import Testing
         let known = DailyMix.familiar(source, day: "2026-03-14", now: now, blocks: blocks, services: [.youtubeMusic])
         #expect(known.map(\.title) == ["Fine"])
         #expect(DailyMix.arrange(known, radios: [], known: source.keys, day: "2026-03-14", services: all) == nil)
+    }
+
+    @Test func aMixHasTheSongNotTheCopyThatPlayed() {
+        let source = DailyMix.Source(heard: [.init(track: copy("Song", "Artist", of: "x"), at: ago(1))], listed: [song("Song", "Artist", id: "x", provider: .spotify)])
+        func mix(_ services: Set<ProviderID>) -> [String] {
+            DailyMix.familiar(source, day: "2026-03-14", now: now, services: services).map(\.id)
+        }
+        #expect(mix(all) == ["spotify:x"])
+        // Spotify doesn't play here now: the copy does.
+        #expect(mix([.youtubeMusic]) == ["youtubeMusic:yt-x"])
+        // New in the mix and played by a copy: known by the song's id.
+        #expect(copy("Song", "Artist", of: "x").settingsID == "spotify:x")
     }
 
     @Test func withLittleHistoryTheMixIsShorterAndWithoutRadiosOnlyKnown() throws {
@@ -219,6 +275,62 @@ import Testing
         radar.learn([album("New Year", "2026")], of: queen, day: "2027-01-10")
         #expect(radar.shown(day: "2027-01-10").map(\.item.title) == ["New Year"])
         #expect(radar.learn([album("Late", "2026")], of: queen, day: "2027-03-10").isEmpty)
+    }
+
+    @Test func aReleaseByTwoArtistsIsOne() throws {
+        func duet(_ id: String, _ provider: ProviderID = .spotify) -> ArtistRelease {
+            ArtistRelease(item: .album(Album(providerID: id, provider: provider, title: "Die With A Smile", artists: [ArtistRef(name: "Lady Gaga"), ArtistRef(name: "Bruno Mars")])),
+                          date: "2026-03-10")
+        }
+        var radar = ReleaseRadar()
+        let gaga = ReleaseRadar.Artist(name: "Lady Gaga", provider: .spotify, id: "g"), bruno = ReleaseRadar.Artist(name: "Bruno Mars", provider: .spotify, id: "b")
+        #expect(radar.learn([duet("1")], of: gaga, day: "2026-03-14").count == 1)
+        #expect(radar.learn([duet("1")], of: bruno, day: "2026-03-14").isEmpty)
+        #expect(radar.learn([duet("yt", .youtubeMusic)], of: .init(name: "Bruno Mars", provider: .youtubeMusic, id: "UCb"), day: "2026-03-14").isEmpty)
+        #expect(radar.shown(day: "2026-03-14").map(\.item.id) == ["album:spotify:1"])
+        // Somebody else's of the same name is another one.
+        #expect(radar.learn([album("Die With A Smile", "2026-03-11", id: "c")], of: queen, day: "2026-03-14").count == 1)
+
+        // A file that has one twice already (it was saved like that once) shows it once.
+        let saved = try JSONEncoder().encode(radar)
+        var file = try #require(JSONSerialization.jsonObject(with: saved) as? [String: Any])
+        let releases = try #require(file["releases"] as? [[String: Any]])
+        file["releases"] = releases + releases
+        let healed = try JSONDecoder().decode(ReleaseRadar.self, from: JSONSerialization.data(withJSONObject: file))
+        #expect(healed.releases.count == 4 && healed.shown(day: "2026-03-14").count == 2)
+    }
+
+    @Test func tomorrowsReleaseIsOutAndALaterOneWaits() {
+        var radar = ReleaseRadar()
+        let artist = ReleaseRadar.Artist(name: "Queen", provider: .soundcloud, id: "1")
+        // It is already the next day where the service is.
+        let found = radar.learn([album("Tonight", "2026-03-15T00:30:00Z"), album("Announced", "2026-04-01")], of: artist, day: "2026-03-14")
+        #expect(found.map(\.item.title) == ["Tonight"] && found.first?.day == "2026-03-14")
+        #expect(radar.learn([album("Tonight", "2026-03-15T00:30:00Z"), album("Announced", "2026-04-01")], of: artist, day: "2026-03-15").isEmpty)
+        #expect(radar.learn([album("Announced", "2026-04-01")], of: artist, day: "2026-04-01").map(\.day) == ["2026-04-01"])
+    }
+
+    @Test func aNotificationComesOnceADayAndForgetsNothing() throws {
+        var radar = ReleaseRadar()
+        let artist = ReleaseRadar.Artist(name: "Queen", provider: .spotify, id: "1")
+        #expect(!radar.hasUntold && radar.tell(day: "2026-03-14").isEmpty)
+        radar.learn([album("One", "2026-03-13")], of: artist, day: "2026-03-14")
+        // Closed before it was told: it is after the next start.
+        radar = try JSONDecoder().decode(ReleaseRadar.self, from: JSONEncoder().encode(radar))
+        #expect(radar.hasUntold)
+        #expect(radar.tell(day: "2026-03-14").map(\.item.title) == ["One"])
+        #expect(!radar.hasUntold)
+        radar.learn([album("Two", "2026-03-14")], of: queen, day: "2026-03-14")
+        radar.learn([album("Two", "2026-03-14"), album("Three", "2026-03-14")], of: artist, day: "2026-03-14")
+        #expect(radar.tell(day: "2026-03-14").isEmpty && radar.hasUntold)
+        radar = try JSONDecoder().decode(ReleaseRadar.self, from: JSONEncoder().encode(radar))
+        #expect(Set(radar.tell(day: "2026-03-15").map(\.item.title)) == ["Two", "Three"])
+        // Nothing of a blocked artist, and nothing from the time it was off.
+        radar.learn([album("Four", "2026-03-16")], of: artist, day: "2026-03-16")
+        #expect(radar.tell(day: "2026-03-16", blocks: SuggestionBlocks([("artist:queen", nil)])).isEmpty)
+        radar.learn([album("Five", "2026-03-16")], of: artist, day: "2026-03-16")
+        radar.keepQuiet()
+        #expect(radar.tell(day: "2026-03-17").isEmpty)
     }
 
     @Test func everyArtistGetsATurn() {

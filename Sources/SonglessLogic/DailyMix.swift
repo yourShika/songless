@@ -71,22 +71,24 @@ public enum DailyMix {
             var isListed = false
         }
         var songs: [String: Song] = [:]
-        func take(_ track: Track, _ change: (inout Song) -> Void) {
+        func take(_ listed: Track, _ change: (inout Song, Track) -> Void) {
+            // Not the copy that played for it, unless only that one can play here now.
+            let chosen = listed.chosen, track = services.contains(chosen.provider) ? chosen : listed
             guard fits(track), services.contains(track.provider), !blocks.blocks(track) else { return }
-            change(&songs[ShuffleDiscovery.key(track), default: Song(track: track)])
+            change(&songs[ShuffleDiscovery.key(track), default: Song(track: track)], track)
         }
         for play in source.heard {
-            take(play.track) { song in
+            take(play.track) { song, track in
                 // As it was heard last.
                 if song.last.map({ play.at > $0 }) ?? true {
-                    song.track = play.track
+                    song.track = track
                     song.last = play.at
                 }
                 if now.timeIntervalSince(play.at) < 30 * 86400 { song.plays += 1 }
             }
         }
-        for track in source.liked { take(track) { $0.isLiked = true } }
-        for track in source.listed { take(track) { $0.isListed = true } }
+        for track in source.liked { take(track) { song, _ in song.isLiked = true } }
+        for track in source.listed { take(track) { song, _ in song.isListed = true } }
 
         func weight(_ song: Song) -> Int {
             var weight = 1 + min(song.plays, 8) * 2

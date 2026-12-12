@@ -69,6 +69,10 @@ public struct ReleaseRadar: Codable, Sendable, Equatable {
     var youTubeStopped: String?
     /// The day everyone due was asked: nothing is loaded to find that out again.
     var doneOn: String?
+    /// What no notification told of yet, by `MediaItem.id`.
+    var untold: [String]?
+    /// The day of the last notification.
+    var toldOn: String?
     public private(set) var releases: [Release] = []
 
     public init() {}
@@ -145,27 +149,43 @@ public struct ReleaseRadar: Codable, Sendable, Equatable {
         let known = Set(before)
         var new: [Release] = []
         for release in found where !known.contains(release.item.id) && isNew(release, first: answered == nil, day: day) {
-            let key = Self.key(release.item, artist: artist.name)
-            // The same one from another service, or twice in the answer (a deluxe edition beside the album keeps its name).
-            guard !(releases + new).contains(where: { Self.key($0.item, artist: $0.artist) == key }) else { continue }
             let date = release.date.flatMap { DayText.number($0) == nil ? nil : String($0.prefix(10)) }
-            new.append(Release(item: release.item, artist: artist.name, day: date ?? day))
+            let out = Release(item: release.item, artist: artist.name, day: min(date ?? day, day))
+            if !(releases + new).contains(where: { Self.isSame($0, out) }) { new.append(out) }
         }
-        let ids = found.map(\.item.id)
+        // What is announced for later is new when its day has come.
+        let ids = found.filter { release in release.date.map { Self.age($0, on: day) >= -1 } ?? true }.map(\.item.id)
         asked[artist.key] = Asked(day: day, known: Array((ids + before.filter { !ids.contains($0) }).prefix(200)))
-        releases = (new + releases).filter { Self.age($0.day, on: day) <= Self.keptDays }
+        releases = Self.unique(new + releases).filter { Self.age($0.day, on: day) <= Self.keptDays }
+        if !new.isEmpty { untold = (untold ?? []) + new.map(\.item.id) }
         releases.sort { $0.day != $1.day ? $0.day > $1.day : $0.artist < $1.artist }
         return new
     }
 
     /// What to show, newest first: nothing of an artist the listener doesn't want suggested.
     public func shown(day: String, blocks: SuggestionBlocks = SuggestionBlocks()) -> [Release] {
-        releases.filter { release in
+        Self.unique(releases).filter { release in
             guard Self.age(release.day, on: day) <= Self.keptDays, !blocks.blocks(artist: release.artist) else { return false }
             if case .track(let track) = release.item { return !blocks.blocks(track) }
             return true
         }
     }
+
+    /// Something was found that no notification told of.
+    public var hasUntold: Bool { untold?.isEmpty == false }
+
+    /// What a notification says now: everything found since the last one, newest first. Once a day at most; what comes
+    /// later that day waits for the next one.
+    public mutating func tell(day: String, blocks: SuggestionBlocks = SuggestionBlocks()) -> [Release] {
+        guard let untold, toldOn != day else { return [] }
+        let new = shown(day: day, blocks: blocks).filter { untold.contains($0.item.id) }
+        self.untold = nil
+        if !new.isEmpty { toldOn = day }
+        return new
+    }
+
+    /// The notification is off: what was found so far isn't told when it is turned on.
+    public mutating func keepQuiet() { untold = nil }
 
     /// Forgets the artists the listener doesn't hear any more.
     public mutating func forgetOthers(than artists: [Artist]) {
@@ -184,8 +204,9 @@ public struct ReleaseRadar: Codable, Sendable, Equatable {
     /// Not there the last time, and young enough: a service also adds an artist's old records, and shuffles what it shows.
     private func isNew(_ release: ArtistRelease, first: Bool, day: String) -> Bool {
         if let date = release.date, DayText.number(date) != nil {
-            let age = Self.age(String(date.prefix(10)), on: day)
-            return age >= 0 && age <= (first ? Self.recentDays : Self.keptDays)
+            let age = Self.age(date, on: day)
+            // Tomorrow's is out already: the services' day begins before the one west of them.
+            return age >= -1 && age <= (first ? Self.recentDays : Self.keptDays)
         }
         guard !first, let year = release.date.flatMap({ Int($0.prefix(4)) }), let now = Int(day.prefix(4)) else { return false }
         // In January the last days' releases still carry last year.
@@ -197,7 +218,27 @@ public struct ReleaseRadar: Codable, Sendable, Equatable {
         return now - then
     }
 
-    private static func key(_ item: MediaItem, artist: String) -> String {
-        SongMatching.normalize(item.title) + "|" + (SuggestionBlocks.artistKey(artist) ?? "")
+    /// The same release: one by two artists found at both, one on two services, or twice in an answer (a deluxe edition
+    /// beside the album keeps its name).
+    private static func isSame(_ a: Release, _ b: Release) -> Bool {
+        if a.item.id == b.item.id { return true }
+        guard SongMatching.normalize(a.item.title) == SongMatching.normalize(b.item.title) else { return false }
+        let one = SuggestionBlocks.artistKey(a.artist) ?? "", other = SuggestionBlocks.artistKey(b.artist) ?? ""
+        return one == other || artists(of: a.item).contains(other) || artists(of: b.item).contains(one)
+    }
+
+    private static func artists(of item: MediaItem) -> [String] {
+        let artists = switch item {
+        case .track(let track): track.artists
+        case .album(let album): album.artists
+        default: [ArtistRef]()
+        }
+        return artists.compactMap { SuggestionBlocks.artistKey($0.name) }
+    }
+
+    /// Each once, whatever a file says: lists tell them apart by the item's id.
+    private static func unique(_ releases: [Release]) -> [Release] {
+        var ids: Set<String> = []
+        return releases.filter { ids.insert($0.item.id).inserted }
     }
 }

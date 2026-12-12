@@ -1,6 +1,7 @@
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Suggestions;
+using OpenMusic.Core.Support;
 
 namespace OpenMusic.App.Services;
 
@@ -56,7 +57,7 @@ public sealed partial class SuggestionCenter
         .OrderByDescending(b => b.Value.At).ThenBy(b => b.Key, StringComparer.Ordinal).Select(b => (b.Key, b.Value.Name!))];
 
     /// <summary>Returns what went out of Up Next, for Undo; null when it couldn't be kept (the list is full).</summary>
-    public Blocked? Block(Track song) => Block(SuggestionBlocks.IdOf(song), new BlockRecord { Track = song, At = Now });
+    public Blocked? Block(Track song) => Block(SuggestionBlocks.IdOf(song), new BlockRecord { Track = song.Chosen(), At = Now });
 
     public Blocked? BlockArtist(string name) => SuggestionBlocks.IdOfArtist(name) is { } id ? Block(id, new BlockRecord { Name = name, At = Now }) : null;
 

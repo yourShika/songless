@@ -1,6 +1,7 @@
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Suggestions;
+using OpenMusic.Core.Support;
 
 namespace OpenMusic.App.Services;
 
@@ -23,7 +24,7 @@ public sealed partial class SuggestionCenter
         });
         BlocksChanged += () => FindsChanged?.Invoke();
         LikedSongs.Changed += () => FindsChanged?.Invoke();
-        S.Player.OnHeardMost = Heard;
+        S.Player.OnHeardMost = entry => _ = HeardAsync(entry);
     }
 
     /// <summary>The songs to decide about, newest first. One liked or blocked since is decided.</summary>
@@ -31,18 +32,27 @@ public sealed partial class SuggestionCenter
         .OrderByDescending(f => f.Value.At).ThenBy(f => f.Key, StringComparer.Ordinal).Select(f => f.Value.Track!)
         .Where(t => !LikedSongs.IsLiked(t) && !Blocks.Blocks(t)).Take(Finds.Shown)];
 
-    private void Heard(QueueEntry entry)
+    private async Task HeardAsync(QueueEntry entry)
     {
         if (!S.Settings.Values.Finds || !WasSuggested(entry)) return;
-        var track = entry.Track;
+        var track = entry.Track.Chosen();
         var key = ShuffleDiscovery.Key(track);
-        _foundKeys ??= _found.All.Values.Select(f => f.Track).OfType<Track>().Select(ShuffleDiscovery.Key).ToHashSet(StringComparer.Ordinal);
-        var known = new Finds.Known(
-            IsListed: _found.Contains(SongKey.Of(track)) || _foundKeys.Contains(key),
-            IsLiked: LikedSongs.IsLiked(track),
-            IsInPlaylist: S.Mixes.All.Any(m => m.Tracks.Any(t => t.Id == track.Id || ShuffleDiscovery.Key(t) == key)),
-            IsBlocked: Blocks.Blocks(track));
-        if (Finds.IsFind(suggested: true, known)) _found.Set(SongKey.Of(track), new FindRecord { Track = track, At = Now });
+        if (!IsFind()) return;
+        // Another service's copy in a playlist: the titles of all of them are too much work for the UI thread. The listener
+        // may have liked or blocked the song meanwhile.
+        var lists = S.Mixes.All.Select(m => m.Tracks).ToList();
+        if (await Task.Run(() => lists.Any(songs => songs.Any(t => ShuffleDiscovery.Key(t) == key))) || !IsFind()) return;
+        _found.Set(track.Id, new FindRecord { Track = track, At = Now });
+
+        bool IsFind()
+        {
+            _foundKeys ??= _found.All.Values.Select(f => f.Track).OfType<Track>().Select(ShuffleDiscovery.Key).ToHashSet(StringComparer.Ordinal);
+            return Finds.IsFind(suggested: true, new Finds.Known(
+                IsListed: _found.Contains(track.Id) || _foundKeys.Contains(key),
+                IsLiked: LikedSongs.IsLiked(track),
+                IsInPlaylist: S.Mixes.All.Any(m => m.Tracks.Any(t => t.Id == track.Id)),
+                IsBlocked: Blocks.Blocks(entry.Track)));
+        }
     }
 
     private bool WasSuggested(QueueEntry entry) => entry switch
@@ -50,9 +60,9 @@ public sealed partial class SuggestionCenter
         { IsUserQueued: true } => false,
         { IsAutoplay: true } or { IsDiscovery: true } => true,
         // A radio's own song is the listener's choice.
-        { Context: { Kind: PlaybackContextKind.Radio } radio } => radio.Id != entry.Track.ProviderID,
+        { Context: { Kind: PlaybackContextKind.Radio } radio } => radio.Id is not { } seed || !Finds.IsSeed(entry.Track, seed),
         { Context: { Kind: PlaybackContextKind.Other, Id: { } id } } when IsYourMix(id) =>
-            _daily.Get(id[DailyPrefix.Length..]) is { } mix && mix.Fresh.Contains(entry.Track.Id),
+            _daily.Get(id[DailyPrefix.Length..]) is { } mix && mix.Fresh.Contains(SongKey.Of(entry.Track)),
         _ => false,
     };
 

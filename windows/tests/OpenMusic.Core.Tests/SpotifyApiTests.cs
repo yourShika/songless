@@ -126,6 +126,28 @@ public class SpotifyApiTests
         Assert.Equal(["al3"], album.MoreByArtist.Select(a => a.ProviderID));
     }
 
+    /// <summary>Asked for together, Spotify lists every album before the first single.</summary>
+    [Fact]
+    public async Task AnArtistsNewSingleIsFoundBesideManyAlbums()
+    {
+        var (spotify, http, _) = Make();
+        static string Item(string id, string type, string date) => $$"""{"id":"{{id}}","name":"{{id}}","album_type":"{{type}}","total_tracks":1,"release_date":"{{date}}"}""";
+        var albums = Enumerable.Range(0, 12).Select(i => Item($"al{i}", "album", $"{2020 - i}-05-01")).ToList();
+        var singles = new[] { Item("si1", "single", "2026-03-13"), Item("si2", "single", "2019-01-01") };
+        http.Respond = r =>
+        {
+            var groups = r.Query("include_groups")!.Split(',');
+            var all = (groups.Contains("album") ? albums : []).Concat(groups.Contains("single") ? singles : []);
+            return r.Path == "/v1/artists/ar1/albums" ? FakeHttp.Json($$"""{"items":[{{string.Join(',', all.Take(int.Parse(r.Query("limit")!)))}}]}""") : FakeHttp.Status(HttpStatusCode.NotFound);
+        };
+
+        var found = await spotify.NewReleasesAsync("ar1");
+
+        Assert.Equal(["si1", "al0", "al1", "si2", "al2", "al3", "al4"], found.Select(r => r.Item.Title));
+        Assert.Equal("2026-03-13", found[0].Date);
+        Assert.Equal(2, http.Requests.Count);
+    }
+
     [Fact]
     public async Task APageLinkToAnotherHostIsRefused()
     {

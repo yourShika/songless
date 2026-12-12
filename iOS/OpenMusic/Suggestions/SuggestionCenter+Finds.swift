@@ -28,12 +28,25 @@ extension SuggestionCenter {
         guard let model, keepsFinds, wasSuggested(entry) else { return }
         let track = entry.track.chosen
         let key = ShuffleDiscovery.key(track)
-        let known = Finds.Known(isListed: found.contains(track.id) || listed.keys.contains(key),
-                                isLiked: model.isLiked(track),
-                                isInPlaylist: model.mixes.mixes.contains { $0.tracks.contains { $0.id == track.id || ShuffleDiscovery.key($0) == key } },
-                                isBlocked: blocks.blocks(entry.track))
-        guard Finds.isFind(suggested: true, known: known) else { return }
-        found.set(FindRecord(track: HubTrack(track), at: Self.now), for: track.id)
+        func isFind() -> Bool {
+            let known = Finds.Known(isListed: found.contains(track.id) || listed.keys.contains(key),
+                                    isLiked: model.isLiked(track),
+                                    isInPlaylist: model.mixes.mixes.contains { $0.tracks.contains { $0.id == track.id } },
+                                    isBlocked: blocks.blocks(entry.track))
+            return Finds.isFind(suggested: true, known: known)
+        }
+        guard isFind() else { return }
+        let lists = model.mixes.mixes.map(\.tracks)
+        Task {
+            // Another service's copy in a playlist: the titles of all of them are too much work for the main actor. The
+            // listener may have liked or blocked the song meanwhile.
+            guard await !Self.isSong(key, in: lists), isFind() else { return }
+            found.set(FindRecord(track: HubTrack(track), at: Self.now), for: track.id)
+        }
+    }
+
+    @concurrent private nonisolated static func isSong(_ key: String, in lists: [[Track]]) async -> Bool {
+        lists.contains { $0.contains { ShuffleDiscovery.key($0) == key } }
     }
 
     private func wasSuggested(_ entry: QueueEntry) -> Bool {
@@ -41,7 +54,7 @@ extension SuggestionCenter {
         if entry.isAutoplay || entry.isDiscovery { return true }
         guard let context = entry.context, let id = context.id else { return entry.context?.kind == .radio }
         // A radio's own song is the listener's choice.
-        if context.kind == .radio { return id != entry.track.providerID }
+        if context.kind == .radio { return !Finds.isSeed(entry.track, of: id) }
         guard context.kind == .other, let day = DayMix.day(of: id) else { return false }
         return daily[day]?.fresh.contains(entry.track.settingsID) == true
     }

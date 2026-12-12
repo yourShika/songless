@@ -17,6 +17,8 @@ public sealed partial class SuggestionCenter
     private ReleaseRadar _radar = new();
     private JsonFileStore<ReleaseRadar.State>? _radarFile;
     private bool _looking;
+    /// <summary>The first look since the start: what an earlier one left untold is told then.</summary>
+    private bool _firstLook = true;
     private (string Day, List<ReleaseRadar.Artist> Artists)? _followed;
 
     public event Action? RadarChanged;
@@ -41,9 +43,11 @@ public sealed partial class SuggestionCenter
 
     private async Task LookForReleasesAsync()
     {
-        if (_looking || !S.Settings.Values.ReleaseRadar || !DownloadCenter.Shared.IsOnline || _radar.IsDone(Today)) return;
+        if (_looking || !S.Settings.Values.ReleaseRadar) return;
+        TellReleases();
+        if (!DownloadCenter.Shared.IsOnline || _radar.IsDone(Today)) return;
         _looking = true;
-        var found = new List<ReleaseRadar.Release>();
+        var found = 0;
         try
         {
             using var quiet = YouTubeBotCheck.Background();
@@ -59,7 +63,7 @@ public sealed partial class SuggestionCenter
                 if (!_radar.Due([artist], day).Contains(artist)) continue;
                 try
                 {
-                    found.AddRange(_radar.Learn(await S.ProviderFor(artist.Provider).NewReleasesAsync(artist.Id), artist, day));
+                    found += _radar.Learn(await S.ProviderFor(artist.Provider).NewReleasesAsync(artist.Id), artist, day).Count;
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
@@ -69,7 +73,7 @@ public sealed partial class SuggestionCenter
                     if (youTube && (YouTubeBotCheck.IsBotCheck(e.Message) || e is YouTubeChangedException)) _radar.StopYouTube(day);
                 }
                 SaveRadar();
-                if (found.Count > 0) RadarChanged?.Invoke();
+                if (found > 0) RadarChanged?.Invoke();
                 await Task.Delay(S.Mock is not null ? TimeSpan.Zero : BetweenArtists + TimeSpan.FromSeconds(Random.Shared.Next(0, 15)));
             }
             if (DownloadCenter.Shared.IsOnline && _radar.Due(artists, Today).Count == 0)
@@ -77,8 +81,8 @@ public sealed partial class SuggestionCenter
                 _radar.Finish(Today);
                 SaveRadar();
             }
-            if (found.Count > 0) Log.Info($"release radar: {found.Count} new");
-            if (S.Settings.Values.ReleaseNotices) TellReleases([.. found.Where(r => !Blocks.BlocksArtist(r.Artist))]);
+            if (found > 0) Log.Info($"release radar: {found} new");
+            TellReleases();
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -125,7 +129,7 @@ public sealed partial class SuggestionCenter
             {
                 try
                 {
-                    followed.AddRange(await ViewModels.LibraryViewModel.FollowedAsync(service));
+                    followed.AddRange(await ViewModels.LibraryViewModel.FollowedAsync(service, Today));
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
@@ -141,9 +145,21 @@ public sealed partial class SuggestionCenter
         return [.. artists.Where(a => usable.Contains(a.Provider))];
     }
 
-    private static void TellReleases(List<ReleaseRadar.Release> found)
+    /// <summary>Once a day at most, when the day's artists were all asked; what was found before Songless was closed, at the
+    /// next start. Never while a game runs.</summary>
+    private void TellReleases()
     {
+        if (_radar.HasUntold && !S.Settings.Values.ReleaseNotices)
+        {
+            _radar.KeepQuiet();
+            SaveRadar();
+        }
+        if (_radar.HasUntold && !_firstLook && !_radar.IsDone(Today)) return;
+        if (_radar.HasUntold && GameMode.HoldsBack(NewDay)) return;
+        _firstLook = false;
+        var found = _radar.Tell(Today, Blocks);
         if (found.Count == 0) return;
+        SaveRadar();
         var first = found[0];
         var text = found.Count == 1 ? $"{first.Item.DisplayTitle} · {first.Artist}" : Strings.F("{0} and more", $"{first.Item.DisplayTitle} · {first.Artist}");
         SongNotifier.Current?.Tell(Strings.T("New from your artists"), text, "radar");

@@ -61,7 +61,8 @@ final class SuggestionCenter {
         if makesMix != Switch.dailyMix.isOn { makesMix.toggle() }
         if keepsFinds != Switch.finds.isOn { keepsFinds.toggle() }
         if watchesReleases != Switch.releaseRadar.isOn { watchesReleases.toggle() }
-        if tellsReleases != Switch.releaseNotices.isOn { tellsReleases.toggle() }
+        // iOS may not have been asked on this iPhone.
+        if tellsReleases != Switch.releaseNotices.isOn { setTellsReleases(!tellsReleases) }
     }
 
     // MARK: State of the parts
@@ -82,6 +83,8 @@ final class SuggestionCenter {
     @ObservationIgnored var radarRead: Task<Void, Never>?
     @ObservationIgnored var radarSaving: Task<Void, Never>?
     @ObservationIgnored var isLooking = false
+    /// The first look since the start: what an earlier one left untold is told then.
+    @ObservationIgnored var isFirstLook = true
     @ObservationIgnored var followed: (day: String, artists: [ReleaseRadar.Artist])?
     @ObservationIgnored let notices = ReleaseNotices()
 

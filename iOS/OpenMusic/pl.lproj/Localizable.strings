@@ -1754,3 +1754,4 @@
 "Earlier" = "Wcześniej";
 "Allow notifications for Songless in the iPhone's Settings first." = "Najpierw zezwól Songless na powiadomienia w Ustawieniach iPhone'a.";
 "The iPhone shows a notification when Release Radar found something, once a day at most." = "iPhone pokazuje powiadomienie, gdy Radar premier coś znajdzie, najwyżej raz dziennie.";
+"Couldn't find “%@” there any more, so it plays from the start" = "Nie ma tam już „%@”, więc odtwarzanie zaczyna się od początku";

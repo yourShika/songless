@@ -1,4 +1,5 @@
 using OpenMusic.Core;
+using OpenMusic.Core.Suggestions;
 using OpenMusic.Core.Support;
 using Microsoft.UI.Xaml.Controls;
 
@@ -53,11 +54,20 @@ public static partial class MediaMenus
 
     // MARK: Continue Listening
 
+    /// <summary>Where to go on in a list opened again. A song that isn't in it any more is said, since the list then plays from
+    /// its start.</summary>
+    internal static int PlaceOf(Track song, IReadOnlyList<Track> songs)
+    {
+        if (ContinueListening.IndexOf(song, songs) is { } index) return index;
+        if (songs.Count > 0) Shell.ShowNotice(Strings.F("Couldn't find “{0}” there any more, so it plays from the start", song.DisplayTitle), InfoBarSeverity.Informational);
+        return 0;
+    }
+
     /// <summary>Plays what <paramref name="load"/> brings from <paramref name="song"/> on.</summary>
     internal static Task GoOnAsync(string title, Func<Task<(List<Track> Songs, PlaybackContext Context)>> load, Track song) => Going(title, async isLatest =>
     {
         var (songs, context) = await load();
-        if (isLatest()) S.Player.Play(songs, startAt: Math.Max(0, songs.FindIndex(t => t.Id == song.Id)), context: context);
+        if (isLatest()) S.Player.Play(songs, startAt: PlaceOf(song, songs), context: context);
     });
 
     /// <summary>An album or a service's playlist from <paramref name="song"/> on.</summary>
@@ -71,11 +81,11 @@ public static partial class MediaMenus
         {
             var (info, pager) = await PagerAsync(service, id);
             // Further down than the first page: the rest is loaded first.
-            if (pager.Tracks.All(t => t.Id != song.Id) && pager.Continuation is not null)
-                await WholeAsync(info, pager, (token, ct) => P(service).PlaylistTracksAsync(token, ct), PlaylistPager.PlayPageBudget);
+            if (pager.Tracks.All(t => SongKey.Of(t) != SongKey.Of(song)) && pager.Continuation is not null
+                && await WholeAsync(info, pager, (token, ct) => P(service).PlaylistTracksAsync(token, ct), PlaylistPager.PlayPageBudget) is null) return;
             if (!isLatest()) return;
             var shown = pager.Tracks.ToList();
-            await PlayPagesAsync(info, pager, shown, Math.Max(0, shown.FindIndex(t => t.Id == song.Id)));
+            await PlayPagesAsync(info, pager, shown, PlaceOf(song, shown));
         });
 
     /// <summary>"Loading the songs…" after half a second; nothing plays when something else was started meanwhile.</summary>

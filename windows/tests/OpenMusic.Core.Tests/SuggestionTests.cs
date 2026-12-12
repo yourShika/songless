@@ -1,6 +1,7 @@
 using System.Text.Json;
 using OpenMusic.Core.Library;
 using OpenMusic.Core.Suggestions;
+using OpenMusic.Core.Support;
 using static OpenMusic.Core.Tests.T;
 using Kind = OpenMusic.Core.Suggestions.ContinueListening.Kind;
 using Place = OpenMusic.Core.Suggestions.ContinueListening.Place;
@@ -69,6 +70,40 @@ public sealed class SuggestionTests
         Assert.False(Finds.IsFind(true, new Finds.Known(IsBlocked: true)));
     }
 
+    /// <summary>A YouTube Music copy that played for a Spotify song.</summary>
+    private static Track Copy(string title, string artist, string of) => Song(title, artist, "yt-" + of, artistId: "UC-" + artist) with
+    {
+        Extra = new Dictionary<string, string> { ["substituteFor"] = "spotify:" + of, ["substituteFrom"] = "spotify" },
+    };
+
+    [Fact]
+    public void ARadiosOwnSongIsNoFindAlsoWhenACopyPlays()
+    {
+        var playing = Copy("Song", "Artist", "x");
+        Assert.True(Finds.IsSeed(playing, "x")); // the radio of the Spotify song
+        Assert.True(Finds.IsSeed(playing, "yt-x")); // the radio of the copy
+        Assert.False(Finds.IsSeed(Song("Other", "Artist"), "x"));
+    }
+
+    // As ChosenSongTests in ListTests.swift.
+    [Fact]
+    public void AStandInIsTheSongItStandsInFor()
+    {
+        var copy = Copy("Glass Harbor", "Nova", "sp1") with { Album = new AlbumRef("MPRE1", "Tides"), IsExplicit = true };
+        copy = copy with { Extra = new Dictionary<string, string>(copy.Extra) { ["setVideoId"] = "x", ["url"] = "https://open.spotify.com/track/sp1" } };
+        var song = copy.Chosen();
+        Assert.Equal(("spotify:sp1", "Glass Harbor", true, true), (song.Id, song.Title, song.IsExplicit, song.IsPlayable));
+        // The copy's links lead to the other service's pages.
+        Assert.Equal([new ArtistRef(null, "Nova")], song.Artists);
+        Assert.Equal(new AlbumRef(null, "Tides"), song.Album);
+        Assert.Equal([KeyValuePair.Create("url", "https://open.spotify.com/track/sp1")], song.Extra);
+        Assert.Equal(song, song.Chosen());
+        var plain = Song("Song", "Artist");
+        Assert.Same(plain, plain.Chosen());
+        var odd = plain with { Extra = new Dictionary<string, string> { ["substituteFor"] = "nowhere:1" } };
+        Assert.Same(odd, odd.Chosen());
+    }
+
     // MARK: Continue Listening
 
     [Fact]
@@ -99,6 +134,38 @@ public sealed class SuggestionTests
         Assert.Equal([0, 4, 2, 1], ContinueListening.Pick(places, Now));
         Assert.Equal([0, 4], ContinueListening.Pick(places, Now, limit: 2));
         Assert.Empty(ContinueListening.Pick([], Now));
+    }
+
+    [Fact]
+    public void AListThatIsOverIsNoPlace()
+    {
+        Assert.Equal(ContinueListening.End.None, ContinueListening.EndOf(false, false, 195, 200));
+        Assert.Equal(ContinueListening.End.None, ContinueListening.EndOf(false, true, 100, 200));
+        Assert.Equal(ContinueListening.End.None, ContinueListening.EndOf(false, true, 100, null));
+        Assert.Equal(ContinueListening.End.Finished, ContinueListening.EndOf(false, true, 190, 200));
+        Assert.Equal(ContinueListening.End.Finished, ContinueListening.EndOf(false, true, 0, 200)); // the player went back to the start at the end
+        Assert.Equal(ContinueListening.End.Autoplay, ContinueListening.EndOf(true, true, 100, 200));
+        // What the history says of it is none either, until it is played again.
+        Place[] places =
+        [
+            new(Kind.Over, "album a", Ago(2)), new(Kind.Queue, null, Ago(2)), new(Kind.History, "album a", Ago(2.1)),
+            new(Kind.Over, "album b", Ago(3)), new(Kind.History, "album b", Ago(1)),
+        ];
+        Assert.Equal([4, 1], ContinueListening.Pick(places, Now));
+    }
+
+    [Fact]
+    public void APlaceFindsItsSongAlsoWhenACopyPlayed()
+    {
+        Track[] list = [Song("One", "A", "1", provider: ProviderId.Spotify), Song("Two", "A", "2", provider: ProviderId.Spotify), Song("Three", "A", "3", provider: ProviderId.Spotify)];
+        Assert.Equal(1, ContinueListening.IndexOf(Copy("Two", "A", "2"), list));
+        Assert.Equal(2, ContinueListening.IndexOf(list[2], list));
+        // The list has the copy (a download), the history the song.
+        Assert.Equal(1, ContinueListening.IndexOf(list[1], [Copy("One", "A", "1"), Copy("Two", "A", "2")]));
+        // The service lists it under another id now.
+        Assert.Equal(2, ContinueListening.IndexOf(Song("Three", "A", "old", provider: ProviderId.Spotify), list));
+        Assert.Null(ContinueListening.IndexOf(Song("Four", "A"), list));
+        Assert.Null(ContinueListening.IndexOf(Song("", "", "4"), [Song("", "", "5")]));
     }
 
     // MARK: Your Mix
@@ -158,6 +225,18 @@ public sealed class SuggestionTests
         var known = DailyMix.Familiar(source, "2026-03-14", Now, new HashSet<ProviderId> { ProviderId.YouTubeMusic }, blocks: blocks);
         Assert.Equal(["Fine"], known.Select(t => t.Title));
         Assert.Null(DailyMix.Arrange(known, [], source.Keys(), "2026-03-14", All));
+    }
+
+    [Fact]
+    public void AMixHasTheSongNotTheCopyThatPlayed()
+    {
+        var source = new DailyMix.Source([new(Copy("Song", "Artist", "x"), Ago(1))], [], [Song("Song", "Artist", "x", provider: ProviderId.Spotify)]);
+        IEnumerable<string> Mix(params ProviderId[] services) => DailyMix.Familiar(source, "2026-03-14", Now, services.ToHashSet()).Select(t => t.Id);
+        Assert.Equal(["spotify:x"], Mix([.. All]));
+        // Spotify doesn't play here now: the copy does.
+        Assert.Equal(["youtubeMusic:yt-x"], Mix(ProviderId.YouTubeMusic));
+        // New in the mix and played by a copy: known by the song's id.
+        Assert.Equal("spotify:x", SongKey.Of(Copy("Song", "Artist", "x")));
     }
 
     [Fact]
@@ -241,6 +320,67 @@ public sealed class SuggestionTests
         radar.Learn([Album("New Year", "2026")], Queen, "2027-01-10");
         Assert.Equal(["New Year"], radar.Shown("2027-01-10").Select(r => r.Item.Title));
         Assert.Empty(radar.Learn([Album("Late", "2026")], Queen, "2027-03-10"));
+    }
+
+    [Fact]
+    public void AReleaseByTwoArtistsIsOne()
+    {
+        static ArtistRelease Duet(string id, ProviderId provider = ProviderId.Spotify) => new(MediaItem.Of(new Album
+        {
+            ProviderID = id, Provider = provider, Title = "Die With A Smile", Artists = [new ArtistRef(null, "Lady Gaga"), new ArtistRef(null, "Bruno Mars")],
+        }), "2026-03-10");
+        var radar = new ReleaseRadar();
+        Assert.Single(radar.Learn([Duet("1")], new("Lady Gaga", ProviderId.Spotify, "g"), "2026-03-14"));
+        Assert.Empty(radar.Learn([Duet("1")], new("Bruno Mars", ProviderId.Spotify, "b"), "2026-03-14"));
+        Assert.Empty(radar.Learn([Duet("yt", ProviderId.YouTubeMusic)], new("Bruno Mars", ProviderId.YouTubeMusic, "UCb"), "2026-03-14"));
+        Assert.Equal(["album:spotify:1"], radar.Shown("2026-03-14").Select(r => r.Item.Id));
+        // Somebody else's of the same name is another one.
+        Assert.Single(radar.Learn([Album("Die With A Smile", "2026-03-11", "c")], Queen, "2026-03-14"));
+
+        // A file that has one twice already (it was saved like that once) shows it once.
+        var saved = radar.Save();
+        var healed = new ReleaseRadar(saved with { Releases = [.. saved.Releases, .. saved.Releases] });
+        Assert.Equal(2, healed.Shown("2026-03-14").Count);
+        Assert.Equal(2, healed.Save().Releases.Count);
+    }
+
+    [Fact]
+    public void TomorrowsReleaseIsOutAndALaterOneWaits()
+    {
+        var radar = new ReleaseRadar();
+        var artist = new ReleaseRadar.Artist("Queen", ProviderId.SoundCloud, "1");
+        // It is already the next day where the service is.
+        var found = radar.Learn([Album("Tonight", "2026-03-15T00:30:00Z"), Album("Announced", "2026-04-01")], artist, "2026-03-14");
+        Assert.Equal([("Tonight", "2026-03-14")], found.Select(r => (r.Item.Title, r.Day)));
+        Assert.Empty(radar.Learn([Album("Tonight", "2026-03-15T00:30:00Z"), Album("Announced", "2026-04-01")], artist, "2026-03-15"));
+        Assert.Equal(["2026-04-01"], radar.Learn([Album("Announced", "2026-04-01")], artist, "2026-04-01").Select(r => r.Day));
+    }
+
+    [Fact]
+    public void ANotificationComesOnceADayAndForgetsNothing()
+    {
+        static ReleaseRadar Reopen(ReleaseRadar radar) =>
+            new(JsonSerializer.Deserialize(JsonSerializer.Serialize(radar.Save(), ReleaseRadar.Json.Default.State), ReleaseRadar.Json.Default.State));
+        var radar = new ReleaseRadar();
+        var artist = new ReleaseRadar.Artist("Queen", ProviderId.Spotify, "1");
+        Assert.True(!radar.HasUntold && radar.Tell("2026-03-14").Count == 0);
+        radar.Learn([Album("One", "2026-03-13")], artist, "2026-03-14");
+        // Closed before it was told: it is after the next start.
+        radar = Reopen(radar);
+        Assert.True(radar.HasUntold);
+        Assert.Equal(["One"], radar.Tell("2026-03-14").Select(r => r.Item.Title));
+        Assert.False(radar.HasUntold);
+        radar.Learn([Album("Two", "2026-03-14")], Queen, "2026-03-14");
+        radar.Learn([Album("Two", "2026-03-14"), Album("Three", "2026-03-14")], artist, "2026-03-14");
+        Assert.True(radar.Tell("2026-03-14").Count == 0 && radar.HasUntold);
+        radar = Reopen(radar);
+        Assert.Equal(["Three", "Two"], radar.Tell("2026-03-15").Select(r => r.Item.Title).Order());
+        // Nothing of a blocked artist, and nothing from the time it was off.
+        radar.Learn([Album("Four", "2026-03-16")], artist, "2026-03-16");
+        Assert.Empty(radar.Tell("2026-03-16", new SuggestionBlocks([("artist:queen", null)])));
+        radar.Learn([Album("Five", "2026-03-16")], artist, "2026-03-16");
+        radar.KeepQuiet();
+        Assert.Empty(radar.Tell("2026-03-17"));
     }
 
     [Fact]

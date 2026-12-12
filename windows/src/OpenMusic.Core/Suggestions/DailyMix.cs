@@ -71,16 +71,18 @@ public static class DailyMix
     {
         blocks ??= SuggestionBlocks.None;
         var songs = new Dictionary<string, Song>(StringComparer.Ordinal);
-        Song? Take(Track track)
+        Song? Take(Track listed, out Track track)
         {
+            // Not the copy that played for it, unless only that one can play here now.
+            track = listed.Chosen() is var chosen && services.Contains(chosen.Provider) ? chosen : listed;
             if (!Fits(track) || !services.Contains(track.Provider) || blocks.Blocks(track)) return null;
             var key = ShuffleDiscovery.Key(track);
             if (!songs.TryGetValue(key, out var song)) songs[key] = song = new Song(track);
             return song;
         }
-        foreach (var (track, at) in source.Heard)
+        foreach (var (heard, at) in source.Heard)
         {
-            if (Take(track) is not { } song) continue;
+            if (Take(heard, out var track) is not { } song) continue;
             // As it was heard last.
             if (song.Last is not { } last || at > last)
             {
@@ -90,9 +92,9 @@ public static class DailyMix
             if (now - at < TimeSpan.FromDays(30)) song.Plays++;
         }
         foreach (var track in source.Liked)
-            if (Take(track) is { } song) song.IsLiked = true;
+            if (Take(track, out _) is { } song) song.IsLiked = true;
         foreach (var track in source.Listed)
-            if (Take(track) is { } song) song.IsListed = true;
+            if (Take(track, out _) is { } song) song.IsListed = true;
 
         var pool = songs.Select(s => (s.Key, s.Value.Track, Weight: s.Value.Weight(now))).OrderBy(s => s.Key, StringComparer.Ordinal).ToList();
         if (avoid is { Count: > 0 } && pool.Where(s => !avoid.Contains(s.Key)).ToList() is { Count: >= Size - NewSongs } others) pool = others;

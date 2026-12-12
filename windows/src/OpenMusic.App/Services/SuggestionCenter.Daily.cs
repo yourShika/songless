@@ -160,19 +160,12 @@ public sealed partial class SuggestionCenter
         }
     }
 
-    /// <summary>The plays (imported ones too), the likes and the Songless playlists.</summary>
+    /// <summary>The plays (imported ones too), the likes (all of them once Liked Songs was loaded, else the newest) and the
+    /// Songless playlists.</summary>
     private async Task<DailyMix.Source> SourceAsync()
     {
         var plays = S.PlayImports.IsEmpty ? [.. S.PlayLog.Plays] : (await S.PlayImports.JoinedAsync()).Plays;
-        IReadOnlyList<Track> liked = [];
-        try
-        {
-            if (ServiceSets.Library.Count > 0) liked = await LibraryViewModel.LikedSongsAsync();
-        }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            Log.Info($"your mix: no liked songs: {Log.Redact(e.Message)}");
-        }
+        var liked = await LibraryViewModel.KnownLikedSongsAsync(DailyMix.Day(DateTimeOffset.Now));
         var since = DateTimeOffset.Now.AddYears(-2);
         return new DailyMix.Source([.. plays.Where(p => p.At > since).Select(p => new DailyMix.Heard(p.Track, p.At))], liked, [.. S.Mixes.All.SelectMany(m => m.Tracks)]);
     }
@@ -196,6 +189,6 @@ public sealed partial class SuggestionCenter
     {
         var name = DateTime.TryParse(mix.Day, System.Globalization.CultureInfo.InvariantCulture, out var day)
             ? $"{Strings.T("Your Mix")}, {day.ToString("M", System.Globalization.CultureInfo.CurrentCulture)}" : Strings.T("Your Mix");
-        return S.Mixes.Create(name, mix.Tracks);
+        return S.Mixes.Create(name, [.. mix.Tracks.Select(t => t.Chosen())]);
     }
 }

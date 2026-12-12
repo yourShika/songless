@@ -2572,6 +2572,10 @@
     <value>Ausgeschaltet</value>
     <comment>Sound Check is off</comment>
   </data>
+  <data name="T_3FA26F7F" xml:space="preserve">
+    <value>„{0}“ ist dort nicht mehr zu finden, deshalb geht es von vorne los</value>
+    <comment>Couldn't find “{0}” there any more, so it plays from the start</comment>
+  </data>
   <data name="T_3FC610D1" xml:space="preserve">
     <value>Weiterleitung</value>
     <comment>Redirect</comment>

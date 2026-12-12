@@ -314,6 +314,15 @@ public struct SpotifyService: Sendable {
         return Array((response?.artists ?? []).map(SpotifyMapping.artist).prefix(20))
     }
 
+    /// The newest singles and albums. Asked for apart: together Spotify lists all albums before the first single, so an
+    /// artist's new single would be on a later page. Two small requests.
+    func newReleases(artistID: String) async throws -> [ArtistRelease] {
+        async let singles = artistAlbums(artistID, groups: "single", limit: 10)
+        async let albums = artistAlbums(artistID, groups: "album", limit: 5)
+        let all = try await singles + albums
+        return all.map(ArtistRelease.init).sorted { ($0.date ?? "") > ($1.date ?? "") }
+    }
+
     func artistAlbums(_ id: String, groups: String, limit: Int, pages: Int = 1) async throws -> [Album] {
         var out: [Album] = []
         var page: SP.Paging<SP.SimplifiedAlbum> = try await api.get("artists/\(id)/albums", query: [

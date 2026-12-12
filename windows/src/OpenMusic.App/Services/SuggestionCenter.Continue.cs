@@ -23,11 +23,14 @@ public sealed partial class SuggestionCenter
         var player = S.Player;
         var offline = !DownloadCenter.Shared.IsOnline;
         bool Reachable(Track song) => !offline || DownloadCenter.Shared.IsDownloaded(song);
-        var places = new List<(ContinueListening.Place Place, ContinuePlace Shown)>();
+        var places = new List<(ContinueListening.Place Place, ContinuePlace? Shown)>();
+        const ContinuePlace? NoPlace = null;
 
         if (player.CurrentEntry is { } now && !player.IsQueuePrivate && Reachable(now.Track))
         {
             var context = now.Context is { Kind: not PlaybackContextKind.Autoplay } c ? c : null;
+            // Autoplay goes on after the album or playlist: that one is over.
+            if (now.IsAutoplay) places.Add((new(ContinueListening.Kind.Over, ListOf(player.Queue.LastOrDefault(e => !e.IsAutoplay)?.Context), DateTimeOffset.UtcNow), NoPlace));
             places.Add((new(ContinueListening.Kind.Now, ListOf(context), DateTimeOffset.UtcNow),
                 Show(context, now.Track, player.CurrentTime, (player.CurrentIndex ?? 0) + 1, player.Queue.Count, () =>
                 {
@@ -36,15 +39,25 @@ public sealed partial class SuggestionCenter
                 })));
         }
         foreach (var kept in player.EarlierQueues)
-            if (kept.Current is { } at && Reachable(at.Track))
-                places.Add((new(ContinueListening.Kind.Queue, ListOf(kept.Source), kept.SavedAt),
-                    Show(kept.Source, at.Track, kept.Position, kept.CurrentIndex + 1, kept.Queue.Count, () => player.RestoreEarlierQueue(kept.Id))));
+        {
+            if (kept.Current is not { } at) continue;
+            var source = kept.Source;
+            var end = ContinueListening.EndOf(at.IsAutoplay, kept.OwnWaiting == 0, kept.Position, at.Track.Duration);
+            if (end != ContinueListening.End.None)
+            {
+                places.Add((new(ContinueListening.Kind.Over, ListOf(source), kept.SavedAt), NoPlace));
+                source = null;
+            }
+            if (end == ContinueListening.End.Finished || !Reachable(at.Track)) continue;
+            places.Add((new(ContinueListening.Kind.Queue, ListOf(source), kept.SavedAt),
+                Show(source, at.Track, kept.Position, kept.CurrentIndex + 1, kept.Queue.Count, () => player.RestoreEarlierQueue(kept.Id))));
+        }
         foreach (var played in player.ListeningHistory)
             if (played.Context is { } list && CanOpen(list, offline, played.Track))
                 places.Add((new(ContinueListening.Kind.History, ListOf(list), played.PlayedAt),
                     Show(list, played.Track, 0, 0, 0, () => _ = GoOnAsync(list, played.Track))));
 
-        return [.. ContinueListening.Pick([.. places.Select(p => p.Place)], DateTimeOffset.UtcNow, limit).Select(i => places[i].Shown)];
+        return [.. ContinueListening.Pick([.. places.Select(p => p.Place)], DateTimeOffset.UtcNow, limit).Select(i => places[i].Shown!)];
     }
 
     private static ContinuePlace Show(PlaybackContext? list, Track song, double position, int place, int count, Action run)
@@ -72,7 +85,7 @@ public sealed partial class SuggestionCenter
     {
         { Kind: PlaybackContextKind.Playlist, Id: "downloads" } => DownloadCenter.Shared.IsDownloaded(song),
         { Kind: PlaybackContextKind.Playlist, Id: { } id } when MixOf(id) is { } mix =>
-            mix.Tracks.Any(t => t.Id == song.Id) && (!offline || DownloadCenter.Shared.IsDownloaded(song)),
+            mix.Tracks.Any(t => SongKey.Of(t) == SongKey.Of(song)) && (!offline || DownloadCenter.Shared.IsDownloaded(song)),
         { Kind: PlaybackContextKind.LikedSongs } => !offline,
         { Kind: PlaybackContextKind.Album or PlaybackContextKind.Playlist, Provider: { } service, Id.Length: > 0 } => !offline && S.Has(service),
         _ => false,
@@ -105,7 +118,7 @@ public sealed partial class SuggestionCenter
         if (list is { Provider: { } service, Id: { } id }) await MediaMenus.GoOnAsync(list, service, id, song);
 
         void PlayFrom(IReadOnlyList<Track> songs, Track from, PlaybackContext context) =>
-            player.Play(songs, startAt: Math.Max(0, songs.ToList().FindIndex(t => t.Id == from.Id)), context: context);
+            player.Play(songs, startAt: MediaMenus.PlaceOf(from, songs), context: context);
     }
 
     public bool CanContinue => S.Player.CurrentEntry is not null || Places(1).Count > 0;

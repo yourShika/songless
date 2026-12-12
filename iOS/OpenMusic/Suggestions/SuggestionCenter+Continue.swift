@@ -79,12 +79,23 @@ extension SuggestionCenter {
 
         if let index = player.currentIndex, let now = player.currentEntry, !player.isQueuePrivate, isReachable(now.track) {
             let context = now.context.flatMap { $0.kind == .autoplay ? nil : $0 }
+            // Autoplay goes on after the album or playlist: that one is over.
+            if now.isAutoplay, let list = Self.list(of: player.queue.last { !$0.isAutoplay }?.context) {
+                places.append((.init(kind: .over, list: list, at: Date()), ContinuePlace(start: .player, song: now.track)))
+            }
             places.append((.init(kind: .now, list: Self.list(of: context), at: Date()),
                            Self.shown(.player, context, now.track, at: player.currentTime, place: index + 1, count: player.queue.count)))
         }
         for kept in player.earlierQueues {
-            guard let at = kept.current, isReachable(at.track) else { continue }
-            let source = kept.source
+            guard let at = kept.current else { continue }
+            var source = kept.source
+            let end = ContinueListening.end(isAutoplay: at.isAutoplay, isLast: !kept.queue.dropFirst(kept.currentIndex + 1).contains { !$0.isAutoplay },
+                                            position: kept.position, length: at.track.duration)
+            if end != .none {
+                places.append((.init(kind: .over, list: Self.list(of: source), at: kept.savedAt), ContinuePlace(start: .queue(kept.id), song: at.track)))
+                source = nil
+            }
+            guard end != .finished, isReachable(at.track) else { continue }
             places.append((.init(kind: .queue, list: Self.list(of: source), at: kept.savedAt),
                            Self.shown(.queue(kept.id), source, at.track, at: kept.position, place: kept.currentIndex + 1, count: kept.queue.count)))
         }
@@ -126,7 +137,7 @@ extension SuggestionCenter {
         guard let model else { return false }
         if list.id == Self.downloadsID { return model.downloads.isDownloaded(song) }
         if let mix = mix(of: list) {
-            return mix.tracks.contains { $0.id == song.id } && (!offline || model.downloads.isDownloaded(song))
+            return mix.tracks.contains { $0.settingsID == song.settingsID } && (!offline || model.downloads.isDownloaded(song))
         }
         switch list.kind {
         case .likedSongs: return !offline
@@ -155,11 +166,19 @@ extension SuggestionCenter {
         }
     }
 
-    /// Opens the album or playlist again and plays it from `song`.
+    /// Opens the album or playlist again and plays it from `song`. One that isn't in it any more is said, since the list then
+    /// plays from its start.
     private func goOn(with list: PlaybackContext, at song: Track) async {
         guard let model else { return }
+        func sayMissing() {
+            model.show(.init(text: String(localized: "Couldn't find “\(song.displayTitle)” there any more, so it plays from the start", bundle: .app),
+                             symbol: "music.note.list"), seconds: 4)
+        }
         func play(_ songs: [Track], _ context: PlaybackContext?) {
-            model.play(songs, startAt: songs.firstIndex { $0.id == song.id } ?? 0, from: context ?? list)
+            guard !songs.isEmpty else { return }
+            let index = ContinueListening.index(of: song, in: songs)
+            model.play(songs, startAt: index ?? 0, from: context ?? list)
+            if index == nil { sayMissing() }
         }
         if list.id == Self.downloadsID { return play(DownloadStore.shared.all.map(\.track), nil) }
         if let mix = mix(of: list) {
@@ -167,8 +186,9 @@ extension SuggestionCenter {
         }
         if list.kind == .likedSongs {
             let known = model.libraryProviders.flatMap { model.likedSongs.tracks($0.id) }.filter(\.isPlayable)
-            if known.contains(where: { $0.id == song.id }) { return play(known, nil) }
-            if let answer = await model.playLiked(shuffled: false), !answer.worked { model.show(.init(text: answer.text, symbol: answer.symbol), seconds: 4) }
+            if ContinueListening.index(of: song, in: known) != nil { return play(known, nil) }
+            guard let answer = await model.playLiked(shuffled: false) else { return }
+            if answer.worked { sayMissing() } else { model.show(.init(text: answer.text, symbol: answer.symbol), seconds: 4) }
             return
         }
         guard let service = list.provider, let id = list.id else { return }

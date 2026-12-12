@@ -146,7 +146,7 @@ extension SuggestionCenter {
         guard let model else { return nil }
         let name = String(localized: "Your Mix", bundle: .app)
         let day = Self.date(mix.day).map { ", " + $0.formatted(.dateTime.day().month(.wide).locale(AppLanguage.locale)) } ?? ""
-        return model.mixes.create(title: name + day, tracks: mix.tracks)
+        return model.mixes.create(title: name + day, tracks: mix.tracks.map(\.chosen))
     }
 
     /// A day's text as a date here.

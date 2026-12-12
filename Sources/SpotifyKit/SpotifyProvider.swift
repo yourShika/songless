@@ -424,10 +424,9 @@ public final class SpotifyProvider: MusicProvider {
         return try await service.artist(id: id)
     }
 
-    /// One request, the newest first.
     public func newReleases(artistID: String) async throws -> [ArtistRelease] {
         try requireSignIn()
-        return try await service.artistAlbums(artistID, groups: "album,single", limit: 10).map(ArtistRelease.init)
+        return try await service.newReleases(artistID: artistID)
     }
 
     public func playlist(id: String) async throws -> PlaylistDetail {

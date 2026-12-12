@@ -55,6 +55,8 @@ public sealed partial class ReleaseRadar
         public int Count { get; init; }
         public string? YouTubeStopped { get; init; }
         public string? DoneOn { get; init; }
+        public IReadOnlyList<string>? Untold { get; init; }
+        public string? ToldOn { get; init; }
         public IReadOnlyList<SavedRelease> Releases { get; init; } = [];
     }
 
@@ -67,6 +69,10 @@ public sealed partial class ReleaseRadar
     private string? _youTubeStopped;
     /// <summary>The day everyone due was asked: nothing is loaded to find that out again.</summary>
     private string? _doneOn;
+    /// <summary>What no notification told of yet, by <see cref="MediaItem.Id"/>.</summary>
+    private List<string> _untold = [];
+    /// <summary>The day of the last notification.</summary>
+    private string? _toldOn;
     private List<Release> _releases = [];
 
     [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
@@ -78,13 +84,15 @@ public sealed partial class ReleaseRadar
         if (saved is null) return;
         _asked = new Dictionary<string, AskedArtist>(saved.Asked, StringComparer.Ordinal);
         (_today, _count, _youTubeStopped, _doneOn) = (saved.Today, saved.Count, saved.YouTubeStopped, saved.DoneOn);
-        _releases = saved.Releases.Select(r => (r.Album is { } album ? MediaItem.Of(album) : r.Track is { } track ? MediaItem.Of(track) : null) is { } item
-            ? new Release(item, r.Artist, r.Day) : null).OfType<Release>().ToList();
+        (_untold, _toldOn) = ([.. saved.Untold ?? []], saved.ToldOn);
+        _releases = Unique(saved.Releases.Select(r => (r.Album is { } album ? MediaItem.Of(album) : r.Track is { } track ? MediaItem.Of(track) : null) is { } item
+            ? new Release(item, r.Artist, r.Day) : null).OfType<Release>());
     }
 
     public State Save() => new()
     {
         Asked = new Dictionary<string, AskedArtist>(_asked), Today = _today, Count = _count, YouTubeStopped = _youTubeStopped, DoneOn = _doneOn,
+        Untold = _untold.Count > 0 ? _untold.ToList() : null, ToldOn = _toldOn,
         Releases = _releases.Select(r => new SavedRelease((r.Item as MediaItem.AlbumItem)?.Album, (r.Item as MediaItem.TrackItem)?.Track, r.Artist, r.Day)).ToList(),
     };
 
@@ -145,16 +153,18 @@ public sealed partial class ReleaseRadar
         var answered = _asked.GetValueOrDefault(artist.Key)?.Known;
         var before = answered ?? [];
         var known = before.ToHashSet(StringComparer.Ordinal);
-        // The same one from another service, or twice in the answer (a deluxe edition beside the album keeps its name).
-        var there = _releases.Select(r => KeyOf(r.Item, r.Artist)).ToHashSet(StringComparer.Ordinal);
         var fresh = new List<Release>();
         foreach (var release in found)
         {
-            if (known.Contains(release.Item.Id) || !IsNew(release, answered is null, day) || !there.Add(KeyOf(release.Item, artist.Name))) continue;
-            fresh.Add(new Release(release.Item, artist.Name, DayText.Number(release.Date) is null ? day : release.Date![..10]));
+            if (known.Contains(release.Item.Id) || !IsNew(release, answered is null, day)) continue;
+            var date = DayText.Number(release.Date) is null ? day : release.Date![..10];
+            var one = new Release(release.Item, artist.Name, string.CompareOrdinal(date, day) < 0 ? date : day);
+            if (!_releases.Concat(fresh).Any(r => IsSame(r, one))) fresh.Add(one);
         }
-        _asked[artist.Key] = new AskedArtist(day, found.Select(r => r.Item.Id).Concat(before).Distinct(StringComparer.Ordinal).Take(200).ToList());
-        _releases = [.. fresh.Concat(_releases).Where(r => Age(r.Day, day) <= KeptDays).OrderByDescending(r => r.Day, StringComparer.Ordinal).ThenBy(r => r.Artist, StringComparer.Ordinal)];
+        // What is announced for later is new when its day has come.
+        _asked[artist.Key] = new AskedArtist(day, found.Where(r => r.Date is not { } date || Age(date, day) >= -1).Select(r => r.Item.Id).Concat(before).Distinct(StringComparer.Ordinal).Take(200).ToList());
+        _untold.AddRange(fresh.Select(r => r.Item.Id));
+        _releases = [.. Unique(fresh.Concat(_releases)).Where(r => Age(r.Day, day) <= KeptDays).OrderByDescending(r => r.Day, StringComparer.Ordinal).ThenBy(r => r.Artist, StringComparer.Ordinal)];
         return fresh;
     }
 
@@ -165,6 +175,23 @@ public sealed partial class ReleaseRadar
         return _releases.Where(r => Age(r.Day, day) <= KeptDays && !blocks.BlocksArtist(r.Artist)
             && !(r.Item is MediaItem.TrackItem { Track: var track } && blocks.Blocks(track))).ToList();
     }
+
+    /// <summary>Something was found that no notification told of.</summary>
+    public bool HasUntold => _untold.Count > 0;
+
+    /// <summary>What a notification says now: everything found since the last one, newest first. Once a day at most; what
+    /// comes later that day waits for the next one.</summary>
+    public List<Release> Tell(string day, SuggestionBlocks? blocks = null)
+    {
+        if (_untold.Count == 0 || _toldOn == day) return [];
+        var fresh = Shown(day, blocks).Where(r => _untold.Contains(r.Item.Id)).ToList();
+        _untold = [];
+        if (fresh.Count > 0) _toldOn = day;
+        return fresh;
+    }
+
+    /// <summary>The notification is off: what was found so far isn't told when it is turned on.</summary>
+    public void KeepQuiet() => _untold = [];
 
     /// <summary>Forgets the artists the listener doesn't hear any more.</summary>
     public void ForgetOthers(IEnumerable<Artist> artists)
@@ -185,8 +212,9 @@ public sealed partial class ReleaseRadar
     {
         if (DayText.Number(release.Date) is not null)
         {
-            var age = Age(release.Date![..10], day);
-            return age >= 0 && age <= (first ? RecentDays : KeptDays);
+            var age = Age(release.Date!, day);
+            // Tomorrow's is out already: the services' day begins before the one west of them.
+            return age >= -1 && age <= (first ? RecentDays : KeptDays);
         }
         if (first || release.Date is not { Length: >= 4 } date || !int.TryParse(date.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var year)
             || !int.TryParse(day.AsSpan(0, 4), NumberStyles.None, CultureInfo.InvariantCulture, out var now)) return false;
@@ -196,5 +224,23 @@ public sealed partial class ReleaseRadar
 
     private static int Age(string day, string today) => DayText.Number(day) is { } then && DayText.Number(today) is { } now ? now - then : 0;
 
-    private static string KeyOf(MediaItem item, string artist) => SongMatching.Normalize(item.Title) + "|" + (SuggestionBlocks.ArtistKey(artist) ?? "");
+    /// <summary>The same release: one by two artists found at both, one on two services, or twice in an answer (a deluxe
+    /// edition beside the album keeps its name).</summary>
+    private static bool IsSame(Release a, Release b)
+    {
+        if (a.Item.Id == b.Item.Id) return true;
+        if (SongMatching.Normalize(a.Item.Title) != SongMatching.Normalize(b.Item.Title)) return false;
+        string one = SuggestionBlocks.ArtistKey(a.Artist) ?? "", other = SuggestionBlocks.ArtistKey(b.Artist) ?? "";
+        return one == other || ArtistsOf(a.Item).Contains(other) || ArtistsOf(b.Item).Contains(one);
+    }
+
+    private static IEnumerable<string> ArtistsOf(MediaItem item) => (item switch
+    {
+        MediaItem.TrackItem { Track: var track } => track.Artists,
+        MediaItem.AlbumItem { Album: var album } => album.Artists,
+        _ => [],
+    }).Select(a => SuggestionBlocks.ArtistKey(a.Name)).OfType<string>();
+
+    /// <summary>Each once, whatever a file says: lists tell them apart by the item's id.</summary>
+    private static List<Release> Unique(IEnumerable<Release> releases) => releases.DistinctBy(r => r.Item.Id, StringComparer.Ordinal).ToList();
 }

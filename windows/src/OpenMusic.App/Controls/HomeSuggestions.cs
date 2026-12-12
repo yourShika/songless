@@ -65,9 +65,22 @@ public sealed partial class HomeSuggestions : StackPanel
 
     private void DrawAll()
     {
-        DrawPlaces();
-        DrawForYou();
-        DrawRadar();
+        Draw(DrawPlaces);
+        Draw(DrawForYou);
+        Draw(DrawRadar);
+    }
+
+    /// <summary>A part that can't be drawn stays out of sight: Home's own shelves come whatever happens here.</summary>
+    private static void Draw(Action part)
+    {
+        try
+        {
+            part();
+        }
+        catch (Exception e)
+        {
+            Log.Error($"home: {part.Method.Name}: {e.GetType().Name}: {Log.Redact(e.Message)}");
+        }
     }
 
     private void PlacesChanged() => Later(_places, DrawPlaces);
@@ -86,7 +99,7 @@ public sealed partial class HomeSuggestions : StackPanel
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
             _due.Remove(part);
-            if (_shown) draw();
+            if (_shown) Draw(draw);
         });
     }
 
@@ -245,7 +258,8 @@ public sealed partial class HomeSuggestions : StackPanel
         _radar.Children.Clear();
         if (releases.Count == 0) return;
         var shelf = new Shelf("release-radar", T("Release Radar"), ShelfStyle.Carousel, [.. releases.Select(r => r.Item)]);
-        var lines = releases.ToDictionary(r => r.Item.Id, RadarPage.Line);
+        var lines = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var release in releases) lines[release.Item.Id] = RadarPage.Line(release);
         _radar.Children.Add(new ShelfView
         {
             OpenAll = () => ShellPage.Current.Navigate("radar"),

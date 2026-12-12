@@ -839,9 +839,44 @@ public sealed partial class LibraryViewModel : PageViewModel
         return all.Count == 0 && failure is not null ? throw failure : all;
     }
 
-    /// <summary>The artists followed on a service, from the list kept when there is one.</summary>
-    internal static async Task<IEnumerable<OpenMusic.Core.Suggestions.ReleaseRadar.Artist>> FollowedAsync(IMusicProvider service) =>
-        (await LoadAll(service, LibraryKind.Artists)).OfType<MediaItem.ArtistItem>()
+    /// <summary>A service's list without asking for much: all of it when it was loaded anyway, else its first pages until
+    /// there are <paramref name="enough"/> items, a second apart. They are kept, so it is asked once a day.</summary>
+    private static Task<List<MediaItem>> StartOfAsync(IMusicProvider service, LibraryKind kind, int enough, string day)
+    {
+        if (Services.Cache.TryGet<List<MediaItem>>(Key(kind, service), out var whole)) return Task.FromResult(whole);
+        return Services.Cache.GetAsync($"library:start:{kind}:{day}:{service.Id.RawValue()}", async () =>
+        {
+            var start = new List<MediaItem>();
+            var used = new HashSet<string>(StringComparer.Ordinal);
+            string? next = null;
+            do
+            {
+                if (next is not null) await Task.Delay(1000);
+                var page = await service.LibraryAsync(kind, next);
+                start.AddRange(page.Items);
+                next = page.Continuation is { } c && used.Add(c) ? c : null;
+            } while (next is not null && start.Count < enough);
+            return start;
+        });
+    }
+
+    /// <summary>The liked songs as far as they are known, for what Songless does by itself: the whole lists when they were
+    /// loaded, else each service's first page (the newest), asked once on <paramref name="day"/>. A service that fails is left
+    /// out.</summary>
+    internal static async Task<List<Track>> KnownLikedSongsAsync(string day)
+    {
+        var all = new List<Track>();
+        foreach (var service in ServiceSets.Library)
+        {
+            try { all.AddRange((await StartOfAsync(service, LibraryKind.LikedSongs, 1, day)).OfType<MediaItem.TrackItem>().Select(t => t.Track)); }
+            catch (Exception e) when (e is not OperationCanceledException) { Log.Info($"your mix: no liked songs from {service.Id.RawValue()}: {Log.Redact(e.Message)}"); }
+        }
+        return all;
+    }
+
+    /// <summary>The artists followed on a service, as many as Release Radar looks at.</summary>
+    internal static async Task<IEnumerable<OpenMusic.Core.Suggestions.ReleaseRadar.Artist>> FollowedAsync(IMusicProvider service, string day) =>
+        (await StartOfAsync(service, LibraryKind.Artists, OpenMusic.Core.Suggestions.ReleaseRadar.ArtistLimit, day)).OfType<MediaItem.ArtistItem>()
             .Select(a => new OpenMusic.Core.Suggestions.ReleaseRadar.Artist(a.Artist.Name, a.Artist.Provider, a.Artist.ProviderID));
 
     /// <summary>After Add to / Remove from Library: every library list asks again.</summary>

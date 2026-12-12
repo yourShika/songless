@@ -13,6 +13,13 @@ public enum Finds {
         return seconds >= length * 0.7
     }
 
+    /// Whether `song` is the one a radio was started from: the listener's own choice, no suggestion. A stand-in may play for
+    /// it, and a radio may have been started from that.
+    /// - Parameter radio: the radio's seed, as its context names it.
+    public static func isSeed(_ song: Track, of radio: String) -> Bool {
+        radio == song.providerID || radio == song.chosen.providerID
+    }
+
     /// What is already known about a song when it was heard.
     public struct Known: Sendable, Equatable {
         /// It is in the list, or was kept or let go (also as another service's copy).
