@@ -47,7 +47,7 @@ struct EqualizerPage: View {
                                     .font(.subheadline.weight(.semibold))
                                     .padding(.horizontal, 14)
                                     .padding(.vertical, 7)
-                                    .foregroundStyle(on ? Color.white : Color.primary)
+                                    .foregroundStyle(on ? Color.onAccent : Color.primary)
                                     .background(on ? AnyShapeStyle(Color.songless.gradient) : AnyShapeStyle(.fill.tertiary), in: .capsule)
                             }
                             .buttonStyle(.plain)

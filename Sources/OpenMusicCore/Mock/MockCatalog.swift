@@ -123,6 +123,14 @@ public struct MockCatalog: Sendable {
         playlistTracks[playlist.providerID] = []
     }
 
+    /// False when there is no such playlist.
+    public mutating func removePlaylist(_ playlistID: String) -> Bool {
+        guard let i = playlists.firstIndex(where: { $0.providerID == playlistID }) else { return false }
+        playlists.remove(at: i)
+        playlistTracks[playlistID] = nil
+        return true
+    }
+
     public mutating func append(_ tracks: [Track], to playlistID: String) {
         playlistTracks[playlistID, default: []].append(contentsOf: tracks)
         if let i = playlists.firstIndex(where: { $0.providerID == playlistID }) {

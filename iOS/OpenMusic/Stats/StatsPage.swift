@@ -1,7 +1,7 @@
 import OpenMusicCore
 import SwiftUI
 
-/// History › Stats: what was played, from every service, for a week, a month, a year or all time, with the yearly
+/// Library › Stats & Recap, and the button in History: what was played, from every service, for a week, a month, a year or all time, with the yearly
 /// Recap on top.
 struct StatsPage: View {
     enum Period: String, CaseIterable, Identifiable {
@@ -20,6 +20,8 @@ struct StatsPage: View {
     @Environment(AppModel.self) private var model
     @State private var period = Period.month
     @State private var recapYear: RecapYear?
+    /// Top Songs shows all 25, not the first 10.
+    @State private var showsAllSongs = false
 
     struct RecapYear: Identifiable { let year: Int; var id: Int { year } }
 
@@ -92,40 +94,28 @@ struct StatsPage: View {
                 }
                 Section("Top Artists") {
                     ForEach(Array(stats.topArtists.prefix(5).enumerated()), id: \.element.id) { index, artist in
-                        HStack(spacing: 12) {
-                            Text("\(index + 1)").font(.headline.monospacedDigit()).foregroundStyle(.secondary).frame(width: 22)
-                            ArtworkView(artwork: artist.artwork, points: 44, placeholder: "music.mic")
-                                .frame(width: 44, height: 44)
-                                .clipShape(.circle)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(artist.name).font(.body.weight(.semibold)).lineLimit(1)
-                                Text("\(artist.plays) plays · \(artist.minutes) min").font(.subheadline).foregroundStyle(.secondary)
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
+                        StatsArtistRow(rank: index + 1, artist: artist)
                     }
                 }
                 Section("Top Songs") {
-                    let songs = Array(stats.topSongs.prefix(10))
+                    let songs = Array(stats.topSongs.prefix(showsAllSongs ? 25 : 10))
                     ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
-                        Button {
+                        SongRow(track: song.track, leading: .rankedArtwork(index + 1),
+                                subtitle: [String(localized: "\(song.plays) plays", bundle: .app), song.track.artistLine]
+                                    .filter { !$0.isEmpty }.joined(separator: " · ")) {
                             model.play(songs.map(\.track), startAt: index,
                                        from: PlaybackContext(kind: .other, id: "stats", title: String(localized: "Top Songs", bundle: .app)))
-                        } label: {
-                            HStack(spacing: 12) {
-                                Text("\(index + 1)").font(.headline.monospacedDigit()).foregroundStyle(.secondary).frame(width: 22)
-                                ArtworkView(artwork: song.track.artwork, points: 44)
-                                    .frame(width: 44, height: 44)
-                                    .clipShape(.rect(cornerRadius: 6))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(song.track.displayTitle).font(.body.weight(.semibold)).lineLimit(1)
-                                    Text(song.track.artistLine).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                                Spacer(minLength: 8)
-                                Text("\(song.plays)×").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                            }
                         }
-                        .buttonStyle(.plain)
+                    }
+                    if stats.topSongs.count > 10 {
+                        Button {
+                            withAnimation { showsAllSongs.toggle() }
+                        } label: {
+                            if showsAllSongs { Text("Show Less") } else { Text("Show All \(stats.topSongs.count)") }
+                        }
+                    }
+                    Button("Save as Playlist", systemImage: "text.badge.plus") {
+                        model.saveTopSongs(stats, title: playlistName)
                     }
                 }
                 Section {
@@ -143,6 +133,102 @@ struct StatsPage: View {
         .animation(.snappy, value: period)
         .fullScreenCover(item: $recapYear) { year in
             RecapView(year: year.year, stats: ListeningStats.year(year.year, model.playLog.plays))
+                .sheetToasts()
+        }
+    }
+
+    /// "Top Songs 2026", or the stretch and the day it ended: "Top Songs · Week · Dec 12, 2026".
+    private var playlistName: String {
+        let songs = String(localized: "Top Songs", bundle: .app)
+        if period == .year { return "\(songs) \(String(Calendar.current.component(.year, from: Date())))" }
+        let stretch = switch period {
+        case .week: String(localized: "Week", bundle: .app)
+        case .month: String(localized: "Month", bundle: .app)
+        default: String(localized: "All Time", bundle: .app)
+        }
+        return [songs, stretch, Date().formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: model.locale))].joined(separator: " · ")
+    }
+}
+
+extension AppModel {
+    /// A Songless playlist of the most played songs (up to 25).
+    func saveTopSongs(_ stats: ListeningStats, title: String) {
+        let mix = mixes.create(title: title, tracks: stats.topSongs.map(\.track))
+        show(Toast(text: String(localized: "Saved as \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
+    }
+
+    /// The artist's page as the log knows it, while its service can show it (Spotify can't when signed out).
+    func knownArtist(_ artist: ListeningStats.ArtistCount) -> Artist? {
+        guard let id = artist.artistID, browseProviders(.search).contains(where: { $0.id == artist.provider }) else { return nil }
+        return Artist(providerID: id, provider: artist.provider, name: artist.name)
+    }
+
+    /// The page of an artist from the stats. Without a page it can open, the artist of exactly that name is looked up,
+    /// on the service the songs came from first.
+    func openArtist(_ artist: ListeningStats.ArtistCount) {
+        if let known = knownArtist(artist) { return open(.artist(known)) }
+        Task {
+            let services = browseProviders(.search).sorted { ($0.id == artist.provider ? 0 : 1) < ($1.id == artist.provider ? 0 : 1) }
+            for service in services {
+                let found = (try? await service.search(artist.name, scope: .artists).artists) ?? []
+                if let match = found.first(where: { $0.name.localizedCaseInsensitiveCompare(artist.name) == .orderedSame }) {
+                    return open(.artist(match))
+                }
+            }
+            show(Toast(text: String(localized: "No page found for \(artist.name)", bundle: .app), symbol: "music.mic"))
+        }
+    }
+}
+
+/// The row that opens Stats in the Library.
+struct StatsRowLabel: View {
+    var body: some View {
+        HStack(spacing: 14) {
+            ColorTile(symbol: "chart.bar.fill", color: .blue)
+            Text("Stats & Recap").font(.title3.weight(.medium))
+        }
+        .padding(.vertical, 3)
+    }
+}
+
+/// One of the top artists: opens the artist's page; the menu is the artist's, as elsewhere.
+private struct StatsArtistRow: View {
+    let rank: Int
+    let artist: ListeningStats.ArtistCount
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button { model.openArtist(artist) } label: {
+            HStack(spacing: 12) {
+                Text("\(rank)").font(.headline.monospacedDigit()).foregroundStyle(.secondary).frame(width: 22)
+                ArtworkView(artwork: artist.artwork, points: 44, placeholder: "music.mic")
+                    .frame(width: 44, height: 44)
+                    .clipShape(.circle)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(artist.name).font(.body.weight(.semibold)).lineLimit(1)
+                    Text("\(artist.plays) plays · \(artist.minutes) min").font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                Menu { menu } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.secondaryText)
+                        .frame(width: 30, height: 44)
+                        .contentShape(.rect)
+                }
+                .accessibilityLabel(Text("More for \(artist.name)"))
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .contextMenu { menu }
+    }
+
+    @ViewBuilder private var menu: some View {
+        Button("Go to Artist", systemImage: "music.mic") { model.openArtist(artist) }
+        if let known = model.knownArtist(artist) {
+            Divider()
+            ItemMenu(item: .artist(known))
         }
     }
 }
@@ -279,11 +365,12 @@ struct RecapBanner: View {
     let year: Int
     let open: () -> Void
     @State private var phase = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: open) {
             ZStack(alignment: .bottomLeading) {
-                RecapMesh(colors: RecapView.palettes[0], moving: true)
+                RecapMesh(colors: RecapView.palettes[0], moving: !reduceMotion)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("YOUR RECAP").font(.caption.weight(.heavy)).tracking(2).opacity(0.8)
                     Text(verbatim: String(year)).font(.system(size: 54, weight: .black, design: .rounded))

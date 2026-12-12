@@ -347,7 +347,7 @@ struct LoadFailedView: View {
             TileUnavailableView(title: "You're Offline", symbol: "wifi.slash", color: .orange,
                                 message: Text("Downloaded songs play without a connection.")) {
                 if !model.downloads.songs.isEmpty {
-                    Button("Show Downloads") { model.open(.downloads) }
+                    Button { model.open(.downloads) } label: { Text("Show Downloads").onAccentLabel() }
                         .buttonStyle(.glassProminent)
                         .tint(Color.songless)
                 }

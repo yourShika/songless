@@ -53,7 +53,7 @@ struct HistoryTab: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { StatsPage() } label: { Image(systemName: "chart.bar.xaxis") }
+                    NavigationLink(value: Route.stats) { Image(systemName: "chart.bar.xaxis") }
                         .accessibilityLabel("Stats")
                 }
                 ToolbarItem(placement: .topBarTrailing) { AccountButton() }

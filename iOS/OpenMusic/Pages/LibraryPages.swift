@@ -85,6 +85,7 @@ private struct SignedOutLibrary: View {
                                 model.signInProvider = provider.id
                             } label: {
                                 Label { Text("Sign In to \(provider.id.displayName)") } icon: { ServiceMark(id: provider.id, size: 16) }
+                                    .onAccentLabel()
                                     .frame(maxWidth: 260)
                             }
                             .buttonStyle(.glassProminent)
@@ -93,6 +94,16 @@ private struct SignedOutLibrary: View {
                     }
                 }
                 .padding(.top, 24)
+                NavigationLink(value: Route.stats) {
+                    HStack {
+                        StatsRowLabel()
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, Metrics.gutter)
                 if !model.downloads.songs.isEmpty {
                     NavigationLink(value: Route.downloads) { DownloadsRow.label(model) }
                         .buttonStyle(.plain)
@@ -112,6 +123,8 @@ private struct LibraryHome: View {
     var body: some View {
         List {
             Section {
+                NavigationLink(value: Route.stats) { StatsRowLabel() }
+                    .listRowBackground(Color.clear)
                 ForEach([LibraryKind.likedSongs, .playlists, .albums, .artists, .songs], id: \.self) { kind in
                     NavigationLink(value: Route.library(kind)) {
                         HStack(spacing: 14) {

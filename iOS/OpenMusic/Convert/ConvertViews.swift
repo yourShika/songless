@@ -12,6 +12,7 @@ struct ConvertSheet: View {
     @State private var session: ConvertSession?
     @State private var preview: PreviewPlayer?
     @State private var path: [ConvertEditorRoute] = []
+    @State private var asksToLeave = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -29,13 +30,27 @@ struct ConvertSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .cancel) { dismiss() }
+                    Button("Cancel", role: .cancel) {
+                        if session?.phase == .filling {
+                            session?.stopFilling()
+                        } else if session?.phase == .review, session?.hasChanges == true {
+                            asksToLeave = true
+                        } else {
+                            dismiss()
+                        }
+                    }
+                    .confirmationDialog("Discard this transfer?", isPresented: $asksToLeave, titleVisibility: .visible) {
+                        Button("Discard", role: .destructive) { dismiss() }
+                        Button("Keep Checking", role: .cancel) {}
+                    } message: {
+                        Text("Nothing is created yet. Your choices are kept for the next time.")
+                    }
                 }
             }
         }
         .tint(Color.songless)
         .modifier(PartialListAlert(active: true))
-        .interactiveDismissDisabled(session?.phase == .creating)
+        .interactiveDismissDisabled(staysOpen)
         .onAppear {
             if session == nil {
                 session = ConvertSession(source: request.source, model: model)
@@ -54,6 +69,16 @@ struct ConvertSheet: View {
         }
     }
 
+    /// A swipe down doesn't close it while the playlist is made, or once songs were picked by hand.
+    private var staysOpen: Bool {
+        guard let session else { return false }
+        return switch session.phase {
+        case .creating, .filling, .deleting: true
+        case .review: session.hasChanges
+        default: false
+        }
+    }
+
     @ViewBuilder
     private func content(_ session: ConvertSession, _ preview: PreviewPlayer) -> some View {
         switch session.phase {
@@ -63,6 +88,16 @@ struct ConvertSheet: View {
             ConvertProgress(session: session)
         case .review, .creating:
             ConvertReview(session: session, preview: preview, path: $path)
+        case .filling:
+            ConvertFilling(session: session)
+        case .stopped(let reason):
+            ConvertStopped(session: session, reason: reason)
+        case .deleting:
+            VStack(spacing: 18) {
+                ProgressView()
+                Text("Deleting the playlist…").foregroundStyle(.secondaryText)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let message):
             TileUnavailableView(title: "Can't Convert", symbol: "exclamationmark.triangle.fill", color: .orange, message: Text(message))
         }
@@ -90,6 +125,27 @@ private struct ConvertTargetList: View {
                     Text(sourceLine).font(.subheadline).foregroundStyle(.secondaryText)
                 }
                 .padding(.vertical, 2)
+            }
+            let unfinished = session.unfinished
+            if !unfinished.isEmpty {
+                Section {
+                    ForEach(unfinished, id: \.playlist.id) { job in
+                        Button { session.showUnfinished(job) } label: {
+                            HStack(spacing: 12) {
+                                ServiceMark(id: job.target, size: 34)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Continue on \(job.target.displayName)").foregroundStyle(.primary)
+                                    Text("“\(job.playlist.title)”: \(job.done) of \(job.tracks.count) songs are in")
+                                        .font(.footnote).foregroundStyle(.secondaryText)
+                                }
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Not Finished")
+                } footer: {
+                    Text("This conversion broke off. The missing songs go into the same playlist.")
+                }
             }
             Section {
                 ForEach(ProviderID.allCases, id: \.self) { (id: ProviderID) in
@@ -165,6 +221,64 @@ private struct ConvertProgress: View {
             Spacer()
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// The playlist exists and gets its songs.
+private struct ConvertFilling: View {
+    let session: ConvertSession
+
+    var body: some View {
+        let done = session.pending?.done ?? 0, total = max(1, session.pending?.tracks.count ?? 1)
+        VStack(spacing: 18) {
+            Spacer()
+            ProgressView(value: Double(done), total: Double(total))
+                .tint(Color.songless)
+                .padding(.horizontal, 40)
+            Text("Adding songs on \(session.target?.displayName ?? "")…").font(.headline)
+            Text("\(done) of \(total)").monospacedDigit().foregroundStyle(.secondaryText)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// It broke off with some songs in: go on, delete the playlist, or leave it as it is.
+private struct ConvertStopped: View {
+    let session: ConvertSession
+    let reason: String
+    @State private var asksToDelete = false
+
+    var body: some View {
+        if let job = session.pending {
+            TileUnavailableView(title: "Not Finished", symbol: "pause.fill", color: .orange, message: message(job)) {
+                VStack(spacing: 14) {
+                    Button { session.resume(job) } label: {
+                        Text("Keep Going").onAccentLabel().frame(maxWidth: 260, minHeight: 30)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .tint(Color.songless)
+                    Button { session.keepPending() } label: {
+                        Text("Leave It as It Is").frame(maxWidth: 260, minHeight: 30)
+                    }
+                    .buttonStyle(.glass)
+                    Button("Delete Playlist", role: .destructive) { asksToDelete = true }
+                        .frame(minHeight: 44)
+                        .confirmationDialog("Delete “\(job.playlist.title)” from \(job.target.displayName)?", isPresented: $asksToDelete,
+                                            titleVisibility: .visible) {
+                            Button("Delete Playlist", role: .destructive) { session.deletePending() }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text("This can't be undone.")
+                        }
+                }
+            }
+        }
+    }
+
+    private func message(_ job: PendingConversion) -> Text {
+        let state = String(localized: "\(job.done) of \(job.tracks.count) songs are in “\(job.playlist.title)” on \(job.target.displayName).", bundle: .app)
+        return Text(verbatim: reason.isEmpty ? state : state + "\n\n" + reason)
     }
 }
 
@@ -284,6 +398,7 @@ private struct ConvertReview: View {
                     }
                 }
                 .font(.headline)
+                .onAccentLabel()
                 .frame(maxWidth: .infinity, minHeight: 30)
             }
             .buttonStyle(.glassProminent)

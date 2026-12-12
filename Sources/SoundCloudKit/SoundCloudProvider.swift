@@ -450,6 +450,11 @@ public final class SoundCloudProvider: MusicProvider {
         return SCMap.playlist(made)
     }
 
+    public func deletePlaylist(id: String) async throws {
+        _ = try signedInUser()
+        try await client.write("DELETE", "/playlists/\(id)")
+    }
+
     /// SoundCloud edits a playlist as a whole: its current tracks are read, the new ones appended, and the list sent back.
     public func add(_ tracks: [Track], toPlaylist playlistID: String) async throws {
         guard !tracks.isEmpty else { return }

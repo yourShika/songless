@@ -25,6 +25,8 @@ import UIKit
 
     /// The accent: light on dark, deep on light.
     private(set) var color: Color
+    /// Text and symbols on something filled with the accent: black on the light shade, white on the deep one.
+    private(set) var onColor: Color
     /// The wash of color behind pages, in the accent's hue.
     private(set) var glow: Color
     @ObservationIgnored private var current: AccentShades
@@ -36,6 +38,7 @@ import UIKit
         self.choice = choice
         current = shades
         color = Self.color(shades)
+        onColor = Self.onColor(shades)
         glow = Self.glow(shades)
     }
 
@@ -60,6 +63,7 @@ import UIKit
         current = next
         withAnimation(.easeInOut(duration: 0.5)) {
             color = Self.color(next)
+            onColor = Self.onColor(next)
             glow = Self.glow(next)
         }
     }
@@ -77,6 +81,11 @@ import UIKit
         return Color(UIColor { @Sendable traits in traits.userInterfaceStyle == .dark ? dark : light })
     }
 
+    private static func onColor(_ shades: AccentShades) -> Color {
+        let dark = uiColor(AccentShades.text(on: shades.light2)), light = uiColor(AccentShades.text(on: shades.dark1))
+        return Color(UIColor { @Sendable traits in traits.userInterfaceStyle == .dark ? dark : light })
+    }
+
     private static func glow(_ shades: AccentShades) -> Color {
         // The sea green's own is the ribbon's glow from the icon: #3F6B6F.
         shades == .songless ? Color(red: 0.247, green: 0.420, blue: 0.435) : Color(uiColor: uiColor(shades.dark1)).mix(with: Color(white: 0.4), by: 0.35)
@@ -91,6 +100,20 @@ import UIKit
         func byte(_ x: Float) -> UInt8 { UInt8((min(1, max(0, x)) * 255).rounded()) }
         return .init(byte(c.red), byte(c.green), byte(c.blue))
     }
+}
+
+/// The label of a button filled with the accent (`.glassProminent`, `.borderedProminent`), which the system would write
+/// in white whatever the color; a disabled one keeps the system's gray.
+private struct OnAccentLabel: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(isEnabled ? AnyShapeStyle(Color.onAccent) : AnyShapeStyle(.secondary))
+    }
+}
+
+extension View {
+    func onAccentLabel() -> some View { modifier(OnAccentLabel()) }
 }
 
 /// Hands the playing song's colors to the accent. An empty view of its own, so the root doesn't redraw with every song.

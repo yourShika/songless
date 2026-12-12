@@ -449,6 +449,7 @@ private struct PlaylistContent: View {
                 removed = []
                 continuation = nil
             }
+            .sheetToasts()
         }
     }
 

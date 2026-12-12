@@ -28,6 +28,8 @@ struct ConvertRow: Identifiable {
     var skipped = false
     /// The choice was made in an earlier conversion.
     var remembered = false
+    /// The listener picked the choice here.
+    var picked = false
     /// The search failed (network), not "nothing found".
     var failed = false
 
@@ -51,6 +53,12 @@ struct ConvertCandidate: Identifiable, Hashable {
 final class ConvertSession {
     enum Phase: Equatable {
         case choosing, loading, matching, review, creating
+        /// The playlist exists on the service and gets its songs (`pending`).
+        case filling
+        /// That broke off: some songs are in. It can go on from there.
+        case stopped(String)
+        /// The unfinished playlist is being deleted.
+        case deleting
         case failed(String)
     }
 
@@ -67,6 +75,10 @@ final class ConvertSession {
     var name: String
     /// Adds "(from Spotify)" to the new playlist's name.
     var namesOrigin = false
+    /// Songs were picked or skipped here: leaving asks first.
+    private(set) var hasChanges = false
+    /// The playlist being filled, or one that broke off.
+    private(set) var pending: PendingConversion?
     @ObservationIgnored private var work: Task<Void, Never>?
 
     init(source: ConvertSource, model: AppModel) {
@@ -114,6 +126,7 @@ final class ConvertSession {
     func start(_ target: ProviderID?) {
         work?.cancel()
         self.target = target
+        hasChanges = false
         phase = .loading
         work = Task {
             guard let tracks = await loadSource(), !Task.isCancelled else { return }
@@ -141,8 +154,10 @@ final class ConvertSession {
     }
 
     func cancel() {
-        work?.cancel()
+        // A deletion the listener confirmed goes through, also when the sheet closes.
+        if phase != .deleting { work?.cancel() }
         work = nil
+        ConvertMemory.shared.flush()
     }
 
     private func loadSource() async -> [Track]? {
@@ -257,11 +272,28 @@ final class ConvertSession {
         rows[i].choice = track
         rows[i].skipped = false
         rows[i].remembered = false
+        rows[i].picked = true
+        keep(rows[i])
     }
 
     func setSkipped(_ skipped: Bool, for rowID: Int) {
         guard let i = rows.firstIndex(where: { $0.id == rowID }) else { return }
         rows[i].skipped = skipped
+        keep(rows[i])
+    }
+
+    /// Every pick and every skip is saved at once, so nothing is lost when the sheet closes before the playlist is made.
+    private func keep(_ row: ConvertRow) {
+        hasChanges = true
+        guard let target, row.source.provider != target else { return }
+        if row.skipped {
+            ConvertMemory.shared.note(row.source, nil, on: target)
+        } else if let choice = row.choice, row.picked || row.remembered {
+            ConvertMemory.shared.note(row.source, choice, on: target)
+        } else {
+            // Not skipped after all, and no choice of the listener's own.
+            ConvertMemory.shared.forget(row.source, on: target)
+        }
     }
 
     func row(_ id: Int) -> ConvertRow? { rows.first { $0.id == id } }
@@ -303,16 +335,10 @@ final class ConvertSession {
                 let origin = sourceProvider?.displayName ?? "Songless"
                 let playlist = try await provider.createPlaylist(title: finalName,
                                                                  description: String(localized: "Converted from \(origin) with Songless.", bundle: .app))
-                let size = provider.playlistEditBatchSize ?? 50
-                for start in stride(from: 0, to: tracks.count, by: size) {
-                    try Task.checkCancellation()
-                    try await provider.add(Array(tracks[start..<min(tracks.count, start + size)]), toPlaylist: playlist.providerID)
-                }
-                diag("convert", "created \(target.displayName) playlist with \(tracks.count) songs")
-                model.noteLibraryEdit(.playlist(playlist), added: true)
-                var shown = playlist
-                shown.trackCount = tracks.count
-                finish(.playlist(shown), text: String(localized: "Created \(playlist.title) on \(target.displayName)", bundle: .app))
+                let job = PendingConversion(source: sourceKey, target: target, playlist: playlist, tracks: tracks, date: Date())
+                PendingConversions.shared.save(job)
+                model.cache.invalidate(prefix: "library")
+                await fill(job, with: provider)
             } catch {
                 diag("convert", "creating the \(target.displayName) playlist failed: \(error.localizedDescription)")
                 phase = .review
@@ -320,6 +346,127 @@ final class ConvertSession {
             }
         }
     }
+
+    // MARK: Going on after a break
+
+    /// What the source is remembered by.
+    private var sourceKey: String {
+        switch source {
+        case .item(let item): item.id
+        case .mix(let id): "mix:\(id.uuidString)"
+        }
+    }
+
+    /// Conversions of this source that broke off earlier.
+    var unfinished: [PendingConversion] { PendingConversions.shared.of(sourceKey) }
+
+    /// Adds the songs that are missing, batch by batch. Each batch that went through is written down, so going on never
+    /// starts over.
+    private func fill(_ job: PendingConversion, with provider: any MusicProvider) async {
+        var job = job
+        pending = job
+        phase = .filling
+        do {
+            let size = provider.playlistEditBatchSize ?? 50
+            while !job.isFinished {
+                try Task.checkCancellation()
+                let batch = job.next(size)
+                try await provider.add(batch, toPlaylist: job.playlist.providerID)
+                job.added(batch.count)
+                pending = job
+                PendingConversions.shared.save(job)
+            }
+            diag("convert", "created \(job.target.displayName) playlist with \(job.tracks.count) songs")
+            PendingConversions.shared.remove(job)
+            var shown = job.playlist
+            shown.trackCount = job.tracks.count
+            model.noteLibraryEdit(.playlist(shown), added: true)
+            finish(.playlist(shown), text: String(localized: "Created \(shown.title) on \(job.target.displayName)", bundle: .app))
+        } catch {
+            diag("convert", "filling the \(job.target.displayName) playlist stopped at \(job.done) of \(job.tracks.count): \(error.localizedDescription)")
+            phase = .stopped(Self.reason(error))
+        }
+    }
+
+    /// What to say about a break; nothing when the listener stopped it.
+    private static func reason(_ error: any Error) -> String {
+        Task.isCancelled || error is CancellationError ? "" : error.localizedDescription
+    }
+
+    /// Cancel while songs are added: stops after what is in, and asks what to do with the playlist (`.stopped`).
+    func stopFilling() {
+        guard phase == .filling else { return }
+        work?.cancel()
+    }
+
+    /// One that broke off earlier: asks what to do with it before anything is sent.
+    func showUnfinished(_ job: PendingConversion) {
+        guard phase == .choosing else { return }
+        target = job.target
+        pending = job
+        phase = .stopped("")
+    }
+
+    /// Goes on where it broke off, in the same playlist.
+    func resume(_ job: PendingConversion) {
+        guard isStopped else { return }
+        if let reason = unavailableReason(job.target) {
+            phase = .stopped(reason)
+            return
+        }
+        guard let provider = model.provider(job.target) else { return }
+        phase = .filling
+        work = Task {
+            var job = job
+            do {
+                // Spotify adds a song again when it's sent again. The request that failed may have gone through without
+                // its answer arriving, so what is in the playlist now is counted first. The others skip such songs.
+                if job.target == .spotify, let count = try await provider.uncachedPlaylist(id: job.playlist.providerID).playlist.trackCount {
+                    job.settle(count: count, batch: provider.playlistEditBatchSize ?? 50)
+                }
+            } catch {
+                phase = .stopped(Self.reason(error))
+                return
+            }
+            await fill(job, with: provider)
+        }
+    }
+
+    /// Deletes the unfinished playlist on its service.
+    func deletePending() {
+        guard let job = pending, isStopped, let provider = model.provider(job.target) else { return }
+        phase = .deleting
+        work = Task {
+            do {
+                do {
+                    try await provider.deletePlaylist(id: job.playlist.providerID)
+                } catch ProviderError.notFound {
+                    // Gone already.
+                }
+                PendingConversions.shared.remove(job)
+                model.noteLibraryEdit(.playlist(job.playlist), added: false)
+                pending = nil
+                model.show(AppModel.Toast(text: String(localized: "Deleted “\(job.playlist.title)”", bundle: .app), symbol: "trash"))
+                // Back to the checked songs, or to the choice of service when it was picked up from there.
+                phase = rows.isEmpty ? .choosing : .review
+            } catch {
+                diag("convert", "deleting the unfinished playlist failed: \(error.localizedDescription)")
+                phase = .stopped(error.localizedDescription)
+            }
+        }
+    }
+
+    /// Leaves the playlist with the songs it has.
+    func keepPending() {
+        guard let job = pending, isStopped else { return }
+        PendingConversions.shared.remove(job)
+        var shown = job.playlist
+        shown.trackCount = job.done
+        model.noteLibraryEdit(.playlist(shown), added: true)
+        created = .playlist(shown)
+    }
+
+    private var isStopped: Bool { if case .stopped = phase { true } else { false } }
 
     /// Set when the new playlist exists: the sheet closes and the page opens.
     private(set) var created: Route?
@@ -373,7 +520,40 @@ final class ConvertMemory {
 
     func choice(for song: Track, on target: ProviderID) -> Entry? { load()[Self.key(song, target)] }
 
+    private var saving: Task<Void, Never>?
+
+    /// One choice (nil: skipped), saved a moment later together with the ones that follow.
+    func note(_ song: Track, _ choice: Track?, on target: ProviderID) {
+        var all = load()
+        all[Self.key(song, target)] = Entry(track: choice, date: Date())
+        entries = all
+        saveSoon()
+    }
+
+    func forget(_ song: Track, on target: ProviderID) {
+        var all = load()
+        guard all.removeValue(forKey: Self.key(song, target)) != nil else { return }
+        entries = all
+        saveSoon()
+    }
+
+    private func saveSoon() {
+        saving?.cancel()
+        saving = Task {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { flush() }
+        }
+    }
+
+    /// Saves now what `note` and `forget` changed.
+    func flush() {
+        guard saving != nil else { return }
+        remember([], on: .youtubeMusic)
+    }
+
     func remember(_ choices: [(song: Track, choice: Track?)], on target: ProviderID) {
+        saving?.cancel()
+        saving = nil
         var all = load()
         let now = Date()
         for (song, choice) in choices { all[Self.key(song, target)] = Entry(track: choice, date: now) }

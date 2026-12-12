@@ -594,6 +594,10 @@ public final class YouTubeMusicProvider: MusicProvider {
         return Playlist(providerID: id, provider: .youtubeMusic, title: title, owner: authStatus.accountName, trackCount: 0, summary: description, isEditable: true)
     }
 
+    public func deletePlaylist(id: String) async throws {
+        try await client.deletePlaylist(id)
+    }
+
     public func add(_ tracks: [Track], toPlaylist playlistID: String) async throws {
         guard !tracks.isEmpty else { return }
         try await client.editPlaylist(playlistID, edits: tracks.map { .add(videoId: $0.providerID) })

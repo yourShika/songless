@@ -230,7 +230,7 @@ struct FlowSongLine: View {
             if !offline { lab.request(track, model: model) }
         }
         .sheet(isPresented: $editing) {
-            if let next { TransitionEditor(a: track, b: next) }
+            if let next { TransitionEditor(a: track, b: next).sheetToasts() }
         }
     }
 }

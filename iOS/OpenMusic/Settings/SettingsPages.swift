@@ -92,64 +92,79 @@ struct PlaybackSettingsPage: View {
 
 // MARK: Crossfade
 
+extension PlaybackSettings {
+    /// None, Crossfade or Flow, read from the two settings behind it. Reading changes nothing.
+    var transitionMode: TransitionMode { TransitionMode(flow: flow, crossfadeSeconds: crossfadeSeconds) }
+
+    /// Picks one. The crossfade's length comes back when it's picked again.
+    func pick(_ mode: TransitionMode) {
+        guard mode != transitionMode else { return }
+        let defaults = UserDefaults.standard, lastKey = "playback.crossfadeLast"
+        if crossfadeSeconds >= 1 { defaults.set(crossfadeSeconds, forKey: lastKey) }
+        let next = mode.settings(crossfadeSeconds: crossfadeSeconds, last: defaults.double(forKey: lastKey))
+        if next.crossfadeSeconds != crossfadeSeconds { crossfadeSeconds = next.crossfadeSeconds }
+        if next.flow != flow { flow = next.flow }
+    }
+}
+
+extension TransitionMode {
+    var title: LocalizedStringKey {
+        switch self {
+        case .none: "None"
+        case .crossfade: "Crossfade"
+        case .flow: "Flow"
+        }
+    }
+
+    var detail: LocalizedStringKey {
+        switch self {
+        case .none: "The next song starts when this one is over."
+        case .crossfade: "The end of one song overlaps the start of the next."
+        case .flow: "Songs flow into each other like a mix, on the beat."
+        }
+    }
+}
+
+/// Settings › Transitions: one choice, and below it only what belongs to that choice.
 struct CrossfadeSettingsPage: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         @Bindable var settings = model.playback.settings
-        let on = settings.crossfadeSeconds >= 1
+        let mode = settings.transitionMode
         Form {
-            FlowSettingsSection()
             Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    LabeledContent("Length") {
-                        Text(on ? "\(Int(settings.crossfadeSeconds)) s" : "Off").monospacedDigit().foregroundStyle(.secondaryText)
-                    }
-                    Slider(value: $settings.crossfadeSeconds, in: PlaybackSettings.crossfadeRange, step: 1) {
-                        Text("Crossfade")
-                    } minimumValueLabel: {
-                        Text("Off").font(.caption).foregroundStyle(.secondaryText)
-                    } maximumValueLabel: {
-                        Text("12 s").font(.caption).foregroundStyle(.secondaryText)
-                    }
-                    .accessibilityValue(on ? "\(Int(settings.crossfadeSeconds)) seconds" : "Off")
-                }
-                .padding(.vertical, 4)
-            } header: {
-                Text("Crossfade")
-            } footer: {
-                Text(settings.flow ? "Flow's transitions take the crossfade's place while Flow is on." : "How long the end of one song overlaps the start of the next.")
-            }
-            .disabled(settings.flow)
-            Section {
-                ForEach(CrossfadeCurve.allCases, id: \.self) { curve in
+                ForEach(TransitionMode.allCases, id: \.self) { choice in
                     Button {
-                        settings.crossfadeCurve = curve
+                        withAnimation { settings.pick(choice) }
                     } label: {
                         HStack(spacing: 14) {
-                            CurvePreview(curve: curve)
-                                .frame(width: 44, height: 28)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(curve.title).foregroundStyle(.primary)
-                                Text(curve.detail).font(.footnote).foregroundStyle(.secondaryText)
+                                Text(choice.title).foregroundStyle(.primary)
+                                Text(choice.detail).font(.footnote).foregroundStyle(.secondaryText)
                             }
                             Spacer()
-                            if settings.crossfadeCurve == curve {
+                            if mode == choice {
                                 Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint)
                             }
                         }
+                        .contentShape(.rect)
                     }
-                    .accessibilityAddTraits(settings.crossfadeCurve == curve ? .isSelected : [])
+                    .accessibilityAddTraits(mode == choice ? .isSelected : [])
                 }
             } header: {
-                Text("Style")
+                Text("Transition")
             }
-            .disabled(!on)
-            Section {
-                Toggle("Don't Crossfade Within Albums", isOn: $settings.gaplessAlbums)
-                    .disabled(!on)
-            } footer: {
-                Text("Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.")
+            if mode == .flow { FlowSettingsSection() }
+            if mode == .crossfade {
+                crossfadeSections(settings)
+            }
+            if mode != .none {
+                Section {
+                    Toggle("Don't Crossfade Within Albums", isOn: $settings.gaplessAlbums)
+                } footer: {
+                    Text("Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.")
+                }
             }
             Section {
                 Toggle("Fade on Play & Pause", isOn: $settings.fadeOnPause)
@@ -163,6 +178,51 @@ struct CrossfadeSettingsPage: View {
             }
         }
         .navigationTitle("Transitions")
+    }
+
+    @ViewBuilder private func crossfadeSections(_ settings: PlaybackSettings) -> some View {
+        @Bindable var settings = settings
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                LabeledContent("Length") {
+                    Text("\(Int(settings.crossfadeSeconds)) s").monospacedDigit().foregroundStyle(.secondaryText)
+                }
+                Slider(value: $settings.crossfadeSeconds, in: 1...PlaybackSettings.crossfadeRange.upperBound, step: 1) {
+                    Text("Crossfade")
+                } minimumValueLabel: {
+                    Text("1 s").font(.caption).foregroundStyle(.secondaryText)
+                } maximumValueLabel: {
+                    Text("12 s").font(.caption).foregroundStyle(.secondaryText)
+                }
+                .accessibilityValue("\(Int(settings.crossfadeSeconds)) seconds")
+            }
+            .padding(.vertical, 4)
+        } footer: {
+            Text("How long the end of one song overlaps the start of the next.")
+        }
+        Section {
+            ForEach(CrossfadeCurve.allCases, id: \.self) { curve in
+                Button {
+                    settings.crossfadeCurve = curve
+                } label: {
+                    HStack(spacing: 14) {
+                        CurvePreview(curve: curve)
+                            .frame(width: 44, height: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(curve.title).foregroundStyle(.primary)
+                            Text(curve.detail).font(.footnote).foregroundStyle(.secondaryText)
+                        }
+                        Spacer()
+                        if settings.crossfadeCurve == curve {
+                            Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint)
+                        }
+                    }
+                }
+                .accessibilityAddTraits(settings.crossfadeCurve == curve ? .isSelected : [])
+            }
+        } header: {
+            Text("Style")
+        }
     }
 }
 

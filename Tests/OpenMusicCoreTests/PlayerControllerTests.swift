@@ -13,6 +13,13 @@ struct PlayerControllerMockProviderTests {
         return (player, provider)
     }
 
+    @Test func aDeletedPlaylistIsGone() async throws {
+        let (_, provider) = make()
+        let playlist = try await provider.createPlaylist(title: "Half Done", description: nil)
+        try await provider.deletePlaylist(id: playlist.providerID)
+        await #expect(throws: ProviderError.self) { try await provider.deletePlaylist(id: playlist.providerID) }
+    }
+
     @Test func playStartsAtIndex() async throws {
         let (player, provider) = make()
         let tracks = provider.sampleTracks(5)

@@ -13,9 +13,13 @@ struct SonglessSymbol: View {
 }
 
 /// Covers the app from launch until Home has its shelves, then opens into it: the ribbon grows and fades while
-/// the page underneath comes forward. Lifts after 8 seconds at the latest (offline, or another tab first).
+/// the page underneath comes forward. Lifts after about 1.5 seconds at the latest: Home then shows the shape of its
+/// shelves (`HomeSkeleton`) until they are there. With Reduce Motion it stays still and only fades.
 struct LaunchCurtain: View {
     let ready: Bool
+    /// Seconds it stays at most, and at least (to be seen as a moment, not a flash).
+    private static let longest = 1.5, shortest = 0.7
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var lifted = false
     @State private var gone = false
     @State private var breathe = false
@@ -30,8 +34,8 @@ struct LaunchCurtain: View {
                 VStack(spacing: 22) {
                     SonglessSymbol()
                         .frame(width: 150, height: 150)
-                        .scaleEffect(lifted ? 2.6 : (breathe ? 1.04 : 0.96))
-                        .rotationEffect(.degrees(breathe ? 4 : -4))
+                        .scaleEffect(reduceMotion ? 1 : lifted ? 2.6 : (breathe ? 1.04 : 0.96))
+                        .rotationEffect(.degrees(reduceMotion ? 0 : breathe ? 4 : -4))
                         .shadow(color: Color.songless.opacity(0.5), radius: breathe ? 30 : 14)
                     // Thin, wide and quiet like the icon's glass ribbon, catching the same sea-green light.
                     Text(verbatim: "SONGLESS")
@@ -47,16 +51,17 @@ struct LaunchCurtain: View {
             .opacity(lifted ? 0 : 1)
             .allowsHitTesting(!lifted)
             .onAppear {
+                guard !reduceMotion else { return }
                 withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) { breathe = true }
             }
             .task(id: ready) {
-                if !ready { try? await Task.sleep(for: .seconds(8)) }
-                // Long enough to be seen as a moment, not a flash.
-                let left = 0.7 - Date().timeIntervalSince(shown)
+                let left = (ready ? Self.shortest : Self.longest) - Date().timeIntervalSince(shown)
                 if left > 0 { try? await Task.sleep(for: .seconds(left)) }
-                guard !Task.isCancelled || ready else { return }
+                // Home became ready meanwhile: the task that started then goes on (also while the curtain lifts).
+                guard !Task.isCancelled else { return }
                 withAnimation(.easeIn(duration: 0.55)) { lifted = true }
                 try? await Task.sleep(for: .seconds(0.6))
+                guard !Task.isCancelled else { return }
                 gone = true
             }
         }
@@ -66,6 +71,7 @@ struct LaunchCurtain: View {
 /// Home while it loads: the shape of its shelves, softly shimmering, instead of an empty page.
 struct HomeSkeleton: View {
     @State private var phase = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollView {
@@ -91,7 +97,7 @@ struct HomeSkeleton: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollDisabled(true)
-        .onAppear { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { phase = true } }
+        .onAppear { if !reduceMotion { withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { phase = true } } }
         .accessibilityLabel("Loading")
     }
 }

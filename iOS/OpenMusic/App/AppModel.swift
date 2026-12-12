@@ -24,6 +24,8 @@ enum Route: Hashable {
     case deletedMixes
     /// Library › Downloads.
     case downloads
+    /// Library › Stats & Recap (also from History).
+    case stats
 }
 
 enum NowPlayingMode: Hashable {
@@ -295,7 +297,9 @@ final class AppModel {
         static let lastPlaylist = "playlists.lastUsed"
     }
 
-    /// Restores sessions and the saved queue, then starts Now Playing, the audio session and persistence.
+    /// Restores the saved queue and starts Now Playing, the audio session and persistence, then restores the sessions.
+    /// What is on this iPhone comes first: the sign-in checks need the network and can take long, and the app can be used
+    /// meanwhile.
     func launch() async {
         CrashReports.shared.start()
         YouTubePageCheck.onChange = { [weak self] in
@@ -307,17 +311,12 @@ final class AppModel {
         // iOS volume is the system volume (buttons, Control Center, MPVolumeView); the player stays at full.
         playback.settings.volume = 1
         if options.mock { await playback.persistence.store.clear() }
-        await resumeSessions()
-        // All at once: one slow service doesn't hold up the others.
-        let checks = providers.map { provider in Task { await provider.restoreSession() } }
-        for check in checks { await check.value }
         await playback.start()
         await collectFileProblems()
         // The lock screen and Control Center heart follow every track change, not only Now Playing.
         _ = player.addChangeHandler { [weak self] change in
             if change == .track { self?.currentTrackChanged() }
         }
-        currentTrackChanged()
         // Stats count every play from now on, starting with what History already holds.
         let log = playLog
         player.onTrackPlayed = { log.record($0) }
@@ -328,6 +327,12 @@ final class AppModel {
             self.player.isPrivate = self.privateSession.isOn
             self.discord?.privacyChanged()
         }
+        await resumeSessions()
+        // All at once: one slow service doesn't hold up the others.
+        let checks = providers.map { provider in Task { await provider.restoreSession() } }
+        for check in checks { await check.value }
+        // Whether the song is liked can only be asked now.
+        currentTrackChanged()
         let usedBefore = FirstRun.wasAnswered()
         // The first-run flow, decided from what is on this iPhone before any network: a fresh install shows it, one
         // that answered it (or the welcome before it) or restored a service sign-in doesn't. Snapshot runs choose

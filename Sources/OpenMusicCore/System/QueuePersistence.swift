@@ -143,11 +143,16 @@ public final class QueuePersistence {
         self.playingInterval = playingInterval
     }
 
-    /// Load the saved snapshot into the player. Returns false when there was nothing to restore.
+    /// Load the saved snapshot into the player. Returns false when there was nothing to restore. When the listener already
+    /// started something, that goes on and only History is taken over.
     @discardableResult
     public func restore() async -> Bool {
         guard let snapshot = await store.load(), let player else { return false }
-        player.restore(snapshot)
+        if player.current == nil {
+            player.restore(snapshot)
+        } else {
+            player.mergePlays(snapshot.recentlyPlayed)
+        }
         return true
     }
 

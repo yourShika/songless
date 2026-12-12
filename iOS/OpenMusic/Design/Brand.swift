@@ -7,6 +7,8 @@ extension Color {
     /// The accent: buttons, the selected tab, toggles. The song's color, sea green or your own (Settings › Accent Color,
     /// `AccentStore`); light on dark, deeper on light backgrounds.
     static var songless: Color { AccentStore.shared.color }
+    /// Text and symbols on something filled with `songless`.
+    static var onAccent: Color { AccentStore.shared.onColor }
     /// The icon's tile: deep blue-black, for backgrounds that should feel like the app.
     static let songlessDeep = Color(red: 0.043, green: 0.075, blue: 0.098)        // #0B1319
     /// The ribbon's glow in the accent's hue, for washes of color behind pages.

@@ -482,6 +482,7 @@ extension View {
             case .mix(let id): MixPage(id: id)
             case .deletedMixes: RecentlyDeletedPage()
             case .downloads: DownloadsPage()
+            case .stats: StatsPage()
             }
         }
     }

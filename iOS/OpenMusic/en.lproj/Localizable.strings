@@ -1041,7 +1041,7 @@
 "Transition" = "Transition";
 "Flow" = "Flow";
 "Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next." = "Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next.";
-"Flow's transitions take the crossfade's place while Flow is on." = "Flow's transitions take the crossfade's place while Flow is on.";
+
 "Transition into the Next Song" = "Transition into the Next Song";
 
 /* Stats and Recap */
@@ -1408,3 +1408,30 @@
 "Cancel Downloads Only" = "Cancel Downloads Only";
 "Keep Downloading" = "Keep Downloading";
 "This is on, so the songs would download again later: %@" = "This is on, so the songs would download again later: %@";
+"Discard this transfer?" = "Discard this transfer?";
+"Discard" = "Discard";
+"Keep Checking" = "Keep Checking";
+"Nothing is created yet. Your choices are kept for the next time." = "Nothing is created yet. Your choices are kept for the next time.";
+"Continue on %@" = "Continue on %@";
+"“%@”: %lld of %lld songs are in" = "“%@”: %lld of %lld songs are in";
+"Not Finished" = "Not Finished";
+"This conversion broke off. The missing songs go into the same playlist." = "This conversion broke off. The missing songs go into the same playlist.";
+"Adding songs on %@…" = "Adding songs on %@…";
+"Keep Going" = "Keep Going";
+"Leave It as It Is" = "Leave It as It Is";
+"Delete “%@” from %@?" = "Delete “%@” from %@?";
+"This can't be undone." = "This can't be undone.";
+"%lld of %lld songs are in “%@” on %@." = "%lld of %lld songs are in “%@” on %@.";
+"Clear Queue" = "Clear Queue";
+"1 s" = "1 s";
+"Crossfade · %lld s" = "Crossfade · %lld s";
+"Your Songless playlists and downloads stay." = "Your Songless playlists and downloads stay.";
+"Save as Playlist" = "Save as Playlist";
+"Show All %lld" = "Show All %lld";
+"Stats & Recap" = "Stats & Recap";
+"No page found for %@" = "No page found for %@";
+"Deleting this playlist" = "Deleting this playlist";
+"The next song starts when this one is over." = "The next song starts when this one is over.";
+"The end of one song overlaps the start of the next." = "The end of one song overlaps the start of the next.";
+"Songs flow into each other like a mix, on the beat." = "Songs flow into each other like a mix, on the beat.";
+"Deleting the playlist…" = "Deleting the playlist…";

@@ -46,8 +46,7 @@ struct SettingsView: View {
                     }
                     NavigationLink(value: SettingsRoute.crossfade) {
                         SettingsTile(title: "Transitions", symbol: "arrow.triangle.merge", color: .purple,
-                                     value: Text(model.playback.settings.crossfadeSeconds >= 1
-                                         ? "\(Int(model.playback.settings.crossfadeSeconds)) s" : "Off"))
+                                     value: transitionValue)
                     }
                     NavigationLink(value: SettingsRoute.equalizer) {
                         SettingsTile(title: "Equalizer", symbol: "slider.vertical.3", color: .indigo,
@@ -147,6 +146,7 @@ struct SettingsView: View {
                     signingIn = nil
                     model.signInFinished()
                 }
+                .sheetToasts()
                 .presentationDetents(id == .spotify ? [.medium] : [.large])
             }
         }
@@ -164,6 +164,18 @@ struct ServiceMark: View {
             .frame(width: size, height: size)
             .background(id.brandColor, in: .rect(cornerRadius: size * 0.24))
             .accessibilityHidden(true)
+    }
+}
+
+extension SettingsView {
+    /// What happens between songs now: Flow, the crossfade with its length, or nothing.
+    fileprivate var transitionValue: Text {
+        let settings = model.playback.settings
+        return switch settings.transitionMode {
+        case .none: Text("Off")
+        case .crossfade: Text("Crossfade · \(Int(settings.crossfadeSeconds)) s")
+        case .flow: Text("Flow")
+        }
     }
 }
 
@@ -204,6 +216,7 @@ private struct ProviderSettingsPage: View {
     let signIn: () -> Void
     @Environment(AppModel.self) private var model
     @State private var checking = false
+    @State private var asksToSignOut = false
 
     var body: some View {
         if let provider = model.provider(id) {
@@ -222,9 +235,7 @@ private struct ProviderSettingsPage: View {
                         }
                     }
                     .padding(.vertical, 4)
-                    if provider.isSignedIn {
-                        Button("Sign Out", role: .destructive) { model.signOut(id) }
-                    } else {
+                    if !provider.isSignedIn {
                         Button(signInTitle, action: signIn)
                     }
                     if case .failed(let message) = provider.authStatus {
@@ -263,6 +274,19 @@ private struct ProviderSettingsPage: View {
                     }
                 }
                 provider.makeSettingsView()
+                // Last and on its own, so it isn't tapped by accident; it asks first.
+                if provider.isSignedIn {
+                    Section {
+                        Button("Sign Out", role: .destructive) { asksToSignOut = true }
+                            .frame(maxWidth: .infinity)
+                            .confirmationDialog("Sign out of \(id.displayName)?", isPresented: $asksToSignOut, titleVisibility: .visible) {
+                                Button("Sign Out", role: .destructive) { model.signOut(id) }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text("Your Songless playlists and downloads stay.")
+                            }
+                    }
+                }
             }
             .navigationTitle(id.displayName)
             .navigationBarTitleDisplayMode(.inline)

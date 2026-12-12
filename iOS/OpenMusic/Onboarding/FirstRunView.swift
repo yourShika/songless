@@ -22,6 +22,7 @@ struct FirstRunView: View {
         .sheet(item: $flow.signingIn) { id in
             if let provider = model.provider(id) {
                 provider.makeSignInView { flow.signInFinished() }
+                    .sheetToasts()
                     .presentationDetents(id == .spotify ? [.medium] : [.large])
             }
         }
@@ -147,6 +148,7 @@ private struct PrimaryButton: View {
         Button(action: action) {
             Text(title)
                 .font(.headline)
+                .onAccentLabel()
                 .frame(maxWidth: .infinity, minHeight: 30)
         }
         .buttonStyle(.glassProminent)
@@ -471,7 +473,7 @@ private struct DevicesStep: View {
             if !Task.isCancelled { pairing = link }
         }
         .sheet(item: $pairing, onDismiss: { model.hub?.pendingLink = nil }) { pending in
-            HubPairingSheet(link: pending.link).environment(model).environment(\.locale, model.locale)
+            HubPairingSheet(link: pending.link).sheetToasts().environment(model).environment(\.locale, model.locale)
         }
     }
 }

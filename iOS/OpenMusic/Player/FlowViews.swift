@@ -53,6 +53,8 @@ func lengthTitle(_ beats: Int) -> Text {
 /// The transition after one song: its own, or the default (Flow) / none (Flow off).
 struct TransitionMenu: View {
     let track: Track
+    /// The touch area's side, where the menu is only its symbol.
+    var area: CGFloat?
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -91,17 +93,22 @@ struct TransitionMenu: View {
                 }
             }
         } label: {
-            Label {
-                if let own {
-                    transitionLine(own)
-                } else if settings.flow {
-                    transitionLine(settings.flowDefault)
-                } else {
-                    Text("Transition")
-                }
-            } icon: {
-                Image(systemName: (own ?? (settings.flow ? settings.flowDefault : nil))?.style.symbol ?? "arrow.triangle.merge")
+            if let area { label(own).frame(width: area, height: area).contentShape(.rect) } else { label(own) }
+        }
+    }
+
+    private func label(_ own: TransitionChoice?) -> some View {
+        let settings = model.playback.settings
+        return Label {
+            if let own {
+                transitionLine(own)
+            } else if settings.flow {
+                transitionLine(settings.flowDefault)
+            } else {
+                Text("Transition")
             }
+        } icon: {
+            Image(systemName: (own ?? (settings.flow ? settings.flowDefault : nil))?.style.symbol ?? "arrow.triangle.merge")
         }
     }
 
@@ -111,43 +118,40 @@ struct TransitionMenu: View {
     }
 }
 
-/// Settings › Transitions: Flow on or off, and the transition it uses unless a song has its own.
+/// Settings › Transitions with Flow picked: the transition it uses unless a song has its own.
 struct FlowSettingsSection: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         @Bindable var settings = model.playback.settings
         Section {
-            Toggle(isOn: $settings.flow) {
-                Label("Flow", systemImage: "wand.and.stars")
+            Picker("Style", selection: Binding(get: { settings.flowDefault.style }, set: { style in
+                // Flow (Automatic) picks the length too.
+                var choice = settings.flowDefault
+                choice.style = style
+                if style == .auto { choice.beats = TransitionChoice.automaticBeats }
+                settings.flowDefault = choice
+            })) {
+                ForEach(TransitionStyle.allCases, id: \.self) { Text($0.title).tag($0) }
             }
-            if settings.flow {
-                Picker("Style", selection: Binding(get: { settings.flowDefault.style }, set: { style in
-                    // Flow (Automatic) picks the length too.
-                    var choice = settings.flowDefault
-                    choice.style = style
-                    if style == .auto { choice.beats = TransitionChoice.automaticBeats }
-                    settings.flowDefault = choice
-                })) {
-                    ForEach(TransitionStyle.allCases, id: \.self) { Text($0.title).tag($0) }
+            if settings.flowDefault.style != .cut {
+                Picker("Length", selection: Binding(get: { max(TransitionChoice.automaticBeats, settings.flowDefault.beats) },
+                                                    set: { settings.flowDefault.beats = $0 })) {
+                    ForEach(TransitionChoice.lengthOptions, id: \.self) { lengthTitle($0).tag($0) }
                 }
-                if settings.flowDefault.style != .cut {
-                    Picker("Length", selection: Binding(get: { max(TransitionChoice.automaticBeats, settings.flowDefault.beats) },
-                                                        set: { settings.flowDefault.beats = $0 })) {
-                        ForEach(TransitionChoice.lengthOptions, id: \.self) { lengthTitle($0).tag($0) }
-                    }
-                }
-                Toggle("Show Transitions on the Progress Bar", isOn: $settings.flowMarker)
             }
+            Toggle("Show Transitions on the Progress Bar", isOn: $settings.flowMarker)
+        } header: {
+            Text("Flow")
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next.")
-                if settings.flow { Text(settings.flowDefault.style.detail) }
+                Text(settings.flowDefault.style.detail)
                 // Flow (Automatic)'s own text already says it picks the length.
-                if settings.flow, settings.flowDefault.isAutomaticLength, settings.flowDefault.style != .auto, settings.flowDefault.style != .cut {
+                if settings.flowDefault.isAutomaticLength, settings.flowDefault.style != .auto, settings.flowDefault.style != .cut {
                     Text("Flow picks how many beats each transition takes, to fit the two songs.")
                 }
-                if settings.flow, settings.flowMarker { Text("The progress bar marks where the next song comes in and how long both play together.") }
+                if settings.flowMarker { Text("The progress bar marks where the next song comes in and how long both play together.") }
             }
         }
     }

@@ -111,6 +111,11 @@ public struct ListeningStats: Sendable {
             var entry = artistPlays[key] ?? (artist.name, artist.id, p.track.provider, 0, 0, [:])
             entry.plays += 1
             entry.seconds += p.seconds
+            // The first play that names the artist's page; some plays come without it.
+            if entry.id == nil, let id = artist.id {
+                entry.id = id
+                entry.provider = p.track.provider
+            }
             entry.songs[p.track.id, default: (p.track, 0)].1 += 1
             artistPlays[key] = entry
         }

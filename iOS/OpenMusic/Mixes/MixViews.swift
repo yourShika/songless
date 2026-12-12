@@ -270,17 +270,18 @@ struct MixSheets: ViewModifier {
                 MixNameSheet(title: "New Playlist", action: "Create", initial: "") { name in
                     model.createMix(title: name, with: prompt.item, tracks: prompt.tracks)
                 }
+                .sheetToasts()
             }
             .sheet(item: Binding(get: { active ? model.mixEdit.flatMap { model.mixes.mix($0) } : nil },
                                  set: { if $0 == nil { model.mixEdit = nil } })) { mix in
-                MixDetailsSheet(mix: mix)
+                MixDetailsSheet(mix: mix).sheetToasts()
             }
             .sheet(item: Binding(get: { active ? model.addSongsTo.flatMap { model.mixes.mix($0) } : nil },
                                  set: { if $0 == nil { model.addSongsTo = nil } })) { mix in
-                AddSongsSheet(mix: mix)
+                AddSongsSheet(mix: mix).sheetToasts()
             }
             .sheet(item: Binding(get: { active ? model.songSelection : nil }, set: { model.songSelection = $0 })) { selection in
-                SelectSongsSheet(selection: selection)
+                SelectSongsSheet(selection: selection).sheetToasts()
             }
             // Convert Playlist and Select Songs ask in their own sheets.
             .modifier(PartialListAlert(active: active && model.convertRequest == nil && model.songSelection == nil))

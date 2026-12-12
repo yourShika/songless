@@ -177,6 +177,7 @@ struct ShareLyricsButton: View {
         .accessibilityLabel(Text("Share Lyrics"))
         .sheet(isPresented: $sharing) {
             LyricsCardSheet(track: track, lyrics: lyrics, accent: accent, startLine: currentLine)
+                .sheetToasts()
         }
     }
 
