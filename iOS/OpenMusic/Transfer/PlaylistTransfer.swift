@@ -88,7 +88,7 @@ nonisolated struct SongList: Hashable, Sendable {
         }
         model.mixes.restore([mix])
         if transitions {
-            let settings = model.player.settings
+            let settings = model.playback.settings
             // The listener's own for the same two songs stay, unless the playlist was replaced on purpose.
             let pairs = file.transitions.filter { replace || settings.pairTransitions[$0.key] == nil }
             settings.setTransitions(songs: [:], pairs: pairs.mapValues { Optional($0) })

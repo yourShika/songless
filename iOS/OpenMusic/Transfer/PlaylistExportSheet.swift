@@ -90,7 +90,7 @@ struct PlaylistExportSheet: View {
             problem = String(localized: "This playlist has no songs.", bundle: .app)
             return
         }
-        let settings = model.player.settings
+        let settings = model.playback.settings
         let shared = SharedPlaylist(mix, flow: settings.isFlowOn(mix.context), songs: settings.transitions, pairs: settings.pairTransitions)
         do {
             let made = try await PlaylistExport.write(shared, name: mix.title, entries: mix.tracks.map { PlaylistFileEntry($0) })

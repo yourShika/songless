@@ -55,6 +55,8 @@ final class AppModel {
     let downloads = DownloadCenter()
     /// Every play, for Stats and the yearly Recap (sample-data runs keep none).
     let playLog: PlayLog
+    /// Listening histories from other services, counted in Stats and Recap.
+    let playImports: PlayImports
     /// Private Session: no History, Stats or Discord status for a while.
     let privateSession = PrivateSession()
     /// The weekly backup into a folder (Settings › Backup).
@@ -258,6 +260,7 @@ final class AppModel {
         }
         for provider in providers { player.register(provider) }
         playLog = PlayLog(file: options.mock || options.demo ? nil : PlayLog.defaultURL)
+        playImports = PlayImports(file: options.mock || options.demo ? nil : PlayImports.defaultURL)
         // Sample-data runs keep their queue and settings apart, so a real launch never restores a mock song.
         let store = options.mock
             ? QueueStore(url: FileManager.default.temporaryDirectory.appendingPathComponent("openmusic-mock-queue.json"))

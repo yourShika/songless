@@ -15,6 +15,8 @@ nonisolated struct SonglessBackup: Codable, Sendable {
     var history: [PlayedTrack]
     /// Every play, oldest first, without whether it is on the hub (that belongs to the device). Nil in version 1.
     var plays: [PlayLog.Play]?
+    /// The imported listening histories (`ImportedHistories`) as a text; nil when there are none.
+    var playImports: String?
     /// The settings of `BackupService.keys`, by key.
     var settings: [String: SettingValue]
 
@@ -118,7 +120,7 @@ enum BackupService {
             play.synced = nil
             return play
         }
-        return SonglessBackup(playlists: model.mixes.mixes, history: model.player.recentlyPlayed, plays: plays,
+        return SonglessBackup(playlists: model.mixes.mixes, history: model.player.recentlyPlayed, plays: plays, playImports: model.playImports.backupText(),
                               settings: settings(of: model, defaults: defaults))
     }
 
@@ -222,6 +224,7 @@ enum BackupService {
         model.mixes.restore(backup.playlists)
         model.player.mergePlays(backup.history)
         let plays = model.playLog.restore(backup.plays ?? [])
+        Task { await model.playImports.restore(backup.playImports, cleared: model.playLog.removals.cleared) }
         let applied = apply(backup.settings, to: defaults)
         model.mixes.mergeRemoved(applied.removedMixes)
         for key in applied.skipped { diag("backup", "\(key) unreadable, kept") }

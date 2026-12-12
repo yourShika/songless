@@ -106,7 +106,7 @@ public struct ZipFiles: Sendable {
 
     /// The files of `all` that can be a listening history, by name: what Spotify and Takeout call them in English, German
     /// and Polish. When none is called like that, every .json and .html that isn't too large.
-    static func histories<File>(_ all: [File], name: (File) -> String, size: (File) -> Int) -> [File] {
+    public static func histories<File>(_ all: [File], name: (File) -> String, size: (File) -> Int) -> [File] {
         let readable = all.filter { file in
             let name = name(file).lowercased()
             return (name.hasSuffix(".json") || name.hasSuffix(".html")) && !name.contains("__macosx")

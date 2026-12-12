@@ -523,7 +523,7 @@ struct SignedOutMixes: View {
 // MARK: Edit Details
 
 /// Edit Details: the playlist's name, its description and its cover (a photo, or the songs' covers).
-private struct MixDetailsSheet: View {
+struct MixDetailsSheet: View {
     let mix: Mix
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss

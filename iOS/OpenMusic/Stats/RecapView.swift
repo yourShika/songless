@@ -43,6 +43,9 @@ struct RecapView: View {
     }
 
     private var page: Page { pages[min(index, pages.count - 1)] }
+
+    /// Not only songs an import names without an id.
+    private var hasPlayableSongs: Bool { stats.topSongs.contains { !$0.track.isImportedName } }
     private static let length: Double = 7
 
     var body: some View {
@@ -285,15 +288,18 @@ struct RecapView: View {
             Rise(1.1) {
                 Text("You played it \(song.plays) times.").font(.headline).opacity(0.85)
             }
-            Rise(1.3) {
-                Button {
-                    stopped = true
-                    model.play([song.track], from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap", bundle: .app)))
-                } label: {
-                    Label("Play", systemImage: "play.fill").font(.headline).padding(.horizontal, 22).padding(.vertical, 12)
-                        .background(.white.opacity(0.2), in: .capsule)
+            // A song an import only names can't be played.
+            if !song.track.isImportedName {
+                Rise(1.3) {
+                    Button {
+                        stopped = true
+                        model.play([song.track], from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap", bundle: .app)))
+                    } label: {
+                        Label("Play", systemImage: "play.fill").font(.headline).padding(.horizontal, 22).padding(.vertical, 12)
+                            .background(.white.opacity(0.2), in: .capsule)
+                    }
+                    .buttonStyle(PressScale())
                 }
-                .buttonStyle(PressScale())
             }
             Spacer()
         }
@@ -317,16 +323,18 @@ struct RecapView: View {
                     }
                 }
             }
-            Rise(1.4) {
-                Button {
-                    stopped = true
-                    model.play(stats.topSongs.map(\.track),
-                               from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap \(String(year))", bundle: .app)))
-                } label: {
-                    Label("Play Your Top Songs", systemImage: "play.fill").font(.headline).padding(.horizontal, 20).padding(.vertical, 12)
-                        .background(.white.opacity(0.2), in: .capsule)
+            if hasPlayableSongs {
+                Rise(1.4) {
+                    Button {
+                        stopped = true
+                        model.play(stats.topSongs.map(\.track),
+                                   from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap \(String(year))", bundle: .app)))
+                    } label: {
+                        Label("Play Your Top Songs", systemImage: "play.fill").font(.headline).padding(.horizontal, 20).padding(.vertical, 12)
+                            .background(.white.opacity(0.2), in: .capsule)
+                    }
+                    .buttonStyle(PressScale())
                 }
-                .buttonStyle(PressScale())
             }
             Spacer()
         }
@@ -415,18 +423,20 @@ struct RecapView: View {
                                 .foregroundStyle(.black)
                         }
                     }
-                    Button {
-                        stopped = true
-                        model.play(stats.topSongs.map(\.track),
-                                   from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap \(String(year))", bundle: .app)))
-                    } label: {
-                        Label("Play", systemImage: "play.fill").font(.headline).padding(.horizontal, 20).padding(.vertical, 12)
-                            .background(.white.opacity(0.2), in: .capsule)
+                    if hasPlayableSongs || stats.topSongs.isEmpty {
+                        Button {
+                            stopped = true
+                            model.play(stats.topSongs.map(\.track),
+                                       from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap \(String(year))", bundle: .app)))
+                        } label: {
+                            Label("Play", systemImage: "play.fill").font(.headline).padding(.horizontal, 20).padding(.vertical, 12)
+                                .background(.white.opacity(0.2), in: .capsule)
+                        }
+                        .buttonStyle(PressScale())
                     }
-                    .buttonStyle(PressScale())
                 }
             }
-            if !stats.topSongs.isEmpty {
+            if hasPlayableSongs {
                 Rise(0.5) {
                     Button {
                         model.saveTopSongs(stats, title: "\(String(localized: "Top Songs", bundle: .app)) \(String(year))")
