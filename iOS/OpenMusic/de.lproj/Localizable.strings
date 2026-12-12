@@ -1435,3 +1435,7 @@
 "The end of one song overlaps the start of the next." = "Das Ende eines Titels überlappt den Anfang des nächsten.";
 "Songs flow into each other like a mix, on the beat." = "Titel gehen wie in einem Mix im Takt ineinander über.";
 "Deleting the playlist…" = "Playlist wird gelöscht …";
+"Queue replaced" = "Warteschlange ersetzt";
+"Previous Queue" = "Vorherige Warteschlange";
+"Earlier Queues" = "Frühere Warteschlangen";
+"Clear Earlier Queues" = "Frühere Warteschlangen löschen";

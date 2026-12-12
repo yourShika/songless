@@ -43,6 +43,7 @@ public sealed partial class SidePane : UserControl
         AutomationProperties.SetName(AutoplaySwitch, Strings.T("Autoplay"));
         HistoryHeader.Text = Strings.T("Played Before");
         AutomationProperties.SetName(HistoryList, Strings.T("Played Before"));
+        InitEarlierQueues();
         Tabs.SelectedItem = LyricsTab;
         ListHelpers.AttachContextMenu(UpNextList, item => item is QueueRow row ? UpNextMenu(row) : null);
         ListHelpers.AttachContextMenu(HistoryList, item => item is QueueRow row ? Services.MediaMenus.ForTrack(row.Entry.Track) : null);

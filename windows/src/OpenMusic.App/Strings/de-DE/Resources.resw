@@ -2384,6 +2384,10 @@
     <value>Dieser QR-Code ist kein Songless-Kopplungscode.</value>
     <comment>That QR code isn't a Songless pairing code.</comment>
   </data>
+  <data name="T_4A63356C" xml:space="preserve">
+    <value>Warteschlange ersetzt</value>
+    <comment>Queue replaced</comment>
+  </data>
   <data name="T_4A94A389" xml:space="preserve">
     <value>Adresse des Sync-Servers</value>
     <comment>Sync server address</comment>
@@ -2531,6 +2535,10 @@
   <data name="T_4ED8A429" xml:space="preserve">
     <value>Öffne {0} auf {1}, um {2} freizugeben.</value>
     <comment>Open {0} on {1} to approve {2}.</comment>
+  </data>
+  <data name="T_4EF4DC6A" xml:space="preserve">
+    <value>Frühere Warteschlangen löschen</value>
+    <comment>Clear Earlier Queues</comment>
   </data>
   <data name="T_4EFFC68C" xml:space="preserve">
     <value>Von SoundCloud geladen</value>
@@ -3232,6 +3240,10 @@
     <value>Dieses Konto ist für den Sync, getrennt von deiner Musik-Anmeldung.</value>
     <comment>This account is for sync, separate from your music sign-in.</comment>
   </data>
+  <data name="T_644E55D7" xml:space="preserve">
+    <value>Vorherige Warteschlange</value>
+    <comment>Previous Queue</comment>
+  </data>
   <data name="T_64527F40" xml:space="preserve">
     <value>Titel gehen wie in einem Mix im Takt ineinander über.</value>
     <comment>Songs flow into each other like a mix, on the beat.</comment>
@@ -3647,6 +3659,10 @@
   <data name="T_71FD4ACF" xml:space="preserve">
     <value>Rückgängig</value>
     <comment>Undo</comment>
+  </data>
+  <data name="T_7218A2AD" xml:space="preserve">
+    <value>Frühere Warteschlangen</value>
+    <comment>Earlier Queues</comment>
   </data>
   <data name="T_723E6B17" xml:space="preserve">
     <value>Warteschlange vom {0}</value>

@@ -198,7 +198,7 @@ final class AppModel {
 
     /// A file that couldn't be read at launch, and what it holds.
     struct FileProblem: Identifiable {
-        enum Kind { case playlists, stats, history, downloads }
+        enum Kind { case playlists, stats, history, downloads, earlierQueues }
         let id = UUID()
         let kind: Kind
         let problem: SafeJSONFile.Problem
@@ -210,6 +210,7 @@ final class AppModel {
             case .stats: String(localized: "Stats", bundle: .app)
             case .history: String(localized: "History", bundle: .app)
             case .downloads: String(localized: "Downloads", bundle: .app)
+            case .earlierQueues: String(localized: "Earlier Queues", bundle: .app)
             }
             if problem.wasMissing {
                 return String(localized: "\(label): the file was missing. Songless went back to the last good copy.", bundle: .app)
@@ -279,6 +280,7 @@ final class AppModel {
         if let problem = playLog.loadProblem { problems.append(FileProblem(kind: .stats, problem: problem)) }
         if let problem = await playback.persistence.store.loadProblem { problems.append(FileProblem(kind: .history, problem: problem)) }
         if let problem = DownloadStore.shared.loadProblem { problems.append(FileProblem(kind: .downloads, problem: problem)) }
+        problems += await startPlayerExtras()
         for item in problems {
             let problem = item.problem
             diag("files", "\(problem.file) couldn't be read in full (\(problem.error)); set aside: \(problem.brokenCopy ?? (problem.wasMissing ? "nothing, it was missing" : "nothing, left as it is")); from the .bak: \(problem.fromBackup)")

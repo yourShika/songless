@@ -118,6 +118,14 @@ public final class PlayerController {
     /// Private Session: plays aren't added to History (nor passed to `onTrackPlayed`).
     @ObservationIgnored public var isPrivate = false
 
+    /// The queues something new replaced, newest first (EarlierQueues.swift). One song alone, Autoplay's songs alone and
+    /// what played in a Private Session aren't kept, and no list twice.
+    public internal(set) var earlierQueues: [EarlierQueue] = []
+    /// A queue the listener may want back at once was just replaced (`QueueOutline.isMissed`): the app offers to go back.
+    @ObservationIgnored public var onQueueReplaced: (@MainActor (EarlierQueue) -> Void)?
+    /// `earlierQueues` changed: save it.
+    @ObservationIgnored public var onEarlierQueuesChanged: (@MainActor ([EarlierQueue]) -> Void)?
+
     // MARK: Derived state
 
     public var current: Track? { currentEntry?.track }
@@ -289,6 +297,7 @@ public final class PlayerController {
             entries.append(QueueEntry(track: withKnownDuration(tracks[i]), context: context))
         }
 
+        keepEarlierQueue(replacedBy: entries)
         resetQueueState()
         countPick()
         shuffleEnabled = useShuffle
@@ -313,6 +322,7 @@ public final class PlayerController {
     public func load(_ entries: [QueueEntry], at index: Int, position: TimeInterval, shuffle: Bool, repeatMode: RepeatMode, autoplay: Bool) {
         guard entries.indices.contains(index) else { return }
         learnCatalogDurations(entries.map(\.track))
+        keepEarlierQueue(replacedBy: entries)
         resetQueueState()
         countPick()
         shuffleEnabled = shuffle
@@ -326,6 +336,33 @@ public final class PlayerController {
         currentIndex = nil
         notify(.queue)
         startEntry(at: index, startAt: max(0, position), autoplay: autoplay)
+    }
+
+    /// Puts an earlier queue back and plays on where it was left: the songs, the place, the position and shuffle. Repeat
+    /// stays as it is. The queue it replaces is kept in its place. False when it isn't there any more.
+    @discardableResult
+    public func restoreEarlierQueue(_ id: UUID) -> Bool {
+        guard let kept = earlierQueues.first(where: { $0.id == id }), kept.current != nil else { return false }
+        earlierQueues.removeAll { $0.id == id }
+        keepEarlierQueue(replacedBy: kept.queue, tell: false)
+        onEarlierQueuesChanged?(earlierQueues)
+        learnCatalogDurations(kept.queue.map(\.track))
+        resetQueueState()
+        countPick()
+        shuffleEnabled = kept.shuffle
+        discovers = kept.shuffle && kept.discover == true
+        if kept.shuffle, let order = kept.originalOrder {
+            originalRank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        }
+        queue = kept.queue.map { entry in
+            var e = entry
+            e.track = withKnownDuration(entry.track)
+            return e
+        }
+        currentIndex = nil
+        notify(.queue)
+        startEntry(at: kept.currentIndex, startAt: max(0, kept.position))
+        return true
     }
 
     /// Start a radio station seeded by `seed`. The seed plays first.

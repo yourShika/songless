@@ -1435,3 +1435,7 @@
 "The end of one song overlaps the start of the next." = "The end of one song overlaps the start of the next.";
 "Songs flow into each other like a mix, on the beat." = "Songs flow into each other like a mix, on the beat.";
 "Deleting the playlist…" = "Deleting the playlist…";
+"Queue replaced" = "Queue replaced";
+"Previous Queue" = "Previous Queue";
+"Earlier Queues" = "Earlier Queues";
+"Clear Earlier Queues" = "Clear Earlier Queues";

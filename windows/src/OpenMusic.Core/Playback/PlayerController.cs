@@ -21,7 +21,7 @@ namespace OpenMusic.Core;
 /// that context, as Swift's <c>Task { }</c> does, and resume on it.
 /// </para>
 /// </summary>
-public sealed class PlayerController : INotifyPropertyChanged
+public sealed partial class PlayerController : INotifyPropertyChanged
 {
     // MARK: Published state
 
@@ -484,6 +484,7 @@ public sealed class PlayerController : INotifyPropertyChanged
             entries.Add(new QueueEntry(WithKnownDuration(tracks[i]), context: context));
         }
 
+        KeepEarlierQueue(entries);
         ResetQueueState();
         SetShuffleEnabled(useShuffle);
         if (useShuffle)
@@ -512,6 +513,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         if (index < 0 || index >= entries.Count) return;
         BeginStart();
         LearnCatalogDurations(entries.Select(e => e.Track).ToList());
+        KeepEarlierQueue(entries);
         ResetQueueState();
         SetShuffleEnabled(shuffle);
         RepeatMode = repeatMode;

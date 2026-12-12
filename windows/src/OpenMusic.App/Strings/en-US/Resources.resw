@@ -1580,6 +1580,10 @@
     <value>That QR code isn't a Songless pairing code.</value>
     <comment>That QR code isn't a Songless pairing code.</comment>
   </data>
+  <data name="T_4A63356C" xml:space="preserve">
+    <value>Queue replaced</value>
+    <comment>Queue replaced</comment>
+  </data>
   <data name="T_4AA0F5D4" xml:space="preserve">
     <value>Protected on SoundCloud, no copy found elsewhere.</value>
     <comment>Protected on SoundCloud, no copy found elsewhere.</comment>
@@ -1675,6 +1679,10 @@
   <data name="T_4ED7B991" xml:space="preserve">
     <value>Canvas start</value>
     <comment>Canvas start</comment>
+  </data>
+  <data name="T_4EF4DC6A" xml:space="preserve">
+    <value>Clear Earlier Queues</value>
+    <comment>Clear Earlier Queues</comment>
   </data>
   <data name="T_4EFFC68C" xml:space="preserve">
     <value>Downloaded from SoundCloud</value>
@@ -2100,6 +2108,10 @@
     <value>Days in a Row</value>
     <comment>Days in a Row</comment>
   </data>
+  <data name="T_644E55D7" xml:space="preserve">
+    <value>Previous Queue</value>
+    <comment>Previous Queue</comment>
+  </data>
   <data name="T_64527F40" xml:space="preserve">
     <value>Songs flow into each other like a mix, on the beat.</value>
     <comment>Songs flow into each other like a mix, on the beat.</comment>
@@ -2387,6 +2399,10 @@
   <data name="T_71FD4ACF" xml:space="preserve">
     <value>Undo</value>
     <comment>Undo</comment>
+  </data>
+  <data name="T_7218A2AD" xml:space="preserve">
+    <value>Earlier Queues</value>
+    <comment>Earlier Queues</comment>
   </data>
   <data name="T_723E6B17" xml:space="preserve">
     <value>Queue of {0}</value>
