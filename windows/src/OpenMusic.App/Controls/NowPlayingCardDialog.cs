@@ -26,15 +26,17 @@ internal static class NowPlayingCardDialog
         var palette = await ArtworkPalette.LoadAsync(track.Artwork?.Url(64)) ?? ArtworkPalette.Songless;
         var story = true;
         var look = Look.Colors;
-        // The card keeps its own size and is only shown smaller, so the picture doesn't depend on the window.
+        // The card keeps its own size and is only shown smaller, so the picture doesn't depend on the window. The picture is
+        // made from a second one that nobody sees: Windows draws text at the size it is shown, so the small one's is blurred.
         var host = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Center };
         AutomationProperties.SetAutomationId(host, "PictureCard");
-        FrameworkElement card = null!;
+        AutomationProperties.SetName(host, F("Picture of {0}", track.DisplayTitle));
+        var full = new Canvas { Width = 0, Height = 0, IsHitTestVisible = false, Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, 0, 0) } };
         void Draw()
         {
-            card = Card(track, palette, story, look);
-            AutomationProperties.SetName(card, F("Picture of {0}", track.DisplayTitle));
-            host.Child = card;
+            host.Child = Card(track, palette, story, look);
+            full.Children.Clear();
+            full.Children.Add(Card(track, palette, story, look, spoken: false));
         }
 
         var options = new Grid { ColumnSpacing = 16, RowSpacing = 4 };
@@ -45,13 +47,14 @@ internal static class NowPlayingCardDialog
             [(T("Song Colors"), "PictureColors", () => look = Look.Colors), (T("Dark"), "PictureDark", () => look = Look.Dark), (T("Light"), "PictureLight", () => look = Look.Light)], Draw);
 
         var status = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap };
-        var actions = LyricsShareDialog.Actions(() => LyricsShareDialog.PngAsync(card, PictureWidth), status, "Picture",
+        var actions = LyricsShareDialog.Actions(() => LyricsShareDialog.PngAsync((FrameworkElement)full.Children[0], PictureWidth), status, "Picture",
             track.DisplayTitle, string.IsNullOrEmpty(track.ArtistLine) ? track.DisplayTitle : $"{track.ArtistLine} – {track.DisplayTitle}", "Songless.png");
 
-        // Room for the title, the choices and the buttons whatever the window's height.
+        // Room for the title, the choices and the buttons whatever the window's height; a dialog is never taller than 756.
         var height = (App.MainWindow?.Shell.ActualHeight ?? 800) - 400;
-        host.Height = Math.Clamp(height, 220, 520);
+        host.Height = Math.Clamp(height, 220, 400);
         var layout = new StackPanel { Spacing = 14, Width = 400 };
+        options.Children.Add(full);
         layout.Children.Add(options);
         layout.Children.Add(host);
         layout.Children.Add(actions);
@@ -96,7 +99,7 @@ internal static class NowPlayingCardDialog
 
     /// <summary>The card: 1080 × 1920 or 1080 × 1080, three times the sizes of the iPhone's <c>NowPlayingCard</c> (which draws
     /// its picture at 3×). Laid out at full size: Windows would only enlarge the text of a smaller card.</summary>
-    public static FrameworkElement Card(Track track, ArtworkPalette palette, bool story, Look look)
+    public static FrameworkElement Card(Track track, ArtworkPalette palette, bool story, Look look, bool spoken = true)
     {
         var ink = new SolidColorBrush(look == Look.Light ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White);
         var root = new Grid { Width = PictureWidth, Height = story ? 1920 : PictureWidth };
@@ -132,6 +135,8 @@ internal static class NowPlayingCardDialog
         content.Children.Add(main);
         content.Children.Add(brand);
         root.Children.Add(content);
+        if (!spoken)
+            foreach (var text in titles.Children.Concat(brand.Children)) AutomationProperties.SetAccessibilityView(text, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         return root;
     }
 

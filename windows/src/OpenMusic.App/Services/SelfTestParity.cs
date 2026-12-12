@@ -97,7 +97,7 @@ internal static class SelfTestParity
                     if (services.Player.Current is { } onCard) _ = Controls.NowPlayingCardDialog.ShowAsync(onCard);
                     return true;
                 }
-                if (Dialogs.Current?.Content is Microsoft.UI.Xaml.Controls.StackPanel panel && panel.Children.OfType<Microsoft.UI.Xaml.Controls.Viewbox>().FirstOrDefault()?.Child is Microsoft.UI.Xaml.FrameworkElement open
+                if (Dialogs.Current?.Content is Microsoft.UI.Xaml.Controls.StackPanel panel && panel.Children.OfType<Microsoft.UI.Xaml.Controls.Grid>().SelectMany(g => g.Children.OfType<Microsoft.UI.Xaml.Controls.Canvas>()).FirstOrDefault()?.Children.FirstOrDefault() is Microsoft.UI.Xaml.FrameworkElement open
                     && await Controls.LyricsShareDialog.PngAsync(open, Controls.NowPlayingCardDialog.PictureWidth) is { } png)
                     await File.WriteAllBytesAsync(arg, png);
                 return true;
