@@ -34,10 +34,11 @@ public static partial class MediaMenus
         }
         var sub = new MenuFlyoutSubItem { Text = T("Start and End"), Icon = new FontIcon { Glyph = TrimGlyph } };
         AutomationProperties.SetAutomationId(sub, "MenuTrim");
-        var at = Format.Time(S.Player.CurrentTime);
-        var start = Item(T("Start Here"), "\uE76B", "MenuStartHere", () => TrimHere(track, start: true));
-        var end = Item(T("End Here"), "\uE76C", "MenuEndHere", () => TrimHere(track, start: false));
-        start.KeyboardAcceleratorTextOverride = end.KeyboardAcceleratorTextOverride = at;
+        // Where the song was when the menu opened, as it says beside them.
+        var at = S.Player.CurrentTime;
+        var start = Item(T("Start Here"), "\uE76B", "MenuStartHere", () => TrimHere(track, at, start: true));
+        var end = Item(T("End Here"), "\uE76C", "MenuEndHere", () => TrimHere(track, at, start: false));
+        start.KeyboardAcceleratorTextOverride = end.KeyboardAcceleratorTextOverride = Time(at);
         sub.Items.Add(start);
         sub.Items.Add(end);
         sub.Items.Add(new MenuFlyoutSeparator());
@@ -55,14 +56,18 @@ public static partial class MediaMenus
         if (track is not null) ChangeTrim(track, T("The song plays from start to end again."), () => S.Player.SetTrim(track, SongTrim.None));
     });
 
-    private static void TrimHere(Track track, bool start)
+    private static void TrimHere(Track track, double at, bool start)
     {
         // The song may have changed while the menu was open.
         if (!IsPlayingNow(track)) return;
-        var at = Format.Time(S.Player.CurrentTime);
-        ChangeTrim(track, start ? F("From now on this song starts at {0}.", at) : F("From now on this song ends at {0}.", at),
-            start ? S.Player.StartHere : S.Player.EndHere);
+        ChangeTrim(track, start ? F("From now on this song starts at {0}.", Time(at)) : F("From now on this song ends at {0}.", Time(at)), () =>
+        {
+            if (start) S.Player.StartHere(at);
+            else S.Player.EndHere(at);
+        });
     }
+
+    private static string Time(double seconds) => ViewModels.Format.Time(seconds);
 
     private static void ChangeTrim(Track track, string text, Action change)
     {

@@ -33,11 +33,12 @@ internal static class TempoPanel
         return flyout;
     }
 
-    private sealed class Content : UserControl
+    private sealed partial class PanelView : UserControl
     {
         private readonly TextBlock _value = new() { Style = Ui.Style("TitleTextBlockStyle"), HorizontalAlignment = HorizontalAlignment.Center };
         private readonly Slider _slider = new() { Minimum = SongTempo.MinRate, Maximum = SongTempo.MaxRate, StepFrequency = SongTempo.Step, SmallChange = SongTempo.Step, LargeChange = 0.25, TickFrequency = 0.5, TickPlacement = TickPlacement.BottomRight };
         private readonly ToggleSwitch _pitch = new();
+        private readonly Grid _pitchRow;
         private readonly ToggleSwitch _remember = new();
         private readonly Button _reset = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
         /// <summary>Setting the tempo holds the sound for a moment: once the slider rests, not on every step.</summary>
@@ -104,7 +105,8 @@ internal static class TempoPanel
             panel.Children.Add(_value);
             panel.Children.Add(row);
             panel.Children.Add(_reset);
-            panel.Children.Add(Switch(_pitch, T("Keep Pitch"), T("When off, the pitch goes up and down with the tempo, as on a record player.")));
+            _pitchRow = Switch(_pitch, T("Keep Pitch"), T("When off, the pitch goes up and down with the tempo, as on a record player."));
+            panel.Children.Add(_pitchRow);
             panel.Children.Add(Switch(_remember, T("Remember for This Song"),
                 T("Otherwise the tempo holds for every song until you go back to 1× or close Songless.")));
             Content = panel;
@@ -131,7 +133,7 @@ internal static class TempoPanel
             _reset.IsEnabled = can && (!Shown.IsNormal || Player.RemembersTempo);
             _slider.IsEnabled = _remember.IsEnabled = can;
             _pitch.IsEnabled = can;
-            ((FrameworkElement)_pitch.Parent).Visibility = Player.CanFollowPitch ? Visibility.Visible : Visibility.Collapsed;
+            _pitchRow.Visibility = Player.CanFollowPitch ? Visibility.Visible : Visibility.Collapsed;
             _showing = false;
         }
 

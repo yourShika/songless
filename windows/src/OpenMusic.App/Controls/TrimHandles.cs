@@ -134,7 +134,7 @@ internal sealed class TrimHandles
     {
         _bubble.Visibility = handle is null ? Visibility.Collapsed : Visibility.Visible;
         if (handle is null) return;
-        _time.Text = Format.Time(handle.Seconds);
+        _time.Text = ViewModels.Format.Time(handle.Seconds);
         _bubble.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
         Canvas.SetLeft(_bubble, X(handle.Seconds) - _bubble.DesiredSize.Width / 2);
         Canvas.SetTop(_bubble, _slider.ActualHeight / 2 - handle.Height - _bubble.DesiredSize.Height - 2);
@@ -256,7 +256,7 @@ internal sealed class TrimHandles
             public double LargeChange => 10;
             public bool IsReadOnly => false;
             void IRangeValueProvider.SetValue(double value) => owner.MoveTo(value);
-            string IValueProvider.Value => Format.Time(owner.Seconds);
+            string IValueProvider.Value => ViewModels.Format.Time(owner.Seconds);
             void IValueProvider.SetValue(string value) => throw new InvalidOperationException();
         }
     }

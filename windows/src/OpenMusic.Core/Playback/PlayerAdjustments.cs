@@ -133,16 +133,18 @@ public sealed partial class PlayerController
         AdjustmentsChanged();
     }
 
-    /// <summary>The song playing now starts where it is from now on. It plays on as it is.</summary>
-    public void StartHere()
+    /// <summary>The song playing now starts where it is (or at <paramref name="seconds"/>) from now on. It plays on as it
+    /// is.</summary>
+    public void StartHere(double? seconds = null)
     {
-        if (Current is { } track) SetTrim(track, CurrentTrim.StartingHere(_currentTime, _duration));
+        if (Current is { } track) SetTrim(track, CurrentTrim.StartingHere(seconds ?? _currentTime, _duration));
     }
 
-    /// <summary>The song playing now ends where it is from the next time on. This time it plays on.</summary>
-    public void EndHere()
+    /// <summary>The song playing now ends where it is (or at <paramref name="seconds"/>) from the next time on. This time it
+    /// plays on.</summary>
+    public void EndHere(double? seconds = null)
     {
-        if (Current is { } track) SetTrim(track, CurrentTrim.EndingHere(_currentTime, _duration));
+        if (Current is { } track) SetTrim(track, CurrentTrim.EndingHere(seconds ?? _currentTime, _duration));
     }
 
     /// <summary>Where a song starts when it is played from its start, without what the engine knows (Skip Silence).</summary>

@@ -55,7 +55,7 @@ public sealed partial class MiniPlayerView : UserControl
     private void InitAdjust()
     {
         _ = new TrimHandles(Scrubber, (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["NowPlayingTextBrush"]);
-        ((Grid)PositionLabel.Parent).Children.Add(new TempoBadge { Height = 18, HorizontalAlignment = HorizontalAlignment.Center });
+        Times.Children.Add(new TempoBadge { Height = 18, HorizontalAlignment = HorizontalAlignment.Center });
     }
 
     private void Player_PropertyChanged(object? sender, PropertyChangedEventArgs e)

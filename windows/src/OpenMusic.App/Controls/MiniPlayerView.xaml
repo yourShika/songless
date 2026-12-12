@@ -59,7 +59,7 @@
                 IsThumbToolTipEnabled="True"
                 ThumbToolTipValueConverter="{StaticResource Duration}"
                 AutomationProperties.AutomationId="MiniScrubber" />
-            <Grid>
+            <Grid x:Name="Times">
                 <TextBlock x:Name="PositionLabel" Text="{x:Bind Player.PositionText, Mode=OneWay}" Style="{StaticResource TimeTextStyle}" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" FontSize="12" HorizontalAlignment="Left" />
                 <TextBlock Text="{x:Bind Player.DurationText, Mode=OneWay}" Style="{StaticResource TimeTextStyle}" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" FontSize="12" HorizontalAlignment="Right" />
             </Grid>
