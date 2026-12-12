@@ -36,8 +36,10 @@ import Testing
         dates.look(at: "liked", [], now: 0)
         dates.look(at: "liked", ["spotify:1"], now: 900)
         let standIn = song("yt", .youtubeMusic, extra: ["substituteFor": "spotify:1"])
-        let songs = SmartLibrary.songs(plays: [play(song("2"), 50), play(standIn, 70), play(song("1"), 60)], liked: [song("1")], lists: [song("3")],
-                                       downloads: [(track: song("3"), date: 400), (track: song("1"), date: 700)], dates: dates) { $0 == "spotify:3" ? 120 : nil }
+        let downloads: [(track: Track, date: Int64)] = [(track: song("3"), date: 400), (track: song("1"), date: 700)]
+        let plays: [PlayRecord] = [play(song("2"), 50), play(standIn, 70), play(song("1"), 60)]
+        let liked: [Track] = [song("1")], lists: [Track] = [song("3")]
+        let songs: [SmartSong] = SmartLibrary.songs(plays: plays, liked: liked, lists: lists, downloads: downloads, dates: dates, bpm: { $0 == "spotify:3" ? 120 : nil })
         #expect(songs.map(\.track.id) == ["spotify:1", "spotify:3", "spotify:2"])
         #expect(songs[0].isLiked && songs[0].isDownloaded && songs[0].added == 700 && songs[0].bpm == nil && songs[0].plays == [60, 70])
         #expect(!songs[1].isLiked && songs[1].isDownloaded && songs[1].added == 400 && songs[1].bpm == 120 && songs[1].plays.isEmpty)
