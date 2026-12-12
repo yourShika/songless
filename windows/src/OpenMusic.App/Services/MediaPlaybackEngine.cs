@@ -1,4 +1,5 @@
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 using Microsoft.UI.Dispatching;
 using Windows.Devices.Enumeration;
 using Windows.Media.Core;
@@ -62,6 +63,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     private string? _standbyFor;
     /// <summary>The next song a new link was already asked for, after the service refused the remembered one.</summary>
     private string? _standbyRefreshed;
+    /// <summary>The next song whose player failed after it had opened early.</summary>
+    private string? _standbyDied;
     /// <summary>The song whose stream died while it played, and when it was loaded again for it.</summary>
     private (string TrackId, DateTime At)? _recovered;
     /// <summary>The song that took over in a crossfade: the controller's next load of it adopts it.</summary>
@@ -73,6 +76,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     private sealed record Standby(string TrackId, MediaPlaybackItem Item, MediaSource Source, double? Duration, Track Track)
     {
         public bool Ready { get; set; }
+        /// <summary>The player failed before <see cref="Ready"/>.</summary>
+        public bool Failed { get; set; }
     }
 
     private sealed class Fade
@@ -594,6 +599,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     {
         var gen = ++_standbyGeneration;
         var player = Other;
+        Uri? file = null;
         try
         {
             // Opened ahead, in the background (the song's own load asks YouTube when it's due).
@@ -619,6 +625,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
                 source.Dispose();
                 return;
             }
+            if (stream.Url.IsFile) file = stream.Url;
             var item = new MediaPlaybackItem(source);
             var standby = new Standby(track.Id, item, source, stream.Duration, track);
             _standby = standby;
@@ -626,6 +633,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             player.Volume = 0;
             await OpenAsync(player, item, CancellationToken.None);
             if (!ReferenceEquals(_standby, standby)) return;
+            if (standby.Failed) throw ProviderException.Unplayable("The player failed right after it opened the song.");
             var natural = player.PlaybackSession.NaturalDuration.TotalSeconds;
             player.PlaybackSession.PlaybackRate = 1;
             FlowHost.Control(1 - _active).Set(FlowFX.Neutral);
@@ -635,15 +643,17 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         }
         catch (Exception e)
         {
-            // No crossfade this time: the song loads as usual when its turn comes.
-            Log.Info($"engine: couldn't open the next song early ({e.GetType().Name}), trying again in {StandbyRetry.TotalSeconds:F0} s");
-            if (gen == _standbyGeneration)
+            if (gen != _standbyGeneration) return;
+            DropStandby();
+            // A damaged download: the next tick opens the song as a stream.
+            if (file is not null && e.Data.Contains(DamageKey) && DownloadBroken?.Invoke(track, file) == true)
             {
-                _standby = null;
-                // Tried again in a while (it used to stay unopened: no transition, no crossfade for it).
-                _standbyFor = null;
-                _standbyRetryAt = DateTime.UtcNow + StandbyRetry;
+                Log.Info($"engine: the download of {track.Title} can't be played ({e.Message}), opening it as a stream");
+                return;
             }
+            // No crossfade for now: tried again in a while, else the song loads as usual when its turn comes.
+            Log.Info($"engine: couldn't open the next song early ({e.GetType().Name}), trying again in {StandbyRetry.TotalSeconds:F0} s");
+            _standbyRetryAt = DateTime.UtcNow + StandbyRetry;
         }
     }
 
@@ -817,7 +827,16 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     {
         if (_standby is { } standby && ReferenceEquals(from, standby.Item))
         {
+            // While it opens, OpenStandby deals with it.
+            if (!standby.Ready)
+            {
+                standby.Failed = true;
+                return;
+            }
             DropStandby();
+            // Died after it opened: opened again at once, but not over and over.
+            if (_standbyDied == standby.TrackId) _standbyRetryAt = DateTime.UtcNow + StandbyRetry;
+            _standbyDied = standby.TrackId;
             return;
         }
         // A failure while opening is LoadAsync's to report; this is for a stream that dies mid-song.
@@ -838,13 +857,14 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             _ = Recover(track, CurrentTime);
             return;
         }
-        ReportFailed(message);
+        // A stream that had already played and died a second time: as good as always the connection.
+        ReportFailed(message, network: _item?.Source.Uri?.IsFile != true);
     }
 
-    private void ReportFailed(string message)
+    private void ReportFailed(string message, bool network)
     {
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Failed));
-        OnEvent?.Invoke(new PlaybackEvent.Failed(message));
+        OnEvent?.Invoke(new PlaybackEvent.Failed(message, network));
     }
 
     private async Task Recover(Track track, double at, bool fresh = true)
@@ -863,7 +883,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         }
         catch (Exception e)
         {
-            if (gen == _generation) ReportFailed(e.Message);
+            if (gen == _generation) ReportFailed(e.Message, NetworkErrors.Is(e));
         }
     }
 

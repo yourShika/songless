@@ -9,9 +9,10 @@ namespace OpenMusic.App.Services;
 /// The self-test's commands for playback itself (demo runs, always muted). <c>crossfade &lt;s&gt;</c>,
 /// <c>skip-silence on|off</c>, <c>sound-check on|off</c> and <c>repeat off|one|all</c> set what Settings and the bar do;
 /// <c>loudness &lt;dB&gt;|off</c> is the loudness the demo's next streams report; <c>streams fail|work</c> lets every stream
-/// that isn't downloaded fail as without a network; <c>levels</c> logs both players; <c>watch-gap &lt;s&gt;</c> logs how long
-/// nothing moved between two songs; <c>break-download &lt;i&gt;</c> writes rubbish into the i-th download's file;
-/// <c>play-downloads</c> plays the downloads, oldest first.
+/// that isn't downloaded fail as without a network, <c>streams refuse &lt;why&gt;</c> as refused by the service;
+/// <c>levels</c> logs both players; <c>watch-gap &lt;s&gt;</c> logs how long nothing moved between two songs;
+/// <c>break-download &lt;i&gt;</c> writes rubbish into the i-th download's file; <c>play-downloads</c> plays the downloads,
+/// oldest first.
 /// </summary>
 internal static class SelfTestPlayback
 {
@@ -27,7 +28,10 @@ internal static class SelfTestPlayback
             case "sound-check": services.Player.NormalizationEnabled = arg != "off"; break;
             case "repeat": services.Player.RepeatMode = arg switch { "one" => RepeatMode.One, "all" => RepeatMode.All, _ => RepeatMode.Off }; break;
             case "loudness": MockAudioResolver.LoudnessDb = arg == "off" ? null : double.Parse(arg, CultureInfo.InvariantCulture); break;
-            case "streams": MockAudioResolver.Fails = arg == "fail"; break;
+            case "streams":
+                MockAudioResolver.Fails = arg == "fail";
+                MockAudioResolver.Refusal = arg.StartsWith("refuse ", StringComparison.Ordinal) ? arg[7..] : null;
+                break;
             case "levels": Log.Info($"selftest: levels {engine.Levels}"); break;
             case "watch-gap": _ = WatchGap(double.Parse(arg, CultureInfo.InvariantCulture)); break;
             case "play-downloads": services.Player.Play(Downloads().ConvertAll(s => s.Track), startAt: 0); break;
