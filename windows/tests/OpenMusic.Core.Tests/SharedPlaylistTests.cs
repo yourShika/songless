@@ -1,0 +1,105 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using OpenMusic.Core.Library;
+using OpenMusic.Core.Support;
+using static OpenMusic.Core.Tests.T;
+
+namespace OpenMusic.Core.Tests;
+
+/// <summary>The <c>.songless</c> file, what goes out and what is taken from somebody else's. The Swift twin is
+/// Tests/SonglessLogicTests/SharedPlaylistTests.swift; both read Fixtures/swift/songless-file.json.</summary>
+public sealed class SharedPlaylistTests
+{
+    private static readonly JsonObject Root = (JsonObject)JsonNode.Parse(Fixture("swift/songless-file"))!;
+
+    private static byte[] Bytes(JsonNode? node) => Encoding.UTF8.GetBytes(node!.ToJsonString());
+
+    [Fact]
+    public void Received()
+    {
+        foreach (var c in Root["cases"]!.AsArray())
+        {
+            var name = (string)c!["name"]!;
+            var data = c["raw"] is { } raw ? Encoding.UTF8.GetBytes((string)raw!) : Bytes(c["file"]);
+            if (c["error"] is { } error)
+            {
+                var thrown = Assert.Throws<SharedPlaylistException>(() => SharedPlaylist.Read(data));
+                Assert.True(string.Equals(thrown.Reason.ToString(), (string)error!, StringComparison.OrdinalIgnoreCase), name);
+                continue;
+            }
+            var expect = c["expect"]!;
+            var file = SharedPlaylist.Read(data);
+            Assert.True(file.Title == (string)expect["title"]!, name);
+            Assert.True(file.About == (string?)expect["about"], name);
+            Assert.True(file.Tracks.Select(t => t.Id).SequenceEqual(expect["tracks"]!.AsArray().Select(t => (string)t!)), name);
+            Assert.True(file.Skipped == (int)expect["skipped"]!, name);
+            Assert.True(file.Flow == (bool)expect["flow"]!, name);
+            Assert.True(file.Transitions.Keys.Order(StringComparer.Ordinal).SequenceEqual(expect["transitions"]!.AsArray().Select(t => (string)t!)), name);
+            Assert.True(file.Cover is not null == (bool)expect["cover"]!, name);
+        }
+    }
+
+    /// <summary>What is written is what the other app writes for the same playlist.</summary>
+    [Fact]
+    public void WrittenAgainIsTheSame()
+    {
+        var golden = Root["golden"]!;
+        var again = JsonNode.Parse(SharedPlaylist.Read(Bytes(golden)).Encode(DateTimeOffset.Parse("2026-12-12T18:00:00Z")));
+        Assert.True(JsonNode.DeepEquals(golden, again), again!.ToJsonString());
+    }
+
+    [Fact]
+    public void SongsAreCleaned()
+    {
+        foreach (var c in Root["clean"]!.AsArray())
+        {
+            Track Read(string key) => OpenMusicJson.Deserialize(c![key]!.ToJsonString(), OpenMusicJsonContext.Default.Track)!;
+            Assert.Equal(Read("expect"), SharedPlaylist.Clean(Read("track")));
+        }
+    }
+
+    [Fact]
+    public void TransitionsBetweenItsSongs()
+    {
+        var make = Root["make"]!;
+        Dictionary<string, TransitionChoice> Choices(string key) => make[key]!.AsObject().ToDictionary(p => p.Key,
+            p => new TransitionChoice { Style = Enum.Parse<TransitionStyle>((string)p.Value!, ignoreCase: true), Beats = 4 });
+        var mix = new Mix
+        {
+            Id = Guid.NewGuid(), Title = "T",
+            Tracks = [.. make["songs"]!.AsArray().Select(s => new Track { ProviderID = (string)s!, Provider = ProviderId.YouTubeMusic, Title = (string)s! })],
+        };
+        var flow = new FlowSettings { Transitions = Choices("own"), PairTransitions = Choices("pairs") };
+        flow.SetFlow(true, mix.Context);
+        var file = SharedPlaylist.Of(mix, flow);
+        Assert.Equal(Choices("expect").OrderBy(p => p.Key), file.Transitions.OrderBy(p => p.Key));
+        Assert.True(file.Flow);
+        Assert.Equal(mix.Id, file.Id);
+    }
+
+    [Fact]
+    public void TooLarge() =>
+        Assert.Equal(SharedPlaylistError.TooLarge, Assert.Throws<SharedPlaylistException>(() => SharedPlaylist.Read(new byte[SharedPlaylist.MaxBytes + 1])).Reason);
+
+    /// <summary>A key given twice (JsonNode finds out late) and deep nesting are refused, not a crash.</summary>
+    [Theory]
+    [InlineData("{\"songless\":\"playlist\",\"songless\":\"playlist\"}")]
+    [InlineData("{\"songless\":")]
+    public void BrokenFilesAreRefused(string text) =>
+        Assert.Equal(SharedPlaylistError.NotAPlaylist, Assert.Throws<SharedPlaylistException>(() => SharedPlaylist.Read(Encoding.UTF8.GetBytes(text))).Reason);
+
+    [Fact]
+    public void DeepNestingIsRefused() =>
+        Assert.Equal(SharedPlaylistError.NotAPlaylist, Assert.Throws<SharedPlaylistException>(() =>
+            SharedPlaylist.Read(Encoding.UTF8.GetBytes("{\"songless\":\"playlist\",\"x\":" + new string('[', 5000) + new string(']', 5000) + "}"))).Reason);
+
+    [Fact]
+    public void ASongWithAKeyTwiceIsLeftOut()
+    {
+        var good = Root["golden"]!["tracks"]![0]!.ToJsonString();
+        var bad = "{\"providerID\":\"x\",\"providerID\":\"y\",\"provider\":\"spotify\",\"title\":\"X\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}}";
+        var file = SharedPlaylist.Read(Encoding.UTF8.GetBytes("{\"songless\":\"playlist\",\"transitions\":{\"a>b\":1,\"a>b\":1},\"tracks\":[" + bad + "," + good + "]}"));
+        Assert.Equal("youtubeMusic:yt1", Assert.Single(file.Tracks).Id);
+        Assert.Equal(1, file.Skipped);
+    }
+}

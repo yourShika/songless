@@ -141,7 +141,7 @@ extension AppModel {
             }
             // After the launch curtain, and never over something the listener already opened.
             try? await Task.sleep(for: .seconds(2))
-            guard firstRun == nil, !isNowPlayingPresented, !isSettingsPresented, signInProvider == nil, convertRequest == nil,
+            guard firstRun == nil, !isNowPlayingPresented, !isSettingsPresented, signInProvider == nil, convertRequest == nil, transfer.sheet == nil,
                   mixPrompt == nil, mixEdit == nil, fileProblems.isEmpty,
                   UIApplication.shared.applicationState == .active else { return }
             whatsNew = ReleaseNotes(releases: releases)

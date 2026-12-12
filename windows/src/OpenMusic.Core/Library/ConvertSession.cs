@@ -66,6 +66,11 @@ public sealed class ConvertSession
     /// <summary>The service the songs are matched on.</summary>
     public IMusicProvider Target { get; }
     public IReadOnlyList<ConvertRow> Rows { get; }
+    /// <summary>For a list of songs (a text, a screenshot, a file): the services to look on when a song's own or the target
+    /// doesn't have it. Only a Songless Playlist holds those.</summary>
+    public IReadOnlyList<IMusicProvider> Others { get; init; } = [];
+    /// <summary>The songs come from a list, not from a service (<see cref="ListedSongs"/>).</summary>
+    public bool IsList => Rows.Count > 0 && Rows[0].Source.IsListed;
     /// <summary>The new playlist's name; empty means the source's.</summary>
     public string Name { get; set; }
     public string FinalName => Name.Trim() is { Length: > 0 } name ? name : Title;
@@ -106,7 +111,7 @@ public sealed class ConvertSession
     {
         var song = row.Source;
         // Already on the target: nothing to look for.
-        if (song.Provider == Target.Id)
+        if (song.Provider == Target.Id && !song.IsListed)
         {
             row.Choice = song;
             row.Confidence = SongMatching.Confidence.Confident;
@@ -120,27 +125,14 @@ public sealed class ConvertSession
             row.Remembered = true;
             return;
         }
+        if (song.IsListed)
+        {
+            await MatchListedAsync(row, ct).ConfigureAwait(true);
+            return;
+        }
         try
         {
-            var query = SongMatching.Query(song);
-            var results = await SearchAsync(Target, query, ct).ConfigureAwait(true);
-            var (ranked, confidence) = SongMatching.Rank(results, song);
-            if (confidence != SongMatching.Confidence.Confident)
-            {
-                var plain = SongMatching.SecondQuery(song, nothingFound: confidence == SongMatching.Confidence.NotFound);
-                if (plain.Length > 0 && !plain.Equals(query, StringComparison.OrdinalIgnoreCase))
-                {
-                    try
-                    {
-                        var more = await SearchAsync(Target, plain, ct).ConfigureAwait(true);
-                        if (more.Count > 0) (ranked, confidence) = SongMatching.Rank(results.Concat(more), song);
-                    }
-                    catch (Exception e) when (e is not OperationCanceledException)
-                    {
-                        _log?.Invoke($"a second {Target.Id.RawValue()} search failed: {e.Message}");
-                    }
-                }
-            }
+            var (ranked, confidence) = await LookUpAsync(Target, song, ct).ConfigureAwait(true);
             row.Candidates = [.. ranked.Take(8).Where(c => c.Score.Value >= SongMatching.CandidateScore / 2)];
             row.Confidence = confidence;
             row.Choice = confidence == SongMatching.Confidence.NotFound ? null : ranked[0].Track;
@@ -150,6 +142,71 @@ public sealed class ConvertSession
             row.Failed = true;
             row.Confidence = SongMatching.Confidence.NotFound;
             _log?.Invoke($"a {Target.Id.RawValue()} search failed: {e.Message}");
+        }
+    }
+
+    /// <summary>A service's songs for <paramref name="song"/>, best first: by name, version words and main artist, and once
+    /// more in plain words when that leaves a doubt.</summary>
+    private async Task<(IReadOnlyList<SongMatching.Candidate> Ranked, SongMatching.Confidence Confidence)> LookUpAsync(IMusicProvider service, Track song, CancellationToken ct)
+    {
+        var query = SongMatching.Query(song);
+        var results = await SearchAsync(service, query, ct).ConfigureAwait(true);
+        var (ranked, confidence) = SongMatching.Rank(results, song);
+        if (confidence != SongMatching.Confidence.Confident)
+        {
+            var plain = SongMatching.SecondQuery(song, nothingFound: confidence == SongMatching.Confidence.NotFound);
+            if (plain.Length > 0 && !plain.Equals(query, StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var more = await SearchAsync(service, plain, ct).ConfigureAwait(true);
+                    if (more.Count > 0) (ranked, confidence) = SongMatching.Rank(results.Concat(more), song);
+                }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    _log?.Invoke($"a second {service.Id.RawValue()} search failed: {e.Message}");
+                }
+            }
+        }
+        return (ranked, confidence);
+    }
+
+    /// <summary>A song of a list: looked up on the service its link names, then on the target, and on the others only when
+    /// neither has it.</summary>
+    private async Task MatchListedAsync(ConvertRow row, CancellationToken ct)
+    {
+        var song = row.Source;
+        var services = Others.Where(p => p.Id == song.Provider && p.Id != Target.Id).Append(Target).Concat(Others.Where(p => p.Id != song.Provider && p.Id != Target.Id));
+        foreach (var service in services)
+        {
+            var isLinked = service.Id == song.Provider && song.ListedId is not null;
+            try
+            {
+                if (song.IsOnlyLink)
+                {
+                    if (!isLinked) continue;
+                    row.Choice = await service.TrackAsync(song.ListedId!, ct).ConfigureAwait(true);
+                    row.Confidence = SongMatching.Confidence.Confident;
+                    return;
+                }
+                var (ranked, confidence) = await LookUpAsync(service, song, ct).ConfigureAwait(true);
+                if (isLinked && ranked.FirstOrDefault(c => c.Track.ProviderID == song.ListedId) is { } linked)
+                {
+                    ranked = [linked, .. ranked.Where(c => c != linked)];
+                    confidence = SongMatching.Confidence.Confident;
+                }
+                row.Candidates = [.. row.Candidates.Concat(ranked.Take(8).Where(c => c.Score.Value >= SongMatching.CandidateScore / 2)).Take(8)];
+                if (confidence == SongMatching.Confidence.NotFound) continue;
+                row.Failed = false;
+                row.Confidence = confidence;
+                row.Choice = ranked[0].Track;
+                return;
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                row.Failed = true;
+                _log?.Invoke($"a {service.Id.RawValue()} search failed: {e.Message}");
+            }
         }
     }
 
@@ -201,7 +258,7 @@ public sealed class ConvertSession
 
     /// <summary>Keeps the choices for the next conversion.</summary>
     public void Remember() => _memory.Remember(
-        Rows.Where(r => r.Source.Provider != Target.Id && (r.Skipped || r.Choice is not null)).Select(r => (r.Source, r.Skipped ? null : r.Choice)), Target.Id);
+        Rows.Where(r => (r.Source.IsListed || r.Source.Provider != Target.Id) && (r.Skipped || r.Choice is not null)).Select(r => (r.Source, r.Skipped ? null : r.Choice)), Target.Id);
 
     // MARK: Create
 

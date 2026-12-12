@@ -80,6 +80,7 @@ public partial class App : Application
             // The language from Settings › Language (or --lang for snapshots), before any page is made.
             Strings.Apply(options.Language ?? Services.Settings.Values.Language);
             if (!options.IsDemo) Program.RegisterUrlScheme();
+            if (!options.IsDemo) SonglessFiles.RegisterFileType();
             await Services.StartAsync();
             Log.Info($"timing: services ready at {SinceLaunch:F0} ms");
 #if DEBUG
@@ -148,7 +149,7 @@ public partial class App : Application
         if (activation.Kind == ExtendedActivationKind.Protocol && activation.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protocol)
             link = protocol.Uri;
         else if (activation.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs launch)
-            link = OpenMusic.Core.Support.SonglessCommand.FindLink(launch.Arguments);
+            link = OpenMusic.Core.Support.SonglessCommand.FindLink(launch.Arguments) ?? OpenMusic.Core.Support.SonglessCommand.FindFile(launch.Arguments);
         lock (Pending)
         {
             if (_dispatcher is null || MainWindow is null)

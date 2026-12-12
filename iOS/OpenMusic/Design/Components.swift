@@ -387,6 +387,7 @@ struct ItemMenu: View {
             if case .artist = item {} else {
                 AddToMixMenu(item: item)
                 ConvertMenuButton(source: .item(item))
+                ExportMenuButton(source: .item(item))
                 Button("Download", systemImage: "arrow.down.circle") { model.download(item) }
             }
             if let provider = model.provider(item.provider), provider.isSignedIn, provider.capabilities.contains(.library) {

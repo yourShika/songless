@@ -1,0 +1,233 @@
+{
+  "write": {
+    "name": "My List",
+    "entries": [
+      {
+        "title": "Song, With \"Quotes\"",
+        "artist": "A, B",
+        "album": "Album",
+        "duration": 187,
+        "service": "YouTube Music",
+        "link": "https://music.youtube.com/watch?v=abc"
+      },
+      {
+        "title": "Zweiter",
+        "artist": "Ä & Ö",
+        "album": "",
+        "duration": 3723,
+        "service": "Spotify",
+        "link": "https://open.spotify.com/track/xyz"
+      },
+      {
+        "title": "No Link",
+        "artist": "",
+        "album": "",
+        "service": "SoundCloud",
+        "link": ""
+      },
+      {
+        "title": "Two\nLines",
+        "artist": " Space ",
+        "album": "",
+        "duration": 59.6,
+        "service": "",
+        "link": ""
+      }
+    ],
+    "m3u8": "#EXTM3U\n#PLAYLIST:My List\n#EXTINF:187,A, B - Song, With \"Quotes\"\n#EXTALB:Album\nhttps://music.youtube.com/watch?v=abc\n#EXTINF:3723,Ä & Ö - Zweiter\nhttps://open.spotify.com/track/xyz\n#EXTINF:-1,No Link\n# No Link\n#EXTINF:60,Space - Two Lines\n# Space - Two Lines\n",
+    "csv": "Title,Artist,Album,Duration,Service,Link\r\n\"Song, With \"\"Quotes\"\"\",\"A, B\",Album,3:07,YouTube Music,https://music.youtube.com/watch?v=abc\r\nZweiter,Ä & Ö,,1:02:03,Spotify,https://open.spotify.com/track/xyz\r\nNo Link,,,,SoundCloud,\r\n\"Two\nLines\",\" Space \",,1:00,,\r\n"
+  },
+  "read": [
+    {
+      "name": "local player's M3U",
+      "text": "#EXTM3U\r\n#EXTINF:200,Daft Band - One More Song\r\nC:\\Music\\01 One More Song.mp3\r\nD:/Music/03 Aero.flac\r\n",
+      "expect": [
+        {
+          "title": "One More Song",
+          "artist": "Daft Band",
+          "album": "",
+          "duration": 200,
+          "service": "",
+          "link": ""
+        },
+        {
+          "title": "Aero",
+          "artist": "",
+          "album": "",
+          "service": "",
+          "link": ""
+        }
+      ]
+    },
+    {
+      "name": "M3U with a link and attributes",
+      "text": "﻿#EXTM3U\n#PLAYLIST:Road Trip\n#EXTINF:187 tvg-id=1,Band – Song\n#EXTALB:LP\nhttps://music.youtube.com/watch?v=abc\n#EXTINF:-1,Alone\n# Alone\n",
+      "fileName": "x.m3u8",
+      "listName": "Road Trip",
+      "expect": [
+        {
+          "title": "Song",
+          "artist": "Band",
+          "album": "LP",
+          "duration": 187,
+          "service": "",
+          "link": "https://music.youtube.com/watch?v=abc"
+        },
+        {
+          "title": "Alone",
+          "artist": "",
+          "album": "",
+          "service": "",
+          "link": ""
+        }
+      ]
+    },
+    {
+      "name": "Exportify",
+      "text": "﻿\"Track URI\",\"Track Name\",\"Artist Name(s)\",\"Album Name\",\"Duration (ms)\"\n\"spotify:track:1\",\"Levit\",\"Dua,Baby\",\"Nostalgia\",\"203000\"\n",
+      "fileName": "C:\\Files\\My Export.csv",
+      "listName": "My Export",
+      "expect": [
+        {
+          "title": "Levit",
+          "artist": "Dua,Baby",
+          "album": "Nostalgia",
+          "duration": 203,
+          "service": "",
+          "link": ""
+        }
+      ]
+    },
+    {
+      "name": "semicolons and German heads",
+      "text": "Titel;Interpret;Dauer\nLied;Band;4:05\n;leer;\n",
+      "fileName": "a.csv",
+      "listName": "a",
+      "expect": [
+        {
+          "title": "Lied",
+          "artist": "Band",
+          "album": "",
+          "duration": 245,
+          "service": "",
+          "link": ""
+        }
+      ]
+    },
+    {
+      "name": "no heads",
+      "text": "Title One,Artist One\nTitle Two,Artist Two",
+      "expect": [
+        {
+          "title": "Title One",
+          "artist": "Artist One",
+          "album": "",
+          "service": "",
+          "link": ""
+        },
+        {
+          "title": "Title Two",
+          "artist": "Artist Two",
+          "album": "",
+          "service": "",
+          "link": ""
+        }
+      ]
+    },
+    {
+      "name": "tabs, quotes over two lines",
+      "text": "Title\tArtist\r\n\"A\r\nB\"\tC\r\n",
+      "fileName": "b.tsv",
+      "listName": "b",
+      "expect": [
+        {
+          "title": "A\r\nB",
+          "artist": "C",
+          "album": "",
+          "service": "",
+          "link": ""
+        }
+      ]
+    },
+    {
+      "name": "nothing",
+      "text": "",
+      "expect": []
+    }
+  ],
+  "fileNames": {
+    "AC/DC: Best Of?": "AC DC Best Of",
+    "": "Playlist",
+    "...": "Playlist",
+    "a\tb ": "a b",
+    "Sommer.": "Sommer"
+  },
+  "durations": [
+    [
+      "3:07",
+      187
+    ],
+    [
+      "1:02:03",
+      3723
+    ],
+    [
+      "187",
+      187
+    ],
+    [
+      "",
+      null
+    ],
+    [
+      "x",
+      null
+    ],
+    [
+      "-3",
+      null
+    ],
+    [
+      "0:00",
+      null
+    ]
+  ],
+  "links": [
+    [
+      "https://music.youtube.com/watch?v=abc&si=1",
+      "",
+      "youtubeMusic",
+      "abc"
+    ],
+    [
+      "https://youtu.be/xyz",
+      "",
+      "youtubeMusic",
+      "xyz"
+    ],
+    [
+      "https://open.spotify.com/intl-de/track/123?si=2",
+      "",
+      "spotify",
+      "123"
+    ],
+    [
+      "https://soundcloud.com/a/b",
+      "",
+      "soundcloud",
+      null
+    ],
+    [
+      "",
+      "youtube music",
+      "youtubeMusic",
+      null
+    ],
+    [
+      "ftp://x",
+      "Tape",
+      null,
+      null
+    ]
+  ]
+}

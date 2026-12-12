@@ -170,6 +170,8 @@ final class AppModel {
     var songSelection: SongSelection?
     /// The "Convert Playlist" sheet's source.
     var convertRequest: ConvertRequest?
+    /// Playlists in and out as files, text and screenshots.
+    let transfer = PlaylistTransfer()
     /// Bumped when sign-in state changes, so library pages reload.
     var refreshTick = 0
 
@@ -583,6 +585,8 @@ final class AppModel {
             diag("links", "URL queued until launch finishes")
             return
         }
+        // A playlist file opened in Files or a messenger.
+        if url.isFileURL { return transfer.open(url, in: self) }
         // Controls for Shortcuts and the Action Button ("Open URL"): songless://play, pause, toggle, next, previous,
         // like, and songless://playlist?name=<a Songless playlist> (shuffle=1 to shuffle).
         if url.scheme == "songless" || url.scheme == "openmusic", let command = url.host() {

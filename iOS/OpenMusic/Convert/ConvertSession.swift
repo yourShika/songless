@@ -2,16 +2,20 @@ import Foundation
 import Observation
 import OpenMusicCore
 
-/// What Convert Playlist starts from: an album or playlist on a service, or one of the listener's own playlists.
+/// What Convert Playlist starts from: an album or playlist on a service, one of the listener's own playlists, or songs of
+/// a file, a text or a screenshot (`PlaylistImportSheet`), which are looked up the same way.
 enum ConvertSource: Hashable {
     case item(MediaItem)
     case mix(UUID)
+    case list(SongList)
 }
 
 /// The "Convert Playlist" sheet's request.
 struct ConvertRequest: Identifiable {
     let id = UUID()
     let source: ConvertSource
+    /// Chosen already: it starts at once.
+    var target: ProviderID?
 }
 
 /// One song of the source and what it becomes on the target.
@@ -85,12 +89,21 @@ final class ConvertSession {
         self.source = source
         self.model = model
         name = Self.title(of: source, model: model)
+        // What is found on other services goes in too.
+        saveAsMix = isList
     }
+
+    /// The songs come from a list, not from a service.
+    var isList: Bool { if case .list = source { true } else { false } }
+
+    /// A service that only finds the songs: it can't make the playlist.
+    var needsMix: Bool { target.map { unavailableReason($0) != nil } ?? true }
 
     static func title(of source: ConvertSource, model: AppModel) -> String {
         switch source {
         case .item(let item): item.title
         case .mix(let id): model.mixes.mix(id)?.title ?? String(localized: "Playlist", bundle: .app)
+        case .list(let list): list.name.isEmpty ? String(localized: "New Playlist", bundle: .app) : list.name
         }
     }
 
@@ -164,6 +177,8 @@ final class ConvertSession {
         switch source {
         case .mix(let id):
             return model.mixes.mix(id)?.tracks
+        case .list(let list):
+            return list.entries.map { Track(listed: $0, service: target ?? .youtubeMusic) }
         case .item(let item):
             guard let list = await model.allTracks(for: item) else {
                 guard !Task.isCancelled else { return nil }
@@ -211,7 +226,7 @@ final class ConvertSession {
     private func matchRow(_ i: Int, on target: ProviderID) async {
         let song = rows[i].source
         // Already on the target: nothing to look for.
-        if song.provider == target {
+        if song.provider == target, !song.isListed {
             rows[i].choice = song
             rows[i].confidence = .confident
             return
@@ -223,18 +238,10 @@ final class ConvertSession {
             rows[i].remembered = true
             return
         }
+        if song.isListed { return await matchListed(i, on: target) }
         do {
-            var results = try await search(SongMatching.query(for: song), on: target)
+            let (ranked, confidence) = try await lookUp(song, on: target)
             guard !Task.isCancelled, rows.indices.contains(i), rows[i].source == song else { return }
-            var (ranked, confidence) = SongMatching.rank(results, for: song)
-            if confidence != .confident {
-                let plain = SongMatching.secondQuery(for: song, nothingFound: confidence == .notFound)
-                if !plain.isEmpty, let more = try? await search(plain, on: target), !more.isEmpty {
-                    results += more
-                    (ranked, confidence) = SongMatching.rank(results, for: song)
-                }
-                guard !Task.isCancelled, rows.indices.contains(i), rows[i].source == song else { return }
-            }
             rows[i].candidates = ranked.prefix(8)
                 .filter { $0.score.value >= SongMatching.candidateScore / 2 }
                 .map { ConvertCandidate(track: $0.track, score: $0.score) }
@@ -246,6 +253,60 @@ final class ConvertSession {
             rows[i].failed = true
             rows[i].confidence = .notFound
             diag("convert", "search failed for \(song.title): \(error.localizedDescription)")
+        }
+    }
+
+    /// A service's songs for `song`, best first: by name, version words and main artist, and once more in plain words when
+    /// that leaves a doubt.
+    private func lookUp(_ song: Track, on target: ProviderID) async throws -> (ranked: [(track: Track, score: SongMatching.Score)], confidence: SongMatching.Confidence) {
+        var results = try await search(SongMatching.query(for: song), on: target)
+        var (ranked, confidence) = SongMatching.rank(results, for: song)
+        if confidence != .confident, !Task.isCancelled {
+            let plain = SongMatching.secondQuery(for: song, nothingFound: confidence == .notFound)
+            if !plain.isEmpty, let more = try? await search(plain, on: target), !more.isEmpty {
+                results += more
+                (ranked, confidence) = SongMatching.rank(results, for: song)
+            }
+        }
+        return (ranked, confidence)
+    }
+
+    /// A song of a list: looked up on the service its link names, then on the target, and on the others only when neither
+    /// has it.
+    private func matchListed(_ i: Int, on target: ProviderID) async {
+        let song = rows[i].source
+        let others = model.browseProviders(.search).map(\.id).filter { $0 != target }
+        for service in others.filter({ $0 == song.provider }) + [target] + others.filter({ $0 != song.provider }) {
+            let linked = service == song.provider ? song.listedID : nil
+            do {
+                if song.isOnlyLink {
+                    guard let linked, let provider = model.provider(service) else { continue }
+                    let track = try await provider.track(id: linked)
+                    guard !Task.isCancelled, rows.indices.contains(i), rows[i].source == song else { return }
+                    rows[i].choice = track
+                    rows[i].confidence = .confident
+                    return
+                }
+                var (ranked, confidence) = try await lookUp(song, on: service)
+                guard !Task.isCancelled, rows.indices.contains(i), rows[i].source == song else { return }
+                if let linked, let at = ranked.firstIndex(where: { $0.track.providerID == linked }) {
+                    ranked.insert(ranked.remove(at: at), at: 0)
+                    confidence = .confident
+                }
+                let found = ranked.prefix(8).filter { $0.score.value >= SongMatching.candidateScore / 2 }.map { ConvertCandidate(track: $0.track, score: $0.score) }
+                rows[i].candidates = Array((rows[i].candidates + found).prefix(8))
+                guard confidence != .notFound else { continue }
+                rows[i].failed = false
+                rows[i].confidence = confidence
+                rows[i].choice = ranked.first?.track
+                return
+            } catch is CancellationError {
+                return
+            } catch {
+                guard rows.indices.contains(i), rows[i].source == song else { return }
+                rows[i].failed = true
+                diag("convert", "search failed on \(service.displayName): \(error.localizedDescription)")
+            }
         }
     }
 
@@ -285,7 +346,7 @@ final class ConvertSession {
     /// Every pick and every skip is saved at once, so nothing is lost when the sheet closes before the playlist is made.
     private func keep(_ row: ConvertRow) {
         hasChanges = true
-        guard let target, row.source.provider != target else { return }
+        guard let target, row.source.isListed || row.source.provider != target else { return }
         if row.skipped {
             ConvertMemory.shared.note(row.source, nil, on: target)
         } else if let choice = row.choice, row.picked || row.remembered {
@@ -334,7 +395,8 @@ final class ConvertSession {
             do {
                 let origin = sourceProvider?.displayName ?? "Songless"
                 let playlist = try await provider.createPlaylist(title: finalName,
-                                                                 description: String(localized: "Converted from \(origin) with Songless.", bundle: .app))
+                                                                 description: isList ? String(localized: "Made with Songless.", bundle: .app)
+                                                                     : String(localized: "Converted from \(origin) with Songless.", bundle: .app))
                 let job = PendingConversion(source: sourceKey, target: target, playlist: playlist, tracks: tracks, date: Date())
                 PendingConversions.shared.save(job)
                 model.cache.invalidate(prefix: "library")
@@ -354,6 +416,7 @@ final class ConvertSession {
         switch source {
         case .item(let item): item.id
         case .mix(let id): "mix:\(id.uuidString)"
+        case .list(let list): "list:\(list.id.uuidString)"
         }
     }
 
@@ -478,7 +541,7 @@ final class ConvertSession {
 
     private func remember(on target: ProviderID) {
         var choices: [(song: Track, choice: Track?)] = []
-        for row in rows where row.source.provider != target {
+        for row in rows where row.source.isListed || row.source.provider != target {
             if row.skipped {
                 choices.append((song: row.source, choice: nil))
             } else if let choice = row.choice {

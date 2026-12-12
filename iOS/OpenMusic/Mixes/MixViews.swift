@@ -94,7 +94,11 @@ struct MixSection: View {
                 }
             }
         } header: {
-            Text("Songless Playlists")
+            HStack {
+                Text("Songless Playlists")
+                Spacer(minLength: 8)
+                ImportPlaylistButton()
+            }
         }
     }
 }
@@ -135,7 +139,10 @@ struct MixMenu: View {
         } else {
             Button("Unpin", systemImage: "pin.slash") { model.mixes.setPinned(mix.id, false) }
         }
-        if !mix.tracks.isEmpty { ConvertMenuButton(source: .mix(mix.id)) }
+        if !mix.tracks.isEmpty {
+            ConvertMenuButton(source: .mix(mix.id))
+            ExportMenuButton(source: .mix(mix.id))
+        }
         if !mix.tracks.isEmpty {
             let missing = mix.tracks.filter { !model.downloads.isDownloaded($0) }
             if missing.isEmpty {
@@ -595,8 +602,9 @@ private struct MixDetailsSheet: View {
     }
 
     /// The middle square of the photo at 600 px, as JPEG: small enough to go to the other devices.
-    static func squareJPEG(_ data: Data) -> Data? {
-        guard let image = UIImage(data: data) else { return nil }
+    static func squareJPEG(_ data: Data) -> Data? { UIImage(data: data).flatMap { squareJPEG($0) } }
+
+    static func squareJPEG(_ image: UIImage) -> Data? {
         let side = min(image.size.width, image.size.height)
         guard side > 0 else { return nil }
         let target: CGFloat = 600

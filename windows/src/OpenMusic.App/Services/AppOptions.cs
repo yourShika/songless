@@ -127,6 +127,8 @@ public sealed class AppOptions
 #endif
                 default:
                     if (args[i].StartsWith(OpenMusic.Core.ProductInfo.UrlScheme + ":", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(args[i], UriKind.Absolute, out var link)) o.Link = link;
+                    // A .songless file opened in Explorer.
+                    else if (OpenMusic.Core.Support.SonglessCommand.FindFile($"\"{args[i]}\"") is { } opened) o.Link = opened;
                     break;
             }
         }

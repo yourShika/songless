@@ -26,11 +26,14 @@ public static class PlaylistTransfer
 
     // MARK: Export
 
-    public static async Task ExportAsync(string name, Func<Task<IReadOnlyList<Track>?>> load)
+    /// <param name="mix">The Songless playlist it is: a .songless file then carries its cover, words and transitions.</param>
+    public static async Task ExportAsync(string name, Func<Task<IReadOnlyList<Track>?>> load, Mix? mix = null)
     {
         var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedFileName = PlaylistFiles.SafeFileName(name) };
+        if (mix is not null) picker.FileTypeChoices.Add(T("Songless Playlist"), [SharedPlaylist.FileExtension]);
         picker.FileTypeChoices.Add(T("M3U8 Playlist"), [".m3u8"]);
         picker.FileTypeChoices.Add(T("CSV Spreadsheet"), [".csv"]);
+        if (mix is null) picker.FileTypeChoices.Add(T("Songless Playlist"), [SharedPlaylist.FileExtension]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, Hwnd);
         if (await picker.PickSaveFileAsync() is not { } file) return;
         if (await load() is not { } tracks)
@@ -48,6 +51,12 @@ public static class PlaylistTransfer
         var entries = tracks.Select(PlaylistFileEntry.Of).ToList();
         try
         {
+            if (file.FileType.Equals(SharedPlaylist.FileExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                await SaveSonglessAsync(file.Path, name, tracks, mix);
+                Shell.ShowNotice(F("Saved {0} ({1})", file.Name, F("{0} songs", entries.Count)), InfoBarSeverity.Success);
+                return;
+            }
             var csv = file.FileType.Equals(".csv", StringComparison.OrdinalIgnoreCase);
             // Excel reads a CSV as UTF-8 only with the byte order mark; M3U8 is UTF-8 by name and goes without.
             await File.WriteAllTextAsync(file.Path, csv ? PlaylistFiles.WriteCsv(entries) : PlaylistFiles.WriteM3U8(name, entries), new UTF8Encoding(csv));
@@ -59,14 +68,27 @@ public static class PlaylistTransfer
         }
     }
 
+    /// <summary>A .songless file: a Songless playlist as it is, or a service's playlist as a new one.</summary>
+    internal static async Task SaveSonglessAsync(string path, string name, IReadOnlyList<Track> tracks, Mix? mix)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var shared = SharedPlaylist.Of(mix ?? new Mix { Id = Guid.NewGuid(), Title = name, Tracks = [.. tracks], Created = now, Updated = now }, S.Flow);
+        await File.WriteAllBytesAsync(path, await Task.Run(() => shared.Encode(now)));
+    }
+
     // MARK: Import
 
     public static async Task ImportAsync()
     {
         var picker = new Windows.Storage.Pickers.FileOpenPicker();
-        foreach (var ext in new[] { ".m3u8", ".m3u", ".csv", ".txt" }) picker.FileTypeFilter.Add(ext);
+        foreach (var ext in new[] { SharedPlaylist.FileExtension, ".m3u8", ".m3u", ".csv", ".txt" }) picker.FileTypeFilter.Add(ext);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, Hwnd);
         if (await picker.PickSingleFileAsync() is not { } file) return;
+        if (file.FileType.Equals(SharedPlaylist.FileExtension, StringComparison.OrdinalIgnoreCase))
+        {
+            await SonglessFiles.OpenAsync(file.Path);
+            return;
+        }
         string text;
         try
         {

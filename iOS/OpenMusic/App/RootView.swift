@@ -107,6 +107,7 @@ struct RootView: View {
                 .sheetToasts()
                 .environment(\.locale, model.locale)
         }
+        .modifier(TransferSheets())
         .sheet(item: $model.signInProvider) { id in
             if let provider = model.provider(id) {
                 provider.makeSignInView { model.signInFinished() }

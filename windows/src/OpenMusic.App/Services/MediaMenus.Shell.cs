@@ -63,7 +63,7 @@ public static partial class MediaMenus
         yield return Item(T("Download"), DownloadGlyph, "MenuDownload", () => _ = DownloadAsync(current.Title, Tracks));
         foreach (var item in CollectionItems(KeptCollection.Of(current), Tracks, current.Tracks)) yield return item;
         yield return ShareMixItem(current);
-        yield return Item(T("Export Playlist File…"), ExportGlyph, "MenuExport", () => _ = PlaylistTransfer.ExportAsync(current.Title, Tracks));
+        yield return Item(T("Export Playlist File…"), ExportGlyph, "MenuExport", () => _ = PlaylistTransfer.ExportAsync(current.Title, Tracks, current));
         yield return Item(T("Convert Playlist…"), ConvertGlyph, "MenuConvert", () => _ = PlaylistTransfer.ConvertAsync(current.Title, $"mix:{current.Id}", null, Tracks));
     }
 
