@@ -62,6 +62,9 @@ public sealed class HubClient : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private TaskCompletionSource _connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Channel<string>? _outbox;
+    private ClientWebSocket? _socket;
+    /// <summary>Ends the wait before the next connection (<see cref="EnsureConnectedAsync"/>).</summary>
+    private readonly SemaphoreSlim _wake = new(0, 1);
     private string? _activeDeviceId;
     private PlaybackState? _ownState;
     private bool _ownStateCleared;
@@ -173,6 +176,63 @@ public sealed class HubClient : IAsyncDisposable
         Task task;
         lock (_gate) task = _connected.Task;
         return task.WaitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Completes once the connection is known to work, so <see cref="Devices"/>, <see cref="States"/> and
+    /// <see cref="ActiveDeviceId"/> are current: right away when the hub answers within <paramref name="answer"/>, else after
+    /// connecting again, which starts now instead of after the usual wait. For a computer that may have slept: its
+    /// connection can be dead without anyone having noticed. Throws when the client stops for good.
+    /// </summary>
+    public async Task EnsureConnectedAsync(TimeSpan answer, CancellationToken cancellationToken = default)
+    {
+        ClientWebSocket? socket;
+        lock (_gate) socket = _state == HubConnectionState.Connected ? _socket : null;
+        if (socket is not null)
+        {
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeout.CancelAfter(answer);
+                await PingAsync(timeout.Token).ConfigureAwait(false);
+                return;
+            }
+            catch (Exception e) when (e is HubException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            {
+                Diagnostic?.Invoke("the hub doesn't answer; reconnecting");
+            }
+            lock (_gate)
+            {
+                // The wait below is for the next welcome, not the last one.
+                if (_socket == socket && _connected.Task.IsCompleted) _connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+            socket.Abort();
+        }
+        try
+        {
+            _wake.Release();
+        }
+        catch (SemaphoreFullException)
+        {
+            // Asked already.
+        }
+        await WaitUntilConnectedAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The device vanished while it played, less than half a minute ago: its connection broke (or the hub's
+    /// computer slept), and it is probably connecting again. One that paused first or left earlier isn't coming back by
+    /// itself.</summary>
+    public bool MayComeBack(string deviceId)
+    {
+        const long ReturnMs = 30_000;
+        lock (_gate)
+        {
+            // The hub freezes the state of a device that vanishes while playing: both times are that moment, and the device
+            // said nothing after it.
+            return _devices.TryGetValue(deviceId, out var device) && !device.Online
+                && _states.TryGetValue(deviceId, out var state) && state is { IsPlaying: false, PositionAt: { } at } && at == state.UpdatedAt && at >= device.LastSeenAt
+                && ServerNow - at < ReturnMs;
+        }
     }
 
     public async Task StopAsync()
@@ -393,7 +453,7 @@ public sealed class HubClient : IAsyncDisposable
             var delay = closeCode == CloseCodes.PresenceTimeout && attempt == 0 ? TimeSpan.Zero : Backoff(attempt++);
             try
             {
-                await Task.Delay(delay, stop).ConfigureAwait(false);
+                if (await _wake.WaitAsync(delay, stop).ConfigureAwait(false)) attempt = 0;
             }
             catch (OperationCanceledException)
             {
@@ -461,7 +521,11 @@ public sealed class HubClient : IAsyncDisposable
         var outbox = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true });
         using var connection = CancellationTokenSource.CreateLinkedTokenSource(stop);
         var writer = WriteLoopAsync(socket, outbox, connection.Token);
-        lock (_gate) _outbox = outbox;
+        lock (_gate)
+        {
+            _outbox = outbox;
+            _socket = socket;
+        }
         outbox.Writer.TryWrite(Envelope.Create(MessageTypes.Hello, new HelloData
         {
             Token = _credentials.Token,
@@ -506,7 +570,8 @@ public sealed class HubClient : IAsyncDisposable
             lock (_gate)
             {
                 if (_outbox == outbox) _outbox = null;
-                if (_state == HubConnectionState.Connected) _connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                if (_socket == socket) _socket = null;
+                if (_state == HubConnectionState.Connected && _connected.Task.IsCompleted) _connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             }
             outbox.Writer.TryComplete();
             await connection.CancelAsync().ConfigureAwait(false);

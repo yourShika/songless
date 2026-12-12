@@ -1460,3 +1460,16 @@
 "The song plays from start to end again." = "The song plays from start to end again.";
 "Soft Next" = "Soft Next";
 "Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once." = "Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once.";
+"Play Next on %@" = "Play Next on %@";
+"Add to Queue on %@" = "Add to Queue on %@";
+"Playing Next on %@" = "Playing Next on %@";
+"Added to the queue on %@" = "Added to the queue on %@";
+"Remove from the queue on %@" = "Remove from the queue on %@";
+"That song isn't in the queue on %@ any more." = "That song isn't in the queue on %@ any more.";
+"%@ can't play songs of that service." = "%@ can't play songs of that service.";
+"Nothing comes after this song." = "Nothing comes after this song.";
+"Queue on %@" = "Queue on %@";
+"Remove %@ from the Queue" = "Remove %@ from the Queue";
+"and %lld more" = "and %lld more";
+"Lyrics and Canvas Display" = "Lyrics and Canvas Display";
+"Close Display" = "Close Display";

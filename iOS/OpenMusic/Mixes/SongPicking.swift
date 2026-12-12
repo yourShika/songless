@@ -268,6 +268,7 @@ struct SelectSongsSheet: View {
         Spacer()
         Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { done { model.addToQueue(tracks) } }
             .disabled(tracks.isEmpty)
+        RemoteQueueMenu(tracks: tracks) { done {} }
         Spacer()
         Button("Download", systemImage: "arrow.down.circle") { keep(tracks) { download(tracks) } }
             .disabled(tracks.isEmpty)

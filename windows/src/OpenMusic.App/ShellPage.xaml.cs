@@ -57,6 +57,7 @@ public sealed partial class ShellPage : Page
     }
 
     public bool IsRemoteNowPlayingOpen => _remoteNowPlaying?.IsOpen == true;
+    internal RemoteNowPlaying? RemotePlayer => _remoteNowPlaying;
     public Frame ContentFrameElement => ContentFrame;
     public NowPlayingBarAccess BarAccess => new(Bar);
 

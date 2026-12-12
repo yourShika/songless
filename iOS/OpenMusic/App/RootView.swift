@@ -192,6 +192,11 @@ private struct MiniPlayerBanner: ViewModifier {
                         .padding(.horizontal, 16)
                         .padding(.bottom, 8)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else if let offer = model.hub?.offer {
+                    HubOfferBanner(offer: offer)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 8)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
     }

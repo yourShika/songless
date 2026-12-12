@@ -332,6 +332,7 @@ internal sealed class HubEngine
             if (!string.IsNullOrWhiteSpace(update.Kind)) device.Kind = Validation.Kind(update.Kind);
             device.Model = Validation.Optional(update.Model, Validation.MaxShortLength, "model") ?? device.Model;
             device.AppVersion = Validation.Optional(update.AppVersion, Validation.MaxShortLength, "appVersion") ?? device.AppVersion;
+            session.Commands = Validation.Commands(update.Commands);
         }
 
         var now = Now;
@@ -465,6 +466,8 @@ internal sealed class HubEngine
         else
         {
             CheckTargetLocked(from, data.Target);
+            if (CommandKinds.Announced.Contains(command.Kind) && _online[data.Target].Commands?.Contains(command.Kind) != true)
+                throw new HubRequestException(ErrorCodes.CommandFailed, $"{Name(data.Target)} doesn't know {command.Kind}", CommandFailureReasons.Unsupported);
             var pending = SendCommandLocked(from, data.Target, command);
             task = pending.Completion.Task;
             commandId = pending.CommandId;
@@ -734,6 +737,7 @@ internal sealed class HubEngine
         Online = _online.ContainsKey(device.Id),
         LastSeenAt = device.LastSeenAt,
         PairedAt = device.PairedAt,
+        Commands = _online.TryGetValue(device.Id, out var session) ? session.Commands : null,
     };
 
     private string Name(string id) => _devices.TryGetValue(id, out var device) ? device.Name : id;

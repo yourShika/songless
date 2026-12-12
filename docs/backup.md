@@ -85,8 +85,9 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 iPhone-only one in `settings.json` (`backupCarried`) and writes it into its next backup.
 
 Not in a backup: sign-ins, caches (lyrics, Canvas letterboxing, artwork), the downloaded songs, recent
-searches, the device's name, and Windows' own look (theme, color scheme, lyrics size and alignment, window, tray,
-hotkeys).
+searches, the device's name, what the iPhone's display for another device last showed, Windows' own look (theme,
+color scheme, lyrics size and alignment, window, tray, hotkeys) and what it does when it is locked or unlocked (it names
+a device of this PC's hub).
 
 Version 1 Windows backups also had `windows.flowSettings`, Windows' Flow settings as one JSON text
 (`{"flow", "flowDefault", "transitions", "pairTransitions", "flowPlaylists"}`). Both apps still read it (transitions

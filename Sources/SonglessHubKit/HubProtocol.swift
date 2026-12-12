@@ -20,6 +20,8 @@ public enum HubProtocol {
     /// Queue window around the current track that goes with a published state (section 6, `QueueSnapshot`).
     public static let queueWindowBefore = 20
     public static let queueWindowAfter = 100
+    /// Most songs of a queue in one message.
+    public static let maxQueueTracks = 500
 }
 
 /// The envelope's `type`.
@@ -115,6 +117,19 @@ public enum HubCommandKind {
     public static let seek = "seek"
     public static let setVolume = "setVolume"
     public static let playTrack = "playTrack"
+    /// The kinds every device runs (or refuses itself with `unsupported`).
+    public static let basic: Set<String> = [play, pause, next, previous, seek, setVolume, playTrack]
+
+    // Only for devices that announce them (`HubDeviceView.commands`).
+    public static let setShuffle = "setShuffle"
+    public static let setRepeat = "setRepeat"
+    public static let like = "like"
+    public static let queueNext = "queueNext"
+    public static let queueAdd = "queueAdd"
+    public static let playIndex = "playIndex"
+    public static let queueRemove = "queueRemove"
+    /// The kinds a device has to announce before anyone sends them to it, in the order they're announced.
+    public static let announced = [setShuffle, setRepeat, like, queueNext, queueAdd, playIndex, queueRemove]
 }
 
 /// `command.result.reason` when a target can't run a command.
@@ -123,6 +138,8 @@ public enum HubCommandFailure {
     public static let nothingToPlay = "nothingToPlay"
     public static let providerUnavailable = "providerUnavailable"
     public static let playbackFailed = "playbackFailed"
+    /// `playIndex`, `queueRemove`: the song isn't in the queue any more.
+    public static let notInQueue = "notInQueue"
     public static let failed = "failed"
 }
 

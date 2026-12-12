@@ -22,6 +22,7 @@ internal static class Validation
     public const int MaxExtraValueLength = 1024;
     public const int MaxQueueTracks = 500;
     public const int MaxShortLength = 64;
+    public const int MaxCommands = 64;
 
     public static HubRequestException Bad(string message) => new(ErrorCodes.BadRequest, message);
 
@@ -47,6 +48,18 @@ internal static class Validation
         if (value is null) return null;
         if (value.Length > max) throw Bad($"{field} is longer than {max} characters");
         return value;
+    }
+
+    /// <summary>The commands a device announces: short words, each once. Ones this hub doesn't know are passed on, so a
+    /// newer app learns of them (the hub still refuses to carry them).</summary>
+    public static List<string>? Commands(List<string>? commands)
+    {
+        if (commands is null or { Count: 0 }) return null;
+        if (commands.Count > MaxCommands) throw Bad($"at most {MaxCommands} commands");
+        foreach (var command in commands)
+            if (string.IsNullOrEmpty(command) || command.Length > MaxShortLength || !command.All(char.IsAsciiLetterOrDigit))
+                throw Bad("commands must be short words");
+        return commands.Distinct(StringComparer.Ordinal).ToList();
     }
 
     public static DeviceInfo Device(DeviceInfo? device)
@@ -120,6 +133,7 @@ internal static class Validation
             var tracks = Tracks(q.Tracks);
             if (q.Index < 0 || (q.Index >= tracks.Count && !(tracks.Count == 0 && q.Index == 0))) throw Bad("queue.index is outside queue.tracks");
             if (q.Total is < 0) throw Bad("queue.total must not be negative");
+            if (q.Start is < 0) throw Bad("queue.start must not be negative");
             queue = q with { Tracks = tracks };
         }
         // positionAt is hub time the client may estimate; keep it within the last 10 s, default now (as Convex did).
@@ -159,6 +173,24 @@ internal static class Validation
                     PositionAt = command.PositionAt,
                     Play = command.Play,
                 };
+            case CommandKinds.SetShuffle:
+                if (command.Shuffle is not { } shuffle) throw Bad("setShuffle needs shuffle");
+                return new HubCommand { Kind = command.Kind, Shuffle = shuffle };
+            case CommandKinds.SetRepeat:
+                if (command.Repeat is not ("off" or "all" or "one")) throw Bad("setRepeat needs repeat: off, all or one");
+                return new HubCommand { Kind = command.Kind, Repeat = command.Repeat };
+            case CommandKinds.Like:
+                if (command.Liked is not { } liked) throw Bad("like needs liked");
+                return new HubCommand { Kind = command.Kind, Track = Track(command.Track), Liked = liked };
+            case CommandKinds.QueueNext:
+            case CommandKinds.QueueAdd:
+                var songs = Tracks(command.Tracks);
+                if (songs.Count == 0) throw Bad($"{command.Kind} needs tracks");
+                return new HubCommand { Kind = command.Kind, Tracks = songs };
+            case CommandKinds.PlayIndex:
+            case CommandKinds.QueueRemove:
+                if (command.Index is not { } place || place < 0) throw Bad($"{command.Kind} needs index ≥ 0");
+                return new HubCommand { Kind = command.Kind, Index = place, Track = Track(command.Track) };
             default:
                 throw Bad($"unknown command kind '{command.Kind}'");
         }

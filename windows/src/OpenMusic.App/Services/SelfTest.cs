@@ -179,11 +179,23 @@ public static class SelfTest
                 break;
             case "scroll": await ScrollAsync(arg); break;
             case "remote":
-                // "remote on|off|view": pretends an iPhone is playing (no hub), or opens its large view.
+                // "remote on|off|view": pretends an iPhone is playing (no hub), or opens its large view. "remote queue": one
+                // that takes every command and plays this PC's queue; "remote pane queue|lyrics|off".
                 if (arg == "view") shell.ShowRemoteNowPlaying(true);
+                else if (arg.StartsWith("pane ", StringComparison.Ordinal)) shell.RemotePlayer?.ShowPane(arg[5..]);
+                else if (arg.StartsWith("queue", StringComparison.Ordinal)) services.Hub.TestRemote = SelfTestRemote.Queue(arg);
                 else services.Hub.TestRemote = arg == "off" ? null
                     : (new() { Id = "test-phone", Name = "iPhone", Kind = Songless.Hub.Protocol.DeviceKinds.IPhone, Online = true },
                         new() { Track = new() { Title = "Remote Song", DurationMs = 200000 }, IsPlaying = true, PositionMs = 30000, Volume = 0.8 });
+                break;
+            case "lock":
+                // "lock [keep|pause|offer|move]", "unlock [nothing|ask|continue]": as Windows says it, after choosing that setting.
+                if (arg.Length > 0) services.Settings.Values.WhenLocked = arg;
+                LockWatcher.Current!.Locked();
+                break;
+            case "unlock":
+                if (arg.Length > 0) services.Settings.Values.WhenUnlocked = arg;
+                LockWatcher.Current!.Unlocked();
                 break;
             case "key":
                 // "key mute": what the keyboard shortcut with that id does.

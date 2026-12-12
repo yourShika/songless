@@ -23,6 +23,9 @@ public class ProtocolTests
         { MessageTypes.Welcome, new WelcomeData { Protocol = 1, DeviceId = "a", Hub = new HubInfo { Id = "h", Name = "Hub", Version = "0.1.0" }, ServerTime = 1, HeartbeatSeconds = 15, PresenceTimeoutSeconds = 45,
             Snapshot = new Snapshot { Devices = [new DeviceView { Id = "a", Name = "PC", Kind = DeviceKinds.Pc, Online = true }], States = [new DeviceStateEntry { DeviceId = "a", State = Samples.Playing() }], ActiveDeviceId = "a" } } },
         { MessageTypes.Command, new CommandData { CommandId = "c_1", From = "b", ExpiresAt = 9, Command = new HubCommand { Kind = CommandKinds.PlayTrack, Track = Samples.Track(), Queue = [Samples.Track()], Index = 0, PositionMs = 1000, PositionAt = 5, Play = true, TransferId = "t_1" } } },
+        { MessageTypes.CommandSend, new CommandSendData { Target = "abc", Command = new HubCommand { Kind = CommandKinds.QueueNext, Tracks = [Samples.Track()] } } },
+        { MessageTypes.CommandSend, new CommandSendData { Target = "abc", Command = new HubCommand { Kind = CommandKinds.Like, Track = Samples.Track(), Liked = false } } },
+        { MessageTypes.CommandSend, new CommandSendData { Target = "abc", Command = new HubCommand { Kind = CommandKinds.SetRepeat, Repeat = "one" } } },
         { MessageTypes.Error, new ErrorData { Code = ErrorCodes.RateLimited, Message = "slow down", RetryAfterMs = 1500 } },
     };
 

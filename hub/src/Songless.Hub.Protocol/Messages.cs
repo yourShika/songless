@@ -71,6 +71,8 @@ public sealed record QueueSnapshot
     public int Index { get; init; }
     /// <summary>Length of the whole queue on the device, when the window is cut.</summary>
     public int? Total { get; init; }
+    /// <summary>The place of <c>tracks[0]</c> in the device's whole queue, for commands that name an entry.</summary>
+    public int? Start { get; init; }
 }
 
 /// <summary>
@@ -92,6 +94,10 @@ public sealed record PlaybackState
     /// <summary><c>off</c>, <c>all</c> or <c>one</c>.</summary>
     public string? Repeat { get; init; }
     public QueueSnapshot? Queue { get; init; }
+    /// <summary>Whether the track is liked there; missing when the device can't like it.</summary>
+    public bool? Liked { get; init; }
+    /// <summary>The device paused and offers its playback to the others (its screen was locked).</summary>
+    public bool? Offered { get; init; }
     /// <summary>Hub time (Unix ms) of the publish. Set by the hub.</summary>
     public long? UpdatedAt { get; init; }
 
@@ -122,6 +128,13 @@ public sealed record DeviceView
     public long LastSeenAt { get; init; }
     /// <summary>Unix ms.</summary>
     public long PairedAt { get; init; }
+    /// <summary>The announced commands (<see cref="CommandKinds.Announced"/>) the device runs, while it's online. Missing
+    /// for a device or a hub that doesn't know them.</summary>
+    public List<string>? Commands { get; init; }
+
+    /// <summary>Whether the device runs <paramref name="kind"/>: everyone runs the first seven, the others only when it
+    /// said so.</summary>
+    public bool Runs(string kind) => CommandKinds.All.Contains(kind) || Commands?.Contains(kind) == true;
 }
 
 /// <summary>What a device says about itself when pairing.</summary>
@@ -131,6 +144,8 @@ public sealed record DeviceInfo
     public string Kind { get; init; } = DeviceKinds.Other;
     public string? Model { get; init; }
     public string? AppVersion { get; init; }
+    /// <summary>In hello: the commands beyond the first seven this device runs.</summary>
+    public List<string>? Commands { get; init; }
 }
 
 public sealed record HubInfo
@@ -150,13 +165,24 @@ public sealed record HubCommand
     public long? PositionAt { get; init; }
     /// <summary><c>setVolume</c>: 0…1.</summary>
     public double? Volume { get; init; }
-    /// <summary><c>playTrack</c>: the track to play.</summary>
+    /// <summary><c>playTrack</c>: the track to play. <c>like</c>: the song. <c>playIndex</c>, <c>queueRemove</c>: the song
+    /// expected at <see cref="Index"/>.</summary>
     public Track? Track { get; init; }
     /// <summary><c>playTrack</c>: the queue to load, with <see cref="Index"/> the track's place in it.</summary>
     public List<Track>? Queue { get; init; }
+    /// <summary><c>playTrack</c>: the track's place in <see cref="Queue"/>. <c>playIndex</c>, <c>queueRemove</c>: the
+    /// entry's place in the device's whole queue.</summary>
     public int? Index { get; init; }
     /// <summary><c>playTrack</c>: start playing (default true) or only cue paused.</summary>
     public bool? Play { get; init; }
+    /// <summary><c>setShuffle</c></summary>
+    public bool? Shuffle { get; init; }
+    /// <summary><c>setRepeat</c>: <c>off</c>, <c>all</c> or <c>one</c>.</summary>
+    public string? Repeat { get; init; }
+    /// <summary><c>like</c>: like the song, or take the like back.</summary>
+    public bool? Liked { get; init; }
+    /// <summary><c>queueNext</c>, <c>queueAdd</c>: the songs, in order.</summary>
+    public List<Track>? Tracks { get; init; }
     /// <summary>Set by the hub when the command is part of a transfer.</summary>
     public string? TransferId { get; init; }
 }

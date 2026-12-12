@@ -17,6 +17,16 @@ final class ScreenKeeper {
     static let pauseGrace: Duration = .seconds(30)
     static let dimmedBrightness: CGFloat = 0.06
 
+    /// The remote display (`RemoteDisplay`) is open and its device plays: the screen stays on, whatever the minutes.
+    var showsDisplay = false {
+        didSet {
+            if showsDisplay { restoreBrightness() }
+            if !active || showsDisplay, UIApplication.shared.isIdleTimerDisabled != showsDisplay {
+                UIApplication.shared.isIdleTimerDisabled = showsDisplay
+            }
+        }
+    }
+
     private var minutes = 0
     private var watching = false
     private var active = false
@@ -70,13 +80,13 @@ final class ScreenKeeper {
             loop?.cancel()
             loop = nil
             restoreBrightness()
-            UIApplication.shared.isIdleTimerDisabled = false
+            UIApplication.shared.isIdleTimerDisabled = showsDisplay
         }
     }
 
     private func tick() {
         guard active else { return }
-        guard minutes > 0, !watching else {
+        guard minutes > 0, !watching, !showsDisplay else {
             // Always on: something else (a video player, the system) may have handed the screen back to Auto-Lock.
             if !UIApplication.shared.isIdleTimerDisabled { UIApplication.shared.isIdleTimerDisabled = true }
             return

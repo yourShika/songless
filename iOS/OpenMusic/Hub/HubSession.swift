@@ -35,6 +35,12 @@ final class HubSession {
     var selectedRemote: String?
     /// The device a transfer to is under way, for a spinner in Devices.
     private(set) var busyDevice: String?
+    /// The device whose player is open on this iPhone, and whether it has been away too long to keep showing it
+    /// (HubRemoteControl.swift).
+    var watched: String?
+    var watchLost = false
+    /// The offer to continue a locked device's music that was declined or taken.
+    var answeredOffer: String?
     /// The Devices sheet (Now Playing's speaker button, the remote banner).
     var isDevicesPresented = false
     /// A `songless://pair` link that arrived, for Settings › Devices & Hub to show and pair with once the listener
@@ -57,7 +63,7 @@ final class HubSession {
         let track: HubTrack
     }
 
-    @ObservationIgnored private weak var model: AppModel?
+    @ObservationIgnored private(set) weak var model: AppModel?
     @ObservationIgnored private var changeHandler: UUID?
     @ObservationIgnored private var publishTask: Task<Void, Never>?
     @ObservationIgnored private var suspendTask: Task<Void, Never>?
@@ -144,7 +150,8 @@ final class HubSession {
     private func attach(_ credentials: HubCredentials) {
         // The hub keeps the name; hello only tells it what this device is.
         let client = HubClient(credentials: credentials,
-                               device: HubDeviceInfo(kind: HubDeviceKind.iPhone, model: ThisDevice.model, appVersion: ThisDevice.appVersion))
+                               device: HubDeviceInfo(kind: HubDeviceKind.iPhone, model: ThisDevice.model, appVersion: ThisDevice.appVersion,
+                                                     commands: HubCommandKind.announced))
         client.commandHandler = { [weak self] incoming in
             guard let self else { return .failure(HubCommandFailure.failed) }
             return await self.run(incoming)
@@ -257,18 +264,22 @@ final class HubSession {
 
     func name(of id: String) -> String { client?.device(id)?.name ?? String(localized: "The other device", bundle: .app) }
 
-    /// The device shown and controlled from here: the active one while it plays, or the one picked in Devices. Nil
-    /// while this iPhone plays itself.
+    /// The device shown and controlled from here: the active one while it plays, the one picked in Devices, or the one
+    /// whose player is open. Nil while this iPhone plays itself.
     var remote: Remote? {
         guard let model, !model.player.isPlaying else { return nil }
         return remoteCandidate
     }
 
     private var remoteCandidate: Remote? {
-        guard let client, client.connectionState == .connected else { return nil }
-        for id in [client.activeDeviceId, selectedRemote].compactMap({ $0 }) where id != client.deviceId {
-            guard let device = client.device(id), device.online, let state = client.states[id], let track = state.track else { continue }
-            if state.isPlaying || id == selectedRemote { return Remote(device: device, state: state, track: track) }
+        guard let client else { return nil }
+        let connected = client.connectionState == .connected
+        for id in [client.activeDeviceId, selectedRemote, watched].compactMap({ $0 }) where id != client.deviceId {
+            // An open player stays while its device pauses, and through a short break in the connection.
+            let held = id == watched && !watchLost
+            guard connected || held, let device = client.device(id), device.online || held,
+                  let state = client.states[id], let track = state.track else { continue }
+            if state.isPlaying || id == selectedRemote || held { return Remote(device: device, state: state, track: track) }
         }
         return nil
     }
@@ -280,24 +291,34 @@ final class HubSession {
 
     /// A transport control for the remote (play, pause, skip, seek, volume).
     func sendToRemote(_ command: HubCommand) {
-        guard let client, let remote else { return }
-        let target = remote.device.id
-        Task {
-            do {
-                try await client.send(command, to: target)
-            } catch {
-                self.report(error, device: target)
-            }
+        guard let target = remote?.device.id else { return }
+        Task { await ask(target, command) }
+    }
+
+    /// Sends a command and waits until the device ran it; false when it didn't (the listener was told why).
+    @discardableResult
+    func ask(_ target: String, _ command: HubCommand) async -> Bool {
+        guard let client else { return false }
+        do {
+            try await client.send(command, to: target)
+            return true
+        } catch {
+            report(error, device: target)
+            return false
         }
     }
 
-    /// Plays on `target`: moves what plays here (or on the remote) there, or brings the remote's playback here.
-    func play(on target: String) async {
-        guard let client, let model, busyDevice == nil else { return }
+    /// Plays on `target`: moves what plays here (or on the remote) there, or brings the remote's playback here; with
+    /// `device`, that device's. True when it plays there now; a failure was told.
+    @discardableResult
+    func play(on target: String, from device: String? = nil) async -> Bool {
+        guard let client, let model, busyDevice == nil else { return false }
         let me = client.deviceId
         let source: String
-        if target == me {
-            guard let remote = remoteCandidate else { selectedRemote = nil; return }
+        if let device {
+            source = device
+        } else if target == me {
+            guard let remote = remoteCandidate else { selectedRemote = nil; return false }
             source = remote.device.id
         } else if let remote {
             source = remote.device.id
@@ -309,23 +330,26 @@ final class HubSession {
             source = candidate.device.id
         } else {
             model.show(AppModel.Toast(text: String(localized: "Nothing is playing", bundle: .app), symbol: "music.note"), seconds: 2)
-            return
+            return false
         }
         guard source != target else {
             // Already playing there: just control it from here.
             selectedRemote = target == me ? nil : target
-            return
+            return true
         }
         busyDevice = target
         defer { busyDevice = nil }
         do {
             _ = try await client.transfer(from: source, to: target)
             selectedRemote = target == me ? nil : target
+            if target == me { watched = nil }
             if target != me {
                 model.show(AppModel.Toast(text: String(localized: "Playing on \(name(of: target))", bundle: .app), symbol: "hifispeaker.fill"), seconds: 2)
             }
+            return true
         } catch {
             report(error, device: target)
+            return false
         }
     }
 
@@ -356,6 +380,7 @@ final class HubSession {
             switch error.reason {
             case HubCommandFailure.nothingToPlay: return String(localized: "\(device) has nothing to play.", bundle: .app)
             case HubCommandFailure.unsupported: return String(localized: "\(device) can't do that.", bundle: .app)
+            case HubCommandFailure.notInQueue: return String(localized: "That song isn't in the queue on \(device) any more.", bundle: .app)
             default:
                 if let message = error.message, !message.isEmpty { return message }
                 return String(localized: "\(device) couldn't play it.", bundle: .app)
@@ -395,7 +420,7 @@ final class HubSession {
         Task { try? await client.send(.pause, to: target) }
     }
 
-    private func schedulePublish() {
+    func schedulePublish() {
         guard client != nil else { return }
         publishTask?.cancel()
         publishTask = Task { [weak self] in
@@ -421,9 +446,11 @@ final class HubSession {
             isPlaying: playing, rate: player.rate == 1 ? nil : player.rate,
             volume: Double(AVAudioSession.sharedInstance().outputVolume), shuffle: player.shuffle,
             repeat: Self.repeatName(player.repeatMode),
-            queue: HubQueueSnapshot(tracks: window, index: index - lower, total: player.queue.count))
+            queue: HubQueueSnapshot(tracks: window, index: index - lower, total: player.queue.count, start: lower),
+            liked: model.canLike(entry.track) ? model.isLiked(entry.track) : nil)
         if !force, let last = client.publishedState, last.track == state.track, last.isPlaying == state.isPlaying,
            last.rate == state.rate, last.shuffle == state.shuffle, last.repeat == state.repeat, last.queue == state.queue,
+           last.liked == state.liked,
            abs(client.livePositionMs(last) - state.positionMs) < 1500 {
             return
         }
@@ -469,7 +496,7 @@ final class HubSession {
         case HubCommandKind.playTrack:
             return await playTrack(command, player: player, client: client)
         default:
-            return .failure(HubCommandFailure.unsupported)
+            return await runAnnounced(command, model: model)
         }
         publishNow()
         return .success
@@ -538,7 +565,7 @@ final class HubSession {
         return .success
     }
 
-    private func unavailable(_ track: Track) -> HubCommandResult? {
+    func unavailable(_ track: Track) -> HubCommandResult? {
         guard let model, let provider = model.provider(track.provider) else {
             return .failure(HubCommandFailure.providerUnavailable,
                             String(localized: "Songless on this iPhone doesn't have \(track.provider.displayName).", bundle: .app))

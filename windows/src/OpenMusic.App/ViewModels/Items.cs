@@ -214,6 +214,8 @@ public sealed partial class LyricRow : ObservableObject
 
     public LyricLine Line { get; }
     public int Index { get; }
+    /// <summary>Whose lyrics the line belongs to; null: this PC's song.</summary>
+    public ILyricsSource? Source { get; init; }
     public string Text { get; }
     public override string ToString() => Text;
 

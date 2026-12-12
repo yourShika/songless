@@ -1088,7 +1088,7 @@ private struct Transport: View {
 }
 
 /// A small on/off control beside the transport (shuffle, repeat): dim when off, a light disc behind it when on.
-private struct ModeToggle: View {
+struct ModeToggle: View {
     let symbol: String
     let isOn: Bool
     /// Shuffle & Discover: a sparkle beside the symbol.

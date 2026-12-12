@@ -91,7 +91,8 @@ public sealed partial class LyricLineView : Grid
         }
     }
 
-    private static PlayerViewModel Player => App.Services.PlayerViewModel;
+    /// <summary>What sings the line: this PC's song, or another device's.</summary>
+    private ILyricsSource Player { get; set; } = App.Services.PlayerViewModel;
 
 #if DEBUG
     internal string DebugState => $"{_index} {_style} {_emphasis} blur {_blur:0.0} line {Opacity:0.00} text {_textHost.Opacity:0.00} a {_spriteA?.Opacity:0.00}/{_shadowA?.BlurRadius:0.0} {_spriteA?.Size} b {_spriteB?.Opacity:0.00}";
@@ -129,6 +130,13 @@ public sealed partial class LyricLineView : Grid
     {
         _row = row;
         if (row is null) return;
+        if ((row.Source ?? App.Services.PlayerViewModel) is var source && !ReferenceEquals(source, Player))
+        {
+            var listening = _subscribed;
+            Subscribe(false);
+            Player = source;
+            Subscribe(listening);
+        }
         _hover = false;
         _emphasis = null;
         SetText(row.Text, row.Index);

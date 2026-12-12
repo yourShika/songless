@@ -1460,3 +1460,16 @@
 "The song plays from start to end again." = "Der Song läuft wieder von Anfang bis Ende.";
 "Soft Next" = "Weicher Übergang bei „Nächster“";
 "Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once." = "„Nächster“ blendet den nächsten Song zwei Sekunden lang ein, wenn er schon geladen ist. Sonst wechselt er sofort.";
+"Play Next on %@" = "Als Nächstes auf %@";
+"Add to Queue on %@" = "Zur Warteschlange auf %@ hinzufügen";
+"Playing Next on %@" = "Kommt als Nächstes auf %@";
+"Added to the queue on %@" = "Zur Warteschlange auf %@ hinzugefügt";
+"Remove from the queue on %@" = "Aus der Warteschlange auf %@ entfernen";
+"That song isn't in the queue on %@ any more." = "Der Song ist nicht mehr in der Warteschlange auf %@.";
+"%@ can't play songs of that service." = "%@ kann keine Songs von diesem Dienst abspielen.";
+"Nothing comes after this song." = "Nach diesem Song kommt nichts mehr.";
+"Queue on %@" = "Warteschlange auf %@";
+"Remove %@ from the Queue" = "%@ aus der Warteschlange entfernen";
+"and %lld more" = "und %lld weitere";
+"Lyrics and Canvas Display" = "Songtext und Canvas als Anzeige";
+"Close Display" = "Anzeige schließen";
