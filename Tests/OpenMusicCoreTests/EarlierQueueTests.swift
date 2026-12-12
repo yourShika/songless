@@ -43,6 +43,30 @@ struct EarlierQueueTests {
         #expect(!player.restoreEarlierQueue(kept.id))
     }
 
+    @Test func aLongMixAloneIsKeptInTheMiddle() async throws {
+        let (player, provider) = make()
+        var told = 0
+        player.onQueueReplaced = { _ in told += 1 }
+        player.play(makeTracks(1, prefix: "set", duration: 3600))
+        await player.settle()
+        provider.engine.tick(1800)
+        player.play(makeTracks(3, prefix: "a"))
+        await player.settle()
+        let kept = try #require(player.earlierQueues.first)
+        #expect(kept.position == 1800)
+        #expect(told == 0)
+        #expect(player.restoreEarlierQueue(kept.id))
+        await player.settle()
+        #expect(provider.engine.lastLoad?.startAt == 1800)
+        // Just begun, or over: nothing to come back to.
+        provider.engine.tick(3590)
+        player.play(makeTracks(1, prefix: "other", duration: 3600))
+        await player.settle()
+        provider.engine.tick(20)
+        player.play(makeTracks(2, prefix: "b"))
+        #expect(!player.earlierQueues.contains { $0.queue.count == 1 })
+    }
+
     @Test func puttingOneBackKeepsTheQueueItReplacesWithoutANotice() async {
         let (player, _) = make()
         var told = 0

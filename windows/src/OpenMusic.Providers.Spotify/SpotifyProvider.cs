@@ -417,6 +417,10 @@ public sealed class SpotifyProvider : IMusicProvider
     private async Task<List<Artist>> RelatedArtistsAsync(string id, CancellationToken ct) =>
         (await Api.OptionalAsync($"artists/{id}/related-artists", "artists/related-artists", null, ct).ConfigureAwait(false))?.Prop("artists").Lossy(SpotifyMapping.Artist).Take(20).ToList() ?? [];
 
+    /// <summary>One request, the newest first.</summary>
+    public async Task<IReadOnlyList<OpenMusic.Core.Suggestions.ArtistRelease>> NewReleasesAsync(string artistId, CancellationToken ct = default) =>
+        (await ArtistAlbumsAsync(artistId, "album,single", 10, 1, ct).ConfigureAwait(false)).Select(OpenMusic.Core.Suggestions.ArtistRelease.Of).ToList();
+
     private async Task<List<Album>> ArtistAlbumsAsync(string id, string groups, int limit, int pages, CancellationToken ct)
     {
         var page = await Api.GetAsync($"artists/{id}/albums", Q(("include_groups", groups), ("limit", N(limit)), ("market", "from_token")), ct).ConfigureAwait(false);

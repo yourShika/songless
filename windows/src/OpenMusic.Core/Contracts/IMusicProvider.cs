@@ -73,6 +73,13 @@ public interface IMusicProvider : INotifyPropertyChanged
 
     Task<AlbumDetail> AlbumAsync(string id, CancellationToken ct = default);
     Task<ArtistDetail> ArtistAsync(string id, CancellationToken ct = default);
+    /// <summary>What an artist has out lately, newest first, asked as cheaply as the service allows ("New Releases"). The
+    /// default reads the artist's page.</summary>
+    async Task<IReadOnlyList<Suggestions.ArtistRelease>> NewReleasesAsync(string artistId, CancellationToken ct = default)
+    {
+        var page = await ArtistAsync(artistId, ct).ConfigureAwait(false);
+        return page.Singles.Concat(page.Albums).Select(Suggestions.ArtistRelease.Of).ToList();
+    }
     Task<PlaylistDetail> PlaylistAsync(string id, CancellationToken ct = default);
     Task<Page<Track>> PlaylistTracksAsync(string continuation, CancellationToken ct = default);
     /// <summary>The playlist as the service has it now, never read from or written to a cache, for the reads a playlist

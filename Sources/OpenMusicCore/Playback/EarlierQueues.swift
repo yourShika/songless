@@ -38,6 +38,10 @@ public struct EarlierQueue: Codable, Sendable, Equatable, Identifiable {
 }
 
 extension PlayerController {
+    /// The queue was started in a Private Session, or the listener added songs to it in one: it isn't offered anywhere as a
+    /// place to go on from.
+    public var isQueuePrivate: Bool { queueIsPrivate || isPrivate }
+
     /// Takes one earlier queue out of the list.
     public func forgetEarlierQueue(_ id: UUID) {
         guard earlierQueues.contains(where: { $0.id == id }) else { return }
@@ -71,7 +75,9 @@ extension PlayerController {
     func keepEarlierQueue(replacedBy replacement: [QueueEntry], tell: Bool = true) {
         guard !queueIsPrivate, let at = currentIndex else { return }
         let state = snapshot()
-        let outline = EarlierQueue.outline(state.queue, at: at), next = EarlierQueue.outline(replacement)
+        var outline = EarlierQueue.outline(state.queue, at: at)
+        let next = EarlierQueue.outline(replacement)
+        outline.isInLongSong = ContinueListening.isLongPlace(position: state.position, length: duration ?? currentEntry?.track.duration)
         let new = EarlierQueue(id: UUID(), queue: state.queue, currentIndex: at, position: state.position, shuffle: state.shuffle,
                                discover: state.discover, originalOrder: state.originalOrder, savedAt: state.savedAt)
         guard let kept = QueueOutline.keeping(outline, replacedBy: next, inPrivate: isPrivate, in: earlierQueues, as: new, outline: \.outline) else { return }

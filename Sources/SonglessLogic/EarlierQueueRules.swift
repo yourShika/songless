@@ -29,10 +29,13 @@ public struct QueueOutline: Sendable, Hashable {
 
     public var songs: [Song]
     public var currentIndex: Int
+    /// The current song is a mix or a set left in the middle (`ContinueListening.isLongPlace`).
+    public var isInLongSong: Bool
 
-    public init(songs: [Song], currentIndex: Int = 0) {
+    public init(songs: [Song], currentIndex: Int = 0, isInLongSong: Bool = false) {
         self.songs = songs
         self.currentIndex = currentIndex
+        self.isInLongSong = isInLongSong
     }
 
     /// How many earlier queues are kept.
@@ -41,8 +44,10 @@ public struct QueueOutline: Sendable, Hashable {
     private var own: [Song] { songs.filter { !$0.isAutoplay } }
     private var waiting: ArraySlice<Song> { songs.dropFirst(currentIndex + 1) }
 
-    /// One song alone, or Autoplay's songs alone, is no queue to come back to.
-    public var isWorthKeeping: Bool { own.count >= 2 }
+    /// One song alone, or Autoplay's songs alone, is no queue to come back to, unless the one is a long mix that isn't over.
+    public var isWorthKeeping: Bool {
+        own.count >= 2 || (isInLongSong && songs.indices.contains(currentIndex) && !songs[currentIndex].isAutoplay)
+    }
 
     /// Whether this and `other` are the same list: the same songs, or the same album, playlist or radio with nothing of
     /// the listener's own added to this one (a long playlist starts with its first page and grows).

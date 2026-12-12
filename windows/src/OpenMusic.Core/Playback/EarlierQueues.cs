@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using OpenMusic.Core.Suggestions;
 using OpenMusic.Core.Support;
 
 namespace OpenMusic.Core;
@@ -75,8 +76,8 @@ public sealed partial class PlayerController
     /// when the session is over by the time something replaces it.</summary>
     private bool _queueIsPrivate;
 
-    /// <summary>The queues something new replaced, newest first. One song alone, Autoplay's songs alone and what was started
-    /// in a Private Session aren't kept, and no list twice.</summary>
+    /// <summary>The queues something new replaced, newest first. One song alone (but a long mix that isn't over), Autoplay's
+    /// songs alone and what was started in a Private Session aren't kept, and no list twice.</summary>
     public IReadOnlyList<EarlierQueue> EarlierQueues => _earlierQueues;
 
     /// <summary>A queue the listener may want back at once was just replaced: songs they had queued still waited in it, or
@@ -140,7 +141,10 @@ public sealed partial class PlayerController
     /// <summary>Before something new (<paramref name="replacement"/>) takes the queue's place: keeps the queue as it is.</summary>
     private void KeepEarlierQueue(IReadOnlyList<QueueEntry> replacement, bool tell = true)
     {
-        if (_queueIsPrivate || _currentIndex is not { } at || _queue.Count(e => !e.IsAutoplay) < 2) return;
+        if (_queueIsPrivate || _currentIndex is not { } at) return;
+        // One song alone is no queue to come back to, unless it is a long mix that isn't over.
+        if (_queue.Count(e => !e.IsAutoplay) < 2
+            && (CurrentEntry is not { IsAutoplay: false } only || !ContinueListening.IsLongPlace(_currentTime, _duration ?? only.Track.Duration))) return;
         var kept = new EarlierQueue
         {
             Id = Guid.NewGuid(),

@@ -17,6 +17,9 @@ public final class SharedRecordStore {
         // shared-collections:begin
         SharedSpec<FolderRecord>.folder,
         SharedSpec<PlaceRecord>.place,
+        SharedSpec<BlockRecord>.block,
+        SharedSpec<FindRecord>.find,
+        SharedSpec<DailyMixRecord>.daily,
         // shared-collections:end
     ]
 
