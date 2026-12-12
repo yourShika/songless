@@ -1,25 +1,28 @@
 using System.ComponentModel;
+using System.Numerics;
 using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 
 namespace OpenMusic.App.Controls;
 
 /// <summary>
 /// Full-screen lyrics (F11, or the button in Now Playing): the cover, the song and its progress and controls on the
-/// left, the synced lyrics in big type on the right, over the song's colors and, when it has one, its Canvas clip.
+/// left, the synced lyrics in big type on the right, over the song's colors and, when it has one, its Canvas clip. A
+/// song without lyrics has the middle to itself.
 /// Esc or F11 leaves. The shell puts it over everything and switches the window to full screen while it shows.
 /// </summary>
 internal sealed partial class FullscreenLyrics : Grid
 {
     private readonly PaletteBackdrop _backdrop = new() { Dim = 0.35 };
     private readonly LyricsView _lyrics = new() { Anchor = 0.42, FadesEdges = true, IdPrefix = "Fullscreen" };
-    private readonly TextBlock _title = new() { FontSize = 34, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White), TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _artist = new() { FontSize = 20, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xC8, 0xFF, 0xFF, 0xFF)), TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextBlock _album = new() { FontSize = 15, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0x8C, 0xFF, 0xFF, 0xFF)), TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _title = new() { FontSize = 34, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _artist = new() { FontSize = 20, TextAlignment = TextAlignment.Center, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xC8, 0xFF, 0xFF, 0xFF)), TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _album = new() { FontSize = 15, TextAlignment = TextAlignment.Center, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0x8C, 0xFF, 0xFF, 0xFF)), TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly ImageBrush _cover = new() { Stretch = Stretch.UniformToFill };
     private readonly Grid _layout = new() { Padding = new Thickness(88, 64, 72, 48), ColumnSpacing = 150 };
     private readonly Grid _coverBox = new() { CornerRadius = new CornerRadius(14), Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)) };
@@ -30,6 +33,7 @@ internal sealed partial class FullscreenLyrics : Grid
     private readonly FontIcon _playGlyph = new() { FontSize = 22, Foreground = new SolidColorBrush(Microsoft.UI.Colors.Black) };
     private readonly StackPanel _side = new() { VerticalAlignment = VerticalAlignment.Center, Spacing = 4 };
     private Uri? _coverUrl;
+    private bool _alone;
     private readonly CanvasLayer _canvas;
     private readonly PlayerViewModel _player = App.Services.PlayerViewModel;
 
@@ -65,7 +69,7 @@ internal sealed partial class FullscreenLyrics : Grid
 
         _coverBox.Children.Add(new FontIcon { Glyph = "\uE8D6", FontSize = 64, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF)) });
         _coverBox.Children.Add(new Border { Background = _cover });
-        _coverBox.HorizontalAlignment = HorizontalAlignment.Left;
+        _coverBox.HorizontalAlignment = HorizontalAlignment.Center;
         _coverBox.Translation = new System.Numerics.Vector3(0, 0, 40);
         _coverBox.Shadow = new ThemeShadow();
         _side.Children.Add(_coverBox);
@@ -83,7 +87,7 @@ internal sealed partial class FullscreenLyrics : Grid
         _side.Children.Add(times);
         _progressTrack.SizeChanged += (_, _) => UpdateProgress();
 
-        var transport = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, Margin = new Thickness(-8, 14, 0, 0) };
+        var transport = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
         transport.Children.Add(Transport("\uE892", Strings.T("Previous"), _player.PreviousCommand));
         var play = new Button
         {
@@ -139,12 +143,8 @@ internal sealed partial class FullscreenLyrics : Grid
     {
         _backdrop.Show(_player.Palette, animate: false);
         Visibility = Visibility.Visible;
-        // Settings › Appearance › Lyrics: the cover and song beside the lyrics, or the lyrics alone.
-        var side = App.Services.Settings.Values.FullscreenCover;
-        _side.Visibility = side ? Visibility.Visible : Visibility.Collapsed;
-        Grid.SetColumn(_lyrics, side ? 1 : 0);
-        Grid.SetColumnSpan(_lyrics, side ? 1 : 2);
-        _lyrics.MaxWidth = side ? double.PositiveInfinity : 1400;
+        _alone = !_player.HasLyrics && (_player.NoLyrics || !_player.HasTrack);
+        Arrange();
         SizeCover();
         UpdateTitle();
         _canvas.SetVisible(true);
@@ -157,8 +157,54 @@ internal sealed partial class FullscreenLyrics : Grid
         _canvas.SetVisible(false);
     }
 
+    /// <summary>The song beside the lyrics, or the lyrics alone (Settings › Appearance › Lyrics); without lyrics the
+    /// song in the middle.</summary>
+    private void Arrange()
+    {
+        var side = App.Services.Settings.Values.FullscreenCover;
+        _side.Visibility = side || _alone ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetColumnSpan(_side, _alone ? 2 : 1);
+        _lyrics.Visibility = _alone ? Visibility.Collapsed : Visibility.Visible;
+        Grid.SetColumn(_lyrics, side ? 1 : 0);
+        Grid.SetColumnSpan(_lyrics, side ? 1 : 2);
+        _lyrics.MaxWidth = side ? double.PositiveInfinity : 1400;
+    }
+
+    /// <summary>The next song's lyrics are there, or it has none: the song slides beside them or into the middle. While
+    /// they load, everything stays where it is.</summary>
+    private void LyricsChanged()
+    {
+        var alone = !_player.HasLyrics && (_player.NoLyrics || !_player.HasTrack);
+        if (alone == _alone || (!alone && !_player.HasLyrics)) return;
+        _alone = alone;
+        if (!IsOpen) return;
+        var shown = _side.Visibility == Visibility.Visible;
+        var before = _side.TransformToVisual(this).TransformPoint(default).X;
+        Arrange();
+        UpdateLayout();
+        if (!_alone) _lyrics.ScrollTo(_player.CurrentLyricIndex, animate: false);
+        if (_side.Visibility != Visibility.Visible || !Motion.Enabled) return;
+        var visual = ElementCompositionPreview.GetElementVisual(_side);
+        if (!shown)
+        {
+            var fade = visual.Compositor.CreateScalarKeyFrameAnimation();
+            fade.InsertKeyFrame(0, 0);
+            fade.InsertKeyFrame(1, 1);
+            fade.Duration = TimeSpan.FromMilliseconds(350);
+            visual.StartAnimation("Opacity", fade);
+            return;
+        }
+        ElementCompositionPreview.SetIsTranslationEnabled(_side, true);
+        var slide = visual.Compositor.CreateVector3KeyFrameAnimation();
+        slide.InsertKeyFrame(0, new Vector3((float)(before - _side.TransformToVisual(this).TransformPoint(default).X), 0, 0));
+        slide.InsertKeyFrame(1, Vector3.Zero, visual.Compositor.CreateCubicBezierEasingFunction(new Vector2(0.2f, 0), new Vector2(0, 1)));
+        slide.Duration = TimeSpan.FromMilliseconds(550);
+        visual.StartAnimation("Translation", slide);
+    }
+
     private void Player_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(PlayerViewModel.HasLyrics) or nameof(PlayerViewModel.NoLyrics) or nameof(PlayerViewModel.HasTrack)) LyricsChanged();
         if (e.PropertyName is nameof(PlayerViewModel.Title) or nameof(PlayerViewModel.Artist) or nameof(PlayerViewModel.AlbumTitle) or nameof(PlayerViewModel.Artwork)) UpdateTitle();
         else if (e.PropertyName is nameof(PlayerViewModel.Position) or nameof(PlayerViewModel.DurationSeconds)) UpdateProgress();
         else if (e.PropertyName is nameof(PlayerViewModel.PlayPauseGlyphText)) _playGlyph.Glyph = _player.PlayPauseGlyphText;

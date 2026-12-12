@@ -1558,5 +1558,45 @@
   "kind": "feature",
   "commit": "",
   "text": "Shuffle and repeat move as on the iPhone: the symbol dips and springs back, changes into the next one, and a small dot pops up under it when it's on."
+ },
+ {
+  "app": "ios",
+  "version": "1.72.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Songless opens again: 1.72.00 closed at launch. Picking an accent color of your own no longer makes the picker jump."
+ },
+ {
+  "app": "windows",
+  "version": "1.45.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Full screen: title, progress and buttons are centered under the cover, and a song without lyrics glides into the middle of the screen instead of saying that there are none."
+ },
+ {
+  "app": "windows",
+  "version": "1.45.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Lyrics: lines glide to the next one, and no line fades away on the way"
+ },
+ {
+  "app": "ios",
+  "version": "1.72.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Flow: when two tempos don't fit, the song leaves through a filter instead of repeating its last beat"
+ },
+ {
+  "app": "windows",
+  "version": "1.45.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Flow: when two tempos don't fit, the song leaves through a filter instead of repeating its last beat"
  }
 ]

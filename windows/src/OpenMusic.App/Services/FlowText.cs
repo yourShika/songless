@@ -18,7 +18,7 @@ public static class FlowText
 
     public static string Detail(TransitionStyle style) => style switch
     {
-        TransitionStyle.Auto => T("Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes."),
+        TransitionStyle.Auto => T("Picks for every pair of songs: a blend when their beats fit, a filter sweep when they don't, and how many beats it takes."),
         TransitionStyle.Blend => T("The beats line up, the next song comes in without its bass, and the bass lines swap on a bar."),
         TransitionStyle.Filter => T("The song closes through a falling filter while the next one opens from thin to full."),
         TransitionStyle.Echo => T("The last beat echoes away while the next song starts on the bar."),

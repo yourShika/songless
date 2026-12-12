@@ -10,7 +10,8 @@ namespace OpenMusic.Core;
 [JsonConverter(typeof(JsonStringEnumConverter<TransitionStyle>))]
 public enum TransitionStyle
 {
-    /// <summary>Flow picks: Blend when the beats can be matched, Echo Out when they can't, a plain fade without a beat.</summary>
+    /// <summary>Flow picks: Blend when the beats can be matched, Filter Sweep when they can't, a plain fade without a beat.
+    /// (Echo Out only when picked: unasked, the last beat coming back sounds as if the song got stuck.)</summary>
     [JsonStringEnumMemberName("auto")] Auto,
     /// <summary>Beats matched, the next song's bass held back, then swapped in on a bar: a DJ's mix.</summary>
     [JsonStringEnumMemberName("blend")] Blend,
@@ -206,7 +207,7 @@ public static class FlowPlanner
             if (Math.Abs(best - 1) <= MaxBend) rate = best;
         }
         var style = choice.Style;
-        if (style == TransitionStyle.Auto) style = rate is not null ? TransitionStyle.Blend : gridA is not null ? TransitionStyle.Echo : TransitionStyle.Fade;
+        if (style == TransitionStyle.Auto) style = rate is not null ? TransitionStyle.Blend : gridA is not null ? TransitionStyle.Filter : TransitionStyle.Fade;
         if (style == TransitionStyle.Blend && rate is null) style = gridA is not null ? TransitionStyle.Filter : TransitionStyle.Fade;
         // Without effects the filter and the echo become a plain mix (beat-matched when it can be).
         if (!effects && (style is TransitionStyle.Filter or TransitionStyle.Echo)) style = rate is not null ? TransitionStyle.Blend : TransitionStyle.Fade;
@@ -301,6 +302,7 @@ public static class FlowPlanner
     /// <item>Seconds: over 20 s hardly ever, over 14 s a little less, under 3 s less (Echo: under 1.5 s or over 6 s).</item>
     /// <item>Tempo: bent 2 % or less, 32 a little more; up to 5 %, 32 less; more, 32 and 16 less and 8 more (a bent tempo
     /// is audible over a long mix).</item>
+    /// <item>Filter with beats that don't match: 16 less (two beats apart are heard side by side no longer than needed).</item>
     /// <item>A quiet outro of k beats: as long as it (the longest length up to k).</item>
     /// <item>B's build-up of u beats before its drop: the longest length up to u, so the drop arrives as A leaves.</item>
     /// <item>Blend or Filter: both songs at full loudness where they meet (drop into drop), 8 beats; else (Blend) both
@@ -360,6 +362,7 @@ public static class FlowPlanner
                 Add(8, 1);
             }
         }
+        else if (style == TransitionStyle.Filter) Add(16, -2);
         if (OutroStart(gridA, last) is { } outro && outro >= 0) Add(UpTo(last - outro), 4);
         if (gridB is not null && DropStart(gridB, firstB) is { } drop) Add(UpTo(drop - firstB), 4);
         if (gridB is not null && style is TransitionStyle.Blend or TransitionStyle.Filter)

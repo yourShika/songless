@@ -104,8 +104,12 @@ public sealed partial class LyricsView : UserControl
             Karaoke.Changed -= UpdateMode;
             lock (Instances) Instances.RemoveAll(w => !w.TryGetTarget(out var v) || ReferenceEquals(v, this));
             Unwatch();
+            StopGlide();
             EndKaraokeIfHidden();
         };
+        // Scrolling by hand goes first.
+        Lines.AddHandler(PointerWheelChangedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => StopGlide()), handledEventsToo: true);
+        Lines.AddHandler(PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => StopGlide()), handledEventsToo: true);
         Lines.ContainerContentChanging += (_, args) =>
         {
             if (args.ItemContainer is not { } container || container.ContentTemplateRoot is not LyricLineView line) return;
@@ -256,8 +260,54 @@ public sealed partial class LyricsView : UserControl
         }
         var top = container.TransformToVisual((UIElement)_scroller.Content).TransformPoint(default).Y;
         var target = Math.Max(0, top - _scroller.ViewportHeight * Anchor);
-        _scroller.ChangeView(null, target, null, !animate);
+        target = Math.Min(target, _scroller.ScrollableHeight);
+        if (animate && Motion.Enabled) Glide(target);
+        else
+        {
+            StopGlide();
+            _scroller.ChangeView(null, target, null, true);
+        }
         FadeEdges();
+    }
+
+    // MARK: Gliding to the next line
+
+    private const double GlideTime = 0.6;
+    private double _glideFrom, _glideTo;
+    private long _glideStart;
+    private bool _gliding;
+
+    /// <summary>Moves the lines as long as their light changes, setting off and arriving softly. The scroller's own
+    /// animation is over in a sixth of a second: it reads as a jerk.</summary>
+    private void Glide(double target)
+    {
+        if (Math.Abs(target - _scroller!.VerticalOffset) < 1)
+        {
+            StopGlide();
+            return;
+        }
+        if (_gliding && Math.Abs(target - _glideTo) < 1) return;
+        _glideFrom = _scroller.VerticalOffset;
+        _glideTo = target;
+        _glideStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (_gliding) return;
+        _gliding = true;
+        CompositionTarget.Rendering += GlideStep;
+    }
+
+    private void GlideStep(object? sender, object e)
+    {
+        var t = Math.Min(1, System.Diagnostics.Stopwatch.GetElapsedTime(_glideStart).TotalSeconds / GlideTime);
+        var eased = t < 0.5 ? 4 * t * t * t : 1 - Math.Pow(-2 * t + 2, 3) / 2;
+        _scroller?.ChangeView(null, _glideFrom + (_glideTo - _glideFrom) * eased, null, true);
+        if (t >= 1) StopGlide();
+    }
+
+    private void StopGlide()
+    {
+        if (!_gliding) return;
+        _gliding = false;
+        CompositionTarget.Rendering -= GlideStep;
     }
 
     private static ScrollViewer? FindScroller(DependencyObject root)

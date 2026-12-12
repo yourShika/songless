@@ -67,12 +67,13 @@ import Testing
     @Test func autoPicksByWhatWasMeasured() throws {
         let (a, b) = pair()
         #expect(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice())?.style == .blend)
-        // Tempos too far apart (120 into 150): an echo, no bend.
+        // Tempos too far apart (120 into 150): a filter sweep, no bend (never an echo unasked).
         var far = b
         far.intro = grid(150, 0.1, 110)
-        let echo = try #require(FlowPlanner.plan(a: a, b: far, aEnd: 180, choice: TransitionChoice()))
-        #expect(echo.style == .echo)
-        #expect(echo.rate == 1)
+        let sweep = try #require(FlowPlanner.plan(a: a, b: far, aEnd: 180, choice: TransitionChoice()))
+        #expect(sweep.style == .filter)
+        #expect(sweep.beats == 8)
+        #expect(sweep.rate == 1)
         // Half or double tempo counts: 120 into 61 BPM is 120 into 122.
         var slow = b
         slow.intro = grid(61, 0.1, 50)

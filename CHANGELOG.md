@@ -7,6 +7,8 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.72.02** · 2026-12-12 · Fix: Flow: when two tempos don't fit, the song leaves through a filter instead of repeating its last beat
+- **1.72.01** · 2026-12-12 · Fix: Songless opens again: 1.72.00 closed at launch. Picking an accent color of your own no longer makes the picker jump.
 - **1.72.00** · 2026-12-12 · New: Shuffle & Discover: a third step of the shuffle button. After every one or two songs of your playlist comes a new one that fits, marked with a sparkle in the queue; turning it off takes the waiting ones out again.
 - **1.71.00** · 2026-12-12 · New: Accent color: buttons, sliders and switches follow your color scheme, or without one the playing song's cover; or pick Songless's sea green, one of eight colors or your own in Settings > Appearance.
 - **1.70.00** · 2026-12-11 · New: Flow transitions sync with Windows through the Songless Hub (newest change wins, a reset resets the other device too); the hub's sharing switch is now Share Playlists, Plays and Transitions
@@ -141,6 +143,9 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.45.02** · 2026-12-12 · Fix: Flow: when two tempos don't fit, the song leaves through a filter instead of repeating its last beat
+- **1.45.01** · 2026-12-12 · Fix: Lyrics: lines glide to the next one, and no line fades away on the way
+- **1.45.00** · 2026-12-12 · New: Full screen: title, progress and buttons are centered under the cover, and a song without lyrics glides into the middle of the screen instead of saying that there are none.
 - **1.44.00** · 2026-12-12 · New: Shuffle and repeat move as on the iPhone: the symbol dips and springs back, changes into the next one, and a small dot pops up under it when it's on.
 - **1.43.00** · 2026-12-12 · New: Shuffle & Discover: a third step of the shuffle button. After every one or two songs of your playlist comes a new one that fits, marked with a sparkle in the queue; turning it off takes the waiting ones out again.
 - **1.42.00** · 2026-12-12 · New: Accent color: buttons, sliders and switches follow your color scheme, or without one the playing song's cover; or pick Songless's sea green, one of eight colors or your own in Settings > Appearance.

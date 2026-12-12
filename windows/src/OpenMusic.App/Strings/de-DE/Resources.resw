@@ -1812,10 +1812,6 @@
     <value>Grau</value>
     <comment>Gray</comment>
   </data>
-  <data name="T_3B67E484" xml:space="preserve">
-    <value>Wählt für jedes Song-Paar: Mischen, wenn die Beats passen, sonst ein Echo, und wie viele Beats der Übergang dauert.</value>
-    <comment>Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes.</comment>
-  </data>
   <data name="T_3B776649" xml:space="preserve">
     <value>Du bist offline, und dieser Song ist nicht geladen.</value>
     <comment>You're offline, and this song isn't downloaded.</comment>
@@ -2007,6 +2003,10 @@
   <data name="T_4288323C" xml:space="preserve">
     <value>Höhen am Ende schließen</value>
     <comment>Close the Highs at the End</comment>
+  </data>
+  <data name="T_42C7278F" xml:space="preserve">
+    <value>Wählt für jedes Song-Paar: Mischen, wenn die Beats passen, sonst eine Filterfahrt, und wie viele Beats der Übergang dauert.</value>
+    <comment>Picks for every pair of songs: a blend when their beats fit, a filter sweep when they don't, and how many beats it takes.</comment>
   </data>
   <data name="T_42D52B26" xml:space="preserve">
     <value>{0} (aktiv)</value>
