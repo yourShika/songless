@@ -91,8 +91,14 @@ public static class PaletteItems
             if (song.Album is { } album)
                 yield return Act("Go to Album", MediaMenus.AlbumGlyph, () => _ = MediaMenus.GoToAlbumAsync(song)) with { Detail = album.Title };
             yield return Act("Start Radio", "\uEC05", () => _ = MediaMenus.StartTrackRadioAsync(song)) with { Detail = song.DisplayTitle };
+            // The panel opens on the bar, so only while that shows this PC's song.
+            if (Shell.ShowsOwnSong && S.Player.CanSetTempo)
+                yield return Act("Tempo & Pitch", MediaMenus.TempoGlyph, () => Shell.ShowTempo(), "speed") with { Detail = song.DisplayTitle };
+            yield return Act("Share as Picture…", "\uE91B", () => _ = Controls.NowPlayingCardDialog.ShowAsync(song)) with { Detail = song.DisplayTitle };
         }
         yield return Act("Import Playlist File…", "\uE8B5", () => _ = PlaylistTransfer.ImportAsync());
+        yield return Act("Playlist from Text or Picture…", "\uE8C8", () => _ = SongListImport.ShowAsync());
+        yield return Act("Import Listening History…", "\uE8B5", () => _ = HistoryImport.ShowAsync());
     }
 
     private static string GlyphFor(string shortcut) => shortcut switch
@@ -125,7 +131,7 @@ public static class PaletteItems
     };
 
     private static IEnumerable<PaletteItem> Settings() =>
-        OpenMusic.App.Pages.SettingsPage.Sections().Select(s => new PaletteItem(s.Title, s.Caption, T("Settings"), s.Glyph, () => Shell.Navigate("settings", s.Key)) { Also = s.Key, Bonus = 4 });
+        OpenMusic.App.Pages.SettingsPage.Sections().Select(s => new PaletteItem(s.Title, s.Caption, T("Settings"), s.Glyph, () => Shell.Navigate("settings", s.Key)) { Also = $"{s.Key} {s.Also}", Bonus = 4 });
 
     private static IEnumerable<PaletteItem> Playlists()
     {

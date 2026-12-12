@@ -271,7 +271,8 @@ public sealed class ListeningImportTests
             Assert.Null(await again.BackupTextAsync());
             Assert.Equal(1, await again.RestoreAsync(backup.PlayImports));
             Same(history, Assert.Single(await again.AllAsync()));
-            Assert.Equal(0, await again.RestoreAsync("[1]"));
+            Assert.Equal(0, await again.RestoreAsync(null));
+            Assert.Null(await again.RestoreAsync("[1]"));
             Assert.Null(await again.RestoreAsync("not JSON"));
 
             // A damaged file: the backup carries what its .bak still has, never the damaged text.

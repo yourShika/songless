@@ -50,7 +50,10 @@ internal static class StreamInfo
         Add("output", T("Output Device"), ownEngine ? output : null);
         Add("equalizer", T("Equalizer"), ownEngine ? OpenMusic.App.Pages.SettingsPage.EqualizerSummary() : T("Off"));
         Add("transitions", T("Transitions"), Transitions(track));
-        Add("silence", T("Skip Silence"), Silence(track, stream, ownEngine));
+        var trim = S.Player.CurrentTrim;
+        Add("silence", T("Skip Silence"), Silence(track, stream, ownEngine, trim));
+        if (!trim.IsEmpty) Add("trim", T("Start and End"), $"{Clock(trim.Start ?? 0)} –{((trim.End ?? S.Player.Duration) is { } end ? " " + Clock(end) : "")}");
+        if (S.Player.Rate != 1) Add("tempo", T("Tempo"), Controls.TempoPanel.Label(S.Player.Rate));
         return lines;
     }
 
@@ -73,22 +76,23 @@ internal static class StreamInfo
         return seconds > 0 ? F("Crossfade · {0} s", (int)Math.Round(seconds)) : T("Off");
     }
 
-    /// <summary>On or off, and the part of this song that is heard once its silence was measured.</summary>
-    private static string Silence(Track track, PlayableStream? stream, bool ownEngine)
+    private static string Clock(double seconds) => TimeSpan.FromSeconds(seconds).ToString(seconds >= 3600 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
+
+    /// <summary>On or off, and the part of this song that is heard once its silence was measured. Where the song has its own
+    /// start or end, that counts instead.</summary>
+    private static string Silence(Track track, PlayableStream? stream, bool ownEngine, SongTrim trim)
     {
         if (!ownEngine || !S.Settings.Values.SkipSilence) return T("Off");
         if (S.Engine.Silence?.Cached(track) is not { } info) return T("On");
-        var start = info.IntroSkip;
-        var end = info.EndTime(stream?.Duration ?? S.Player.Duration);
+        var start = trim.Start is null ? info.IntroSkip : null;
+        var end = trim.End is null ? info.EndTime(stream?.Duration ?? S.Player.Duration) : null;
         return (start, end) switch
         {
-            ({ } a, { } b) => F("On · plays {0} to {1}", Time(a), Time(b)),
-            ({ } a, null) => F("On · starts at {0}", Time(a)),
-            (null, { } b) => F("On · ends at {0}", Time(b)),
+            ({ } a, { } b) => F("On · plays {0} to {1}", Clock(a), Clock(b)),
+            ({ } a, null) => F("On · starts at {0}", Clock(a)),
+            (null, { } b) => F("On · ends at {0}", Clock(b)),
             _ => T("On · nothing to skip"),
         };
-
-        static string Time(double seconds) => TimeSpan.FromSeconds(seconds).ToString(@"m\:ss", CultureInfo.InvariantCulture);
     }
 
     /// <summary>The speakers or headphones by name: the one picked, or "Windows Default" with the one that is now.</summary>
