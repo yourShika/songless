@@ -60,6 +60,10 @@
     <value>Convert To</value>
     <comment>Convert To</comment>
   </data>
+  <data name="T_02E7D1FC" xml:space="preserve">
+    <value>Devices: {0}</value>
+    <comment>Devices: {0}</comment>
+  </data>
   <data name="T_03403D15" xml:space="preserve">
     <value>Sign in to YouTube Music, Spotify or SoundCloud to see your liked songs, playlists, albums and artists here.</value>
     <comment>Sign in to YouTube Music, Spotify or SoundCloud to see your liked songs, playlists, albums and artists here.</comment>
@@ -204,6 +208,10 @@
     <value>Next Page</value>
     <comment>Next Page</comment>
   </data>
+  <data name="T_08ADEC3D" xml:space="preserve">
+    <value>Plays along</value>
+    <comment>Plays along</comment>
+  </data>
   <data name="T_08DD9D78" xml:space="preserve">
     <value>Sleep timer off</value>
     <comment>Sleep timer off</comment>
@@ -239,6 +247,10 @@
   <data name="T_09A452B4" xml:space="preserve">
     <value>{0} songs in the file can't be used and are left out.</value>
     <comment>{0} songs in the file can't be used and are left out.</comment>
+  </data>
+  <data name="T_0A451DCD" xml:space="preserve">
+    <value>Play in Sync</value>
+    <comment>Play in Sync</comment>
   </data>
   <data name="T_0A81D27E" xml:space="preserve">
     <value>Length: {0} s</value>
@@ -868,6 +880,10 @@
     <value>Recipes</value>
     <comment>Recipes</comment>
   </data>
+  <data name="T_1ED2181C" xml:space="preserve">
+    <value>Bluetooth speakers sound a little late. When this device is heard after the others, move to the right until they sound as one; when before them, to the left.</value>
+    <comment>Bluetooth speakers sound a little late. When this device is heard after the others, move to the right until they sound as one; when before them, to the left.</comment>
+  </data>
   <data name="T_1F1D77B7" xml:space="preserve">
     <value>No other devices yet. Pair one with a code from this iPhone or from the hub.</value>
     <comment>No other devices yet. Pair one with a code from this iPhone or from the hub.</comment>
@@ -883,6 +899,10 @@
   <data name="T_1F693DD0" xml:space="preserve">
     <value>That code is wrong or has expired.</value>
     <comment>That code is wrong or has expired.</comment>
+  </data>
+  <data name="T_1F985E42" xml:space="preserve">
+    <value>This hub can't do it yet. Update it to the latest version.</value>
+    <comment>This hub can't do it yet. Update it to the latest version.</comment>
   </data>
   <data name="T_1FAC1D4E" xml:space="preserve">
     <value>Canvas is off in Settings</value>
@@ -1584,6 +1604,10 @@
     <value>New Code</value>
     <comment>New Code</comment>
   </data>
+  <data name="T_3A83B378" xml:space="preserve">
+    <value>Needs the latest Songless</value>
+    <comment>Needs the latest Songless</comment>
+  </data>
   <data name="T_3A90A80A" xml:space="preserve">
     <value>your biggest day: {0} minutes</value>
     <comment>your biggest day: {0} minutes</comment>
@@ -2232,6 +2256,14 @@
     <value>Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone.</value>
     <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone.</comment>
   </data>
+  <data name="T_56CA9306" xml:space="preserve">
+    <value>Stop Playing Along</value>
+    <comment>Stop Playing Along</comment>
+  </data>
+  <data name="T_56D3EC92" xml:space="preserve">
+    <value>The other devices can't be reached. This device plays on alone.</value>
+    <comment>The other devices can't be reached. This device plays on alone.</comment>
+  </data>
   <data name="T_572E2DEF" xml:space="preserve">
     <value>Find in {0}</value>
     <comment>Find in {0}</comment>
@@ -2628,6 +2660,10 @@
     <value>Shuffle +</value>
     <comment>Shuffle +</comment>
   </data>
+  <data name="T_67B4B6BD" xml:space="preserve">
+    <value>No other device is paired with your hub yet.</value>
+    <comment>No other device is paired with your hub yet.</comment>
+  </data>
   <data name="T_67BEB618" xml:space="preserve">
     <value>{0} s</value>
     <comment>{0} s</comment>
@@ -2812,6 +2848,10 @@
     <value>Bass Reducer</value>
     <comment>Bass Reducer</comment>
   </data>
+  <data name="T_6E8278C0" xml:space="preserve">
+    <value>Doesn't play along</value>
+    <comment>Doesn't play along</comment>
+  </data>
   <data name="T_6EA41304" xml:space="preserve">
     <value>Show Artwork</value>
     <comment>Show Artwork</comment>
@@ -2819,6 +2859,10 @@
   <data name="T_6EBC2674" xml:space="preserve">
     <value>Effect</value>
     <comment>Effect</comment>
+  </data>
+  <data name="T_6F451219" xml:space="preserve">
+    <value>Spotify's app plays this one</value>
+    <comment>Spotify's app plays this one</comment>
   </data>
   <data name="T_6F47BA5A" xml:space="preserve">
     <value>Share as Picture</value>
@@ -2828,9 +2872,17 @@
     <value>{0} · {1} beats</value>
     <comment>{0} · {1} beats</comment>
   </data>
+  <data name="T_6FBB0201" xml:space="preserve">
+    <value>No delay</value>
+    <comment>No delay</comment>
+  </data>
   <data name="T_6FC2F840" xml:space="preserve">
     <value>Nothing is playing</value>
     <comment>Nothing is playing</comment>
+  </data>
+  <data name="T_6FDE2F94" xml:space="preserve">
+    <value>Your devices play the same song at the same time.</value>
+    <comment>Your devices play the same song at the same time.</comment>
   </data>
   <data name="T_700560F3" xml:space="preserve">
     <value>Address</value>
@@ -3152,6 +3204,10 @@
     <value>Jazz</value>
     <comment>Jazz</comment>
   </data>
+  <data name="T_7C728B3F" xml:space="preserve">
+    <value>{0} ms earlier</value>
+    <comment>{0} ms earlier</comment>
+  </data>
   <data name="T_7C974A20" xml:space="preserve">
     <value>Now tap Allow on {0}.</value>
     <comment>Now tap Allow on {0}.</comment>
@@ -3260,6 +3316,10 @@
     <value>The party is over: its time was up.</value>
     <comment>The party is over: its time was up.</comment>
   </data>
+  <data name="T_81431E4F" xml:space="preserve">
+    <value>Other devices already play in sync. You can join them.</value>
+    <comment>Other devices already play in sync. You can join them.</comment>
+  </data>
   <data name="T_819559CD" xml:space="preserve">
     <value>Stats &amp; Recap</value>
     <comment>Stats &amp; Recap</comment>
@@ -3360,6 +3420,10 @@
     <value>While it's on, songs you play don't go to History, Stats or your Discord status.</value>
     <comment>While it's on, songs you play don't go to History, Stats or your Discord status.</comment>
   </data>
+  <data name="T_86F88CCC" xml:space="preserve">
+    <value>Nobody plays in sync any more.</value>
+    <comment>Nobody plays in sync any more.</comment>
+  </data>
   <data name="T_87248424" xml:space="preserve">
     <value>Period</value>
     <comment>Period</comment>
@@ -3447,6 +3511,10 @@
   <data name="T_89A71BBA" xml:space="preserve">
     <value>Sync</value>
     <comment>Sync</comment>
+  </data>
+  <data name="T_89D3D397" xml:space="preserve">
+    <value>Start Playing in Sync</value>
+    <comment>Start Playing in Sync</comment>
   </data>
   <data name="T_8A407046" xml:space="preserve">
     <value>The page closes for everyone. Songs already in the queue stay.</value>
@@ -3596,6 +3664,10 @@
     <value>No Liked Songs</value>
     <comment>No Liked Songs</comment>
   </data>
+  <data name="T_9131CD6B" xml:space="preserve">
+    <value>Out of reach. It comes back in by itself.</value>
+    <comment>Out of reach. It comes back in by itself.</comment>
+  </data>
   <data name="T_91356A5F" xml:space="preserve">
     <value>Select Songs</value>
     <comment>Select Songs</comment>
@@ -3643,6 +3715,10 @@
   <data name="T_924C13B0" xml:space="preserve">
     <value>Recently Deleted</value>
     <comment>Recently Deleted</comment>
+  </data>
+  <data name="T_928AC8A8" xml:space="preserve">
+    <value>This Device's Sound</value>
+    <comment>This Device's Sound</comment>
   </data>
   <data name="T_92938574" xml:space="preserve">
     <value>Compilation</value>
@@ -3799,6 +3875,10 @@
   <data name="T_99D16F3F" xml:space="preserve">
     <value>{0} shows a code too. If it's the same as this one, tap Allow there and Codes Match here. If it isn't, tap Codes Don't Match.</value>
     <comment>{0} shows a code too. If it's the same as this one, tap Allow there and Codes Match here. If it isn't, tap Codes Don't Match.</comment>
+  </data>
+  <data name="T_99D61AC3" xml:space="preserve">
+    <value>it can't play songs of this service</value>
+    <comment>it can't play songs of this service</comment>
   </data>
   <data name="T_99DFDA70" xml:space="preserve">
     <value>Echo Out</value>
@@ -4352,6 +4432,10 @@
     <value>Unpin</value>
     <comment>Unpin</comment>
   </data>
+  <data name="T_B0C644CD" xml:space="preserve">
+    <value>{0} ms later</value>
+    <comment>{0} ms later</comment>
+  </data>
   <data name="T_B0CE5633" xml:space="preserve">
     <value>Send a New Code</value>
     <comment>Send a New Code</comment>
@@ -4540,6 +4624,10 @@
     <value>Can't Export</value>
     <comment>Can't Export</comment>
   </data>
+  <data name="T_B75E7CA0" xml:space="preserve">
+    <value>Your devices play the same song at the same time, in one room or several. Each one loads it itself, with its own account. Pause, skip and the queue count for all of them.</value>
+    <comment>Your devices play the same song at the same time, in one room or several. Each one loads it itself, with its own account. Pause, skip and the queue count for all of them.</comment>
+  </data>
   <data name="T_B7DE4AE8" xml:space="preserve">
     <value>Flow on (0: off)</value>
     <comment>Flow on (0: off)</comment>
@@ -4635,6 +4723,10 @@
   <data name="T_BBE4371E" xml:space="preserve">
     <value>Editing SoundCloud playlists</value>
     <comment>Editing SoundCloud playlists</comment>
+  </data>
+  <data name="T_BBEDC5E2" xml:space="preserve">
+    <value>Let It Play Along</value>
+    <comment>Let It Play Along</comment>
   </data>
   <data name="T_BBEF3EF1" xml:space="preserve">
     <value>{0} refused the connection. Check that the server is running and the address includes the right port.</value>
@@ -4820,6 +4912,10 @@
     <value>Not Finished</value>
     <comment>Not Finished</comment>
   </data>
+  <data name="T_C3B0BB94" xml:space="preserve">
+    <value>Your hub connects the devices</value>
+    <comment>Your hub connects the devices</comment>
+  </data>
   <data name="T_C3CD04B5" xml:space="preserve">
     <value>Add to Queue on {0}</value>
     <comment>Add to Queue on {0}</comment>
@@ -4867,6 +4963,10 @@
   <data name="T_C5477407" xml:space="preserve">
     <value>The hub can't show the page right now: it isn't in a home network, or other programs use its ports.</value>
     <comment>The hub can't show the page right now: it isn't in a home network, or other programs use its ports.</comment>
+  </data>
+  <data name="T_C562993A" xml:space="preserve">
+    <value>the song can't be played there</value>
+    <comment>the song can't be played there</comment>
   </data>
   <data name="T_C57AA590" xml:space="preserve">
     <value>Search and play the best match</value>
@@ -5224,6 +5324,10 @@
     <value>Convert Playlist…</value>
     <comment>Convert Playlist…</comment>
   </data>
+  <data name="T_D61C5AF7" xml:space="preserve">
+    <value>Waits for the next song</value>
+    <comment>Waits for the next song</comment>
+  </data>
   <data name="T_D6318B84" xml:space="preserve">
     <value>Find Songs</value>
     <comment>Find Songs</comment>
@@ -5304,6 +5408,10 @@
     <value>Automatic Backup</value>
     <comment>Automatic Backup</comment>
   </data>
+  <data name="T_D8C89C21" xml:space="preserve">
+    <value>Play a song first. The other devices then play it too.</value>
+    <comment>Play a song first. The other devices then play it too.</comment>
+  </data>
   <data name="T_D8D135B2" xml:space="preserve">
     <value>Evening Listener: your music comes on after the day is done.</value>
     <comment>Evening Listener: your music comes on after the day is done.</comment>
@@ -5380,6 +5488,10 @@
     <value>Evening Listener</value>
     <comment>Evening Listener</comment>
   </data>
+  <data name="T_DB4BDB07" xml:space="preserve">
+    <value>Delay of This Device</value>
+    <comment>Delay of This Device</comment>
+  </data>
   <data name="T_DB62F057" xml:space="preserve">
     <value>Spotify Connect needs Premium and a device with Spotify open.</value>
     <comment>Spotify Connect needs Premium and a device with Spotify open.</comment>
@@ -5403,6 +5515,10 @@
   <data name="T_DC308435" xml:space="preserve">
     <value>{0} wishes for “{1}”</value>
     <comment>{0} wishes for “{1}”</comment>
+  </data>
+  <data name="T_DC4C1DFB" xml:space="preserve">
+    <value>Gets the song ready</value>
+    <comment>Gets the song ready</comment>
   </data>
   <data name="T_DC606BA5" xml:space="preserve">
     <value>New Playlist</value>
@@ -5816,6 +5932,10 @@
     <value>This server now signs in through a different service ({0}), so {1} signed you out instead of sending your sign-in there. Sign in again only if you trust this server.</value>
     <comment>This server now signs in through a different service ({0}), so {1} signed you out instead of sending your sign-in there. Sign in again only if you trust this server.</comment>
   </data>
+  <data name="T_ED506056" xml:space="preserve">
+    <value>Play Along</value>
+    <comment>Play Along</comment>
+  </data>
   <data name="T_EDD93471" xml:space="preserve">
     <value>Your Library</value>
     <comment>Your Library</comment>
@@ -5887,6 +6007,10 @@
   <data name="T_F244CB40" xml:space="preserve">
     <value>Lyrics Style</value>
     <comment>Lyrics Style</comment>
+  </data>
+  <data name="T_F296E0F4" xml:space="preserve">
+    <value>Meanwhile every song plays whole and as it is: transitions, Flow, Skip Silence, a song's own tempo and its own start and end rest on every device. Songs that only Spotify's app can play don't play along.</value>
+    <comment>Meanwhile every song plays whole and as it is: transitions, Flow, Skip Silence, a song's own tempo and its own start and end rest on every device. Songs that only Spotify's app can play don't play along.</comment>
   </data>
   <data name="T_F2AA21DB" xml:space="preserve">
     <value>Signed in to {0}</value>
@@ -6107,6 +6231,10 @@
   <data name="T_FBD2FD09" xml:space="preserve">
     <value>Songs you play from now on are counted here, from every service.</value>
     <comment>Songs you play from now on are counted here, from every service.</comment>
+  </data>
+  <data name="T_FC3F968A" xml:space="preserve">
+    <value>it only has another recording</value>
+    <comment>it only has another recording</comment>
   </data>
   <data name="T_FC46C909" xml:space="preserve">
     <value>Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add “Open URLs” with this link: the music stops after half an hour.</value>

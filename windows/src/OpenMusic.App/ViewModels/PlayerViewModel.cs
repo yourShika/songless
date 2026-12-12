@@ -389,7 +389,10 @@ public sealed partial class PlayerViewModel : ObservableObject
     }
 
     /// <summary>Where the current song comes from; one of Shuffle &amp; Discover's isn't in the playlist at all.</summary>
-    private string Source() => _player.CurrentEntry is { } entry && App.Services.Party?.WishLabel(entry.Uid) is { } wish ? wish : _player.CurrentEntry is { IsDiscovery: true } ? Strings.T("Discovered for you") : ContextLabel(_player.CurrentContext);
+    /// <summary>Playing in sync with other devices; the services are still being made when the first song is shown.</summary>
+    private static string? InSync() => App.Services?.Sync?.Label;
+
+    private string Source() => InSync() is { } together ? together : _player.CurrentEntry is { } entry && App.Services.Party?.WishLabel(entry.Uid) is { } wish ? wish : _player.CurrentEntry is { IsDiscovery: true } ? Strings.T("Discovered for you") : ContextLabel(_player.CurrentContext);
 
     /// <summary>Changes only the rows that changed: rebuilding the whole list on every queue change made it blink, also
     /// when nothing in it was different.</summary>

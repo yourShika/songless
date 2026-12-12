@@ -109,6 +109,12 @@ public sealed partial class HubService
                 // Undo works here as for a song removed on this PC.
                 _player.RemoveUpNext([doomed.Uid], App.Services.Undo);
                 break;
+            case H.CommandKinds.SyncJoin:
+                _ = App.Services.Sync.JoinAsync();
+                break;
+            case H.CommandKinds.SyncLeave:
+                App.Services.Sync.Leave();
+                break;
             default:
                 return null;
         }
@@ -213,6 +219,16 @@ public sealed partial class HubService
     }
 
 #if DEBUG
+    /// <summary>The self-test's made-up devices; this PC is "pc".</summary>
+    internal IReadOnlyList<H.DeviceView>? TestDevices { get; set; }
+
+    /// <summary>Connects to the self-test's own hub, for this run.</summary>
+    internal void TestConnect(HubCredentials credentials)
+    {
+        _credentials = credentials;
+        Connect(credentials);
+    }
+
     /// <summary>The same over a slow network.</summary>
     private async Task<bool> TestSlowAsync(H.HubCommand command)
     {

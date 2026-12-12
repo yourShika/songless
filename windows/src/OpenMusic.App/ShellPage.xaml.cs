@@ -827,6 +827,7 @@ public sealed partial class ShellPage : Page
             "search" => (typeof(SearchPage), parameter),
             "devices" => (typeof(DevicesPage), null),
             "party" => (typeof(PartyPage), null),
+            "sync" => (typeof(SyncPage), null),
             "settings" => (typeof(SettingsPage), parameter),
             "downloads" => (typeof(DownloadsPage), null),
             "convert" => (typeof(ConvertPage), parameter),

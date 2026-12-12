@@ -89,6 +89,8 @@ public sealed partial class AppServices
 
     /// <summary>Guests in the same Wi-Fi wish for songs and vote (Devices › Party).</summary>
     public PartyService Party { get; }
+    /// <summary>This PC and other devices play the same song at the same time (Devices › Play in Sync).</summary>
+    public SyncService Sync { get; }
 
     /// <summary>Discord Status via Overtone.</summary>
     public OvertoneClient Overtone { get; }
@@ -266,6 +268,8 @@ public sealed partial class AppServices
             Transitions, SharedRecords);
         Hub.Follow(PlayerViewModel);
         Party = new PartyService(Settings, Player, dispatcher, options.IsDemo);
+        Sync = new SyncService(Settings, Player, Hub, dispatcher);
+        Sync.Changed += PlayerViewModel.RefreshWishes;
         NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
         if (!options.IsSnapshot) _ = new SpeechDucker(Player, Engine, Settings, dispatcher);

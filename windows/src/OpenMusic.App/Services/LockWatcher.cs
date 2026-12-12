@@ -113,6 +113,8 @@ internal sealed class LockWatcher
         var (player, hub) = (_services.Player, _services.Hub);
         _locked = true;
         _deciding?.Cancel();
+        // Silent here only: the others play on.
+        if (OnLock != LockAction.Keep) _services.Sync.Leave();
         var target = OnLock == LockAction.Move ? hub.OtherDevices.FirstOrDefault(d => d.Id == _services.Settings.Values.WhenLockedDevice) : null;
         var step = _handover.Locked(OnLock, player.IsPlaying, target is { Online: true } && hub.IsConnected && hub.DeviceId is not null);
         Log.Info($"lock: locked, {step}");

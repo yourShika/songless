@@ -56,6 +56,7 @@ public static class PaletteItems
 
     private static IEnumerable<PaletteItem> Pages() =>
     [
+        .. S.Sync.IsAvailable ? [Page("Play in Sync", SyncService.Glyph, "sync")] : Array.Empty<PaletteItem>(),
         Page("Home", "\uE80F", "home", "home"),
         Page("Search", "\uE721", "search", "browse"),
         Page("Library", "\uE8F1", "library", "library"),
