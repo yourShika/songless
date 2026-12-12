@@ -138,7 +138,7 @@ public sealed class HttpRangeStream : Stream
                     if (_body is null || _bodyPosition != _position || _bodyPosition >= _bodyEnd) await ReopenAsync(cancellationToken).ConfigureAwait(false);
                     var want = (int)Math.Min(buffer.Length, _bodyEnd - _bodyPosition);
                     var read = await StallLimit.RunAsync(t => _body!.ReadAsync(buffer[..want], t).AsTask(), cancellationToken).ConfigureAwait(false);
-                    if (read == 0) throw new IOException("The stream ended early.");
+                    if (read == 0) throw new HttpIOException(HttpRequestError.ResponseEnded, "The stream ended early.");
                     _bodyPosition += read;
                     _position += read;
                     return read;

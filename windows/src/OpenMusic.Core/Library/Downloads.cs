@@ -287,12 +287,15 @@ public sealed class DownloadStore
 /// The songs waiting to be downloaded, in order, a few at a time (the iPhone's <c>DownloadCenter</c> bookkeeping,
 /// without the network). A YouTube "confirm you're not a bot" answer isn't the song's fault: it goes back in line and
 /// everything waits <see cref="BotPause"/>, since every further request would make it worse and the player needs
-/// YouTube too. Not thread-safe: the app drives it from the UI thread.
+/// YouTube too. A network failure isn't either: the song is tried again up to <see cref="NetworkTries"/> times, and
+/// everything waits a moment first. Not thread-safe: the app drives it from the UI thread.
 /// </summary>
 public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
 {
     public static readonly TimeSpan BotPause = TimeSpan.FromMinutes(30);
     public const int MaxRunning = 2;
+    /// <summary>How often a song is started in all while the network fails it.</summary>
+    public const int NetworkTries = 3;
 
     public enum Outcome
     {
@@ -300,6 +303,8 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         Failed,
         /// <summary>YouTube asked for a bot check: the song waits, and so does everything else.</summary>
         Paused,
+        /// <summary>The network failed it: the song is first in line again, and everything waits until <see cref="RetryAt"/>.</summary>
+        Retrying,
     }
 
     public sealed record Job(Track Track)
@@ -315,6 +320,10 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
     private readonly List<Job> _waiting = [];
     private readonly Dictionary<string, Job> _running = [];
     private readonly Dictionary<string, string> _failed = [];
+    private readonly Dictionary<string, int> _networkFailures = [];
+
+    /// <summary>After a network failure nothing starts before this (a few seconds, longer each time).</summary>
+    public DateTimeOffset? RetryAt { get; private set; }
 
     /// <summary>Downloads wait until then (a bot check); null when they don't.</summary>
     public DateTimeOffset? PausedUntil { get; private set; }
@@ -353,6 +362,11 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
             if (_clock() < until) return null;
             PausedUntil = null;
         }
+        if (RetryAt is { } retry)
+        {
+            if (_clock() < retry) return null;
+            RetryAt = null;
+        }
         if (_running.Count >= MaxRunning || _waiting.Count == 0) return null;
         var job = _waiting[0];
         _waiting.RemoveAt(0);
@@ -360,21 +374,46 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         return job;
     }
 
-    public void Complete(string songId) => _running.Remove(songId);
+    public void Complete(string songId)
+    {
+        _running.Remove(songId);
+        _networkFailures.Remove(songId);
+    }
+
+    /// <summary>The connection is back: waiting songs start at once, each with all its tries.</summary>
+    public void NetworkIsBack()
+    {
+        RetryAt = null;
+        _networkFailures.Clear();
+    }
 
     /// <summary>Takes a waiting or running song out of line (running: the caller cancels its transfer).</summary>
-    public bool Cancel(string songId) => _running.Remove(songId) | _waiting.RemoveAll(j => j.Id == songId) > 0;
+    public bool Cancel(string songId)
+    {
+        _networkFailures.Remove(songId);
+        return _running.Remove(songId) | _waiting.RemoveAll(j => j.Id == songId) > 0;
+    }
 
     public void CancelAll()
     {
         _waiting.Clear();
         _running.Clear();
+        _networkFailures.Clear();
+        RetryAt = null;
+    }
+
+    /// <summary>The pause a bot check began before the app was closed goes on (never longer than a new one would).</summary>
+    public void PauseUntil(DateTimeOffset until)
+    {
+        var now = _clock();
+        if (until > now) PausedUntil = until < now + BotPause ? until : now + BotPause;
     }
 
     public void DismissFailure(string songId) => _failed.Remove(songId);
 
-    /// <summary>A running song failed with <paramref name="message"/>.</summary>
-    public Outcome Fail(string songId, string message)
+    /// <summary>A running song failed with <paramref name="message"/>. <paramref name="network"/>: because of the
+    /// connection (<see cref="IsNetworkFailure"/>).</summary>
+    public Outcome Fail(string songId, string message, bool network = false)
     {
         if (!_running.Remove(songId, out var job)) job = null;
         if (IsBotCheck(message))
@@ -384,9 +423,111 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
             PausedUntil ??= _clock() + BotPause;
             return Outcome.Paused;
         }
+        if (network && job is not null)
+        {
+            var failures = _networkFailures[songId] = _networkFailures.GetValueOrDefault(songId) + 1;
+            if (failures < NetworkTries)
+            {
+                _waiting.Insert(0, job);
+                RetryAt = _clock() + TimeSpan.FromSeconds(failures == 1 ? 5 : 30);
+                return Outcome.Retrying;
+            }
+        }
+        _networkFailures.Remove(songId);
         _failed[songId] = message;
         return Outcome.Failed;
     }
 
     public static bool IsBotCheck(string message) => message.Contains("not a bot", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether <paramref name="error"/> comes from the connection (no answer, a cut transfer, a timeout, a server
+    /// in trouble) and may go away by itself, rather than from the song or the disk.</summary>
+    public static bool IsNetworkFailure(Exception error) => error switch
+    {
+        ProviderException { Kind: ProviderErrorKind.Network } => true,
+        ProviderException { Kind: ProviderErrorKind.Server, StatusCode: >= 500 } => true,
+        ProviderException => false,
+        HttpRequestException { StatusCode: { } status } => (int)status is 408 or >= 500,
+        HttpRequestException or TimeoutException or OperationCanceledException or System.Net.Sockets.SocketException or HttpIOException => true,
+        _ => error.InnerException is { } inner && IsNetworkFailure(inner),
+    };
+
+    /// <summary>For a PC that is offline: whether that may be why the song failed, whatever <paramref name="error"/> says.
+    /// Not for a full or write-protected disk, nor for a song YouTube refused before the connection went.</summary>
+    public static bool MayBeOffline(Exception error) => error switch
+    {
+        _ when error.HResult == unchecked((int)0x80070070) => false,
+        UnauthorizedAccessException or FileNotFoundException => false,
+        ProviderException { Kind: ProviderErrorKind.Unplayable } e => YouTubeRefusals.From(e.Detail ?? "") is null,
+        _ => true,
+    };
+}
+
+/// <summary>
+/// The songs waiting or downloading, in <c>downloads-queue.json</c> in the Downloads folder, so closing the app (or a
+/// power cut) in the middle of a big playlist doesn't lose the rest: they go back in line at the next start. A bot-check
+/// pause is kept with them: a restart doesn't ask YouTube any sooner. The file is gone when nothing waits. Not thread-safe.
+/// </summary>
+public sealed class DownloadQueueFile
+{
+    public const string FileName = "downloads-queue.json";
+
+    private readonly string _path;
+    private readonly JsonFileStore<Saved> _file;
+
+    /// <param name="Songs">The songs that were still waiting, in order.</param>
+    /// <param name="PausedUntil">Downloads wait for YouTube until then.</param>
+    public sealed record Saved(IReadOnlyList<Track> Songs, DateTimeOffset? PausedUntil = null);
+
+    public DownloadQueueFile(string folder)
+    {
+        _path = Path.Combine(folder, FileName);
+        _file = JsonFileStore<Saved>.Lenient(_path, bytes =>
+        {
+            if (JsonNode.Parse(bytes) is not JsonObject root || root["songs"] is not JsonArray array) throw new JsonException("not a list of songs");
+            var songs = new List<Track>();
+            foreach (var entry in array)
+            {
+                try
+                {
+                    if (entry is JsonObject node && OpenMusicJson.Deserialize(node.ToJsonString(), OpenMusicJsonContext.Default.Track) is { } track
+                        && QueueStore.IsWellFormed(track)) songs.Add(track);
+                }
+                catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException or NotSupportedException)
+                {
+                }
+            }
+            // A song that can't be read is only left out: it can be downloaded again by hand.
+            return (new Saved(songs, DateTimeOffset.TryParse(root["pausedUntil"]?.ToString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var until) ? until : null), 0);
+        });
+    }
+
+    /// <summary>What was saved last. No songs when none waited or the file can't be read.</summary>
+    public Saved Load()
+    {
+        try
+        {
+            return (File.Exists(_path) ? _file.Load() : null) ?? new Saved([]);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new Saved([]);
+        }
+    }
+
+    /// <summary>Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> when the disk refuses.</summary>
+    public void Save(IReadOnlyList<Track> songs, DateTimeOffset? pausedUntil = null)
+    {
+        if (songs.Count == 0)
+        {
+            File.Delete(_path);
+            File.Delete(JsonFileStore<Saved>.BackupPathOf(_path));
+            return;
+        }
+        var array = new JsonArray();
+        foreach (var song in songs) array.Add(JsonNode.Parse(OpenMusicJson.Serialize(song, OpenMusicJsonContext.Default.Track)));
+        var root = new JsonObject { ["songs"] = array };
+        if (pausedUntil is { } until) root["pausedUntil"] = until.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        _file.Save(System.Text.Encoding.UTF8.GetBytes(root.ToJsonString()));
+    }
 }

@@ -14,7 +14,7 @@ namespace OpenMusic.App.Pages;
 /// listener's playlists: Songless's own first (they mix services), then each service account's. (New Releases and Radio
 /// are things to discover, not the listener's: they're under Search.)
 /// </summary>
-public sealed partial class LibraryPage : Page
+public sealed partial class LibraryPage : Page, IRefreshable
 {
     private readonly StackPanel _content = new() { Padding = (Thickness)Application.Current.Resources["PagePadding"] };
     private readonly WrapGrid _playlists = new() { ItemWidth = 188, Spacing = 4, Justify = true };
@@ -25,22 +25,83 @@ public sealed partial class LibraryPage : Page
         InitializeComponent();
         OpenMusic.App.Services.Strings.Localize(this);
         NavigationCacheMode = NavigationCacheMode.Disabled;
-        Content = new ScrollViewer { Content = _content };
+        _scroller = new ScrollViewer { Content = _content };
+        Content = _scroller;
+        _refresh = new RefreshButton(LoadAgainAsync);
+        _refresh.View.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(_refresh.View, 1);
+        _heading.ColumnDefinitions.Add(new ColumnDefinition());
+        _heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _heading.Children.Add(Title(Strings.Get("Tab_Library", "Library")));
+        _heading.Children.Add(_refresh.View);
         Unloaded += (_, _) =>
         {
             App.Services.Mixes.Changed -= Redraw;
+            LibraryPlaylists.Changed -= Redraw;
             MediaMenus.SavedChanged -= OnSavedChanged;
         };
         Loaded += (_, _) =>
         {
             App.Services.Mixes.Changed += Redraw;
+            LibraryPlaylists.Changed += Redraw;
             MediaMenus.SavedChanged += OnSavedChanged;
         };
     }
 
-    protected override void OnNavigatedTo(NavigationEventArgs e) => Redraw();
+    private readonly ScrollViewer _scroller;
+    private readonly RefreshButton _refresh;
+    private readonly Grid _heading = new();
 
-    private void Redraw() => _ = DrawAsync();
+    /// <summary>Where the page was scrolled to when it was left: Back returns there.</summary>
+    private static double _left;
+
+    protected override async void OnNavigatedTo(NavigationEventArgs e)
+    {
+        var offset = e.NavigationMode is NavigationMode.Back or NavigationMode.Forward ? _left : 0;
+        await DrawAsync();
+        // Not when the listener scrolled while the playlists loaded.
+        if (offset > 0 && _scroller.VerticalOffset <= 0) ScrollTo(offset);
+        _ = LibraryPlaylists.FreshenAsync();
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e) => _left = _scroller.VerticalOffset;
+
+    private void ScrollTo(double offset)
+    {
+        _scroller.UpdateLayout();
+        _scroller.ChangeView(null, offset, null, disableAnimation: true);
+    }
+
+    public Task RefreshAsync() => _refresh.RunAsync();
+
+    /// <summary>F5: every service's playlists anew (the page draws itself again when one changed).</summary>
+    private async Task LoadAgainAsync()
+    {
+        try
+        {
+            await LibraryPlaylists.FreshenAsync(all: true);
+            ShellPage.Current.ClearPageError();
+        }
+        catch (ProviderException e) when (e.Kind == ProviderErrorKind.NotSignedIn)
+        {
+            ViewModels.PageViewModel.ShowSignIn(ViewModels.PageViewModel.AskedService(e), Strings.T("library"));
+        }
+        catch (Exception e)
+        {
+            ShellPage.Current.ShowPageError(Strings.F("Couldn't refresh {0}", Strings.T("Library")), ViewModels.PageViewModel.Friendly(e), Strings.T("Try Again"), RefreshAsync);
+        }
+    }
+
+    /// <summary>Draws the page anew where it is: a playlist was added, changed or removed.</summary>
+    private async void Redraw()
+    {
+        var offset = _scroller.VerticalOffset;
+        // Kept as high as it was meanwhile, so the scroller has no reason to jump up.
+        _content.MinHeight = _content.ActualHeight;
+        await DrawAsync();
+        _content.MinHeight = 0;
+        if (offset > 0) ScrollTo(offset);
+    }
 
     /// <summary>A playlist added to or removed from a library: the lists as they are now.</summary>
     private void OnSavedChanged(MediaItem item, bool saved)
@@ -53,7 +114,9 @@ public sealed partial class LibraryPage : Page
         var generation = ++_generation;
         var services = App.Services;
         _content.Children.Clear();
-        _content.Children.Add(Title(Strings.Get("Tab_Library", "Library")));
+        // Without a signed-in service there's nothing to ask for.
+        _refresh.View.Visibility = LibraryPlaylists.Services.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _content.Children.Add(_heading);
 
         var tiles = new WrapGrid { ItemWidth = 240, Spacing = 8, Stretch = true, Margin = new Thickness(0, 4, 0, 0) };
         var sea = Color.FromArgb(255, 0x2F, 0x8C, 0x88);
@@ -122,6 +185,7 @@ public sealed partial class LibraryPage : Page
 
         // Every signed-in service's own playlists, after Songless's.
         var failed = new List<string>();
+        Exception? why = null;
         foreach (var service in LibraryPlaylists.Services)
         {
             try
@@ -142,10 +206,13 @@ public sealed partial class LibraryPage : Page
                 Log.Error($"library playlists ({service.Id.DisplayName()}): {e.Message}");
                 if (generation != _generation) return;
                 failed.Add(service.Id.DisplayName());
+                why = ViewModels.PageViewModel.From(service.Id, e);
             }
         }
         // Say so, with Try Again, rather than leave a service's playlists silently missing.
-        if (failed.Count > 0)
+        if (failed.Count == 1 && why is ProviderException { Kind: ProviderErrorKind.NotSignedIn })
+            ViewModels.PageViewModel.ShowSignIn(ViewModels.PageViewModel.AskedService(why), Strings.T("library"));
+        else if (failed.Count > 0)
             ShellPage.Current.ShowPageError(Strings.F("Couldn't load your playlists on {0}", string.Join(", ", failed)),
                 Strings.T("Check your connection, then try again."), Strings.T("Try Again"), () =>
                 {

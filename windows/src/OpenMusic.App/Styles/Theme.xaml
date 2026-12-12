@@ -276,6 +276,18 @@
         <Setter Property="MinHeight" Value="48" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
+    <!-- The column heads over a song list: the line under them, and the heads as quiet buttons. -->
+    <Style x:Key="TrackColumnsStyle" TargetType="Grid">
+        <Setter Property="BorderBrush" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
+    </Style>
+    <Style x:Key="TrackColumnButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="6,3,6,4" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
     <!-- For UI built in code. A brush read from Application.Current.Resources is the app theme's (light), not the
          element's; a style whose setters use ThemeResource follows the element's RequestedTheme. -->
     <Style x:Key="OpenMusicSecondaryTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">

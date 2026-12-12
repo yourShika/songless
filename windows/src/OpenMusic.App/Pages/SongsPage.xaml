@@ -8,7 +8,7 @@
     NavigationCacheMode="Enabled">
     <controls:TrackList x:Name="SongsList">
         <controls:TrackList.Header>
-            <StackPanel x:Name="HeaderPanel" Padding="8,20,8,12" Spacing="4">
+            <StackPanel x:Name="HeaderPanel" Padding="8,20,8,4" Spacing="4">
                 <TextBlock x:Name="Heading" Style="{StaticResource PageTitleTextStyle}" />
                 <TextBlock Text="{x:Bind ViewModel.Summary, Mode=OneWay}" Style="{StaticResource SecondaryBodyTextStyle}" />
                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,8">
@@ -25,17 +25,6 @@
                         </StackPanel>
                     </Button>
                 </StackPanel>
-                <Grid ColumnSpacing="14" Padding="0,8,0,4" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="40" />
-                        <ColumnDefinition Width="3*" />
-                        <ColumnDefinition Width="2*" />
-                        <ColumnDefinition Width="56" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="1" Text="Title" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <TextBlock Grid.Column="2" Text="Album" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    <FontIcon Grid.Column="3" Glyph="&#xE823;" FontSize="12" HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                </Grid>
             </StackPanel>
         </controls:TrackList.Header>
     </controls:TrackList>

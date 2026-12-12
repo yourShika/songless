@@ -6,7 +6,7 @@ using Microsoft.UI.Xaml.Navigation;
 
 namespace OpenMusic.App.Pages;
 
-public sealed partial class LibraryGridPage : Page
+public sealed partial class LibraryGridPage : Page, IRefreshable, IFindable
 {
     public const string Albums = "albums";
     public const string Artists = "artists";
@@ -22,6 +22,20 @@ public sealed partial class LibraryGridPage : Page
         OpenMusic.App.Services.Strings.Localize(this);
         Controls.ListHelpers.AttachContextMenu(Grid, item => item is CardItem card ? Services.MediaMenus.For(card.Item, inLibrary: true) : null);
         _tools = new LibraryTools(ViewModel);
+        // Loaded again: the new cards without losing the place in the grid.
+        double? place = null;
+        ViewModel.PropertyChanging += (_, e) =>
+        {
+            if (e.PropertyName == nameof(LibraryViewModel.Cards) && ViewModel.IsSameList) place = Controls.ListHelpers.Descendant<ScrollViewer>(Grid)?.VerticalOffset;
+        };
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(LibraryViewModel.Cards) || place is not { } offset) return;
+            place = null;
+            if (offset <= 0) return;
+            Grid.UpdateLayout();
+            Controls.ListHelpers.Descendant<ScrollViewer>(Grid)?.ChangeView(null, offset, null, disableAnimation: true);
+        };
         HeaderPanel.Children.Add(_tools);
         // Added or removed (a card's menu, an album or artist page): the grid as the library is now, next time it shows.
         MediaMenus.SavedChanged += (item, saved) =>
@@ -30,6 +44,10 @@ public sealed partial class LibraryGridPage : Page
             if (_kind is null && IsLoaded && Frame?.Content == this) _ = ReloadAsync();
         };
     }
+
+    public Task RefreshAsync() => _tools.Refresh.RunAsync();
+
+    public bool Find() => Controls.ListHelpers.FocusFind(Grid, _tools.FindBox);
 
     private async Task ReloadAsync()
     {
@@ -49,7 +67,11 @@ public sealed partial class LibraryGridPage : Page
     {
         var kind = e.Parameter as string ?? Albums;
         var accounts = LibraryViewModel.Signature;
-        if (kind == _kind && _version == App.Services.SessionVersion && accounts == _accounts) return;
+        if (kind == _kind && _version == App.Services.SessionVersion && accounts == _accounts)
+        {
+            _ = ViewModel.FreshenAsync(shown: true);
+            return;
+        }
         _kind = kind;
         _version = App.Services.SessionVersion;
         _accounts = accounts;
@@ -57,6 +79,7 @@ public sealed partial class LibraryGridPage : Page
         Heading.Text = kind switch { Artists => Strings.T("Artists"), Recent => Strings.T("Recently Added"), _ => Strings.T("Albums") };
         _tools.Reset(Heading.Text);
         await ViewModel.LoadCardsAsync(kind == Artists ? LibraryKind.Artists : LibraryKind.Albums, newestFirst: kind == Recent);
+        _ = ViewModel.FreshenAsync();
     }
 
     /// <summary>The cards' size at this width: as many columns as fit at 156 px or more, widened to fill the row (about

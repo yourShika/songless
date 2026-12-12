@@ -116,12 +116,12 @@ public sealed partial class TrackList : UserControl
 
     private void ComposeHeader()
     {
-        if (!_filterable)
+        if (!_filterable && !_sortable)
         {
             List.Header = _pageHeader;
             return;
         }
-        if (_filterBox is null)
+        if (_filterBox is null && _filterable)
         {
             _filterBox = new TextBox { PlaceholderText = Strings.T("Filter"), Width = 240, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 0, 8) };
             AutomationProperties.SetName(_filterBox, Strings.T("Filter"));
@@ -132,19 +132,22 @@ public sealed partial class TrackList : UserControl
                 ApplyFilter();
             };
         }
-        // The page's header (a UIElement) and the box below it, right-aligned like a toolbar. The header leaves the list
-        // first: an element has one parent.
-        List.Header = null;
-        if (_filterBox.Parent is Panel old) old.Children.Remove(_filterBox);
-        var stack = new StackPanel();
-        if (_pageHeader is UIElement element)
+        // The page's header (a UIElement), the box below it, right-aligned like a toolbar, and the column heads. One panel
+        // for good: the parts are put in as the page asks for them. The header leaves the list first: an element has one
+        // parent.
+        if (_headerParts is null)
         {
-            if (element is FrameworkElement { Parent: Panel parent }) parent.Children.Remove(element);
-            stack.Children.Add(element);
+            List.Header = null;
+            _headerParts = new StackPanel();
         }
-        stack.Children.Add(_filterBox);
-        List.Header = stack;
+        else _headerParts.Children.Clear();
+        if (_pageHeader is UIElement element) _headerParts.Children.Add(element);
+        if (_filterBox is not null) _headerParts.Children.Add(_filterBox);
+        if (_sortable) _headerParts.Children.Add(_columns ??= MakeColumns());
+        List.Header ??= _headerParts;
     }
+
+    private StackPanel? _headerParts;
 
     /// <summary>Lists inside a page's own scroller don't scroll themselves.</summary>
     public bool Embedded
@@ -166,6 +169,7 @@ public sealed partial class TrackList : UserControl
             if (_rows is System.Collections.Specialized.INotifyCollectionChanged old) old.CollectionChanged -= Rows_CollectionChanged;
             _rows = value;
             NowPlayingMarker.Track(value);
+            SongMarks.Track(value);
             if (value is System.Collections.Specialized.INotifyCollectionChanged live) live.CollectionChanged += Rows_CollectionChanged;
             ApplyFilter();
         }
@@ -173,19 +177,31 @@ public sealed partial class TrackList : UserControl
 
     private void Rows_CollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
-        if (e.NewItems is { } added) NowPlayingMarker.Mark(added.OfType<TrackRow>());
-        // A filtered view is a copy: rows loaded later (the next page) join it if they match.
-        if (_filter.Length > 0) ApplyFilter();
+        if (e.NewItems is { } added)
+        {
+            NowPlayingMarker.Mark(added.OfType<TrackRow>());
+            SongMarks.Mark(added.OfType<TrackRow>());
+        }
+        if (_rows.Count < 2) UpdateColumns();
+        // A filtered or sorted view is a copy: rows loaded later (the next page) join it, a page's songs at once.
+        if (IsNarrowed) ApplyLater();
         else UpdateFlowRows(); // win-flow
     }
 
     private void ApplyFilter()
     {
-        _shown = _filter.Length == 0 ? _rows
-            : _rows.Where(r => Contains(r.Title) || Contains(r.Artist) || Contains(r.Album)).ToList();
+        // A list of its own while filtered or sorted, so later changes can go into it one by one (ApplyLater).
+        _shown = IsNarrowed ? new ObservableCollection<TrackRow>(Narrowed()) : _rows;
         List.ItemsSource = _shown;
+        UpdateColumns();
         UpdateReorder();
         UpdateFlowRows(); // win-flow
+    }
+
+    /// <summary>The rows the filter leaves, in the order sorted by.</summary>
+    private List<TrackRow> Narrowed()
+    {
+        return Sorted(_rows).Where(r => _filter.Length == 0 || Contains(r.Title) || Contains(r.Artist) || Contains(r.Album)).ToList();
 
         bool Contains(string text) => text.Contains(_filter, StringComparison.CurrentCultureIgnoreCase);
     }
@@ -193,7 +209,7 @@ public sealed partial class TrackList : UserControl
     /// <summary>A Songless playlist's rows reorder by dragging, while all of them show.</summary>
     private void UpdateReorder()
     {
-        var reorder = (_mix is not null || MediaMenus.CanReorder(_playlist)) && _filter.Length == 0 && _rows is ObservableCollection<TrackRow>;
+        var reorder = (_mix is not null || MediaMenus.CanReorder(_playlist)) && !IsNarrowed && _rows is ObservableCollection<TrackRow>;
         List.CanReorderItems = reorder;
         List.AllowDrop = reorder;
     }
@@ -247,11 +263,7 @@ public sealed partial class TrackList : UserControl
     {
         if (e.Key == VirtualKey.Delete && Selected is { Count: > 0 } selection)
         {
-            // Delete takes the selected songs out of the list they're in, where that's the listener's to change.
-            if (RemoveRows is { } remove) remove.Run(selection);
-            else if (_mix is { } mix) MediaMenus.RemoveFromMix(selection.Select(r => r.Track).ToList(), mix, Removed);
-            else return;
-            e.Handled = true;
+            e.Handled = RemoveSelected(selection);
             return;
         }
         if (e.Key != VirtualKey.Enter) return;
@@ -260,6 +272,16 @@ public sealed partial class TrackList : UserControl
         if (row is null) return;
         Play(row);
         e.Handled = true;
+    }
+
+    /// <summary>Delete takes the selected songs out of the list they're in, where that's the listener's to change.</summary>
+    private bool RemoveSelected(IReadOnlyList<TrackRow> selection)
+    {
+        if (RemoveRows is { } remove) remove.Run(selection);
+        else if (_mix is { } mix) MediaMenus.RemoveFromMix(selection.Select(r => r.Track).ToList(), mix, Removed);
+        // A playlist on a service: as its menu's Remove from Playlist (which asks first).
+        else return MediaMenus.RemoveFromPlaylist(selection.Select(r => r.Track).ToList(), _playlist, Removed);
+        return true;
     }
 
     /// <summary>Plays the rows shown from <paramref name="row"/>. The song already playing (or paused) there doesn't
@@ -271,8 +293,20 @@ public sealed partial class TrackList : UserControl
             Transport.TogglePlayPause();
             return;
         }
+        PlayFromRow(row);
+    }
+
+    private void PlayFromRow(TrackRow row)
+    {
+        if (PlaySorted is { } sorted && _sort != TrackSort.None)
+        {
+            sorted(() => NarrowedFrom(row), _filter.Length == 0);
+            return;
+        }
         var (tracks, index) = Source(row);
-        App.Services.Player.Play(tracks, startAt: index, context: Context);
+        // All of a service's playlist, the pages not loaded yet too; filtered or sorted, what's shown.
+        if (PlayWhole is { } whole && !IsNarrowed) whole(tracks, index);
+        else App.Services.Player.Play(tracks, startAt: index, context: Context);
     }
 
     private (IReadOnlyList<Track> Tracks, int Index) Source(TrackRow row)
@@ -298,7 +332,7 @@ public sealed partial class TrackList : UserControl
             {
                 var (tracks, index) = Source(row);
                 return (tracks, index, Context);
-            }, Playlist, Removed, Mix);
+            }, Playlist, Removed, Mix, PlayWhole is null ? null : () => PlayFromRow(row));
         if (RemoveRows is { } remove)
         {
             // After the menu filled itself (its handler was added first).
@@ -320,9 +354,18 @@ public sealed partial class TrackList : UserControl
         ListHelpers.ShowMenu(MenuFor(row), button, null);
     }
 
-    private void Row_PointerEntered(object sender, PointerRoutedEventArgs e) => SetMoreVisible(sender, true);
+    private void Row_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        SetMoreVisible(sender, true);
+        // A finger has no hover: its tap on the cover selects the row, as it did.
+        if (e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Touch) Hover((sender as FrameworkElement)?.DataContext as TrackRow);
+    }
 
-    private void Row_PointerExited(object sender, PointerRoutedEventArgs e) => SetMoreVisible(sender, false);
+    private void Row_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        SetMoreVisible(sender, false);
+        Hover(null);
+    }
 
     private static void SetMoreVisible(object row, bool visible)
     {

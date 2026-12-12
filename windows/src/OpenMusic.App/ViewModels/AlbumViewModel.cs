@@ -69,7 +69,26 @@ public sealed partial class AlbumViewModel : PageViewModel
         ChipsChanged?.Invoke();
         // The copies arrive while the page shows.
         _ = FindCopiesAsync(origin, generation);
-    }, Strings.T("this album"));
+    }, Strings.T("this album"), Services.Resolve(id).Provider.Id);
+
+    /// <summary>F5: the copy shown as its service has it now. When that fails, what's shown and kept stays.</summary>
+    public Task RefreshAsync()
+    {
+        if (_origin is not { } origin || _originId is not { } id) return Retry?.Invoke() ?? Task.CompletedTask;
+        var asked = Shown ?? origin.Album.Provider;
+        var own = asked == origin.Album.Provider;
+        if (!own) id = AppServices.PageId(asked, _copies[asked].ProviderID);
+        var (service, raw) = Services.Resolve(id);
+        return Run(async () =>
+        {
+            var detail = await Services.Cache.LoadAsync($"album:{id}", () => service.AlbumAsync(raw));
+            // Another album, or meanwhile another copy of it.
+            if (_origin != origin) return;
+            if (own) _origin = detail;
+            else _loaded[asked] = detail;
+            if (Shown == asked) Show(detail);
+        }, Strings.T("this album"), asked);
+    }
 
     private void Show(AlbumDetail detail)
     {
@@ -122,7 +141,7 @@ public sealed partial class AlbumViewModel : PageViewModel
         catch (Exception e)
         {
             Log.Error($"album copy ({service.DisplayName()}): {e.GetType().Name}: {e.Message}");
-            ShellPage.Current.ShowNotice(Friendly(e), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error);
+            ShellPage.Current.ShowNotice(Friendly(e, service), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Error);
         }
         finally
         {

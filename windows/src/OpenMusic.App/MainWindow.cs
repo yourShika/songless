@@ -55,6 +55,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) =>
         {
             services.Persistence?.FlushSynchronously();
+            DownloadCenter.Flush();
             _mini?.Close();
             services.Engine.Dispose();
         };

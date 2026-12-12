@@ -10,8 +10,10 @@ using Microsoft.UI.Xaml.Navigation;
 
 namespace OpenMusic.App.Pages;
 
-public sealed partial class ArtistPage : Page
+public sealed partial class ArtistPage : Page, IRefreshable
 {
+    public Task RefreshAsync() => ViewModel.Hub is { } hub ? ViewModel.LoadAsync(hub.OriginPageId, force: true) : Task.CompletedTask;
+
     public ArtistViewModel ViewModel { get; } = new();
 
     public ArtistPage()

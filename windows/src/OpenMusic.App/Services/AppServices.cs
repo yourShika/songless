@@ -637,39 +637,47 @@ public sealed class LyricsService(PlayerController player)
 /// whenever the account changes.</summary>
 public sealed class BrowseCache
 {
-    private readonly Dictionary<string, object> _items = [];
+    private readonly KeptItems _items = new();
 
-    public async Task<T> GetAsync<T>(string key, Func<Task<T>> load) where T : notnull
+    /// <inheritdoc cref="KeptItems.IsStale"/>
+    public bool IsStale(string key) => _items.IsStale(key);
+
+    /// <inheritdoc cref="KeptItems.IsMissing"/>
+    public bool IsMissing(string key) => _items.IsMissing(key);
+
+    /// <inheritdoc cref="KeptItems.NoteMissed"/>
+    public void NoteMissed(string key) => _items.NoteMissed(key);
+
+    /// <inheritdoc cref="KeptItems.Touch"/>
+    public void Touch(string key) => _items.Touch(key);
+
+#if DEBUG
+    /// <summary>Debug self-test (<c>age-cache</c>): everything kept counts as loaded long ago.</summary>
+    public void AgeAll() => _items.AgeAll();
+#endif
+
+    public Task<T> GetAsync<T>(string key, Func<Task<T>> load) where T : notnull =>
+        _items.TryGet<T>(key, out var value) ? Task.FromResult(value) : LoadAsync(key, load);
+
+    /// <summary>Asks again, whatever is kept; the new answer replaces it once it's there (a failure leaves it).</summary>
+    public async Task<T> LoadAsync<T>(string key, Func<Task<T>> load) where T : notnull
     {
-        if (_items.TryGetValue(key, out var hit) && hit is T value) return value;
         var session = App.Services.Provider.Session;
         var loaded = await load();
         // What came back for an account that is no longer current is neither kept nor shown (the page reloads for the
         // new one; Run treats the cancellation as quiet).
         if (App.Services.Provider.Session != session) throw new OperationCanceledException("The account changed during the request.");
-        _items[key] = loaded;
+        Set(key, loaded);
         return loaded;
     }
 
-    public bool TryGet<T>(string key, out T value)
-    {
-        if (_items.TryGetValue(key, out var hit) && hit is T v)
-        {
-            value = v;
-            return true;
-        }
-        value = default!;
-        return false;
-    }
+    public bool TryGet<T>(string key, out T value) => _items.TryGet(key, out value);
 
-    public void Set(string key, object value) => _items[key] = value;
+    public void Set(string key, object value) => _items.Set(key, value);
 
     public void Remove(string key) => _items.Remove(key);
 
-    public void RemoveWhere(Func<string, bool> match)
-    {
-        foreach (var key in _items.Keys.Where(match).ToList()) _items.Remove(key);
-    }
+    public void RemoveWhere(Func<string, bool> match) => _items.RemoveWhere(match);
 
     public void Clear() => _items.Clear();
 }

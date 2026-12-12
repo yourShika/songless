@@ -50,6 +50,7 @@ public sealed partial class DownloadCenter
         OnlineChanged?.Invoke();
         Raise();
         if (!online) return;
+        _queue.NetworkIsBack();
         Pump();
         SyncLiked();
         SyncKept(force: true);
@@ -200,8 +201,12 @@ public sealed partial class DownloadCenter
             if (collection.Kind == "album") return (await provider.AlbumAsync(collection.ProviderID, ct)).Tracks;
             var detail = await provider.UncachedPlaylistAsync(collection.ProviderID, ct);
             var pager = new PlaylistPager(detail);
-            while (pager.HasMore && pager.Tracks.Count < 10_000 && pager.PagesLoaded < 40)
-                await pager.LoadNextAsync((token, c) => provider.UncachedPlaylistTracksAsync(token, c), ct: ct);
+            if (!await pager.LoadRestAsync((token, c) => provider.UncachedPlaylistTracksAsync(token, c), maxPages: 40, ct: ct) && pager.Error is { } error)
+            {
+                // The songs loaded so far download; the rest is asked for at the next sync, without its ten minutes' wait.
+                _keptSyncedAt = null;
+                Log.Info($"downloads: kept playlist: {pager.Tracks.Count} of {pager.EntryTotal} songs loaded: {Log.Redact(error)}");
+            }
             return pager.Tracks;
         }
         catch (Exception e)

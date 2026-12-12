@@ -6,7 +6,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:OpenMusic.App.Controls">
-    <ScrollViewer>
+    <ScrollViewer x:Name="Scroller">
         <StackPanel x:Name="PageBody" Padding="{StaticResource PagePadding}">
             <TextBlock x:Name="Heading" Style="{StaticResource PageTitleTextStyle}" />
             <SelectorBar x:Name="Scopes" SelectionChanged="Scopes_SelectionChanged" Margin="-12,0,0,4">
@@ -16,8 +16,12 @@
                 <SelectorBarItem Text="Artists" Tag="Artists" />
                 <SelectorBarItem Text="Playlists" Tag="Playlists" />
             </SelectorBar>
+            <!-- Always as high, so nothing moves when the results arrive. -->
+            <Grid Height="4">
+                <ProgressBar x:Name="Busy" IsIndeterminate="True" Visibility="Collapsed" AutomationProperties.AutomationId="SearchBusy" />
+            </Grid>
 
-            <Grid x:Name="TopRow" ColumnSpacing="24" Margin="0,16,0,0">
+            <Grid x:Name="TopRow" ColumnSpacing="24" Margin="0,12,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="TopColumn" Width="320" />
                     <ColumnDefinition x:Name="SongsColumn" Width="*" />

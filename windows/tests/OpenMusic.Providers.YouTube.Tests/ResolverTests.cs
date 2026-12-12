@@ -35,6 +35,8 @@ internal sealed class FakeYouTube
 
     public int ServiceWorkerFetches;
     public Func<string, ClientAnswer, ClientAnswer>? Override;
+    /// <summary>Hosts (or clients at YouTube's player) that can't be reached.</summary>
+    public readonly HashSet<string> Unreachable = [];
 
     public FakeHandler Handler { get; }
 
@@ -46,6 +48,7 @@ internal sealed class FakeYouTube
     HttpResponseMessage Respond(SeenRequest r)
     {
         var path = r.Url.AbsolutePath;
+        if (Unreachable.Contains(r.Url.Host) || (path == "/youtubei/v1/player" && Unreachable.Contains(r.ClientName!))) throw new HttpRequestException("No such host is known.");
         if (path == "/sw.js_data")
         {
             Interlocked.Increment(ref ServiceWorkerFetches);
@@ -257,6 +260,60 @@ public class StreamResolverFallbackTests : IDisposable
         var e = await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("vid1"));
         Assert.Equal(ProviderErrorKind.Unplayable, e.Kind);
         Assert.Equal("VISIONOS: Sign in to confirm your age; ANDROID_VR: no playable audio; IOS: no playable audio", e.Detail);
+    }
+
+    /// <summary>The connection went while the song was looked up: that's the network's failure (a download goes back in
+    /// line), not an unplayable song.</summary>
+    [Fact]
+    public async Task NoClientReachedIsANetworkFailure()
+    {
+        var (resolver, fake, _) = Make();
+        fake.Unreachable.UnionWith(["VISIONOS", "ANDROID_VR", "IOS"]);
+        var e = await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("vid1"));
+        Assert.Equal(ProviderErrorKind.Network, e.Kind);
+        Assert.Equal("No such host is known.", e.Detail);
+        Assert.True(OpenMusic.Core.Library.DownloadQueue.IsNetworkFailure(e));
+    }
+
+    /// <summary>The player answered, then the connection went: the file couldn't be probed.</summary>
+    [Fact]
+    public async Task AFileThatCannotBeReachedIsANetworkFailure()
+    {
+        var (resolver, fake, _) = Make();
+        fake.Unreachable.UnionWith(["rr1.googlevideo.com", "manifest.googlevideo.com"]);
+        var e = await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("vid1"));
+        Assert.Equal(ProviderErrorKind.Network, e.Kind);
+    }
+
+    /// <summary>One client said what's wrong with the song: that counts, and is told.</summary>
+    [Fact]
+    public async Task ARefusalAmongNetworkFailuresStaysUnplayable()
+    {
+        var (resolver, fake, _) = Make();
+        fake.Answers["VISIONOS"].Status = "LOGIN_REQUIRED";
+        fake.Answers["VISIONOS"].Reason = "Sign in to confirm your age";
+        fake.Unreachable.UnionWith(["ANDROID_VR", "IOS"]);
+        var e = await Assert.ThrowsAsync<ProviderException>(() => resolver.ResolveAsync("vid1"));
+        Assert.Equal(ProviderErrorKind.Unplayable, e.Kind);
+        Assert.StartsWith("VISIONOS: Sign in to confirm your age; ANDROID_VR: Network error", e.Detail);
+        Assert.False(OpenMusic.Core.Library.DownloadQueue.MayBeOffline(e));
+    }
+
+    /// <summary>A Spotify song's copy looked up for a download while the connection is gone: not "there is no copy".</summary>
+    [Fact]
+    public async Task ACopyThatCannotBeLookedUpIsNotMissing()
+    {
+        var offline = true;
+        using var provider = new YouTubeMusicProvider(new YouTubeMusicProviderOptions
+        {
+            Handler = new FakeHandler(_ => offline ? throw new HttpRequestException("No such host is known.") : FakeHandler.Json("{}")),
+        });
+        var song = new Track { Provider = ProviderId.Spotify, ProviderID = "s1", Title = "Song", Artists = [new ArtistRef(null, "Someone")] };
+        var e = await Assert.ThrowsAsync<ProviderException>(() => provider.MatchSongAsync(song, throwOffline: true));
+        Assert.Equal(ProviderErrorKind.Network, e.Kind);
+        Assert.Null(await provider.MatchSongAsync(song)); // the player's stand-in, as before
+        offline = false;
+        Assert.Null(await provider.MatchSongAsync(song, throwOffline: true));
     }
 
     static FakeYouTube.ClientAnswer BotCheck() => new() { Status = "LOGIN_REQUIRED", Reason = "Sign in to confirm you’re not a bot" };

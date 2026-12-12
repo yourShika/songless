@@ -627,6 +627,45 @@ public sealed class PlayerController : INotifyPropertyChanged
         RemoveUpNext(uids.Where(waiting.Contains).ToList(), undo);
     }
 
+    /// <summary>Which list the queue holds: changes when something else is played (or the queue is emptied or restored) and
+    /// when Up Next is cleared. A playlist still loading its later pages stops adding them then (<see cref="Append"/>).</summary>
+    public int ListGeneration { get; private set; }
+
+    /// <summary>The next songs of the list playing now, as if they had been there when it started: after its own songs
+    /// and the listener's, before autoplay's. With shuffle on they go in at random places among the ones still to come,
+    /// and back to their own places when it's turned off. False (nothing added) once <see cref="ListGeneration"/> isn't
+    /// <paramref name="generation"/> any more.</summary>
+    public bool Append(IReadOnlyList<Track> tracks, int generation, PlaybackContext? context = null)
+    {
+        if (generation != ListGeneration || _currentIndex is null) return false;
+        LearnCatalogDurations(tracks);
+        var entries = tracks.Where(t => t.IsPlayable).Select(t => new QueueEntry(WithKnownDuration(t), context: context)).ToList();
+        if (entries.Count == 0) return true;
+        var start = UpNextStartIndex;
+        var end = start;
+        while (end < _queue.Count && !_queue[end].IsAutoplay) end++;
+        if (!_shuffleEnabled)
+        {
+            MutateQueue(q => q.InsertRange(end, entries));
+        }
+        else
+        {
+            // After the songs the listener queued, which are never shuffled.
+            while (start < end && _queue[start].IsUserQueued) start++;
+            MutateQueue(q =>
+            {
+                foreach (var entry in entries) q.Insert(Random.Shared.Next(start, ++end), entry);
+            });
+            if (_originalRank is { } rank)
+            {
+                var next = rank.Count == 0 ? 0 : rank.Values.Max() + 1;
+                foreach (var entry in entries) rank[entry.Uid] = next++;
+            }
+        }
+        QueueDidChange();
+        return true;
+    }
+
     /// <summary>Insert at an absolute queue index. Indices at or before the current entry go to the start of Up Next.</summary>
     public void Insert(IReadOnlyList<Track> tracks, int index, PlaybackContext? context = null)
     {
@@ -757,6 +796,7 @@ public sealed class PlayerController : INotifyPropertyChanged
             }
             CancelRadio();
         }
+        ListGeneration++;
         return ClearUpNextWhere(e => includingAutoplay || !e.IsAutoplay);
     }
 
@@ -1586,6 +1626,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         _standInRetried.Clear();
         _loadToken++;
         _queueGeneration++;
+        ListGeneration++;
         CancelRadio();
         ClearWaits();
         ResetDiscovery();

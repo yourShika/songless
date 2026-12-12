@@ -8,10 +8,14 @@ using Microsoft.UI.Xaml.Navigation;
 
 namespace OpenMusic.App.Pages;
 
-public sealed partial class SearchPage : Page
+public sealed partial class SearchPage : Page, IRefreshable
 {
     private string _query = "";
+    /// <summary>The scope is being set here, not picked by the listener.</summary>
     private bool _loading;
+    private int _run;
+    /// <summary>Results were shown once.</summary>
+    private bool _drawn;
 
     public SearchViewModel ViewModel { get; } = new();
 
@@ -52,8 +56,7 @@ public sealed partial class SearchPage : Page
                 ViewModel.Service = id;
                 LastService = id;
                 if (_query.Length == 0 || _query.StartsWith("shelf:", StringComparison.Ordinal)) return;
-                var scope = Enum.TryParse<SearchScope>(Scopes.SelectedItem?.Tag as string, out var s) ? s : SearchScope.All;
-                await Load(scope);
+                await Load(ChosenScope);
             };
             _services.Children.Add(pill);
         }
@@ -66,16 +69,67 @@ public sealed partial class SearchPage : Page
         var isShelf = _query.StartsWith("shelf:", StringComparison.Ordinal);
         Scopes.Visibility = isShelf ? Visibility.Collapsed : Visibility.Visible;
         _services.Visibility = Scopes.Visibility;
+        // Back to a search: its scope and service, and the place in it.
+        var place = e.NavigationMode is NavigationMode.Back or NavigationMode.Forward ? Places.GetValueOrDefault(_query) : null;
+        if (place is not null && !isShelf) Restore(place);
         if (!isShelf && IsYours) await LoadYours(); // win-n-data
-        else await Load(SearchScope.All);
+        else await Load(ChosenScope);
+        if (place is not { Offset: > 0 } || Scroller.VerticalOffset > 0) return;
+        Scroller.UpdateLayout();
+        Scroller.ChangeView(null, place.Offset, null, disableAnimation: true);
     }
 
-    private async Task Load(SearchScope scope)
+    /// <summary>How a search was left (while the app runs).</summary>
+    private sealed record Place(ProviderId Service, string? Scope, double Offset);
+
+    private static readonly Dictionary<string, Place> Places = new(StringComparer.Ordinal);
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
+        if (Places.Count > 100) Places.Clear();
+        Places[_query] = new Place(ViewModel.Service, Scopes.SelectedItem?.Tag as string, Scroller.VerticalOffset);
+    }
+
+    private void Restore(Place place)
+    {
+        ViewModel.Service = place.Service;
+        foreach (var pill in _services.Children.OfType<Microsoft.UI.Xaml.Controls.Primitives.ToggleButton>())
+            pill.IsChecked = Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(pill) == $"SearchService-{place.Service.RawValue()}";
+        if (Scopes.Items.FirstOrDefault(i => i.Tag as string == place.Scope) is not { IsSelected: false } scope) return;
         _loading = true;
-        await ViewModel.LoadAsync(_query, scope);
+        if (IsYours) LeaveYours();
+        Scopes.SelectedItem = scope;
         _loading = false;
-        Heading.Text = _query.StartsWith("shelf:", StringComparison.Ordinal) ? ViewModel.Query : Strings.F("Results for “{0}”", _query);
+    }
+
+    private SearchScope ChosenScope => Enum.TryParse<SearchScope>(Scopes.SelectedItem?.Tag as string, out var scope) ? scope : SearchScope.All;
+
+    private bool IsShelf => _query.StartsWith("shelf:", StringComparison.Ordinal);
+
+    /// <summary>F5: asks the service again.</summary>
+    public async Task RefreshAsync()
+    {
+        if (_query.Length == 0 || (!IsShelf && IsYours)) return;
+        await Load(ChosenScope, again: true);
+    }
+
+    private async Task Load(SearchScope scope, bool again = false)
+    {
+        var run = ++_run;
+        // The title at once; older results stay, dimmed, until the new ones are there.
+        if (!IsShelf) Heading.Text = Strings.F("Results for “{0}”", _query);
+        var load = ViewModel.LoadAsync(_query, scope, again);
+        if (!load.IsCompleted)
+        {
+            // The first search has nothing to dim yet, not even headings.
+            if (!_drawn) TopRow.Visibility = Visibility.Collapsed;
+            ShowBusy(true);
+        }
+        await load;
+        if (run != _run) return; // another scope or service was picked meanwhile
+        _drawn = true;
+        ShowBusy(false);
+        if (IsShelf) Heading.Text = ViewModel.Query == _query ? "" : ViewModel.Query;
         var top = ViewModel.Top;
         TopPanel.Visibility = top is null ? Visibility.Collapsed : Visibility.Visible;
         if (top is not null)
@@ -102,6 +156,12 @@ public sealed partial class SearchPage : Page
         Layout(ActualWidth);
     }
 
+    private void ShowBusy(bool busy)
+    {
+        Busy.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        TopRow.Opacity = ShelfHost.Opacity = Empty.Opacity = busy ? 0.4 : 1;
+    }
+
     /// <summary>Wide: the top result beside the songs. Narrow (or no top result): one column.</summary>
     private void Layout(double width)
     {
@@ -122,12 +182,13 @@ public sealed partial class SearchPage : Page
         // win-n-data: Your Music searches what's yours; any other scope goes back to the service.
         if (IsYours)
         {
+            _run++;
+            ShowBusy(false);
             await LoadYours();
             return;
         }
         if (LastScope == YoursTag) LeaveYours();
-        var scope = Enum.TryParse<SearchScope>(sender.SelectedItem?.Tag as string, out var s) ? s : SearchScope.All;
-        await Load(scope);
+        await Load(ChosenScope);
     }
 
     private void TopCard_Click(object sender, RoutedEventArgs e)
