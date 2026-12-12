@@ -15,6 +15,9 @@ public final class YouTubeMusicProvider: MusicProvider {
     /// Who requests go out as: changes only around a swap of the client's credentials (`swapCredentials`), so it
     /// is right even while `authStatus` says `.signingIn` and the client still holds the previous account's cookies.
     public private(set) var session = ProviderSession(generation: 0, identity: .signedOut)
+    /// YouTube refused the saved sign-in's check or answered something unreadable, without saying it is signed out:
+    /// the sign-in stays, and Settings offers to check again or sign in anew.
+    public private(set) var signInNeedsCheck = false
     /// Bumped by every `swapCredentials`; only the newest one settles `session`.
     @ObservationIgnored private var swapEpoch = 0
 
@@ -68,20 +71,39 @@ public final class YouTubeMusicProvider: MusicProvider {
         _ = try? await swapCredentials(creds, persist: true, store: false)
         let cached = Keychain.codable(AccountInfo.self, for: YTMCredentials.accountKey).map { Self.identified($0, creds) }
         if let cached { authStatus = .signedIn(cached) }
-        do {
-            let info = Self.identified(try await client.account(), creds)
+        await checkSignIn(creds)
+        // Offline at launch, or a check that says nothing: keep the account so the library UI stays available.
+        if case .signedOut = authStatus, session.identity != .signedOut {
+            authStatus = .signedIn(AccountInfo(name: "YouTube Music", id: Self.accountID(creds)))
+        }
+    }
+
+    /// Asks YouTube again whether the saved sign-in still works (Settings, after `signInNeedsCheck`).
+    public func checkSignInAgain() async {
+        guard authStatus.isSignedIn, let creds = await client.currentCredentials else { return }
+        await checkSignIn(creds)
+    }
+
+    /// Checks `creds`, which the client holds. Only a clear sign-out deletes them; a sign-in or sign-out meanwhile wins.
+    private func checkSignIn(_ creds: YTMCredentials) async {
+        let epoch = swapEpoch, signIn = signInGeneration
+        guard let answer = try? await client.checkAccount(), epoch == swapEpoch, signIn == signInGeneration else { return }
+        switch answer {
+        case .signedIn(let account):
+            let info = Self.identified(account, creds)
             Keychain.setCodable(info, for: YTMCredentials.accountKey)
             authStatus = .signedIn(info)
-        } catch ProviderError.notSignedIn {
+            signInNeedsCheck = false
+        case .signedOut:
             // Cookies expired or were revoked. Deleting them is best effort: if it fails, the next launch finds
             // them revoked again.
             _ = try? await swapCredentials(nil, persist: true, store: false)
             try? YTMCredentials.clear()
             authStatus = .signedOut
             sessionDidChange?()
-        } catch {
-            // Offline at launch: keep the cached account so the library UI stays available.
-            if cached == nil { authStatus = .signedIn(AccountInfo(name: "YouTube Music", id: Self.accountID(creds))) }
+        case .unclear(let reason):
+            diag("youtube", "sign-in check unclear (\(reason)); the sign-in stays")
+            signInNeedsCheck = true
         }
     }
 
@@ -117,6 +139,7 @@ public final class YouTubeMusicProvider: MusicProvider {
             throw error
         }
         guard applied, epoch == swapEpoch else { return false }
+        signInNeedsCheck = false
         session = session.next(creds.map { .account(id: Self.accountID($0)) } ?? .signedOut)
         return true
     }

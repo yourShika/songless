@@ -1,0 +1,147 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Text.Json.Nodes;
+using OpenMusic.Core;
+using OpenMusic.Providers.YouTube.Auth;
+using OpenMusic.Providers.YouTube.InnerTube;
+using OpenMusic.Providers.YouTube.Parsing;
+using Xunit;
+
+namespace OpenMusic.Providers.YouTube.Tests;
+
+/// <summary>One 403 or an answer that can't be read keeps the saved sign-in; only a clear sign-out deletes it.</summary>
+public class SignInCheckTests
+{
+    static readonly YouTubeMusicCredentials Saved = Make.Creds("a", "chanA||userA");
+    const string LoggedOut = """{"responseContext":{"mainAppWebResponseContext":{"loggedOut":true}}}""";
+
+    static (YouTubeMusicProvider Provider, MemoryCredentialStore Store, List<string> Log) Restore(Func<int, HttpResponseMessage> answer)
+    {
+        var store = new MemoryCredentialStore();
+        store.SaveCredentials(Saved);
+        store.SaveAccount(new AccountInfo("A"));
+        var asked = 0;
+        var provider = new YouTubeMusicProvider(new YouTubeMusicProviderOptions
+        {
+            Store = store,
+            Handler = new FakeHandler(r => r.Url.AbsolutePath == "/sw.js_data" ? FakeHandler.ServiceWorker() : answer(Interlocked.Increment(ref asked))),
+        });
+        provider.Client.SignedOutRetryDelay = TimeSpan.Zero;
+        var log = new List<string>();
+        provider.Log = log.Add;
+        return (provider, store, log);
+    }
+
+    [Fact]
+    public async Task ARefusalKeepsTheSignInAndAsksToCheck()
+    {
+        var refuse = true;
+        var (provider, store, log) = Restore(_ => refuse ? FakeHandler.Status(HttpStatusCode.Forbidden) : FakeHandler.Json("""{"actions":[{"later":1}]}"""));
+        using var _ = provider;
+        var changes = 0;
+        provider.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(IMusicProvider.AuthStatus)) Interlocked.Increment(ref changes); };
+        await provider.RestoreSessionAsync();
+        Assert.True(provider.AuthStatus.IsSignedIn);
+        Assert.Equal(Saved, store.LoadCredentials());
+        Assert.True(provider.SignInNeedsCheck);
+        Assert.Equal("youtube: sign-in check unclear (HTTP 403); the sign-in stays", Assert.Single(log));
+        // Check Again: still no account in the answer, still signed in.
+        refuse = false;
+        await provider.CheckSignInAgainAsync();
+        Assert.True(provider.SignInNeedsCheck);
+        Assert.Contains("no account in the answer", log[^1]);
+        Assert.Equal(Saved, store.LoadCredentials());
+    }
+
+    [Fact]
+    public async Task AnAnswerThatIsNoJsonKeepsTheSignIn()
+    {
+        var (provider, store, _) = Restore(_ => FakeHandler.Text("<html>Sorry</html>"));
+        using var p = provider;
+        await provider.RestoreSessionAsync();
+        Assert.True(provider.SignInNeedsCheck);
+        Assert.Equal(Saved, store.LoadCredentials());
+    }
+
+    [Fact]
+    public async Task SaidTwiceItIsASignOut()
+    {
+        var (provider, store, _) = Restore(_ => FakeHandler.Json(LoggedOut));
+        using var p = provider;
+        await provider.RestoreSessionAsync();
+        Assert.Equal(AuthStatus.SignedOut, provider.AuthStatus);
+        Assert.False(provider.SignInNeedsCheck);
+        Assert.Null(store.LoadCredentials());
+    }
+
+    [Fact]
+    public async Task OneSignedOutAnswerThenTheAccountKeepsIt()
+    {
+        var (provider, store, _) = Restore(n => n == 1 ? FakeHandler.Json(LoggedOut) : FakeHandler.Json(new JsonObject
+        {
+            ["header"] = new JsonObject { ["activeAccountHeaderRenderer"] = new JsonObject { ["accountName"] = new JsonObject { ["runs"] = new JsonArray(new JsonObject { ["text"] = "Ada" }) } } },
+        }));
+        using var p = provider;
+        await provider.RestoreSessionAsync();
+        Assert.Equal("Ada", provider.AuthStatus.Account?.Name);
+        Assert.False(provider.SignInNeedsCheck);
+        Assert.Equal(Saved, store.LoadCredentials());
+    }
+}
+
+/// <summary>Pages whose blocks YouTube renamed are an error, not an empty page; recorded pages raise nothing.</summary>
+[Collection("YouTubePageCheck")]
+public class PageChangeTests
+{
+    /// <summary>The recorded page with its entries' block renamed, as after a change by YouTube.</summary>
+    static string Renamed(string fixture) => Fixture.Text(fixture)
+        .Replace("\"musicResponsiveListItemRenderer\"", "\"lockupViewModel\"", StringComparison.Ordinal)
+        .Replace("\"musicTwoRowItemRenderer\"", "\"lockupViewModel\"", StringComparison.Ordinal)
+        .Replace("\"musicCardShelfRenderer\"", "\"cardViewModel\"", StringComparison.Ordinal);
+
+    static InnerTubeClient Client(string json) => new(handler: new FakeHandler(r =>
+        r.Url.AbsolutePath == "/sw.js_data" ? FakeHandler.ServiceWorker() : FakeHandler.Json(json)));
+
+    [Fact]
+    public async Task ARenamedPageIsAnError()
+    {
+        using var search = Client(Renamed("live_search_all.json"));
+        await Assert.ThrowsAsync<YouTubeChangedException>(() => search.SearchAsync("daft punk", SearchScope.All));
+        using var playlist = Client(Renamed("live_playlist.json"));
+        await Assert.ThrowsAsync<YouTubeChangedException>(() => playlist.PlaylistAsync("PLx"));
+    }
+
+    [Fact]
+    public async Task TheRecordedPagesStillRead()
+    {
+        using var search = Client(Fixture.Text("live_search_all.json"));
+        Assert.NotEmpty((await search.SearchAsync("daft punk", SearchScope.All)).Tracks);
+        using var playlist = Client(Fixture.Text("live_playlist.json"));
+        Assert.NotEmpty((await playlist.PlaylistAsync("PLx")).Tracks);
+    }
+
+    /// <summary>What the parsers skip on the recorded pages: nothing with songs, albums or playlists in it.</summary>
+    [Theory]
+    [InlineData("home.json")]
+    [InlineData("live_home.json")]
+    [InlineData("explore.json")]
+    [InlineData("live_explore.json")]
+    [InlineData("charts.json")]
+    [InlineData("search_all.json")]
+    [InlineData("search_songs.json")]
+    [InlineData("live_search_all.json")]
+    [InlineData("playlist.json")]
+    [InlineData("live_playlist.json")]
+    [InlineData("live_playlist_continuation.json")]
+    public void RecordedPagesNameNoUnknownBlocks(string fixture)
+    {
+        var lines = new ConcurrentQueue<string>();
+        YouTubePageCheck.Log = lines.Enqueue;
+        try
+        {
+            Assert.False(YouTubePageCheck.IsUnreadable(Fixture.Json(fixture), 1, "recorded " + fixture));
+        }
+        finally { YouTubePageCheck.Log = null; }
+        Assert.DoesNotContain(lines, l => l.Contains(fixture, StringComparison.Ordinal));
+    }
+}

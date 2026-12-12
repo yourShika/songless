@@ -281,6 +281,7 @@ public sealed partial class InnerTubeClient : IDisposable
         bool sendVisitor = true,
         WriteBinding? binding = null,
         bool idempotent = true,
+        bool refusalIsSignOut = true,
         CancellationToken cancellationToken = default)
     {
         await BootstrapAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -369,7 +370,7 @@ public sealed partial class InnerTubeClient : IDisposable
             return request;
         }
 
-        var data = await SendAsync(Build, useAuth, generation, idempotent, cancellationToken).ConfigureAwait(false);
+        var data = await SendAsync(Build, useAuth, generation, idempotent, cancellationToken, refusalIsSignOut).ConfigureAwait(false);
         var json = ParseObject(data);
         lock (_lock)
         {
@@ -383,9 +384,10 @@ public sealed partial class InnerTubeClient : IDisposable
 
     /// <summary>
     /// Sends with rotation handling and the Swift client's status mapping. <paramref name="generation"/> names the
-    /// credentials the request was built with.
+    /// credentials the request was built with. <paramref name="refusalIsSignOut"/>: a 403 to a signed-in request reads as
+    /// "sign in again"; false tells it apart from a 401.
     /// </summary>
-    async Task<byte[]> SendAsync(Func<HttpRequestMessage> build, bool authenticated, int generation, bool idempotent, CancellationToken cancellationToken)
+    async Task<byte[]> SendAsync(Func<HttpRequestMessage> build, bool authenticated, int generation, bool idempotent, CancellationToken cancellationToken, bool refusalIsSignOut = true)
     {
         var attempts = idempotent ? 2 : 1;
         for (var attempt = 1; ; attempt++)
@@ -430,7 +432,7 @@ public sealed partial class InnerTubeClient : IDisposable
                 throw status switch
                 {
                     401 => ProviderException.NotSignedIn(),
-                    403 => authenticated ? ProviderException.NotSignedIn() : ProviderException.Server(403, ErrorMessage(data)),
+                    403 => authenticated && refusalIsSignOut ? ProviderException.NotSignedIn() : ProviderException.Server(403, ErrorMessage(data)),
                     404 => ProviderException.NotFound(),
                     429 => ProviderException.RateLimited(),
                     _ => ProviderException.Server(status, ErrorMessage(data)),

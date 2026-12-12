@@ -49,6 +49,10 @@ public sealed class ProviderException : Exception
     public override int GetHashCode() => HashCode.Combine(Kind, Detail, StatusCode);
 }
 
+/// <summary>YouTube answered with songs, albums or playlists in a form Songless can't read
+/// (<see cref="YouTubePageCheck"/>): not an empty page, and nothing the listener can fix.</summary>
+public sealed class YouTubeChangedException() : Exception("YouTube changed something. Songless needs an update.");
+
 /// <summary>A playlist edit the service can't do exactly, refused before anything was written (Swift's
 /// <c>PlaylistEditError</c>).</summary>
 public sealed class PlaylistEditException : Exception

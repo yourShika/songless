@@ -23,6 +23,13 @@ public enum PlaylistEditError: LocalizedError, Sendable, Equatable {
     }
 }
 
+/// YouTube answered with songs, albums or playlists in a form Songless can't read (`YouTubePageCheck`): not an empty
+/// page, and nothing the listener can fix.
+public struct YouTubeChangedError: LocalizedError, Sendable, Equatable {
+    public init() {}
+    public var errorDescription: String? { String(localized: "YouTube changed something. Songless needs an update.", bundle: .app) }
+}
+
 public enum ProviderError: LocalizedError, Sendable, Equatable {
     case notSignedIn
     case notSupported(String)

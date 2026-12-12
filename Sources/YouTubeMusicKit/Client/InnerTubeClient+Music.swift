@@ -9,33 +9,45 @@ extension InnerTubeClient {
     func home() async throws -> [Shelf] {
         var root = try await browse("FEmusic_home")
         var shelves = PageParser.shelves(root)
+        var unreadable = YouTubePageCheck.isUnreadable(root, read: shelves.count, page: "home")
         var token = PageParser.sectionsContinuation(root)
         var pages = 0
         // Signed-out home is short; signed-in home pages in more shelves on scroll. Load a few pages up front.
         while let next = token, pages < 4, shelves.count < 18 {
             root = try await browseContinuation(next)
-            shelves += PageParser.shelves(root)
+            let more = PageParser.shelves(root)
+            if YouTubePageCheck.isUnreadable(root, read: more.count, page: "home") { unreadable = true }
+            shelves += more
             token = PageParser.sectionsContinuation(root)
             pages += 1
         }
+        if shelves.isEmpty, unreadable { throw YouTubeChangedError() }
         return Self.uniqueIDs(shelves, prefix: "home")
     }
 
     func explore() async throws -> [Shelf] {
-        async let explorePage = shelves(browseId: "FEmusic_explore")
-        async let chartsPage = shelves(browseId: "FEmusic_charts")
-        let skip: (Shelf) -> Bool = { shelf in
+        let skip: @Sendable (Shelf) -> Bool = { shelf in
             let t = shelf.title.lowercased()
             // The untitled grid at the top only links to New releases / Charts / Moods / Podcasts.
             return t.isEmpty || t.contains("podcast") || t.contains("episode")
         }
-        var shelves = try await explorePage.filter { !skip($0) }
-        shelves += ((try? await chartsPage) ?? []).filter { !skip($0) }
+        async let explorePage = shelves(browseId: "FEmusic_explore", skip: skip)
+        async let chartsPage = shelves(browseId: "FEmusic_charts", skip: skip)
+        var shelves = try await explorePage
+        shelves += (try? await chartsPage) ?? []
         return Self.uniqueIDs(shelves, prefix: "explore")
     }
 
-    private func shelves(browseId: String) async throws -> [Shelf] {
-        PageParser.shelves(try await browse(browseId))
+    private func shelves(browseId: String, skip: @Sendable (Shelf) -> Bool) async throws -> [Shelf] {
+        let root = try await browse(browseId)
+        let shelves = PageParser.shelves(root).filter { !skip($0) }
+        try Self.check(root, read: shelves.count, page: browseId)
+        return shelves
+    }
+
+    /// Throws when YouTube sent content and none of it could be read: an error, not an empty page.
+    private static func check(_ root: JSONObject, read: Int, page: String) throws {
+        if YouTubePageCheck.isUnreadable(root, read: read, page: page) { throw YouTubeChangedError() }
     }
 
     func shelf(moreToken: String) async throws -> Shelf {
@@ -45,7 +57,9 @@ extension InnerTubeClient {
             return Shelf(id: "more-" + moreToken, title: detail.playlist.title, style: .trackList, items: detail.tracks.map(MediaItem.track))
         }
         let root = try await browse(id, params: params)
-        return PageParser.expandedShelf(root, token: moreToken)
+        let shelf = PageParser.expandedShelf(root, token: moreToken)
+        try Self.check(root, read: shelf.items.count, page: "see all")
+        return shelf
     }
 
     static func uniqueIDs(_ shelves: [Shelf], prefix: String) -> [Shelf] {
@@ -72,7 +86,10 @@ extension InnerTubeClient {
         var body: JSONObject = ["query": query]
         if let params = Self.searchParams(scope) { body["params"] = params }
         let root = try await post("search", body: body, cacheable: true)
-        return PageParser.search(root, scope: scope)
+        let results = PageParser.search(root, scope: scope)
+        let found = results.tracks.count + results.albums.count + results.artists.count + results.playlists.count
+        try Self.check(root, read: found, page: "search")
+        return results
     }
 
     func suggestions(_ query: String) async throws -> SearchSuggestions {
@@ -104,7 +121,7 @@ extension InnerTubeClient {
         }
         let playlistId = ItemParser.playlistID(fromBrowseID: id)
         guard playlistId.hasPrefix("RD") else {
-            return try PageParser.playlist(try await browse("VL" + playlistId, cacheable: !isSignedIn), playlistId: playlistId)
+            return try playlistPage(try await browse("VL" + playlistId, cacheable: !isSignedIn), playlistId: playlistId)
         }
         // Generated mixes (RDTMAK..., RDCLAK...) sometimes come back empty for a given visitor id;
         // retry once without it, then fall back to reading the mix as a watch queue.
@@ -134,10 +151,24 @@ extension InnerTubeClient {
         return try await playlist(id: first.providerID)
     }
 
+    /// A playlist's first page, checked: songs Songless can't read are an error, and the pages after it are counted.
+    private func playlistPage(_ root: JSONObject, playlistId: String) throws -> PlaylistDetail {
+        let detail = try PageParser.playlist(root, playlistId: playlistId)
+        // The header's own number; without one there is nothing to compare with.
+        let total = PageParser.trackCount(detail.playlist.extra["stats"])
+        if total != 0 || !detail.tracks.isEmpty { try Self.check(root, read: detail.tracks.count, page: "playlist") }
+        if let total { notePlaylistPage(detail.tracks.count, after: 0, of: total, next: detail.continuation) }
+        return detail
+    }
+
     func playlistTracks(continuation: String) async throws -> Page<Track> {
         let root = try await browseContinuation(continuation, cacheable: !isSignedIn)
         let (items, next) = PageParser.continuationItems(root)
+        try Self.check(root, read: items.count, page: "playlist, next page")
         let tracks = items.compactMap { if case .track(let t) = $0 { t } else { nil } }
+        if let before = playlistProgress(before: continuation) {
+            notePlaylistPage(tracks.count, after: before.loaded, of: before.total, next: next)
+        }
         return Page(items: tracks, continuation: next)
     }
 
@@ -159,14 +190,19 @@ extension InnerTubeClient {
         if let continuation {
             let root = try await browseContinuation(continuation, cacheable: false)
             let (items, next) = PageParser.continuationItems(root)
+            try Self.check(root, read: items.count, page: "library, next page")
+            if kind == .likedSongs, let before = playlistProgress(before: continuation) {
+                notePlaylistPage(items.count, after: before.loaded, of: before.total, next: next)
+            }
             return Page(items: items, continuation: next)
         }
         let root = try await browse(Self.libraryBrowseID(kind), cacheable: false)
         if kind == .likedSongs {
-            let detail = try PageParser.playlist(root, playlistId: "LM")
+            let detail = try playlistPage(root, playlistId: "LM")
             return Page(items: detail.tracks.map(MediaItem.track), continuation: detail.continuation)
         }
         var page = PageParser.libraryPage(root)
+        try Self.check(root, read: page.items.count, page: "library, \(kind)")
         if kind == .playlists {
             // Drop the "New playlist" tile and keep real playlists.
             page.items = page.items.filter { if case .playlist = $0 { true } else { false } }
@@ -278,6 +314,36 @@ extension InnerTubeClient {
         let root = try await post("account/account_menu", body: [:])
         guard let info = PageParser.account(root) else { throw ProviderError.notSignedIn }
         return info
+    }
+
+    /// What YouTube says about the saved sign-in.
+    enum AccountCheck: Sendable, Equatable {
+        case signedIn(AccountInfo)
+        /// 401, or an answer that itself says nobody is signed in (asked twice).
+        case signedOut
+        /// Refused (403) or not readable: says nothing about the sign-in. The reason is for the log.
+        case unclear(String)
+    }
+
+    /// Asks for the account the saved sign-in belongs to. Unlike `account()` it tells a sign-out from an answer that
+    /// is none, so one refused request never costs the sign-in. Throws when nothing answered (offline, a 5xx, a 429).
+    func checkAccount(retryDelay: Duration = .seconds(1)) async throws -> AccountCheck {
+        for attempt in 0..<2 {
+            let root: JSONObject
+            do {
+                root = try await post("account/account_menu", body: [:], refusalIsSignOut: false)
+            } catch ProviderError.notSignedIn {
+                return .signedOut
+            } catch ProviderError.server(403, _) {
+                return .unclear("HTTP 403")
+            } catch ProviderError.decoding {
+                return .unclear("no JSON object")
+            }
+            if let info = PageParser.account(root) { return .signedIn(info) }
+            guard SignInAnswer.saysSignedOut(root) else { return .unclear("no account in the answer") }
+            if attempt == 0 { try await Task.sleep(for: retryDelay) }
+        }
+        return .signedOut
     }
 
     // MARK: Diagnostics
