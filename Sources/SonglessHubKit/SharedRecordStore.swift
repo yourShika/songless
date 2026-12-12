@@ -17,6 +17,7 @@ public final class SharedRecordStore {
         // shared-collections:begin
         SharedSpec<FolderRecord>.folder,
         SharedSpec<PlaceRecord>.place,
+        SharedSpec<LyricsRecord>.lyrics, SharedSpec<TranslationRecord>.translation,
         // shared-collections:end
     ]
 

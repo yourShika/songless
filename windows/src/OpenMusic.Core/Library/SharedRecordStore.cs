@@ -28,6 +28,7 @@ public sealed class SharedRecordStore
         // shared-collections:begin
         PlaylistFolders.Folders,
         PlaylistFolders.Places,
+        LyricsCollections.Lyrics, LyricsCollections.Translations,
         // shared-collections:end
     ];
 
