@@ -163,6 +163,16 @@ public static class Appearance
         {
             if (Find(theme, "NavigationViewDefaultPaneBackground") is not { } brush || Find(theme, "NavPaneBackgroundBrush") is not { } pane) continue;
             var color = pane.Color;
+            if (over && Find(theme, "ShellBackgroundBrush") is { } shell)
+            {
+                // What the pane looks like beside the page, without the page shining through: the shell, the scheme's
+                // first color over it, the pane over both.
+                var ground = shell.Color;
+                var values = App.Services.Settings.Values;
+                if (CurrentColors(values) is { Length: > 0 } colors && App.MainWindow?.Shell.SchemeLayerElement is { } layer)
+                    ground = ArtworkPalette.Mix(ground, Parse(colors[0]), layer.Opacity);
+                color = ArtworkPalette.Mix(ground, color, color.A / 255.0);
+            }
             color.A = over ? (byte)0xFF : (byte)0;
             brush.Color = color;
         }

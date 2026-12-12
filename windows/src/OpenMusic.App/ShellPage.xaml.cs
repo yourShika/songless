@@ -48,10 +48,11 @@ public sealed partial class ShellPage : Page
         if (_remoteNowPlaying is null || show == _remoteNowPlaying.IsOpen) return;
         if (show)
         {
-            if (IsNowPlayingOpen) ShowNowPlaying(false);
             _remoteNowPlaying.Open();
+            if (IsNowPlayingOpen) ShowNowPlaying(false);
         }
         else _remoteNowPlaying.Close();
+        LayoutForWidth(ActualWidth);
     }
 
     public bool IsRemoteNowPlayingOpen => _remoteNowPlaying?.IsOpen == true;
@@ -867,7 +868,13 @@ public sealed partial class ShellPage : Page
         else if (OpenPane is not null) ShowPane(null);
     }
 
-    private void TitleBar_PaneToggleRequested(TitleBar sender, object args) => Nav.IsPaneOpen = !Nav.IsPaneOpen;
+    private void TitleBar_PaneToggleRequested(TitleBar sender, object args) => SetNavigationOpen(!Nav.IsPaneOpen);
+
+    public void SetNavigationOpen(bool open)
+    {
+        Nav.IsPaneOpen = open;
+        if (open) MakeRoomForPlayer(keepNavigation: true);
+    }
 
     // MARK: Panes
 
@@ -897,6 +904,7 @@ public sealed partial class ShellPage : Page
             SidePane.Visibility = Visibility.Visible;
         }
         UpdatePaneButtons();
+        LayoutForWidth(ActualWidth);
         if (hadFocus) ContentFrame.Focus(FocusState.Programmatic);
         if (show) NowPlaying.OnShown();
         else NowPlaying.OnHidden();
@@ -954,15 +962,48 @@ public sealed partial class ShellPage : Page
         else ShowPane(OpenPane == tab ? null : tab);
     }
 
+    private const double MinPlayerWidth = 280;
+    private const double CompactNavigation = 48;
+    private bool _navigationBeside;
+
+    /// <summary>While a player is open the navigation opens beside it in a narrow window too, instead of lying over the
+    /// cover; pages keep NavigationView's own way.</summary>
+    private void LayoutNavigation(bool player, double width)
+    {
+        var beside = player && width >= 220 + MinPlayerWidth;
+        if (beside == _navigationBeside) return;
+        _navigationBeside = beside;
+        var open = Nav.IsPaneOpen;
+        Nav.PaneDisplayMode = beside ? NavigationViewPaneDisplayMode.Left : NavigationViewPaneDisplayMode.Auto;
+        // Switching modes opens or closes the pane by itself: leave it as it was (over a page it closes).
+        Nav.IsPaneOpen = open && (beside || width >= Nav.ExpandedModeThresholdWidth);
+    }
+
+    /// <summary>Navigation, player and queue side by side need some width: without it, the one opened last stays.</summary>
+    private void MakeRoomForPlayer(bool keepNavigation)
+    {
+        if (!_navigationBeside || !Nav.IsPaneOpen || OpenPane is null || SidePane.IsOverlay) return;
+        if (ActualWidth - Nav.OpenPaneLength - SidePane.Width >= MinPlayerWidth) return;
+        if (keepNavigation) ShowPane(null);
+        else Nav.IsPaneOpen = false;
+    }
+
     /// <summary>The pane pushes the content aside (pages then lay out for the narrower width); only a window too narrow
     /// to leave a page beside it lays the pane over the content.</summary>
     private void LayoutForWidth(double width)
     {
-        var overlay = width < 900;
+        var player = IsNowPlayingOpen || IsRemoteNowPlayingOpen;
+        LayoutNavigation(player, width);
+        // Beside the player both sides slim down a little in a narrow window; only a tiny one lays the queue over it.
+        var slim = player && width < 1100;
+        Nav.OpenPaneLength = slim ? 220 : 260;
+        SidePane.Width = slim ? 300 : (double)Application.Current.Resources["SidePaneWidth"];
+        var overlay = player ? width < CompactNavigation + 300 + MinPlayerWidth : width < 900;
         Grid.SetColumn(SidePane, overlay ? 0 : 1);
         Grid.SetColumnSpan(SidePane, overlay ? 2 : 1);
         SidePane.HorizontalAlignment = overlay ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
         SidePane.IsOverlay = overlay;
+        MakeRoomForPlayer(keepNavigation: false);
         // The search box (and its suggestions, which take its width) is as wide as the title bar allows.
         SearchBox.Width = width >= 1200 ? 440 : width >= 960 ? 360 : 280;
         Bar.LayoutForWidth(width);
@@ -987,9 +1028,6 @@ public sealed partial class ShellPage : Page
         await UpdateSuggestionsAsync(SearchBox, text);
         SearchBox.IsSuggestionListOpen = true;
     }
-
-    /// <summary>Debug self-test: the navigation pane, as the title bar's button opens and closes it.</summary>
-    public void SetNavigationOpen(bool open) => Nav.IsPaneOpen = open;
 
     public void CloseSuggestions()
     {
