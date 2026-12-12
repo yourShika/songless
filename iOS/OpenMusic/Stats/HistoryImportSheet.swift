@@ -264,10 +264,10 @@ nonisolated struct CountedPlays: Sendable {
     let end: Date
     let plays: [PlayRecord]
     let stats: ListeningStats
-    let recapYears: [Int]
+    let recaps: RecapRows.Recaps
 
-    @concurrent static func stats(_ plays: [PlayRecord], from start: Date, to end: Date) async -> (ListeningStats, [Int]) {
-        (ListeningStats(plays, from: start, to: end), ListeningStats.recapYears(plays))
+    @concurrent static func stats(_ plays: [PlayRecord], from start: Date, to end: Date) async -> (ListeningStats, RecapRows.Recaps) {
+        (ListeningStats(plays, from: start, to: end), RecapRows.Recaps(plays))
     }
 }
 

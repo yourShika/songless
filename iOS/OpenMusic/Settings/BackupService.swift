@@ -109,6 +109,7 @@ enum BackupService {
         .init("downloads.liked", .bool),
         .init("downloads.kept", .kept),
         .init("downloads.cellular", .bool, only: .iPhone),
+        .init("home.stats", .bool),
         .init("app.language", .text),
         .init("spotlight.on", .bool, only: .iPhone),
         .init("history.clearedAt", .number),
@@ -188,6 +189,7 @@ enum BackupService {
             "eq.on": .bool(eq.isOn),
             "downloads.liked": .bool(model.downloads.downloadLiked),
             "downloads.cellular": .bool(model.downloads.overCellular),
+            "home.stats": .bool(defaults.object(forKey: HomeStats.key) as? Bool ?? true),
             "app.language": .text(model.language),
             "spotlight.on": .bool(model.systemSearch.isOn),
         ]

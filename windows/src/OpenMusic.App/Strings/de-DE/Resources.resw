@@ -620,6 +620,10 @@
     <value>Wiederherstellen</value>
     <comment>Restore</comment>
   </data>
+  <data name="T_10081A40" xml:space="preserve">
+    <value>{0} Minuten mehr als im Monat davor</value>
+    <comment>{0} minutes more than the month before</comment>
+  </data>
   <data name="T_100867C1" xml:space="preserve">
     <value>Diese Links enthalten den Steuer-Schlüssel. Zeig sie nicht in deinem Stream.</value>
     <comment>These links contain the control key. Don't show them in your stream.</comment>
@@ -695,6 +699,10 @@
   <data name="T_11BDCF5F" xml:space="preserve">
     <value>Code wird geprüft</value>
     <comment>Checking the code</comment>
+  </data>
+  <data name="T_11C94D52" xml:space="preserve">
+    <value>Auf Home ausblenden</value>
+    <comment>Hide from Home</comment>
   </data>
   <data name="T_11D550BD" xml:space="preserve">
     <value>Hörverlauf importieren</value>
@@ -939,6 +947,10 @@
   <data name="T_17B3313B" xml:space="preserve">
     <value>Synchronisierung wird auf diesem iPhone eingerichtet …</value>
     <comment>Setting up sync on this iPhone…</comment>
+  </data>
+  <data name="T_17CB8A82" xml:space="preserve">
+    <value>Deine Woche</value>
+    <comment>Your week</comment>
   </data>
   <data name="T_17EDBEAB" xml:space="preserve">
     <value>Der Download von „{0}“ ist beschädigt.</value>
@@ -1503,6 +1515,10 @@
   <data name="T_26F44E07" xml:space="preserve">
     <value>Dieser Song kann nicht spielen: {0}</value>
     <comment>Can't play this song: {0}</comment>
+  </data>
+  <data name="T_27250001" xml:space="preserve">
+    <value>Dein Song der Woche</value>
+    <comment>Your song of the week</comment>
   </data>
   <data name="T_2789A680" xml:space="preserve">
     <value>Neu in deiner Statistik</value>
@@ -2320,6 +2336,10 @@
     <value>Dateien auswählen …</value>
     <comment>Choose Files…</comment>
   </data>
+  <data name="T_3AE8AEF6" xml:space="preserve">
+    <value>Frühere Monate und Wochen</value>
+    <comment>Earlier Months and Weeks</comment>
+  </data>
   <data name="T_3B776649" xml:space="preserve">
     <value>Du bist offline, und dieser Song ist nicht geladen.</value>
     <comment>You're offline, and this song isn't downloaded.</comment>
@@ -2423,6 +2443,10 @@
   <data name="T_3E343530" xml:space="preserve">
     <value>Musik abspielen</value>
     <comment>Play Music</comment>
+  </data>
+  <data name="T_3E4B5E4A" xml:space="preserve">
+    <value>Statistik und Rückblick auf Home</value>
+    <comment>Stats and Recap on Home</comment>
   </data>
   <data name="T_3E5477E7" xml:space="preserve">
     <value>Streaming (HLS)</value>
@@ -3540,6 +3564,10 @@
     <value>Keine Wiedergabe</value>
     <comment>Not Playing</comment>
   </data>
+  <data name="T_5D9897D9" xml:space="preserve">
+    <value>Dein Song des Monats</value>
+    <comment>Your song of the month</comment>
+  </data>
   <data name="T_5DD4D9B8" xml:space="preserve">
     <value>Wähl in Google Takeout nur YouTube und YouTube Music, darin nur den Verlauf, und als Format JSON. Google sagt nicht, wie lange ein Song lief: Songless zählt bis zu 3 Minuten und lässt weg, was du innerhalb von 30 Sekunden übersprungen hast.</value>
     <comment>In Google Takeout, pick only YouTube and YouTube Music, in it only the history, and JSON as its format. Google doesn't say how long a song played: Songless counts up to 3 minutes, and leaves out what you skipped within 30 seconds.</comment>
@@ -3995,6 +4023,10 @@
   <data name="T_6964BB19" xml:space="preserve">
     <value>Laden</value>
     <comment>Download</comment>
+  </data>
+  <data name="T_698349F0" xml:space="preserve">
+    <value>{0} Minuten weniger als in der Woche davor</value>
+    <comment>{0} minutes less than the week before</comment>
   </data>
   <data name="T_69906393" xml:space="preserve">
     <value>Die Songs dieser Playlist gehen ineinander über wie in einem Mix. Jede Zeile zeigt ihr Tempo und den Übergang in den nächsten Song.</value>
@@ -4452,6 +4484,10 @@
     <value>{0} startet, wenn du dich anmeldest, und wartet im Infobereich, ohne sein Fenster zu öffnen.</value>
     <comment>{0} starts when you sign in and waits in the notification area, without opening its window.</comment>
   </data>
+  <data name="T_75F99C46" xml:space="preserve">
+    <value>{0} war dein stärkster Tag: {1} Minuten.</value>
+    <comment>{0} was your biggest day: {1} minutes.</comment>
+  </data>
   <data name="T_761354BE" xml:space="preserve">
     <value>Overlay für OBS</value>
     <comment>Overlay for OBS</comment>
@@ -4748,6 +4784,10 @@
     <value>Alles bleibt auf diesem iPhone. Sichere deine Playlists und Einstellungen als Datei oder kopple deinen eigenen Songless Hub, um deine anderen Geräte zu sehen und zu steuern.</value>
     <comment>Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or pair with your own Songless Hub to see and control your other devices.</comment>
   </data>
+  <data name="T_7D03E839" xml:space="preserve">
+    <value>Zu Beginn einer Woche oder eines Monats zeigt Home den Rückblick auf die Woche oder den Monat davor. Dort kannst du ihn schließen.</value>
+    <comment>At the start of a week and a month, Home offers the Recap of the last one. You can close it there.</comment>
+  </data>
   <data name="T_7D41C0A7" xml:space="preserve">
     <value>Der Cookie-Header braucht die Cookies SAPISID (oder __Secure-3PAPISID) und SID von music.youtube.com.</value>
     <comment>The cookie header needs SAPISID (or __Secure-3PAPISID) and SID cookies from music.youtube.com.</comment>
@@ -4803,6 +4843,10 @@
   <data name="T_7F478485" xml:space="preserve">
     <value>Nichts geht von diesem iPhone an einen Hub, bis du einen koppelst.</value>
     <comment>Nothing leaves this iPhone for a hub until you pair one.</comment>
+  </data>
+  <data name="T_7F4CC320" xml:space="preserve">
+    <value>{0} Minuten diese Woche</value>
+    <comment>{0} minutes this week</comment>
   </data>
   <data name="T_7F5F206F" xml:space="preserve">
     <value>{0} hat dieses iPhone zugelassen. Tippe auf „Codes stimmen überein“, wenn dort derselbe Code angezeigt wurde.</value>
@@ -5915,6 +5959,10 @@
   <data name="T_A08C2928" xml:space="preserve">
     <value>SoundCloud funktioniert ohne Account: Suche, Playlists, Künstler und Wiedergabe. Melde dich an, um deine Likes, Playlists und die Künstler, denen du folgst, zu sehen und Titel zu liken. Titel, von denen SoundCloud ohne Go+ nur eine Vorschau hat, kommen stattdessen von YouTube Music, wenn „Spotify-Ersatz“ aktiviert ist („Einstellungen“ › „Wiedergabe“). Sonst werden sie übersprungen.</value>
     <comment>SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the artists you follow, and to like tracks. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Spotify Fallback is on (Settings › Playback); otherwise they're skipped.</comment>
+  </data>
+  <data name="T_A0B4D138" xml:space="preserve">
+    <value>{0} Minuten weniger als im Monat davor</value>
+    <comment>{0} minutes less than the month before</comment>
   </data>
   <data name="T_A0D0E32C" xml:space="preserve">
     <value>{0} ist erreichbar und für die Anmeldung eingerichtet.</value>
@@ -7240,6 +7288,10 @@
     <value>Bearbeiten</value>
     <comment>Edit</comment>
   </data>
+  <data name="T_C30456A1" xml:space="preserve">
+    <value>Dein Monat, Tag für Tag</value>
+    <comment>Your month, day by day</comment>
+  </data>
   <data name="T_C3612F60" xml:space="preserve">
     <value>Nicht fertig</value>
     <comment>Not Finished</comment>
@@ -7247,6 +7299,10 @@
   <data name="T_C36EA13D" xml:space="preserve">
     <value>Mit dem Steuer-Schlüssel kann ein Programm Songless steuern. Mit dem Anzeige-Schlüssel sieht es nur, was läuft.</value>
     <comment>With the control key a program can control Songless. With the view key it only sees what plays.</comment>
+  </data>
+  <data name="T_C37BA538" xml:space="preserve">
+    <value>{0} Minuten mehr als in der Woche davor</value>
+    <comment>{0} minutes more than the week before</comment>
   </data>
   <data name="T_C37BAEC1" xml:space="preserve">
     <value>Erlaube es nur, wenn {0} denselben Code zeigt. Das Gerät kann dann mit deinen Konten abspielen und sich bei ihnen anmelden.</value>
@@ -7336,6 +7392,10 @@
     <value>Jede Woche automatisch sichern?</value>
     <comment>Back up every week by itself?</comment>
   </data>
+  <data name="T_C5C60F52" xml:space="preserve">
+    <value>Home zeigt deine Minuten dieser Woche und zu Beginn einer Woche oder eines Monats den Rückblick auf die Woche oder den Monat davor. Dort kannst du ihn schließen.</value>
+    <comment>Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there.</comment>
+  </data>
   <data name="T_C5E4E9C5" xml:space="preserve">
     <value>„{0}“ erstellt</value>
     <comment>Created {0}</comment>
@@ -7367,6 +7427,10 @@
   <data name="T_C698802A" xml:space="preserve">
     <value>Nächster Song früh, dieser spät</value>
     <comment>Next Song Early, This One Late</comment>
+  </data>
+  <data name="T_C69CB3F9" xml:space="preserve">
+    <value>Du hast gehört:</value>
+    <comment>You listened for</comment>
   </data>
   <data name="T_C6D991C6" xml:space="preserve">
     <value>„{0}“ aus der Warteliste entfernt</value>
@@ -7539,6 +7603,10 @@
   <data name="T_CCD17757" xml:space="preserve">
     <value>{0} hat keine brauchbare Antwort gegeben.</value>
     <comment>{0} gave no usable answer.</comment>
+  </data>
+  <data name="T_CD2AD85F" xml:space="preserve">
+    <value>Diese Woche noch nichts gehört</value>
+    <comment>Nothing played this week yet</comment>
   </data>
   <data name="T_CD3E15D8" xml:space="preserve">
     <value>Dieses iPhone aus dem Hub entfernen</value>
@@ -8896,6 +8964,10 @@
     <value>Keine Antwort von {0}: Ein Teil deiner Musik dort kann hier fehlen.</value>
     <comment>No answer from {0}: some of your music there may be missing here.</comment>
   </data>
+  <data name="T_F19DC170" xml:space="preserve">
+    <value>Rückblick auf Home</value>
+    <comment>Recap on Home</comment>
+  </data>
   <data name="T_F1A28142" xml:space="preserve">
     <value>Wartet, bis dieser PC deine Anmeldungen nutzen darf</value>
     <comment>Waiting until this PC is allowed to use your sign-ins</comment>
@@ -9247,6 +9319,10 @@
   <data name="T_FC49B4AC" xml:space="preserve">
     <value>Zeigt die Programme, die auf diesem PC gerade Ton ausgeben können. Fehlt deins, starte es zuerst.</value>
     <comment>Lists the programs that can be heard on this PC right now. Start yours first if it's missing.</comment>
+  </data>
+  <data name="T_FC63B3CF" xml:space="preserve">
+    <value>Deine Woche, Tag für Tag</value>
+    <comment>Your week, day by day</comment>
   </data>
   <data name="T_FCCC59E0" xml:space="preserve">
     <value>Linear</value>

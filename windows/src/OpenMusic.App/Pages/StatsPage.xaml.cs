@@ -65,6 +65,7 @@ public sealed partial class StatsPage : Page
         _content.Children.Add(_periods);
         _content.Children.Add(_body);
         _content.Children.Add(_imports);
+        _content.Children.Add(HomeSwitch());
         Content = new ScrollViewer { Content = _content };
         SizeChanged += (_, e) =>
         {
@@ -111,34 +112,8 @@ public sealed partial class StatsPage : Page
 
     private void Draw()
     {
-        if (Imports.IsEmpty) DrawRecaps(ListeningStats.RecapYears(App.Services.PlayLog.Plays));
+        if (Imports.IsEmpty) DrawRecaps(Recaps.In(App.Services.PlayLog.Plays));
         DrawBody();
-    }
-
-    private void DrawRecaps(IReadOnlyList<int> years)
-    {
-        _recaps.Children.Clear();
-        if (years.Count == 0) return;
-        _recaps.Children.Add(RecapBanner(years[0]));
-        if (years.Count == 1) return;
-        // In lines that wrap: with imported years there are many.
-        var older = new FlowPanel { Spacing = 8, LineSpacing = 8 };
-        foreach (var year in years.Skip(1))
-        {
-            var y = year;
-            var button = new Button
-            {
-                Content = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal, Spacing = 8,
-                    Children = { new FontIcon { Glyph = "", FontSize = 14 }, new TextBlock { Text = Strings.F("Recap {0}", y.ToString(CultureInfo.InvariantCulture)) } },
-                },
-            };
-            AutomationProperties.SetAutomationId(button, $"Recap-{y}");
-            button.Click += (_, _) => ShellPage.Current.ShowRecap(y);
-            older.Children.Add(button);
-        }
-        _recaps.Children.Add(older);
     }
 
     /// <summary>The Recap's card on top (iOS RecapBanner): the year on its drifting colors, opening the Recap.</summary>

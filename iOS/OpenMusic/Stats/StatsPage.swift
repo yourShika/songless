@@ -1,8 +1,8 @@
 import OpenMusicCore
 import SwiftUI
 
-/// Library › Stats & Recap, and the button in History: what was played, from every service, for a week, a month, a year or all time, with the yearly
-/// Recap on top.
+/// Library › Stats & Recap, and the button in History: what was played, from every service, for a week, a month, a year or all time, with the
+/// Recaps on top.
 struct StatsPage: View {
     enum Period: String, CaseIterable, Identifiable {
         case week, month, year, all
@@ -19,14 +19,13 @@ struct StatsPage: View {
 
     @Environment(AppModel.self) private var model
     @State private var period = Period.month
-    @State private var recapYear: RecapYear?
+    @State private var recap: RecapSpan?
+    @AppStorage(HomeStats.key) private var isOnHome = true
     /// Top Songs shows all 25, not the first 10.
     @State private var showsAllSongs = false
     /// With imported plays (`PlayImports`): everything below is worked out from these, off the main thread.
     @State private var counted: CountedPlays?
     @State private var showsImport = false
-
-    struct RecapYear: Identifiable { let year: Int; var id: Int { year } }
 
     private var range: (start: Date, end: Date) {
         let calendar = Calendar.current
@@ -44,8 +43,8 @@ struct StatsPage: View {
 
     private var stats: ListeningStats { ListeningStats(model.playLog.plays, from: range.start, to: range.end) }
 
-    /// Years with enough listening for a Recap, newest first.
-    private var recapYears: [Int] { counted?.recapYears ?? ListeningStats.recapYears(model.playLog.plays) }
+    /// The years, months and weeks with enough listening for a Recap.
+    private var recaps: RecapRows.Recaps { counted?.recaps ?? .init(model.playLog.plays) }
 
     private struct CountKey: Hashable {
         let source: CountedPlays.Source
@@ -65,9 +64,9 @@ struct StatsPage: View {
             return
         }
         let plays = if let counted, counted.source == key.source { counted.plays } else { await model.playImports.counted(with: model.playLog).plays }
-        let (stats, years) = await CountedPlays.stats(plays, from: key.start, to: key.end)
+        let (stats, recaps) = await CountedPlays.stats(plays, from: key.start, to: key.end)
         guard !Task.isCancelled else { return }
-        counted = CountedPlays(source: key.source, start: key.start, end: key.end, plays: plays, stats: stats, recapYears: years)
+        counted = CountedPlays(source: key.source, start: key.start, end: key.end, plays: plays, stats: stats, recaps: recaps)
     }
 
     var body: some View {
@@ -89,31 +88,23 @@ struct StatsPage: View {
             } footer: {
                 Text("Count what you played on Spotify and YouTube Music before Songless too.")
             }
+            Section {
+                Toggle("Stats and Recap on Home", isOn: $isOnHome)
+            } footer: {
+                Text("Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there.")
+            }
         }
         .navigationTitle("Stats")
         .animation(.snappy, value: period)
         .task(id: countKey) { await count(countKey) }
         .sheet(isPresented: $showsImport) { HistoryImportSheet().sheetToasts().environment(\.locale, model.locale) }
-        .fullScreenCover(item: $recapYear) { year in
-            RecapView(year: year.year, stats: ListeningStats.year(year.year, counted?.plays ?? model.playLog.plays))
-                .sheetToasts()
-        }
+        .fullScreenCover(item: $recap) { RecapScreen(span: $0, plays: counted?.plays).sheetToasts() }
     }
 
     @ViewBuilder private func numbers(_ stats: ListeningStats) -> some View {
-        if let year = recapYears.first {
-            Section {
-                RecapBanner(year: year) { recapYear = RecapYear(year: year) }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                ForEach(recapYears.dropFirst(), id: \.self) { older in
-                    Button {
-                        recapYear = RecapYear(year: older)
-                    } label: {
-                        Label { Text("Recap \(String(older))") } icon: { Image(systemName: "sparkles") }
-                    }
-                }
-            }
+        let recaps = recaps
+        if !recaps.isEmpty {
+            Section { RecapRows(recaps: recaps) { recap = $0 } }
         }
         Section {
             Picker("Period", selection: $period) {

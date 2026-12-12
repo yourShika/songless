@@ -274,6 +274,7 @@ public sealed partial class SettingsPage
             Accent = v.Accent,
             Equalizer = v.Equalizer,
             DownloadLiked = v.DownloadLiked,
+            HomeStats = v.HomeStats,
             Kept = [.. v.KeptCollections],
             Language = v.Language,
             HistoryForgetting = v.HistoryForgetting,
@@ -308,6 +309,7 @@ public sealed partial class SettingsPage
         v.LyricsStyle = state.LyricsStyle;
         v.Accent = state.Accent;
         v.Language = state.Language;
+        v.HomeStats = state.HomeStats;
         v.BackupCarried = state.Carried.Select(p => (p.Key, Value: CarriedElement(p.Value)))
             .Where(p => p.Value is not null).ToDictionary(p => p.Key, p => p.Value!.Value, StringComparer.Ordinal);
         // Flow, the equalizer and History's forgetting were changed in place.

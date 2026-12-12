@@ -92,6 +92,7 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `downloads.liked` | bool | | Download Liked Songs. |
 | `downloads.kept` | kept | | Keep Downloaded: `kind` is `album`, `playlist` (both with their service in `provider`) or `mix` (a Songless playlist, its UUID in `providerID`). Joins the device's; what is new starts to download. |
 | `downloads.cellular` | bool | iPhone | Download over Cellular. Windows keeps it as it came and writes it back. |
+| `home.stats` | bool | | Stats and the Recap of the last week and month on Home (Windows: only the Recap). On by default. |
 | `app.language` | text | | `""` (the system's), `en`, `de` or `pl`. |
 | `spotlight.on` | bool | iPhone | Playlists, downloaded albums and the artists played most in the iPhone's search. On by default. |
 | `history.clearedAt` | number | | Unix seconds of the last Clear History (the later one wins). |

@@ -18,18 +18,18 @@ using Color = Windows.UI.Color;
 namespace OpenMusic.App.Controls;
 
 /// <summary>
-/// The yearly Recap (iOS RecapView.swift): the year's listening from every service as a story of pages over the whole
-/// window that play on their own (7 s each). Click the right side (or →) for the next page, the left third (or ←) for
+/// The Recap of a year, a month or a week (iOS RecapView.swift): its listening from every service as a story of pages over
+/// the whole window that play on their own (7 s each). Click the right side (or →) for the next page, the left third (or ←) for
 /// the last one, hold the mouse (or Space) to pause, Esc closes. The last page is a card to copy or save as a picture.
 /// </summary>
 public sealed partial class RecapView : Grid
 {
-    private enum Page { Intro, Minutes, Services, TopArtist, Artists, TopSong, Songs, Clock, Discoveries, Months, Summary }
 
     private const double PageSeconds = 7;
-    private readonly int _year;
+    private readonly RecapNumbers _numbers;
+    private readonly RecapSpan _span;
     private readonly ListeningStats _stats;
-    private readonly List<Page> _pages = [];
+    private readonly IReadOnlyList<RecapPage> _pages;
     private readonly RecapBackdrop _backdrop = new();
     private readonly Grid _host = new() { MaxWidth = 820, Padding = new Thickness(56, 96, 56, 44) };
     private readonly Grid _bars = new() { ColumnSpacing = 4, Height = 3 };
@@ -46,23 +46,18 @@ public sealed partial class RecapView : Grid
     /// <summary>Raised once it closed (the shell takes it away).</summary>
     public event Action? Closed;
 
-    public RecapView(int year, ListeningStats stats)
+    public RecapView(RecapNumbers numbers)
     {
-        _year = year;
-        _stats = stats;
-        _pages.AddRange([Page.Intro, Page.Minutes]);
-        if (stats.Services.Count > 0) _pages.Add(Page.Services);
-        if (stats.TopArtists.Count > 0) _pages.AddRange([Page.TopArtist, Page.Artists]);
-        if (stats.TopSongs.Count > 0) _pages.AddRange([Page.TopSong, Page.Songs]);
-        _pages.AddRange([Page.Clock, Page.Discoveries]);
-        if (stats.Months.Count(m => m > 0) >= 2) _pages.Add(Page.Months);
-        _pages.Add(Page.Summary);
+        _numbers = numbers;
+        _span = numbers.Span;
+        _stats = numbers.Stats;
+        _pages = numbers.Pages;
 
         RequestedTheme = ElementTheme.Dark;
         IsTabStop = true;
         TabFocusNavigation = KeyboardNavigationMode.Cycle;
         Background = new SolidColorBrush(Microsoft.UI.Colors.Black);
-        AutomationProperties.SetName(this, Strings.F("Recap {0}", YearText));
+        AutomationProperties.SetName(this, Strings.F("Recap {0}", Title));
         AutomationProperties.SetAutomationId(this, "Recap");
         Children.Add(_backdrop);
         Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(46, 0, 0, 0)) });
@@ -85,7 +80,7 @@ public sealed partial class RecapView : Grid
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(new TextBlock { Text = $"Songless · {YearText}", FontWeight = FontWeights.Bold, Opacity = 0.85, VerticalAlignment = VerticalAlignment.Center, Foreground = RecapBackdrop.White });
+        row.Children.Add(new TextBlock { Text = $"Songless · {Title}", FontWeight = FontWeights.Bold, Opacity = 0.85, VerticalAlignment = VerticalAlignment.Center, Foreground = RecapBackdrop.White });
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         _pauseButton = RoundButton("", Strings.T("Pause"), TogglePause, "RecapPause");
         buttons.Children.Add(_pauseButton);
@@ -110,7 +105,8 @@ public sealed partial class RecapView : Grid
         Unloaded += (_, _) => _timer.Stop();
     }
 
-    private string YearText => _year.ToString(CultureInfo.InvariantCulture);
+    /// <summary>"2026", "November 2026" or "Nov 30 – Dec 6".</summary>
+    private string Title => RecapText.Title(_span);
 
     // MARK: Paging
 
@@ -265,18 +261,19 @@ public sealed partial class RecapView : Grid
 
     // MARK: Pages
 
-    private FrameworkElement Build(Page page) => page switch
+    private FrameworkElement Build(RecapPage page) => page switch
     {
-        Page.Intro => Intro(),
-        Page.Minutes => Minutes(),
-        Page.Services => Services(),
-        Page.TopArtist => TopArtist(),
-        Page.Artists => Artists(),
-        Page.TopSong => TopSong(),
-        Page.Songs => Songs(),
-        Page.Clock => Clock(),
-        Page.Discoveries => Discoveries(),
-        Page.Months => Months(),
+        RecapPage.Intro => Intro(),
+        RecapPage.Minutes => Minutes(),
+        RecapPage.Services => Services(),
+        RecapPage.TopArtist => TopArtist(),
+        RecapPage.Artists => Artists(),
+        RecapPage.TopSong => TopSong(),
+        RecapPage.Songs => Songs(),
+        RecapPage.Clock => Clock(),
+        RecapPage.Discoveries => Discoveries(),
+        RecapPage.Months => Months(),
+        RecapPage.Days => Days(),
         _ => Summary(),
     };
 
@@ -293,9 +290,18 @@ public sealed partial class RecapView : Grid
     {
         var grid = new Grid();
         var middle = Column(6, HorizontalAlignment.Center);
-        middle.Children.Add(Motion.Rise(Text(Strings.T("Your"), 34, FontWeights.Bold, align: TextAlignment.Center), 0));
-        middle.Children.Add(Motion.Rise(Text(YearText, 150, FontWeights.Black, align: TextAlignment.Center), 0.15));
-        middle.Children.Add(Motion.Rise(Text(Strings.T("in music"), 34, FontWeights.Bold, align: TextAlignment.Center), 0.35));
+        if (_span.Kind == RecapKind.Week)
+        {
+            middle.Children.Add(Motion.Rise(Text(Strings.T("Your week"), 72, FontWeights.Black, align: TextAlignment.Center), 0));
+            middle.Children.Add(Motion.Rise(Text(Title, 34, FontWeights.Bold, align: TextAlignment.Center), 0.2));
+        }
+        else
+        {
+            middle.Children.Add(Motion.Rise(Text(Strings.T("Your"), 34, FontWeights.Bold, align: TextAlignment.Center), 0));
+            middle.Children.Add(Motion.Rise(_span.Kind == RecapKind.Year ? Text(Title, 150, FontWeights.Black, align: TextAlignment.Center)
+                : Text(RecapText.Month(_span), 92, FontWeights.Black, align: TextAlignment.Center), 0.15));
+            middle.Children.Add(Motion.Rise(Text(Strings.T("in music"), 34, FontWeights.Bold, align: TextAlignment.Center), 0.35));
+        }
         grid.Children.Add(middle);
         var foot = Text(Strings.T("Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together."), 19, FontWeights.SemiBold, 0.85, TextAlignment.Center);
         foot.VerticalAlignment = VerticalAlignment.Bottom;
@@ -307,16 +313,31 @@ public sealed partial class RecapView : Grid
     private FrameworkElement Minutes()
     {
         var stack = Column(12);
-        stack.Children.Add(Motion.Rise(Text(Strings.T("This year you listened for"), 30, FontWeights.Bold), 0));
+        stack.Children.Add(Motion.Rise(Text(Strings.T(_span.Kind == RecapKind.Year ? "This year you listened for" : "You listened for"), 30, FontWeights.Bold), 0));
         stack.Children.Add(Motion.Rise(Motion.CountUp(Text("", 110, FontWeights.Black), _stats.Minutes, 2.2, 0.3), 0.2));
         stack.Children.Add(Motion.Rise(Text(Strings.T("minutes"), 44, FontWeights.ExtraBold), 0.4));
         var days = _stats.Minutes / 1440.0;
         var equal = days >= 1
             ? Strings.F("That's {0} days of music.", days.ToString("0.0", CultureInfo.CurrentCulture))
             : Strings.F("That's {0} hours of music.", _stats.Minutes / 60);
-        stack.Children.Add(Motion.Rise(Text(equal, 22, FontWeights.SemiBold, 0.85), 1.6));
+        if (_span.Kind != RecapKind.Year) equal = Compared();
+        if (equal.Length > 0) stack.Children.Add(Motion.Rise(Text(equal, 22, FontWeights.SemiBold, 0.85), 1.6));
         stack.Children.Add(Motion.Rise(Text(Strings.F("{0} plays · {1} different songs", _stats.Plays, _stats.Songs), 18, FontWeights.SemiBold, 0.75), 2.0));
         return stack;
+    }
+
+    /// <summary>"42 minutes more than the week before"; empty when there is nothing to compare with.</summary>
+    private string Compared()
+    {
+        if (_numbers.MinutesBefore is not { } before || Math.Abs(before - _stats.Minutes) < 2) return "";
+        var more = _stats.Minutes > before;
+        return Strings.F((_span.Kind, more) switch
+        {
+            (RecapKind.Week, true) => "{0} minutes more than the week before",
+            (RecapKind.Week, false) => "{0} minutes less than the week before",
+            (_, true) => "{0} minutes more than the month before",
+            _ => "{0} minutes less than the month before",
+        }, Math.Abs(_stats.Minutes - before).ToString("N0", CultureInfo.CurrentCulture));
     }
 
     private FrameworkElement Services()
@@ -392,7 +413,7 @@ public sealed partial class RecapView : Grid
     {
         var song = _stats.TopSongs[0];
         var stack = Column(20, HorizontalAlignment.Center);
-        stack.Children.Add(Motion.Rise(Text(Strings.T("Your song of the year"), 26, FontWeights.Bold, 0.9, TextAlignment.Center), 0));
+        stack.Children.Add(Motion.Rise(Text(Strings.T(_span.Kind switch { RecapKind.Year => "Your song of the year", RecapKind.Month => "Your song of the month", _ => "Your song of the week" }), 26, FontWeights.Bold, 0.9, TextAlignment.Center), 0));
         stack.Children.Add(Vinyl(song.Track.Artwork, 0.2));
         var titles = Column(6, HorizontalAlignment.Center);
         titles.Children.Add(Text(song.Track.DisplayTitle, 40, FontWeights.Black, align: TextAlignment.Center));
@@ -469,7 +490,7 @@ public sealed partial class RecapView : Grid
     private bool HasPlayableSongs => _stats.TopSongs.Any(s => !OpenMusic.Core.Library.ImportedSong.IsNameOnly(s.Track));
 
     private void PlayTopSongs() =>
-        App.Services.Player.Play(_stats.TopSongs.Select(s => s.Track).ToList(), context: StatsParts.Context(Strings.F("Recap {0}", YearText), "recap"));
+        App.Services.Player.Play(_stats.TopSongs.Select(s => s.Track).ToList(), context: StatsParts.Context(Strings.F("Recap {0}", Title), "recap"));
 
     private FrameworkElement Clock()
     {
@@ -488,8 +509,9 @@ public sealed partial class RecapView : Grid
         var stack = Column(26);
         stack.Children.Add(Motion.Rise(Text(Strings.T("New to you"), 44, FontWeights.ExtraBold), 0));
         stack.Children.Add(BigFact(0.2, _stats.Discoveries, Strings.T("songs you heard for the first time")));
-        stack.Children.Add(BigFact(0.5, _stats.Streak, Strings.T("days in a row with music, your longest streak")));
-        if (_stats.BusiestDay is { } day)
+        if (_span.Kind == RecapKind.Year || _stats.Streak >= 2) stack.Children.Add(BigFact(0.5, _stats.Streak, Strings.T("days in a row with music, your longest streak")));
+        // A week and a month have their own page for the days.
+        if (_span.Kind == RecapKind.Year && _stats.BusiestDay is { } day)
         {
             var block = Column(4);
             block.Children.Add(Text(day.Date.ToString("M", CultureInfo.CurrentCulture), 40, FontWeights.Black));
@@ -538,10 +560,46 @@ public sealed partial class RecapView : Grid
         return stack;
     }
 
+    /// <summary>A week's or a month's days as bars, the biggest in full white.</summary>
+    private FrameworkElement Days()
+    {
+        var days = _numbers.Days;
+        var best = _numbers.BestDay ?? 0;
+        var most = Math.Max(1, days.Max());
+        var week = _span.Kind == RecapKind.Week;
+        var stack = Column(20);
+        stack.Children.Add(Motion.Rise(Text(Strings.T(week ? "Your week, day by day" : "Your month, day by day"), 44, FontWeights.ExtraBold), 0));
+        stack.Children.Add(Motion.Rise(Text(Strings.F("{0} was your biggest day: {1} minutes.", RecapText.BestDay(_span, best), days[best].ToString("N0", CultureInfo.CurrentCulture)), 22, FontWeights.SemiBold, 0.85), 0.2));
+        var chart = new Grid { ColumnSpacing = week ? 14 : 4, Height = 220 };
+        for (var d = 0; d < days.Count; d++)
+        {
+            chart.ColumnDefinitions.Add(new ColumnDefinition());
+            var column = new Grid { RowSpacing = 6 };
+            column.RowDefinitions.Add(new RowDefinition { Height = new GridLength(most - days[d], GridUnitType.Star) });
+            column.RowDefinitions.Add(new RowDefinition { Height = new GridLength(Math.Max(days[d], most * 0.02), GridUnitType.Star) });
+            column.RowDefinitions.Add(new RowDefinition { Height = new GridLength(20) });
+            var bar = new Border { CornerRadius = new CornerRadius(week ? 6 : 3), Background = new SolidColorBrush(Color.FromArgb(d == best ? (byte)255 : (byte)115, 255, 255, 255)) };
+            Grid.SetRow(bar, 1);
+            column.Children.Add(Motion.Grow(bar, vertical: true, 0.4 + d * (week ? 0.08 : 0.02)));
+            // Wider than a month's narrow bar: the number stands over its neighbors' empty labels.
+            var label = Text(RecapText.DayLabel(_span, d), 13, FontWeights.Bold, 0.8, TextAlignment.Center);
+            label.TextWrapping = TextWrapping.NoWrap;
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+            if (!week) label.Margin = new Thickness(-10, 0, -10, 0);
+            Grid.SetRow(label, 2);
+            column.Children.Add(label);
+            Grid.SetColumn(column, d);
+            chart.Children.Add(column);
+        }
+        AutomationProperties.SetAccessibilityView(chart, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        stack.Children.Add(chart);
+        return stack;
+    }
+
     private FrameworkElement Summary()
     {
         var stack = Column(22, HorizontalAlignment.Center);
-        _summaryCard = Card(_year, _stats);
+        _summaryCard = Card(_span, _stats);
         stack.Children.Add(Motion.Rise(_summaryCard, 0));
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center };
         buttons.Children.Add(Pill("", Strings.T("Copy Picture"), () => _ = CopyPictureAsync(), "RecapCopy", solid: true));
@@ -551,8 +609,8 @@ public sealed partial class RecapView : Grid
         return stack;
     }
 
-    /// <summary>The summary to keep and share (iOS RecapCard): the year's numbers and top fives on the Recap's colors.</summary>
-    private static FrameworkElement Card(int year, ListeningStats stats)
+    /// <summary>The summary to keep and share (iOS RecapCard): the numbers and top fives on the Recap's colors.</summary>
+    private static FrameworkElement Card(RecapSpan span, ListeningStats stats)
     {
         var card = new Grid { Width = 440, CornerRadius = new CornerRadius(26) };
         // A still gradient of the first palette (a picture can't hold the drifting mesh).
@@ -572,7 +630,7 @@ public sealed partial class RecapView : Grid
         var head = new Grid();
         head.ColumnDefinitions.Add(new ColumnDefinition());
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.Children.Add(Text(year.ToString(CultureInfo.InvariantCulture), 48, FontWeights.Black));
+        head.Children.Add(Text(RecapText.Title(span), span.Kind switch { RecapKind.Year => 48, RecapKind.Month => 34, _ => 30 }, FontWeights.Black));
         var brand = Text("Songless", 18, FontWeights.ExtraBold, 0.85);
         brand.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(brand, 1);
@@ -709,7 +767,7 @@ public sealed partial class RecapView : Grid
         {
             if (await RenderCardAsync() is not { } png) return;
             _paused = true;
-            var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedFileName = $"Songless Recap {YearText}" };
+            var picker = new Windows.Storage.Pickers.FileSavePicker { SuggestedFileName = $"Songless Recap {_span.Id}" };
             picker.FileTypeChoices.Add("PNG", [".png"]);
             WinRT.Interop.InitializeWithWindow.Initialize(picker, App.MainWindow!.Hwnd);
             var file = await picker.PickSaveFileAsync();

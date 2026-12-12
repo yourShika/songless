@@ -206,7 +206,7 @@ public sealed class ListeningStats
         return best;
     }
 
-    private static DateTimeOffset LocalMidnight(DateTime date, TimeZoneInfo zone)
+    internal static DateTimeOffset LocalMidnight(DateTime date, TimeZoneInfo zone)
     {
         var local = DateTime.SpecifyKind(date.Date, DateTimeKind.Unspecified);
         // A midnight that doesn't exist (a DST jump at 0:00) is taken an hour later.

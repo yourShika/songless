@@ -436,6 +436,10 @@
     <value>Restore</value>
     <comment>Restore</comment>
   </data>
+  <data name="T_10081A40" xml:space="preserve">
+    <value>{0} minutes more than the month before</value>
+    <comment>{0} minutes more than the month before</comment>
+  </data>
   <data name="T_100CE7A3" xml:space="preserve">
     <value>Shuffle On</value>
     <comment>Shuffle On</comment>
@@ -479,6 +483,10 @@
   <data name="T_11BDCF5F" xml:space="preserve">
     <value>Checking the code</value>
     <comment>Checking the code</comment>
+  </data>
+  <data name="T_11C94D52" xml:space="preserve">
+    <value>Hide from Home</value>
+    <comment>Hide from Home</comment>
   </data>
   <data name="T_11D550BD" xml:space="preserve">
     <value>Import Listening History</value>
@@ -639,6 +647,10 @@
   <data name="T_17B3313B" xml:space="preserve">
     <value>Setting up sync on this iPhone…</value>
     <comment>Setting up sync on this iPhone…</comment>
+  </data>
+  <data name="T_17CB8A82" xml:space="preserve">
+    <value>Your week</value>
+    <comment>Your week</comment>
   </data>
   <data name="T_18008299" xml:space="preserve">
     <value>From YouTube Music. {0}.</value>
@@ -1039,6 +1051,10 @@
   <data name="T_26F44E07" xml:space="preserve">
     <value>Can't play this song: {0}</value>
     <comment>Can't play this song: {0}</comment>
+  </data>
+  <data name="T_27250001" xml:space="preserve">
+    <value>Your song of the week</value>
+    <comment>Your song of the week</comment>
   </data>
   <data name="T_2789A680" xml:space="preserve">
     <value>New in Your Stats</value>
@@ -1548,6 +1564,10 @@
     <value>Choose Files…</value>
     <comment>Choose Files…</comment>
   </data>
+  <data name="T_3AE8AEF6" xml:space="preserve">
+    <value>Earlier Months and Weeks</value>
+    <comment>Earlier Months and Weeks</comment>
+  </data>
   <data name="T_3B776649" xml:space="preserve">
     <value>You're offline, and this song isn't downloaded.</value>
     <comment>You're offline, and this song isn't downloaded.</comment>
@@ -1635,6 +1655,10 @@
   <data name="T_3E343530" xml:space="preserve">
     <value>Play Music</value>
     <comment>Play Music</comment>
+  </data>
+  <data name="T_3E4B5E4A" xml:space="preserve">
+    <value>Stats and Recap on Home</value>
+    <comment>Stats and Recap on Home</comment>
   </data>
   <data name="T_3E59180B" xml:space="preserve">
     <value>Quick In</value>
@@ -2300,6 +2324,10 @@
     <value>Not Playing</value>
     <comment>Not Playing</comment>
   </data>
+  <data name="T_5D9897D9" xml:space="preserve">
+    <value>Your song of the month</value>
+    <comment>Your song of the month</comment>
+  </data>
   <data name="T_5DD4D9B8" xml:space="preserve">
     <value>In Google Takeout, pick only YouTube and YouTube Music, in it only the history, and JSON as its format. Google doesn't say how long a song played: Songless counts up to 3 minutes, and leaves out what you skipped within 30 seconds.</value>
     <comment>In Google Takeout, pick only YouTube and YouTube Music, in it only the history, and JSON as its format. Google doesn't say how long a song played: Songless counts up to 3 minutes, and leaves out what you skipped within 30 seconds.</comment>
@@ -2595,6 +2623,10 @@
   <data name="T_6964BB19" xml:space="preserve">
     <value>Download</value>
     <comment>Download</comment>
+  </data>
+  <data name="T_698349F0" xml:space="preserve">
+    <value>{0} minutes less than the week before</value>
+    <comment>{0} minutes less than the week before</comment>
   </data>
   <data name="T_6990F726" xml:space="preserve">
     <value>You were signed out of {0}</value>
@@ -2892,6 +2924,10 @@
     <value>All</value>
     <comment>All</comment>
   </data>
+  <data name="T_75F99C46" xml:space="preserve">
+    <value>{0} was your biggest day: {1} minutes.</value>
+    <comment>{0} was your biggest day: {1} minutes.</comment>
+  </data>
   <data name="T_7630DAB5" xml:space="preserve">
     <value>Spotify isn't playing on this iPhone. Open the Spotify app once, then try again.</value>
     <comment>Spotify isn't playing on this iPhone. Open the Spotify app once, then try again.</comment>
@@ -3115,6 +3151,10 @@
   <data name="T_7F478485" xml:space="preserve">
     <value>Nothing leaves this iPhone for a hub until you pair one.</value>
     <comment>Nothing leaves this iPhone for a hub until you pair one.</comment>
+  </data>
+  <data name="T_7F4CC320" xml:space="preserve">
+    <value>{0} minutes this week</value>
+    <comment>{0} minutes this week</comment>
   </data>
   <data name="T_7F5F206F" xml:space="preserve">
     <value>{0} allowed this iPhone. Tap Codes Match if it showed this same code.</value>
@@ -3827,6 +3867,10 @@
   <data name="T_A055F47C" xml:space="preserve">
     <value>Same tempo</value>
     <comment>Same tempo</comment>
+  </data>
+  <data name="T_A0B4D138" xml:space="preserve">
+    <value>{0} minutes less than the month before</value>
+    <comment>{0} minutes less than the month before</comment>
   </data>
   <data name="T_A0E7C1EE" xml:space="preserve">
     <value>{0} plays · {1}</value>
@@ -4656,9 +4700,17 @@
     <value>Edit</value>
     <comment>Edit</comment>
   </data>
+  <data name="T_C30456A1" xml:space="preserve">
+    <value>Your month, day by day</value>
+    <comment>Your month, day by day</comment>
+  </data>
   <data name="T_C3612F60" xml:space="preserve">
     <value>Not Finished</value>
     <comment>Not Finished</comment>
+  </data>
+  <data name="T_C37BA538" xml:space="preserve">
+    <value>{0} minutes more than the week before</value>
+    <comment>{0} minutes more than the week before</comment>
   </data>
   <data name="T_C3CD04B5" xml:space="preserve">
     <value>Add to Queue on {0}</value>
@@ -4712,6 +4764,10 @@
     <value>Back up every week by itself?</value>
     <comment>Back up every week by itself?</comment>
   </data>
+  <data name="T_C5C60F52" xml:space="preserve">
+    <value>Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there.</value>
+    <comment>Home shows this week's minutes, and at the start of a week and a month the Recap of the last one. You can close it there.</comment>
+  </data>
   <data name="T_C5E4E9C5" xml:space="preserve">
     <value>Created {0}</value>
     <comment>Created {0}</comment>
@@ -4739,6 +4795,10 @@
   <data name="T_C698802A" xml:space="preserve">
     <value>Next Song Early, This One Late</value>
     <comment>Next Song Early, This One Late</comment>
+  </data>
+  <data name="T_C69CB3F9" xml:space="preserve">
+    <value>You listened for</value>
+    <comment>You listened for</comment>
   </data>
   <data name="T_C7A6EE92" xml:space="preserve">
     <value>Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once.</value>
@@ -4823,6 +4883,10 @@
   <data name="T_CC5E1935" xml:space="preserve">
     <value>Length</value>
     <comment>Length</comment>
+  </data>
+  <data name="T_CD2AD85F" xml:space="preserve">
+    <value>Nothing played this week yet</value>
+    <comment>Nothing played this week yet</comment>
   </data>
   <data name="T_CD3E15D8" xml:space="preserve">
     <value>Remove This iPhone from the Hub</value>
@@ -5684,6 +5748,10 @@
     <value>No answer from {0}: some of your music there may be missing here.</value>
     <comment>No answer from {0}: some of your music there may be missing here.</comment>
   </data>
+  <data name="T_F19DC170" xml:space="preserve">
+    <value>Recap on Home</value>
+    <comment>Recap on Home</comment>
+  </data>
   <data name="T_F244CB40" xml:space="preserve">
     <value>Lyrics Style</value>
     <comment>Lyrics Style</comment>
@@ -5903,6 +5971,10 @@
   <data name="T_FC46C909" xml:space="preserve">
     <value>Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add “Open URLs” with this link: the music stops after half an hour.</value>
     <comment>Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add “Open URLs” with this link: the music stops after half an hour.</comment>
+  </data>
+  <data name="T_FC63B3CF" xml:space="preserve">
+    <value>Your week, day by day</value>
+    <comment>Your week, day by day</comment>
   </data>
   <data name="T_FCCC59E0" xml:space="preserve">
     <value>Linear</value>

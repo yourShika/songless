@@ -25,9 +25,9 @@ public sealed partial class StatsPage
         if (_body.Children.Count == 0) _body.Children.Add(new ProgressRing { Width = 36, Height = 36, Margin = new Thickness(0, 48, 0, 0) });
         var plays = (await Imports.JoinedAsync()).Plays;
         if (drawing != _drawing) return;
-        var (years, stats) = await Task.Run(() => (ListeningStats.RecapYears(plays), ListeningStats.For(period, plays, DateTimeOffset.Now)));
+        var (recaps, stats) = await Task.Run(() => (Recaps.In(plays), ListeningStats.For(period, plays, DateTimeOffset.Now)));
         if (drawing != _drawing) return;
-        DrawRecaps(years);
+        DrawRecaps(recaps);
         DrawBody(stats);
     }
 

@@ -37,6 +37,7 @@ public sealed partial class ShelvesPage : Page, Services.IRefreshable
         _refresh.View.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(_refresh.View, 1);
         HeadingRow.Children.Add(_refresh.View);
+        WatchRecap();
     }
 
     private readonly Services.RefreshButton _refresh;
@@ -61,6 +62,7 @@ public sealed partial class ShelvesPage : Page, Services.IRefreshable
         _kind = kind;
         _version = App.Services.SessionVersion;
         _accounts = accounts;
+        DrawRecap();
         Heading.Text = kind switch
         {
             New => Services.Strings.T("New Releases"),
