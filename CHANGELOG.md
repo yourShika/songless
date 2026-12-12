@@ -142,6 +142,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.45.00** · 2026-12-12 · New: Full screen: title, progress and buttons are centered under the cover, and a song without lyrics glides into the middle of the screen instead of saying that there are none.
 - **1.44.00** · 2026-12-12 · New: Shuffle and repeat move as on the iPhone: the symbol dips and springs back, changes into the next one, and a small dot pops up under it when it's on.
 - **1.43.00** · 2026-12-12 · New: Shuffle & Discover: a third step of the shuffle button. After every one or two songs of your playlist comes a new one that fits, marked with a sparkle in the queue; turning it off takes the waiting ones out again.
 - **1.42.00** · 2026-12-12 · New: Accent color: buttons, sliders and switches follow your color scheme, or without one the playing song's cover; or pick Songless's sea green, one of eight colors or your own in Settings > Appearance.

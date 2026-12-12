@@ -30,6 +30,14 @@ internal static class SelfTestLyrics
             case "vocals":
                 VocalReduction.Amount = float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture);
                 return true;
+            case "no-lyrics":
+                // As for a song without any; the demo's all have some.
+                var view = App.Services.PlayerViewModel;
+                view.LyricLines.Clear();
+                view.HasLyrics = false;
+                view.LyricsStatus = Strings.T("No lyrics for this song");
+                view.NoLyrics = true;
+                return true;
             case "lyrics-state":
                 Log.Info($"selftest: karaoke {(Karaoke.IsOn ? "on" : "off")}, vocals {VocalReduction.Amount:0.00}, style {Karaoke.Style}");
                 return true;
