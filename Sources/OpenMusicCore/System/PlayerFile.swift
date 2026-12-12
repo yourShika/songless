@@ -9,8 +9,13 @@ final class PlayerFile<Value: Codable & Sendable>: @unchecked Sendable {
     private let queue = DispatchQueue(label: "songless.player-file", qos: .utility)
     /// The file couldn't be opened at launch: it is left as it is until the next one. Only used on `queue`.
     private var blocked = false
+    /// What is taken out on purpose doesn't stay in the .bak either.
+    private let alsoAsBackup: Bool
 
-    init(url: URL) { self.url = url }
+    init(url: URL, alsoAsBackup: Bool = true) {
+        self.url = url
+        self.alsoAsBackup = alsoAsBackup
+    }
 
     func load() async -> (value: Value?, problem: SafeJSONFile.Problem?) {
         await withCheckedContinuation { continuation in
@@ -25,7 +30,7 @@ final class PlayerFile<Value: Codable & Sendable>: @unchecked Sendable {
     func save(_ value: Value) {
         queue.async { [self] in
             guard !blocked, let data = try? JSONEncoder().encode(value) else { return }
-            try? SafeJSONFile.write(data, to: url, alsoAsBackup: true)
+            try? SafeJSONFile.write(data, to: url, alsoAsBackup: alsoAsBackup)
         }
     }
 

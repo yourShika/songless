@@ -11,20 +11,28 @@ namespace OpenMusic.Core;
 internal sealed class PlayerFile<T> where T : class
 {
     private readonly JsonFileStore<T> _file;
-    private readonly JsonTypeInfo<T> _type;
+    private readonly Func<T, byte[]> _encode;
+    /// <summary>What is taken out on purpose doesn't stay in the .bak either.</summary>
+    private readonly bool _alsoAsBackup;
     private readonly Lock _lock = new();
     private Task _saving = Task.CompletedTask;
 
     /// <param name="type">From <see cref="PlayerFilesJson.Swift"/>.</param>
     /// <param name="check">Returns the value, or throws when something in it is missing.</param>
     public PlayerFile(string path, JsonTypeInfo<T> type, Func<T, T>? check = null)
-    {
-        _type = type;
-        _file = new JsonFileStore<T>(path, bytes =>
+        : this(path, bytes =>
         {
             var value = JsonSerializer.Deserialize(bytes, type) ?? throw new JsonException("empty");
             return check is null ? value : check(value);
-        });
+        }, value => System.Text.Encoding.UTF8.GetBytes(OpenMusicJson.SwiftEscapes(JsonSerializer.Serialize(value, type))), alsoAsBackup: true)
+    {
+    }
+
+    public PlayerFile(string path, Func<byte[], T> decode, Func<T, byte[]> encode, bool alsoAsBackup = false)
+    {
+        _file = new JsonFileStore<T>(path, decode);
+        _encode = encode;
+        _alsoAsBackup = alsoAsBackup;
     }
 
     public JsonFileProblem? Problem => _file.Problem;
@@ -40,7 +48,7 @@ internal sealed class PlayerFile<T> where T : class
             {
                 try
                 {
-                    _file.Save(System.Text.Encoding.UTF8.GetBytes(OpenMusicJson.SwiftEscapes(JsonSerializer.Serialize(value, _type))), alsoAsBackup: true);
+                    _file.Save(_encode(value), _alsoAsBackup);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {

@@ -22,7 +22,11 @@ public sealed partial class SidePane
         void Show(object? sender, System.ComponentModel.PropertyChangedEventArgs? e)
         {
             if (e is null || e.PropertyName == nameof(PlayerController.EarlierQueues))
+            {
                 EarlierQueuesButton.Visibility = CountVisibility(App.Services.Player.EarlierQueues.Count);
+                // Room for the button: the title ends before it.
+                UpNextTitle.Margin = new Thickness(0, 0, EarlierQueuesButton.Visibility == Visibility.Visible ? 136 : 104, 0);
+            }
         }
         Loaded += (_, _) =>
         {
@@ -40,7 +44,7 @@ public sealed partial class SidePane
         foreach (var kept in player.EarlierQueues)
         {
             var (title, place) = Describe(kept);
-            var item = new MenuFlyoutItem { Text = title, KeyboardAcceleratorTextOverride = place, MaxWidth = 380 };
+            var item = new MenuFlyoutItem { Text = title, KeyboardAcceleratorTextOverride = place, MaxWidth = 460 };
             AutomationProperties.SetName(item, $"{title}, {place}");
             AutomationProperties.SetAutomationId(item, "EarlierQueue");
             item.Click += (_, _) => player.RestoreEarlierQueue(kept.Id);

@@ -62,7 +62,7 @@ internal sealed class ManualScheduler : IPlaybackScheduler
 }
 
 /// <summary>Scriptable engine: records commands, can hold or fail loads, and emits events on demand.</summary>
-internal sealed class FakeEngine : IDurationReportingEngine
+internal class FakeEngine : IDurationReportingEngine
 {
     public Action<PlaybackEvent>? OnEvent { get; set; }
     public Action<string, double>? OnDurationResolved { get; set; }
@@ -178,12 +178,12 @@ internal sealed class FakeEngine : IDurationReportingEngine
     public void Emit(PlaybackEvent ev) => OnEvent?.Invoke(ev);
 }
 
-internal sealed class FakeProvider(ProviderId id = ProviderId.YouTubeMusic) : IMusicProvider
+internal sealed class FakeProvider(ProviderId id = ProviderId.YouTubeMusic, FakeEngine? engine = null) : IMusicProvider
 {
     public ProviderId Id { get; } = id;
     public ProviderCapabilities Capabilities { get; set; } = ProviderCapabilities.Radio | ProviderCapabilities.Playback;
     public AuthStatus AuthStatus { get; set; } = AuthStatus.SignedIn(new AccountInfo("Test"));
-    public FakeEngine Engine { get; } = new();
+    public FakeEngine Engine { get; } = engine ?? new FakeEngine();
     public IPlaybackEngine PlaybackEngine => Engine;
 
     public List<Track> RadioResult { get; set; } = [];

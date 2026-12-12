@@ -228,6 +228,17 @@ public final class PlayerController {
     @ObservationIgnored private var lastTickWall: Date?
     @ObservationIgnored private var playRecorded = false
 
+    /// Each song's own tempo, start and end, and the soft Next (SongAdjustments.swift).
+    var songSettings = SongSettings()
+    /// An engine that can't keep to a song's own end (Spotify): the song plays on past it this time.
+    @ObservationIgnored var pastOwnEnd = false
+    /// Told after the tempos, or the starts and ends, remembered per song changed: the app saves them.
+    @ObservationIgnored public var onTemposChanged: (@MainActor (SongRecords<SongTempo>) -> Void)?
+    @ObservationIgnored public var onTrimsChanged: (@MainActor (SongRecords<SongTrim>) -> Void)?
+    var settingsClock: Date { scheduler.now }
+    var adjustingEngines: [any SongAdjustingEngine] { providers.values.compactMap { $0.playbackEngine as? any SongAdjustingEngine } }
+    func songSettingsChanged() { notify(.timing) }
+
     public static let maxRecentlyPlayed = 100
     public static let maxRadioBatch = 25
     public static let maxCrossfade: TimeInterval = 12
@@ -241,6 +252,7 @@ public final class PlayerController {
         providers[provider.id] = provider
         let engine = provider.playbackEngine
         applyAudioSettings(to: engine)
+        wireAdjustments(engine)
         engine.onEvent = { [weak self, weak engine] event in
             guard let self, let engine, engine === self.activeEngine else { return }
             self.handle(event)
@@ -765,14 +777,25 @@ public final class PlayerController {
 
     public func next() {
         moveCount += 1
+        blendIntoNext()
         advance(autoplay: shouldAutoplayOnSkip)
+    }
+
+    /// The soft Next: asks the engine to blend into the next song, which `startEntry` then adopts. Nothing happens (and
+    /// Next is instant, as ever) when it isn't on, nothing plays, or the next song isn't ready.
+    private func blendIntoNext() {
+        guard songSettings.softNext, state == .playing, pendingLoad == nil, !needsLoad, let engine = activeEngine as? any SongAdjustingEngine,
+              let next = nextIndex(wrapping: repeatMode == .all) else { return }
+        let track = queue[next].track
+        guard providers[track.provider]?.playbackEngine === engine else { return }
+        _ = engine.blend(into: track, over: Self.softNextSeconds)
     }
 
     /// Restarts the track if more than 3 seconds in (or at the start of the queue), else goes back one.
     public func previous() {
         guard let i = currentIndex else { return }
-        if currentTime > 3 || i == 0 {
-            seek(to: 0)
+        if currentTime > ownStart + 3 || i == 0 {
+            seek(to: ownStart)
         } else {
             moveCount += 1
             go(to: i - 1, autoplay: shouldAutoplayOnSkip)
@@ -801,6 +824,7 @@ public final class PlayerController {
         }
         currentTime = target
         lastTickTime = target
+        noteOwnEnd(at: target)
         notify(.timing)
     }
 
@@ -958,7 +982,8 @@ public final class PlayerController {
             // this engine if it switched providers). Starting it now would play over the new track.
             guard !Task.isCancelled, let start = self?.takePendingLoad(token) else { return }
             do {
-                try await engine.load(track, startAt: start.position, autoplay: start.autoplay)
+                let position = self?.startPosition(engine, track, asked: start.position) ?? start.position
+                try await engine.load(track, startAt: position, autoplay: start.autoplay)
                 guard let self, token == self.loadToken else { return }
                 self.updatePrepareNext()
                 self.extendWithRadioIfNeeded()
@@ -983,6 +1008,7 @@ public final class PlayerController {
         lastTickTime = position
         lastTickWall = nil
         duration = queue[index].track.duration
+        noteOwnEnd(at: position)
         lastError = nil
         if reason != .again {
             listenedSeconds = 0
@@ -1182,7 +1208,8 @@ public final class PlayerController {
             notify(.state)
         case .time(let current, let total):
             let wall = lastTickWall.map { scheduler.now.timeIntervalSince($0) }
-            listenedSeconds += Self.listenedDelta(position: current - lastTickTime, wall: wall, playing: state == .playing)
+            // In seconds of listening, whatever the song's tempo.
+            listenedSeconds += Self.listenedDelta(position: (current - lastTickTime) / rate, wall: wall, playing: state == .playing)
             lastTickTime = current
             lastTickWall = scheduler.now
             currentTime = current
@@ -1202,6 +1229,7 @@ public final class PlayerController {
                 }
             }
             recordPlayIfNeeded()
+            if reachedOwnEnd(current) { trackFinished() }
         case .finished:
             trackFinished()
         case .failed(let message):
@@ -1269,10 +1297,11 @@ public final class PlayerController {
             if let engine = activeEngine as? any RestartingEngine {
                 currentTime = engine.restart()
             } else {
-                activeEngine?.seek(to: 0)
+                activeEngine?.seek(to: ownStart)
                 activeEngine?.play()
-                currentTime = 0
+                currentTime = ownStart
             }
+            pastOwnEnd = false
             lastTickTime = currentTime
             notify(.timing)
             return
@@ -1819,7 +1848,7 @@ public final class PlayerController {
 
     private func recordPlayIfNeeded() {
         guard !playRecorded, let entry = currentEntry else { return }
-        let length = duration ?? entry.track.duration
+        let length = heardLength(duration ?? entry.track.duration)
         let threshold = min(30, (length ?? .infinity) / 2)
         guard listenedSeconds >= max(1, threshold) else { return }
         playRecorded = true

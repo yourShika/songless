@@ -45,7 +45,7 @@ final class ManualScheduler: PlaybackScheduler {
 
 /// Scriptable engine: records commands, can hold or fail loads, and emits events on demand.
 @MainActor
-final class FakeEngine: PlaybackEngine, DurationReportingEngine {
+class FakeEngine: PlaybackEngine, DurationReportingEngine {
     var onEvent: (@MainActor (PlaybackEvent) -> Void)?
     var onDurationResolved: (@MainActor (_ trackID: String, _ seconds: TimeInterval) -> Void)?
     var volume: Float = 1
@@ -140,7 +140,7 @@ final class FakeProvider: MusicProvider {
     let id: ProviderID
     var capabilities: ProviderCapabilities = [.radio, .playback]
     var authStatus: AuthStatus = .signedIn(AccountInfo(name: "Test"))
-    let engine = FakeEngine()
+    let engine: FakeEngine
     var playbackEngine: any PlaybackEngine { engine }
 
     var radioResult: [Track] = []
@@ -149,7 +149,10 @@ final class FakeProvider: MusicProvider {
     var holdRadio = false
     private var heldRadio: [CheckedContinuation<Void, Never>] = []
 
-    init(id: ProviderID = .youtubeMusic) { self.id = id }
+    init(id: ProviderID = .youtubeMusic, engine: FakeEngine? = nil) {
+        self.id = id
+        self.engine = engine ?? FakeEngine()
+    }
 
     func releaseRadio() {
         let pending = heldRadio

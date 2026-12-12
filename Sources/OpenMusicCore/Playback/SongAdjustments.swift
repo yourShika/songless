@@ -1,0 +1,210 @@
+import Foundation
+
+// The player's part of a song's own tempo, its own start and end, and the soft Next. Port:
+// windows/src/OpenMusic.Core/Playback/PlayerAdjustments.cs and Contracts/ISongAdjustingEngine.cs.
+
+/// Optional engine feature: a song's own tempo, its own start and end, and the soft Next. Engines that drive another app
+/// (Spotify) don't implement it: the tempo isn't offered there, and the controller keeps to the start and end itself.
+@MainActor
+public protocol SongAdjustingEngine: PlaybackEngine {
+    /// Set by `PlayerController`: what the listener set for a song (`.none`: it plays as it always did). Asked whenever
+    /// the engine needs it, so it has to be quick.
+    var adjustment: (@MainActor (Track) -> SongAdjustment)? { get set }
+    /// What `adjustment` says about the song playing now or the next one changed.
+    func adjustmentsChanged()
+    /// The soft Next is on: the next song is made ready as soon as this one has settled (with the stream `prepareNext`
+    /// already looked up, so the service isn't asked anything more).
+    var keepsNextReady: Bool { get set }
+    /// Next was chosen: `next` fades in while the current song fades out, when it is ready and can start at once. The
+    /// controller's load of it then adopts what plays, as after a crossfade; `.finished` isn't sent. False: nothing
+    /// happened, Next works as ever.
+    func blend(into next: Track, over seconds: TimeInterval) -> Bool
+}
+
+/// What the controller knows of it (one value, so that views follow it as one).
+struct SongSettings {
+    var tempos = SongRecords<SongTempo>()
+    var trims = SongRecords<SongTrim>()
+    /// Holds for every song without a tempo of its own, until it is reset or the app is closed.
+    var sessionTempo = SongTempo.normal
+    var softNext = false
+}
+
+extension PlayerController {
+    /// How long the soft Next takes, seconds.
+    public static let softNextSeconds: TimeInterval = 2
+
+    public var tempos: SongRecords<SongTempo> { songSettings.tempos }
+    public var trims: SongRecords<SongTrim> { songSettings.trims }
+
+    /// What was saved, at launch (or after another device changed it).
+    public func setSongRecords(tempos: SongRecords<SongTempo>? = nil, trims: SongRecords<SongTrim>? = nil) {
+        if let tempos { songSettings.tempos = tempos }
+        if let trims { songSettings.trims = trims }
+        adjustmentsDidChange()
+    }
+
+    func wireAdjustments(_ engine: any PlaybackEngine) {
+        guard let engine = engine as? any SongAdjustingEngine else { return }
+        engine.adjustment = { [weak self] in self?.adjustment(of: $0) ?? .none }
+        engine.keepsNextReady = songSettings.softNext
+    }
+
+    private func adjustment(of track: Track) -> SongAdjustment {
+        let key = track.settingsID
+        return SongAdjustment(tempo: songSettings.tempos[key] ?? songSettings.sessionTempo, trim: songSettings.trims[key] ?? .none)
+    }
+
+    private func adjusts(_ track: Track?) -> Bool {
+        guard let track else { return false }
+        return provider(for: track.provider)?.playbackEngine is any SongAdjustingEngine
+    }
+
+    private func adjustmentsDidChange() {
+        for engine in adjustingEngines { engine.adjustmentsChanged() }
+        noteOwnEnd(at: currentTime)
+        songSettingsChanged()
+    }
+
+    private var nowMs: Int64 { Int64((settingsClock.timeIntervalSince1970 * 1000).rounded()) }
+
+    // MARK: Tempo
+
+    /// The song playing now can play at another tempo (not on Spotify Connect, where Spotify's own app plays).
+    public var canSetTempo: Bool { adjusts(currentEntry?.track) }
+
+    /// The tempo of the song playing now: the one remembered for it, else the one set for now, which holds for every
+    /// song until it is reset or the app is closed.
+    public var tempo: SongTempo {
+        guard let track = currentEntry?.track, adjusts(track) else { return .normal }
+        return adjustment(of: track).tempo
+    }
+
+    /// How fast the position moves while it plays, 1 at the song's own tempo.
+    public var rate: Double { tempo.rate }
+
+    /// The tempo is remembered for the song playing now.
+    public var remembersTempo: Bool {
+        guard let track = currentEntry?.track else { return false }
+        return songSettings.tempos[track.settingsID] != nil
+    }
+
+    /// Plays at `tempo` from now on; for a song whose tempo is remembered, that one changes.
+    public func setTempo(_ tempo: SongTempo) {
+        guard let track = currentEntry?.track, canSetTempo, tempo != self.tempo else { return }
+        if remembersTempo {
+            songSettings.tempos.set(tempo, for: track.settingsID, now: nowMs)
+            onTemposChanged?(songSettings.tempos)
+        } else {
+            songSettings.sessionTempo = tempo
+        }
+        adjustmentsDidChange()
+    }
+
+    /// Keeps the current tempo for the song playing now alone (the others are back at their own), or stops doing so (it
+    /// then holds for now, as if just set).
+    public func rememberTempo(_ remember: Bool) {
+        guard let track = currentEntry?.track, canSetTempo, remember != remembersTempo else { return }
+        let tempo = tempo
+        songSettings.tempos.set(remember ? tempo : nil, for: track.settingsID, now: nowMs)
+        songSettings.sessionTempo = remember ? .normal : tempo
+        onTemposChanged?(songSettings.tempos)
+        adjustmentsDidChange()
+    }
+
+    /// One tap back to 1x: for now, and for the song playing now for good. How the pitch was set stays for the next time.
+    public func resetTempo() {
+        songSettings.sessionTempo = SongTempo(rate: 1, keepPitch: tempo.keepPitch)
+        if let track = currentEntry?.track, songSettings.tempos.set(nil, for: track.settingsID, now: nowMs) {
+            onTemposChanged?(songSettings.tempos)
+        }
+        adjustmentsDidChange()
+    }
+
+    // MARK: Start and end
+
+    /// The start and end set for a song (its length known or not).
+    public func trim(of track: Track) -> SongTrim { songSettings.trims[track.settingsID] ?? .none }
+
+    /// The start and end of the song playing now, as far as they hold for its length.
+    public var currentTrim: SongTrim {
+        guard let track = currentEntry?.track else { return .none }
+        return trim(of: track).fitted(to: duration)
+    }
+
+    /// Sets a song's start and end; an empty one removes both.
+    public func setTrim(_ trim: SongTrim, for track: Track) {
+        guard songSettings.trims.set(trim.isEmpty ? nil : trim, for: track.settingsID, now: nowMs) else { return }
+        onTrimsChanged?(songSettings.trims)
+        adjustmentsDidChange()
+    }
+
+    /// The song playing now starts where it is from now on. It plays on as it is.
+    public func startHere() {
+        guard let track = currentEntry?.track else { return }
+        setTrim(currentTrim.startingHere(currentTime, length: duration), for: track)
+    }
+
+    /// The song playing now ends where it is from the next time on. This time it plays on.
+    public func endHere() {
+        guard let track = currentEntry?.track else { return }
+        setTrim(currentTrim.endingHere(currentTime, length: duration), for: track)
+    }
+
+    /// Where the current song starts when it is played from its start, without what the engine knows (Skip Silence).
+    var ownStart: TimeInterval { currentTrim.start ?? 0 }
+
+    func noteOwnEnd(at seconds: TimeInterval) {
+        pastOwnEnd = currentTrim.end.map { seconds >= $0 - 0.5 } ?? false
+    }
+
+    /// An engine that doesn't know about starts and ends is started at the song's own.
+    func startPosition(_ engine: any PlaybackEngine, _ track: Track, asked: TimeInterval) -> TimeInterval {
+        guard asked <= 0, !(engine is any SongAdjustingEngine) else { return asked }
+        return trim(of: track).fitted(to: track.duration).start ?? asked
+    }
+
+    /// On such an engine the song is over at its own end, as if it had finished there.
+    func reachedOwnEnd(_ seconds: TimeInterval) -> Bool {
+        guard state == .playing, !pastOwnEnd, !adjusts(currentEntry?.track), let end = currentTrim.end, seconds >= end else { return false }
+        // Not again for the same song while the next one is still looked for.
+        pastOwnEnd = true
+        return true
+    }
+
+    /// How long a song of `length` seconds is listened to from its start to its end.
+    func heardLength(_ length: TimeInterval?) -> TimeInterval? {
+        let trim = currentTrim
+        if trim.isEmpty, rate == 1 { return length }
+        return (trim.end ?? length).map { ($0 - (trim.start ?? 0)) / rate }
+    }
+
+    // MARK: Soft Next
+
+    /// Next fades the next song in under the one playing, instead of cutting to it. Off: as ever.
+    public var softNext: Bool {
+        get { songSettings.softNext }
+        set {
+            guard songSettings.softNext != newValue else { return }
+            songSettings.softNext = newValue
+            for engine in adjustingEngines { engine.keepsNextReady = newValue }
+        }
+    }
+}
+
+/// One of the two files on disk (speed.json, trim.json), written in the background.
+public final class SongRecordStore<Value: Codable & Sendable & Equatable>: Sendable {
+    private let file: PlayerFile<SongRecords<Value>>
+
+    public init(url: URL) { file = PlayerFile(url: url, alsoAsBackup: false) }
+
+    public func load() async -> (records: SongRecords<Value>, problem: SafeJSONFile.Problem?) {
+        let read = await file.load()
+        return (read.value ?? SongRecords(), read.problem)
+    }
+
+    public func save(_ records: SongRecords<Value>) { file.save(records) }
+
+    /// Waits for what was asked for so far (tests).
+    func flush() { file.flush() }
+}

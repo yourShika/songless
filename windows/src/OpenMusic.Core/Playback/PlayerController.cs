@@ -420,6 +420,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _providers[provider.Id] = provider;
         var engine = provider.PlaybackEngine;
         ApplyAudioSettings(engine);
+        WireAdjustments(engine);
         engine.OnEvent = ev =>
         {
             if (ReferenceEquals(engine, _activeEngine)) Handle(ev);
@@ -1017,6 +1018,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     public void Next()
     {
         _networkFailedAt = null;
+        BlendIntoNext();
         Advance(ShouldAutoplayOnSkip);
     }
 
@@ -1027,7 +1029,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _networkFailedAt = null;
         // This song is over (or was skipped) and the next one isn't there yet: back to it.
         if (_pendingRadioAdvance is { } shouldPlay) StartEntry(i, autoplay: shouldPlay);
-        else if (_currentTime > 3 || i == 0) Seek(0);
+        else if (_currentTime > OwnStart + 3 || i == 0) Seek(OwnStart);
         else Go(i - 1, ShouldAutoplayOnSkip);
     }
 
@@ -1038,6 +1040,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (!_needsLoad && !IsFindingStandIn) _activeEngine?.Seek(target);
         CurrentTime = target;
         _lastTickTime = target;
+        NoteOwnEnd(target);
         Notify(PlayerChange.Timing);
     }
 
@@ -1148,6 +1151,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         CurrentTime = startAt;
         _lastTickTime = startAt;
         Duration = track.Duration;
+        NoteOwnEnd(startAt);
         LastError = null;
         _listenedSeconds = 0;
         _playRecorded = false;
@@ -1200,7 +1204,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         try
         {
             if (KnownOffline && !CanPlayOffline(track)) throw ProviderException.Network("No internet connection.");
-            await engine.LoadAsync(track, startAt, autoplay, ct);
+            await engine.LoadAsync(track, StartFor(engine, track, startAt), autoplay, ct);
             if (token != _loadToken) return;
             _isLoading = false;
             if (!CanPlayOffline(track)) _offlineAt = null;
@@ -1439,7 +1443,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
                 Notify(PlayerChange.State);
                 break;
             case PlaybackEvent.Time { Current: var current, Duration: var total }:
-                var delta = current - _lastTickTime;
+                // In seconds of listening, whatever the song's tempo.
+                var delta = (current - _lastTickTime) / Rate;
                 if (delta > 0 && delta <= 2) _listenedSeconds += delta;
                 _lastTickTime = current;
                 CurrentTime = current;
@@ -1458,6 +1463,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
                     }
                 }
                 RecordPlayIfNeeded();
+                if (ReachedOwnEnd(current)) TrackFinished();
                 break;
             case PlaybackEvent.Finished:
                 TrackFinished();
@@ -1481,7 +1487,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         {
             _listenedSeconds = 0;
             _playRecorded = false;
-            var from = _activeEngine?.StartPosition ?? 0;
+            var from = CurrentTrim.Start ?? _activeEngine?.StartPosition ?? 0;
+            _pastOwnEnd = false;
             _lastTickTime = from;
             _activeEngine?.Seek(from);
             _activeEngine?.Play();
@@ -2051,7 +2058,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     private void RecordPlayIfNeeded()
     {
         if (_playRecorded || CurrentEntry is not { } entry) return;
-        var length = _duration ?? entry.Track.Duration;
+        var length = HeardLength(_duration ?? entry.Track.Duration);
         var threshold = Math.Min(30, (length ?? double.PositiveInfinity) / 2);
         if (_listenedSeconds < Math.Max(1, threshold)) return;
         _playRecorded = true;
@@ -2150,6 +2157,10 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         Raise(nameof(UpNextStartIndex));
         Raise(nameof(PreviousEntries));
         Raise(nameof(ListeningHistory));
+        Raise(nameof(Tempo));
+        Raise(nameof(Rate));
+        Raise(nameof(RemembersTempo));
+        Raise(nameof(CurrentTrim));
     }
 
     private void Raise([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
