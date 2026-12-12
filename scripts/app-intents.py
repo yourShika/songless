@@ -516,9 +516,9 @@ def install(index, app):
     for lang in LANGS:
         if not (app / f"{lang}.lproj" / "AppShortcuts.strings").is_file():
             print(f"error: app intents: {lang}.lproj/AppShortcuts.strings isn't in the app")
-    # iOS finds the code through these names.
+    # iOS finds the code through these names. Only the end is marked with a zero: any data can be in front of a name.
     binary = (app / MODULE).read_bytes()
-    lost = [n for n in [MODULE, *index.type_names] if b"\0" + n.encode() + b"\0" not in binary]
+    lost = [n for n in [MODULE, *index.type_names] if n.encode() + b"\0" not in binary]
     if lost:
         print(f"error: app intents: not in the binary: {', '.join(lost)}")
 
