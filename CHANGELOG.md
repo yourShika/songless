@@ -139,6 +139,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.39.00** · 2026-12-12 · New: Now Playing: the navigation and the queue can be open on either side, and the lyrics take the cover's place in the middle
 - **1.38.00** · 2026-12-11 · New: Flow transitions sync with the iPhone through the Songless Hub (newest change wins, a reset resets the other device too); the hub's sharing switch is now Share Playlists, Plays and Transitions
 - **1.37.00** · 2026-12-11 · New: Flow: the transition mark shows from the start of a song, a missed start moves to a later bar or fades at the end, the next song must really play before the overlap begins, stand-ins found ahead; Automatic also picks the transition's length (4, 8, 16 or 32 beats) per pair; a stalled Canvas says so
 - **1.36.00** · 2026-12-11 · New: Song titles without (Official Video), [Lyrics] and the like (Settings › Now Playing › Clean Up Song Titles, on); audit fixes: first-run setup, pairing links ask first and pin the hub, sharing the library is per hub, one backup format with the iPhone, damaged saved files set aside, a failed start says so and exits, old hosted sync removed; Canvas: a stuck loop is loaded again

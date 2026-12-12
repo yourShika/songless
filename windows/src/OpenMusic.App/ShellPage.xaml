@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The app shell: title bar (back, centered search), navigation pane, content frame, the right pane (Lyrics / Up Next),
-     Now Playing over the content, and the now-playing bar across the bottom. Screens are pages in Pages/. -->
+     Now Playing over the page between the two, and the now-playing bar across the bottom. Screens are pages in Pages/. -->
 <Page
     x:Class="OpenMusic.App.ShellPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -105,7 +105,10 @@
             OpenPaneLength="260"
             IsTitleBarAutoPaddingEnabled="False"
             SelectionChanged="Nav_SelectionChanged"
+            ItemInvoked="Nav_ItemInvoked"
             DisplayModeChanged="Nav_DisplayModeChanged"
+            PaneOpening="Nav_PaneOpening"
+            PaneClosed="Nav_PaneClosed"
             SizeChanged="Nav_SizeChanged">
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="NavHome" Content="Home" Tag="home" AutomationProperties.AutomationId="Nav-home">
@@ -168,6 +171,9 @@
                     </StackPanel>
                     <Frame x:Name="ContentFrame" Grid.Row="1" Navigated="ContentFrame_Navigated" />
                 </Grid>
+                <!-- Now Playing covers the page only, so the navigation on the left and the queue on the right can open
+                     beside it (another device's Now Playing goes in the same place, see ShowRemoteNowPlaying). -->
+                <controls:NowPlayingView x:Name="NowPlaying" Visibility="Collapsed" />
                 <controls:SidePane
                     x:Name="SidePane"
                     Grid.Column="1"
@@ -175,8 +181,6 @@
                     Visibility="Collapsed" />
             </Grid>
         </NavigationView>
-
-        <controls:NowPlayingView x:Name="NowPlaying" Grid.Row="1" Visibility="Collapsed" />
 
         <!-- Short confirmations ("Added to Playing Next"): a toast over the foot of the page that moves nothing, with
              Undo where there is one. Problems stay InfoBars above the page. -->

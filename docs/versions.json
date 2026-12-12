@@ -1478,5 +1478,13 @@
   "kind": "feature",
   "commit": "",
   "text": "Flow transitions sync with the iPhone through the Songless Hub (newest change wins, a reset resets the other device too); the hub's sharing switch is now Share Playlists, Plays and Transitions"
+ },
+ {
+  "app": "windows",
+  "version": "1.39.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Now Playing: the navigation and the queue can be open on either side, and the lyrics take the cover's place in the middle"
  }
 ]

@@ -29,6 +29,7 @@ public sealed partial class SidePane : UserControl
         OpenMusic.App.Services.Strings.Localize(this);
         LyricsTab.Text = Strings.T("Lyrics");
         UpNextTab.Text = Strings.T("Playing Next");
+        QueueTitle.Text = Strings.T("Playing Next");
         var close = Strings.T("Close");
         ToolTipService.SetToolTip(CloseButton, Services.Shortcuts.Tip(close, "close"));
         AutomationProperties.SetName(CloseButton, close);
@@ -176,6 +177,19 @@ public sealed partial class SidePane : UserControl
             _tab = value;
             Tabs.SelectedItem = value == SidePaneTab.Lyrics ? LyricsTab : UpNextTab;
             Apply();
+        }
+    }
+
+    /// <summary>Beside Now Playing, which shows the lyrics itself: the queue alone, without tabs.</summary>
+    public bool QueueOnly
+    {
+        get => Tabs.Visibility == Visibility.Collapsed;
+        set
+        {
+            if (value == QueueOnly) return;
+            Tabs.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            QueueTitle.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            if (value && _tab == SidePaneTab.Lyrics) Tab = SidePaneTab.UpNext;
         }
     }
 

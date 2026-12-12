@@ -42,6 +42,9 @@
                 <SelectorBarItem x:Name="LyricsTab" Text="Lyrics" />
                 <SelectorBarItem x:Name="UpNextTab" Text="Playing Next" />
             </SelectorBar>
+            <!-- Beside Now Playing there's only the queue: its name instead of the tabs. -->
+            <TextBlock x:Name="QueueTitle" Text="Playing Next" Visibility="Collapsed" VerticalAlignment="Center" Margin="12,0,0,0"
+                       Style="{StaticResource SubtitleTextBlockStyle}" FontSize="16" />
             <Button
                 x:Name="CloseButton"
                 HorizontalAlignment="Right"

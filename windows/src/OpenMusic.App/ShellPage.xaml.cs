@@ -42,8 +42,8 @@ public sealed partial class ShellPage : Page
         if (show && _remoteNowPlaying is null)
         {
             _remoteNowPlaying = new RemoteNowPlaying();
-            Grid.SetRow(_remoteNowPlaying, 1);
-            Root.Children.Add(_remoteNowPlaying);
+            // Over the page, under the right pane (which lies over it in a narrow window).
+            ContentArea.Children.Insert(ContentArea.Children.IndexOf(SidePane), _remoteNowPlaying);
         }
         if (_remoteNowPlaying is null || show == _remoteNowPlaying.IsOpen) return;
         if (show)
@@ -77,13 +77,13 @@ public sealed partial class ShellPage : Page
         Loaded += OnLoaded;
         SizeChanged += (_, e) => LayoutForWidth(e.NewSize.Width);
         ActualThemeChanged += (_, _) => _window.UpdateCaptionColors();
-        Bar.LyricsToggled += on => ShowPane(on ? SidePaneTab.Lyrics : null);
+        Bar.LyricsToggled += ShowLyrics;
         Bar.QueueToggled += on => ShowPane(on ? SidePaneTab.UpNext : null);
         Bar.NowPlayingRequested += () => ShowNowPlaying(!IsNowPlayingOpen);
         Bar.MiniPlayerRequested += () => _window.ShowMiniPlayer();
         SidePane.CloseRequested += () => ShowPane(null);
         // Switching tabs in the pane: the bar's Lyrics and Playing Next buttons follow.
-        SidePane.TabChanged += tab => Bar.SetPaneState(tab);
+        SidePane.TabChanged += _ => UpdatePaneButtons();
         NowPlaying.CloseRequested += () => ShowNowPlaying(false);
         PageErrorBar.IsOpen = false;
         NoticeBar.IsOpen = false;
@@ -611,7 +611,16 @@ public sealed partial class ShellPage : Page
     private int _shownPlaylists = -1;
     private bool? _shownCompact;
 
-    private void Nav_DisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args) => UpdatePlaylistsForPane();
+    private void Nav_DisplayModeChanged(NavigationView sender, NavigationViewDisplayModeChangedEventArgs args)
+    {
+        UpdatePlaylistsForPane();
+        Appearance.SetNavigationOverPage(Nav.IsPaneOpen && args.DisplayMode != NavigationViewDisplayMode.Expanded);
+    }
+
+    private void Nav_PaneOpening(NavigationView sender, object args) =>
+        Appearance.SetNavigationOverPage(Nav.DisplayMode != NavigationViewDisplayMode.Expanded);
+
+    private void Nav_PaneClosed(NavigationView sender, object args) => Appearance.SetNavigationOverPage(false);
 
     /// <summary>Expanded, the pane lists the playlists by name, as many as fit in whole rows above the footer, and puts
     /// the rest under a More Playlists item (no row half hidden behind Devices); compact, one Playlists item holds them
@@ -730,6 +739,7 @@ public sealed partial class ShellPage : Page
     public void Navigate(string tag, object? parameter = null)
     {
         ShowNowPlaying(false);
+        ShowRemoteNowPlaying(false);
         var (type, arg) = tag switch
         {
             "home" => (typeof(ShelvesPage), (object?)ShelvesPage.Home),
@@ -781,6 +791,15 @@ public sealed partial class ShellPage : Page
     {
         if (_syncingSelection) return;
         if (args.SelectedItemContainer?.Tag is string tag) Navigate(tag);
+    }
+
+    /// <summary>The page under Now Playing picked again in the navigation: the selection doesn't change, but the page
+    /// should show.</summary>
+    private void Nav_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        if (args.InvokedItemContainer is not NavigationViewItem { Tag: string, SelectsOnInvoked: true }) return;
+        ShowNowPlaying(false);
+        ShowRemoteNowPlaying(false);
     }
 
     private void ContentFrame_Navigated(object sender, NavigationEventArgs e)
@@ -860,11 +879,24 @@ public sealed partial class ShellPage : Page
         // Closing: focus goes back to the page, quietly (programmatic focus draws no focus box), not to whatever
         // control XAML picks next, which was the bar's song tile, left with a keyboard focus box and its tooltip.
         var hadFocus = !show && FocusManager.GetFocusedElement(XamlRoot) is DependencyObject focused && ListHelpers.IsInside(focused, NowPlaying);
-        // The bar's Lyrics and queue buttons follow what shows: Now Playing's card while it's open (the queue there if
-        // the pane had it), the pane again after.
-        if (show) NowPlaying.Panel = OpenPane == SidePaneTab.UpNext ? SidePaneTab.UpNext : SidePaneTab.Lyrics;
-        Bar.SetPaneState(show ? NowPlaying.Panel : OpenPane);
+        // Lyrics in the pane move to the middle of Now Playing, and back to the pane when it closes with them on.
+        if (show)
+        {
+            _lyricsFromPane = OpenPane == SidePaneTab.Lyrics;
+            if (_lyricsFromPane)
+            {
+                SidePane.Visibility = Visibility.Collapsed;
+                NowPlaying.ShowsLyrics = true;
+            }
+        }
         NowPlaying.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        SidePane.QueueOnly = show;
+        if (!show && _lyricsFromPane && NowPlaying.ShowsLyrics && OpenPane is null)
+        {
+            SidePane.Tab = SidePaneTab.Lyrics;
+            SidePane.Visibility = Visibility.Visible;
+        }
+        UpdatePaneButtons();
         if (hadFocus) ContentFrame.Focus(FocusState.Programmatic);
         if (show) NowPlaying.OnShown();
         else NowPlaying.OnHidden();
@@ -875,16 +907,32 @@ public sealed partial class ShellPage : Page
 
     public SidePaneTab? OpenPane => SidePane.Visibility == Visibility.Visible ? SidePane.Tab : null;
 
-    /// <summary>Opens the right pane on <paramref name="tab"/>, or closes it (null).</summary>
+    /// <summary>The lyrics came from the right pane when Now Playing opened: closing it puts them back there.</summary>
+    private bool _lyricsFromPane;
+
+    /// <summary>Lyrics on or off: in the middle of Now Playing while it's open (instead of the cover), else in the right
+    /// pane.</summary>
+    public void ShowLyrics(bool show)
+    {
+        if (!IsNowPlayingOpen)
+        {
+            ShowPane(show ? SidePaneTab.Lyrics : null);
+            return;
+        }
+        NowPlaying.ShowsLyrics = show;
+        UpdatePaneButtons();
+    }
+
+    private void UpdatePaneButtons() =>
+        Bar.SetPaneState(IsNowPlayingOpen ? NowPlaying.ShowsLyrics : OpenPane == SidePaneTab.Lyrics, OpenPane == SidePaneTab.UpNext);
+
+    /// <summary>Opens the right pane on <paramref name="tab"/>, or closes it (null). While Now Playing is open the pane
+    /// beside it is the queue's; the lyrics show in its middle.</summary>
     public void ShowPane(SidePaneTab? tab)
     {
-        // Now Playing open: its card beside the cover shows the lyrics or the queue instead (no tab: the cover alone).
-        if (IsNowPlayingOpen)
+        if (IsNowPlayingOpen && tab == SidePaneTab.Lyrics)
         {
-            // Closing the queue there goes back to the lyrics.
-            if (tab is null && NowPlaying.Panel == SidePaneTab.UpNext) tab = SidePaneTab.Lyrics;
-            NowPlaying.Panel = tab;
-            Bar.SetPaneState(tab);
+            ShowLyrics(true);
             return;
         }
         if (tab is { } t)
@@ -896,11 +944,15 @@ public sealed partial class ShellPage : Page
         {
             SidePane.Visibility = Visibility.Collapsed;
         }
-        Bar.SetPaneState(tab);
+        UpdatePaneButtons();
         LayoutForWidth(ActualWidth);
     }
 
-    public void TogglePane(SidePaneTab tab) => ShowPane((IsNowPlayingOpen ? NowPlaying.Panel : OpenPane) == tab ? null : tab);
+    public void TogglePane(SidePaneTab tab)
+    {
+        if (IsNowPlayingOpen && tab == SidePaneTab.Lyrics) ShowLyrics(!NowPlaying.ShowsLyrics);
+        else ShowPane(OpenPane == tab ? null : tab);
+    }
 
     /// <summary>The pane pushes the content aside (pages then lay out for the narrower width); only a window too narrow
     /// to leave a page beside it lays the pane over the content.</summary>
@@ -935,6 +987,9 @@ public sealed partial class ShellPage : Page
         await UpdateSuggestionsAsync(SearchBox, text);
         SearchBox.IsSuggestionListOpen = true;
     }
+
+    /// <summary>Debug self-test: the navigation pane, as the title bar's button opens and closes it.</summary>
+    public void SetNavigationOpen(bool open) => Nav.IsPaneOpen = open;
 
     public void CloseSuggestions()
     {

@@ -19,29 +19,36 @@ public sealed partial class NowPlayingView : UserControl
 
     public event Action? CloseRequested;
 
-    /// <summary>What the card beside the cover shows: the lyrics, Playing Next, or nothing (the cover alone, centered).
-    /// The bar's Lyrics and queue buttons switch it while Now Playing is open.</summary>
-    public SidePaneTab? Panel
+    /// <summary>The lyrics in the middle instead of the cover (the bar's Lyrics button); kept while the app runs. A song
+    /// without lyrics shows its cover all the same.</summary>
+    public bool ShowsLyrics
     {
-        get => _panel;
+        get;
         set
         {
-            _panel = value;
-            Lyrics.Visibility = value == SidePaneTab.Lyrics ? Visibility.Visible : Visibility.Collapsed;
-            var queue = value == SidePaneTab.UpNext;
-            UpNextList.Visibility = queue ? Visibility.Visible : Visibility.Collapsed;
-            UpNextEmpty.Visibility = queue && Player.UpNext.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            LyricsHeading.Text = queue ? Strings.T("Playing Next") : Strings.T("Lyrics");
-            LayoutFor(new Windows.Foundation.Size(ActualWidth, ActualHeight));
-            if (value == SidePaneTab.Lyrics && _shown) DispatcherQueue.TryEnqueue(() => Lyrics.ScrollTo(Player.CurrentLyricIndex, animate: false));
+            if (field == value) return;
+            field = value;
+            UpdateMiddle(animate: true);
         }
     }
 
-    private SidePaneTab? _panel = SidePaneTab.Lyrics;
+    private bool LyricsInMiddle => ShowsLyrics && Player.HasTrack && !Player.NoLyrics;
 
-    private void UpNextList_ItemClick(object sender, ItemClickEventArgs e)
+    /// <summary>The cover or the lyrics. While the next song's lyrics load the card stays (it says so), so the cover
+    /// doesn't flash up between two songs.</summary>
+    private void UpdateMiddle(bool animate)
     {
-        if (e.ClickedItem is QueueRow row) Player.Play(row);
+        var lyrics = LyricsInMiddle;
+        var note = ShowsLyrics && Player.NoLyrics ? Visibility.Visible : Visibility.Collapsed;
+        if (LyricsNote.Visibility != note) LyricsNote.Visibility = note;
+        if (lyrics == (LyricsCard.Visibility == Visibility.Visible)) return;
+        LyricsCard.Visibility = lyrics ? Visibility.Visible : Visibility.Collapsed;
+        ArtPanel.Visibility = lyrics ? Visibility.Collapsed : Visibility.Visible;
+        if (lyrics) DispatcherQueue.TryEnqueue(() => Lyrics.ScrollTo(Player.CurrentLyricIndex, animate: false));
+        if (!animate || !_shown || !Motion.Enabled) return;
+        var story = new Storyboard();
+        Add(story, lyrics ? LyricsCard : ArtPanel, "Opacity", 0, 1, 260, new CubicEase { EasingMode = EasingMode.EaseOut });
+        story.Begin();
     }
 
     public NowPlayingView()
@@ -49,7 +56,6 @@ public sealed partial class NowPlayingView : UserControl
         InitializeComponent();
         OpenMusic.App.Services.Strings.Localize(this);
         Lyrics.Large = true;
-        LyricsHeading.Text = Strings.T("Lyrics");
         SizeChanged += (_, e) => LayoutFor(e.NewSize);
         Player.PaletteChanged += p =>
         {
@@ -110,8 +116,8 @@ public sealed partial class NowPlayingView : UserControl
             case nameof(PlayerViewModel.Service) or nameof(PlayerViewModel.ServiceName):
                 UpdateServiceMark();
                 break;
-            case nameof(PlayerViewModel.NoLyrics) or nameof(PlayerViewModel.HasLyrics):
-                LayoutFor(new Windows.Foundation.Size(ActualWidth, ActualHeight));
+            case nameof(PlayerViewModel.NoLyrics) or nameof(PlayerViewModel.HasTrack):
+                UpdateMiddle(animate: true);
                 break;
             case nameof(PlayerViewModel.IsPlaying):
                 // Playing, the cover sits full size; paused, it settles back a little (as on the iPhone).
@@ -256,23 +262,11 @@ public sealed partial class NowPlayingView : UserControl
         story.Begin();
     }
 
-    /// <summary>Keeps the cover square and as large as fits; narrow windows, and songs without lyrics, drop the lyrics
-    /// card and center the cover.</summary>
+    /// <summary>Keeps the cover square and as large as fits between the navigation and the queue.</summary>
     private void LayoutFor(Windows.Foundation.Size size)
     {
         if (size.Width <= 0) return;
-        // The lyrics card only once lyrics are found: while they load (and for a song without any) the cover stays
-        // alone in the middle, so it doesn't flash up and vanish again with every song.
-        var narrow = size.Width < 900 || _panel is null || _panel == SidePaneTab.Lyrics && !Player.HasLyrics;
-        if (_panel == SidePaneTab.UpNext) UpNextEmpty.Visibility = Player.UpNext.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        LyricsColumn.Width = narrow ? new GridLength(0) : new GridLength(6, GridUnitType.Star);
-        Layout.ColumnSpacing = narrow ? 0 : 64;
-        ArtColumn.MaxWidth = narrow ? double.PositiveInfinity : 600;
-        LyricsCard.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
-        CoverHost.HorizontalAlignment = narrow ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-        var width = Math.Min(size.Width, Layout.MaxWidth);
-        var columnWidth = narrow ? width - 112 : Math.Min(600, (width - 168) * 5 / 11);
-        _side = Math.Max(160, Math.Min(Math.Min(columnWidth, 580), size.Height - 260));
+        _side = Math.Max(160, Math.Min(Math.Min(size.Width - 112, 580), size.Height - 260));
         foreach (var cover in CoverHost.Children.OfType<Border>())
         {
             cover.Width = _side;
@@ -281,7 +275,6 @@ public sealed partial class NowPlayingView : UserControl
         CoverHost.Width = _side;
         CoverHost.Height = _side;
         ArtPanel.MaxWidth = _side;
-        ArtPanel.HorizontalAlignment = narrow ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();

@@ -155,6 +155,19 @@ public static class Appearance
         return Color.FromArgb(255, (byte)((r + m) * 255), (byte)((g + m) * 255), (byte)((b + m) * 255));
     }
 
+    /// <summary>The navigation pane laid over the page (narrower windows) needs a ground of its own; the strip of icons
+    /// and the pane beside the page sit on the shell.</summary>
+    public static void SetNavigationOverPage(bool over)
+    {
+        foreach (var theme in new[] { "Dark", "Light" })
+        {
+            if (Find(theme, "NavigationViewDefaultPaneBackground") is not { } brush || Find(theme, "NavPaneBackgroundBrush") is not { } pane) continue;
+            var color = pane.Color;
+            color.A = over ? (byte)0xFF : (byte)0;
+            brush.Color = color;
+        }
+    }
+
     private static SolidColorBrush? Find(string theme, string key) => Lookup(theme, key) as SolidColorBrush;
 
     /// <summary>A theme brush for the window's current theme (the app's own theme can differ from Windows').</summary>
@@ -170,7 +183,8 @@ public static class Appearance
         {
             if (dictionary.ThemeDictionaries.TryGetValue(theme, out var t) && t is ResourceDictionary rd && rd.TryGetValue(key, out var b))
                 return b;
-            foreach (var merged in dictionary.MergedDictionaries)
+            // The last one wins, as in XAML: WinUI's own brushes come first, Songless's (Theme.xaml) replace them.
+            foreach (var merged in dictionary.MergedDictionaries.Reverse())
                 if (In(merged, theme, key) is { } found) return found;
             return null;
         }

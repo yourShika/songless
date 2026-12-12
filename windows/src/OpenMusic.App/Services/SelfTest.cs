@@ -59,6 +59,7 @@ public static class SelfTest
                 break;
             case "pane": shell.ShowPane(arg switch { "lyrics" => SidePaneTab.Lyrics, "queue" => SidePaneTab.UpNext, _ => null }); break;
             case "nowplaying": shell.ShowNowPlaying(arg != "off"); break;
+            case "navpane": shell.SetNavigationOpen(arg != "off"); break;
             case "mini":
                 if (arg == "off") window.MiniPlayer?.Close();
                 else window.ShowMiniPlayer();

@@ -173,11 +173,11 @@ public sealed partial class NowPlayingBar : UserControl
 
     private void MiniButton_Click(object sender, RoutedEventArgs e) => MiniPlayerRequested?.Invoke();
 
-    /// <summary>Reflects the right pane's state on the two toggles.</summary>
-    public void SetPaneState(SidePaneTab? tab)
+    /// <summary>Reflects on the two toggles whether the lyrics and the queue show (with Now Playing open, both can).</summary>
+    public void SetPaneState(bool lyrics, bool queue)
     {
-        LyricsButton.IsChecked = tab == SidePaneTab.Lyrics;
-        QueueButton.IsChecked = tab == SidePaneTab.UpNext;
+        LyricsButton.IsChecked = lyrics;
+        QueueButton.IsChecked = queue;
     }
 
     public void SetNowPlayingOpen(bool open)
