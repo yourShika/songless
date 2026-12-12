@@ -137,6 +137,14 @@ public sealed class EqualizerSettings
 
     [JsonIgnore] public EqualizerPreset? CurrentPreset => EqualizerPresets.Parse(Preset);
 
+    /// <summary>A preset picked by the listener: it's meant to be heard, so the equalizer goes on with it (where this
+    /// device has one). Reset uses <see cref="Apply"/>, which leaves the switch alone.</summary>
+    public void Pick(EqualizerPreset preset, bool available = true)
+    {
+        Apply(preset);
+        if (available) IsOn = true;
+    }
+
     public void Apply(EqualizerPreset preset)
     {
         Gains = preset.Gains();
