@@ -148,6 +148,10 @@
     <value>Playlista Songless może zawierać utwory z każdego serwisu; każdy gra przez własny.</value>
     <comment>A Songless Playlist can hold songs from every service; each plays through its own.</comment>
   </data>
+  <data name="T_069474E5" xml:space="preserve">
+    <value>Odtwarza pobrane utwory losowo (bez shuffle=1: po kolei)</value>
+    <comment>Shuffle your downloads (without shuffle=1: in order)</comment>
+  </data>
   <data name="T_06AE2186" xml:space="preserve">
     <value>Nie udało się zsynchronizować</value>
     <comment>Couldn't sync</comment>
@@ -167,6 +171,10 @@
   <data name="T_06C78550" xml:space="preserve">
     <value>Pobrane utwory, ich teksty i klipy Canvas zostaną usunięte z tego komputera. Polubione utwory i playlisty zostają.</value>
     <comment>The saved songs, their lyrics and Canvas clips are deleted from this PC. Your liked songs and playlists stay.</comment>
+  </data>
+  <data name="T_06CA10E0" xml:space="preserve">
+    <value>Ustawia głośność, od 0 do 100</value>
+    <comment>Set the volume, 0 to 100</comment>
   </data>
   <data name="T_06F527B2" xml:space="preserve">
     <value>Kolor {0}</value>
@@ -311,6 +319,10 @@
   <data name="T_0ACD99A6" xml:space="preserve">
     <value>Brak zalogowania w Spotify.</value>
     <comment>Not signed in to Spotify.</comment>
+  </data>
+  <data name="T_0ACE4FA3" xml:space="preserve">
+    <value>Powtarza kolejkę (mode=one: utwór, mode=off: wyłącza)</value>
+    <comment>Repeat the queue (mode=one: the song, mode=off: off)</comment>
   </data>
   <data name="T_0AEE0422" xml:space="preserve">
     <value>{0} był twoim największym miesiącem.</value>
@@ -736,6 +748,10 @@
     <value>Ten link nie prowadzi do muzyki, którą Songless może otworzyć.</value>
     <comment>This link doesn't lead to music Songless can open.</comment>
   </data>
+  <data name="T_16C132C8" xml:space="preserve">
+    <value>Szuka tekstu po q=</value>
+    <comment>Search for what you write after q=</comment>
+  </data>
   <data name="T_16E6537C" xml:space="preserve">
     <value>Wyloguj na tym iPhonie</value>
     <comment>Sign Out on This iPhone</comment>
@@ -879,6 +895,10 @@
   <data name="T_1B510A1D" xml:space="preserve">
     <value>Nie wczytano całej playlisty</value>
     <comment>The Whole Playlist Couldn't Be Loaded</comment>
+  </data>
+  <data name="T_1B76D68F" xml:space="preserve">
+    <value>Umieść jeden z tych linków w skrócie na pulpicie, narzędziu do skrótów klawiszowych, przycisku Stream Deck lub zakładce przeglądarki: otwarcie go wykonuje polecenie w Songless. Większość nie rusza okna; playlista, otwierany link i wyszukiwanie wysuwają je na wierzch. Kliknij link, aby go skopiować.</value>
+    <comment>Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Most leave the window where it is; a playlist, an opened link and a search bring it up. Click a link to copy it.</comment>
   </data>
   <data name="T_1B8882C0" xml:space="preserve">
     <value>Ukrywa dopiski takie jak (Official Video) czy [Lyrics] w tytułach utworów. Same utwory pozostają bez zmian.</value>
@@ -1724,6 +1744,10 @@
     <value>Szukaj utworów, albumów, wykonawców</value>
     <comment>Search songs, albums, artists</comment>
   </data>
+  <data name="T_33C09C80" xml:space="preserve">
+    <value>Nic nie znaleziono dla „{0}”</value>
+    <comment>Nothing found for “{0}”</comment>
+  </data>
   <data name="T_33F51201" xml:space="preserve">
     <value>Przenieś „{0}”</value>
     <comment>Convert “{0}”</comment>
@@ -1944,6 +1968,10 @@
     <value>Odpowiedź logowania nie pasowała do żądania. Spróbuj ponownie.</value>
     <comment>Sign-in response didn't match the request. Try again.</comment>
   </data>
+  <data name="T_39C9F90D" xml:space="preserve">
+    <value>Odtwarza playlistę lub miks według nazwy z jednego serwisu (youtube, spotify, soundcloud lub songless)</value>
+    <comment>Play a playlist or mix by name from one service (youtube, spotify, soundcloud or songless)</comment>
+  </data>
   <data name="T_39F75C76" xml:space="preserve">
     <value>Kontynuuj z {0}</value>
     <comment>Continue from {0}</comment>
@@ -2139,10 +2167,6 @@
   <data name="T_4165F1B6" xml:space="preserve">
     <value>Zaloguj się w YouTube Music</value>
     <comment>Sign In to YouTube Music</comment>
-  </data>
-  <data name="T_419A380C" xml:space="preserve">
-    <value>Umieść jeden z tych linków w skrócie na pulpicie, narzędziu do skrótów klawiszowych, przycisku Stream Deck lub zakładce przeglądarki: otwarcie go wykonuje polecenie w Songless. Odtwarzanie, pauza, następny, poprzedni i „Lubię to” nie ruszają okna. Kliknij link, aby go skopiować.</value>
-    <comment>Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Play, pause, next, previous and Like leave the window where it is. Click a link to copy it.</comment>
   </data>
   <data name="T_419E9C59" xml:space="preserve">
     <value>Dzięki Songless Hub ten komputer i Twój iPhone widzą, co gra na drugim urządzeniu, sterują nim i przenoszą odtwarzanie między sobą.</value>
@@ -3484,6 +3508,10 @@
     <value>{0} nie mógł uruchomić się ponownie sam ({1}). Zamknij go i otwórz ponownie; konfiguracja będzie kontynuowana tutaj.</value>
     <comment>{0} couldn't restart by itself ({1}). Close it and open it again; setup continues here.</comment>
   </data>
+  <data name="T_6C11A36E" xml:space="preserve">
+    <value>Rozpoczyna sesję prywatną (on=0: kończy ją)</value>
+    <comment>Start a Private Session (on=0: end it)</comment>
+  </data>
   <data name="T_6C24B457" xml:space="preserve">
     <value>wykonawców</value>
     <comment>artists</comment>
@@ -3639,6 +3667,10 @@
   <data name="T_719CDE04" xml:space="preserve">
     <value>Nie udało się wyciąć Canvas: {0}</value>
     <comment>Couldn't cut the Canvas: {0}</comment>
+  </data>
+  <data name="T_71CB5AEB" xml:space="preserve">
+    <value>Włącza Flow (on=0: wyłącza, bez on: przełącza)</value>
+    <comment>Flow on (on=0: off, without on: switch over)</comment>
   </data>
   <data name="T_71DB7E5D" xml:space="preserve">
     <value>Porównaj kody</value>
@@ -5908,6 +5940,10 @@
     <value>Dodano do „{0}”</value>
     <comment>Added to {0}</comment>
   </data>
+  <data name="T_BD910479" xml:space="preserve">
+    <value>Włącza wyłącznik czasowy (minutes=end: na końcu utworu, minutes=0: wyłączony)</value>
+    <comment>Start the sleep timer (minutes=end: at the end of the song, minutes=0: off)</comment>
+  </data>
   <data name="T_BD94C134" xml:space="preserve">
     <value>Wyrównywanie głośności</value>
     <comment>Sound Check</comment>
@@ -6360,6 +6396,10 @@
     <value>{0} nie może tego odtworzyć.</value>
     <comment>{0} couldn't play it.</comment>
   </data>
+  <data name="T_CF0F37D1" xml:space="preserve">
+    <value>Uruchamia radio odtwarzanego utworu</value>
+    <comment>Start the radio of the song that's playing</comment>
+  </data>
   <data name="T_CF120350" xml:space="preserve">
     <value>Wpisz adres i kod, które pokazuje hub, albo wklej jego link parowania.</value>
     <comment>Enter the address and code your hub shows, or paste its pairing link.</comment>
@@ -6399,6 +6439,10 @@
   <data name="T_CFCEBE83" xml:space="preserve">
     <value>Znalezione utwory: {0}</value>
     <comment>{0} songs matched</comment>
+  </data>
+  <data name="T_CFEBE401" xml:space="preserve">
+    <value>Nie ma playlisty ani miksu o nazwie „{0}”</value>
+    <comment>No playlist or mix called “{0}”</comment>
   </data>
   <data name="T_D0109269" xml:space="preserve">
     <value>Przejście po tym utworze</value>
@@ -6463,6 +6507,10 @@
   <data name="T_D2A565E8" xml:space="preserve">
     <value>Z SoundCloud. Ograniczenie wiekowe na YouTube.</value>
     <comment>From SoundCloud. Age-restricted on YouTube.</comment>
+  </data>
+  <data name="T_D2A7FE57" xml:space="preserve">
+    <value>Wznawia odtwarzanie od miejsca zatrzymania</value>
+    <comment>Go on playing where you stopped</comment>
   </data>
   <data name="T_D2AD1B30" xml:space="preserve">
     <value>Resetuj pozycje</value>
@@ -6623,6 +6671,10 @@
   <data name="T_D6B04869" xml:space="preserve">
     <value>Zamknij „Teraz odtwarzane” lub panel</value>
     <comment>Close Now Playing or the Pane</comment>
+  </data>
+  <data name="T_D6B7735E" xml:space="preserve">
+    <value>Odtwarza najlepsze trafienie dla tekstu po q=</value>
+    <comment>Play the best match for what you write after q=</comment>
   </data>
   <data name="T_D6D20200" xml:space="preserve">
     <value>Stacja utworu</value>
@@ -6868,6 +6920,10 @@
     <value>Słuchacz dzienny: muzyka towarzyszy ci przez cały dzień.</value>
     <comment>Daytime Listener: your music keeps you company through the day.</comment>
   </data>
+  <data name="T_DEF78D50" xml:space="preserve">
+    <value>Włącza odtwarzanie losowe (on=0: wyłącza, bez on: przełącza)</value>
+    <comment>Shuffle on (on=0: off, without on: switch over)</comment>
+  </data>
   <data name="T_DF26EED1" xml:space="preserve">
     <value>{0} (z {1})</value>
     <comment>{0} (from {1})</comment>
@@ -6971,6 +7027,10 @@
   <data name="T_E323F1D1" xml:space="preserve">
     <value>Paruj</value>
     <comment>Pair</comment>
+  </data>
+  <data name="T_E3C750A3" xml:space="preserve">
+    <value>Odtwarza polubione utwory losowo (bez shuffle=1: po kolei)</value>
+    <comment>Shuffle your liked songs (without shuffle=1: in order)</comment>
   </data>
   <data name="T_E3DE626A" xml:space="preserve">
     <value>Flow wł.</value>

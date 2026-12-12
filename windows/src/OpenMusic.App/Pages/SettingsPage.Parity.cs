@@ -51,7 +51,7 @@ public sealed partial class SettingsPage
         }
         Body.Children.Add(new TextBlock
         {
-            Text = T("Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Play, pause, next, previous and Like leave the window where it is. Click a link to copy it."),
+            Text = T("Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Most leave the window where it is; a playlist, an opened link and a search bring it up. Click a link to copy it."),
             Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 8, 4, 0),
         });
     }

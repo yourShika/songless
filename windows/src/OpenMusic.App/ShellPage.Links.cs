@@ -59,6 +59,9 @@ public sealed partial class ShellPage
             case SonglessCommand.Open { Link: var target }:
                 OpenLink(target);
                 break;
+            default:
+                RunAutomation(command);
+                break;
         }
     }
 
