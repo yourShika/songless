@@ -9,7 +9,8 @@ namespace OpenMusic.App.Services;
 /// <c>play-one &lt;n&gt;</c> its first song alone, <c>queue-album &lt;n&gt;</c> adds it to the queue, <c>earlier &lt;n&gt;</c>
 /// brings the n-th earlier queue back and <c>player-state</c> logs what plays and which queues are kept. <c>tempo &lt;rate&gt;
 /// [free]</c> sets the tempo (free: the pitch goes with it), <c>tempo-panel</c> opens its panel, <c>remember</c> keeps it for
-/// the song; <c>trim &lt;start&gt;-&lt;end&gt;</c> sets the song's own start and end, <c>trim-edit</c> shows both handles;
+/// the song; <c>trim &lt;start&gt;-&lt;end&gt;</c> sets the song's own start and end, <c>trim-edit</c> shows both handles,
+/// <c>trim-here start|end</c> is Start Here and End Here, <c>adjust-menu</c> logs what the song's menu offers of all this;
 /// <c>song-menu</c> opens the song's menu at the bar; <c>soft-next on|off</c> is Settings' Soft Next.
 /// </summary>
 internal static class SelfTestPlayer
@@ -48,6 +49,8 @@ internal static class SelfTestPlayer
                 player.SetTrim(player.Current!, SongTrim.Of(ends[0], ends[1]));
                 return true;
             }
+            case "trim-here": MediaMenus.TrimHere(player.Current!, player.CurrentTime, arg == "start"); return true;
+            case "adjust-menu": Log.Info($"selftest: adjust-menu {MediaMenus.DescribeAdjustItems(player.Current!)}"); return true;
             case "trim-edit": ShellPage.Current.EditTrim(arg != "off"); return true;
             case "song-menu": ShellPage.Current.ShowSongMenu(); return true;
             case "soft-next":

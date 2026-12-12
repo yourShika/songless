@@ -55,13 +55,23 @@ public static partial class MediaMenus
         menu.Items.Add(sub);
     }
 
+#if DEBUG
+    internal static string DescribeAdjustItems(Track track)
+    {
+        var menu = new MenuFlyout();
+        AddAdjustItems(menu, track);
+        return string.Join(" | ", menu.Items.Select(i => i is MenuFlyoutSubItem sub
+            ? $"{sub.Text}: {string.Join(", ", sub.Items.OfType<MenuFlyoutItem>().Select(s => s.Text))}" : (i as MenuFlyoutItem)?.Text));
+    }
+#endif
+
     internal static MenuFlyoutItem RemoveTrimItem(Track? track) => Item(T("Remove Start and End"), RemoveGlyph, "MenuRemoveTrim", () =>
     {
         TrimHandles.Edit(false);
         if (track is not null) ChangeTrim(track, () => S.Player.SetTrim(track, SongTrim.None) ? T("The song plays from start to end again.") : null);
     });
 
-    private static void TrimHere(Track track, double at, bool start)
+    internal static void TrimHere(Track track, double at, bool start)
     {
         // The song may have changed while the menu was open.
         if (!IsPlayingNow(track)) return;

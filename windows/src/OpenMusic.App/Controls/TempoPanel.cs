@@ -17,7 +17,7 @@ internal static class TempoPanel
 {
     private static PlayerController Player => App.Services.Player;
 
-    /// <summary>"1.25×", in the app's language ("1,25×").</summary>
+    /// <summary>"1.25×", as the region writes numbers ("1,25×").</summary>
     public static string Label(double rate) => rate.ToString("0.##", CultureInfo.CurrentCulture) + "×";
 
     public static Flyout Build()
