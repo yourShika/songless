@@ -55,6 +55,10 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     private int _standbyGeneration;
     /// <summary>The song being opened early (one try per song).</summary>
     private string? _standbyFor;
+    /// <summary>The next song a new link was already asked for, after the service refused the remembered one.</summary>
+    private string? _standbyRefreshed;
+    /// <summary>The song whose stream died while it played, and when it was loaded again for it.</summary>
+    private (string TrackId, DateTime At)? _recovered;
     /// <summary>The song that took over in a crossfade: the controller's next load of it adopts it.</summary>
     private string? _handedOffTrackId;
 
@@ -196,7 +200,8 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         }
     }
 
-    private async Task LoadCoreAsync(Track track, double startAt, bool autoplay, CancellationToken ct)
+    /// <param name="fresh">Ask the service for a new link at once: the one it gave died while the song played.</param>
+    private async Task LoadCoreAsync(Track track, double startAt, bool autoplay, CancellationToken ct, bool fresh = false)
     {
         var gen = ++_generation;
         _handedOffTrackId = null;
@@ -223,30 +228,38 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         }
         DropStandby();
 
-        var stream = await _resolver.ResolveStreamAsync(track, false, ct);
-        ct.ThrowIfCancellationRequested();
-        if (gen != _generation) throw new OperationCanceledException();
-        if (stream.Duration is { } known) OnDurationResolved?.Invoke(track.Id, known);
-
-        MediaSource source;
-        try
+        PlayableStream stream;
+        // Twice at most: a link the service refuses (a remembered one can die before it expires) is asked for anew once.
+        for (; ; fresh = true)
         {
-            source = await CreateSourceAsync(stream, ct);
+            stream = await _resolver.ResolveStreamAsync(track, fresh, ct);
+            ct.ThrowIfCancellationRequested();
+            if (gen != _generation) throw new OperationCanceledException();
+            if (stream.Duration is { } known) OnDurationResolved?.Invoke(track.Id, known);
+            try
+            {
+                var source = await CreateSourceAsync(stream, ct);
+                if (gen != _generation)
+                {
+                    source.Dispose();
+                    throw new OperationCanceledException();
+                }
+                ReplaceSource(source);
+                var item = new MediaPlaybackItem(source);
+                _item = item;
+                await OpenAsync(Active, item, ct);
+                break;
+            }
+            catch (Exception e) when (!fresh && gen == _generation && !ct.IsCancellationRequested && LinkRefused(stream, e))
+            {
+                Log.Info($"engine: the stream for {track.Title} was refused ({e.Message}), asking for a new link");
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                Log.Error($"engine: couldn't open the stream for {track.Title}", e);
+                throw;
+            }
         }
-        catch (Exception e) when (e is not OperationCanceledException)
-        {
-            Log.Error($"engine: couldn't open the stream for {track.Title}", e);
-            throw;
-        }
-        if (gen != _generation)
-        {
-            source.Dispose();
-            throw new OperationCanceledException();
-        }
-        ReplaceSource(source);
-        var item = new MediaPlaybackItem(source);
-        _item = item;
-        await OpenAsync(Active, item, ct);
         // The open may have completed just before a cancellation arrived: the task can't be cancelled any more, so check.
         ct.ThrowIfCancellationRequested();
         if (gen != _generation) throw new OperationCanceledException();
@@ -254,6 +267,11 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         Duration = natural > 0 ? natural : stream.Duration ?? track.Duration;
         Opened(startAt);
     }
+
+    /// <summary>Whether a new link may help: the server turned this one away, or the player couldn't open it. Not for a
+    /// file, nor without an answer at all (offline).</summary>
+    private static bool LinkRefused(PlayableStream stream, Exception e) =>
+        !stream.Url.IsFile && e is HttpRequestException { StatusCode: not null } or ProviderException { Kind: ProviderErrorKind.Unplayable };
 
     private void Opened(double startAt)
     {
@@ -521,9 +539,22 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         {
             // Opened ahead, in the background (the song's own load asks YouTube when it's due).
             PlayableStream stream;
+            MediaSource source;
             using (YouTubeBotCheck.Background()) stream = await _resolver.ResolveStreamAsync(track, false, CancellationToken.None);
             if (gen != _standbyGeneration) return;
-            var source = await CreateSourceAsync(stream, CancellationToken.None);
+            try
+            {
+                source = await CreateSourceAsync(stream, CancellationToken.None);
+            }
+            catch (Exception e) when (gen == _standbyGeneration && _standbyRefreshed != track.Id && LinkRefused(stream, e))
+            {
+                // A refused link: a new one, once per song (the retries after that use what is remembered).
+                _standbyRefreshed = track.Id;
+                Log.Info($"engine: the stream for {track.Title} was refused ({e.Message}), asking for a new link");
+                using (YouTubeBotCheck.Background()) stream = await _resolver.ResolveStreamAsync(track, true, CancellationToken.None);
+                if (gen != _standbyGeneration) return;
+                source = await CreateSourceAsync(stream, CancellationToken.None);
+            }
             if (gen != _standbyGeneration || !ReferenceEquals(player, Other) || _fade?.Outgoing is not null || _flowRun is not null)
             {
                 source.Dispose();
@@ -699,8 +730,41 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         if (!IsCurrent(from)) return;
         _opened = false;
         _ticker.Stop();
+        // Once per song and minute: again from here with a new link.
+        if (_track is { } track && _item?.Source.Uri?.IsFile != true
+            && !(_recovered is { } last && last.TrackId == track.Id && DateTime.UtcNow - last.At < TimeSpan.FromMinutes(1)))
+        {
+            _recovered = (track.Id, DateTime.UtcNow);
+            _ = Recover(track, CurrentTime);
+            return;
+        }
+        ReportFailed(message);
+    }
+
+    private void ReportFailed(string message)
+    {
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Failed));
         OnEvent?.Invoke(new PlaybackEvent.Failed(message));
+    }
+
+    private async Task Recover(Track track, double at)
+    {
+        Log.Info(FormattableString.Invariant($"engine: the stream for {track.Title} died at {at:F1}s, loading it again"));
+        OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Buffering));
+        var load = LoadCoreAsync(track, at, _wantsToPlay, CancellationToken.None, fresh: true);
+        var gen = _generation;
+        try
+        {
+            await load;
+        }
+        catch (OperationCanceledException)
+        {
+            // Another song was loaded meanwhile, or playback stopped.
+        }
+        catch (Exception e)
+        {
+            if (gen == _generation) ReportFailed(e.Message);
+        }
     }
 
     private void SessionStateChanged(object? from, MediaPlaybackState state)

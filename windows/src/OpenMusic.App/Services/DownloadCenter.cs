@@ -244,7 +244,18 @@ public sealed partial class DownloadCenter
                 _lastProgressTick = now;
                 Raise();
             });
-            var (file, bytes) = await Task.Run(() => FetchAsync(stream, Store.Folder, job.Id, progress, ct), ct);
+            string file;
+            long bytes;
+            try
+            {
+                (file, bytes) = await Task.Run(() => FetchAsync(stream, Store.Folder, job.Id, progress, ct), ct);
+            }
+            catch (HttpRequestException e) when (e.StatusCode is not null && (source ?? target).Provider == ProviderId.YouTubeMusic)
+            {
+                // The remembered link is dead: Retry asks for another.
+                _services.YouTube?.StreamResolver.Invalidate((source ?? target).ProviderID);
+                throw;
+            }
             if (!_active.ContainsKey(job.Id))
             {
                 // Cancelled as it finished.

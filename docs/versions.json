@@ -1638,5 +1638,13 @@
   "kind": "fix",
   "commit": "",
   "text": "Leaving full screen keeps the lyrics and Playing Next on screen in Now Playing"
+ },
+ {
+  "app": "windows",
+  "version": "1.46.03",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Songs YouTube cuts off with \"The stream answered 403\" play again: the link is checked to its end, a refused one is asked for anew once (then over HLS), also in the middle of a song"
  }
 ]

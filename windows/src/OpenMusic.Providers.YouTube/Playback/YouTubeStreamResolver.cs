@@ -77,18 +77,22 @@ public sealed class YouTubeStreamResolver : IStreamResolver
 
     /// <summary>
     /// Resolve (or reuse a cached resolution with more than 10 minutes left) and report which client produced it.
-    /// <paramref name="forceRefresh"/> drops the cached entry first: googlevideo can revoke a URL before it expires.
+    /// <paramref name="forceRefresh"/> drops the cached entry first: googlevideo can revoke a URL before it expires. A
+    /// direct URL it refused is followed by the HLS rendition (with the direct one behind it): googlevideo at times serves
+    /// only the start of every direct file of a session and answers 403 further in, so another direct URL would fail too.
     /// </summary>
     public async Task<StreamResolution> ResolveAsync(string videoId, bool forceRefresh = false, CancellationToken ct = default)
     {
         Task<StreamResolution> task;
         TaskCompletionSource<StreamResolution>? started = null;
         var userInitiated = !YouTubeBotCheck.InBackground;
+        var preference = Preference;
         lock (_lock)
         {
             if (forceRefresh)
             {
-                _cache.Remove(videoId);
+                _cache.Remove(videoId, out var refused);
+                if (refused is null || refused.Stream.MimeType != HlsMimeType) preference = StreamPreference.Hls;
             }
             else if (_cache.TryGetValue(videoId, out var hit) && hit.Stream.ExpiresAt is { } expiry && expiry - _time.GetUtcNow() > TimeSpan.FromSeconds(600))
             {
@@ -106,15 +110,15 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         }
         // The lookup starts outside the lock: nothing that can post to a synchronization context or block runs while
         // it's held.
-        if (started is not null) _ = RunAsync(videoId, userInitiated, started);
+        if (started is not null) _ = RunAsync(videoId, userInitiated, preference, started);
         return await task.WaitAsync(ct).ConfigureAwait(false);
     }
 
-    async Task RunAsync(string videoId, bool userInitiated, TaskCompletionSource<StreamResolution> done)
+    async Task RunAsync(string videoId, bool userInitiated, StreamPreference preference, TaskCompletionSource<StreamResolution> done)
     {
         try
         {
-            var result = await Task.Run(() => ResolveUncachedAsync(videoId, userInitiated, CancellationToken.None)).ConfigureAwait(false);
+            var result = await Task.Run(() => ResolveUncachedAsync(videoId, userInitiated, preference, CancellationToken.None)).ConfigureAwait(false);
             lock (_lock)
             {
                 _cache[videoId] = result;
@@ -150,7 +154,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         lock (_lock) _cache.Remove(videoId);
     }
 
-    async Task<StreamResolution> ResolveUncachedAsync(string videoId, bool userInitiated, CancellationToken ct)
+    async Task<StreamResolution> ResolveUncachedAsync(string videoId, bool userInitiated, StreamPreference preference, CancellationToken ct)
     {
         lock (_lock) _fetchCount++;
         if (_fetchOverride != null) return await _fetchOverride(videoId, ct).ConfigureAwait(false);
@@ -160,7 +164,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         var probing = YouTubeBotCheck.IsPaused;
         try
         {
-            var resolution = await ResolveOnceAsync(videoId, ct).ConfigureAwait(false);
+            var resolution = await ResolveOnceAsync(videoId, preference, ct).ConfigureAwait(false);
             YouTubeBotCheck.NoteAnswered();
             return resolution;
         }
@@ -177,7 +181,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
             await _client.RefreshVisitorAsync().ConfigureAwait(false);
             try
             {
-                var resolution = await ResolveOnceAsync(videoId, ct).ConfigureAwait(false);
+                var resolution = await ResolveOnceAsync(videoId, preference, ct).ConfigureAwait(false);
                 YouTubeBotCheck.NoteAnswered();
                 return resolution;
             }
@@ -209,7 +213,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         return clients;
     }
 
-    async Task<StreamResolution> ResolveOnceAsync(string videoId, CancellationToken ct)
+    async Task<StreamResolution> ResolveOnceAsync(string videoId, StreamPreference preference, CancellationToken ct)
     {
         var failures = new List<string>();
         foreach (var (name, profile) in ClientsInOrder())
@@ -225,7 +229,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
                     if (YouTubeBotCheck.IsBotCheck(info.Reason)) break;
                     continue;
                 }
-                if (await UsableAsync(info, name, profile, ct).ConfigureAwait(false) is { } resolution)
+                if (await UsableAsync(info, name, profile, preference, ct).ConfigureAwait(false) is { } resolution)
                 {
                     lock (_lock) _preferred = name;
                     return resolution;
@@ -240,7 +244,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         throw ProviderException.Unplayable(string.Join("; ", failures));
     }
 
-    async Task<StreamResolution?> UsableAsync(PlayerInfo info, string name, InnerTubeProfile profile, CancellationToken ct)
+    async Task<StreamResolution?> UsableAsync(PlayerInfo info, string name, InnerTubeProfile profile, StreamPreference preference, CancellationToken ct)
     {
         var expires = _time.GetUtcNow() + TimeSpan.FromSeconds(info.ExpiresIn ?? 6 * 3600);
         var headers = new Dictionary<string, string> { ["User-Agent"] = profile.UserAgent };
@@ -266,7 +270,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         {
             // Not from IOS: its direct formats need a PO token.
             if (name == "IOS" || mode == "hls" || info.BestDirectAudio is not { Url: { } url } format) return null;
-            if (!await ProbeAsync(url, headers, ct).ConfigureAwait(false)) return null;
+            if (!await ProbeAsync(url, format.ContentLength, headers, ct).ConfigureAwait(false)) return null;
             var stream = new PlayableStream(url)
             {
                 HttpHeaders = headers, ExpiresAt = expires, LoudnessDb = format.LoudnessDb ?? info.LoudnessDb, MimeType = format.MimeType,
@@ -275,17 +279,19 @@ public sealed class YouTubeStreamResolver : IStreamResolver
             return new StreamResolution(stream, name, format.Itag);
         }
 
-        return Preference == StreamPreference.Hls
+        return preference == StreamPreference.Hls
             ? await Hls().ConfigureAwait(false) ?? await Direct().ConfigureAwait(false)
             : await Direct().ConfigureAwait(false) ?? await Hls().ConfigureAwait(false);
     }
 
-    /// <summary>A 2-byte range request: googlevideo answers 403 when a URL needs a PO token or is bound elsewhere.</summary>
-    async Task<bool> ProbeAsync(Uri url, IReadOnlyDictionary<string, string> headers, CancellationToken ct)
+    /// <summary>A 2-byte range request: googlevideo answers 403 when a URL needs a PO token or is bound elsewhere. The
+    /// file's last two bytes when its length is known: a refused file often still serves its start.</summary>
+    async Task<bool> ProbeAsync(Uri url, long? length, IReadOnlyDictionary<string, string> headers, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         foreach (var (k, v) in headers) request.Headers.TryAddWithoutValidation(k, v);
-        request.Headers.TryAddWithoutValidation("Range", "bytes=0-1");
+        var from = length is > 2 ? length.Value - 2 : 0;
+        request.Headers.TryAddWithoutValidation("Range", string.Create(CultureInfo.InvariantCulture, $"bytes={from}-{from + 1}"));
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(8));
         try

@@ -20,6 +20,10 @@ internal sealed class FakeYouTube
         public string? Reason;
         public bool Direct = true;
         public HttpStatusCode Probe = HttpStatusCode.PartialContent;
+        /// <summary>The direct file's length as the player answer gives it; its last bytes are then probed, and answer
+        /// <see cref="EndProbe"/>.</summary>
+        public long? Length;
+        public HttpStatusCode EndProbe = HttpStatusCode.PartialContent;
         public bool Hls;
         public bool HlsMediaLoads = true;
     }
@@ -63,11 +67,13 @@ internal sealed class FakeYouTube
                 };
                 if (a.Direct)
                 {
-                    formats.Add(new JsonObject
+                    var direct = new JsonObject
                     {
                         ["itag"] = 140, ["mimeType"] = "audio/mp4; codecs=\"mp4a.40.2\"", ["bitrate"] = 130000, ["averageBitrate"] = 129000,
                         ["url"] = $"https://rr1.googlevideo.com/{client}/140/{videoId}", ["loudnessDb"] = -1.5,
-                    });
+                    };
+                    if (a.Length is { } length) direct["contentLength"] = length.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    formats.Add(direct);
                 }
                 var streaming = new JsonObject { ["adaptiveFormats"] = formats, ["expiresInSeconds"] = "21540" };
                 if (a.Hls) streaming["hlsManifestUrl"] = $"https://manifest.googlevideo.com/{client}/master/{videoId}.m3u8";
@@ -90,6 +96,11 @@ internal sealed class FakeYouTube
         if (r.Url.Host == "rr1.googlevideo.com")
         {
             var client = r.Url.Segments[1].TrimEnd('/');
+            if (Answers[client].Length is { } length)
+            {
+                Assert.Equal($"bytes={length - 2}-{length - 1}", r.Headers["Range"]);
+                return FakeHandler.Status(Answers[client].EndProbe);
+            }
             Assert.Equal("bytes=0-1", r.Headers["Range"]);
             return FakeHandler.Status(Answers[client].Probe);
         }
@@ -171,6 +182,43 @@ public class StreamResolverFallbackTests : IDisposable
         fake2.Answers["VISIONOS"].Probe = HttpStatusCode.Forbidden;
         var r2 = await resolver2.ResolveAsync("vid1");
         Assert.Equal("ANDROID_VR", r2.Client);
+    }
+
+    /// <summary>googlevideo at times serves a direct file's start and answers 403 further in (2026-12-12): its end is
+    /// probed, so such a URL is never handed out.</summary>
+    [Fact]
+    public async Task FileRefusedAtItsEndFallsBackToHls()
+    {
+        var (resolver, fake, _) = Make();
+        fake.Answers["VISIONOS"].Length = 2_104_535;
+        fake.Answers["VISIONOS"].Hls = true;
+        Assert.Equal("VISIONOS", (await resolver.ResolveAsync("vid1")).Client);
+        fake.Answers["VISIONOS"].EndProbe = HttpStatusCode.Forbidden;
+        Assert.Equal("VISIONOS HLS", (await resolver.ResolveAsync("vid2")).Client);
+    }
+
+    /// <summary>A direct URL the player was refused is followed by HLS, that one (refused too) by the direct URL again;
+    /// what the last lookup gave is remembered.</summary>
+    [Fact]
+    public async Task ForcedRefreshSwitchesTheRendition()
+    {
+        var (resolver, fake, _) = Make();
+        fake.Answers["VISIONOS"].Hls = true;
+        Assert.Equal("VISIONOS", (await resolver.ResolveAsync("vid1")).Client);
+        Assert.Equal("VISIONOS HLS", (await resolver.ResolveAsync("vid1", forceRefresh: true)).Client);
+        Assert.Equal("VISIONOS HLS", (await resolver.ResolveAsync("vid1")).Client);
+        Assert.Equal("VISIONOS", (await resolver.ResolveAsync("vid1", forceRefresh: true)).Client);
+        Assert.Equal(3, fake.PlayerCalls().Count);
+    }
+
+    /// <summary>Without an HLS rendition a forced lookup still gives a new direct URL.</summary>
+    [Fact]
+    public async Task ForcedRefreshWithoutHlsGivesADirectUrl()
+    {
+        var (resolver, fake, _) = Make();
+        await resolver.ResolveAsync("vid1");
+        Assert.Equal("VISIONOS", (await resolver.ResolveAsync("vid1", forceRefresh: true)).Client);
+        Assert.Equal(2, fake.PlayerCalls().Count);
     }
 
     /// <summary>IOS's direct formats need a PO token: only its HLS is used, even when the direct URL would probe fine.</summary>
