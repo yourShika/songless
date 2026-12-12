@@ -11,6 +11,7 @@
             <TextBlock Text="Devices" Style="{StaticResource PageTitleTextStyle}" />
             <TextBlock Text="Pick up on this PC what another device is playing, or send what's playing here to it." Style="{StaticResource SecondaryBodyTextStyle}" TextWrapping="Wrap" Margin="0,0,0,12" />
             <controls:DevicesView />
+            <StackPanel x:Name="Together" Spacing="4" Margin="0,16,0,0" />
         </StackPanel>
     </ScrollViewer>
 </Page>

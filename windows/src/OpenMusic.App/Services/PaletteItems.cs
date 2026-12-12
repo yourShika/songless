@@ -70,6 +70,7 @@ public static class PaletteItems
         Page("Radio", "\uEC05", "radio"),
         Page("Recently Deleted", "\uE74D", "deleted"),
         Page("Devices", "\uE772", "devices", "devices"),
+        Page("Party", PartyService.Glyph, "party"),
         Page("Settings", "\uE713", "settings", "settings"),
     ];
 

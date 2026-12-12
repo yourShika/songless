@@ -1,6 +1,6 @@
 namespace Songless.Hub.Protocol;
 
-// A party: guests in the same network wish for songs on a small web page (PROTOCOL.md section 11). These shapes go
+// A party: guests in the same network wish for songs on a small web page (PROTOCOL.md section 7b). These shapes go
 // between the hub and the device that plays (the host). Guests never see them: the page has its own, smaller ones.
 
 /// <summary>What the host decided about the party.</summary>

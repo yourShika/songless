@@ -476,6 +476,10 @@
     <value>Dein Account wird für Mediathek, Likes und Playlists genutzt. Songs spielen auch ohne ihn, deshalb umgeht die Anmeldung weder Altersgrenzen noch YouTubes Bitte, zu bestätigen, dass du kein Bot bist.</value>
     <comment>Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't get around age limits or YouTube asking to confirm you're not a bot.</comment>
   </data>
+  <data name="T_0D6A7AEF" xml:space="preserve">
+    <value>Endet von selbst</value>
+    <comment>Ends by Itself</comment>
+  </data>
   <data name="T_0D84E7FE" xml:space="preserve">
     <value>Du hast ihn {0}-mal gehört.</value>
     <comment>You played it {0} times.</comment>
@@ -828,6 +832,10 @@
     <value>WIEDERGABE VON</value>
     <comment>PLAYING FROM</comment>
   </data>
+  <data name="T_14B18D63" xml:space="preserve">
+    <value>Läuft bis {0}</value>
+    <comment>Open until {0}</comment>
+  </data>
   <data name="T_14B936E9" xml:space="preserve">
     <value>„{0}“ aus „Letzte Suchen“ entfernen</value>
     <comment>Remove “{0}” from Recent Searches</comment>
@@ -843,6 +851,10 @@
   <data name="T_1561DD47" xml:space="preserve">
     <value>Neuer Code konnte nicht gesendet werden</value>
     <comment>Couldn't send a new code</comment>
+  </data>
+  <data name="T_15735A3E" xml:space="preserve">
+    <value>Geht die Seite nicht auf? Nimm eine andere Adresse</value>
+    <comment>Doesn't the page open? Try another address</comment>
   </data>
   <data name="T_15A015FF" xml:space="preserve">
     <value>Nur Verlauf</value>
@@ -867,6 +879,10 @@
   <data name="T_16080CC5" xml:space="preserve">
     <value>Prüfe die Schreibweise oder versuche eine neue Suche.</value>
     <comment>Check the spelling or try a new search.</comment>
+  </data>
+  <data name="T_161DCF1D" xml:space="preserve">
+    <value>Unbegrenzt</value>
+    <comment>No Limit</comment>
   </data>
   <data name="T_166028CD" xml:space="preserve">
     <value>Alben</value>
@@ -1028,6 +1044,10 @@
     <value>Tiefpassfilter ausgehend</value>
     <comment>Low-Pass Out</comment>
   </data>
+  <data name="T_1A5AF9D2" xml:space="preserve">
+    <value>{0} Stunden</value>
+    <comment>{0} hours</comment>
+  </data>
   <data name="T_1A791094" xml:space="preserve">
     <value>{0} von etwa {1} auf diesem iPhone</value>
     <comment>{0} of about {1} on this iPhone</comment>
@@ -1051,6 +1071,10 @@
   <data name="T_1AEDB746" xml:space="preserve">
     <value>Gib den 6-stelligen Code ein, der gesendet wurde an</value>
     <comment>Enter the 6-digit code sent to</comment>
+  </data>
+  <data name="T_1AF0E9F5" xml:space="preserve">
+    <value>Wünsche pro Gast</value>
+    <comment>Wishes per Guest</comment>
   </data>
   <data name="T_1B1014B5" xml:space="preserve">
     <value>1 Song wird geladen</value>
@@ -1212,6 +1236,10 @@
     <value>Weiter mit Google</value>
     <comment>Continue with Google</comment>
   </data>
+  <data name="T_1F1AE422" xml:space="preserve">
+    <value>Beim ersten Mal fragt Windows, ob Songless Verbindungen annehmen darf. Erlaube es für private Netzwerke (dein WLAN zu Hause), sonst geht die Seite auf den Handys deiner Gäste nicht auf. Hast du Nein gesagt, erlaube Songless in Windows-Sicherheit › Firewall.</value>
+    <comment>The first time, Windows asks whether Songless may accept connections. Allow it on private networks (your home Wi-Fi), or the page doesn't open on your guests' phones. If you said no, allow Songless in Windows Security › Firewall.</comment>
+  </data>
   <data name="T_1F1D77B7" xml:space="preserve">
     <value>Noch keine anderen Geräte. Kopple eines mit einem Code von diesem iPhone oder vom Hub.</value>
     <comment>No other devices yet. Pair one with a code from this iPhone or from the hub.</comment>
@@ -1356,9 +1384,17 @@
     <value>EP</value>
     <comment>EP</comment>
   </data>
+  <data name="T_22FB95AE" xml:space="preserve">
+    <value>Abstimmen</value>
+    <comment>Voting</comment>
+  </data>
   <data name="T_231FE044" xml:space="preserve">
     <value>Von {0} abgemeldet</value>
     <comment>Signed out of {0}</comment>
+  </data>
+  <data name="T_2320C1D1" xml:space="preserve">
+    <value>Party beenden</value>
+    <comment>End the Party</comment>
   </data>
   <data name="T_232D579F" xml:space="preserve">
     <value>Mit einem Hub koppeln</value>
@@ -1696,6 +1732,10 @@
     <value>Kein aktives Spotify-Gerät.</value>
     <comment>No active Spotify device.</comment>
   </data>
+  <data name="T_2B9343D4" xml:space="preserve">
+    <value>Warten auf dein OK: {0}</value>
+    <comment>Waiting for your OK: {0}</comment>
+  </data>
   <data name="T_2BABF312" xml:space="preserve">
     <value>Alle entfernen …</value>
     <comment>Remove All…</comment>
@@ -2004,6 +2044,10 @@
     <value>Als Playlist sichern</value>
     <comment>Save as Playlist</comment>
   </data>
+  <data name="T_32B29937" xml:space="preserve">
+    <value>Party</value>
+    <comment>Party</comment>
+  </data>
   <data name="T_32BDD954" xml:space="preserve">
     <value>Durch ein Browser-Cookie ersetzen</value>
     <comment>Replace with a browser cookie</comment>
@@ -2111,6 +2155,10 @@
   <data name="T_3560D5E7" xml:space="preserve">
     <value>Dieser Server ist nicht erreichbar: {0}</value>
     <comment>Can't reach that server: {0}</comment>
+  </data>
+  <data name="T_358C3167" xml:space="preserve">
+    <value>Gäste sehen, was läuft und was als Nächstes kommt, sonst nichts auf diesem PC. Namen, Wünsche und Stimmen gibt es nur, solange die Party läuft. Beendest du sie, schließt sich die Seite für alle.</value>
+    <comment>Guests see what plays and the next songs, nothing else on this PC. Names, wishes and votes are only kept while the party runs. Ending it closes the page for everyone.</comment>
   </data>
   <data name="T_35AFCA3B" xml:space="preserve">
     <value>Abbrechen</value>
@@ -2456,6 +2504,10 @@
     <value>Lauter</value>
     <comment>Volume Up</comment>
   </data>
+  <data name="T_3EE4563E" xml:space="preserve">
+    <value>Gäste in deinem WLAN scannen einen Code, wünschen sich Songs und stimmen ab.</value>
+    <comment>Guests in your Wi-Fi scan a code, wish for songs and vote.</comment>
+  </data>
   <data name="T_3EF0147F" xml:space="preserve">
     <value>Spielt einen Song, Künstler, ein Album oder eine Playlist nach Namen. Bleibt das Feld leer, fragt Siri, was du hören möchtest.</value>
     <comment>Plays a song, an artist, an album or a playlist by name. Left empty, Siri asks what you want to hear.</comment>
@@ -2584,6 +2636,14 @@
     <value>Höhen am Ende schließen</value>
     <comment>Close the Highs at the End</comment>
   </data>
+  <data name="T_429368EC" xml:space="preserve">
+    <value>So viele auf einmal. Ist einer gelaufen, ist Platz für den nächsten.</value>
+    <comment>So many at once. When one has played, there's room for another.</comment>
+  </data>
+  <data name="T_429D57D2" xml:space="preserve">
+    <value>Stimmen: {0}</value>
+    <comment>Votes: {0}</comment>
+  </data>
   <data name="T_42C7278F" xml:space="preserve">
     <value>Wählt für jedes Song-Paar: Mischen, wenn die Beats passen, sonst eine Filterfahrt, und wie viele Beats der Übergang dauert.</value>
     <comment>Picks for every pair of songs: a blend when their beats fit, a filter sweep when they don't, and how many beats it takes.</comment>
@@ -2667,6 +2727,10 @@
   <data name="T_4507A548" xml:space="preserve">
     <value>QR-Code scannen</value>
     <comment>Scan QR Code</comment>
+  </data>
+  <data name="T_452925EC" xml:space="preserve">
+    <value>Läuft</value>
+    <comment>Running</comment>
   </data>
   <data name="T_45570065" xml:space="preserve">
     <value>Dunkel</value>
@@ -3044,6 +3108,10 @@
     <value>Teilen</value>
     <comment>Share</comment>
   </data>
+  <data name="T_4FC9B7FA" xml:space="preserve">
+    <value>Die Party ist nicht gestartet</value>
+    <comment>The party didn't start</comment>
+  </data>
   <data name="T_4FF63CA9" xml:space="preserve">
     <value>Die Codes stimmten nicht überein</value>
     <comment>The codes didn't match</comment>
@@ -3063,6 +3131,10 @@
   <data name="T_509452A0" xml:space="preserve">
     <value>Private Sitzung</value>
     <comment>Private Session</comment>
+  </data>
+  <data name="T_50B26149" xml:space="preserve">
+    <value>Annehmen</value>
+    <comment>Accept</comment>
   </data>
   <data name="T_50E33DFD" xml:space="preserve">
     <value>Karaoke</value>
@@ -3379,6 +3451,10 @@
   <data name="T_58E096DE" xml:space="preserve">
     <value>Info</value>
     <comment>About</comment>
+  </data>
+  <data name="T_58EAEF39" xml:space="preserve">
+    <value>Ablehnen</value>
+    <comment>Decline</comment>
   </data>
   <data name="T_58F26A23" xml:space="preserve">
     <value>{0} entfernen</value>
@@ -4056,6 +4132,10 @@
     <value>Bei SoundCloud anmelden</value>
     <comment>Sign In to SoundCloud</comment>
   </data>
+  <data name="T_6AB8164E" xml:space="preserve">
+    <value>Wünsche</value>
+    <comment>Wishes</comment>
+  </data>
   <data name="T_6ACEB6DC" xml:space="preserve">
     <value>diesen Künstler</value>
     <comment>this artist</comment>
@@ -4136,6 +4216,10 @@
     <value>Über Mobilfunk laden</value>
     <comment>Download over Cellular</comment>
   </data>
+  <data name="T_6C95EE98" xml:space="preserve">
+    <value>Noch ist niemand da.</value>
+    <comment>Nobody is here yet.</comment>
+  </data>
   <data name="T_6CB14804" xml:space="preserve">
     <value>Dieses Video konnte nicht geladen werden</value>
     <comment>Couldn't load this video</comment>
@@ -4179,6 +4263,10 @@
   <data name="T_6DEC18F4" xml:space="preserve">
     <value>Sichern …</value>
     <comment>Save…</comment>
+  </data>
+  <data name="T_6E0EC2C3" xml:space="preserve">
+    <value>Scannen und mitmachen</value>
+    <comment>Scan to join</comment>
   </data>
   <data name="T_6E11B7A9" xml:space="preserve">
     <value>Schon gezählt</value>
@@ -4312,6 +4400,10 @@
     <value>Warteschlange vom {0}</value>
     <comment>Queue of {0}</comment>
   </data>
+  <data name="T_724297A0" xml:space="preserve">
+    <value>Gäste</value>
+    <comment>Guests</comment>
+  </data>
   <data name="T_7246408D" xml:space="preserve">
     <value>Sonst gilt das Tempo für alle Songs, bis du auf 1× zurückgehst oder Songless schließt.</value>
     <comment>Otherwise the tempo holds for every song until you go back to 1× or close Songless.</comment>
@@ -4395,6 +4487,10 @@
   <data name="T_745E8B32" xml:space="preserve">
     <value>Füge Titel von jedem Dienst hinzu: Rechtsklick auf einen Titel und „Zur Playlist hinzufügen“.</value>
     <comment>Add songs from any service: right-click a song and choose Add to Playlist.</comment>
+  </data>
+  <data name="T_747D060A" xml:space="preserve">
+    <value>Party beenden?</value>
+    <comment>End the party?</comment>
   </data>
   <data name="T_749B9803" xml:space="preserve">
     <value>Anmelden</value>
@@ -4768,6 +4864,10 @@
     <value>Für das Songless von jemand anderem: mit Cover, Beschreibung und Übergängen.</value>
     <comment>For somebody else's Songless: with cover, description and transitions.</comment>
   </data>
+  <data name="T_7DC917F8" xml:space="preserve">
+    <value>Regeln für Gäste</value>
+    <comment>Rules for Guests</comment>
+  </data>
   <data name="T_7DCBE5EE" xml:space="preserve">
     <value>Eine andere App verwendet Port {0}, daher erhält {1} keine Antwort von deinem Browser. Beende diese App und versuche es noch einmal oder stelle die Weiterleitung in den Einstellungen auf {2}:// um.</value>
     <comment>Another app is using port {0}, so {1} can't hear back from your browser. Quit that app and try again, or switch the redirect to {2}:// in Settings.</comment>
@@ -4867,6 +4967,10 @@
   <data name="T_80E25EC2" xml:space="preserve">
     <value>In diesem Netzwerk</value>
     <comment>On This Network</comment>
+  </data>
+  <data name="T_80F2DF8F" xml:space="preserve">
+    <value>Die Party ist vorbei: Ihre Zeit war um.</value>
+    <comment>The party is over: its time was up.</comment>
   </data>
   <data name="T_8106EFD7" xml:space="preserve">
     <value>Titel in ähnlicher Lautstärke abspielen.</value>
@@ -5128,6 +5232,10 @@
     <value>Kopplungs-QR-Code</value>
     <comment>Pairing QR code</comment>
   </data>
+  <data name="T_8A407046" xml:space="preserve">
+    <value>Die Seite schließt sich für alle. Songs, die schon in der Warteschlange sind, bleiben.</value>
+    <comment>The page closes for everyone. Songs already in the queue stay.</comment>
+  </data>
   <data name="T_8A47AFA9" xml:space="preserve">
     <value>Zur Seite ziehen, um das Bild zu verschieben</value>
     <comment>Drag sideways to move the picture</comment>
@@ -5135,6 +5243,10 @@
   <data name="T_8AAD7D90" xml:space="preserve">
     <value>Folgen</value>
     <comment>Follow</comment>
+  </data>
+  <data name="T_8ABCD30F" xml:space="preserve">
+    <value>Wünsche erst bestätigen</value>
+    <comment>Approve Wishes First</comment>
   </data>
   <data name="T_8AD2AE06" xml:space="preserve">
     <value>Synchronisiert …</value>
@@ -5380,6 +5492,10 @@
     <value>Keine Kamera</value>
     <comment>No Camera</comment>
   </data>
+  <data name="T_919EB4F5" xml:space="preserve">
+    <value>Die Party konnte nicht starten: Andere Programme benutzen ihre Ports. Versuch es gleich noch einmal.</value>
+    <comment>The party couldn't start: other programs use its ports. Try again in a moment.</comment>
+  </data>
   <data name="T_91B0D8CB" xml:space="preserve">
     <value>Mit „Weiter“ kommen die übrigen dazu.</value>
     <comment>Continue adds the rest.</comment>
@@ -5532,6 +5648,10 @@
     <value>Was Songless zuletzt getan hat. Anmelde-Tokens werden ausgelassen.</value>
     <comment>What Songless did recently. Sign-in tokens are left out.</comment>
   </data>
+  <data name="T_963A0325" xml:space="preserve">
+    <value>Nach dieser Zeit schließt sich die Seite, auch wenn du nicht daran denkst.</value>
+    <comment>The page closes after this time, also when you forget it.</comment>
+  </data>
   <data name="T_963EB4EE" xml:space="preserve">
     <value>Jetzt löschen</value>
     <comment>Delete Now</comment>
@@ -5599,6 +5719,10 @@
   <data name="T_9876D4BB" xml:space="preserve">
     <value>Die Spotify-Anmeldung hat nicht geklappt: {0}</value>
     <comment>Spotify sign-in didn't work: {0}</comment>
+  </data>
+  <data name="T_987C7D5F" xml:space="preserve">
+    <value>Entsperren</value>
+    <comment>Unblock</comment>
   </data>
   <data name="T_987F1368" xml:space="preserve">
     <value>Aus dem Hub entfernen</value>
@@ -5744,6 +5868,10 @@
     <value>Wenn ein Titel nicht spielt</value>
     <comment>When a Song Can't Play</comment>
   </data>
+  <data name="T_9C218C54" xml:space="preserve">
+    <value>Wunsch von {0}</value>
+    <comment>Wish from {0}</comment>
+  </data>
   <data name="T_9C3D270E" xml:space="preserve">
     <value>Wähle jetzt „Erlauben“ auf {0}.</value>
     <comment>Now choose Allow on {0}.</comment>
@@ -5867,6 +5995,10 @@
   <data name="T_9F51D33D" xml:space="preserve">
     <value>Diese Datei ist keine Songless-Playlist.</value>
     <comment>This file isn't a Songless playlist.</comment>
+  </data>
+  <data name="T_9F6013B6" xml:space="preserve">
+    <value>Wünsche mit mehr Stimmen kommen früher dran.</value>
+    <comment>Wishes with more votes play sooner.</comment>
   </data>
   <data name="T_9F64D2E3" xml:space="preserve">
     <value>Installier es mit SideStore (oder der App, mit der du Songless installiert hast). Bibliothek und Einstellungen bleiben erhalten.</value>
@@ -6016,6 +6148,10 @@
     <value>Zieh einen Song zur Seite, um ihn gegen den anderen zu verschieben.</value>
     <comment>Drag a song sideways to move it against the other.</comment>
   </data>
+  <data name="T_A3039F7C" xml:space="preserve">
+    <value>Gäste: {0}</value>
+    <comment>Guests: {0}</comment>
+  </data>
   <data name="T_A30B58E7" xml:space="preserve">
     <value>„{0}“ ist schon geladen.</value>
     <comment>“{0}” is already downloaded.</comment>
@@ -6027,6 +6163,10 @@
   <data name="T_A333843F" xml:space="preserve">
     <value>Verschieben fehlgeschlagen. {0}</value>
     <comment>Couldn't move it. {0}</comment>
+  </data>
+  <data name="T_A3377839" xml:space="preserve">
+    <value>Gäste in deinem WLAN scannen mit dem Handy einen Code, wünschen sich Songs und stimmen ab. Sie brauchen keine App und kein Konto.</value>
+    <comment>Guests in your Wi-Fi scan a code with their phone, wish for songs and vote. They need no app and no account.</comment>
   </data>
   <data name="T_A33B29A5" xml:space="preserve">
     <value>Jetzt zeigen</value>
@@ -6176,6 +6316,10 @@
     <value>Knöpfe, Schalter und der laufende Song. Automatisch nimmt die Farbe aus dem Cover des Songs; bei grauen Covern bleibt es das Meergrün von Songless.</value>
     <comment>Buttons, switches and the playing song. Automatic takes the color from the song's cover; a gray cover gets Songless's sea green.</comment>
   </data>
+  <data name="T_A7BA4D94" xml:space="preserve">
+    <value>Aus: Jeder Wunsch kommt gleich in die Warteschlange. An: Du sagst zu jedem Ja oder Nein.</value>
+    <comment>Off: every wish goes straight into the queue. On: you say yes or no to each one.</comment>
+  </data>
   <data name="T_A8186BCB" xml:space="preserve">
     <value>{0}: nicht angemeldet</value>
     <comment>{0}: not signed in</comment>
@@ -6243,6 +6387,10 @@
   <data name="T_A928A363" xml:space="preserve">
     <value>Deine anderen Geräte bleiben gekoppelt. Um den Hub hier wieder zu nutzen, kopple mit einem neuen Code.</value>
     <comment>Your other devices stay paired. To use the hub here again, pair with a new code.</comment>
+  </data>
+  <data name="T_A9345F8E" xml:space="preserve">
+    <value>Richte die Kamera des Handys auf den Code. Das Handy muss im selben WLAN sein wie dieser PC.</value>
+    <comment>Point the phone's camera at the code. The phone has to be in the same Wi-Fi as this PC.</comment>
   </data>
   <data name="T_A953C75C" xml:space="preserve">
     <value>Grün</value>
@@ -6988,6 +7136,10 @@
     <value>{0} hat die Verbindung abgelehnt. Prüfe, ob der Server läuft und die Adresse den richtigen Port enthält.</value>
     <comment>{0} refused the connection. Check that the server is running and the address includes the right port.</comment>
   </data>
+  <data name="T_BC00DBC7" xml:space="preserve">
+    <value>QR-Code der Party</value>
+    <comment>QR code of the party</comment>
+  </data>
   <data name="T_BC103089" xml:space="preserve">
     <value>DEIN RÜCKBLICK</value>
     <comment>YOUR RECAP</comment>
@@ -7019,6 +7171,10 @@
   <data name="T_BCCAC404" xml:space="preserve">
     <value>Schaltet Canvas ein.</value>
     <comment>Turns Canvas on.</comment>
+  </data>
+  <data name="T_BD074002" xml:space="preserve">
+    <value>Sperren</value>
+    <comment>Block</comment>
   </data>
   <data name="T_BD0DE292" xml:space="preserve">
     <value>Radio aus fremden Playlists</value>
@@ -7432,6 +7588,10 @@
     <value>Jetzt sichern</value>
     <comment>Back Up Now</comment>
   </data>
+  <data name="T_C970C3D4" xml:space="preserve">
+    <value>Zusammen hören</value>
+    <comment>Listening Together</comment>
+  </data>
   <data name="T_C97B3935" xml:space="preserve">
     <value>In diesem Netzwerk hat kein Hub geantwortet.</value>
     <comment>No hub answered on this network.</comment>
@@ -7479,6 +7639,10 @@
   <data name="T_CA0F858E" xml:space="preserve">
     <value>Wird geladen ({0})</value>
     <comment>Downloading ({0})</comment>
+  </data>
+  <data name="T_CA320DB3" xml:space="preserve">
+    <value>Noch keine Wünsche. Sie stehen dann hier und in der Warteschlange.</value>
+    <comment>No wishes yet. They show up here and in the queue.</comment>
   </data>
   <data name="T_CA37A2EB" xml:space="preserve">
     <value>Screenshots auswählen …</value>
@@ -7852,6 +8016,10 @@
     <value>Backup wiederherstellen</value>
     <comment>Restore Backup</comment>
   </data>
+  <data name="T_D49E59B8" xml:space="preserve">
+    <value>Warten auf dein OK</value>
+    <comment>Waiting for Your OK</comment>
+  </data>
   <data name="T_D4AE86D5" xml:space="preserve">
     <value>E-Mail ändern</value>
     <comment>Change email</comment>
@@ -7859,6 +8027,10 @@
   <data name="T_D4E6EFCF" xml:space="preserve">
     <value>Einblenden und hart ausblenden</value>
     <comment>Fade In, Hard Out</comment>
+  </data>
+  <data name="T_D518667B" xml:space="preserve">
+    <value>Gerade weg</value>
+    <comment>Away</comment>
   </data>
   <data name="T_D523BBE0" xml:space="preserve">
     <value>Downloads entfernen</value>
@@ -8160,6 +8332,10 @@
     <value>Basswechsel am Übergangsstart</value>
     <comment>Bass Swap at the Start</comment>
   </data>
+  <data name="T_DC308435" xml:space="preserve">
+    <value>{0} wünscht sich „{1}“</value>
+    <comment>{0} wishes for “{1}”</comment>
+  </data>
   <data name="T_DC606BA5" xml:space="preserve">
     <value>Neue Playlist</value>
     <comment>New Playlist</comment>
@@ -8243,6 +8419,10 @@
   <data name="T_DE7E0351" xml:space="preserve">
     <value>Playlists aus der Datei kommen zu deinen dazu (eine mit derselben ID ersetzt sie); der Verlauf wird ergänzt und die Einstellungen übernommen.</value>
     <comment>Playlists from the file join yours (one with the same id replaces it); history joins yours and settings are taken over.</comment>
+  </data>
+  <data name="T_DE7EF9A2" xml:space="preserve">
+    <value>Dieser PC ist gerade in keinem Heimnetz. Verbinde ihn mit dem WLAN, in dem deine Gäste sind.</value>
+    <comment>This PC isn't in a home network right now. Connect it to the Wi-Fi your guests use.</comment>
   </data>
   <data name="T_DE9FF584" xml:space="preserve">
     <value>Foto wählen</value>
@@ -8387,6 +8567,10 @@
   <data name="T_E323F1D1" xml:space="preserve">
     <value>Koppeln</value>
     <comment>Pair</comment>
+  </data>
+  <data name="T_E378AC53" xml:space="preserve">
+    <value>Gesperrt</value>
+    <comment>Blocked</comment>
   </data>
   <data name="T_E37D18FC" xml:space="preserve">
     <value>Neue Schlüssel gemacht</value>
@@ -8639,6 +8823,10 @@
   <data name="T_E9DD1FED" xml:space="preserve">
     <value>Blau</value>
     <comment>Blue</comment>
+  </data>
+  <data name="T_E9F859D4" xml:space="preserve">
+    <value>Offene Wünsche: {0}</value>
+    <comment>Open wishes: {0}</comment>
   </data>
   <data name="T_E9FC33F4" xml:space="preserve">
     <value>Für diesen Song merken</value>
@@ -9075,6 +9263,10 @@
   <data name="T_F77AF95F" xml:space="preserve">
     <value>Suchen …</value>
     <comment>Search…</comment>
+  </data>
+  <data name="T_F79D2FD0" xml:space="preserve">
+    <value>Party starten</value>
+    <comment>Start a Party</comment>
   </data>
   <data name="T_F7BC90E3" xml:space="preserve">
     <value>Nur auf diesem PC abmelden oder auf allen deinen Geräten, die {0} nutzen.</value>

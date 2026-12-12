@@ -471,6 +471,65 @@ a new kind of data is a new collection there and needs nothing from the hub. Bot
   its folder again when it is restored. Places of deleted folders go when the collection is full.
 - A `place` with neither `folder` nor `pinned` is removed.
 
+## 7b. Party (guests wish for songs)
+
+A hub that can serve a party says so with `"party"` in `welcome.features`. Then a paired device that can't serve a page
+itself (the iPhone) may open one: the hub serves a small page to guests in the same Wi-Fi, who need no app and no
+account; the device searches, plays and decides. The Windows app serves the same page itself, without a hub. One party at
+a time; its messages go only between the hub and the device that opened it.
+
+| Type | `data` | Reply `ok` data | Errors |
+| --- | --- | --- | --- |
+| `party.open` | `{ options: PartyOptions, now?: PartyNow }` | `{ party: PartyState }`. Again from the same device: its party goes on | `partyBusy` (another device's), `partyUnavailable` (no private network, no free port) |
+| `party.update` | `{ now?: PartyNow, options?: PartyOptions }` | none | `noParty`, `badRequest` |
+| `party.act` | `{ action: accept \| decline \| remove \| block \| unblock, id }` (a wish's id, or a guest's for the last two) | none | `noParty`, `notFound` |
+| `party.result` | `{ searchId, tracks?: [Track] }` (without `tracks`: the search failed) | none | `noParty` |
+| `party.close` | none | none | `noParty` |
+
+| From the hub | `data` | When |
+| --- | --- | --- |
+| `party.changed` | `{ party: PartyState }` | A guest came or went, a wish, a vote, the options; also after the device's `welcome` |
+| `party.search` | `{ searchId, query }` | A guest searches. Answer with `party.result` within 20 s |
+| `party.ended` | `{ reason: host \| time \| hostAway \| stopped }` | It is over; everything about it is gone |
+
+- `PartyOptions`: `approve` (a wish needs the host's OK; default false), `limit` (open wishes per guest, 0 for none;
+  default 3), `votes` (default true), `hours` (1–24, default 6).
+- `PartyNow`: what guests see: `{ current?: PartyQueueEntry, isPlaying, queue: [PartyQueueEntry] }` (at most 150), each
+  entry `{ track, wishId? }`. The hub reads from it whether a wish plays, was played or was taken out.
+- `PartyState`: `{ url, otherUrls, options, endsAt, guests: [{ id, name, here, blocked, open }], wishes: [{ id, guestId,
+  guest, track, status, votes, at }] }`; `status` is `waiting`, `queued`, `playing`, `played`, `declined`, `removed` or
+  `withdrawn`. The device puts a `queued` wish into its queue itself and takes a `removed` or `withdrawn` one out.
+- A device that drops off keeps its party for 15 minutes; a removed device's ends at once.
+
+### The page
+
+Plain HTTP on its own port (7847, or one of the next four), open only while the party runs. The address carries the
+party's key (128 random bits) after `#`, so it is never sent in a URL or logged; the page sends it as `X-Party`, and the
+guest's own key (from joining) as `X-Guest`. No cookies.
+
+| Request | Body | Answer |
+| --- | --- | --- |
+| `GET /`, `/party.js`, `/party.css`, `/icon.svg` | | The page. It knows nothing without the key |
+| `POST /api/join` | `{ name }` | `{ key, name }` |
+| `GET /api/state?v=N` | | What plays, the next 30 songs, own wishes; waits up to 25 s for something newer than `v` |
+| `POST /api/search` | `{ query }` | `{ songs }`, each with a `ref` that only this party understands |
+| `POST /api/wish` | `{ ref }` | `{ status: queued \| waiting \| vote }` |
+| `POST /api/vote` | `{ wish, on }` | 204 |
+| `POST /api/withdraw` | `{ wish }` | 204 |
+
+Refusals are `{ error }`: `ended` (410), `link`, `join` (401), `blocked` (403), `slow` (429), `search` (502), `bad`,
+`name` (400), else 409 (`full`, `limit`, `already`, `declined`, `gone`).
+
+- Connections from outside private networks are dropped before they are read, whatever the router forwards. `Host` must
+  be a private IP literal with the party's port (DNS rebinding); another site's `Origin` or `Sec-Fetch-Site` is refused.
+- Nothing else of the hub is on that port, and the page reaches nothing of the library, the devices or the settings.
+  Guests see titles, artists and https pictures, never a service's song ids.
+- Limits: 50 guests, names of 24 characters, searches of 2–100, bodies of 4 KB, 20 open wishes per guest at most and 100
+  in all, per address 20 joins in 10 minutes and 10 wrong keys a minute, 20 searches a minute for everyone together
+  (the same words are answered from memory for 30 minutes).
+- A blocked guest can't come back under another name from the same address. Names, wishes and votes live in memory only
+  and are gone with the end: by the host, after the chosen hours, or when the hub stops.
+
 ## 8. Commands
 
 | `kind` | Fields | The target should |
@@ -597,6 +656,7 @@ the truth.
 | `rateLimited` | pairing, flood | `retryAfterMs` says when to try again |
 | `invalidCode` | pairing | Wrong, used or expired code |
 | `tooManyDevices` | pairing | |
+| `partyBusy`, `noParty`, `partyUnavailable` | party | Another device has a party here / this device has none / none can open |
 | `internal` | any | A bug in the hub |
 
 ## 13. Limits
@@ -640,5 +700,7 @@ with its new addresses, and new pairing links use the new address.
 - All paired devices are equal: each can control, rename and remove the others and invite new ones.
 - The hub sees what every device plays (titles, positions). Unlike the old Convex sync, nothing is end-to-end encrypted
   between devices: the hub is yours, on your machine.
+- A party's guests (section 7b) are not devices: they get no token, and their page runs on a port of its own that closes
+  with the party. `--no-party` turns it off.
 - Admin endpoints answer only loopback callers that present the admin key (derived from `hub.secret`), so only someone
   with access to the data directory on the hub's machine can use the CLI.

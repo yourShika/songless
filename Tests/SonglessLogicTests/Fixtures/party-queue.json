@@ -1,0 +1,20 @@
+{
+  "place": [
+    { "upNext": [], "at": 0 },
+    { "upNext": ["other", "other"], "at": 0 },
+    { "upNext": ["own", "own", "other"], "at": 2 },
+    { "upNext": ["wish", "wish", "other"], "at": 2 },
+    { "upNext": ["own", "wish", "other", "own"], "at": 2 },
+    { "upNext": ["other", "wish", "other"], "at": 2 },
+    { "upNext": ["other", "own"], "at": 0 }
+  ],
+  "sort": [
+    { "upNext": ["a", "b", "c", null], "order": ["a", "b", "c"], "result": ["a", "b", "c", null] },
+    { "upNext": ["a", "b", "c", null], "order": ["c", "a", "b"], "result": ["c", "a", "b", null] },
+    { "upNext": [null, "a", "b", "c"], "order": ["c", "b", "a"], "result": [null, "c", "b", "a"] },
+    { "upNext": ["a", "b"], "order": ["x", "b", "a"], "result": ["b", "a"] },
+    { "upNext": ["a", null, "b"], "order": ["b", "a"], "result": ["b", "a", null] },
+    { "upNext": [null, null], "order": ["a"], "result": [null, null] },
+    { "upNext": [], "order": [], "result": [] }
+  ]
+}

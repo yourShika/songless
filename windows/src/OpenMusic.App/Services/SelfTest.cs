@@ -232,6 +232,7 @@ public static class SelfTest
                 if (SelfTestShared.Run(parts[0], arg)) break;
                 if (await SelfTestPlayer.Run(parts[0], arg)) break;
                 if (await SelfTestWindow.Run(parts[0], arg)) break;
+                if (await SelfTestTogether.Run(parts[0], arg)) break;
                 if (await SelfTestImports.Run(parts[0], arg)) break;
                 if (await SelfTestSystem.RunAsync(parts[0], arg)) break;
                 Log.Error($"selftest: unknown command {line}");

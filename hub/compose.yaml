@@ -8,6 +8,7 @@ services:
     restart: unless-stopped
     ports:
       - "7843:7843"
+      # - "7847:7847"   # the page for a party's guests, see README
     volumes:
       - songless-hub-data:/data
     environment:

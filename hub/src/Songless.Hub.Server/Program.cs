@@ -35,6 +35,10 @@ internal static class Cli
           --trusted-proxy IP  A reverse proxy whose X-Forwarded-For is trusted (repeatable; loopback always is).
                                                                                   SONGLESS_HUB_TRUSTED_PROXIES (comma-separated)
           --no-mdns           Don't advertise _songless._tcp on the LAN.          SONGLESS_HUB_MDNS=0
+          --no-party          No party pages for guests (an iPhone can't open a party then).
+                                                                                  SONGLESS_HUB_PARTY=0
+          --party-port N      TCP port of a party's page, open only while one runs (default 7847, the next four if taken).
+                                                                                  SONGLESS_HUB_PARTY_PORT
           --log-level LEVEL   Information (default), Debug, Warning.             SONGLESS_HUB_LOG_LEVEL
         """;
 
@@ -131,6 +135,9 @@ internal static class Cli
         if (Environment.GetEnvironmentVariable("SONGLESS_HUB_TRUSTED_PROXIES") is { Length: > 0 } proxies)
             foreach (var proxy in proxies.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) options.TrustedProxies.Add(IPAddress.Parse(proxy));
         options.Mdns = !Flag(args, "--no-mdns") && Environment.GetEnvironmentVariable("SONGLESS_HUB_MDNS") is not ("0" or "false");
+        options.Party = !Flag(args, "--no-party") && Environment.GetEnvironmentVariable("SONGLESS_HUB_PARTY") is not ("0" or "false");
+        if (Option(args, "--party-port", "SONGLESS_HUB_PARTY_PORT") is { } partyPort)
+            options.PartyPort = int.TryParse(partyPort, System.Globalization.CultureInfo.InvariantCulture, out var number) && number is > 0 and <= 65535 ? number : throw new UsageException($"--party-port: {partyPort} isn't a port");
         var level = Enum.TryParse<LogLevel>(Option(args, "--log-level", "SONGLESS_HUB_LOG_LEVEL") ?? "Information", true, out var parsedLevel) ? parsedLevel : LogLevel.Information;
         if (args.Count > 0) throw new UsageException($"unknown argument: {args[0]}");
 

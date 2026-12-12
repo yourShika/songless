@@ -519,7 +519,7 @@ public sealed partial class HubService
     }
 
     /// <summary>Hub log lines into the app log (the hub logs no tokens).</summary>
-    private sealed class LogBridge : ILoggerFactory, ILoggerProvider
+    internal sealed class LogBridge : ILoggerFactory, ILoggerProvider
     {
         public ILogger CreateLogger(string categoryName) => new Logger(categoryName.StartsWith("Songless", StringComparison.Ordinal));
         public void AddProvider(ILoggerProvider provider) { }

@@ -87,6 +87,9 @@ public sealed partial class AppServices
     /// <summary>Your other devices through the Songless Hub (Settings › Devices).</summary>
     public HubService Hub { get; }
 
+    /// <summary>Guests in the same Wi-Fi wish for songs and vote (Devices › Party).</summary>
+    public PartyService Party { get; }
+
     /// <summary>Discord Status via Overtone.</summary>
     public OvertoneClient Overtone { get; }
 
@@ -262,6 +265,7 @@ public sealed partial class AppServices
         Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog,
             Transitions, SharedRecords);
         Hub.Follow(PlayerViewModel);
+        Party = new PartyService(Settings, Player, dispatcher, options.IsDemo);
         NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
         if (!options.IsSnapshot) _ = new SpeechDucker(Player, Engine, Settings, dispatcher);

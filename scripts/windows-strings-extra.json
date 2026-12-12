@@ -912,7 +912,12 @@
     "Folder": "Ordner",
     "Empty While Paused": "Bei Pause leer",
     "All Commands and Examples": "Alle Befehle und Beispiele",
-    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Zeigt die Programme, die auf diesem PC gerade Ton ausgeben können. Fehlt deins, starte es zuerst."
+    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Zeigt die Programme, die auf diesem PC gerade Ton ausgeben können. Fehlt deins, starte es zuerst.",
+    "Guests see what plays and the next songs, nothing else on this PC. Names, wishes and votes are only kept while the party runs. Ending it closes the page for everyone.": "Gäste sehen, was läuft und was als Nächstes kommt, sonst nichts auf diesem PC. Namen, Wünsche und Stimmen gibt es nur, solange die Party läuft. Beendest du sie, schließt sich die Seite für alle.",
+    "Point the phone's camera at the code. The phone has to be in the same Wi-Fi as this PC.": "Richte die Kamera des Handys auf den Code. Das Handy muss im selben WLAN sein wie dieser PC.",
+    "The first time, Windows asks whether Songless may accept connections. Allow it on private networks (your home Wi-Fi), or the page doesn't open on your guests' phones. If you said no, allow Songless in Windows Security › Firewall.": "Beim ersten Mal fragt Windows, ob Songless Verbindungen annehmen darf. Erlaube es für private Netzwerke (dein WLAN zu Hause), sonst geht die Seite auf den Handys deiner Gäste nicht auf. Hast du Nein gesagt, erlaube Songless in Windows-Sicherheit › Firewall.",
+    "This PC isn't in a home network right now. Connect it to the Wi-Fi your guests use.": "Dieser PC ist gerade in keinem Heimnetz. Verbinde ihn mit dem WLAN, in dem deine Gäste sind.",
+    "The party couldn't start: other programs use its ports. Try again in a moment.": "Die Party konnte nicht starten: Andere Programme benutzen ihre Ports. Versuch es gleich noch einmal."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1828,6 +1833,11 @@
     "Folder": "Folder",
     "Empty While Paused": "Puste podczas pauzy",
     "All Commands and Examples": "Wszystkie polecenia i przykłady",
-    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Pokazuje programy, które mogą teraz odtwarzać dźwięk na tym komputerze. Jeśli brakuje Twojego, najpierw je uruchom."
+    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Pokazuje programy, które mogą teraz odtwarzać dźwięk na tym komputerze. Jeśli brakuje Twojego, najpierw je uruchom.",
+    "Guests see what plays and the next songs, nothing else on this PC. Names, wishes and votes are only kept while the party runs. Ending it closes the page for everyone.": "Goście widzą, co gra i co będzie następne, nic więcej z tego komputera. Imiona, życzenia i głosy istnieją tylko podczas imprezy. Gdy ją zakończysz, strona zamknie się dla wszystkich.",
+    "Point the phone's camera at the code. The phone has to be in the same Wi-Fi as this PC.": "Skieruj aparat telefonu na kod. Telefon musi być w tej samej sieci Wi-Fi co ten komputer.",
+    "The first time, Windows asks whether Songless may accept connections. Allow it on private networks (your home Wi-Fi), or the page doesn't open on your guests' phones. If you said no, allow Songless in Windows Security › Firewall.": "Za pierwszym razem Windows pyta, czy Songless może przyjmować połączenia. Zezwól w sieciach prywatnych (domowe Wi-Fi), inaczej strona nie otworzy się na telefonach gości. Jeśli odmówisz, zezwól na Songless w Zabezpieczeniach Windows › Zapora.",
+    "This PC isn't in a home network right now. Connect it to the Wi-Fi your guests use.": "Ten komputer nie jest teraz w sieci domowej. Połącz go z siecią Wi-Fi, z której korzystają goście.",
+    "The party couldn't start: other programs use its ports. Try again in a moment.": "Nie udało się zacząć imprezy: jej portów używają inne programy. Spróbuj za chwilę."
   }
 }

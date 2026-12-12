@@ -381,8 +381,15 @@ public sealed partial class PlayerViewModel : ObservableObject
             : Strings.T("Playing Next");
     }
 
+    /// <summary>A party's wishes came, went or got another name: the rows that show one, and where the song comes from.</summary>
+    internal void RefreshWishes()
+    {
+        foreach (var row in UpNext) row.Wish = App.Services.Party.WishLabel(row.Entry.Uid) ?? "";
+        SourceLabel = Source();
+    }
+
     /// <summary>Where the current song comes from; one of Shuffle &amp; Discover's isn't in the playlist at all.</summary>
-    private string Source() => _player.CurrentEntry is { IsDiscovery: true } ? Strings.T("Discovered for you") : ContextLabel(_player.CurrentContext);
+    private string Source() => _player.CurrentEntry is { } entry && App.Services.Party?.WishLabel(entry.Uid) is { } wish ? wish : _player.CurrentEntry is { IsDiscovery: true } ? Strings.T("Discovered for you") : ContextLabel(_player.CurrentContext);
 
     /// <summary>Changes only the rows that changed: rebuilding the whole list on every queue change made it blink, also
     /// when nothing in it was different.</summary>
