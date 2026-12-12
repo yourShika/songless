@@ -280,6 +280,10 @@
     <value>Średni</value>
     <comment>Medium</comment>
   </data>
+  <data name="T_09C5B5CB" xml:space="preserve">
+    <value>Szukaj „{0}”</value>
+    <comment>Search for “{0}”</comment>
+  </data>
   <data name="T_0A81D27E" xml:space="preserve">
     <value>Długość: {0} s</value>
     <comment>Length: {0} s</comment>
@@ -2728,6 +2732,10 @@
     <value>Zezwól</value>
     <comment>Allow</comment>
   </data>
+  <data name="T_54906D9E" xml:space="preserve">
+    <value>Polecenia, strony, playlisty, utwory…</value>
+    <comment>Commands, pages, playlists, songs…</comment>
+  </data>
   <data name="T_55235E63" xml:space="preserve">
     <value>Ten tekst nie jest zsynchronizowany</value>
     <comment>These lyrics aren't synced</comment>
@@ -4996,6 +5004,10 @@
     <value>Logowania do YouTube Music i Spotify są zaszyfrowane kluczem, który mają tylko Twoje urządzenia. Zatwierdzenie daje ten klucz temu komputerowi.</value>
     <comment>Your YouTube Music and Spotify sign-ins are encrypted with a key only your devices hold. Approving gives this PC that key.</comment>
   </data>
+  <data name="T_A0FA7491" xml:space="preserve">
+    <value>Strzałki wybierają, Enter uruchamia, Esc zamyka.</value>
+    <comment>Arrow keys choose, Enter runs, Esc closes.</comment>
+  </data>
   <data name="T_A0FB9890" xml:space="preserve">
     <value>Sprawdź najnowszy e-mail i spróbuj ponownie albo wyślij nowy kod.</value>
     <comment>Check the latest email and try again, or send a new code.</comment>
@@ -5135,6 +5147,10 @@
   <data name="T_A46A994A" xml:space="preserve">
     <value>Nie znaleziono utworów.</value>
     <comment>No songs found.</comment>
+  </data>
+  <data name="T_A49E4E11" xml:space="preserve">
+    <value>Paleta poleceń</value>
+    <comment>Command Palette</comment>
   </data>
   <data name="T_A4B74DD7" xml:space="preserve">
     <value>Wyślij kod ponownie</value>
@@ -6164,6 +6180,10 @@
     <value>Nie znaleziono tego utworu w YouTube Music.</value>
     <comment>No YouTube Music copy of this song was found.</comment>
   </data>
+  <data name="T_C67C8F52" xml:space="preserve">
+    <value>Polecenie</value>
+    <comment>Command</comment>
+  </data>
   <data name="T_C691454B" xml:space="preserve">
     <value>Zsynchronizowano</value>
     <comment>Synced</comment>
@@ -7104,6 +7124,10 @@
     <value>Songless wkrótce spróbuje ponownie.</value>
     <comment>Songless tries again shortly.</comment>
   </data>
+  <data name="T_E83D9196" xml:space="preserve">
+    <value>Strona</value>
+    <comment>Page</comment>
+  </data>
   <data name="T_E8511C37" xml:space="preserve">
     <value>Ustawienia wstępne</value>
     <comment>Presets</comment>
@@ -7316,6 +7340,10 @@
     <value>Tylko playlista Songless może zawierać ten utwór</value>
     <comment>Only a Songless Playlist can hold this song</comment>
   </data>
+  <data name="T_EE072A32" xml:space="preserve">
+    <value>Na listach utworów</value>
+    <comment>In Song Lists</comment>
+  </data>
   <data name="T_EE46E613" xml:space="preserve">
     <value>YouTube Music, Spotify i SoundCloud w jednym odtwarzaczu, z własnymi playlistami łączącymi wszystkie serwisy. Bez naszego konta i bez naszego serwera: wszystko zostaje na Twoim telefonie albo na serwerze, który prowadzisz sam.</value>
     <comment>YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself.</comment>
@@ -7480,6 +7508,10 @@
     <value>Nieoczekiwana odpowiedź synchronizacji: {0}</value>
     <comment>Unexpected sync response: {0}</comment>
   </data>
+  <data name="T_F5A89A0B" xml:space="preserve">
+    <value>Zaznacz kilka utworów</value>
+    <comment>Select Several Songs</comment>
+  </data>
   <data name="T_F5B37C9A" xml:space="preserve">
     <value>Spróbuj ponownie</value>
     <comment>Try Again</comment>
@@ -7555,6 +7587,10 @@
   <data name="T_F87627D3" xml:space="preserve">
     <value>„Albumy bez przerw” odtwarza utwory z jednego albumu jeden po drugim, tak jak powstała płyta. „Płynny start i pauza” łagodzi rozpoczynanie i zatrzymywanie. Płynne przejście działa dla utworów z YouTube Music; Spotify używa własnego ustawienia w aplikacji Spotify.</value>
     <comment>Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play &amp; Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.</comment>
+  </data>
+  <data name="T_F8A17008" xml:space="preserve">
+    <value>Usuń z listy</value>
+    <comment>Remove from the List</comment>
   </data>
   <data name="T_F91F074D" xml:space="preserve">
     <value>Cały czas</value>

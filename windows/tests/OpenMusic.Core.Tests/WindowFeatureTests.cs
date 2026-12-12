@@ -22,3 +22,44 @@ public class PaneWidthTests
     [Fact]
     public void RemembersWholePixels() => Assert.Equal(412, PaneWidth.Keep(411.6));
 }
+
+public class FuzzyMatchTests
+{
+    private static readonly string[] Names =
+    [
+        "New Playlist", "Now Playing", "Playing Next", "Equalizer", "Crossfade", "Full-Screen Lyrics", "Lyrics", "Nächster Song",
+        "Einstellungen", "Überspringen", "Don't Stop Me Now", "Głośność", "Straße", "Late Night Drive", "Next Song",
+    ];
+
+    private static string? Best(string typed) =>
+        Names.Select(n => (n, s: FuzzyMatch.Score(typed, n))).Where(x => x.s is not null).OrderByDescending(x => x.s).Select(x => x.n).FirstOrDefault();
+
+    [Theory]
+    [InlineData("lyrics", "Lyrics")] // the whole name before one that only holds it
+    [InlineData("new p", "New Playlist")]
+    [InlineData("np", "Now Playing")] // the shorter of two
+    [InlineData("lnd", "Late Night Drive")]
+    [InlineData("equlizer", "Equalizer")] // a letter left out
+    [InlineData("xfade", null)]
+    [InlineData("fade", "Crossfade")]
+    [InlineData("nachster", "Nächster Song")]
+    [InlineData("uber", "Überspringen")]
+    [InlineData("glosnosc", "Głośność")]
+    [InlineData("strasse", "Straße")]
+    [InlineData("dont stop", "Don't Stop Me Now")]
+    [InlineData("drive late", "Late Night Drive")] // in any order
+    [InlineData("SONG NEXT", "Next Song")]
+    [InlineData("zzz", null)]
+    public void Finds(string typed, string? name) => Assert.Equal(name, Best(typed));
+
+    [Fact]
+    public void DetailsCountLess()
+    {
+        Assert.True(FuzzyMatch.Score("golden", "Golden", "Various") > FuzzyMatch.Score("golden", "Other", "Golden"));
+        Assert.NotNull(FuzzyMatch.Score("harry golden", "Golden", "Harry Styles"));
+        Assert.Null(FuzzyMatch.Score("hrry", "Golden", "Harry Styles")); // not with letters left out
+    }
+
+    [Fact]
+    public void NothingTypedFitsEverything() => Assert.Equal(0, FuzzyMatch.Score("  ", "Golden"));
+}

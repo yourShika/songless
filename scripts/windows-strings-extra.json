@@ -747,7 +747,16 @@
     "Insert Key": "Einfg",
     "Delete Key": "Entf",
     "Width of the Right Pane": "Breite des rechten Bereichs",
-    "Drag to change the width. Double-click for the standard width.": "Ziehen, um die Breite zu ändern. Doppelklick für die Standardbreite."
+    "Drag to change the width. Double-click for the standard width.": "Ziehen, um die Breite zu ändern. Doppelklick für die Standardbreite.",
+    "Page": "Seite",
+    "Command": "Befehl",
+    "Search for “{0}”": "Nach „{0}“ suchen",
+    "Command Palette": "Befehlspalette",
+    "Commands, pages, playlists, songs…": "Befehle, Seiten, Playlists, Songs …",
+    "Arrow keys choose, Enter runs, Esc closes.": "Pfeiltasten wählen aus, Enter führt aus, Esc schließt.",
+    "In Song Lists": "In Songlisten",
+    "Remove from the List": "Aus der Liste entfernen",
+    "Select Several Songs": "Mehrere Songs auswählen"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1498,6 +1507,15 @@
     "Insert Key": "Insert",
     "Delete Key": "Delete",
     "Width of the Right Pane": "Szerokość prawego panelu",
-    "Drag to change the width. Double-click for the standard width.": "Przeciągnij, aby zmienić szerokość. Kliknij dwukrotnie, aby przywrócić standardową."
+    "Drag to change the width. Double-click for the standard width.": "Przeciągnij, aby zmienić szerokość. Kliknij dwukrotnie, aby przywrócić standardową.",
+    "Page": "Strona",
+    "Command": "Polecenie",
+    "Search for “{0}”": "Szukaj „{0}”",
+    "Command Palette": "Paleta poleceń",
+    "Commands, pages, playlists, songs…": "Polecenia, strony, playlisty, utwory…",
+    "Arrow keys choose, Enter runs, Esc closes.": "Strzałki wybierają, Enter uruchamia, Esc zamyka.",
+    "In Song Lists": "Na listach utworów",
+    "Remove from the List": "Usuń z listy",
+    "Select Several Songs": "Zaznacz kilka utworów"
   }
 }

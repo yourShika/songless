@@ -26,8 +26,13 @@ public sealed partial class ShellPage
     }
 
     /// <summary>The account menu's Windows extras, above Settings.</summary>
-    private static void AddShellMenuItems(MenuFlyout menu) =>
+    private static void AddShellMenuItems(MenuFlyout menu)
+    {
         menu.Items.Add(Item(Strings.T("Import Playlist File…"), "\uE8B5", () => _ = PlaylistTransfer.ImportAsync(), "MenuImportPlaylist"));
+        var palette = Item(Strings.T("Command Palette"), "\uE756", () => Current.TogglePalette(), "MenuPalette");
+        palette.KeyboardAcceleratorTextOverride = Shortcuts.KeysFor("palette");
+        menu.Items.Add(palette);
+    }
 
     /// <summary>A conversion is done: its review page closes, and Back and Forward don't lead to it again.</summary>
     internal void CloseConvert(OpenMusic.Core.Library.ConvertSession session)
