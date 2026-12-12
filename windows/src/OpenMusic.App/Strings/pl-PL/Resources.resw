@@ -108,6 +108,10 @@
     <value>Wyczyść</value>
     <comment>Clear</comment>
   </data>
+  <data name="T_04AC8A23" xml:space="preserve">
+    <value>Wł. · zaczyna od {0}</value>
+    <comment>On · starts at {0}</comment>
+  </data>
   <data name="T_04EF3C26" xml:space="preserve">
     <value>Utwory z tej playlisty przechodzą w siebie jak w miksie.</value>
     <comment>Songs of this playlist blend into each other like a mix.</comment>
@@ -752,6 +756,10 @@
     <value>Przejście filtrem</value>
     <comment>Filter Sweep</comment>
   </data>
+  <data name="T_1723A45F" xml:space="preserve">
+    <value>Pokazuj nowy utwór nad grami</value>
+    <comment>Show the New Song over Games</comment>
+  </data>
   <data name="T_172BE57A" xml:space="preserve">
     <value>Jeszcze nic tu nie ma</value>
     <comment>Nothing Here Yet</comment>
@@ -867,6 +875,10 @@
   <data name="T_1AC966C1" xml:space="preserve">
     <value>Poprzedni utwór</value>
     <comment>Previous Song</comment>
+  </data>
+  <data name="T_1AE3FE95" xml:space="preserve">
+    <value>Brak danych</value>
+    <comment>Not known</comment>
   </data>
   <data name="T_1AEDB746" xml:space="preserve">
     <value>Wpisz 6-cyfrowy kod wysłany na adres</value>
@@ -1015,6 +1027,10 @@
   <data name="T_1FD19ACD" xml:space="preserve">
     <value>Kopia Songless</value>
     <comment>Songless Backup</comment>
+  </data>
+  <data name="T_1FFE5460" xml:space="preserve">
+    <value>Źródło</value>
+    <comment>Plays From</comment>
   </data>
   <data name="T_2078F121" xml:space="preserve">
     <value>Spotify gra w aplikacji Spotify, gdzie Songless nie może zmienić dźwięku.</value>
@@ -1700,6 +1716,10 @@
     <value>Zastąp ciasteczkiem z przeglądarki</value>
     <comment>Replace with a browser cookie</comment>
   </data>
+  <data name="T_32CBB94A" xml:space="preserve">
+    <value>Wł. · nie ma czego pomijać</value>
+    <comment>On · nothing to skip</comment>
+  </data>
   <data name="T_32D7A557" xml:space="preserve">
     <value>Pominięty</value>
     <comment>Skipped</comment>
@@ -1723,6 +1743,10 @@
   <data name="T_337DD783" xml:space="preserve">
     <value>Poprzednia strona</value>
     <comment>Previous Page</comment>
+  </data>
+  <data name="T_338EA6B3" xml:space="preserve">
+    <value>{0} kb/s</value>
+    <comment>{0} kbps</comment>
   </data>
   <data name="T_33966FCD" xml:space="preserve">
     <value>Opcjonalnie. Songless działa w pełni bez niego; możesz go skonfigurować w dowolnym momencie w Ustawienia › Urządzenia i hub.</value>
@@ -2124,6 +2148,10 @@
     <value>Twoja muzyka</value>
     <comment>Your music</comment>
   </data>
+  <data name="T_3F7D66A1" xml:space="preserve">
+    <value>Wyłączona</value>
+    <comment>Sound Check is off</comment>
+  </data>
   <data name="T_3FC610D1" xml:space="preserve">
     <value>Przekierowanie</value>
     <comment>Redirect</comment>
@@ -2292,6 +2320,10 @@
     <value>Zamknij pełny ekran</value>
     <comment>Exit Full Screen</comment>
   </data>
+  <data name="T_478B4312" xml:space="preserve">
+    <value>Przepływność</value>
+    <comment>Bitrate</comment>
+  </data>
   <data name="T_47B8717E" xml:space="preserve">
     <value>Kopiuj obraz</value>
     <comment>Copy Picture</comment>
@@ -2423,6 +2455,10 @@
   <data name="T_4B475183" xml:space="preserve">
     <value>Domyślne w Windows</value>
     <comment>Windows Default</comment>
+  </data>
+  <data name="T_4B63F242" xml:space="preserve">
+    <value>Wł. · kończy na {0}</value>
+    <comment>On · ends at {0}</comment>
   </data>
   <data name="T_4B6B5A03" xml:space="preserve">
     <value>Pomiń ten utwór</value>
@@ -2580,6 +2616,10 @@
     <value>Wczytano tylko {0} z {1} utworów</value>
     <comment>Only {0} of {1} songs loaded</comment>
   </data>
+  <data name="T_500FC795" xml:space="preserve">
+    <value>Zamiennik</value>
+    <comment>Stand-In</comment>
+  </data>
   <data name="T_506FF519" xml:space="preserve">
     <value>Koloruje całe okno gradientem. Wybierz jeden albo stwórz własny.</value>
     <comment>Colors the whole window with a gradient. Pick one, or make your own.</comment>
@@ -2707,6 +2747,10 @@
   <data name="T_541B36B1" xml:space="preserve">
     <value>Offline, ponowne łączenie…</value>
     <comment>Offline, reconnecting…</comment>
+  </data>
+  <data name="T_542FD33A" xml:space="preserve">
+    <value>U dołu na środku</value>
+    <comment>Bottom, Centered</comment>
   </data>
   <data name="T_5434974A" xml:space="preserve">
     <value>Kolejka: {0}</value>
@@ -2891,6 +2935,10 @@
   <data name="T_594EBA21" xml:space="preserve">
     <value>Następny utwór</value>
     <comment>Next song</comment>
+  </data>
+  <data name="T_5966858A" xml:space="preserve">
+    <value>Mono</value>
+    <comment>Mono</comment>
   </data>
   <data name="T_5969D369" xml:space="preserve">
     <value>Zapisywanie własnych miksów SoundCloud</value>
@@ -3263,6 +3311,10 @@
   <data name="T_64EDBB31" xml:space="preserve">
     <value>Włącz Canvas</value>
     <comment>Turn On Canvas</comment>
+  </data>
+  <data name="T_64F9DB96" xml:space="preserve">
+    <value>Przez kilka sekund, nad aplikacją na pełnym ekranie. Kliknięcia przechodzą przez nią, a {0} niczego nie zmienia w grze. Gra na wyłącznym pełnym ekranie ją zasłania: wybierz w niej okno bez ramek.</value>
+    <comment>For a few seconds, over an app that fills the screen. Clicks go through it, and {0} changes nothing in the game. A game in exclusive full screen covers it: pick borderless window there.</comment>
   </data>
   <data name="T_6522B39C" xml:space="preserve">
     <value>Twoje playlisty Songless, historia słuchania do statystyk i przejścia trafią do tego huba i będą takie same na jego innych urządzeniach.</value>
@@ -3888,6 +3940,10 @@
     <value>{0}: brakowało pliku. Songless wrócił do ostatniej poprawnej kopii.</value>
     <comment>{0}: the file was missing. Songless went back to the last good copy.</comment>
   </data>
+  <data name="T_78F2138C" xml:space="preserve">
+    <value>Strumieniowo</value>
+    <comment>Streamed</comment>
+  </data>
   <data name="T_7934BED3" xml:space="preserve">
     <value>Utworzone i zapisane playlisty pojawią się tutaj.</value>
     <comment>Playlists you make or save show up here.</comment>
@@ -3971,6 +4027,10 @@
   <data name="T_7B47B1F3" xml:space="preserve">
     <value>Klasyczny</value>
     <comment>Classic</comment>
+  </data>
+  <data name="T_7B4EDD93" xml:space="preserve">
+    <value>Ekran {0} ({1} × {2})</value>
+    <comment>Screen {0} ({1} × {2})</comment>
   </data>
   <data name="T_7B63EA85" xml:space="preserve">
     <value>Ustawienie systemowe</value>
@@ -4079,6 +4139,10 @@
   <data name="T_7FC1B71E" xml:space="preserve">
     <value>{0} jest open source: fork {1} na licencji MIT. Niezwiązany z YouTube, Google, Spotify ani SoundCloud.</value>
     <comment>{0} is open source: a fork of {1}, under the MIT License. Not affiliated with YouTube, Google, Spotify or SoundCloud.</comment>
+  </data>
+  <data name="T_7FEE7C66" xml:space="preserve">
+    <value>Także gdy aplikacja na wierzchu nie zajmuje całego ekranu, chyba że to {0}.</value>
+    <comment>Also when the app in front doesn't fill the screen, unless it's {0} itself.</comment>
   </data>
   <data name="T_8016152A" xml:space="preserve">
     <value>Uwzględnij ten utwór</value>
@@ -4224,6 +4288,10 @@
     <value>Zamiast tego z SoundCloud</value>
     <comment>Play from SoundCloud Instead</comment>
   </data>
+  <data name="T_858AF655" xml:space="preserve">
+    <value>Kodek</value>
+    <comment>Codec</comment>
+  </data>
   <data name="T_859C15E7" xml:space="preserve">
     <value>Nie udało się zalogować</value>
     <comment>Couldn't sign in</comment>
@@ -4295,6 +4363,10 @@
   <data name="T_87B0BEF2" xml:space="preserve">
     <value>Prosto w następny utwór, na bicie.</value>
     <comment>Straight into the next song, on the beat.</comment>
+  </data>
+  <data name="T_87B2D8C4" xml:space="preserve">
+    <value>Wł. · gra od {0} do {1}</value>
+    <comment>On · plays {0} to {1}</comment>
   </data>
   <data name="T_87B36FF3" xml:space="preserve">
     <value>Zaśpiewaj mi to jeszcze raz</value>
@@ -4492,6 +4564,10 @@
     <value>Playlista usunięta</value>
     <comment>Playlist Deleted</comment>
   </data>
+  <data name="T_8F167EC5" xml:space="preserve">
+    <value>Globalny skrót poniżej może ją pokazać w każdej chwili.</value>
+    <comment>A global hotkey below can show it any time.</comment>
+  </data>
   <data name="T_8F3184BC" xml:space="preserve">
     <value>System</value>
     <comment>System</comment>
@@ -4680,6 +4756,10 @@
     <value>Ranny ptaszek: najwięcej muzyki słuchasz rano.</value>
     <comment>Early Bird: most of your music plays in the morning.</comment>
   </data>
+  <data name="T_9571459D" xml:space="preserve">
+    <value>{0} dB</value>
+    <comment>{0} dB</comment>
+  </data>
   <data name="T_9590C6A7" xml:space="preserve">
     <value>Ten iPhone został usunięty z Twoich urządzeń</value>
     <comment>This iPhone was removed from your devices</comment>
@@ -4788,6 +4868,10 @@
     <value>Wstecz i dalej</value>
     <comment>Back and Forward</comment>
   </data>
+  <data name="T_992FDA2F" xml:space="preserve">
+    <value>Ekran, który nie jest podłączony</value>
+    <comment>A screen that isn't connected</comment>
+  </data>
   <data name="T_9944CF1A" xml:space="preserve">
     <value>Który rodzaj strumienia YouTube próbować najpierw. Działa od następnego uruchomienia Songless.</value>
     <comment>Which kind of YouTube stream to try first. Applies the next time Songless starts.</comment>
@@ -4864,6 +4948,10 @@
     <value>Usuń kolor</value>
     <comment>Remove Color</comment>
   </data>
+  <data name="T_9BD8C631" xml:space="preserve">
+    <value>Ekran</value>
+    <comment>Screen</comment>
+  </data>
   <data name="T_9BDB4990" xml:space="preserve">
     <value>Nie udało się zmienić nazwy. {0}</value>
     <comment>Couldn't rename it. {0}</comment>
@@ -4883,6 +4971,10 @@
   <data name="T_9CDCCEA3" xml:space="preserve">
     <value>Przejdź do wykonawcy</value>
     <comment>Go to Artist</comment>
+  </data>
+  <data name="T_9CEE4466" xml:space="preserve">
+    <value>Urządzenie wyjściowe</value>
+    <comment>Output Device</comment>
   </data>
   <data name="T_9CF82695" xml:space="preserve">
     <value>Wyniki</value>
@@ -4931,6 +5023,10 @@
   <data name="T_9EA1FBD0" xml:space="preserve">
     <value>Dzień dobry</value>
     <comment>Good Morning</comment>
+  </data>
+  <data name="T_9EA7090C" xml:space="preserve">
+    <value>Ekran główny</value>
+    <comment>Main Screen</comment>
   </data>
   <data name="T_9EA94819" xml:space="preserve">
     <value>{0} może teraz używać Twoich danych logowania</value>
@@ -5095,6 +5191,10 @@
   <data name="T_A333843F" xml:space="preserve">
     <value>Nie udało się przenieść. {0}</value>
     <comment>Couldn't move it. {0}</comment>
+  </data>
+  <data name="T_A33B29A5" xml:space="preserve">
+    <value>Pokaż teraz</value>
+    <comment>Show It Now</comment>
   </data>
   <data name="T_A347226A" xml:space="preserve">
     <value>Zawsze YouTube Music</value>
@@ -5412,6 +5512,10 @@
     <value>Twoje konto Google</value>
     <comment>your Google account</comment>
   </data>
+  <data name="T_AD75D7F7" xml:space="preserve">
+    <value>Wypróbuj</value>
+    <comment>Try It</comment>
+  </data>
   <data name="T_AD7A5A4D" xml:space="preserve">
     <value>Ciszej</value>
     <comment>Volume Down</comment>
@@ -5463,6 +5567,10 @@
   <data name="T_AF4F3B46" xml:space="preserve">
     <value>Aplikacja {0} jest już uruchomiona, ale nie odpowiada. Zakończ ją w Menedżerze zadań i uruchom ponownie.</value>
     <comment>{0} is already running but not responding. End it in Task Manager and start it again.</comment>
+  </data>
+  <data name="T_AFFA50B4" xml:space="preserve">
+    <value>U dołu po prawej</value>
+    <comment>Bottom Right</comment>
   </data>
   <data name="T_AFFCF2A5" xml:space="preserve">
     <value>i {0} więcej</value>
@@ -5740,6 +5848,10 @@
     <value>Gdy {0} się uruchamia lub wraca na wierzch, najwyżej co sześć godzin. GitHub dostaje tylko pytanie o listę wydań.</value>
     <comment>When {0} starts or comes to the front, at most every six hours. It asks GitHub for the list of releases, nothing else.</comment>
   </data>
+  <data name="T_B7E262A0" xml:space="preserve">
+    <value>U góry na środku</value>
+    <comment>Top, Centered</comment>
+  </data>
   <data name="T_B7E72DA9" xml:space="preserve">
     <value>Filtry i echo nie są dostępne na tym komputerze: działa tylko głośność.</value>
     <comment>Filters and echo aren't available on this PC: only the volume part plays.</comment>
@@ -5803,6 +5915,10 @@
   <data name="T_BA51BD57" xml:space="preserve">
     <value>Skróty klawiszowe</value>
     <comment>Keyboard Shortcuts</comment>
+  </data>
+  <data name="T_BA699C87" xml:space="preserve">
+    <value>Nad każdą aplikacją</value>
+    <comment>Over Every App</comment>
   </data>
   <data name="T_BA781BE1" xml:space="preserve">
     <value>Autoodtwarzanie nie może wczytać podobnych utworów.</value>
@@ -5972,6 +6088,14 @@
     <value>To przenoszenie zostało przerwane. Brakujące utwory trafią do tej samej playlisty.</value>
     <comment>This conversion broke off. The missing songs go into the same playlist.</comment>
   </data>
+  <data name="T_BE14FE85" xml:space="preserve">
+    <value>Korekta głośności</value>
+    <comment>Loudness Adjustment</comment>
+  </data>
+  <data name="T_BE17A056" xml:space="preserve">
+    <value>{0} kHz</value>
+    <comment>{0} kHz</comment>
+  </data>
   <data name="T_BE23F6B2" xml:space="preserve">
     <value>Odłącz od huba</value>
     <comment>Disconnect from Hub</comment>
@@ -5987,6 +6111,10 @@
   <data name="T_BE67F92A" xml:space="preserve">
     <value>Spotify nie dokończył logowania ({0}). Spróbuj ponownie.</value>
     <comment>Spotify didn't finish the sign-in ({0}). Try again.</comment>
+  </data>
+  <data name="T_BEBA6915" xml:space="preserve">
+    <value>U góry po lewej</value>
+    <comment>Top Left</comment>
   </data>
   <data name="T_BEDF408B" xml:space="preserve">
     <value>Nazwa tego iPhone'a</value>
@@ -6095,6 +6223,10 @@
   <data name="T_C3F1A7B7" xml:space="preserve">
     <value>Logowania nie są jeszcze udostępniane</value>
     <comment>Sign-ins aren't shared yet</comment>
+  </data>
+  <data name="T_C3F2B3CB" xml:space="preserve">
+    <value>Informacje o strumieniu</value>
+    <comment>Stream Info</comment>
   </data>
   <data name="T_C41DAE92" xml:space="preserve">
     <value>Pokaż wszystkie zmiany</value>
@@ -6256,6 +6388,10 @@
     <value>YouTube Music: {0}</value>
     <comment>YouTube Music: {0}</comment>
   </data>
+  <data name="T_C9DD5827" xml:space="preserve">
+    <value>Częstotliwość próbkowania</value>
+    <comment>Sample Rate</comment>
+  </data>
   <data name="T_C9E9BD37" xml:space="preserve">
     <value>Nie można połączyć się z {0}</value>
     <comment>Can't reach {0}</comment>
@@ -6275,6 +6411,10 @@
   <data name="T_CA3A5BFC" xml:space="preserve">
     <value>Nie udało się usunąć „{0}”. {1}</value>
     <comment>Couldn't delete “{0}”. {1}</comment>
+  </data>
+  <data name="T_CA5525AE" xml:space="preserve">
+    <value>U góry po prawej</value>
+    <comment>Top Right</comment>
   </data>
   <data name="T_CA8493C5" xml:space="preserve">
     <value>Na {0} nic się nie zmieniło.</value>
@@ -6475,6 +6615,10 @@
   <data name="T_D221C0BE" xml:space="preserve">
     <value>Songless Hub</value>
     <comment>Songless Hub</comment>
+  </data>
+  <data name="T_D27C47CE" xml:space="preserve">
+    <value>Pokaż, co gra</value>
+    <comment>Show What's Playing</comment>
   </data>
   <data name="T_D27DFEE3" xml:space="preserve">
     <value>Twoje top utwory</value>
@@ -6795,6 +6939,10 @@
   <data name="T_DB89A899" xml:space="preserve">
     <value>Połącz</value>
     <comment>Connect</comment>
+  </data>
+  <data name="T_DBABF7D1" xml:space="preserve">
+    <value>Jak długo</value>
+    <comment>How Long</comment>
   </data>
   <data name="T_DBD5B213" xml:space="preserve">
     <value>Ten komputer nie został zatwierdzony</value>
@@ -7200,6 +7348,10 @@
     <value>Zasobnik systemowy</value>
     <comment>Tray</comment>
   </data>
+  <data name="T_E9B42B8C" xml:space="preserve">
+    <value>Nakładka przy zmianie utworu</value>
+    <comment>Overlay at a Song Change</comment>
+  </data>
   <data name="T_E9B6EA78" xml:space="preserve">
     <value>Twoje logowanie na tym urządzeniu wygasło. {0} wylogował cię, zamiast przełączyć na inne znalezione logowanie ({1}). Zaloguj się ponownie, aby wybrać konto.</value>
     <comment>Your sign-in on this device ended. {0} signed you out instead of switching to another sign-in it found ({1}). Sign in again to choose the account.</comment>
@@ -7307,6 +7459,10 @@
   <data name="T_EC8FC2DB" xml:space="preserve">
     <value>Szukaj w tej sieci</value>
     <comment>Find on This Network</comment>
+  </data>
+  <data name="T_EC929CB0" xml:space="preserve">
+    <value>Tam, gdzie aplikacja na wierzchu</value>
+    <comment>Where the App in Front Is</comment>
   </data>
   <data name="T_ED34A1D1" xml:space="preserve">
     <value>Ten utwór jest strumieniowany tylko w kawałkach (HLS) i nie da się go pobrać.</value>
@@ -7520,6 +7676,10 @@
     <value>Pobrane utwory nadal grają.</value>
     <comment>Downloaded songs still play.</comment>
   </data>
+  <data name="T_F6526E2B" xml:space="preserve">
+    <value>U dołu po lewej</value>
+    <comment>Bottom Left</comment>
+  </data>
   <data name="T_F661D567" xml:space="preserve">
     <value>Zmień nazwę playlisty</value>
     <comment>Rename Playlist</comment>
@@ -7595,6 +7755,10 @@
   <data name="T_F91F074D" xml:space="preserve">
     <value>Cały czas</value>
     <comment>All Time</comment>
+  </data>
+  <data name="T_F94FFE6D" xml:space="preserve">
+    <value>Stereo</value>
+    <comment>Stereo</comment>
   </data>
   <data name="T_F97752BD" xml:space="preserve">
     <value>Do playlisty {0} można dodać tylko utwory z {0}.</value>

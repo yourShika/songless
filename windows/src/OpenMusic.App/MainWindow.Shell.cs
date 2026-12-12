@@ -67,6 +67,7 @@ public sealed partial class MainWindow
         };
 
         _ = new GlobalHotkeys(Hwnd, _hook, services.Settings, RegistersWithWindows);
+        _ = new SongOverlayHost(services.Player, services.Settings);
         _ = new SongNotifier(services.Player, services.Settings, IsInBackground, RegistersWithWindows);
         if (RegistersWithWindows)
         {

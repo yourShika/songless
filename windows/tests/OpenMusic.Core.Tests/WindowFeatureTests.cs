@@ -63,3 +63,167 @@ public class FuzzyMatchTests
     [Fact]
     public void NothingTypedFitsEverything() => Assert.Equal(0, FuzzyMatch.Score("  ", "Golden"));
 }
+
+public class ScreenRectTests
+{
+    private static readonly ScreenRect Own = new(100, 100, 500, 400);
+
+    [Fact]
+    public void NothingAboveHidesNothing() => Assert.False(ScreenRect.IsCovered(Own, []));
+
+    [Fact]
+    public void OneWindowOverAllOfIt() => Assert.True(ScreenRect.IsCovered(Own, [new(0, 0, 1920, 1080)]));
+
+    [Fact]
+    public void AStripLeftIsSeen() => Assert.False(ScreenRect.IsCovered(Own, [new(0, 0, 1920, 399)]));
+
+    [Fact]
+    public void SeveralTogether()
+    {
+        ScreenRect left = new(0, 0, 300, 1080), right = new(300, 0, 700, 1080);
+        Assert.False(ScreenRect.IsCovered(Own, [left]));
+        Assert.True(ScreenRect.IsCovered(Own, [left, right]));
+        // Overlapping ones, and a gap in the middle.
+        Assert.True(ScreenRect.IsCovered(Own, [new(0, 0, 350, 1080), new(250, 0, 600, 300), new(250, 200, 600, 500)]));
+        Assert.False(ScreenRect.IsCovered(Own, [new(0, 0, 290, 1080), right]));
+    }
+
+    [Fact]
+    public void AWindowWithoutSizeIsntCovered() => Assert.False(ScreenRect.IsCovered(default, [new(0, 0, 10, 10)]));
+}
+
+public class SongOverlayTests
+{
+    [Theory]
+    [InlineData("topleft", 24, 24)]
+    [InlineData("top", 790, 24)]
+    [InlineData("topright", 1556, 24)]
+    [InlineData("bottomleft", 24, 972)]
+    [InlineData("bottom", 790, 972)]
+    [InlineData("bottomright", 1556, 972)]
+    [InlineData("nonsense", 24, 24)]
+    [InlineData(null, 24, 24)]
+    public void Corners(string? position, int left, int top) =>
+        Assert.Equal(new ScreenRect(left, top, left + 340, top + 84), SongOverlay.Place(new(0, 0, 1920, 1080), 340, 84, position, 24));
+
+    [Fact]
+    public void AScreenLeftOfTheMainOne() =>
+        Assert.Equal(new ScreenRect(-364, 24, -24, 108), SongOverlay.Place(new(-1920, 0, 0, 1080), 340, 84, "topright", 24));
+
+    [Fact]
+    public void FitsASmallScreen() => Assert.Equal(252, SongOverlay.Place(new(0, 0, 300, 200), 340, 84, "top", 24).Width);
+
+    [Theory]
+    [InlineData(true, false, false, true, false, true)] // over a borderless game
+    [InlineData(false, true, false, true, false, false)] // off by default
+    [InlineData(true, false, false, false, false, false)] // the desktop
+    [InlineData(true, true, false, false, false, true)] // over every app
+    [InlineData(true, true, true, true, false, false)] // Songless itself is in front
+    [InlineData(true, true, false, true, true, false)] // exclusive full screen: not to be seen anyway
+    public void Shows(bool on, bool everywhere, bool own, bool fills, bool exclusive, bool shows) =>
+        Assert.Equal(shows, SongOverlay.ShowsAtSongChange(on, everywhere, own, fills, exclusive));
+
+    [Fact]
+    public void AnUnknownDurationIsTheStandard()
+    {
+        Assert.Equal(5, SongOverlay.Seconds(0));
+        Assert.Equal(12, SongOverlay.Seconds(12));
+    }
+}
+
+public class FullscreenAppsTests
+{
+    private static readonly ScreenRect Screen = new(0, 0, 2560, 1440);
+    private static FrontWindow Window(string program, ScreenRect? rect = null, bool maximized = false, bool title = false, bool own = false, bool desktop = false) =>
+        new(rect ?? Screen, Screen, maximized, title, own, desktop, program);
+
+    [Fact]
+    public void ABorderlessGame() => Assert.True(FullscreenApps.IsGame(2, Window("eldenring")));
+
+    [Fact]
+    public void AnExclusiveGameWhateverItsWindowSays() => Assert.True(FullscreenApps.IsGame(3, Window("", new(0, 0, 10, 10))));
+
+    [Theory]
+    [InlineData("chrome")]
+    [InlineData("VLC")]
+    [InlineData("POWERPNT")]
+    [InlineData("")] // Windows doesn't tell what it is
+    public void NotAGame(string program) => Assert.False(FullscreenApps.IsGame(2, Window(program)));
+
+    [Fact]
+    public void AMaximizedWindowIsNoFullScreen()
+    {
+        // On a screen without a taskbar it even reaches past the edges.
+        Assert.False(FullscreenApps.IsGame(5, Window("notepad", new(-8, -8, 2568, 1448), maximized: true, title: true)));
+        Assert.False(Window("notepad", new(0, 0, 2560, 1392)).FillsScreen);
+    }
+
+    [Fact]
+    public void TheDesktopAndSonglessItself()
+    {
+        Assert.False(FullscreenApps.IsGame(2, Window("explorer", desktop: true)));
+        Assert.False(FullscreenApps.IsGame(3, Window("songless", own: true)));
+        Assert.False(FullscreenApps.IsGame(3, null));
+    }
+}
+
+public class NotificationActionTests
+{
+    [Fact]
+    public void TheButtons()
+    {
+        Assert.Equal((NotificationAction.Like, "spotify:1"), NotificationActions.Read(new Dictionary<string, string> { ["action"] = "like", ["song"] = "spotify:1" }));
+        foreach (var action in new[] { NotificationAction.Like, NotificationAction.Next })
+            Assert.Equal(action, NotificationActions.Read(new Dictionary<string, string> { [NotificationActions.Key] = NotificationActions.Name(action) }).Action);
+    }
+
+    [Fact]
+    public void TheNotificationItselfOpensTheWindow()
+    {
+        Assert.Equal(NotificationAction.Open, NotificationActions.Read(null).Action);
+        Assert.Equal(NotificationAction.Open, NotificationActions.Read(new Dictionary<string, string> { [""] = "" }).Action);
+        Assert.Equal(NotificationAction.Open, NotificationActions.Read(new Dictionary<string, string> { ["action"] = "dance" }).Action);
+    }
+}
+
+/// <summary>The same cases as the iPhone's StreamTextTests.</summary>
+public class StreamTextTests
+{
+    [Theory]
+    [InlineData("audio/webm; codecs=\"opus\"", null, "Opus")]
+    [InlineData("audio/mp4; codecs=\"mp4a.40.2\"", null, "AAC")]
+    [InlineData("audio/mp4; codecs=\"mp4a.40.5\"", null, "HE-AAC")]
+    [InlineData("audio/mpeg", null, "MP3")]
+    [InlineData("audio/mp4", null, "AAC")]
+    [InlineData("AUDIO/WAV", null, "PCM")]
+    [InlineData(null, "mp4a", "AAC")]
+    [InlineData(null, "aac ", "AAC")]
+    [InlineData(null, ".mp3", "MP3")]
+    [InlineData("application/vnd.apple.mpegurl", "aac ", "AAC")] // a playlist of pieces: only the decoder knows
+    [InlineData("application/vnd.apple.mpegurl", null, null)]
+    [InlineData(null, null, null)]
+    public void Codecs(string? mime, string? four, string? name) => Assert.Equal(name, StreamText.Codec(mime, four));
+
+    [Fact]
+    public void Bitrates()
+    {
+        Assert.Equal(129, StreamText.Kbps(129_478));
+        Assert.Equal(128, StreamText.Kbps(null, 3_200_000, 200));
+        Assert.Equal(160, StreamText.Kbps(160_000, 1, 1)); // what the service says comes first
+        Assert.Null(StreamText.Kbps(null));
+        Assert.Null(StreamText.Kbps(0, 0, 0));
+        Assert.Null(StreamText.Kbps(null, 5000, null));
+    }
+
+    [Fact]
+    public void Adjustments()
+    {
+        Assert.Equal(-3.2, StreamText.AdjustmentDb(3.24));
+        Assert.Equal(2.5, StreamText.AdjustmentDb(-2.5));
+        Assert.Equal(6, StreamText.AdjustmentDb(-20));
+        Assert.Equal(-12, StreamText.AdjustmentDb(30));
+        Assert.Equal(0, StreamText.AdjustmentDb(0.01));
+        Assert.Null(StreamText.AdjustmentDb(null));
+        Assert.Null(StreamText.AdjustmentDb(double.NaN));
+    }
+}

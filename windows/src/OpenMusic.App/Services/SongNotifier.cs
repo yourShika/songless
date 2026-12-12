@@ -10,7 +10,7 @@ namespace OpenMusic.App.Services;
 /// registered the first time one is shown. Registering an unpackaged app writes its notification sender to the
 /// registry, so isolated, demo and snapshot runs never do it. If Windows refuses, notifications stay off for the run.
 /// </summary>
-internal sealed class SongNotifier
+internal sealed partial class SongNotifier
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
 
@@ -28,6 +28,7 @@ internal sealed class SongNotifier
         _settings = settings;
         _inBackground = inBackground;
         _allowed = allowed;
+        Current = this;
         player.AddChangeHandler(change =>
         {
             if (change is PlayerChange.Track or PlayerChange.State) Changed();
@@ -59,7 +60,7 @@ internal sealed class SongNotifier
                 return (_registered = false).Value;
             }
             var manager = AppNotificationManager.Default;
-            manager.NotificationInvoked += (_, _) => App.Services.Dispatcher.TryEnqueue(() => App.MainWindow?.BringToFront());
+            manager.NotificationInvoked += (_, args) => Invoked(args);
             manager.Register();
             _registered = true;
             Log.Info("notifications: registered");
@@ -86,6 +87,7 @@ internal sealed class SongNotifier
                 .MuteAudio();
             if (cover is not null) builder.SetAppLogoOverride(cover, AppNotificationImageCrop.Default);
             if (track.Album?.Title is { Length: > 0 } album) builder.SetAttributionText(album);
+            AddButtons(builder, track);
             var notification = builder.BuildNotification();
             // One at a time: the next song replaces this one in Notification Center.
             notification.Tag = "now-playing";
