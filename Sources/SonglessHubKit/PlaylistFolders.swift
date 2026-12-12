@@ -309,6 +309,42 @@ public final class PlaylistFolders {
     /// What is kept about a playlist: its title and cover when it was put into a folder or pinned.
     public func place(of playlist: PlaylistRef) -> PlaceRecord? { places[playlist.id] }
 
+    // MARK: Showing
+
+    /// Playlists as Library shows them: the pinned ones, the folders with theirs, then the rest.
+    public struct Shelf<Item> {
+        public var pinned: [Item]
+        public var folders: [(folder: PlaylistFolder, playlists: [Item])]
+        public var rest: [Item]
+    }
+
+    /// Puts `items` where they belong. A pinned one that is in a folder is in both places; in a folder they go by title, the
+    /// rest stays as it came.
+    /// - Parameter mixPin: when a Songless playlist was pinned, unix ms (`Mix.pinned`).
+    public func arrange<Item>(_ items: [Item], id: (Item) -> PlaylistRef, title: (Item) -> String, mixPin: (Item) -> Int64?) -> Shelf<Item> {
+        var pinned: [(item: Item, at: Int64)] = [], rest: [Item] = []
+        var inFolder: [String: [Item]] = [:]
+        for item in items {
+            let playlist = id(item), folder = folder(of: playlist)
+            let pin = playlist.mixID == nil ? pinnedAt(playlist) : mixPin(item)
+            if let pin { pinned.append((item, pin)) }
+            if let folder { inFolder[folder, default: []].append(item) }
+            if pin == nil, folder == nil { rest.append(item) }
+        }
+        let order = pinned.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }
+        return Shelf(pinned: order.map(\.element.item), folders: folders.map { folder in
+            (folder, (inFolder[folder.id] ?? []).sorted { title($0).localizedStandardCompare(title($1)) == .orderedAscending })
+        }, rest: rest)
+    }
+
+    /// A service's playlists and albums that are pinned or in a folder, for those that aren't in the listener's library there:
+    /// what is kept about them (`place(of:)`) is enough to show them.
+    public var placed: [PlaylistRef] {
+        let folders = Set(folders.map(\.id))
+        return places.all.filter { $0.value.pinned != nil || $0.value.folder.map(folders.contains) == true }
+            .map { PlaylistRef(id: $0.key) }.filter { $0.mixID == nil }.sorted { $0.id < $1.id }
+    }
+
     // MARK: Writing
 
     private func write(_ playlists: [PlaylistRef], about: [PlaylistRef: (title: String, cover: String?)],

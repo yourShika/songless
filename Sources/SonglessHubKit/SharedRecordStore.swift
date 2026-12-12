@@ -1,4 +1,5 @@
 import Foundation
+import SonglessLogic
 
 /// Everything small that is the same on every device and has no store of its own: one collection of records each (a song,
 /// a playlist or a folder by its id, with a little data), kept in `<directory>/<collection>.json`, shared through the

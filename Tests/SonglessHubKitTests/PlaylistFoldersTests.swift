@@ -193,4 +193,23 @@ import Testing
         folders.setPinTimes([youtube: 5000, mix: 6000, PlaylistRef(id: "spotify:new"): 7000])
         #expect(folders.pinned == [youtube, spotify] && device.store[.place].count == 2)
     }
+
+    @Test func playlistsAreShownWhereTheyBelong() throws {
+        let device = Device(), folders = device.folders!
+        let a = try #require(folders.create("A")), empty = try #require(folders.create("B"))
+        let rest = PlaylistRef.service("soundcloud", "9")
+        folders.put([mix, youtube, spotify], into: a.id)
+        folders.setPinned(spotify, true)
+        let all = [(id: rest, title: "Z"), (id: mix, title: "b 10"), (id: youtube, title: "a"), (id: spotify, title: "C")]
+        var shelf = folders.arrange(all, id: \.id, title: \.title, mixPin: { _ in 5 })
+        #expect(shelf.pinned.map(\.id) == [mix, spotify])
+        #expect(shelf.folders.map(\.folder.id) == [a.id, empty.id])
+        #expect(shelf.folders[0].playlists.map(\.id) == [youtube, mix, spotify])
+        #expect(shelf.rest.map(\.id) == [rest])
+        #expect(folders.placed == [spotify, youtube])
+        folders.delete(a.id)
+        shelf = folders.arrange(all, id: \.id, title: \.title, mixPin: { _ in 5 })
+        #expect(shelf.rest.map(\.id) == [rest, youtube])
+        #expect(folders.placed == [spotify])
+    }
 }
