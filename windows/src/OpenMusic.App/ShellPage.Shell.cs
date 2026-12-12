@@ -121,12 +121,15 @@ public sealed partial class ShellPage
             case JumpCommandKind.Previous: Transport.Previous(); break;
             case JumpCommandKind.Search:
                 _window.BringToFront();
-                Navigate("search");
-                FocusSearch();
+                OnceOpened(() =>
+                {
+                    Navigate("search");
+                    FocusSearch();
+                });
                 break;
             case JumpCommandKind.OpenMix when command.Mix is { } id && App.Services.Mixes.Get(id) is { } mix:
                 _window.BringToFront();
-                Navigate("mix", mix.Id.ToString());
+                OnceOpened(() => Navigate("mix", mix.Id.ToString()));
                 if (mix.Tracks.Count > 0) App.Services.Player.Play(mix.Tracks.ToList(), shuffled: false, context: mix.Context);
                 break;
             default:

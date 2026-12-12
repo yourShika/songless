@@ -1968,6 +1968,10 @@
     <value>Odpowiedź logowania nie pasowała do żądania. Spróbuj ponownie.</value>
     <comment>Sign-in response didn't match the request. Try again.</comment>
   </data>
+  <data name="T_39C4BE32" xml:space="preserve">
+    <value>Wznawiaj odtwarzanie</value>
+    <comment>Go On Playing</comment>
+  </data>
   <data name="T_39C9F90D" xml:space="preserve">
     <value>Odtwarza playlistę lub miks według nazwy z jednego serwisu (youtube, spotify, soundcloud lub songless)</value>
     <comment>Play a playlist or mix by name from one service (youtube, spotify, soundcloud or songless)</comment>
@@ -2644,6 +2648,10 @@
     <value>Strzałka w lewo</value>
     <comment>Left Arrow</comment>
   </data>
+  <data name="T_527FB8AF" xml:space="preserve">
+    <value>System Windows nie pozwolił Songless tego zmienić.</value>
+    <comment>Windows didn't let Songless change this.</comment>
+  </data>
   <data name="T_528ED16E" xml:space="preserve">
     <value>Zbyt wiele prób. Odczekaj minutę i wyślij nowy kod.</value>
     <comment>Too many tries. Wait a minute, then send a new code.</comment>
@@ -2675,6 +2683,10 @@
   <data name="T_538224AD" xml:space="preserve">
     <value>Wstrzymano: {0}</value>
     <comment>Paused: {0}</comment>
+  </data>
+  <data name="T_53867814" xml:space="preserve">
+    <value>Wyłączone w systemie Windows: w aplikacjach startowych lub w Menedżerze zadań. Włącz tam {0}, aby uruchamiać z systemem Windows.</value>
+    <comment>Turned off in Windows: under Startup Apps or in Task Manager. Turn {0} on there to start it with Windows.</comment>
   </data>
   <data name="T_538AE221" xml:space="preserve">
     <value>Użyj innego serwera</value>
@@ -3811,6 +3823,10 @@
   <data name="T_75AFE364" xml:space="preserve">
     <value>Wszystko</value>
     <comment>All</comment>
+  </data>
+  <data name="T_75B5F09A" xml:space="preserve">
+    <value>{0} uruchamia się po zalogowaniu i czeka w obszarze powiadomień, nie otwierając okna.</value>
+    <comment>{0} starts when you sign in and waits in the notification area, without opening its window.</comment>
   </data>
   <data name="T_7630DAB5" xml:space="preserve">
     <value>Spotify nie gra na tym iPhonie. Otwórz raz aplikację Spotify i spróbuj ponownie.</value>
@@ -5384,6 +5400,10 @@
     <value>Automatycznie · {0} s</value>
     <comment>Automatic · {0} s</comment>
   </data>
+  <data name="T_AC0F2041" xml:space="preserve">
+    <value>Po uruchomieniu z systemem Windows muzyka gra dalej od miejsca, w którym ostatnio się zatrzymała.</value>
+    <comment>After starting with Windows, the music goes on where it stopped last time.</comment>
+  </data>
   <data name="T_AC89B89D" xml:space="preserve">
     <value>Użyj Ctrl, Alt, Shift lub Win z klawiszem.</value>
     <comment>Use Ctrl, Alt, Shift or Win with a key.</comment>
@@ -5984,6 +6004,10 @@
     <value>Masz już serwer? Wpisz jego adres powyżej.</value>
     <comment>Already have a server? Enter its address above.</comment>
   </data>
+  <data name="T_BE02412C" xml:space="preserve">
+    <value>Otwórz aplikacje startowe</value>
+    <comment>Open Startup Apps</comment>
+  </data>
   <data name="T_BE0EBE15" xml:space="preserve">
     <value>To przenoszenie zostało przerwane. Brakujące utwory trafią do tej samej playlisty.</value>
     <comment>This conversion broke off. The missing songs go into the same playlist.</comment>
@@ -6019,6 +6043,10 @@
   <data name="T_BF134721" xml:space="preserve">
     <value>Dodano do biblioteki</value>
     <comment>Added to Library</comment>
+  </data>
+  <data name="T_BF2098B8" xml:space="preserve">
+    <value>Uruchamiaj z systemem Windows</value>
+    <comment>Start with Windows</comment>
   </data>
   <data name="T_BF34A91F" xml:space="preserve">
     <value>Zalogowano do YouTube Music</value>
