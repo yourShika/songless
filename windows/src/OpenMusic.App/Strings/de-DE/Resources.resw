@@ -3129,7 +3129,7 @@
     <comment>Home</comment>
   </data>
   <data name="T_5308331C" xml:space="preserve">
-    <value>Ende des Titels</value>
+    <value>Ende des Songs</value>
     <comment>End of Song</comment>
   </data>
   <data name="T_53583D57" xml:space="preserve">
@@ -7503,6 +7503,10 @@
   <data name="T_CAEC6DB7" xml:space="preserve">
     <value>Gesang leiser</value>
     <comment>Reduce Vocals</comment>
+  </data>
+  <data name="T_CB44DFCE" xml:space="preserve">
+    <value>Keine</value>
+    <comment>No Button</comment>
   </data>
   <data name="T_CB5790EB" xml:space="preserve">
     <value>YouTube Music: nicht angemeldet</value>
