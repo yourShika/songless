@@ -79,6 +79,8 @@ targets:
         NSBonjourServices: [_songless._tcp]
         # Scanning a hub's pairing QR code (Settings › Devices & Hub).
         NSCameraUsageDescription: Songless scans the QR code your Songless Hub shows, to pair this iPhone with it.
+        # "Save Image" when sharing a picture of a song or its lyrics; without it iOS ends the app there.
+        NSPhotoLibraryAddUsageDescription: Songless saves a picture you made of a song or its lyrics to your photos.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.openmusic.OpenMusicMobile

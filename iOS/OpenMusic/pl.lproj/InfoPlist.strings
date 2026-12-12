@@ -1,3 +1,4 @@
 /* Songless: teksty z Info.plist wyświetlane przez iOS. */
 "NSLocalNetworkUsageDescription" = "Songless znajduje Twój własny Songless Hub w sieci lokalnej i łączy się z nim, aby pokazać Twoje inne urządzenia i odtwarzać na nich muzykę.";
 "NSCameraUsageDescription" = "Songless skanuje kod QR wyświetlany przez Twój Songless Hub, aby sparować z nim tego iPhone’a.";
+"NSPhotoLibraryAddUsageDescription" = "Songless zapisuje w Twoich zdjęciach obraz utworu lub jego tekstu, utworzony w aplikacji.";
