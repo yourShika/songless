@@ -190,7 +190,7 @@ public sealed partial class SettingsPage
     {
         if (_stylePreview is not { } host) return;
         host.Children.Clear();
-        var shownStyle = !Motion.Enabled && style is "bounce" or "wave" ? "classic" : style;
+        var shownStyle = !Motion.Allowed && style is "bounce" or "wave" ? "classic" : style;
         var fill = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(1, 1) };
         fill.GradientStops.Add(new GradientStop { Color = Color(0xFF, 0x38, 0x1F, 0x33), Offset = 0 });
         fill.GradientStops.Add(new GradientStop { Color = Color(0xFF, 0x12, 0x17, 0x29), Offset = 1 });

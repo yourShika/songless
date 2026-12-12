@@ -777,7 +777,14 @@
     "Main Screen": "Hauptbildschirm",
     "Screen {0} ({1} × {2})": "Bildschirm {0} ({1} × {2})",
     "A screen that isn't connected": "Ein Bildschirm, der nicht angeschlossen ist",
-    "Show What's Playing": "Zeigen, was läuft"
+    "Show What's Playing": "Zeigen, was läuft",
+    "Game Mode": "Spielmodus",
+    "Rest While a Game Runs": "Bei laufendem Spiel zurückhalten",
+    "While a game fills a screen, downloads wait, playlist tempos aren't measured, and Canvas and other animations in {0} stand still. The music plays on as before, and everything goes on when the game is over.": "Solange ein Spiel einen Bildschirm füllt, warten Downloads, Tempos in Playlists werden nicht gemessen, und Canvas und andere Animationen in {0} stehen still. Die Musik spielt weiter wie vorher, und nach dem Spiel geht alles weiter.",
+    "On now: {0} is running.": "Gerade an: {0} läuft.",
+    "On now: a game is running.": "Gerade an: Ein Spiel läuft.",
+    "Game Mode is on": "Der Spielmodus ist an",
+    "The next downloads start when the game is over.": "Die nächsten Downloads starten, wenn das Spiel vorbei ist."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1558,6 +1565,13 @@
     "Main Screen": "Ekran główny",
     "Screen {0} ({1} × {2})": "Ekran {0} ({1} × {2})",
     "A screen that isn't connected": "Ekran, który nie jest podłączony",
-    "Show What's Playing": "Pokaż, co gra"
+    "Show What's Playing": "Pokaż, co gra",
+    "Game Mode": "Tryb gry",
+    "Rest While a Game Runs": "Odpoczynek podczas gry",
+    "While a game fills a screen, downloads wait, playlist tempos aren't measured, and Canvas and other animations in {0} stand still. The music plays on as before, and everything goes on when the game is over.": "Gdy gra wypełnia ekran, pobieranie czeka, tempo w playlistach nie jest mierzone, a Canvas i inne animacje w {0} stoją w miejscu. Muzyka gra jak wcześniej, a po zakończeniu gry wszystko rusza dalej.",
+    "On now: {0} is running.": "Teraz włączony: działa {0}.",
+    "On now: a game is running.": "Teraz włączony: działa gra.",
+    "Game Mode is on": "Tryb gry jest włączony",
+    "The next downloads start when the game is over.": "Następne pobierania ruszą po zakończeniu gry."
   }
 }

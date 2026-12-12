@@ -9,7 +9,7 @@ using static OpenMusic.App.Services.Strings;
 
 namespace OpenMusic.App.Pages;
 
-/// <summary>Settings › General › Overlay: the new song over other apps.</summary>
+/// <summary>Settings › General › Overlay, the new song over other apps, and Game Mode.</summary>
 public sealed partial class SettingsPage
 {
     private void BuildOverlaySection()
@@ -48,6 +48,32 @@ public sealed partial class SettingsPage
             AutomationProperties.SetName(box, name);
             return box;
         }
+    }
+
+    private void BuildGameModeSection()
+    {
+        var values = S.Settings.Values;
+        Body.Children.Add(Header(T("Game Mode")));
+        var now = new TextBlock { Style = Ui.Style("OpenMusicSecondaryTextStyle"), TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap, Margin = new Microsoft.UI.Xaml.Thickness(4, 4, 4, 0) };
+        AutomationProperties.SetAutomationId(now, "GameModeNow");
+        AutomationProperties.SetLiveSetting(now, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        Body.Children.Add(Card("\uE7FC", T("Rest While a Game Runs"),
+            F("While a game fills a screen, downloads wait, playlist tempos aren't measured, and Canvas and other animations in {0} stand still. The music plays on as before, and everything goes on when the game is over.", ProductInfo.Name),
+            Toggle(values.GameMode, on => { values.GameMode = on; S.Settings.Save(); }, "GameModeSwitch")));
+        Body.Children.Add(now);
+
+        void Show()
+        {
+            now.Text = GameMode.Program.Length > 0 ? F("On now: {0} is running.", GameMode.Program) : T("On now: a game is running.");
+            now.Visibility = GameMode.Active ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+        }
+        Show();
+        now.Loaded += (_, _) =>
+        {
+            GameMode.Changed += Show;
+            Show();
+        };
+        now.Unloaded += (_, _) => GameMode.Changed -= Show;
     }
 
     private static string PositionName(string position) => position switch

@@ -113,6 +113,7 @@ public sealed partial class TrackList
 
     private void Pump()
     {
+        if (_flow && _waiting.Count > 0 && GameMode.HoldsBack(Pump)) return;
         // YouTube refused this network for a while: measuring waits (the rows ask again when they show up), as on the
         // iPhone.
         while (_flow && _measuring < MaxMeasuring && _waiting.Count > 0 && !YouTubeBotCheck.IsPaused)

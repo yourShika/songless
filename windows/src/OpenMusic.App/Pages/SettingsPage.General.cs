@@ -30,6 +30,7 @@ public sealed partial class SettingsPage
             Toggle(values.SongNotifications, on => { values.SongNotifications = on; S.Settings.Save(); }, "SongNotificationsSwitch")));
 
         BuildOverlaySection();
+        BuildGameModeSection();
 
         Body.Children.Add(Header(T("Global Hotkeys")));
         var list = new StackPanel { Spacing = 4 };

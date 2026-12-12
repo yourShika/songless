@@ -1296,6 +1296,10 @@
     <value>Pominięte ({0})</value>
     <comment>Left out ({0})</comment>
   </data>
+  <data name="T_282DDE65" xml:space="preserve">
+    <value>Odpoczynek podczas gry</value>
+    <comment>Rest While a Game Runs</comment>
+  </data>
   <data name="T_2862E180" xml:space="preserve">
     <value>Brak dostępnego urządzenia Spotify Connect. Otwórz Spotify na telefonie, głośniku lub komputerze zalogowanym na Twoje konto.</value>
     <comment>No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account.</comment>
@@ -1367,6 +1371,10 @@
   <data name="T_29C25B8B" xml:space="preserve">
     <value>Odłącz Discorda</value>
     <comment>Disconnect Discord</comment>
+  </data>
+  <data name="T_29CB4E79" xml:space="preserve">
+    <value>Następne pobierania ruszą po zakończeniu gry.</value>
+    <comment>The next downloads start when the game is over.</comment>
   </data>
   <data name="T_29FC7339" xml:space="preserve">
     <value>Nadaj mu adres HTTPS</value>
@@ -2996,6 +3004,10 @@
     <value>Sprawdzanie {0}…</value>
     <comment>Checking {0}…</comment>
   </data>
+  <data name="T_5B694BDE" xml:space="preserve">
+    <value>Teraz włączony: działa gra.</value>
+    <comment>On now: a game is running.</comment>
+  </data>
   <data name="T_5B8BD4E6" xml:space="preserve">
     <value>Dodaj do kolejki</value>
     <comment>Add to Queue</comment>
@@ -4003,6 +4015,10 @@
   <data name="T_7A931765" xml:space="preserve">
     <value>Laguna</value>
     <comment>Lagoon</comment>
+  </data>
+  <data name="T_7A9795F4" xml:space="preserve">
+    <value>Gdy gra wypełnia ekran, pobieranie czeka, tempo w playlistach nie jest mierzone, a Canvas i inne animacje w {0} stoją w miejscu. Muzyka gra jak wcześniej, a po zakończeniu gry wszystko rusza dalej.</value>
+    <comment>While a game fills a screen, downloads wait, playlist tempos aren't measured, and Canvas and other animations in {0} stand still. The music plays on as before, and everything goes on when the game is over.</comment>
   </data>
   <data name="T_7A9FE284" xml:space="preserve">
     <value>Nowy kod jest w drodze na {0}.</value>
@@ -5892,6 +5908,10 @@
     <value>Tempo</value>
     <comment>Tempo</comment>
   </data>
+  <data name="T_B9C6396F" xml:space="preserve">
+    <value>Teraz włączony: działa {0}.</value>
+    <comment>On now: {0} is running.</comment>
+  </data>
   <data name="T_B9D195A1" xml:space="preserve">
     <value>Ustawiono Canvas</value>
     <comment>Canvas set</comment>
@@ -6643,6 +6663,10 @@
   <data name="T_D2C95DE4" xml:space="preserve">
     <value>Żar</value>
     <comment>Ember</comment>
+  </data>
+  <data name="T_D2FF6F72" xml:space="preserve">
+    <value>Tryb gry</value>
+    <comment>Game Mode</comment>
   </data>
   <data name="T_D316409A" xml:space="preserve">
     <value>Ten komputer uruchamia hub.</value>
@@ -7743,6 +7767,10 @@
   <data name="T_F81661B5" xml:space="preserve">
     <value>Twoja kolejka, to, co gra, i logowanie do YouTube Music przechodzą między {0} na tym komputerze, Twoim Macu i iPhonie.</value>
     <comment>Your queue, what's playing and your YouTube Music sign-in follow you between {0} on this PC, your Mac and your iPhone.</comment>
+  </data>
+  <data name="T_F8267C47" xml:space="preserve">
+    <value>Tryb gry jest włączony</value>
+    <comment>Game Mode is on</comment>
   </data>
   <data name="T_F87627D3" xml:space="preserve">
     <value>„Albumy bez przerw” odtwarza utwory z jednego albumu jeden po drugim, tak jak powstała płyta. „Płynny start i pauza” łagodzi rozpoczynanie i zatrzymywanie. Płynne przejście działa dla utworów z YouTube Music; Spotify używa własnego ustawienia w aplikacji Spotify.</value>

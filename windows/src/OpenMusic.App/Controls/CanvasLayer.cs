@@ -69,7 +69,7 @@ internal sealed class CanvasLayer
         {
             if (OnScreen) Refresh(force: false);
         });
-        BackgroundChanged += Resume;
+        WindowSight.Changed += Resume;
         CanvasVideos.ChoicesChanged += () => host.DispatcherQueue.TryEnqueue(() =>
         {
             _trackId = null;
@@ -103,25 +103,12 @@ internal sealed class CanvasLayer
         Resume();
     }
 
-    private static event Action? BackgroundChanged;
-
-    /// <summary>The window is minimized or hidden in the tray: nobody sees a clip, so none runs (or is looked up) until
-    /// it's back.</summary>
-    public static bool InBackground
-    {
-        get;
-        set
-        {
-            if (field == value) return;
-            field = value;
-            BackgroundChanged?.Invoke();
-        }
-    }
-
     /// <summary>For the self-test: whether a clip is there, and whether it moves.</summary>
-    internal string DebugState => $"clip {(_media is null ? "none" : "ready")}, watch {(_watch.IsEnabled ? "running" : "off")}, {_media?.PlaybackSession.PlaybackState}";
+    internal string DebugState => $"clip {(_media is null ? "none" : "ready")}, watch {(_watch.IsEnabled ? "running" : "off")}, {_media?.PlaybackSession.PlaybackState} at {_media?.PlaybackSession.Position.TotalSeconds:0.00}";
 
-    private bool OnScreen => _visible && !_covered && !InBackground;
+    /// <summary>Open and to be seen. Behind other windows, minimized or in the tray nobody sees a clip, so none runs (or
+    /// is looked up) until the window is back; nor while Game Mode rests it.</summary>
+    private bool OnScreen => _visible && !_covered && !WindowSight.Rests;
 
     /// <summary>Shown or hidden another way: a song that changed meanwhile gets its clip, and the clip runs or waits.</summary>
     private void Resume()
@@ -178,6 +165,7 @@ internal sealed class CanvasLayer
         {
             case nameof(PlayerViewModel.Title) or nameof(PlayerViewModel.Service) or nameof(PlayerViewModel.HasTrack):
                 if (OnScreen) Refresh(force: false);
+                else if (GameMode.Active && _clip is not null && App.Services.Player.Current is { } now && YouTubeMusicProvider.CanvasKey(now) != _trackId) Drop();
                 break;
             case nameof(PlayerViewModel.IsPlaying):
                 UpdatePlayback();
@@ -384,6 +372,7 @@ internal sealed class CanvasLayer
     {
         if (!_visible) _mark.Visibility = Visibility.Collapsed;
         else if (_phase is not Phase.None || _player.HasTrack) _mark.Visibility = Visibility.Visible;
+        WindowSight.Moves(this, _media is not null && _visible && !_covered && _player.IsPlaying);
         if (_media is not { } media)
         {
             _watch.Stop();
@@ -450,6 +439,18 @@ internal sealed class CanvasLayer
         }
     }
 
+    /// <summary>Game Mode looks up no clips: the next song shows its cover, not the last one's Canvas. Once the game is
+    /// over, the song playing then gets its own.</summary>
+    private void Drop()
+    {
+        _lookup?.Cancel();
+        Clear();
+        _trackId = null;
+        _clip = null;
+        _clipTrack = null;
+        SetPhase(Phase.None, show: false);
+    }
+
     private void FadeIn()
     {
         if (_shown) return;
@@ -476,6 +477,7 @@ internal sealed class CanvasLayer
         _watch.Stop();
         var (media, element) = (_media, _element);
         (_media, _element) = (null, null);
+        WindowSight.Moves(this, false);
         if (media is null && element is null) return;
         media?.Pause();
         _ = LetGoAsync(media, element);

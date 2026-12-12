@@ -65,6 +65,7 @@ internal sealed partial class KaraokeView : Grid
             Player.PropertyChanged += Player_PropertyChanged;
             Player.LyricLines.CollectionChanged += Lines_Changed;
             Player.PaletteChanged += OnPalette;
+            WindowSight.Changed += Refresh;
             Anchor();
             _dirty = true;
             Refresh();
@@ -74,6 +75,8 @@ internal sealed partial class KaraokeView : Grid
             Player.PropertyChanged -= Player_PropertyChanged;
             Player.LyricLines.CollectionChanged -= Lines_Changed;
             Player.PaletteChanged -= OnPalette;
+            WindowSight.Changed -= Refresh;
+            WindowSight.Moves(this, false);
             SetRendering(false);
         };
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => Refresh());
@@ -95,7 +98,7 @@ internal sealed partial class KaraokeView : Grid
         {
             case nameof(PlayerViewModel.Position):
                 Anchor();
-                if (!_rendering) Render();
+                if (!_rendering && !WindowSight.OutOfSight) Render();
                 break;
             case nameof(PlayerViewModel.IsPlaying):
                 Anchor();
@@ -129,8 +132,10 @@ internal sealed partial class KaraokeView : Grid
     internal void Refresh()
     {
         var shown = IsLoaded && Visibility == Visibility.Visible;
-        SetRendering(shown && Player.IsPlaying);
-        if (shown) Render();
+        WindowSight.Moves(this, shown && Player.IsPlaying);
+        // Unseen, it stands still; the moment it's back, it's drawn where the song is.
+        SetRendering(shown && Player.IsPlaying && !WindowSight.OutOfSight);
+        if (shown && !WindowSight.OutOfSight) Render();
     }
 
     /// <summary>Settings › Lyrics Size changed, or the theme: everything is made again.</summary>
@@ -152,7 +157,7 @@ internal sealed partial class KaraokeView : Grid
     private void OnFrame(object? sender, object e)
     {
         var t = _clock.Elapsed.TotalSeconds;
-        if (t - _lastFrame < 1.0 / 30) return;
+        if (t - _lastFrame < 1.0 / (GameMode.Active ? 12 : 30)) return;
         _lastFrame = t;
         Render();
     }

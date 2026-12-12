@@ -227,3 +227,46 @@ public class StreamTextTests
         Assert.Null(StreamText.AdjustmentDb(double.NaN));
     }
 }
+
+public class GameWatchTests
+{
+    private static readonly ScreenRect Screen = new(0, 0, 2560, 1440);
+    private static readonly FrontWindow Game = new(Screen, Screen, Program: "eldenring");
+    private static readonly FrontWindow Songless = new(new(2600, 100, 3600, 900), new(2560, 0, 4480, 1080), Own: true, Program: "Songless");
+
+    [Fact]
+    public void AGameCountsUntilItIsGone()
+    {
+        var watch = new GameWatch();
+        Assert.False(watch.Step(5, (2, Songless), _ => true));
+        Assert.False(watch.Active);
+        Assert.True(watch.Step(2, (1, Game), _ => true));
+        Assert.Equal("eldenring", watch.Program);
+        // Songless on the other screen is clicked: the game still fills its own.
+        Assert.False(watch.Step(5, (2, Songless), hwnd => hwnd == 1));
+        Assert.True(watch.Active);
+        // The game was closed or minimized.
+        Assert.True(watch.Step(5, (2, Songless), _ => false));
+        Assert.False(watch.Active);
+        Assert.Equal("", watch.Program);
+    }
+
+    [Fact]
+    public void AFilmInABrowserIsNoGame()
+    {
+        var watch = new GameWatch();
+        Assert.False(watch.Step(2, (1, Game with { Program = "chrome" }), _ => true));
+        Assert.False(watch.Active);
+        Assert.False(watch.Step(2, null, _ => true));
+    }
+
+    [Fact]
+    public void StoppingEndsIt()
+    {
+        var watch = new GameWatch();
+        Assert.False(watch.Stop());
+        watch.Step(3, (1, Game), _ => true);
+        Assert.True(watch.Stop());
+        Assert.False(watch.Active);
+    }
+}

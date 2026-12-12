@@ -279,7 +279,7 @@ public sealed partial class LyricsView : UserControl
 
     private void MoveTo(double target, bool animate)
     {
-        if (animate && Motion.Enabled) Glide(target);
+        if (animate && Motion.Enabled && !WindowSight.OutOfSight) Glide(target);
         else
         {
             StopGlide();

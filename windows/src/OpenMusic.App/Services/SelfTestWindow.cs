@@ -11,7 +11,9 @@ namespace OpenMusic.App.Services;
 /// edge (<c>pane-width</c> alone logs how wide it is). <c>palette [words]</c> opens the command palette and types,
 /// <c>palette-key up|down|enter|ctrl-enter|alt-enter|esc</c> is a key in it; <c>list-key next|queue|playlist</c> is
 /// Ctrl+Enter, Alt+Enter or Ctrl+Shift+P in the list on screen. <c>hotkey &lt;action&gt;</c> is a global hotkey;
-/// <c>overlay &lt;file.png&gt;</c> shows the song overlay off every screen and saves what it looks like.
+/// <c>overlay &lt;file.png&gt;</c> shows the song overlay off every screen and saves what it looks like; <c>stream-info</c>
+/// opens Stream Info and logs it. <c>game-mode on|off|auto|setting</c> is Game Mode, <c>sight covered|free|auto</c> whether
+/// other windows hide this one; both log what moves.
 /// </summary>
 internal static class SelfTestWindow
 {
@@ -61,6 +63,28 @@ internal static class SelfTestWindow
                 Log.Info($"selftest: notification {arg}: {before.Title} -> {player.Current?.Title}, liked {LikedSongs.IsLiked(before)} / {App.Services.PlayerViewModel.IsLiked}");
                 break;
             }
+            case "stream-info":
+            {
+                _ = StreamInfoDialog.ShowAsync();
+                foreach (var line in StreamInfo.Lines(App.Services.Player.Current!, "")) Log.Info($"selftest: stream info {line.Id}: {line.Value}");
+                break;
+            }
+            case "game-mode":
+                // "game-mode on", "game-mode off" as if a game ran or not, "game-mode auto" as it is, "game-mode" to see.
+                // "game-mode setting": the switch in Settings.
+                if (arg == "setting")
+                {
+                    App.Services.Settings.Values.GameMode ^= true;
+                    App.Services.Settings.Save();
+                }
+                else if (arg.Length > 0) GameMode.Force(arg switch { "on" => true, "off" => false, _ => null });
+                Log.Info($"selftest: game mode {(GameMode.Active ? "on" : "off")} {GameMode.Program}, setting {App.Services.Settings.Values.GameMode}; {WindowSight.DebugState}; canvas {shell.NowPlayingCanvas.DebugState}; front {Desktop.Front()?.Info.Program}; downloads waiting {DownloadCenter.Shared.Pending.Count(p => !p.Running)}, running {DownloadCenter.Shared.Pending.Count(p => p.Running)}");
+                break;
+            case "sight":
+                // "sight covered", "sight free" as if other windows lay over it or not, "sight auto" as it is, "sight" to see.
+                if (arg.Length > 0) WindowSight.Force(arg switch { "covered" => true, "free" => false, _ => null });
+                Log.Info($"selftest: {WindowSight.DebugState}; canvas {shell.NowPlayingCanvas.DebugState}; song at {App.Services.Player.CurrentTime:0.00}");
+                break;
             case "overlay": return OverlayAsync(arg);
             default: return Task.FromResult(false);
         }
@@ -73,6 +97,8 @@ internal static class SelfTestWindow
         Log.Info($"selftest: overlay at {Desktop.Frame(handle)}, untouchable {Desktop.IsUntouchable(handle)}, shown {Desktop.IsShown(handle)}, front window kept {Desktop.Front()?.Handle != handle}");
         foreach (var screen in Desktop.Screens()) Log.Info($"selftest: screen {screen}");
         Log.Info($"selftest: overlay area {SongOverlayHost.Current.TestArea()}, notification state {Desktop.NotificationState()}");
+        // The window itself, as large as its content: it has no frame.
+        await SelfTestLyrics.GrabAsync(handle, Path.ChangeExtension(Path.GetFullPath(file), null) + "-window.png");
         await Snapshotter.Save(card, Path.GetFullPath(file), (int)card.ActualWidth, (int)card.ActualHeight, Microsoft.UI.Xaml.ElementTheme.Dark);
         return true;
     }

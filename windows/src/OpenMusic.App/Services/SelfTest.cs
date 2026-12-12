@@ -18,6 +18,7 @@ public static class SelfTest
     public static async Task RunAsync(string file)
     {
         Log.Info($"selftest: watching {file}");
+        WindowSight.Force(false); // its window lies behind the others, and its pictures should move all the same
         var done = 0;
         while (true)
         {

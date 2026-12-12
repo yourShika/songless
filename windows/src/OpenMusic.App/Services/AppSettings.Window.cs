@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace OpenMusic.App.Services;
 
 /// <summary>Settings of the window's own features (this PC's, so not in a backup): the right pane's width, the
-/// overlay at a song change (Settings › General).</summary>
+/// overlay at a song change and Game Mode (Settings › General).</summary>
 public sealed partial class AppSettings
 {
     public sealed partial class Data
@@ -19,6 +19,8 @@ public sealed partial class AppSettings
         [JsonPropertyName("songOverlayPosition")] public string SongOverlayPosition { get; set; } = OpenMusic.Core.Support.SongOverlay.DefaultPosition;
         /// <summary>"": the screen of the app in front; "primary"; or a screen's name in Windows.</summary>
         [JsonPropertyName("songOverlayScreen")] public string SongOverlayScreen { get; set; } = "";
+        /// <summary>Downloads and animations rest while a full-screen game runs. Off until turned on.</summary>
+        [JsonPropertyName("gameMode")] public bool GameMode { get; set; }
         [JsonPropertyName("songOverlaySeconds")] public int SongOverlaySeconds { get; set; } = OpenMusic.Core.Support.SongOverlay.DefaultSeconds;
     }
 }
