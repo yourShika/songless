@@ -1,6 +1,7 @@
 import OpenMusicCore
 import SonglessHubKit
 import SwiftUI
+import YouTubeMusicKit
 
 /// The iPhone as a display for another device (from its player here): the song's lyrics and its Canvas fill the screen,
 /// upright or sideways, and follow the other device's clock, seeks, pauses and song changes. The screen stays on, the
