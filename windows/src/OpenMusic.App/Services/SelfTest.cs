@@ -230,6 +230,7 @@ public static class SelfTest
                 if (await SelfTestLyrics.Run(parts[0], arg)) break; // win-par-lyrics
                 if (await SelfTestPlayback.Run(parts[0], arg)) break;
                 if (SelfTestShared.Run(parts[0], arg)) break;
+                if (await SelfTestHub.RunAsync(parts[0], arg)) break;
                 if (await SelfTestPlayer.Run(parts[0], arg)) break;
                 if (await SelfTestWindow.Run(parts[0], arg)) break;
                 if (await SelfTestImports.Run(parts[0], arg)) break;

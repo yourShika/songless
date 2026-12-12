@@ -151,7 +151,9 @@ final class HubSession {
         // The hub keeps the name; hello only tells it what this device is.
         let client = HubClient(credentials: credentials,
                                device: HubDeviceInfo(kind: HubDeviceKind.iPhone, model: ThisDevice.model, appVersion: ThisDevice.appVersion,
-                                                     commands: HubCommandKind.announced))
+                                                     commands: HubCommandKind.announced + [SongFiles.gives]))
+        giveSongs(client)
+        model?.downloads.hub = self
         client.commandHandler = { [weak self] incoming in
             guard let self else { return .failure(HubCommandFailure.failed) }
             return await self.run(incoming)
@@ -166,6 +168,7 @@ final class HubSession {
         client.onWelcome = { [weak self, weak client] _ in
             self?.publishNow()
             if let client { library?.connected(client) }
+            self?.model?.downloads.devicesChanged()
         }
         client.onLibraryChanged = { [weak client] change in
             if let client { library?.changed(change, client) }

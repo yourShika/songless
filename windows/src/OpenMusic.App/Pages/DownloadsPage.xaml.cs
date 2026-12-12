@@ -136,6 +136,7 @@ public sealed partial class DownloadsPage : Page
             var size = DownloadCenter.FormatBytes(song.Bytes);
             var album = song.Track.Album?.Title;
             var from = song.Source is null ? "" : " · " + Strings.F("from {0}", ProviderId.YouTubeMusic.DisplayName());
+            if (DownloadCenter.FromDevice(song.FromDevice) is { } device) from += " · " + device;
             rows.Add(new TrackRow(song.Track, index++) { ShowArtist = true, HidesDownloaded = true, Album = (string.IsNullOrEmpty(album) ? size : $"{size} · {album}") + from });
         }
         _list.Rows = rows;
@@ -187,7 +188,7 @@ public sealed partial class DownloadsPage : Page
         var shown = pending.Take(30).ToList();
         Sync(_pendingRows, _pendingById, shown.Select(p => p.Track).ToList(), PendingRow);
         foreach (var (track, progress, running) in shown)
-            _pendingById[DownloadStore.SongId(track)].Say(running ? $"{(int)Math.Round(progress * 100)} %" : Strings.T("Waiting"), progress, running);
+            _pendingById[DownloadStore.SongId(track)].Say(running ? string.Join(" · ", new[] { Center.ComesFrom(track), $"{(int)Math.Round(progress * 100)} %" }.OfType<string>()) : Strings.T("Waiting"), progress, running);
         _pendingMore.Visibility = pending.Count > 30 ? Visibility.Visible : Visibility.Collapsed;
         _pendingMore.Text = Strings.F("and {0} more", pending.Count - 30);
 

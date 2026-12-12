@@ -46,6 +46,7 @@
     "app.accent" : { "text" : { "_0" : "#3D8BFD" } },
     "app.language" : { "text" : { "_0" : "de" } },
     "downloads.cellular" : { "bool" : { "_0" : true } },
+    "downloads.fromDevices" : { "bool" : { "_0" : false } },
     "downloads.kept" : { "text" : { "_0" : "[{\"kind\":\"album\",\"provider\":\"spotify\",\"providerID\":\"alb1\",\"title\":\"An Album\"},{\"kind\":\"playlist\",\"provider\":\"youtubeMusic\",\"providerID\":\"PL123\",\"title\":\"A Playlist\"},{\"kind\":\"mix\",\"providerID\":\"6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162\",\"title\":\"Mixed\"}]" } },
     "downloads.liked" : { "bool" : { "_0" : true } },
     "eq.allDevices" : { "bool" : { "_0" : true } },

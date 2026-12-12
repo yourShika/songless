@@ -209,6 +209,7 @@ public static class BackupKeys
         new("eq.gains", BackupValueKind.Numbers),
         new("eq.allDevices", BackupValueKind.Bool),
         new("downloads.liked", BackupValueKind.Bool),
+        new("downloads.fromDevices", BackupValueKind.Bool),
         new("downloads.kept", BackupValueKind.Kept),
         new("downloads.cellular", BackupValueKind.Bool, BackupPlatform.IPhone),
         new("app.language", BackupValueKind.Text),
@@ -257,6 +258,7 @@ public sealed class BackupState
     public string Accent { get; set; } = AccentShades.Automatic;
     public EqualizerSettings Equalizer { get; set; } = new();
     public bool SameEqualizer { get; set; }
+    public bool SongsFromDevices { get; set; } = true;
     public bool DownloadLiked { get; set; }
     /// <summary>Keep Downloaded (a restore joins these).</summary>
     public List<KeptCollection> Kept { get; set; } = [];
@@ -311,6 +313,7 @@ public static class BackupSettings
             ["eq.gains"] = Numbers(eq.Gains),
             ["eq.allDevices"] = state.SameEqualizer,
             ["downloads.liked"] = state.DownloadLiked,
+            ["downloads.fromDevices"] = state.SongsFromDevices,
             ["app.language"] = state.Language,
         };
         if (state.OutputDevice is { Length: > 0 } device) d["playback.outputDeviceUID"] = device;
@@ -437,6 +440,7 @@ public static class BackupSettings
                 case "eq.allDevices": ok = Bool(value, v => state.SameEqualizer = v); break;
                 case "eq.gains": ok = (gains = ParseNumbers(value)) is not null; break;
                 case "downloads.liked": ok = Bool(value, v => state.DownloadLiked = v); break;
+                case "downloads.fromDevices": ok = Bool(value, v => state.SongsFromDevices = v); break;
                 case "downloads.kept":
                     ok = ParseKept(value) is { } kept && Apply(() =>
                     {

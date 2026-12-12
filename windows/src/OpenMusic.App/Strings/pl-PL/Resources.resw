@@ -212,6 +212,10 @@
     <value>Moje playlisty</value>
     <comment>My Playlists</comment>
   </data>
+  <data name="T_07079825" xml:space="preserve">
+    <value>Z iPhone’a</value>
+    <comment>From your iPhone</comment>
+  </data>
   <data name="T_071924B2" xml:space="preserve">
     <value>Wyszukiwanie się nie powiodło. Spróbuj ponownie.</value>
     <comment>The search didn't go through. Try searching again.</comment>
@@ -447,6 +451,10 @@
   <data name="T_0C18EC73" xml:space="preserve">
     <value>{0} nie pozwala Songless tworzyć playlist.</value>
     <comment>{0} doesn't let Songless make playlists.</comment>
+  </data>
+  <data name="T_0C27967B" xml:space="preserve">
+    <value>W domu utwór pobrany już na innym urządzeniu trafia stamtąd zamiast z internetu, a inne urządzenia mogą dostać utwory pobrane na tym iPhonie, gdy Songless jest otwarty.</value>
+    <comment>At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open.</comment>
   </data>
   <data name="T_0C43BA03" xml:space="preserve">
     <value>Utwory ze Spotify, których nie da się tu odtworzyć, grają z YouTube Music, dopasowane po tytule, wykonawcy i długości. Tak samo podglądy z SoundCloud.</value>
@@ -2179,6 +2187,10 @@
   <data name="T_379CA781" xml:space="preserve">
     <value>{0}: stuknij „Zezwól”, aby {1} otrzymał Twoje dane logowania do YouTube Music i Spotify.</value>
     <comment>Tap Allow on {0} to share your YouTube Music and Spotify sign-ins with {1}.</comment>
+  </data>
+  <data name="T_37D3EFEA" xml:space="preserve">
+    <value>W domu utwór pobrany już na innym urządzeniu trafia stamtąd zamiast z internetu, a inne urządzenia mogą dostać utwory pobrane na tym komputerze.</value>
+    <comment>At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this PC's downloads.</comment>
   </data>
   <data name="T_37E5DA4F" xml:space="preserve">
     <value>Utwory z jednego albumu przechodzą prosto jeden w drugi, tak jak nagrano płytę. Przenikanie działa dla utworów z YouTube Music; Spotify ma własne ustawienie w aplikacji Spotify.</value>
@@ -5128,6 +5140,10 @@
     <value>Synchronizacja</value>
     <comment>Sync</comment>
   </data>
+  <data name="T_89CF5CE4" xml:space="preserve">
+    <value>Z innego urządzenia</value>
+    <comment>From your other device</comment>
+  </data>
   <data name="T_8A1323AC" xml:space="preserve">
     <value>{0} Sync</value>
     <comment>{0} Sync</comment>
@@ -7384,6 +7400,10 @@
     <value>Wczytywanie całej playlisty „{0}”, żeby ją posortować…</value>
     <comment>Loading all of “{0}” to sort it…</comment>
   </data>
+  <data name="T_C70CE6C2" xml:space="preserve">
+    <value>Pobieraj z innych urządzeń</value>
+    <comment>Get Downloads From Your Devices</comment>
+  </data>
   <data name="T_C78A15F8" xml:space="preserve">
     <value>Ten utwór jest na urządzeniu {0}. Informacje o strumieniu dotyczą utworów na tym komputerze.</value>
     <comment>This song is on {0}. Stream Info is for songs on this PC.</comment>
@@ -8923,6 +8943,10 @@
   <data name="T_F24E9F2D" xml:space="preserve">
     <value>Otwórz playlistę</value>
     <comment>Open Playlist</comment>
+  </data>
+  <data name="T_F2A8429D" xml:space="preserve">
+    <value>Z komputera</value>
+    <comment>From your PC</comment>
   </data>
   <data name="T_F2AA21DB" xml:space="preserve">
     <value>Zalogowano do {0}</value>

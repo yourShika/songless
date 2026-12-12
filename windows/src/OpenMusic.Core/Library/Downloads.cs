@@ -23,6 +23,9 @@ public sealed record DownloadedSong
     /// <summary>The loudness its stream had (<see cref="PlayableStream.LoudnessDb"/>, iOS <c>loudnessDB</c>), so Sound Check
     /// works with the file too. Null in older downloads.</summary>
     public double? LoudnessDb { get; init; }
+    /// <summary>The kind of the listener's device the file came from over the hub (<c>pc</c>, <c>iphone</c>); null when it was
+    /// downloaded from its service (iOS <c>fromDevice</c>).</summary>
+    public string? FromDevice { get; init; }
 
     public string Id => Track.Id;
 
@@ -372,6 +375,22 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         _waiting.RemoveAt(0);
         _running[job.Id] = job;
         return job;
+    }
+
+    /// <summary>The first waiting song <paramref name="which"/> says yes to, started although a pause runs (it comes from
+    /// another device, not from YouTube). <see cref="PutBack"/> when that didn't work out.</summary>
+    public Job? TakeWaiting(Func<Job, bool> which)
+    {
+        if (_running.Count >= MaxRunning || _waiting.FindIndex(j => which(j)) is not (>= 0 and var at)) return null;
+        var job = _waiting[at];
+        _waiting.RemoveAt(at);
+        return _running[job.Id] = job;
+    }
+
+    /// <summary>A song <see cref="TakeWaiting"/> started is first in line again.</summary>
+    public void PutBack(Job job)
+    {
+        if (_running.Remove(job.Id)) _waiting.Insert(0, job);
     }
 
     public void Complete(string songId)

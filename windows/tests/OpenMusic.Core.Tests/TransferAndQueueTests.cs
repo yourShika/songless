@@ -155,6 +155,28 @@ public class DownloadQueueTests
         Assert.False(queue.Cancel("youtubeMusic:nothing"));
     }
 
+    /// <summary>What another of the listener's devices has comes during YouTube's bot-check pause too.</summary>
+    [Fact]
+    public void ASongFromAnotherDeviceNeedNotWaitForThePause()
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        var queue = new DownloadQueue(() => now);
+        queue.Enqueue([Song("a"), Song("b"), Song("c"), Song("d")]);
+        queue.PauseUntil(now + TimeSpan.FromMinutes(10));
+        Assert.Null(queue.TakeNext());
+        var a = queue.TakeWaiting(_ => true)!;
+        var c = queue.TakeWaiting(j => j.Id == "youtubeMusic:c")!;
+        Assert.Equal(("youtubeMusic:a", "youtubeMusic:c"), (a.Id, c.Id));
+        Assert.Null(queue.TakeWaiting(_ => true)); // two at a time, as always
+        // Not there: it waits again, in front. Cancelled meanwhile: it stays gone.
+        queue.PutBack(a);
+        queue.Cancel(c.Id);
+        queue.PutBack(c);
+        Assert.Equal(["youtubeMusic:a", "youtubeMusic:b", "youtubeMusic:d"], queue.Waiting.Select(j => j.Id));
+        Assert.Empty(queue.Running);
+        Assert.NotNull(queue.PausedUntil);
+    }
+
     [Fact]
     public void CancelAllEmptiesTheLineButKeepsWhatFailed()
     {

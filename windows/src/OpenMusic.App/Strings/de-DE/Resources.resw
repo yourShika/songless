@@ -212,6 +212,10 @@
     <value>Meine Playlists</value>
     <comment>My Playlists</comment>
   </data>
+  <data name="T_07079825" xml:space="preserve">
+    <value>Von deinem iPhone</value>
+    <comment>From your iPhone</comment>
+  </data>
   <data name="T_071924B2" xml:space="preserve">
     <value>Die Suche hat nicht geklappt. Versuch es noch einmal.</value>
     <comment>The search didn't go through. Try searching again.</comment>
@@ -447,6 +451,10 @@
   <data name="T_0C18EC73" xml:space="preserve">
     <value>{0} lässt Songless keine Playlists anlegen.</value>
     <comment>{0} doesn't let Songless make playlists.</comment>
+  </data>
+  <data name="T_0C27967B" xml:space="preserve">
+    <value>Zu Hause kommt ein Song, der auf einem anderen Gerät schon heruntergeladen ist, von dort statt aus dem Internet, und deine anderen Geräte können die Downloads dieses iPhones bekommen, solange Songless offen ist.</value>
+    <comment>At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this iPhone's downloads while Songless is open.</comment>
   </data>
   <data name="T_0C43BA03" xml:space="preserve">
     <value>Spotify-Titel, die hier nicht spielen können, kommen stattdessen von YouTube Music, passend nach Titel, Künstler und Länge. Ebenso SoundCloud-Vorschauen.</value>
@@ -2179,6 +2187,10 @@
   <data name="T_379CA781" xml:space="preserve">
     <value>{0}: Tippe auf „Erlauben“, damit {1} deine Anmeldedaten für YouTube Music und Spotify erhält.</value>
     <comment>Tap Allow on {0} to share your YouTube Music and Spotify sign-ins with {1}.</comment>
+  </data>
+  <data name="T_37D3EFEA" xml:space="preserve">
+    <value>Zu Hause kommt ein Song, der auf einem anderen Gerät schon heruntergeladen ist, von dort statt aus dem Internet, und deine anderen Geräte können die Downloads dieses PCs bekommen.</value>
+    <comment>At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this PC's downloads.</comment>
   </data>
   <data name="T_37E5DA4F" xml:space="preserve">
     <value>Songs eines Albums gehen direkt ineinander über, so wie die Platte gemacht wurde. Überblenden funktioniert bei Songs von YouTube Music; Spotify nutzt die eigene Einstellung in der Spotify-App.</value>
@@ -5124,6 +5136,10 @@
     <value>Synchronisierung</value>
     <comment>Sync</comment>
   </data>
+  <data name="T_89CF5CE4" xml:space="preserve">
+    <value>Von deinem anderen Gerät</value>
+    <comment>From your other device</comment>
+  </data>
   <data name="T_8A1323AC" xml:space="preserve">
     <value>{0} Sync</value>
     <comment>{0} Sync</comment>
@@ -7380,6 +7396,10 @@
     <value>„{0}“ wird ganz geladen, um alles zu sortieren …</value>
     <comment>Loading all of “{0}” to sort it…</comment>
   </data>
+  <data name="T_C70CE6C2" xml:space="preserve">
+    <value>Downloads von deinen Geräten holen</value>
+    <comment>Get Downloads From Your Devices</comment>
+  </data>
   <data name="T_C78A15F8" xml:space="preserve">
     <value>Dieser Song ist auf {0}. Stream-Info gibt es für Songs auf diesem PC.</value>
     <comment>This song is on {0}. Stream Info is for songs on this PC.</comment>
@@ -8919,6 +8939,10 @@
   <data name="T_F24E9F2D" xml:space="preserve">
     <value>Playlist öffnen</value>
     <comment>Open Playlist</comment>
+  </data>
+  <data name="T_F2A8429D" xml:space="preserve">
+    <value>Von deinem PC</value>
+    <comment>From your PC</comment>
   </data>
   <data name="T_F2AA21DB" xml:space="preserve">
     <value>Bei {0} angemeldet</value>

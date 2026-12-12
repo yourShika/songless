@@ -80,6 +80,10 @@ public final class HubClient {
     @ObservationIgnored public var onLibraryChanged: (@MainActor (HubLibraryChanged) -> Void)?
     /// Whether the connected hub keeps shared records.
     public private(set) var hasLibrary = false
+    /// Gives a part of a downloaded song to another device (section 7b). Without one the asking device gets `off`.
+    @ObservationIgnored public var songHandler: (@MainActor (SongAsked) async -> SongPart)?
+    /// Whether the connected hub passes song files on.
+    public private(set) var hasSongFiles = false
 
     @ObservationIgnored private let transport: any HubTransport
     @ObservationIgnored private let options: Options
@@ -361,6 +365,7 @@ public final class HubClient {
         self.states = states
         activeDeviceId = welcome.snapshot.activeDeviceId
         hasLibrary = welcome.features?.contains(HubFeature.library) == true
+        hasSongFiles = welcome.features?.contains(HubFeature.songFiles) == true
         connectionState = .connected
         failures = 0
         lookedAt = nil
@@ -434,6 +439,9 @@ public final class HubClient {
         case HubMessageType.libraryChanged:
             guard let changed = envelope.data(as: HubLibraryChanged.self) else { return }
             onLibraryChanged?(changed)
+        case HubMessageType.songAsked:
+            guard let asked = envelope.data(as: SongAsked.self) else { return }
+            Task { [weak self] in await self?.give(asked, connection: current) }
         case HubMessageType.revoked:
             diagnostic("this device was removed from the hub: \(envelope.data(as: RevokedData.self)?.reason ?? "")")
         default:
@@ -453,6 +461,16 @@ public final class HubClient {
         // A result for a connection that closed meanwhile is moot: the hub failed the command already.
         guard connection == current, connectionState == .connected else { return }
         send((try? HubEnvelope.encode(HubMessageType.commandResult, data: result)) ?? "")
+    }
+
+    private func give(_ asked: SongAsked, connection current: Int) async {
+        var part = await songHandler?(asked) ?? SongPart(reason: SongFileReason.off)
+        part.askId = asked.askId
+        let answer = part
+        // Half a megabyte of text: not on the main actor.
+        let text = await Task.detached { (try? HubEnvelope.encode(HubMessageType.songPart, data: answer)) ?? "" }.value
+        guard connection == current, connectionState == .connected else { return }
+        send(text)
     }
 
     private func diagnostic(_ message: String) { onDiagnostic?(message) }
@@ -524,6 +542,16 @@ public final class HubClient {
         let reply = try await request(HubMessageType.libraryPut, data: LibraryPutData(records: records), timeout: options.requestTimeout)
         guard let result = reply.data(as: HubLibraryPutResult.self) else { throw HubError(HubErrorCode.internal, "empty put result") }
         return result
+    }
+
+    /// One part of a song that is downloaded on another device. Throws `HubError`, with the other device's reason
+    /// (`SongFileReason`) when it doesn't give it.
+    public func askSong(_ ask: SongAsk) async throws -> SongPart {
+        let reply = try await request(HubMessageType.songAsk, data: ask, timeout: options.requestTimeout)
+        guard let part = await Task.detached(operation: { reply.data(as: SongPart.self) }).value else {
+            throw HubError(HubErrorCode.internal, "empty song part")
+        }
+        return part
     }
 
     /// A one-time code (and link) for pairing another device, to show on this one.

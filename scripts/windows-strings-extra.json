@@ -912,7 +912,8 @@
     "Folder": "Ordner",
     "Empty While Paused": "Bei Pause leer",
     "All Commands and Examples": "Alle Befehle und Beispiele",
-    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Zeigt die Programme, die auf diesem PC gerade Ton ausgeben können. Fehlt deins, starte es zuerst."
+    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Zeigt die Programme, die auf diesem PC gerade Ton ausgeben können. Fehlt deins, starte es zuerst.",
+    "At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this PC's downloads.": "Zu Hause kommt ein Song, der auf einem anderen Gerät schon heruntergeladen ist, von dort statt aus dem Internet, und deine anderen Geräte können die Downloads dieses PCs bekommen."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1828,6 +1829,7 @@
     "Folder": "Folder",
     "Empty While Paused": "Puste podczas pauzy",
     "All Commands and Examples": "Wszystkie polecenia i przykłady",
-    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Pokazuje programy, które mogą teraz odtwarzać dźwięk na tym komputerze. Jeśli brakuje Twojego, najpierw je uruchom."
+    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Pokazuje programy, które mogą teraz odtwarzać dźwięk na tym komputerze. Jeśli brakuje Twojego, najpierw je uruchom.",
+    "At home, a song that is already downloaded on another device comes from there instead of from the internet, and your other devices can get this PC's downloads.": "W domu utwór pobrany już na innym urządzeniu trafia stamtąd zamiast z internetu, a inne urządzenia mogą dostać utwory pobrane na tym komputerze."
   }
 }

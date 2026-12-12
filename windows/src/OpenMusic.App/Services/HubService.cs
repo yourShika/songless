@@ -193,7 +193,7 @@ public sealed partial class HubService
         Kind = H.DeviceKinds.Pc,
         Model = "Windows",
         AppVersion = ProductInfo.Version,
-        Commands = [.. H.CommandKinds.Announced],
+        Commands = [.. H.CommandKinds.Announced, H.SongFiles.Gives],
     };
 
     // ---------------------------------------------------------------------------------------------------------
@@ -323,6 +323,7 @@ public sealed partial class HubService
         {
             Device = ThisDevice(_settings),
             CommandHandler = HandleCommandAsync,
+            SongHandler = GiveSongAsync,
             // The hub's address changed: it is looked for by its id. Not for this PC's own hub, which is at loopback.
             Locate = credentials.HubUrl.IsLoopback || _demo ? null
                 : (wanted, stop) => HubDiscovery.FindAsync(wanted, TimeSpan.FromSeconds(3), stop),
@@ -359,6 +360,7 @@ public sealed partial class HubService
             _lastPublished = "";
             _ui.TryEnqueue(SchedulePublish);
             _ui.TryEnqueue(async () => await CatchUpAsync(client, library));
+            _ui.TryEnqueue(() => DownloadCenter.Shared.DevicesChanged());
             RaiseChanged();
         };
         // In the order the hub sent them: the dispatcher queue keeps it.

@@ -12,5 +12,9 @@ public sealed partial class AppSettings
 
         /// <summary>"Same Equalizer on All Devices" (iOS "eq.allDevices").</summary>
         [JsonPropertyName("sameEqualizer")] public bool SameEqualizer { get; set; }
+
+        /// <summary>Downloads come from the other devices that have them, and go to them (iOS "downloads.fromDevices"). Says
+        /// nothing until this PC is paired with a hub.</summary>
+        [JsonPropertyName("songsFromDevices")] public bool SongsFromDevices { get; set; } = true;
     }
 }

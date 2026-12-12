@@ -128,6 +128,12 @@ struct DownloadsPage: View {
                                     .foregroundStyle(.secondaryText)
                                     .padding(.leading, 58)
                             }
+                            if let device = HubSession.fromDevice(song.fromDevice) {
+                                Label(device, systemImage: "arrow.down.circle")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondaryText)
+                                    .padding(.leading, 58)
+                            }
                         }
                         .listRowBackground(Color.clear)
                         .swipeActions {
@@ -234,6 +240,9 @@ private struct WaitingRow: View {
                 switch model.downloads.phase(track) {
                 case .downloading(let fraction)?:
                     ProgressView(value: fraction).tint(.green)
+                    if let device = model.downloads.comesFrom(track) {
+                        Text(device).font(.caption).foregroundStyle(.secondaryText)
+                    }
                 case .failed(let message)?:
                     Text(message).font(.caption).foregroundStyle(.red).lineLimit(2)
                 default:

@@ -29,6 +29,8 @@ public sealed partial class DownloadCenter
         public Track Track { get; } = track;
         public CancellationTokenSource Cts { get; } = cts;
         public double Progress { get; set; }
+        /// <summary>The kind of device it comes from, while it does.</summary>
+        public string? Device { get; set; }
     }
 
     public static DownloadCenter Shared => _shared ??= new DownloadCenter(App.Services);
@@ -47,6 +49,9 @@ public sealed partial class DownloadCenter
     /// <summary>Waiting and running songs with their progress (0…1; waiting ones 0).</summary>
     public IReadOnlyList<(Track Track, double Progress, bool Running)> Pending =>
         [.. _active.Values.Select(a => (a.Track, a.Progress, true)), .. _queue.Waiting.Select(j => (j.Track, 0.0, false))];
+
+    /// <summary>"From your iPhone" while a song comes from there.</summary>
+    public string? ComesFrom(Track track) => FromDevice(_active.GetValueOrDefault(DownloadStore.SongId(track))?.Device);
 
     /// <summary>Remembers the failed songs themselves, for Retry.</summary>
     private readonly Dictionary<string, Track> _failedTracks = [];
@@ -216,15 +221,18 @@ public sealed partial class DownloadCenter
         {
             if (PausedUntil != _savedPause) SaveQueue();
             ScheduleResume(botPause);
+            PumpFromDevices();
             return;
         }
+        if (_queue.PausedUntil is null) _askedInPause.Clear();
         while (_queue.TakeNext() is { } job)
         {
             var cts = new CancellationTokenSource();
             _active[job.Id] = new Active(job.Track, cts);
-            _ = RunAsync(job, cts.Token);
+            _ = StartAsync(job, cts.Token);
         }
         ScheduleResume();
+        if (_queue.PausedUntil is not null) PumpFromDevices();
     }
 
     /// <summary>After a bot check or a network failure: one timer for the end of the pause (nothing runs until then).</summary>
