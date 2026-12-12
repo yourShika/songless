@@ -170,6 +170,8 @@ final class AppModel {
     var songSelection: SongSelection?
     /// The "Convert Playlist" sheet's source.
     var convertRequest: ConvertRequest?
+    /// The song for Share as Picture.
+    var cardTrack: Track?
     /// Bumped when sign-in state changes, so library pages reload.
     var refreshTick = 0
 

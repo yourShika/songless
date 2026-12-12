@@ -348,6 +348,7 @@ struct TrackMenu: View {
         Button("Go to Album", systemImage: "square.stack") { model.goToAlbum(track) }
         Button("Go to Artist", systemImage: "music.mic") { model.goToArtist(track) }
         ShareItems(url: track.webURL, title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine))
+        Button("Share as Picture…", systemImage: "photo") { model.cardTrack = track }
     }
 }
 

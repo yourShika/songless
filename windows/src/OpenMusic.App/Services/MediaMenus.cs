@@ -90,6 +90,7 @@ public static partial class MediaMenus
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(TransitionMenu(track)); // win-flow
             menu.Items.Add(CopyLinkItem(MediaItem.Of(track)));
+            menu.Items.Add(ShareAsPictureItem(track));
         };
         return WithShellItems(menu, () => TrackShellItems([track]));
     }
