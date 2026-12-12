@@ -94,6 +94,27 @@ struct SongAdjustmentTests {
         #expect(FlowPlanner.fallbackFade(aEnd: 100, earliest: 0, inStart: 2, rateA: 1, rateB: 1) == FlowPlanner.fallbackFade(aEnd: 100, earliest: 0, inStart: 2))
     }
 
+    @Test func theLaterChangeOfASongWins() {
+        var a = SongRecords<SongTempo>(), b = SongRecords<SongTempo>()
+        a.set(SongTempo(rate: 0.5), for: "x", now: 10)
+        a.set(SongTempo(rate: 0.6), for: "y", now: 30)
+        a.set(SongTempo(rate: 0.7), for: "gone", now: 10)
+        b.set(SongTempo(rate: 1.5), for: "x", now: 20)
+        b.set(SongTempo(rate: 1.6), for: "y", now: 20)
+        b.set(SongTempo(rate: 1.7), for: "gone", now: 5)
+        b.set(nil, for: "gone", now: 20)
+        b.set(SongTempo(rate: 1.8), for: "new", now: 1)
+        let merged = a.merge(b)
+        #expect(merged)
+        #expect(a["x"]?.rate == 1.5)
+        #expect(a["y"]?.rate == 0.6)
+        #expect(a["gone"] == nil)
+        #expect(a.removed["gone"] == 20)
+        #expect(a["new"]?.rate == 1.8)
+        let again = a.merge(b)
+        #expect(!again)
+    }
+
     @Test func beatsMatchAsTheyAreHeard() throws {
         // 100 BPM at 1.2x is heard at 120, and so is the next song.
         let a = FlowInfo(intro: nil, tail: grid(100, at: 120), lead: 0, length: 220)

@@ -486,6 +486,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         }
 
         KeepEarlierQueue(entries);
+        _queueIsPrivate = IsPrivate;
         ResetQueueState();
         SetShuffleEnabled(useShuffle);
         if (useShuffle)
@@ -515,6 +516,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         BeginStart();
         LearnCatalogDurations(entries.Select(e => e.Track).ToList());
         KeepEarlierQueue(entries);
+        _queueIsPrivate = IsPrivate;
         ResetQueueState();
         SetShuffleEnabled(shuffle);
         RepeatMode = repeatMode;
@@ -1036,11 +1038,13 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     public void Seek(double seconds)
     {
         var target = Math.Max(0, Math.Min(seconds, _duration ?? double.MaxValue));
+        // Before the engine: it may answer at once.
+        NoteOwnEnd(target);
+        _sentTo = (target, _scheduler.Now);
         if (_isLoading) _seekWhileLoading = target;
         if (!_needsLoad && !IsFindingStandIn) _activeEngine?.Seek(target);
         CurrentTime = target;
         _lastTickTime = target;
-        NoteOwnEnd(target);
         Notify(PlayerChange.Timing);
     }
 
@@ -1096,6 +1100,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         OriginalOrder = _originalRank?.OrderBy(kv => kv.Value).Select(kv => kv.Key).ToList(),
         RecentlyPlayed = _recentlyPlayed.ToList(),
         SavedAt = _scheduler.Now,
+        IsPrivate = _queueIsPrivate ? true : null,
     };
 
     /// <summary>Put back a saved queue, paused at the saved position. Nothing is resolved or loaded until Play, so launch
@@ -1106,6 +1111,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _activeEngine = null;
         ResetQueueState();
         _startTicket++;
+        _queueIsPrivate = snapshot.IsPrivate == true;
         ReplaceQueue(snapshot.Queue);
         SetRecentlyPlayed(snapshot.RecentlyPlayed.Take(MaxRecentlyPlayed).ToList());
         SetShuffleEnabled(snapshot.Shuffle);
@@ -1152,6 +1158,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _lastTickTime = startAt;
         Duration = track.Duration;
         NoteOwnEnd(startAt);
+        _sentTo = null;
         LastError = null;
         _listenedSeconds = 0;
         _playRecorded = false;
@@ -1489,6 +1496,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             _playRecorded = false;
             var from = CurrentTrim.Start ?? _activeEngine?.StartPosition ?? 0;
             _pastOwnEnd = false;
+            _sentTo = (from, _scheduler.Now);
             _lastTickTime = from;
             _activeEngine?.Seek(from);
             _activeEngine?.Play();
@@ -1678,6 +1686,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         LearnCatalogDurations(tracks);
         var entries = tracks.Where(t => t.IsPlayable).Select(t => new QueueEntry(WithKnownDuration(t), isUserQueued: true, context: context)).ToList();
         if (entries.Count == 0) return [];
+        _queueIsPrivate |= IsPrivate;
         MutateQueue(q => q.InsertRange(Math.Clamp(index, 0, q.Count), entries));
         if (_currentIndex is { } c && index <= c) CurrentIndex = c + entries.Count;
         QueueDidChange();

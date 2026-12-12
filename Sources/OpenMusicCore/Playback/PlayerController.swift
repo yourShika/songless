@@ -119,8 +119,11 @@ public final class PlayerController {
     @ObservationIgnored public var isPrivate = false
 
     /// The queues something new replaced, newest first (EarlierQueues.swift). One song alone, Autoplay's songs alone and
-    /// what played in a Private Session aren't kept, and no list twice.
+    /// what was started in a Private Session aren't kept, and no list twice.
     public internal(set) var earlierQueues: [EarlierQueue] = []
+    /// The queue was started in a Private Session, or the listener added songs to it in one: it isn't kept, also when the
+    /// session is over by the time something replaces it.
+    @ObservationIgnored var queueIsPrivate = false
     /// A queue the listener may want back at once was just replaced (`QueueOutline.isMissed`): the app offers to go back.
     @ObservationIgnored public var onQueueReplaced: (@MainActor (EarlierQueue) -> Void)?
     /// `earlierQueues` changed: save it.
@@ -232,6 +235,8 @@ public final class PlayerController {
     var songSettings = SongSettings()
     /// An engine that can't keep to a song's own end (Spotify): the song plays on past it this time.
     @ObservationIgnored var pastOwnEnd = false
+    /// Where such an engine was last sent, and when: it may go on telling the old place for a moment.
+    @ObservationIgnored var sentTo: (position: TimeInterval, at: Date)?
     /// Told after the tempos, or the starts and ends, remembered per song changed: the app saves them.
     @ObservationIgnored public var onTemposChanged: (@MainActor (SongRecords<SongTempo>) -> Void)?
     @ObservationIgnored public var onTrimsChanged: (@MainActor (SongRecords<SongTrim>) -> Void)?
@@ -310,6 +315,7 @@ public final class PlayerController {
         }
 
         keepEarlierQueue(replacedBy: entries)
+        queueIsPrivate = isPrivate
         resetQueueState()
         countPick()
         shuffleEnabled = useShuffle
@@ -335,6 +341,7 @@ public final class PlayerController {
         guard entries.indices.contains(index) else { return }
         learnCatalogDurations(entries.map(\.track))
         keepEarlierQueue(replacedBy: entries)
+        queueIsPrivate = isPrivate
         resetQueueState()
         countPick()
         shuffleEnabled = shuffle
@@ -351,12 +358,14 @@ public final class PlayerController {
     }
 
     /// Puts an earlier queue back and plays on where it was left: the songs, the place, the position and shuffle. Repeat
-    /// stays as it is. The queue it replaces is kept in its place. False when it isn't there any more.
+    /// stays as it is. The queue it replaces is kept in its place. In a Private Session it stays in the list as it was,
+    /// since nothing of the session is kept. False when it isn't there any more.
     @discardableResult
     public func restoreEarlierQueue(_ id: UUID) -> Bool {
         guard let kept = earlierQueues.first(where: { $0.id == id }), kept.current != nil else { return false }
-        earlierQueues.removeAll { $0.id == id }
+        if !isPrivate { earlierQueues.removeAll { $0.id == id } }
         keepEarlierQueue(replacedBy: kept.queue, tell: false)
+        queueIsPrivate = isPrivate
         onEarlierQueuesChanged?(earlierQueues)
         learnCatalogDurations(kept.queue.map(\.track))
         resetQueueState()
@@ -816,6 +825,9 @@ public final class PlayerController {
         // being fetched only fills Up Next.
         let playsOn = pendingRadioAdvance == true
         clearRadioAdvance()
+        // Before the engine: it may answer at once.
+        noteOwnEnd(at: target)
+        sentTo = (target, scheduler.now)
         if pendingLoad != nil {
             pendingLoad?.position = target
         } else if !needsLoad, !searchesStandIn {
@@ -824,7 +836,6 @@ public final class PlayerController {
         }
         currentTime = target
         lastTickTime = target
-        noteOwnEnd(at: target)
         notify(.timing)
     }
 
@@ -878,7 +889,8 @@ public final class PlayerController {
             repeatMode: repeatMode,
             originalOrder: order,
             recentlyPlayed: recentlyPlayed,
-            savedAt: scheduler.now
+            savedAt: scheduler.now,
+            isPrivate: queueIsPrivate ? true : nil
         )
     }
 
@@ -888,6 +900,7 @@ public final class PlayerController {
         activeEngine?.stop()
         activeEngine = nil
         resetQueueState()
+        queueIsPrivate = snapshot.isPrivate == true
         queue = snapshot.queue
         recentlyPlayed = Array(snapshot.recentlyPlayed.prefix(Self.maxRecentlyPlayed))
         shuffleEnabled = snapshot.shuffle
@@ -1009,6 +1022,7 @@ public final class PlayerController {
         lastTickWall = nil
         duration = queue[index].track.duration
         noteOwnEnd(at: position)
+        sentTo = nil
         lastError = nil
         if reason != .again {
             listenedSeconds = 0
@@ -1297,6 +1311,7 @@ public final class PlayerController {
             if let engine = activeEngine as? any RestartingEngine {
                 currentTime = engine.restart()
             } else {
+                sentTo = (ownStart, scheduler.now)
                 activeEngine?.seek(to: ownStart)
                 activeEngine?.play()
                 currentTime = ownStart
@@ -1461,6 +1476,7 @@ public final class PlayerController {
         learnCatalogDurations(tracks)
         let entries = tracks.filter(\.isPlayable).map { QueueEntry(track: withKnownDuration($0), isUserQueued: true, context: context) }
         guard !entries.isEmpty else { return [] }
+        if isPrivate { queueIsPrivate = true }
         queue.insert(contentsOf: entries, at: max(0, min(index, queue.count)))
         if let c = currentIndex, index <= c { currentIndex = c + entries.count }
         queueDidChange()

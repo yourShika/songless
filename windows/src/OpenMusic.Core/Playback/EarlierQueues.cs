@@ -71,9 +71,12 @@ public sealed partial class PlayerController
     public const int MaxEarlierQueues = 5;
 
     private List<EarlierQueue> _earlierQueues = [];
+    /// <summary>The queue was started in a Private Session, or the listener added songs to it in one: it isn't kept, also
+    /// when the session is over by the time something replaces it.</summary>
+    private bool _queueIsPrivate;
 
-    /// <summary>The queues something new replaced, newest first. One song alone, Autoplay's songs alone and what played in a
-    /// Private Session aren't kept, and no list twice.</summary>
+    /// <summary>The queues something new replaced, newest first. One song alone, Autoplay's songs alone and what was started
+    /// in a Private Session aren't kept, and no list twice.</summary>
     public IReadOnlyList<EarlierQueue> EarlierQueues => _earlierQueues;
 
     /// <summary>A queue the listener may want back at once was just replaced: songs they had queued still waited in it, or
@@ -92,13 +95,15 @@ public sealed partial class PlayerController
     }
 
     /// <summary>Puts an earlier queue back and plays on where it was left: the songs, the place, the position and shuffle.
-    /// Repeat stays as it is. The queue it replaces is kept in its place.</summary>
+    /// Repeat stays as it is. The queue it replaces is kept in its place. In a Private Session it stays in the list as it
+    /// was, since nothing of the session is kept.</summary>
     /// <returns>False when it isn't there any more.</returns>
     public bool RestoreEarlierQueue(Guid id)
     {
         if (_earlierQueues.Find(q => q.Id == id) is not { Current: not null } kept) return false;
-        _earlierQueues.RemoveAll(q => q.Id == id);
+        if (!IsPrivate) _earlierQueues.RemoveAll(q => q.Id == id);
         KeepEarlierQueue(kept.Queue, tell: false);
+        _queueIsPrivate = IsPrivate;
         EarlierQueuesDidChange();
 
         BeginStart();
@@ -135,7 +140,7 @@ public sealed partial class PlayerController
     /// <summary>Before something new (<paramref name="replacement"/>) takes the queue's place: keeps the queue as it is.</summary>
     private void KeepEarlierQueue(IReadOnlyList<QueueEntry> replacement, bool tell = true)
     {
-        if (IsPrivate || _currentIndex is not { } at || _queue.Count(e => !e.IsAutoplay) < 2) return;
+        if (_queueIsPrivate || _currentIndex is not { } at || _queue.Count(e => !e.IsAutoplay) < 2) return;
         var kept = new EarlierQueue
         {
             Id = Guid.NewGuid(),
@@ -149,8 +154,9 @@ public sealed partial class PlayerController
         };
         // The same list from another song on: nothing was lost.
         if (kept.IsSameListAs(replacement)) return;
-        // The list started now, or an older state of the one kept now, isn't an earlier queue any more.
-        _earlierQueues.RemoveAll(q => q.IsSameListAs(kept.Queue) || q.IsSameListAs(replacement));
+        // The list started now, or an older state of the one kept now, isn't an earlier queue any more. (One started in a
+        // Private Session is: it won't come back here.)
+        _earlierQueues.RemoveAll(q => q.IsSameListAs(kept.Queue) || (!IsPrivate && q.IsSameListAs(replacement)));
         _earlierQueues.Insert(0, kept);
         if (_earlierQueues.Count > MaxEarlierQueues) _earlierQueues.RemoveRange(MaxEarlierQueues, _earlierQueues.Count - MaxEarlierQueues);
         if (!tell) return;

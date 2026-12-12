@@ -164,6 +164,21 @@ public struct SongRecords<Value: Codable & Sendable & Equatable>: Codable, Senda
         return true
     }
 
+    /// Takes over from `other` whatever it knows later about a song, a removal included. False when there was nothing.
+    @discardableResult
+    public mutating func merge(_ other: SongRecords) -> Bool {
+        let before = self
+        for (id, entry) in other.records where entry.at > max(records[id]?.at ?? 0, removed[id] ?? 0) {
+            records[id] = entry
+            removed[id] = nil
+        }
+        for (id, at) in other.removed where at > max(records[id]?.at ?? 0, removed[id] ?? 0) {
+            records[id] = nil
+            removed[id] = at
+        }
+        return self != before
+    }
+
     private enum CodingKeys: String, CodingKey { case version, records, removed }
 
     /// An entry, or nil when it can't be read (the others still load).

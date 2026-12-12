@@ -37,7 +37,16 @@ extension PlayerController {
     public var tempos: SongRecords<SongTempo> { songSettings.tempos }
     public var trims: SongRecords<SongTrim> { songSettings.trims }
 
-    /// What was saved, at launch (or after another device changed it).
+    /// What was saved, at launch. A song changed before it was read keeps the later change. Returns which of the two aren't
+    /// as saved then.
+    public func addSavedSongRecords(tempos: SongRecords<SongTempo>, trims: SongRecords<SongTrim>) -> (tempos: Bool, trims: Bool) {
+        var allTempos = tempos, allTrims = trims
+        let newer = (allTempos.merge(songSettings.tempos), allTrims.merge(songSettings.trims))
+        setSongRecords(tempos: allTempos, trims: allTrims)
+        return newer
+    }
+
+    /// Replaces them, as after another device changed them.
     public func setSongRecords(tempos: SongRecords<SongTempo>? = nil, trims: SongRecords<SongTrim>? = nil) {
         if let tempos { songSettings.tempos = tempos }
         if let trims { songSettings.trims = trims }
@@ -132,23 +141,31 @@ extension PlayerController {
         return trim(of: track).fitted(to: duration)
     }
 
-    /// Sets a song's start and end; an empty one removes both.
-    public func setTrim(_ trim: SongTrim, for track: Track) {
-        guard songSettings.trims.set(trim.isEmpty ? nil : trim, for: track.settingsID, now: nowMs) else { return }
+    /// Sets a song's start and end; an empty one removes both. False when they are already so.
+    @discardableResult
+    public func setTrim(_ trim: SongTrim, for track: Track) -> Bool {
+        guard songSettings.trims.set(trim.isEmpty ? nil : trim, for: track.settingsID, now: nowMs) else { return false }
         onTrimsChanged?(songSettings.trims)
         adjustmentsDidChange()
+        return true
     }
 
-    /// The song playing now starts where it is from now on. It plays on as it is.
-    public func startHere() {
-        guard let track = currentEntry?.track else { return }
-        setTrim(currentTrim.startingHere(currentTime, length: duration), for: track)
+    /// The song playing now starts where it is from now on. It plays on as it is. Returns where it starts now (the end may
+    /// be too close for exactly there), nil when nothing changed.
+    @discardableResult
+    public func startHere() -> TimeInterval? {
+        guard let track = currentEntry?.track else { return nil }
+        let trim = currentTrim.startingHere(currentTime, length: duration)
+        return setTrim(trim, for: track) ? trim.start ?? 0 : nil
     }
 
-    /// The song playing now ends where it is from the next time on. This time it plays on.
-    public func endHere() {
-        guard let track = currentEntry?.track else { return }
-        setTrim(currentTrim.endingHere(currentTime, length: duration), for: track)
+    /// The song playing now ends where it is from the next time on. This time it plays on. Returns where it ends now (at
+    /// least `SongTrim.minLength` after its start), nil when nothing changed.
+    @discardableResult
+    public func endHere() -> TimeInterval? {
+        guard let track = currentEntry?.track else { return nil }
+        let trim = currentTrim.endingHere(currentTime, length: duration)
+        return setTrim(trim, for: track) ? trim.end ?? duration : nil
     }
 
     /// Where the current song starts when it is played from its start, without what the engine knows (Skip Silence).
@@ -166,10 +183,21 @@ extension PlayerController {
 
     /// On such an engine the song is over at its own end, as if it had finished there.
     func reachedOwnEnd(_ seconds: TimeInterval) -> Bool {
-        guard state == .playing, !pastOwnEnd, !adjusts(currentEntry?.track), let end = currentTrim.end, seconds >= end else { return false }
+        guard state == .playing, !pastOwnEnd, !adjusts(currentEntry?.track), let end = currentTrim.end, seconds >= end,
+              !isFromBeforeSeek(seconds) else { return false }
         // Not again for the same song while the next one is still looked for.
         pastOwnEnd = true
         return true
+    }
+
+    /// For how long, at most, an engine may go on telling where it was before a jump: Spotify is asked every few seconds only.
+    private static let seekSettles: TimeInterval = 8
+
+    /// The song can't be there yet: Spotify still tells where it was before the last jump.
+    private func isFromBeforeSeek(_ seconds: TimeInterval) -> Bool {
+        guard let sentTo else { return false }
+        let since = settingsClock.timeIntervalSince(sentTo.at)
+        return (0...Self.seekSettles).contains(since) && seconds > sentTo.position + since + 1.5
     }
 
     /// How long a song of `length` seconds is listened to from its start to its end.

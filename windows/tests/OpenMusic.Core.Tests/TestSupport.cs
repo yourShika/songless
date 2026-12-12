@@ -137,7 +137,7 @@ internal class FakeEngine : IDurationReportingEngine
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Idle));
     }
 
-    public void Seek(double seconds)
+    public virtual void Seek(double seconds)
     {
         Seeks.Add(seconds);
         CurrentTime = seconds;

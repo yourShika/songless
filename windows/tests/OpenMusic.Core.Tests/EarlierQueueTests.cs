@@ -138,6 +138,76 @@ public class EarlierQueueTests
     });
 
     [Fact]
+    public void APrivateQueueStaysPrivateAfterTheSession() => T.OnMain(async () =>
+    {
+        var (player, _, _) = Make();
+        player.IsPrivate = true;
+        player.Play(T.MakeTracks(3, "a"));
+        player.IsPrivate = false;
+        await player.SettleAsync();
+        // Also after a relaunch.
+        var saved = player.Snapshot();
+        Assert.True(saved.IsPrivate);
+        player.Play(T.MakeTracks(3, "b"));
+        Assert.Empty(player.EarlierQueues);
+        Assert.Null(player.Snapshot().IsPrivate);
+        var (later, _, _) = Make();
+        later.Restore(saved);
+        later.Play(T.MakeTracks(3, "b"));
+        Assert.Empty(later.EarlierQueues);
+
+        // Songs added in a session make the queue a private one.
+        player.IsPrivate = true;
+        player.AddToQueue(T.MakeTracks(1, "secret"));
+        player.IsPrivate = false;
+        player.Play(T.MakeTracks(3, "c"));
+        Assert.Empty(player.EarlierQueues);
+        await player.SettleAsync();
+        await later.SettleAsync();
+    });
+
+    [Fact]
+    public void AQueueFromBeforeAPrivateSessionIsKept() => T.OnMain(async () =>
+    {
+        var (player, _, _) = Make();
+        var told = 0;
+        player.OnQueueReplaced = _ => told++;
+        player.Play(T.MakeTracks(3, "a"));
+        player.AddToQueue(T.MakeTracks(1, "mine"));
+        player.IsPrivate = true;
+        player.Play(T.MakeTracks(3, "b"));
+        Assert.Equal("a0", Assert.Single(player.EarlierQueues).Current?.Track.ProviderID);
+        Assert.Equal(1, told);
+        await player.SettleAsync();
+    });
+
+    [Fact]
+    public void AnEarlierQueuePutBackInAPrivateSessionStaysInTheList() => T.OnMain(async () =>
+    {
+        var (player, _, _) = Make();
+        player.Play(T.MakeTracks(3, "a"), startAt: 1);
+        player.Play(T.MakeTracks(3, "b"));
+        player.IsPrivate = true;
+        var kept = player.EarlierQueues[0];
+        Assert.True(player.RestoreEarlierQueue(kept.Id));
+        await player.SettleAsync();
+        Assert.Equal("youtubeMusic:a1", player.Current?.Id);
+        Assert.Equal(["b0", "a1"], player.EarlierQueues.Select(q => q.Current!.Track.ProviderID));
+        player.Next();
+        // The same album started anew in the session doesn't take it out either.
+        player.Play(T.MakeTracks(3, "b"));
+        player.Play(T.MakeTracks(3, "c"));
+        player.IsPrivate = false;
+        player.Play(T.MakeTracks(3, "d"));
+        Assert.Equal(["b0", "a1"], player.EarlierQueues.Select(q => q.Current!.Track.ProviderID));
+        Assert.Same(kept, player.EarlierQueues[1]);
+        // Outside of one it leaves the list, as ever.
+        Assert.True(player.RestoreEarlierQueue(kept.Id));
+        Assert.DoesNotContain(kept, player.EarlierQueues);
+        await player.SettleAsync();
+    });
+
+    [Fact]
     public void TheyAreStillThereAfterARelaunch() => T.OnMain(async () =>
     {
         var path = Path.Combine(Path.GetTempPath(), $"earlier-{Guid.NewGuid():N}.json");

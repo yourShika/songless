@@ -161,9 +161,11 @@ public sealed record PlayerSnapshot
     [JsonPropertyName("recentlyPlayed")] public IReadOnlyList<PlayedTrack> RecentlyPlayed { get => _recentlyPlayed; init => _recentlyPlayed = value ?? []; }
     private readonly IReadOnlyList<PlayedTrack> _recentlyPlayed = [];
     [JsonPropertyName("savedAt")] [JsonConverter(typeof(SwiftDateConverter))] public DateTimeOffset SavedAt { get; init; }
+    /// <summary>The queue was started, or got songs, in a Private Session; only written then.</summary>
+    [JsonPropertyName("isPrivate")] public bool? IsPrivate { get; init; }
 
     public bool Equals(PlayerSnapshot? o) =>
-        o is not null && Version == o.Version && Queue.SequenceEqual(o.Queue) && CurrentIndex == o.CurrentIndex
+        o is not null && Version == o.Version && IsPrivate == o.IsPrivate && Queue.SequenceEqual(o.Queue) && CurrentIndex == o.CurrentIndex
         && Position.Equals(o.Position) && Shuffle == o.Shuffle && Discover == o.Discover && RepeatMode == o.RepeatMode
         && Eq.SeqOrNull(OriginalOrder, o.OriginalOrder) && RecentlyPlayed.SequenceEqual(o.RecentlyPlayed) && SavedAt == o.SavedAt;
 

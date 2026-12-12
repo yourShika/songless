@@ -52,20 +52,29 @@ extension PlayerController {
         onEarlierQueuesChanged?(earlierQueues)
     }
 
-    /// The kept queues as saved, at launch.
-    public func setEarlierQueues(_ kept: [EarlierQueue]) {
-        earlierQueues = Array(kept.filter { $0.current != nil }.prefix(QueueOutline.limit))
+    /// The kept queues as saved, at launch. A queue replaced before they were read stays, as the newest. True when there
+    /// was one: the list isn't as saved then.
+    @discardableResult
+    public func setEarlierQueues(_ kept: [EarlierQueue]) -> Bool {
+        let newer = earlierQueues, outlines = newer.map(\.outline)
+        let saved = kept.filter { old in
+            guard old.current != nil else { return false }
+            let old = old.outline
+            return !outlines.contains { old.isSameList(as: $0) }
+        }
+        earlierQueues = Array((newer + saved).prefix(QueueOutline.limit))
+        return !newer.isEmpty
     }
 
     /// Before something new (`replacement`) takes the queue's place: keeps the queue as it is, unless it was one song,
-    /// the same list, or played in a Private Session.
+    /// the same list, or started in a Private Session.
     func keepEarlierQueue(replacedBy replacement: [QueueEntry], tell: Bool = true) {
-        guard !isPrivate, let at = currentIndex else { return }
+        guard !queueIsPrivate, let at = currentIndex else { return }
         let state = snapshot()
         let outline = EarlierQueue.outline(state.queue, at: at), next = EarlierQueue.outline(replacement)
         let new = EarlierQueue(id: UUID(), queue: state.queue, currentIndex: at, position: state.position, shuffle: state.shuffle,
                                discover: state.discover, originalOrder: state.originalOrder, savedAt: state.savedAt)
-        guard let kept = QueueOutline.keeping(outline, replacedBy: next, in: earlierQueues, as: new, outline: \.outline) else { return }
+        guard let kept = QueueOutline.keeping(outline, replacedBy: next, inPrivate: isPrivate, in: earlierQueues, as: new, outline: \.outline) else { return }
         earlierQueues = kept
         guard tell else { return }
         onEarlierQueuesChanged?(kept)

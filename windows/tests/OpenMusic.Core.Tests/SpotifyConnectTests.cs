@@ -103,6 +103,31 @@ public class SpotifyConnectTests
     }
 
     [Fact]
+    public async Task AJumpShowsWhileSpotifyIsStillAsked()
+    {
+        var (engine, http, device, _) = await Playing(at: 100);
+        engine.PollInterval = 60;
+        await Task.Delay(150);
+        using var asked = new ManualResetEventSlim();
+        using var answer = new ManualResetEventSlim();
+        http.Respond = r =>
+        {
+            if (r.Path == "/v1/me/player/seek")
+            {
+                asked.Set();
+                answer.Wait(5000);
+            }
+            return device.Answer(r);
+        };
+        var jump = Task.Run(() => engine.Seek(20));
+        Assert.True(asked.Wait(5000));
+        Assert.InRange(engine.CurrentTime, 20, 24);
+        answer.Set();
+        await jump;
+        engine.Stop();
+    }
+
+    [Fact]
     public async Task ASongThatStoppedByItselfNeedsNoPause()
     {
         var (_, http, device, events) = await Playing(at: 198.5);

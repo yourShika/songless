@@ -25,6 +25,15 @@ final class AdjustingFakeEngine: FakeEngine, SongAdjustingEngine {
     func of(_ index: Int) -> SongAdjustment { adjustment?(makeTracks(index + 1)[index]) ?? .none }
 }
 
+/// Tells the new place while it is asked to go there, as Spotify's engine does.
+@MainActor
+final class AnsweringFakeEngine: FakeEngine {
+    override func seek(to seconds: TimeInterval) {
+        super.seek(to: seconds)
+        tick(seconds)
+    }
+}
+
 @MainActor
 struct PlayerAdjustmentTests {
     private let first = "youtubeMusic:t0"
@@ -38,12 +47,24 @@ struct PlayerAdjustmentTests {
     }
 
     /// A player whose engine drives another app: no tempo, and starts and ends are the controller's to keep.
-    private func makePlain() -> (PlayerController, FakeEngine) {
-        let player = PlayerController(scheduler: ManualScheduler())
+    private func makePlain(_ engine: FakeEngine? = nil) -> (PlayerController, FakeEngine, ManualScheduler) {
+        let clock = ManualScheduler()
+        let player = PlayerController(scheduler: clock)
         player.autoplay = false
-        let provider = FakeProvider(id: .spotify)
+        let provider = engine.map { FakeProvider(id: .spotify, engine: $0) } ?? FakeProvider(id: .spotify)
         player.register(provider)
-        return (player, provider.engine)
+        return (player, provider.engine, clock)
+    }
+
+    /// The song plays on to `until`, and as much time goes by.
+    private func listen(_ engine: FakeEngine, _ clock: ManualScheduler, until: TimeInterval) {
+        var now = engine.currentTime
+        while now < until {
+            let step = min(1, until - now)
+            clock.advance(by: step)
+            now += step
+            engine.tick(now)
+        }
     }
 
     private func trims(_ trim: SongTrim, for id: String = "youtubeMusic:t0") -> SongRecords<SongTrim> {
@@ -177,7 +198,7 @@ struct PlayerAdjustmentTests {
     }
 
     @Test func anEngineThatOnlyPlaysWholeSongsIsStartedAndEndedByThePlayer() async throws {
-        let (player, engine) = makePlain()
+        let (player, engine, clock) = makePlain()
         player.setSongRecords(trims: trims(SongTrim(startMs: 30_000, endMs: 60_000), for: "spotify:t0"))
         player.play(makeTracks(3, provider: .spotify))
         await player.settle()
@@ -202,21 +223,107 @@ struct PlayerAdjustmentTests {
         // And over again from its start.
         player.repeatMode = .one
         player.seek(to: 40)
-        engine.play(until: 60)
+        listen(engine, clock, until: 60)
         #expect(player.currentIndex == 0)
         #expect(engine.seeks.last == 30)
-        engine.play(until: 60)
+        listen(engine, clock, until: 60)
         #expect(engine.seeks.filter { $0 == 30 }.count == 2)
     }
 
+    @Test func anOldPlaceToldAfterAJumpDoesNotEndTheSong() async throws {
+        let (player, engine, clock) = makePlain()
+        player.setSongRecords(trims: trims(SongTrim(startMs: 30_000, endMs: 60_000), for: "spotify:t0"))
+        player.play(makeTracks(3, provider: .spotify))
+        await player.settle()
+        // Past the end on purpose, and back: Spotify still tells the old place, also after the new one was told once.
+        player.seek(to: 100)
+        listen(engine, clock, until: 105)
+        player.seek(to: 40)
+        engine.tick(105.5)
+        engine.tick(40.2)
+        clock.advance(by: 3)
+        engine.tick(108)
+        #expect(player.currentIndex == 0)
+        engine.tick(44)
+        // The end counts as ever.
+        listen(engine, clock, until: 60)
+        await player.settle()
+        #expect(player.currentIndex == 1)
+
+        // Repeat One: over once, not again for each old place told.
+        player.previous()
+        await player.settle()
+        player.repeatMode = .one
+        engine.tick(30)
+        listen(engine, clock, until: 60)
+        let again = engine.seeks.count
+        engine.tick(60.5)
+        clock.advance(by: 1)
+        engine.tick(61.5)
+        #expect(engine.seeks.count == again)
+        // A jump that never arrived: the song is over after all.
+        clock.advance(by: 10)
+        engine.tick(71.5)
+        #expect(engine.seeks.count == again + 1)
+    }
+
+    @Test func anEngineThatAnswersAJumpAtOncePlaysOnPastTheEnd() async throws {
+        let (player, _, _) = makePlain(AnsweringFakeEngine())
+        player.setSongRecords(trims: trims(SongTrim(endMs: 60_000), for: "spotify:t0"))
+        player.play(makeTracks(3, provider: .spotify))
+        await player.settle()
+        player.seek(to: 100)
+        await player.settle()
+        #expect(player.currentIndex == 0)
+        #expect(player.currentTime == 100)
+    }
+
+    @Test func startHereAndEndHereSayWhereItReallyIs() async throws {
+        let (player, engine) = make()
+        player.play(makeTracks(3))
+        await player.settle()
+        #expect(player.startHere() == nil)
+        engine.tick(2)
+        #expect(player.endHere() == 5)
+        #expect(player.endHere() == nil)
+        engine.tick(199)
+        #expect(player.startHere() == 195)
+        #expect(player.currentTrim == SongTrim(startMs: 195_000))
+        // Back at the song's own start and end.
+        engine.tick(0)
+        #expect(player.startHere() == 0)
+        engine.tick(100)
+        player.endHere()
+        engine.tick(200)
+        #expect(player.endHere() == 200)
+        #expect(player.currentTrim.isEmpty)
+    }
+
+    @Test func whatWasSetBeforeTheSavedOnesWereReadStays() async throws {
+        let (player, _) = make()
+        player.play(makeTracks(3))
+        await player.settle()
+        player.setTempo(SongTempo(rate: 1.5))
+        player.rememberTempo(true)
+        var saved = SongRecords<SongTempo>()
+        saved.set(SongTempo(rate: 0.5), for: first, now: 1)
+        saved.set(SongTempo(rate: 0.75), for: "youtubeMusic:t1", now: 1)
+        let newer = player.addSavedSongRecords(tempos: saved, trims: trims(SongTrim(startMs: 30_000)))
+        #expect(newer.tempos)
+        #expect(!newer.trims)
+        #expect(player.rate == 1.5)
+        #expect(player.tempos["youtubeMusic:t1"]?.rate == 0.75)
+        #expect(player.currentTrim.start == 30)
+    }
+
     @Test func aSongResumedInTheMiddleStaysThere() async throws {
-        let (player, engine) = makePlain()
+        let (player, engine, _) = makePlain()
         player.setSongRecords(trims: trims(SongTrim(startMs: 30_000), for: "spotify:t0"))
         player.play(makeTracks(1, provider: .spotify))
         await player.settle()
         player.seek(to: 90)
         let snapshot = player.snapshot()
-        let (again, other) = makePlain()
+        let (again, other, _) = makePlain()
         again.setSongRecords(trims: player.trims)
         again.restore(snapshot)
         again.resume()

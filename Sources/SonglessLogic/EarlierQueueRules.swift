@@ -60,13 +60,14 @@ public struct QueueOutline: Sendable, Hashable {
     }
 
     /// The kept queues after `current` was replaced by `replacement`, newest first, or nil when nothing is to be kept.
-    /// The list started now, or an older state of the one kept now, isn't an earlier queue any more.
-    public static func keeping<Kept>(_ current: QueueOutline, replacedBy replacement: QueueOutline, in kept: [Kept], as new: @autoclosure () -> Kept,
+    /// The list started now, or an older state of the one kept now, isn't an earlier queue any more; one started in a
+    /// Private Session (`inPrivate`) is, since it won't come back here.
+    public static func keeping<Kept>(_ current: QueueOutline, replacedBy replacement: QueueOutline, inPrivate: Bool = false, in kept: [Kept], as new: @autoclosure () -> Kept,
                                      outline: (Kept) -> QueueOutline) -> [Kept]? {
         guard current.isWorthKeeping, !current.isSameList(as: replacement) else { return nil }
         let others = kept.filter { old in
             let old = outline(old)
-            return !old.isSameList(as: current) && !old.isSameList(as: replacement)
+            return !old.isSameList(as: current) && (inPrivate || !old.isSameList(as: replacement))
         }
         return Array(([new()] + others).prefix(limit))
     }

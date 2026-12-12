@@ -39,6 +39,14 @@ struct EarlierQueueRulesTests {
         #expect(kept.map { $0.songs[0].id } == ["g0", "f0", "d0", "c0", "b0"])
     }
 
+    @Test func aListStartedInAPrivateSessionStaysAnEarlierQueue() {
+        let old = list("b", 3, at: 1)
+        let kept = QueueOutline.keeping(list("a", 3), replacedBy: list("b", 3), inPrivate: true, in: [old], as: list("a", 3), outline: { $0 })
+        #expect(kept == [list("a", 3), old])
+        // Outside of one it is the queue now.
+        #expect(keep(list("a", 3), list("b", 3), in: [old]) == [list("a", 3)])
+    }
+
     @Test func theWayBackIsOfferedOnlyWhenSomethingWasLost() {
         // Another list chosen on purpose.
         #expect(!list("a", 3).isMissed(replacedBy: list("b", 3)))

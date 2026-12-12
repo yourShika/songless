@@ -16,6 +16,10 @@ public sealed partial class PlayerController
     private bool _softNext;
     /// <summary>An engine that can't keep to a song's own end (Spotify): the song plays on past it this time.</summary>
     private bool _pastOwnEnd;
+    /// <summary>Where such an engine was last sent, and when: it may go on telling the old place for a moment.</summary>
+    private (double To, DateTimeOffset At)? _sentTo;
+    /// <summary>For how long (s), at most: Spotify is asked where it is every few seconds only.</summary>
+    private const double SeekSettles = 8;
 
     /// <summary>Told after the tempos, or the starts and ends, remembered per song changed: the app saves them.</summary>
     public Action<SongRecords<SongTempo>>? OnTemposChanged { get; set; }
@@ -125,26 +129,34 @@ public sealed partial class PlayerController
     /// <summary>The start and end of the song playing now, as far as they hold for its length.</summary>
     public SongTrim CurrentTrim => Current is { } track ? TrimOf(track).FittedTo(_duration) : SongTrim.None;
 
-    /// <summary>Sets a song's start and end; an empty one removes both.</summary>
-    public void SetTrim(Track track, SongTrim trim)
+    /// <summary>Sets a song's start and end; an empty one removes both. False when they are already so.</summary>
+    public bool SetTrim(Track track, SongTrim trim)
     {
-        if (!_trims.Set(SongKey.Of(track), trim.IsEmpty ? null : trim, Now)) return;
+        if (!_trims.Set(SongKey.Of(track), trim.IsEmpty ? null : trim, Now)) return false;
         OnTrimsChanged?.Invoke(_trims.Copy());
         AdjustmentsChanged();
+        return true;
     }
 
     /// <summary>The song playing now starts where it is (or at <paramref name="seconds"/>) from now on. It plays on as it
     /// is.</summary>
-    public void StartHere(double? seconds = null)
+    /// <returns>Where it starts now (the end may be too close for exactly there); null when nothing changed.</returns>
+    public double? StartHere(double? seconds = null)
     {
-        if (Current is { } track) SetTrim(track, CurrentTrim.StartingHere(seconds ?? _currentTime, _duration));
+        if (Current is not { } track) return null;
+        var trim = CurrentTrim.StartingHere(seconds ?? _currentTime, _duration);
+        return SetTrim(track, trim) ? trim.Start ?? 0 : null;
     }
 
     /// <summary>The song playing now ends where it is (or at <paramref name="seconds"/>) from the next time on. This time it
     /// plays on.</summary>
-    public void EndHere(double? seconds = null)
+    /// <returns>Where it ends now (at least <see cref="SongTrim.MinLength"/> after its start); null when nothing
+    /// changed.</returns>
+    public double? EndHere(double? seconds = null)
     {
-        if (Current is { } track) SetTrim(track, CurrentTrim.EndingHere(seconds ?? _currentTime, _duration));
+        if (Current is not { } track) return null;
+        var trim = CurrentTrim.EndingHere(seconds ?? _currentTime, _duration);
+        return SetTrim(track, trim) ? trim.End ?? _duration : null;
     }
 
     /// <summary>Where a song starts when it is played from its start, without what the engine knows (Skip Silence).</summary>
@@ -163,10 +175,18 @@ public sealed partial class PlayerController
     private bool ReachedOwnEnd(double seconds)
     {
         if (_activeEngine is ISongAdjustingEngine or null || _pastOwnEnd || _isLoading || !IsPlaying) return false;
-        if (CurrentTrim.End is not { } end || seconds < end) return false;
+        if (CurrentTrim.End is not { } end || seconds < end || IsFromBeforeSeek(seconds)) return false;
         // Not again for the same song while the next one is still looked for.
         _pastOwnEnd = true;
         return true;
+    }
+
+    /// <summary>The song can't be there yet: Spotify still tells where it was before the last jump.</summary>
+    private bool IsFromBeforeSeek(double seconds)
+    {
+        if (_sentTo is not { } sent) return false;
+        var since = (_scheduler.Now - sent.At).TotalSeconds;
+        return since is >= 0 and <= SeekSettles && seconds > sent.To + since + 1.5;
     }
 
     /// <summary>How long a song of <paramref name="length"/> seconds is listened to from its start to its end.</summary>

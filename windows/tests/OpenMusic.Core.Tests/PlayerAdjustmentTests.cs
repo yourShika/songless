@@ -37,12 +37,25 @@ public class PlayerAdjustmentTests
     }
 
     /// <summary>A player whose engine drives another app: no tempo, and starts and ends are the controller's to keep.</summary>
-    private static (PlayerController Player, FakeEngine Engine) MakePlain()
+    private static (PlayerController Player, FakeEngine Engine, ManualScheduler Clock) MakePlain()
     {
-        var player = new PlayerController(new ManualScheduler()) { Autoplay = false };
+        var clock = new ManualScheduler();
+        var player = new PlayerController(clock) { Autoplay = false };
         var provider = new FakeProvider(ProviderId.Spotify);
         player.Register(provider);
-        return (player, provider.Engine);
+        return (player, provider.Engine, clock);
+    }
+
+    /// <summary>The song plays on to <paramref name="until"/>, and as much time goes by.</summary>
+    private static void Listen(FakeEngine engine, ManualScheduler clock, double until)
+    {
+        var now = engine.CurrentTime;
+        while (now < until)
+        {
+            var step = Math.Min(1, until - now);
+            clock.Advance(step);
+            engine.Tick(now += step);
+        }
     }
 
     private static List<Track> Spotify(int count) => T.MakeTracks(count, provider: ProviderId.Spotify);
@@ -195,7 +208,7 @@ public class PlayerAdjustmentTests
     [Fact]
     public void AnEngineThatOnlyPlaysWholeSongsIsStartedAndEndedByThePlayer() => T.OnMain(async () =>
     {
-        var (player, engine) = MakePlain();
+        var (player, engine, clock) = MakePlain();
         player.SetSongRecords(null, Trims(new SongTrim(30_000, 60_000), "spotify:t0"));
         player.Play(Spotify(3));
         await player.SettleAsync();
@@ -220,18 +233,103 @@ public class PlayerAdjustmentTests
         // And over again from its start.
         player.RepeatMode = RepeatMode.One;
         player.Seek(40);
-        engine.PlayUntil(60);
+        Listen(engine, clock, 60);
         Assert.Equal(0, player.CurrentIndex);
         Assert.Equal(30, engine.Seeks[^1]);
-        engine.PlayUntil(60);
+        Listen(engine, clock, 60);
         Assert.Equal(30, engine.Seeks[^1]);
         Assert.Equal(2, engine.Seeks.Count(s => s == 30));
     });
 
     [Fact]
+    public void AnOldPlaceToldAfterAJumpDoesNotEndTheSong() => T.OnMain(async () =>
+    {
+        var (player, engine, clock) = MakePlain();
+        player.SetSongRecords(null, Trims(new SongTrim(30_000, 60_000), "spotify:t0"));
+        player.Play(Spotify(3));
+        await player.SettleAsync();
+        // Past the end on purpose, and back: Spotify still tells the old place, also after the new one was told once.
+        player.Seek(100);
+        Listen(engine, clock, 105);
+        player.Seek(40);
+        engine.Tick(105.5);
+        engine.Tick(40.2);
+        clock.Advance(3);
+        engine.Tick(108);
+        Assert.Equal(0, player.CurrentIndex);
+        engine.Tick(44);
+        // The end counts as ever.
+        Listen(engine, clock, 60);
+        await player.SettleAsync();
+        Assert.Equal(1, player.CurrentIndex);
+
+        // Repeat One: over once, not again for each old place told.
+        player.Previous();
+        await player.SettleAsync();
+        player.RepeatMode = RepeatMode.One;
+        engine.Tick(30);
+        Listen(engine, clock, 60);
+        var again = engine.Seeks.Count;
+        engine.Tick(60.5);
+        clock.Advance(1);
+        engine.Tick(61.5);
+        Assert.Equal(again, engine.Seeks.Count);
+        // A jump that never arrived: the song is over after all.
+        clock.Advance(10);
+        engine.Tick(71.5);
+        Assert.Equal(again + 1, engine.Seeks.Count);
+    });
+
+    [Fact]
+    public void AnEngineThatAnswersAJumpAtOncePlaysOnPastTheEnd() => T.OnMain(async () =>
+    {
+        var clock = new ManualScheduler();
+        var player = new PlayerController(clock) { Autoplay = false };
+        var engine = new AnsweringFakeEngine();
+        player.Register(new FakeProvider(ProviderId.Spotify, engine));
+        player.SetSongRecords(null, Trims(new SongTrim(null, 60_000), "spotify:t0"));
+        player.Play(Spotify(3));
+        await player.SettleAsync();
+        player.Seek(100);
+        await player.SettleAsync();
+        Assert.Equal(0, player.CurrentIndex);
+        Assert.Equal(100, player.CurrentTime);
+    });
+
+    /// <summary>Tells the new place while it is asked to go there, as Spotify's engine on the iPhone.</summary>
+    private sealed class AnsweringFakeEngine : FakeEngine
+    {
+        public override void Seek(double seconds)
+        {
+            base.Seek(seconds);
+            Tick(seconds);
+        }
+    }
+
+    [Fact]
+    public void StartHereAndEndHereSayWhereItReallyIs() => T.OnMain(async () =>
+    {
+        var (player, engine, _) = Make();
+        player.Play(T.MakeTracks(3));
+        await player.SettleAsync();
+        Assert.Null(player.StartHere());
+        engine.Tick(2);
+        Assert.Equal(5, player.EndHere());
+        Assert.Null(player.EndHere());
+        engine.Tick(199);
+        Assert.Equal(195, player.StartHere());
+        Assert.Equal(new SongTrim(195_000), player.CurrentTrim);
+        // Back at the song's own start and end.
+        Assert.Equal(0, player.StartHere(0));
+        player.EndHere(100);
+        Assert.Equal(200, player.EndHere(200));
+        Assert.True(player.CurrentTrim.IsEmpty);
+    });
+
+    [Fact]
     public void ASongResumedInTheMiddleStaysThere() => T.OnMain(async () =>
     {
-        var (player, engine) = MakePlain();
+        var (player, engine, _) = MakePlain();
         player.SetSongRecords(null, Trims(new SongTrim(30_000), "spotify:t0"));
         player.Restore(new PlayerSnapshot { Queue = [new QueueEntry(Spotify(1)[0])], CurrentIndex = 0, Position = 90 });
         player.Resume();
