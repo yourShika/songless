@@ -99,6 +99,8 @@ final class AppModel {
     var isNowPlayingPresented = false
     var nowPlayingMode: NowPlayingMode = .artwork
     var isSettingsPresented = false
+    /// Stream Info (the playing song's menu): on Now Playing while that is open, else on the root.
+    var isStreamInfoPresented = false
     var settingsPath: [SettingsRoute] = []
     /// Settings was asked for under a full-screen cover or What's New (`openSettings`).
     @ObservationIgnored private var settingsAfterCover = false
