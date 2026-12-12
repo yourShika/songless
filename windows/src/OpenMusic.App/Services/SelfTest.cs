@@ -203,7 +203,8 @@ public static class SelfTest
                 Shortcuts.All.First(s => s.Id == arg).Run();
                 await Task.Delay(150);
                 var phone = services.Hub.TestRemote?.State;
-                Log.Info($"selftest: key {arg} -> here {(services.Player.IsPlaying ? "playing" : "paused")} at {services.Player.CurrentTime:F0}, volume {services.Player.Volume:F2}; phone {(phone is null ? "-" : $"{(phone.IsPlaying ? "playing" : "paused")} at {phone.PositionMs / 1000}, volume {phone.Volume:F2}")}; remote view {(shell.IsRemoteNowPlayingOpen ? "open" : "closed")}, full screen {(shell.IsFullscreenLyricsOpen ? "open" : "closed")}");
+                Log.Info($"selftest: key {arg} -> here {(services.Player.IsPlaying ? "playing" : "paused")} at {services.Player.CurrentTime:F0}, volume {services.Player.Volume:F2}, {Modes(services.Player.Shuffle, services.Player.RepeatMode.ToString(), services.PlayerViewModel.IsLiked)}; phone {(phone is null ? "-" : $"{(phone.IsPlaying ? "playing" : "paused")} at {phone.PositionMs / 1000}, volume {phone.Volume:F2}, {Modes(phone.Shuffle, phone.Repeat, phone.Liked)}")}; remote view {(shell.IsRemoteNowPlayingOpen ? "open" : "closed")}, full screen {(shell.IsFullscreenLyricsOpen ? "open" : "closed")}");
+                static string Modes(bool? shuffle, string? repeat, bool? liked) => $"shuffle {shuffle?.ToString() ?? "-"}, repeat {repeat ?? "-"}, liked {liked?.ToString() ?? "-"}";
                 break;
             case "search-type": shell.TypeSearch(arg, submit: false); break;
             case "search-enter": shell.TypeSearch(arg, submit: true); break;
