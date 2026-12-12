@@ -64,10 +64,31 @@ internal static partial class SelfTestPlaylists
                 var mix = App.Services.Mixes.Sorted.First(m => m.Title == arg);
                 MediaMenus.RemoveFromMix([mix.Tracks[0]], mix.Id);
                 return true;
+            case "link-make":
+                // "link-make <service playlist>|ask|keep|remove"
+                var (title, choice) = (arg.Split('|')[0], arg.Split('|').ElementAtOrDefault(1) ?? "ask");
+                await MediaMenus.LinkAsync((await LibraryAsync()).First(p => p.Title == title).Playlist, null, Enum.Parse<LinkRemoval>(choice, ignoreCase: true), daily: true);
+                return true;
+            case "link-age":
+                // As if the service's playlist had lost the first two songs and got the third one new since the last look.
+                var linked = App.Services.Mixes.Sorted.First(m => App.Services.Links.IsLinked(m.Id));
+                var link = App.Services.Links.Get(linked.Id)!;
+                var other = App.Services.Mock!.Catalog.Albums[0].ProviderID;
+                var extra = (await App.Services.Mock.AlbumAsync(other)).Tracks.Take(2).ToList();
+                App.Services.SharedRecords.Get(PlaylistLink.Shared).Set(SharedRecords.MixId(linked.Id),
+                    link with { Checked = 1, Version = null, Songs = [.. link.Songs!.Skip(1), .. extra.Select(t => t.Id)] }, byHand: true);
+                App.Services.Mixes.SetTracks(linked.Id, [.. linked.Tracks.Skip(1), .. extra]);
+                return true;
+            case "link-check": await MediaMenus.CheckLinkAsync(App.Services.Mixes.Sorted.First(m => App.Services.Links.IsLinked(m.Id))); return true;
+            case "link-due": await App.Services.Links.CheckDueAsync(); return true;
+            case "link-settle":
+                var settled = App.Services.Mixes.Sorted.First(m => App.Services.Links.IsLinked(m.Id));
+                MediaMenus.SettleGone(settled, [.. App.Services.Links.Get(settled.Id)!.Gone!.Take(int.Parse(arg, CultureInfo.InvariantCulture))]);
+                return true;
             case "lists-undo": ShellPage.Current.Undo(); return true;
             case "mixes":
                 foreach (var m in App.Services.Mixes.Sorted)
-                    Log.Info($"selftest: mix {m.Title}: {m.Tracks.Count} songs [{string.Join(", ", m.Tracks.Take(6).Select(t => t.Title))}] {(App.Services.Smart.Get(m.Id) is { } r ? SmartText.Describe(r) + $" without {r.Without?.Count ?? 0}" : "")}");
+                    Log.Info($"selftest: mix {m.Title}: {m.Tracks.Count} songs [{string.Join(", ", m.Tracks.Take(6).Select(t => t.Title))}] {(App.Services.Smart.Get(m.Id) is { } r ? SmartText.Describe(r) + $" without {r.Without?.Count ?? 0}" : "")}{(App.Services.Links.Get(m.Id) is { } l ? $" link {l.Removed} {l.Songs?.Count} gone {l.Gone?.Count ?? 0}" : "")}");
                 return true;
             default:
                 return false;

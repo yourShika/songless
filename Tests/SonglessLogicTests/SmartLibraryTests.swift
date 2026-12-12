@@ -12,12 +12,14 @@ import Testing
 
     @Test func theFirstLookIsNoNews() throws {
         var dates = SongDates()
-        #expect(dates.look(at: "liked", ["a", "b"], now: 1000))
-        #expect(dates.look(at: "mix:1", ["b", "c"], since: 500, now: 1000))
+        let first = dates.look(at: "liked", ["a", "b"], now: 1000)
+        let second = dates.look(at: "mix:1", ["b", "c"], since: 500, now: 1000)
+        #expect(first && second)
         #expect(dates.date("a") == nil && dates.date("b") == nil && dates.date("c") == 500)
         let unchanged = dates.look(at: "liked", ["a"], now: 2000)
         #expect(!unchanged)
-        #expect(dates.look(at: "liked", ["a", "d"], now: 2000))
+        let changed = dates.look(at: "liked", ["a", "d"], now: 2000)
+        #expect(changed)
         #expect(dates.date("d") == 2000)
         var again = try JSONDecoder().decode(SongDates.self, from: JSONEncoder().encode(dates))
         #expect(again == dates)

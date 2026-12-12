@@ -140,6 +140,7 @@ public sealed partial class ShellPage : Page
         await _window.Seen; // started with Windows: the rest waits until it's opened
         NoteSignInCheck();
         services.Smart.Start(DispatcherQueue);
+        services.Links.Start(DispatcherQueue);
         _ = LoadPlaylistsAsync();
         // The first run covers the window from the start (Home loads behind it), so nothing flashes before it.
         switch (FirstRunAtLaunch())

@@ -917,7 +917,14 @@
     "Nothing here yet. Right-click a playlist and choose Move to Folder, or drag one onto the folder.": "Noch nichts hier. Klick mit rechts auf eine Playlist und wähle „In Ordner verschieben“, oder zieh eine auf den Ordner.",
     "Songs found": "Gefundene Songs",
     "New Smart Playlist…": "Neue schlaue Playlist…",
-    "Create Playlist": "Playlist erstellen"
+    "Create Playlist": "Playlist erstellen",
+    "Songless looks when you open the playlist. With this on it also looks by itself, at most once a day, while it is running.": "Songless sieht nach, wenn du die Playlist öffnest. Eingeschaltet sieht es auch von selbst nach, höchstens einmal am Tag, solange es läuft.",
+    "1 new song came in": "1 neuer Song kam dazu",
+    "{0} new songs came in": "{0} neue Songs kamen dazu",
+    "1 song was removed": "1 Song wurde entfernt",
+    "{0} songs were removed": "{0} Songs wurden entfernt",
+    "1 song is no longer there.": "1 Song gibt es dort nicht mehr.",
+    "{0} songs are no longer there.": "{0} Songs gibt es dort nicht mehr."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1838,6 +1845,13 @@
     "Nothing here yet. Right-click a playlist and choose Move to Folder, or drag one onto the folder.": "Jeszcze nic tu nie ma. Kliknij playlistę prawym przyciskiem i wybierz „Przenieś do folderu” albo przeciągnij ją na folder.",
     "Songs found": "Znalezione utwory",
     "New Smart Playlist…": "Nowa inteligentna playlista…",
-    "Create Playlist": "Utwórz playlistę"
+    "Create Playlist": "Utwórz playlistę",
+    "Songless looks when you open the playlist. With this on it also looks by itself, at most once a day, while it is running.": "Songless sprawdza po otwarciu playlisty. Po włączeniu sprawdza też samo, najwyżej raz dziennie, gdy jest uruchomione.",
+    "1 new song came in": "Doszedł 1 nowy utwór",
+    "{0} new songs came in": "Nowe utwory: {0}",
+    "1 song was removed": "Usunięto 1 utwór",
+    "{0} songs were removed": "Usunięte utwory: {0}",
+    "1 song is no longer there.": "1 utworu już tam nie ma.",
+    "{0} songs are no longer there.": "Utwory, których już tam nie ma: {0}."
   }
 }

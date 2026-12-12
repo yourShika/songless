@@ -38,11 +38,13 @@ public sealed partial class MixPage : Page, IFindable
         {
             App.Services.Mixes.Changed += Reload;
             App.Services.Smart.Changed += Redraw;
+            App.Services.Links.Changed += Redraw;
         };
         Unloaded += (_, _) =>
         {
             App.Services.Mixes.Changed -= Reload;
             App.Services.Smart.Changed -= Redraw;
+            App.Services.Links.Changed -= Redraw;
         };
     }
 
@@ -58,7 +60,7 @@ public sealed partial class MixPage : Page, IFindable
     {
         if (e.Parameter is string id && Guid.TryParse(id, out var guid)) _mix = App.Services.Mixes.Get(guid);
         Draw();
-        if (_mix is { } mix) _ = App.Services.Smart.OpenedAsync(mix.Id);
+        if (_mix is { } mix) Opened(mix);
     }
 
     public bool Find() => _list.FocusFilter();
@@ -122,6 +124,7 @@ public sealed partial class MixPage : Page, IFindable
             text.Children.Add(new TextBlock { Text = mix.About, Style = Style("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left });
 
         AddRules(text, mix);
+        AddLink(text, mix);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0) };
         Button Action(string glyph, string label, Action run, bool accent = false)

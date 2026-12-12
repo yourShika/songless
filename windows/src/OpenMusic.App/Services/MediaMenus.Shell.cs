@@ -53,6 +53,7 @@ public static partial class MediaMenus
         foreach (var item in CollectionItems(KeptCollection.Of(playlist), () => AllTracksAsync(playlist))) yield return item;
         yield return Item(T("Export Playlist File…"), ExportGlyph, "MenuExport", () => _ = PlaylistTransfer.ExportAsync(playlist.Title, () => AllTracksAsync(playlist)));
         yield return Item(T("Convert Playlist…"), ConvertGlyph, "MenuConvert", () => _ = PlaylistTransfer.ConvertAsync(playlist.Title, playlist.Id, playlist.Provider, () => AllTracksAsync(playlist)));
+        yield return KeepLinkedItem(playlist);
     }
 
     private static IEnumerable<MenuFlyoutItemBase> MixShellItems(Mix mix)

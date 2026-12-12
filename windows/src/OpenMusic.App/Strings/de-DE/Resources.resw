@@ -276,6 +276,10 @@
     <value>{0} Titel</value>
     <comment>{0} songs</comment>
   </data>
+  <data name="T_07B91513" xml:space="preserve">
+    <value>Verbindung beenden</value>
+    <comment>End the Link</comment>
+  </data>
   <data name="T_07CE5359" xml:space="preserve">
     <value>Kein gleichmäßiger Beat: Die Songs werden übergeblendet.</value>
     <comment>No steady beat: the songs crossfade.</comment>
@@ -447,6 +451,10 @@
   <data name="T_0B7FE273" xml:space="preserve">
     <value>Wieder schließen, wenn es weg ist</value>
     <comment>Close Again When It's Gone</comment>
+  </data>
+  <data name="T_0B858B1B" xml:space="preserve">
+    <value>Optionen…</value>
+    <comment>Options…</comment>
   </data>
   <data name="T_0BA69648" xml:space="preserve">
     <value>Songtext teilen</value>
@@ -695,6 +703,10 @@
   <data name="T_108EBE82" xml:space="preserve">
     <value>Prüfe deine Verbindung und versuch es noch einmal.</value>
     <comment>Check your connection, then try again.</comment>
+  </data>
+  <data name="T_1099F8D2" xml:space="preserve">
+    <value>Nicht mehr bei {0}</value>
+    <comment>No Longer on {0}</comment>
   </data>
   <data name="T_10A0F420" xml:space="preserve">
     <value>Weiter laden</value>
@@ -971,6 +983,10 @@
   <data name="T_1704F113" xml:space="preserve">
     <value>Filterfahrt</value>
     <comment>Filter Sweep</comment>
+  </data>
+  <data name="T_171CE43D" xml:space="preserve">
+    <value>1 Song gibt es dort nicht mehr.</value>
+    <comment>1 song is no longer there.</comment>
   </data>
   <data name="T_1723A45F" xml:space="preserve">
     <value>Neuen Song über Spielen einblenden</value>
@@ -1415,6 +1431,10 @@
   <data name="T_221F962D" xml:space="preserve">
     <value>{0} abspielen</value>
     <comment>Play {0}</comment>
+  </data>
+  <data name="T_2232231F" xml:space="preserve">
+    <value>Verbunden halten…</value>
+    <comment>Keep Linked…</comment>
   </data>
   <data name="T_2232D799" xml:space="preserve">
     <value>Melde dich mit Google an. {0} verschlüsselt diese Anmeldung und teilt sie mit den Geräten, die du freigibst.</value>
@@ -1864,6 +1884,10 @@
     <value>Die Spotify-App lässt sich auf dem iPhone nicht steuern.</value>
     <comment>The Spotify app can't be controlled on iPhone.</comment>
   </data>
+  <data name="T_2D429749" xml:space="preserve">
+    <value>Neue Songs in „{0}“ bei {1} kommen in eine Songless-Playlist. Was du selbst hinzufügst, bleibt, und bei {1} wird nichts geändert.</value>
+    <comment>New songs in “{0}” on {1} come into a Songless playlist. Your own additions stay, and nothing is changed on {1}.</comment>
+  </data>
   <data name="T_2D6293D0" xml:space="preserve">
     <value>geladen</value>
     <comment>downloaded</comment>
@@ -2131,6 +2155,10 @@
   <data name="T_32FFFC02" xml:space="preserve">
     <value>Songs, die du in den letzten 30 Tagen hinzugefügt hast</value>
     <comment>Songs you added in the last 30 days</comment>
+  </data>
+  <data name="T_330A1271" xml:space="preserve">
+    <value>Verbunden mit „{0}“ bei {1}</value>
+    <comment>Linked with “{0}” on {1}</comment>
   </data>
   <data name="T_332FFBD5" xml:space="preserve">
     <value>Spielt Titel mit ähnlicher Lautstärke ab.</value>
@@ -2756,6 +2784,10 @@
     <value>E-Mail</value>
     <comment>Email</comment>
   </data>
+  <data name="T_433DA1FB" xml:space="preserve">
+    <value>Alle behalten</value>
+    <comment>Keep All</comment>
+  </data>
   <data name="T_4341E6DF" xml:space="preserve">
     <value>Bild auf</value>
     <comment>Page Up</comment>
@@ -2983,6 +3015,10 @@
   <data name="T_4A3AEFCD" xml:space="preserve">
     <value>Auf allen Geräten abmelden</value>
     <comment>Sign Out on All Devices</comment>
+  </data>
+  <data name="T_4A426CAE" xml:space="preserve">
+    <value>Auch einmal am Tag nachsehen</value>
+    <comment>Also Check Once a Day</comment>
   </data>
   <data name="T_4A4D93BF" xml:space="preserve">
     <value>Dieser QR-Code ist kein Songless-Kopplungscode.</value>
@@ -3292,6 +3328,10 @@
     <value>Zu viele Versuche. Warte eine Minute und fordere dann einen neuen Code an.</value>
     <comment>Too many tries. Wait a minute, then send a new code.</comment>
   </data>
+  <data name="T_5290CAE9" xml:space="preserve">
+    <value>Hier behalten</value>
+    <comment>Keep it here</comment>
+  </data>
   <data name="T_52B4028D" xml:space="preserve">
     <value>Dieser Google-Account hat mehrere Kanäle. Wähle den für {0}.</value>
     <comment>This Google account has more than one channel. Pick the one for {0}.</comment>
@@ -3307,6 +3347,10 @@
   <data name="T_5308331C" xml:space="preserve">
     <value>Ende des Titels</value>
     <comment>End of Song</comment>
+  </data>
+  <data name="T_531563FE" xml:space="preserve">
+    <value>Melde dich bei {0} an, um nachzusehen.</value>
+    <comment>Sign in to {0} to look at it.</comment>
   </data>
   <data name="T_53583D57" xml:space="preserve">
     <value>Gleichmäßig überblenden</value>
@@ -3423,6 +3467,10 @@
   <data name="T_559D447C" xml:space="preserve">
     <value>Auf diesem PC weiter</value>
     <comment>Continue on This PC</comment>
+  </data>
+  <data name="T_55B9717B" xml:space="preserve">
+    <value>„{0}“ ist jetzt verbunden</value>
+    <comment>“{0}” is linked now</comment>
   </data>
   <data name="T_55ECA46E" xml:space="preserve">
     <value>Wenn Spotify einen Titel nicht abspielen kann oder SoundCloud ihn nicht ganz abspielen kann (Go+-Vorschau, geschützt oder hier gesperrt), wird derselbe Titel stattdessen von YouTube Music abgespielt.</value>
@@ -3584,6 +3632,10 @@
     <value>Story</value>
     <comment>Story</comment>
   </data>
+  <data name="T_59CFFEBD" xml:space="preserve">
+    <value>Behalten oder entfernen…</value>
+    <comment>Keep or Remove…</comment>
+  </data>
   <data name="T_59E505AC" xml:space="preserve">
     <value>Offline · zuletzt aktiv {0}</value>
     <comment>Offline · seen {0}</comment>
@@ -3603,6 +3655,10 @@
   <data name="T_5A127356" xml:space="preserve">
     <value>Für ein paar Sekunden, über einer App im Vollbild. Klicks gehen hindurch, und {0} ändert nichts am Spiel. Ein Spiel im exklusiven Vollbild verdeckt sie: Wähle dort das randlose Fenster oder hier einen anderen Bildschirm.</value>
     <comment>For a few seconds, over an app that fills the screen. Clicks go through it, and {0} changes nothing in the game. A game in exclusive full screen covers it: pick borderless window there, or another screen here.</comment>
+  </data>
+  <data name="T_5A2C73D7" xml:space="preserve">
+    <value>sieht nach…</value>
+    <comment>checking…</comment>
   </data>
   <data name="T_5A329FAE" xml:space="preserve">
     <value>Open Source</value>
@@ -3676,6 +3732,10 @@
     <value>dieses Album</value>
     <comment>this album</comment>
   </data>
+  <data name="T_5C513BBC" xml:space="preserve">
+    <value>{0} Songs wurden entfernt</value>
+    <comment>{0} songs were removed</comment>
+  </data>
   <data name="T_5C592DDB" xml:space="preserve">
     <value>Auf allen deinen Geräten abgemeldet</value>
     <comment>Signed out on all your devices</comment>
@@ -3743,6 +3803,10 @@
   <data name="T_5E0A6295" xml:space="preserve">
     <value>Wie der ganze Songtext von Zeile zu Zeile wechselt.</value>
     <comment>How the full lyrics move from line to line.</comment>
+  </data>
+  <data name="T_5E238A52" xml:space="preserve">
+    <value>Diese Playlist ist zu lang, um verbunden zu bleiben.</value>
+    <comment>This playlist is too long to stay linked.</comment>
   </data>
   <data name="T_5E26C89B" xml:space="preserve">
     <value>Auf {0} weiterspielen</value>
@@ -4079,6 +4143,10 @@
   <data name="T_6657E654" xml:space="preserve">
     <value>Wird gemessen …</value>
     <comment>Measuring…</comment>
+  </data>
+  <data name="T_66750EC6" xml:space="preserve">
+    <value>Ausgewählte entfernen</value>
+    <comment>Remove Selected</comment>
   </data>
   <data name="T_669014A6" xml:space="preserve">
     <value>Klick mit rechts auf einen Song, ein Album oder eine Playlist und wähle „Laden“, um ohne Internet zu hören.</value>
@@ -4479,6 +4547,10 @@
   <data name="T_707FF37A" xml:space="preserve">
     <value>SoundCloud hat den Ton dieses Songs nicht geschickt.</value>
     <comment>SoundCloud didn't send this song's audio.</comment>
+  </data>
+  <data name="T_70A9F592" xml:space="preserve">
+    <value>Hier auch entfernen</value>
+    <comment>Remove it here too</comment>
   </data>
   <data name="T_710BBDCF" xml:space="preserve">
     <value>Server starten</value>
@@ -5104,6 +5176,10 @@
     <value>Erreichbar und eingerichtet</value>
     <comment>Reachable and set up</comment>
   </data>
+  <data name="T_8093AC89" xml:space="preserve">
+    <value>Verbunden halten</value>
+    <comment>Keep Linked</comment>
+  </data>
   <data name="T_80A700C2" xml:space="preserve">
     <value>Spiele Musik von YouTube Music, Spotify oder beiden. Du kannst das später in den Einstellungen ändern.</value>
     <comment>Play from YouTube Music, Spotify or both. You can change this later in Settings.</comment>
@@ -5539,6 +5615,10 @@
   <data name="T_8DD31791" xml:space="preserve">
     <value>Fertig</value>
     <comment>Done</comment>
+  </data>
+  <data name="T_8E08E589" xml:space="preserve">
+    <value>Verbinden</value>
+    <comment>Link</comment>
   </data>
   <data name="T_8E3C505A" xml:space="preserve">
     <value>Öffne in einem Browser, der bei music.youtube.com angemeldet ist, die Entwicklertools, kopiere den Cookie-Header einer beliebigen Anfrage an music.youtube.com und füge ihn hier ein. Er wird nur auf diesem PC gespeichert, verschlüsselt für dein Windows-Konto.</value>
@@ -6032,6 +6112,10 @@
     <value>Zieh die Punkte im Kasten: Die obere Linie ist dieser Song, die untere der nächste. Tipp in den Kasten, um einen Punkt hinzuzufügen, und auf einen Punkt, um ihn zu entfernen.</value>
     <comment>Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it.</comment>
   </data>
+  <data name="T_9B69CAEC" xml:space="preserve">
+    <value>1 Song wurde entfernt</value>
+    <comment>1 song was removed</comment>
+  </data>
   <data name="T_9BA5162B" xml:space="preserve">
     <value>Suche {0} von {1} …</value>
     <comment>Looking up {0} of {1}…</comment>
@@ -6176,6 +6260,10 @@
     <value>Explizit</value>
     <comment>Explicit</comment>
   </data>
+  <data name="T_9EDB5E92" xml:space="preserve">
+    <value>1 neuer Song kam dazu</value>
+    <comment>1 new song came in</comment>
+  </data>
   <data name="T_9EF3EBE4" xml:space="preserve">
     <value>Noch nichts protokolliert. Spiel einen Titel ab und komm dann zurück.</value>
     <comment>Nothing logged yet. Play a song, then come back.</comment>
@@ -6220,6 +6308,10 @@
     <value>Folge ich</value>
     <comment>Following</comment>
   </data>
+  <data name="T_9FF71654" xml:space="preserve">
+    <value>nachgesehen: {0}</value>
+    <comment>checked {0}</comment>
+  </data>
   <data name="T_A00C7817" xml:space="preserve">
     <value>Sende einen neuen Code und gib ihn dann ein.</value>
     <comment>Send a new code, then enter it.</comment>
@@ -6259,6 +6351,10 @@
   <data name="T_A0FB9890" xml:space="preserve">
     <value>Sieh in die neueste E-Mail und versuch es noch einmal, oder sende einen neuen Code.</value>
     <comment>Check the latest email and try again, or send a new code.</comment>
+  </data>
+  <data name="T_A100F497" xml:space="preserve">
+    <value>Diese Songs wurden aus „{0}“ entfernt. Ohne Häkchen bleiben sie hier.</value>
+    <comment>These songs were taken out of “{0}”. The ones you leave unchecked stay here.</comment>
   </data>
   <data name="T_A10EEC96" xml:space="preserve">
     <value>Tiefpassfilter eingehend, Hochpassfilter ausgehend</value>
@@ -6440,6 +6536,10 @@
     <value>Programm hinzufügen…</value>
     <comment>Add Program…</comment>
   </data>
+  <data name="T_A553142D" xml:space="preserve">
+    <value>„{0}“ konnte nicht verbunden werden. {1}</value>
+    <comment>Couldn't link “{0}”. {1}</comment>
+  </data>
   <data name="T_A56038B5" xml:space="preserve">
     <value>Prüfe die Songs, bei denen Songless unsicher ist, bevor die Playlist erstellt wird.</value>
     <comment>Check the songs Songless isn't sure about before the playlist is created.</comment>
@@ -6467,6 +6567,10 @@
   <data name="T_A6478E7C" xml:space="preserve">
     <value>Größe</value>
     <comment>Size</comment>
+  </data>
+  <data name="T_A65578CC" xml:space="preserve">
+    <value>{0} neue Songs kamen dazu</value>
+    <comment>{0} new songs came in</comment>
   </data>
   <data name="T_A662E22F" xml:space="preserve">
     <value>Alle diese Playlists endgültig löschen?</value>
@@ -6832,6 +6936,10 @@
     <value>Spotify Connect spielt sie in der Spotify-App auf diesem PC (Premium, Spotify geöffnet). YouTube Music spielt stattdessen den passenden Titel dort, gefunden über Titel, Künstler und Länge.</value>
     <comment>Spotify Connect plays them in the Spotify app on this PC (Premium, Spotify open). YouTube Music plays each song's match there instead, matched by title, artist and length.</comment>
   </data>
+  <data name="T_AF1156A0" xml:space="preserve">
+    <value>Verbunden</value>
+    <comment>Linked</comment>
+  </data>
   <data name="T_AF3A3E17" xml:space="preserve">
     <value>Was schiefging, steht im Protokoll: {0}</value>
     <comment>What went wrong is in its log: {0}</comment>
@@ -6903,6 +7011,10 @@
   <data name="T_B17284A7" xml:space="preserve">
     <value>{0} Wiedergaben · {1} Minuten</value>
     <comment>{0} plays · {1} minutes</comment>
+  </data>
+  <data name="T_B19A3117" xml:space="preserve">
+    <value>Jetzt nachsehen</value>
+    <comment>Check Now</comment>
   </data>
   <data name="T_B1D225B6" xml:space="preserve">
     <value>Code {0}</value>
@@ -7484,6 +7596,10 @@
     <value>Listen aus Nachrichten und Notizen und Screenshots von Playlists in Spotify, YouTube Music oder Apple Music. Bilder werden auf diesem iPhone gelesen.</value>
     <comment>Lists from messages and notes, and screenshots of playlists in Spotify, YouTube Music or Apple Music. Pictures are read on this iPhone.</comment>
   </data>
+  <data name="T_BE855693" xml:space="preserve">
+    <value>Wenn dort ein Song entfernt wird</value>
+    <comment>When a song is removed there</comment>
+  </data>
   <data name="T_BEBA6915" xml:space="preserve">
     <value>Oben links</value>
     <comment>Top Left</comment>
@@ -8044,6 +8160,10 @@
     <value>Messen fehlgeschlagen</value>
     <comment>Couldn't measure</comment>
   </data>
+  <data name="T_CF74F7BF" xml:space="preserve">
+    <value>{0} Songs gibt es dort nicht mehr.</value>
+    <comment>{0} songs are no longer there.</comment>
+  </data>
   <data name="T_CFBB8699" xml:space="preserve">
     <value>Fragt nach deinen Anmeldungen</value>
     <comment>Asking to use your sign-ins</comment>
@@ -8091,6 +8211,10 @@
   <data name="T_D13B32E4" xml:space="preserve">
     <value>Keine Titel</value>
     <comment>No Songs</comment>
+  </data>
+  <data name="T_D156A515" xml:space="preserve">
+    <value>Songless sieht nach, wenn du die Playlist öffnest. Eingeschaltet sieht es auch von selbst nach, höchstens einmal am Tag, solange es läuft.</value>
+    <comment>Songless looks when you open the playlist. With this on it also looks by itself, at most once a day, while it is running.</comment>
   </data>
   <data name="T_D198BC65" xml:space="preserve">
     <value>Stoppt die Musik nach einigen Minuten. 0 schaltet den Timer aus; bleibt das Feld leer, gilt die zuletzt benutzte Dauer.</value>
@@ -8287,6 +8411,10 @@
   <data name="T_D580AC75" xml:space="preserve">
     <value>Kein Übergang</value>
     <comment>No Transition</comment>
+  </data>
+  <data name="T_D583D070" xml:space="preserve">
+    <value>Nach neuen Songs sehen</value>
+    <comment>Check for New Songs</comment>
   </data>
   <data name="T_D5A569B3" xml:space="preserve">
     <value>Jeder Song wird auf dem Dienst anhand von Titel, Künstler und Länge gesucht. Bevor etwas erstellt wird, prüfst du die Songs, bei denen Songless unsicher ist.</value>
@@ -9000,6 +9128,10 @@
     <value>Voreinstellungen</value>
     <comment>Presets</comment>
   </data>
+  <data name="T_E86BAD09" xml:space="preserve">
+    <value>Dort entfernte Songs…</value>
+    <comment>Songs No Longer There…</comment>
+  </data>
   <data name="T_E8845B9B" xml:space="preserve">
     <value>Deine Anmeldungen haben sich geändert, während dieses iPhone offline war</value>
     <comment>Your sign-ins changed while this iPhone was away</comment>
@@ -9019,6 +9151,10 @@
   <data name="T_E8E58C55" xml:space="preserve">
     <value>1 Titel</value>
     <comment>1 song</comment>
+  </data>
+  <data name="T_E8E8EADA" xml:space="preserve">
+    <value>„{0}“ ist nicht mehr verbunden und behält ihre Songs.</value>
+    <comment>“{0}” isn't linked anymore and keeps its songs.</comment>
   </data>
   <data name="T_E9152162" xml:space="preserve">
     <value>Direkt (empfohlen)</value>
@@ -9055,6 +9191,10 @@
   <data name="T_E9780F27" xml:space="preserve">
     <value>Diese Anmeldung wird mit deinen anderen Geräten synchronisiert.</value>
     <comment>This sign-in syncs to your other devices.</comment>
+  </data>
+  <data name="T_E98404B4" xml:space="preserve">
+    <value>Neu: „{0}“</value>
+    <comment>New: “{0}”</comment>
   </data>
   <data name="T_E98AD36A" xml:space="preserve">
     <value>Die Vorschau konnte nicht abgespielt werden.</value>
@@ -9596,6 +9736,10 @@
     <value>Der Equalizer läuft auf diesem PC nicht, deshalb blendet Flow ohne Filter und Echo über.</value>
     <comment>The equalizer can't run on this PC, so Flow crossfades without filters or echo.</comment>
   </data>
+  <data name="T_F9965891" xml:space="preserve">
+    <value>Anzeigen und mich fragen</value>
+    <comment>Show it and ask me</comment>
+  </data>
   <data name="T_F99BD671" xml:space="preserve">
     <value>Statistik löschen</value>
     <comment>Clear Statistics</comment>
@@ -9760,6 +9904,10 @@
     <value>Connect-Gerät</value>
     <comment>Connect device</comment>
   </data>
+  <data name="T_FE8CE8CE" xml:space="preserve">
+    <value>Nichts Neues für „{0}“</value>
+    <comment>Nothing new for “{0}”</comment>
+  </data>
   <data name="T_FEB55DD4" xml:space="preserve">
     <value>„{0}“ wiederherstellen</value>
     <comment>Restore “{0}”</comment>
@@ -9807,6 +9955,10 @@
   <data name="T_FFB0FF72" xml:space="preserve">
     <value>Format</value>
     <comment>Format</comment>
+  </data>
+  <data name="T_FFCFA80F" xml:space="preserve">
+    <value>Es ist kein Platz für weitere verbundene Playlists.</value>
+    <comment>There is no room for more linked playlists.</comment>
   </data>
   <data name="T_FFD2AC9C" xml:space="preserve">
     <value>Geladen und geprüft. Demo-Läufe installieren keine Updates.</value>

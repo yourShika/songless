@@ -25,10 +25,12 @@ public sealed partial class LibraryPage
     {
         App.Services.Folders.Changed -= PlacesChanged;
         App.Services.Smart.Changed -= PlacesChanged;
+        App.Services.Links.Changed -= PlacesChanged;
         PlaylistPlaces.OpenChanged -= Fill;
         if (!on) return;
         App.Services.Folders.Changed += PlacesChanged;
         App.Services.Smart.Changed += PlacesChanged;
+        App.Services.Links.Changed += PlacesChanged;
         PlaylistPlaces.OpenChanged += Fill;
     }
 

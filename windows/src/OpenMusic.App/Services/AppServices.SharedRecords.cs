@@ -14,6 +14,9 @@ public sealed partial class AppServices
     /// <summary>Playlists that fill themselves.</summary>
     public SmartPlaylists Smart { get; }
 
+    /// <summary>Playlists that follow one on a service.</summary>
+    public PlaylistLinks Links { get; }
+
     private (SharedRecordStore, PlaylistFolders) OpenSharedRecords(bool demo)
     {
         var store = new SharedRecordStore(demo ? null : Path.Combine(DataDirectory, "shared")) { IsPrivate = () => Private.IsOn };

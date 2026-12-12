@@ -97,6 +97,7 @@ internal static class PageParts
     public static StackPanel MixMarks(Mix mix, double size = 11)
     {
         var marks = ServiceMarks(mix.Services, size);
+        if (App.Services.Links.IsLinked(mix.Id)) marks.Children.Insert(0, KindMark(MediaMenus.LinkedGlyph, Strings.T("Linked"), size));
         if (App.Services.Smart.IsSmart(mix.Id)) marks.Children.Insert(0, KindMark(MediaMenus.SmartGlyph, Strings.T("Smart Playlist"), size));
         if (mix.Pinned is not null) marks.Children.Insert(0, PinMark(size));
         return marks;
