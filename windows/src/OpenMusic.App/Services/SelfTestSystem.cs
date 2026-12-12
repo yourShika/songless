@@ -8,6 +8,7 @@ internal static class SelfTestSystem
     /// <code>
     ///   autostart on|off|blocked    the entry of this run (kept in memory)
     ///   ducking on|off|state|programs|peak <0…1|off>   music quieter while someone speaks; peak stands in for the programs
+    ///   local on|off|port <n>|files on|files off|save <file>   the local interface; save writes its links to a file
     ///   redirect [link]             a second start, or a link, handed to this run
     /// </code>
     /// </summary>
@@ -35,6 +36,19 @@ internal static class SelfTestSystem
                     Log.Info($"selftest: programs with sound: {Interop.AudioSessions.Programs().Count}");
                 else
                     Log.Info(FormattableString.Invariant($"selftest: ducking gain {duck.Engine.DuckGain:F3}, volume {duck.Player.Volume:F2}, players {duck.Engine.Levels}"));
+                return Task.FromResult(true);
+            case "local":
+                var (values, local) = (App.Services.Settings.Values, App.Services.LocalInterface);
+                switch (arg.Split(' ', 2))
+                {
+                    case ["on" or "off"]: values.LocalInterface = arg == "on"; break;
+                    case ["port", var port]: values.LocalInterfacePort = int.Parse(port, System.Globalization.CultureInfo.InvariantCulture); break;
+                    case ["files", var files]: values.ObsFiles = files == "on"; break;
+                    // Not into the log: the links have the keys in them.
+                    case ["save", var file]: File.WriteAllLines(file, [local.OverlayLink(), local.Link("toggle")]); return Task.FromResult(true);
+                }
+                App.Services.Settings.Save();
+                Log.Info($"selftest: local interface on {values.LocalInterface}, files {values.ObsFiles} in {local.FilesFolder}");
                 return Task.FromResult(true);
             case "redirect":
                 Log.Info($"selftest: window visible: {App.MainWindow!.AppWindow.IsVisible}");

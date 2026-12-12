@@ -38,6 +38,7 @@ public sealed partial class SettingsPage : Page
         {
             S.Provider.PropertyChanged -= Changed;
             DetachUpdater(); // win-update
+            DetachLocalInterface();
         };
     }
 
@@ -78,6 +79,7 @@ public sealed partial class SettingsPage : Page
         yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows"));
         yield return new("language", "", T("Language"), LanguageName(S.Settings.Values.Language));
         yield return new("shortcuts", "\uE71B", T("Shortcuts & Links"), T("songless:// links for desktop shortcuts, hotkeys and the Stream Deck"));
+        yield return new("streamdeck", "\uE93E", T("Stream Deck & OBS"), LocalInterfaceSummary());
         yield return new("backup", "", T("Backup"), T("Save a backup of your playlists, history and settings as a file."));
         yield return new("log", "", T("Diagnostics Log"), T("The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play."));
         yield return new("about", "", F("About {0}", ProductInfo.Name), F("Version {0}", ProductInfo.Version));
@@ -92,6 +94,7 @@ public sealed partial class SettingsPage : Page
     private void Show(string page)
     {
         DetachUpdater(); // win-update
+        DetachLocalInterface();
         Body.Children.Clear();
         var home = new Crumb("", T("Settings"));
         Crumbs.ItemsSource = page.Length == 0
@@ -108,6 +111,7 @@ public sealed partial class SettingsPage : Page
             case "nowplaying": BuildNowPlayingPage(); break;
             case "downloads": BuildDownloadsSettingsPage(); break;
             case "shortcuts": BuildShortcutsPage(); break;
+            case "streamdeck": BuildLocalInterfacePage(); break;
             case "devices": BuildDevicesPage(); break;
             case "discord": BuildDiscordPage(); break;
             case "appearance": BuildAppearancePage(); break;

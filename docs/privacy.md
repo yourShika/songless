@@ -28,6 +28,8 @@ Each of them sees your network address, as any web service does.
 
 The [Songless Hub](../hub/README.md) runs on a computer of yours, or inside Songless for Windows. It passes state and commands between your paired devices. It stores its devices' names and models, a hash of each device's token and, for devices that share them, playlists, plays and transitions, all in its own data folder. It never gets a sign-in. [What the hub stores](../hub/README.md#what-the-hub-stores).
 
+Windows' local interface for a Stream Deck and OBS is off until you turn it on. It answers programs on the same PC only, each with a key, and sends nothing anywhere; its keys are sealed like the sign-ins: [local-api.md](local-api.md).
+
 ## The macOS app
 
 The macOS app in this repository came with the fork and has a hosted sync of its own, run by OpenMusic, not by Songless. The iPhone and Windows apps never talk to it: [upstream/hosted-sync-privacy.md](upstream/hosted-sync-privacy.md).

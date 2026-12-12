@@ -43,6 +43,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\OpenMusic.Core\OpenMusic.Core.csproj" />
+    <ProjectReference Include="..\OpenMusic.LocalApi\OpenMusic.LocalApi.csproj" />
     <ProjectReference Include="..\OpenMusic.Providers.YouTube\OpenMusic.Providers.YouTube.csproj" />
     <ProjectReference Include="..\OpenMusic.Providers.SoundCloud\OpenMusic.Providers.SoundCloud.csproj" />
     <ProjectReference Include="..\OpenMusic.Providers.Spotify\OpenMusic.Providers.Spotify.csproj" />
