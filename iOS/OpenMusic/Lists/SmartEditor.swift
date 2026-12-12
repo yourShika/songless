@@ -65,7 +65,7 @@ struct SmartEditor: View {
                 order
                 songs
             }
-            .navigationTitle(id == nil ? "New Smart Playlist" : "Edit Rules…")
+            .navigationTitle(id == nil ? "New Smart Playlist" : "Smart Playlist")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
