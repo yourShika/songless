@@ -253,7 +253,11 @@ public sealed class TransitionEditor
         var b = analyzer.InfoAsync(_b);
         _infoA = await a;
         _infoB = await b;
-        _aEnd = _infoA?.Length ?? _a.Duration ?? 0;
+        // As in playback: up to the first song's own end, from the next one's own start.
+        var ownEnd = S.Player.TrimOf(_a).FittedTo(_infoA?.Length ?? _a.Duration).End;
+        _aEnd = ownEnd ?? _infoA?.Length ?? _a.Duration ?? 0;
+        _infoA = _infoA?.EndingAt(ownEnd);
+        _infoB = _infoB?.StartingAt(S.Player.TrimOf(_b).FittedTo(_infoB?.Length ?? _b.Duration).Start);
         _measured = true;
         Replan();
         Refresh();

@@ -102,7 +102,7 @@ public class SongAdjustmentTests
         var b = new FlowInfo { Intro = Grid(124, 0.5), Lead = 0.4, Length = 200 };
         foreach (var style in Enum.GetValues<TransitionStyle>())
         {
-            var choice = new TransitionChoice(style, 16);
+            var choice = new TransitionChoice { Style = style, Beats = 16 };
             var plain = FlowPlanner.Plan(a, b, 180, choice);
             var plan = FlowTempo.Plan(a, b, 180, choice, true, null, 1, 1);
             Assert.NotNull(plain);
@@ -117,7 +117,7 @@ public class SongAdjustmentTests
         // 100 BPM at 1.2x is heard at 120, and so is the next song.
         var a = new FlowInfo { Tail = Grid(100, 120), Length = 220 };
         var b = new FlowInfo { Intro = Grid(120, 0.5), Lead = 0.4, Length = 200 };
-        var choice = new TransitionChoice(TransitionStyle.Blend, 16);
+        var choice = new TransitionChoice { Style = TransitionStyle.Blend, Beats = 16 };
         Assert.Equal(TransitionStyle.Filter, FlowPlanner.Plan(a, b, 190, choice)?.Style);
         var plan = FlowTempo.Plan(a, b, 190, choice, true, null, 1.2, 1)!;
         Assert.Equal(TransitionStyle.Blend, plan.Style);
@@ -151,12 +151,12 @@ public class SongAdjustmentTests
         var b = new FlowInfo { Intro = Grid(120, 0.5), Lead = 0.4, Length = 200 };
         Assert.Same(b, b.StartingAt(null));
         var a = new FlowInfo { Tail = Grid(120, 120), Length = 200 };
-        var plan = FlowPlanner.Plan(a, b.StartingAt(9.9), 180, new TransitionChoice(TransitionStyle.Blend, 16))!;
+        var plan = FlowPlanner.Plan(a, b.StartingAt(9.9), 180, new TransitionChoice { Style = TransitionStyle.Blend, Beats = 16 })!;
         // The first bar from there on.
         Assert.Equal(10.5, plan.InStart, 9);
         // Never later to wait for the drop, as Flow does on its own.
         var build = new FlowInfo { Intro = Grid(120, 0.5) with { Energy = [.. Enumerable.Repeat(0.1f, 56), .. Enumerable.Repeat(0.9f, 64)] }, Lead = 0.4, Length = 200 };
-        var blend = new TransitionChoice(TransitionStyle.Blend, 16);
+        var blend = new TransitionChoice { Style = TransitionStyle.Blend, Beats = 16 };
         Assert.Equal(20.5, FlowPlanner.Plan(a, build, 180, blend)!.InStart, 9);
         Assert.Equal(10.5, FlowPlanner.Plan(a, build.StartingAt(9.9), 180, blend)!.InStart, 9);
         // Past what was measured: no beat, and right there.

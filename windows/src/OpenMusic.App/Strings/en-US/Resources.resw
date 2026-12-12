@@ -228,6 +228,10 @@
     <value>Autoplay</value>
     <comment>Autoplay</comment>
   </data>
+  <data name="T_0B41F5C0" xml:space="preserve">
+    <value>The song plays from start to end again.</value>
+    <comment>The song plays from start to end again.</comment>
+  </data>
   <data name="T_0B5E45A2" xml:space="preserve">
     <value>Play or pause</value>
     <comment>Play or pause</comment>
@@ -364,6 +368,10 @@
     <value>Restore</value>
     <comment>Restore</comment>
   </data>
+  <data name="T_1014A350" xml:space="preserve">
+    <value>End Here</value>
+    <comment>End Here</comment>
+  </data>
   <data name="T_10389B0A" xml:space="preserve">
     <value>Add Songs</value>
     <comment>Add Songs</comment>
@@ -492,6 +500,10 @@
     <value>Your Other Devices</value>
     <comment>Your Other Devices</comment>
   </data>
+  <data name="T_15E9B96E" xml:space="preserve">
+    <value>Soft Next</value>
+    <comment>Soft Next</comment>
+  </data>
   <data name="T_16080CC5" xml:space="preserve">
     <value>Check the spelling or try a new search.</value>
     <comment>Check the spelling or try a new search.</comment>
@@ -539,6 +551,10 @@
   <data name="T_18008299" xml:space="preserve">
     <value>From YouTube Music. {0}.</value>
     <comment>From YouTube Music. {0}.</comment>
+  </data>
+  <data name="T_1811CA83" xml:space="preserve">
+    <value>Start Here</value>
+    <comment>Start Here</comment>
   </data>
   <data name="T_18296D6C" xml:space="preserve">
     <value>Add this Redirect URI exactly, then save:</value>
@@ -667,6 +683,10 @@
   <data name="T_1D33D51E" xml:space="preserve">
     <value>{0} paused answering requests for your sign-ins after several tries. It answers again later.</value>
     <comment>{0} paused answering requests for your sign-ins after several tries. It answers again later.</comment>
+  </data>
+  <data name="T_1D81E545" xml:space="preserve">
+    <value>Remove Start and End</value>
+    <comment>Remove Start and End</comment>
   </data>
   <data name="T_1D86F838" xml:space="preserve">
     <value>Cancel Downloads Only</value>
@@ -1372,6 +1392,10 @@
     <value>{0} plays · {1} min</value>
     <comment>{0} plays · {1} min</comment>
   </data>
+  <data name="T_3DA40EBE" xml:space="preserve">
+    <value>Keep Pitch</value>
+    <comment>Keep Pitch</comment>
+  </data>
   <data name="T_3DD2F2CF" xml:space="preserve">
     <value>Preview from YouTube Music</value>
     <comment>Preview from YouTube Music</comment>
@@ -1932,6 +1956,10 @@
     <value>Add to Queue</value>
     <comment>Add to Queue</comment>
   </data>
+  <data name="T_5BE44AAF" xml:space="preserve">
+    <value>Slower</value>
+    <comment>Slower</comment>
+  </data>
   <data name="T_5C0EE489" xml:space="preserve">
     <value>Version {0}</value>
     <comment>Version {0}</comment>
@@ -2308,6 +2336,10 @@
     <value>Couldn't load this video</value>
     <comment>Couldn't load this video</comment>
   </data>
+  <data name="T_6CE7EDFB" xml:space="preserve">
+    <value>Set on the Progress Bar</value>
+    <comment>Set on the Progress Bar</comment>
+  </data>
   <data name="T_6D0BA1AF" xml:space="preserve">
     <value>Pinned</value>
     <comment>Pinned</comment>
@@ -2408,6 +2440,10 @@
     <value>Queue of {0}</value>
     <comment>Queue of {0}</comment>
   </data>
+  <data name="T_7246408D" xml:space="preserve">
+    <value>Otherwise the tempo holds for every song until you go back to 1× or close Songless.</value>
+    <comment>Otherwise the tempo holds for every song until you go back to 1× or close Songless.</comment>
+  </data>
   <data name="T_727B390B" xml:space="preserve">
     <value>Orange</value>
     <comment>Orange</comment>
@@ -2499,6 +2535,10 @@
   <data name="T_7682E026" xml:space="preserve">
     <value>Your sign-ins weren't shared with this iPhone</value>
     <comment>Your sign-ins weren't shared with this iPhone</comment>
+  </data>
+  <data name="T_76A17D91" xml:space="preserve">
+    <value>When off, the pitch goes up and down with the tempo, as on a record player.</value>
+    <comment>When off, the pitch goes up and down with the tempo, as on a record player.</comment>
   </data>
   <data name="T_76D5A66A" xml:space="preserve">
     <value>Cancel All Downloads?</value>
@@ -2912,6 +2952,10 @@
     <value>Deleting this playlist</value>
     <comment>Deleting this playlist</comment>
   </data>
+  <data name="T_8CC2141C" xml:space="preserve">
+    <value>Tempo &amp; Pitch</value>
+    <comment>Tempo &amp; Pitch</comment>
+  </data>
   <data name="T_8CF1302E" xml:space="preserve">
     <value>Enter the server's https:// address, for example https://happy-otter-123.convex.cloud.</value>
     <comment>Enter the server's https:// address, for example https://happy-otter-123.convex.cloud.</comment>
@@ -3155,6 +3199,10 @@
   <data name="T_99DFDA70" xml:space="preserve">
     <value>Echo Out</value>
     <comment>Echo Out</comment>
+  </data>
+  <data name="T_99F0D384" xml:space="preserve">
+    <value>Faster</value>
+    <comment>Faster</comment>
   </data>
   <data name="T_9A06EF5E" xml:space="preserve">
     <value>Canvas On</value>
@@ -3415,6 +3463,10 @@
   <data name="T_A88396B6" xml:space="preserve">
     <value>Your Own</value>
     <comment>Your Own</comment>
+  </data>
+  <data name="T_A8EB8652" xml:space="preserve">
+    <value>Tempo {0}</value>
+    <comment>Tempo {0}</comment>
   </data>
   <data name="T_A9070428" xml:space="preserve">
     <value>Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together.</value>
@@ -3728,6 +3780,10 @@
     <value>days in a row with music, your longest streak</value>
     <comment>days in a row with music, your longest streak</comment>
   </data>
+  <data name="T_B8091D1B" xml:space="preserve">
+    <value>From now on this song starts at {0}.</value>
+    <comment>From now on this song starts at {0}.</comment>
+  </data>
   <data name="T_B899B053" xml:space="preserve">
     <value>Use This Server</value>
     <comment>Use This Server</comment>
@@ -3735,6 +3791,10 @@
   <data name="T_B8F4E4E5" xml:space="preserve">
     <value>{0} removed this iPhone. Pair again to use it.</value>
     <comment>{0} removed this iPhone. Pair again to use it.</comment>
+  </data>
+  <data name="T_B92DD7DC" xml:space="preserve">
+    <value>Drag the two handles on the progress bar to where the song should start and end.</value>
+    <comment>Drag the two handles on the progress bar to where the song should start and end.</comment>
   </data>
   <data name="T_B96A2718" xml:space="preserve">
     <value>Tempo</value>
@@ -4012,6 +4072,10 @@
     <value>Next Song Early, This One Late</value>
     <comment>Next Song Early, This One Late</comment>
   </data>
+  <data name="T_C7A6EE92" xml:space="preserve">
+    <value>Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once.</value>
+    <comment>Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once.</comment>
+  </data>
   <data name="T_C82832F2" xml:space="preserve">
     <value>{0} doesn't have your sign-in key yet, so it can't take over playback. Allow it on a device that has your sign-ins first.</value>
     <comment>{0} doesn't have your sign-in key yet, so it can't take over playback. Allow it on a device that has your sign-ins first.</comment>
@@ -4115,6 +4179,10 @@
   <data name="T_CEF76700" xml:space="preserve">
     <value>{0} couldn't play it.</value>
     <comment>{0} couldn't play it.</comment>
+  </data>
+  <data name="T_CF1ADD90" xml:space="preserve">
+    <value>From now on this song ends at {0}.</value>
+    <comment>From now on this song ends at {0}.</comment>
   </data>
   <data name="T_CF3344A9" xml:space="preserve">
     <value>The next song eases in slowly, then takes over.</value>
@@ -4316,6 +4384,10 @@
     <value>{0} of the copies have no entry id to remove them by.</value>
     <comment>{0} of the copies have no entry id to remove them by.</comment>
   </data>
+  <data name="T_D93B9889" xml:space="preserve">
+    <value>Start of Song</value>
+    <comment>Start of Song</comment>
+  </data>
   <data name="T_D93C0DE5" xml:space="preserve">
     <value>Sign out of {0} and sign in again to fix it.</value>
     <comment>Sign out of {0} and sign in again to fix it.</comment>
@@ -4363,6 +4435,10 @@
   <data name="T_DB89A899" xml:space="preserve">
     <value>Connect</value>
     <comment>Connect</comment>
+  </data>
+  <data name="T_DBB369FA" xml:space="preserve">
+    <value>Back to 1×</value>
+    <comment>Back to 1×</comment>
   </data>
   <data name="T_DC079FF9" xml:space="preserve">
     <value>Bass Swap at the Start</value>
@@ -4640,6 +4716,10 @@
     <value>Blue</value>
     <comment>Blue</comment>
   </data>
+  <data name="T_E9FC33F4" xml:space="preserve">
+    <value>Remember for This Song</value>
+    <comment>Remember for This Song</comment>
+  </data>
   <data name="T_EA073F24" xml:space="preserve">
     <value>Spotify no longer accepts the sign-in from your other device. Sign in again there or here.</value>
     <comment>Spotify no longer accepts the sign-in from your other device. Sign in again there or here.</comment>
@@ -4899,6 +4979,10 @@
   <data name="T_FBAAB325" xml:space="preserve">
     <value>Sign in on your Mac with the same account and it shows up here.</value>
     <comment>Sign in on your Mac with the same account and it shows up here.</comment>
+  </data>
+  <data name="T_FBB7A037" xml:space="preserve">
+    <value>Start and End</value>
+    <comment>Start and End</comment>
   </data>
   <data name="T_FBBB98AC" xml:space="preserve">
     <value>Deleting the playlist…</value>

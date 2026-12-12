@@ -43,6 +43,7 @@ public class BackupTests
         Assert.Equal(backup.History.Select(p => p.Track.Id), player.RecentlyPlayed.Select(p => p.Track.Id));
         Assert.False(state.Autoplay);
         Assert.False(state.SkipSilence); // Windows' own default is on: the iPhone's off comes over
+        Assert.True(state.SoftNext);
         Assert.Equal("gentle", state.CrossfadeCurve);
         Assert.Equal(45, state.SleepTimerMinutes);
         Assert.Equal(10, state.KeepScreenOnMinutes);

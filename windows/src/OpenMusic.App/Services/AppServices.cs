@@ -465,6 +465,7 @@ public sealed partial class AppServices
     {
         var values = Settings.Values;
         Player.CrossfadeDuration = Math.Clamp(values.CrossfadeSeconds, 0, PlayerController.MaxCrossfade);
+        Player.SoftNext = values.SoftNext;
         var style = new CrossfadeStyle(CrossfadeCurves.Parse(values.CrossfadeCurve), values.GaplessAlbums, values.FadeOnPause, values.SkipSilence);
         if (Engine.Style != style) Engine.Style = style;
         // The speakers picked in the volume panel or Settings › Playback (null: Windows' default).
