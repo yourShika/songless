@@ -120,6 +120,10 @@ struct MixMenu: View {
         Button("Play", systemImage: "play") { model.play(mix) }
         Button("Shuffle", systemImage: "shuffle") { model.play(mix, shuffled: true) }
         Divider()
+        Button("Add Songs…", systemImage: "plus") { model.addSongsTo = mix.id }
+        if !mix.tracks.isEmpty {
+            Button("Select Songs…", systemImage: "checkmark.circle") { model.songSelection = SongSelection(title: mix.title, source: .mix(mix.id)) }
+        }
         Button("Edit Details…", systemImage: "pencil") { model.mixEdit = mix.id }
         if mix.pinned == nil {
             Button("Pin to Top", systemImage: "pin") { model.mixes.setPinned(mix.id, true) }
@@ -165,12 +169,19 @@ struct MixMenu: View {
 
 // MARK: Add to Playlist
 
-/// "Add to Playlist ▸" in song, album and playlist menus: New Playlist…, then the listener's own playlists.
+/// "Add to Playlist ▸" in song, album and playlist menus: New Playlist…, then the listener's own playlists. Above it the
+/// playlist songs were added to last, one tap away; below it, for an album or playlist, Select Songs….
 struct AddToMixMenu: View {
+    /// A stand-in as the song that was chosen: that one goes into the playlist.
     let item: MediaItem
     @Environment(AppModel.self) private var model
 
+    init(item: MediaItem) { self.item = item.chosen }
+
     var body: some View {
+        if let last = lastPlaylist {
+            Button(String(localized: "Add to “\(last.title)”", bundle: .app), systemImage: "text.badge.plus", action: last.add)
+        }
         Menu("Add to Playlist", systemImage: "text.badge.plus") {
             Button("New Playlist…", systemImage: "plus") { model.newMix(with: item) }
             if !model.mixes.mixes.isEmpty {
@@ -190,6 +201,46 @@ struct AddToMixMenu: View {
                 }
             }
         }
+        switch item {
+        case .album, .playlist:
+            Button("Select Songs…", systemImage: "checkmark.circle") { model.songSelection = SongSelection(title: item.displayTitle, source: .item(item)) }
+        case .track, .artist:
+            EmptyView()
+        }
+    }
+
+    /// The playlist last added to, if it is still there and takes this item.
+    private var lastPlaylist: (title: String, add: () -> Void)? {
+        switch model.lastPlaylist {
+        case .mix(let id)?:
+            guard let mix = model.mixes.mix(id) else { return nil }
+            return (mix.title, { model.add(item, toMix: id) })
+        case .service(let id)?:
+            if case .artist = item { return nil }
+            guard let playlist = model.editablePlaylists[item.provider]?.first(where: { $0.id == id }) else { return nil }
+            return (playlist.title, { model.add(item, toServicePlaylist: playlist) })
+        case nil:
+            return nil
+        }
+    }
+}
+
+/// "Only 300 of 800 songs could be loaded. Continue anyway?" before a part of a playlist is added, converted or
+/// downloaded as if it were the whole (`AppModel.confirmed`).
+struct PartialListAlert: ViewModifier {
+    /// Whether this is the view in front.
+    let active: Bool
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content.alert("The Whole Playlist Couldn't Be Loaded",
+                      isPresented: Binding(get: { active && model.partialQuestion != nil }, set: { if !$0, active { model.partialQuestion = nil } }),
+                      presenting: model.partialQuestion) { question in
+            Button("Continue") { question.answer(true) }
+            Button("Cancel", role: .cancel) { question.answer(false) }
+        } message: { question in
+            Text(AppModel.TrackList.note(loaded: question.loaded, total: question.total) + " " + String(localized: "Continue with these anyway?", bundle: .app))
+        }
     }
 }
 
@@ -207,13 +258,21 @@ struct MixSheets: ViewModifier {
         content
             .sheet(item: Binding(get: { active ? model.mixPrompt : nil }, set: { model.mixPrompt = $0 })) { prompt in
                 MixNameSheet(title: "New Playlist", action: "Create", initial: "") { name in
-                    model.createMix(title: name, with: prompt.item)
+                    model.createMix(title: name, with: prompt.item, tracks: prompt.tracks)
                 }
             }
             .sheet(item: Binding(get: { active ? model.mixEdit.flatMap { model.mixes.mix($0) } : nil },
                                  set: { if $0 == nil { model.mixEdit = nil } })) { mix in
                 MixDetailsSheet(mix: mix)
             }
+            .sheet(item: Binding(get: { active ? model.addSongsTo.flatMap { model.mixes.mix($0) } : nil },
+                                 set: { if $0 == nil { model.addSongsTo = nil } })) { mix in
+                AddSongsSheet(mix: mix)
+            }
+            .sheet(item: Binding(get: { active ? model.songSelection : nil }, set: { model.songSelection = $0 })) { selection in
+                SelectSongsSheet(selection: selection)
+            }
+            .modifier(PartialListAlert(active: active && model.convertRequest == nil))
     }
 }
 
@@ -335,7 +394,11 @@ struct MixPage: View {
                 .listRowBackground(Color.clear)
                 if mix.tracks.isEmpty {
                     TileUnavailableView(title: "No Songs Yet", symbol: "text.badge.plus", color: .indigo,
-                                        message: Text("Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu."))
+                                        message: Text("Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu.")) {
+                        Button("Add Songs", systemImage: "plus") { model.addSongsTo = mix.id }
+                            .buttonStyle(.glassProminent)
+                            .tint(tint.accent)
+                    }
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                 } else {
@@ -348,7 +411,17 @@ struct MixPage: View {
                     .padding(.bottom, 4)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
-                    FlowPlaylistToggle(context: mix.context)
+                    HStack(spacing: 22) {
+                        Button { model.addSongsTo = mix.id } label: {
+                            Label("Add Songs", systemImage: "plus").font(.subheadline.weight(.semibold))
+                                .frame(minHeight: 44)
+                                .contentShape(.rect)
+                        }
+                        // Only the button itself reacts, not the whole row.
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(tint.accent)
+                        FlowPlaylistToggle(context: mix.context)
+                    }
                         .frame(maxWidth: .infinity)
                         .padding(.bottom, 8)
                     .listRowSeparator(.hidden)
@@ -358,7 +431,8 @@ struct MixPage: View {
             Section {
                 ForEach(Array(mix.tracks.enumerated()), id: \.element.id) { i, track in
                     VStack(alignment: .leading, spacing: 4) {
-                        SongRow(track: track, subtitle: track.artistLine, service: track.provider, showsDuration: true) { model.play(mix, startAt: i) }
+                        SongRow(track: track, subtitle: track.artistLine, service: track.provider, showsDuration: true,
+                                remove: { model.remove(at: [i], fromMix: mix.id) }) { model.play(mix, startAt: i) }
                         if flowOn {
                             FlowSongLine(track: track, next: i + 1 < mix.tracks.count ? mix.tracks[i + 1] : nil)
                                 .padding(.leading, 60)
@@ -367,11 +441,11 @@ struct MixPage: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparatorTint(.white.opacity(0.12))
                     .swipeActions(edge: .trailing) {
-                        Button("Remove", systemImage: "trash", role: .destructive) { model.mixes.remove(track, from: mix.id) }
+                        Button("Remove", systemImage: "trash", role: .destructive) { model.remove(at: [i], fromMix: mix.id) }
                     }
                 }
                 .onMove { model.mixes.move(from: $0, to: $1, in: mix.id) }
-                .onDelete { model.mixes.remove(at: $0, from: mix.id) }
+                .onDelete { model.remove(at: $0, fromMix: mix.id) }
             }
         }
         .listStyle(.plain)

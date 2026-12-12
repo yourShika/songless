@@ -7,10 +7,35 @@ struct YourMusicResults {
     var mixes: [Mix] = []
     var tracks: [Track] = []
     var items: [MediaItem] = []
+    /// Services that didn't answer, so something of theirs may be missing.
+    var unanswered: Set<ProviderID> = []
+    /// Services whose liked songs are still being read for the first time.
+    var reading: Set<ProviderID> = []
     var isEmpty: Bool { mixes.isEmpty && tracks.isEmpty && items.isEmpty }
 
+    /// What may be missing from the results, and why. Nil when everything was searched.
+    var missing: String? {
+        func names(_ ids: Set<ProviderID>) -> String {
+            ProviderID.allCases.filter(ids.contains).map(\.displayName).formatted(.list(type: .and).locale(AppLanguage.locale))
+        }
+        if !unanswered.isEmpty { return String(localized: "No answer from \(names(unanswered)): some of your music there may be missing here.", bundle: .app) }
+        if !reading.isEmpty { return String(localized: "Your liked songs on \(names(reading)) are still being read. More may show up in a moment.", bundle: .app) }
+        return nil
+    }
+
+    /// The songs that match, each once, at most 200.
+    nonisolated static func songs(_ songs: [Track], matching words: [String]) -> [Track] {
+        var seen = Set<String>()
+        var out: [Track] = []
+        for t in songs where matches(words, "\(t.title) \(t.artistLine) \(t.album?.title ?? "")") && seen.insert(t.id).inserted {
+            out.append(t)
+            if out.count == 200 { break }
+        }
+        return out
+    }
+
     /// Every word of the query appears in the text (case and accents ignored).
-    static func matches(_ words: [String], _ text: String) -> Bool {
+    nonisolated static func matches(_ words: [String], _ text: String) -> Bool {
         let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
         return words.allSatisfy { folded.contains($0) }
     }
@@ -25,20 +50,18 @@ extension AppModel {
     func searchYourMusic(_ query: String) async -> YourMusicResults {
         let words = YourMusicResults.words(query)
         guard !words.isEmpty else { return YourMusicResults() }
-        func text(_ t: Track) -> String { "\(t.title) \(t.artistLine) \(t.album?.title ?? "")" }
 
         var results = YourMusicResults()
         results.mixes = mixes.mixes.filter { YourMusicResults.matches(words, $0.title) }
 
-        // Songs: own playlists first, then downloads, liked songs, then everything played (most played first).
-        var seen = Set<String>()
-        func add(_ tracks: [Track]) {
-            for t in tracks where YourMusicResults.matches(words, text(t)) && seen.insert(t.id).inserted {
-                results.tracks.append(t)
-            }
+        // Songs: own playlists first, then downloads, every liked song, then everything played (most played first).
+        var songs = mixes.mixes.flatMap(\.tracks) + downloads.songs.map(\.track)
+        let services = providers.filter(\.isSignedIn)
+        for provider in services where provider.capabilities.contains(.like) {
+            songs += likedSongs.tracks(provider.id)
+            guard !likedSongs.isComplete(provider.id) else { continue }
+            if likedSongs.failed.contains(provider.id) { results.unanswered.insert(provider.id) } else { results.reading.insert(provider.id) }
         }
-        add(mixes.mixes.flatMap(\.tracks))
-        add(downloads.songs.map(\.track))
         var counts: [String: Int] = [:]
         var byID: [String: Track] = [:]
         for play in playLog.plays {
@@ -46,26 +69,45 @@ extension AppModel {
             byID[play.track.id] = play.track
         }
         for play in player.recentlyPlayed { byID[play.track.id] = byID[play.track.id] ?? play.track }
+        songs += byID.values.sorted { counts[$0.id, default: 0] > counts[$1.id, default: 0] }
+        // Thousands of songs: off the main actor.
+        results.tracks = await Task.detached(priority: .userInitiated) { [songs] in YourMusicResults.songs(songs, matching: words) }.value
 
-        // Saved things on each service (their first page, kept a while in the page cache).
-        for provider in providers where provider.isSignedIn {
-            for kind in [LibraryKind.likedSongs, .playlists, .albums, .artists] {
-                guard let page = try? await cached("yours:\(provider.id.rawValue):\(kind.rawValue)", { try await provider.library(kind, continuation: nil) })
-                else { continue }
-                for item in page.items {
-                    switch item {
-                    case .track(let t): add([t])
-                    case .playlist(let p) where YourMusicResults.matches(words, "\(p.title) \(p.owner ?? "")"): results.items.append(item)
-                    case .album(let a) where YourMusicResults.matches(words, "\(a.title) \(a.artistLine)"): results.items.append(item)
-                    case .artist(let a) where YourMusicResults.matches(words, a.name): results.items.append(item)
-                    default: break
-                    }
+        // Saved things on each service, all services at once.
+        let tasks = services.map { provider in (provider.id, Task { await self.savedThings(on: provider) }) }
+        for (id, task) in tasks {
+            let (items, answered) = await task.value
+            if !answered { results.unanswered.insert(id) }
+            results.items += items.filter { item in
+                switch item {
+                case .track: false
+                case .playlist(let p): YourMusicResults.matches(words, "\(p.title) \(p.owner ?? "")")
+                case .album(let a): YourMusicResults.matches(words, "\(a.title) \(a.artistLine)")
+                case .artist(let a): YourMusicResults.matches(words, a.name)
                 }
             }
         }
-        add(byID.values.sorted { counts[$0.id, default: 0] > counts[$1.id, default: 0] })
-        if results.tracks.count > 200 { results.tracks = Array(results.tracks.prefix(200)) }
         return results
+    }
+
+    /// A service's saved playlists, albums and artists (at most ten pages of each), and whether it answered for all of
+    /// them. Whole lists are kept in the page cache until the library changes.
+    private func savedThings(on provider: any MusicProvider) async -> (items: [MediaItem], answered: Bool) {
+        var all: [MediaItem] = []
+        var answered = true
+        for kind in [LibraryKind.playlists, .albums, .artists] {
+            let key = "library:yours:\(provider.id.rawValue):\(kind.rawValue)"
+            if let known: [MediaItem] = cachedValue(key) { all += known; continue }
+            guard let first = try? await provider.library(kind, continuation: nil) else { answered = false; continue }
+            let rest = await PagedLoad<MediaItem>.rest(after: first.continuation, maxPages: 9, retries: 1) { token in
+                let page = try await provider.library(kind, continuation: token)
+                return (page.items, page.continuation)
+            }
+            let items = first.items + rest.items
+            all += items
+            if rest.end == .failed { answered = false } else { cache.set(items, for: key) }
+        }
+        return (all, answered)
     }
 }
 
@@ -73,13 +115,20 @@ struct YourMusicContent: View {
     let query: String
     @Environment(AppModel.self) private var model
     @State private var results: YourMusicResults?
+    /// The query `results` belong to.
+    @State private var searched = ""
+    @State private var tries = 0
 
     var body: some View {
         Group {
-            if let results {
+            if let results, searched == query {
                 if results.isEmpty {
                     TileUnavailableView(title: "Nothing of Yours Matches “\(query)”", symbol: "magnifyingglass",
-                                        message: Text("Your Music looks through your playlists, downloads, liked songs and everything you played."))
+                                        message: emptyText(results)) {
+                        if !results.unanswered.isEmpty {
+                            Button("Try Again") { tryAgain() }.buttonStyle(.glass)
+                        }
+                    }
                 } else {
                     list(results)
                 }
@@ -87,7 +136,24 @@ struct YourMusicContent: View {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 200)
             }
         }
-        .task(id: query) { results = await model.searchYourMusic(query) }
+        // Again when more liked songs are known.
+        .task(id: "\(query)#\(model.likedSongs.revision)#\(tries)") {
+            let found = await model.searchYourMusic(query)
+            guard !Task.isCancelled else { return }
+            results = found
+            searched = query
+        }
+    }
+
+    /// What was looked through, and what couldn't be.
+    private func emptyText(_ results: YourMusicResults) -> Text {
+        let looked = String(localized: "Your Music looks through your playlists, downloads, liked songs and everything you played.", bundle: .app)
+        return Text(verbatim: [looked, results.missing].compactMap { $0 }.joined(separator: "\n\n"))
+    }
+
+    private func tryAgain() {
+        model.refreshLikedSongs()
+        tries += 1
     }
 
     private func list(_ results: YourMusicResults) -> some View {
@@ -118,6 +184,15 @@ struct YourMusicContent: View {
                         .padding(.vertical, 6)
                         .padding(.horizontal, Metrics.gutter)
                     }
+                }
+                if let missing = results.missing {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(missing).foregroundStyle(.secondaryText)
+                        if !results.unanswered.isEmpty { Button("Try Again") { tryAgain() } }
+                    }
+                    .font(.footnote)
+                    .padding(.horizontal, Metrics.gutter)
+                    .padding(.top, 18)
                 }
             }
             .padding(.top, 8)

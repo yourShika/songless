@@ -16,12 +16,16 @@ struct ArtistPage: View {
     }
 
     var body: some View {
+        // An artist opened from a link comes without a name: the loaded one has it.
+        let shown = artist.name.isEmpty ? hub.originDetail?.artist ?? artist : artist
         ArtistContent(hub: hub)
-            .navigationTitle(artist.name)
+            .navigationTitle(shown.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu { ItemMenu(item: .artist(artist)) } label: { Label("More", systemImage: "ellipsis") }
+                if !shown.name.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu { ItemMenu(item: .artist(shown)) } label: { Label("More", systemImage: "ellipsis") }
+                    }
                 }
             }
             .task(id: model.refreshTick) { await hub.load(model, force: false) }

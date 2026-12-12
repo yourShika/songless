@@ -1330,3 +1330,37 @@
 "Shuffle & Discover: a new song that fits after every one or two." = "Losowo i odkrywaj: co jeden lub dwa utwory nowy, który pasuje.";
 "Shuffle +" = "Losowo +";
 "Discovered for you" = "Odkryte dla ciebie";
+
+/* Lists: loading, picking and downloading songs */
+"Added back at the end of %@" = "Dodano ponownie na końcu „%@”";
+"Only %lld of %lld songs could be loaded." = "Udało się wczytać tylko %1$lld z %2$lld utworów.";
+"Only the first %lld songs could be loaded." = "Udało się wczytać tylko początek listy. Liczba utworów: %lld.";
+"The Whole Playlist Couldn't Be Loaded" = "Nie wczytano całej playlisty";
+"Continue with these anyway?" = "Kontynuować mimo to z tymi utworami?";
+"The rest couldn't be loaded." = "Nie udało się wczytać reszty.";
+"%lld of about %lld on this iPhone" = "%1$lld z około %2$lld na tym iPhonie";
+"%lld on this iPhone so far" = "Na tym iPhonie na razie: %lld";
+"1 song couldn't be downloaded" = "Nie udało się pobrać 1 utworu";
+"%lld songs couldn't be downloaded" = "Nie udało się pobrać utworów: %lld";
+"Cancel All" = "Anuluj wszystkie";
+"Downloads cancelled" = "Anulowano pobieranie";
+"Cancel download of %@" = "Anuluj pobieranie: %@";
+"Try downloading %@ again" = "Spróbuj ponownie pobrać: %@";
+"Add Songs" = "Dodaj utwory";
+"Add Songs…" = "Dodaj utwory…";
+"Select Songs" = "Wybierz utwory";
+"Select Songs…" = "Wybierz utwory…";
+"Add to “%@”" = "Dodaj do „%@”";
+"Find Songs" = "Znajdź utwory";
+"Search for songs to add them to this playlist." = "Wyszukaj utwory, aby dodać je do tej playlisty.";
+"Search for “%@” on your services" = "Szukaj „%@” w swoich serwisach";
+"Search Results" = "Wyniki wyszukiwania";
+"No songs found." = "Nie znaleziono utworów.";
+"Adds it to the playlist" = "Dodaje utwór do playlisty";
+"Takes it out of the playlist again" = "Usuwa utwór z powrotem z playlisty";
+"Already in this playlist" = "Już na tej playliście";
+"%lld selected" = "Wybrano: %lld";
+"Select All" = "Zaznacz wszystkie";
+"Select None" = "Odznacz wszystkie";
+"No answer from %@: some of your music there may be missing here." = "Brak odpowiedzi od: %@. Może tu brakować części Twojej muzyki.";
+"Your liked songs on %@ are still being read. More may show up in a moment." = "Trwa wczytywanie polubionych utworów (%@). Za chwilę może pojawić się więcej.";

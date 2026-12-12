@@ -1330,3 +1330,37 @@
 "Shuffle & Discover: a new song that fits after every one or two." = "Zufällig & Entdecken: Nach jedem ein oder zwei Songs kommt ein neuer, der passt.";
 "Shuffle +" = "Zufällig +";
 "Discovered for you" = "Für dich entdeckt";
+
+/* Lists: loading, picking and downloading songs */
+"Added back at the end of %@" = "Am Ende von „%@“ wieder hinzugefügt";
+"Only %lld of %lld songs could be loaded." = "Nur %1$lld von %2$lld Songs konnten geladen werden.";
+"Only the first %lld songs could be loaded." = "Nur die ersten %lld Songs konnten geladen werden.";
+"The Whole Playlist Couldn't Be Loaded" = "Nicht die ganze Playlist geladen";
+"Continue with these anyway?" = "Trotzdem mit diesen weitermachen?";
+"The rest couldn't be loaded." = "Der Rest konnte nicht geladen werden.";
+"%lld of about %lld on this iPhone" = "%1$lld von etwa %2$lld auf diesem iPhone";
+"%lld on this iPhone so far" = "Bisher %lld auf diesem iPhone";
+"1 song couldn't be downloaded" = "1 Song ging nicht zu laden";
+"%lld songs couldn't be downloaded" = "%lld Songs gingen nicht zu laden";
+"Cancel All" = "Alle abbrechen";
+"Downloads cancelled" = "Downloads abgebrochen";
+"Cancel download of %@" = "Download von %@ abbrechen";
+"Try downloading %@ again" = "%@ noch einmal laden";
+"Add Songs" = "Songs hinzufügen";
+"Add Songs…" = "Songs hinzufügen …";
+"Select Songs" = "Songs auswählen";
+"Select Songs…" = "Songs auswählen …";
+"Add to “%@”" = "Zu „%@“ hinzufügen";
+"Find Songs" = "Songs finden";
+"Search for songs to add them to this playlist." = "Suche nach Songs, um sie zu dieser Playlist hinzuzufügen.";
+"Search for “%@” on your services" = "Bei deinen Diensten nach „%@“ suchen";
+"Search Results" = "Suchergebnisse";
+"No songs found." = "Keine Songs gefunden.";
+"Adds it to the playlist" = "Fügt den Song zur Playlist hinzu";
+"Takes it out of the playlist again" = "Nimmt den Song wieder aus der Playlist";
+"Already in this playlist" = "Schon in dieser Playlist";
+"%lld selected" = "%lld ausgewählt";
+"Select All" = "Alle auswählen";
+"Select None" = "Keine auswählen";
+"No answer from %@: some of your music there may be missing here." = "Keine Antwort von %@: Ein Teil deiner Musik dort kann hier fehlen.";
+"Your liked songs on %@ are still being read. More may show up in a moment." = "Deine Lieblingssongs bei %@ werden noch gelesen. Gleich kann mehr auftauchen.";

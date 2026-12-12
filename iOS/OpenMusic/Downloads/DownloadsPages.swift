@@ -74,7 +74,15 @@ struct DownloadsPage: View {
                             }
                     }
                 } header: {
-                    Text("Downloading")
+                    HStack {
+                        Text("Downloading")
+                        Spacer()
+                        if downloads.waiting.count > 1 {
+                            Button("Cancel All") { cancelAll() }
+                                .font(.subheadline.weight(.semibold))
+                                .textCase(nil)
+                        }
+                    }
                 }
             }
             if !downloads.failures.isEmpty {
@@ -169,6 +177,16 @@ struct DownloadsPage: View {
         PlaybackContext(kind: .library, id: "downloads", title: String(localized: "Downloads", bundle: .app))
     }
 
+    /// Stops every waiting download; Undo queues them again.
+    private func cancelAll() {
+        let downloads = model.downloads
+        let stopped = downloads.cancelAll()
+        model.show(AppModel.Toast(text: String(localized: "Downloads cancelled", bundle: .app), symbol: "xmark.circle", undo: {
+            downloads.download(stopped.byHand)
+            downloads.download(stopped.liked, liked: true)
+        }))
+    }
+
     private func play(_ songs: [DownloadedSong], from index: Int, shuffled: Bool = false) {
         model.play(songs.map(\.track), startAt: index, shuffled: shuffled, from: Self.context)
     }
@@ -204,16 +222,39 @@ private struct WaitingRow: View {
                     .foregroundStyle(.secondaryText)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            RowButton(symbol: "xmark", label: String(localized: "Cancel download of \(track.displayTitle)", bundle: .app)) { model.downloads.cancel(track) }
         }
         .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
     }
 }
 
-/// A song that couldn't be downloaded, and why. Swipe for Try Again.
+/// The button at the end of a Downloads row, so cancelling and trying again need no swipe.
+private struct RowButton: View {
+    let symbol: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.secondaryText)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        // Only the button itself reacts, not the whole row.
+        .buttonStyle(.borderless)
+        .accessibilityLabel(Text(verbatim: label))
+    }
+}
+
+/// A song that couldn't be downloaded, and why, with Try Again.
 private struct FailedRow: View {
     let track: Track
     let message: String
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         HStack(spacing: 12) {
@@ -224,9 +265,13 @@ private struct FailedRow: View {
                 Text(track.displayTitle).lineLimit(1)
                 Text(message).font(.caption).foregroundStyle(.red).lineLimit(2)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            RowButton(symbol: "arrow.clockwise", label: String(localized: "Try downloading \(track.displayTitle) again", bundle: .app)) {
+                model.downloads.download([track])
+            }
         }
         .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
     }
 }
 

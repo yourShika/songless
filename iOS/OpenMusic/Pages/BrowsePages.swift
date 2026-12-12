@@ -191,6 +191,7 @@ struct ColorGlow: View {
 /// Loads shelves from every service that can browse, in parallel.
 @MainActor
 func loadShelves(_ model: AppModel, _ capability: ProviderCapabilities) async throws -> [Shelf] {
+    await model.resumeSessions()
     let tasks = model.browseProviders(capability).map { provider in
         Task { capability == .home ? try await provider.home() : try await provider.explore() }
     }
@@ -203,12 +204,27 @@ func loadShelves(_ model: AppModel, _ capability: ProviderCapabilities) async th
     return shelves.filter { !$0.items.isEmpty }
 }
 
+/// Home's shelves. When Home loads again because the sign-in changed, the shelves on screen keep their place and the new
+/// ones come below them.
+@MainActor
+func loadHome(_ model: AppModel) async throws -> [Shelf] {
+    do {
+        let shelves = try await loadShelves(model, .home).keepingOrder(of: model.homeBefore)
+        model.homeBefore = []
+        model.homeFailed = false
+        return shelves
+    } catch {
+        if !Task.isCancelled { model.homeFailed = true }
+        throw error
+    }
+}
+
 struct HomeTab: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         NavigationStack(path: model.path(.home)) {
-            Loader(key: "home", placeholder: { AnyView(HomeSkeleton()) }) { try await loadShelves(model, .home) } content: { shelves in
+            Loader(key: "home", placeholder: { AnyView(HomeSkeleton()) }) { try await loadHome(model) } content: { shelves in
                 if shelves.isEmpty {
                     TileUnavailableView(title: "Nothing Here Yet", symbol: "music.note.house",
                                         message: Text("Play some music and Home fills up with picks for you."))

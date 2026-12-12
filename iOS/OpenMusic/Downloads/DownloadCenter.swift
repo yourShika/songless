@@ -136,6 +136,8 @@ final class DownloadCenter {
 
     @ObservationIgnored let store = DownloadStore.shared
     @ObservationIgnored var hooks: Hooks?
+    /// The connection came back.
+    @ObservationIgnored var onReconnect: (@MainActor () -> Void)?
     /// Waiting and running downloads, in order (observed: Library › Downloads lists them).
     private var jobs: [Job] = []
     @ObservationIgnored private var running: Set<String> = []
@@ -195,12 +197,23 @@ final class DownloadCenter {
 
     // MARK: Commands
 
-    /// Queues songs (stand-ins as the song they stand in for). By hand they go before liked songs.
     /// Library › Downloads › Couldn't Download: swipe to take a song off the list.
     func dismissFailure(_ track: Track) {
         failures.removeAll { $0.track.id == track.id }
+        if isFailed(track.id) { phases[track.id] = nil }
     }
 
+    /// What has become of a song, for an album's or playlist's row.
+    func standing(_ track: Track) -> CollectionDownloads.Song {
+        if isDownloaded(track) { return .saved }
+        switch phase(track) {
+        case .queued?, .downloading?: return .waiting
+        case .failed?: return .failed
+        case nil: return .none
+        }
+    }
+
+    /// Queues songs (stand-ins as the song they stand in for). By hand they go before liked songs.
     func download(_ tracks: [Track], liked: Bool = false) {
         // Nothing else waiting or running (liked songs held back for Wi-Fi don't count): one song queued now is
         // downloaded on its own and gets its Canvas.
@@ -255,6 +268,29 @@ final class DownloadCenter {
         let id = Self.songID(track)
         cancelJob(id)
         phases[id] = nil
+    }
+
+    /// Stops every waiting and running download. Returns the songs, by hand and liked, for Undo.
+    func cancelAll() -> (byHand: [Track], liked: [Track]) {
+        let stopped = jobs
+        guard !stopped.isEmpty else { return ([], []) }
+        let tokens = stopped.map(\.token)
+        session?.getAllTasks { tasks in
+            for task in tasks {
+                guard let name = task.taskDescription, tokens.contains(where: { name.hasPrefix($0 + "|") }) else { continue }
+                task.cancel()
+            }
+        }
+        jobs = []
+        running = []
+        for job in stopped {
+            phases[job.id] = nil
+            partProgress[job.token] = nil
+            removeParts(token: job.token)
+        }
+        saveJobs()
+        diag("downloads", "cancelled \(stopped.count) download(s)")
+        return (stopped.filter { !$0.liked }.map(\.track), stopped.filter(\.liked).map(\.track))
     }
 
     func removeAll() {
@@ -570,7 +606,10 @@ final class DownloadCenter {
         isOnline = online
         isExpensive = expensive
         pump()
-        if cameOnline { syncKept() }
+        if cameOnline {
+            syncKept()
+            onReconnect?()
+        }
     }
 
     // MARK: Helpers
@@ -622,14 +661,10 @@ final class DownloadCenter {
 
     /// The song as chosen and the YouTube Music copy behind it. A stand-in becomes the song it stands in for.
     static func original(of track: Track) -> (Track, Track?) {
-        guard let id = track.extra["substituteFor"], let colon = id.firstIndex(of: ":"),
-              let provider = ProviderID(rawValue: String(id[..<colon])) else { return (track, nil) }
+        let song = track.chosen
+        guard song != track else { return (track, nil) }
         var source = track
         for key in ["substituteFor", "substituteFrom", "downloaded", WebLink.key] { source.extra[key] = nil }
-        var song = Track(providerID: String(id[id.index(after: colon)...]), provider: provider, title: track.title,
-                         artists: track.artists, album: track.album, duration: track.duration, artwork: track.artwork,
-                         isExplicit: track.isExplicit)
-        if let page = track.extra[WebLink.key] { song.extra[WebLink.key] = page }
         return (song, source)
     }
 

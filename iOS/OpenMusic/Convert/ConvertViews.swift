@@ -34,6 +34,7 @@ struct ConvertSheet: View {
             }
         }
         .tint(Color.songless)
+        .modifier(PartialListAlert(active: true))
         .interactiveDismissDisabled(session?.phase == .creating)
         .onAppear {
             if session == nil {
