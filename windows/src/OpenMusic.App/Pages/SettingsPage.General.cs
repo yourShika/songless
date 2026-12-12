@@ -29,6 +29,9 @@ public sealed partial class SettingsPage
         Body.Children.Add(Card("", T("Song Notifications"), F("When the song changes while {0} is minimized or in the tray, show it in a notification.", ProductInfo.Name),
             Toggle(values.SongNotifications, on => { values.SongNotifications = on; S.Settings.Save(); }, "SongNotificationsSwitch")));
 
+        BuildOverlaySection();
+        BuildGameModeSection();
+
         Body.Children.Add(Header(T("Global Hotkeys")));
         var list = new StackPanel { Spacing = 4 };
         var allowed = GlobalHotkeys.Current?.Allowed ?? false;
@@ -55,6 +58,11 @@ public sealed partial class SettingsPage
         HotkeyAction.Like => T("Like or Unlike"),
         HotkeyAction.VolumeUp => T("Volume Up"),
         HotkeyAction.VolumeDown => T("Volume Down"),
+        HotkeyAction.WhatsPlaying => T("Show What's Playing"),
+        HotkeyAction.Back10 => T("Back 10 Seconds"),
+        HotkeyAction.Forward10 => T("Forward 10 Seconds"),
+        HotkeyAction.Shuffle => T("Shuffle On or Off"),
+        HotkeyAction.MiniPlayer => T("Mini Player"),
         _ => action.ToString(),
     };
 

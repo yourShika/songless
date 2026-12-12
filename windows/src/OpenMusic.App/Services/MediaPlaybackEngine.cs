@@ -289,6 +289,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
                 }
                 ReplaceSource(source);
                 _loudness[_active] = stream.LoudnessDb;
+                _streams[_active] = (track.Id, stream);
                 var item = new MediaPlaybackItem(source);
                 _item = item;
                 await OpenAsync(Active, item, ct);
@@ -498,6 +499,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         DropStandby();
         _item = null;
         _track = null;
+        Array.Clear(_streams);
         _opened = false;
         _ended = false;
         _wantsToPlay = false;
@@ -638,6 +640,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
             var standby = new Standby(track.Id, item, source, stream.Duration, track);
             _standby = standby;
             _loudness[SlotOf(player)] = stream.LoudnessDb;
+            _streams[SlotOf(player)] = (track.Id, stream);
             player.Volume = 0;
             await OpenAsync(player, item, CancellationToken.None);
             if (!ReferenceEquals(_standby, standby)) return;

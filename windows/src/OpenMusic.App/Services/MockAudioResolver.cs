@@ -20,9 +20,12 @@ public sealed class MockAudioResolver(Uri? overrideUrl = null) : IStreamResolver
     internal static bool Fails { get; set; }
     /// <summary>Self-test: what every stream is refused with, as by the service itself.</summary>
     internal static string? Refusal { get; set; }
+    /// <summary>Self-test: how long the service takes to answer.</summary>
+    internal static TimeSpan Delay { get; set; }
 
     public async Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct)
     {
+        if (Delay > TimeSpan.Zero) await Task.Delay(Delay, ct);
         if (Fails) throw ProviderException.Network("No such host is known.");
         if (Refusal is { } why) throw ProviderException.Unplayable(why);
         if (overrideUrl is not null) return new PlayableStream(overrideUrl);

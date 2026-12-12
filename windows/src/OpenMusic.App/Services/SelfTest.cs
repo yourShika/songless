@@ -18,6 +18,7 @@ public static class SelfTest
     public static async Task RunAsync(string file)
     {
         Log.Info($"selftest: watching {file}");
+        WindowSight.Force(false); // its window lies behind the others, and its pictures should move all the same
         var done = 0;
         while (true)
         {
@@ -230,6 +231,7 @@ public static class SelfTest
                 if (await SelfTestPlayback.Run(parts[0], arg)) break;
                 if (SelfTestShared.Run(parts[0], arg)) break;
                 if (await SelfTestPlayer.Run(parts[0], arg)) break;
+                if (await SelfTestWindow.Run(parts[0], arg)) break;
                 Log.Error($"selftest: unknown command {line}");
                 break;
         }

@@ -330,6 +330,17 @@
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Padding" Value="8,2,8,3" />
     </Style>
+    <Style x:Key="OpenMusicPaletteStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource AcrylicInAppFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource SurfaceStrokeColorFlyoutBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
+        <Setter Property="Padding" Value="12" />
+    </Style>
+    <!-- The right pane's edge while the pointer is on it. -->
+    <Style x:Key="OpenMusicPaneGripStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+    </Style>
     <Style x:Key="OpenMusicFrameStyle" TargetType="Border">
         <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="1" />

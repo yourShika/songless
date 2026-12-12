@@ -85,6 +85,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: $model.isNowPlayingPresented, onDismiss: { model.coverDismissed() }) {
             NowPlayingView()
                 .mixSheets(inNowPlaying: true)
+                .streamInfoSheet(inNowPlaying: true)
                 // Now Playing covers the root, and its toasts (a YouTube stand-in, a skipped song) belong on top.
                 .overlay(alignment: .top) { ToastView() }
                 .navigationTransition(.zoom(sourceID: "nowplaying", in: transition))
@@ -127,6 +128,7 @@ struct RootView: View {
             Text(model.fileProblems.map(\.text).joined(separator: "\n\n"))
         }
         .mixSheets()
+        .streamInfoSheet()
         .overlay(alignment: .top) { ToastView() }
         .onGeometryChange(for: Bool.self) { geo in
             geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom < 740

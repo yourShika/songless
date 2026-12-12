@@ -261,6 +261,11 @@ public sealed partial class TrackList : UserControl
 
     private void List_KeyDown(object sender, KeyRoutedEventArgs e)
     {
+        if (HandleListKey(e.Key))
+        {
+            e.Handled = true;
+            return;
+        }
         if (e.Key == VirtualKey.Delete && Selected is { Count: > 0 } selection)
         {
             e.Handled = RemoveSelected(selection);

@@ -68,6 +68,7 @@ public sealed partial class ShellPage : Page
         InitializeComponent();
         OpenMusic.App.Services.Strings.Localize(this);
         AddShellNavItems();
+        InitPaneWidth();
         // The title bar sits outside the tree Localize walks.
         SearchBox.PlaceholderText = Strings.T(SearchBox.PlaceholderText);
         ActualThemeChanged += (_, _) => SetTitleIcon();
@@ -963,6 +964,7 @@ public sealed partial class ShellPage : Page
     {
         if (open) LayoutNavigation(IsNowPlayingOpen || IsRemoteNowPlayingOpen, ActualWidth, opening: true);
         Nav.IsPaneOpen = open;
+        SidePane.Width = PaneWidthIn(ActualWidth); // a wide one makes room for the navigation, or takes it
         if (open) MakeRoomForPlayer(keepNavigation: true);
     }
 
@@ -1095,8 +1097,8 @@ public sealed partial class ShellPage : Page
         // Beside the player both sides slim down a little in a narrow window; only a tiny one lays the queue over it.
         var slim = player && width < 1100;
         Nav.OpenPaneLength = slim ? 220 : 260;
-        SidePane.Width = slim ? 300 : (double)Application.Current.Resources["SidePaneWidth"];
-        var overlay = player ? width < CompactNavigation + 300 + MinPlayerWidth : width < 900;
+        SidePane.Width = PaneWidthIn(width);
+        var overlay = PaneLiesOver(width, player);
         Grid.SetColumn(SidePane, overlay ? 0 : 1);
         Grid.SetColumnSpan(SidePane, overlay ? 2 : 1);
         SidePane.HorizontalAlignment = overlay ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;

@@ -57,6 +57,8 @@ public sealed partial class MainWindow : Window
             services.Persistence?.FlushSynchronously();
             DownloadCenter.Flush();
             _mini?.Close();
+            SongOverlayHost.Current?.Close();
+            SongNotifier.Current?.Clear();
             services.Engine.Dispose();
         };
         Activated += (_, e) =>
@@ -185,7 +187,9 @@ public sealed partial class MainWindow : Window
         bar.ButtonPressedForegroundColor = bar.ButtonForegroundColor;
     }
 
-    public void ShowMiniPlayer()
+    public void ShowMiniPlayer() => ShowMiniPlayer(activate: true);
+
+    private void ShowMiniPlayer(bool activate)
     {
         if (_mini is null)
         {
@@ -193,8 +197,16 @@ public sealed partial class MainWindow : Window
             _mini.Closed += (_, _) => _mini = null;
             if (_mini.Content is FrameworkElement root) root.RequestedTheme = Shell.RequestedTheme;
         }
-        _mini.Activate();
+        if (activate) _mini.Activate();
+        else _mini.AppWindow.Show(activateWindow: false);
     }
 
     public MiniPlayerWindow? MiniPlayer => _mini;
+
+    /// <summary>The global hotkey: opens the mini player, or closes it again. The app in front keeps the focus.</summary>
+    public void ToggleMiniPlayer()
+    {
+        if (_mini is { } mini) mini.Close();
+        else ShowMiniPlayer(activate: false);
+    }
 }

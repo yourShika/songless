@@ -73,6 +73,8 @@ public sealed partial class DownloadsPage : Page
         Content = new ScrollViewer { Content = _content };
         AutomationProperties.SetAutomationId(_content, "DownloadsPage");
         Loaded += (_, _) => Center.Changed += Redraw;
+        Loaded += (_, _) => GameMode.Changed += Redraw;
+        Unloaded += (_, _) => GameMode.Changed -= Redraw;
         Unloaded += (_, _) => Center.Changed -= Redraw;
     }
 
@@ -114,6 +116,12 @@ public sealed partial class DownloadsPage : Page
         {
             _paused.Title = Strings.T("Downloads are paused");
             _paused.Message = Strings.F("YouTube asks to confirm this isn't a bot. Downloads go on at {0}.", resume.ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture));
+        }
+        else if (GameMode.Active && pending.Any(p => !p.Running))
+        {
+            _paused.Title = Strings.T("Game Mode is on");
+            _paused.Message = Strings.T("The next downloads start when the game is over.");
+            _paused.IsOpen = true;
         }
         DrawPending(pending, failed);
 

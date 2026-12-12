@@ -209,6 +209,8 @@ public sealed partial class DownloadCenter
     {
         // Offline: everything waits until the connection is back (CheckNetwork pumps then).
         if (!IsOnline) return;
+        // A full-screen game runs (Game Mode): the next ones start once it's over.
+        if (GameMode.HoldsBack(Pump)) return;
         // YouTube's bot-check pause, whoever met it (a played song, a Canvas lookup): downloads wait it out without asking.
         if (YouTubeBotCheck.PausedUntil is { } botPause)
         {

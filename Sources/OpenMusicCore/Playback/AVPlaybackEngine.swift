@@ -265,6 +265,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     var activeGain: Float { active.gain }
     /// What the playing song's tap turns it up by, nil without a tap.
     var activeTapGain: Float? { active.tapGain?.value }
+    /// What plays, for Stream Info.
+    var activeStream: PlayableStream? { active.stream }
+    var activeTrack: Track? { active.track }
+    var activeSilence: SilenceInfo? { active.silence }
 
     public init(resolver: any StreamResolver) {
         self.resolver = resolver

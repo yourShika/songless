@@ -349,6 +349,9 @@ struct TrackMenu: View {
         }
         Button("Go to Album", systemImage: "square.stack") { model.goToAlbum(track) }
         Button("Go to Artist", systemImage: "music.mic") { model.goToArtist(track) }
+        if model.isPlayingHere(track) {
+            Button("Stream Info", systemImage: "info.circle") { model.isStreamInfoPresented = true }
+        }
         ShareItems(url: track.webURL, title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine))
     }
 }

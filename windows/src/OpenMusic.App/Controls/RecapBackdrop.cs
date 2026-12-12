@@ -1,4 +1,5 @@
 using System.Numerics;
+using OpenMusic.App.Services;
 using Microsoft.UI;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
@@ -32,13 +33,14 @@ public sealed partial class RecapBackdrop : Grid
     private readonly List<(CompositionColorGradientStop Inner, CompositionColorGradientStop Outer)> _stops = [];
     private Color[] _palette = Palettes[0];
     private readonly bool _moving;
+    private readonly List<AnimationController> _drifts = [];
 
     public RecapBackdrop() : this(moving: true) { }
 
     /// <param name="moving">Drift (the Recap and its banner); still for a picture.</param>
     public RecapBackdrop(bool moving)
     {
-        _moving = moving && Motion.Enabled;
+        _moving = moving && Motion.Allowed;
         Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(_palette[0]);
         Loaded += (_, _) => Build();
         Unloaded += (_, _) => TearDown();
@@ -120,10 +122,27 @@ public sealed partial class RecapBackdrop : Grid
                 drift.Duration = TimeSpan.FromSeconds(16 + 3 * i);
                 drift.IterationBehavior = AnimationIterationBehavior.Forever;
                 blob.StartAnimation("Offset", drift);
+                if (blob.TryGetAnimationController("Offset") is { } controller) _drifts.Add(controller);
             }
+        }
+        if (_moving)
+        {
+            WindowSight.Changed += Sight;
+            WindowSight.Moves(this, true);
+            Sight();
         }
         ElementCompositionPreview.SetElementChildVisual(this, _root);
         Fit(new Windows.Foundation.Size(ActualWidth, ActualHeight));
+    }
+
+    /// <summary>The drift stands still while nobody sees it, and goes on from there.</summary>
+    private void Sight()
+    {
+        foreach (var drift in _drifts)
+        {
+            if (WindowSight.Rests) drift.Pause();
+            else drift.Resume();
+        }
     }
 
     private void Fit(Windows.Foundation.Size size)
@@ -136,6 +155,9 @@ public sealed partial class RecapBackdrop : Grid
 
     private void TearDown()
     {
+        WindowSight.Changed -= Sight;
+        WindowSight.Moves(this, false);
+        _drifts.Clear();
         ElementCompositionPreview.SetElementChildVisual(this, null);
         _root?.Dispose();
         _root = null;

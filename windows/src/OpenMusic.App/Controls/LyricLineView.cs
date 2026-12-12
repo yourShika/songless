@@ -220,7 +220,7 @@ public sealed partial class LyricLineView : Grid
     private void ApplyState()
     {
         Opacity = LineOpacity;
-        var focusScale = _style == "focus" && _emphasis != Emphasis.Active && Motion.Enabled ? 0.86f : 1f;
+        var focusScale = _style == "focus" && _emphasis != Emphasis.Active && Motion.Allowed ? 0.86f : 1f;
         var scale = _hover && Centered ? 1.03f : _hover ? 1f : focusScale;
         Scale = new Vector3(scale, scale, 1);
         Translation = _hover && !Centered ? new Vector3(8, 0, 0) : Vector3.Zero;

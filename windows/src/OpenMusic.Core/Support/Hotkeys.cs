@@ -11,6 +11,12 @@ public enum HotkeyAction
     Like,
     VolumeUp,
     VolumeDown,
+    // Without keys until the listener picks some.
+    WhatsPlaying,
+    Back10,
+    Forward10,
+    Shuffle,
+    MiniPlayer,
 }
 
 /// <summary>Modifier keys, with RegisterHotKey's values (MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN).</summary>
