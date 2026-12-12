@@ -336,7 +336,7 @@ Hubs that send `"features":["library"]` in `welcome` keep records every device s
 `collection`/`id`. The one exception is the `play` record `cleared` (below).
 
 A client takes part only while the user shares the library with that hub: the Songless apps ask when pairing ("Share
-Playlists, Plays and Transitions", off by default; the same switch covers every collection) and keep the answer per hub id; without it they neither send nor apply records
+Playlists, Plays and More", off by default; the same switch covers every collection) and keep the answer per hub id; without it they neither send nor apply records
 (and keep their revision, so turning it on later catches up). Pairings made before the apps asked share, as before; the
 Windows app's own hosted hub shares by default.
 
@@ -433,7 +433,9 @@ a new kind of data is a new collection there and needs nothing from the hub. Bot
 | `collection` | id | `data` | At most |
 | --- | --- | --- | --- |
 | `folder` | UUID, uppercase | `{ name, created: unix ms, order? }`: a folder of playlists. Folders are listed by `order`, or by `created` while they have none (same scale; `order` may have a fraction), then by id | 500, refuses |
-| `place` | `mix:<UUID>` or `<provider>:<playlistId>` | `{ folder?, pinned?: unix ms, title?, cover? }`: where a playlist stands. `folder` is the folder's id; `pinned` only for a service's playlist (a Songless playlist's is in its `mix`); `title` and `cover` (a URL) as they were when it was put there, for devices that can't ask the service | 5000, refuses |
+| `place` | `mix:<UUID>` or `<provider>:<playlistId>`; `<provider>:album:<albumId>` for a pinned album | `{ folder?, pinned?: unix ms, title?, cover? }`: where a playlist stands. `folder` is the folder's id (an album has none); `pinned` only for a service's playlist or album (a Songless playlist's is in its `mix`); `title` and `cover` (a URL) as they were when it was put there, for devices that can't ask the service | 5000, refuses |
+| `rule` | the Songless playlist's UUID, uppercase | `{ all, rules: [{ kind, days?, count?, text?, from?, to?, not? }], order, limit?, unit?: "minutes", without?: [song id], filled?: unix ms }`: a playlist that fills itself ("Smart playlists" below) | 500, refuses |
+| `link` | the Songless playlist's UUID, uppercase | `{ source: { provider, id, title }, removed: "ask"\|"keep"\|"remove", daily?, checked?: unix ms, version?, songs?: [song id], gone?: [song id] }`: a playlist that follows one on a service ("Linked playlists" below) | 200, refuses |
 
 - **Data** is always an object, with fields that don't apply left out. An app that writes a record keeps the fields it
   doesn't know. A record it can't read is kept and passed on, but not shown. A name never gets another meaning.

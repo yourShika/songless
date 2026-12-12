@@ -85,7 +85,9 @@ final class MixStore {
     func mix(_ id: UUID) -> Mix? { mixes.first { $0.id == id } }
 
     /// Pinned first (in the order pinned), then newest first, in Library.
-    var sorted: [Mix] { Mix.libraryOrder(mixes) }
+    var sorted: [Mix] { Mix.libraryOrder(mixes, fillsItself: fillsItself) }
+    /// Smart and linked playlists, which change without the listener.
+    @ObservationIgnored var fillsItself: (UUID) -> Bool = { _ in false }
 
     @discardableResult
     func create(title: String, tracks: [Track] = []) -> Mix {

@@ -106,8 +106,12 @@ public sealed class MixStore
     public IReadOnlyList<Mix> Sorted =>
     [
         .. _mixes.Where(m => m.Pinned is not null).OrderBy(m => m.Pinned),
-        .. _mixes.Where(m => m.Pinned is null).OrderByDescending(m => m.Updated),
+        .. _mixes.Where(m => m.Pinned is null).OrderByDescending(m => FillsItself(m.Id) ? m.Created : m.Updated),
     ];
+
+    /// <summary>Smart and linked playlists, which change without the listener: Library lists them by when they were made. They
+    /// would come to the top with every look.</summary>
+    public Func<Guid, bool> FillsItself { get; set; } = _ => false;
 
     public Mix? Get(Guid id) => _mixes.FirstOrDefault(m => m.Id == id);
 

@@ -38,14 +38,12 @@ public sealed partial class LibraryPage : Page, IRefreshable
             App.Services.Mixes.Changed -= Redraw;
             LibraryPlaylists.Changed -= Redraw;
             MediaMenus.SavedChanged -= OnSavedChanged;
-            WatchFolders(false);
         };
         Loaded += (_, _) =>
         {
             App.Services.Mixes.Changed += Redraw;
             LibraryPlaylists.Changed += Redraw;
             MediaMenus.SavedChanged += OnSavedChanged;
-            WatchFolders(true);
         };
     }
 
@@ -59,13 +57,18 @@ public sealed partial class LibraryPage : Page, IRefreshable
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         var offset = e.NavigationMode is NavigationMode.Back or NavigationMode.Forward ? _left : 0;
+        WatchFolders(true);
         await DrawAsync();
         // Not when the listener scrolled while the playlists loaded.
         if (offset > 0 && _scroller.VerticalOffset <= 0) ScrollTo(offset);
         _ = LibraryPlaylists.FreshenAsync();
     }
 
-    protected override void OnNavigatedFrom(NavigationEventArgs e) => _left = _scroller.VerticalOffset;
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        _left = _scroller.VerticalOffset;
+        WatchFolders(false);
+    }
 
     private void ScrollTo(double offset)
     {
