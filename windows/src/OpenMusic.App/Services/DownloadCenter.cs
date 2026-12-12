@@ -65,6 +65,8 @@ public sealed partial class DownloadCenter
         WatchNetwork();
     }
 
+    private static Microsoft.UI.Dispatching.DispatcherQueueTimer? _atStart;
+
     /// <summary>Hooks the store into playback: called once at launch, so downloaded songs play from disk.</summary>
     public static void Start(AppServices services)
     {
@@ -76,7 +78,8 @@ public sealed partial class DownloadCenter
         {
             if (center.Kept.Any(k => k.Kind == "mix")) services.Dispatcher.TryEnqueue(() => center.SyncKept(force: true));
         };
-        var later = services.Dispatcher.CreateTimer();
+        // Held in a field: nothing else keeps a timer from being collected before it ticks.
+        var later = _atStart = services.Dispatcher.CreateTimer();
         later.IsRepeating = false;
         later.Interval = TimeSpan.FromSeconds(8);
         later.Tick += (_, _) =>
@@ -133,7 +136,7 @@ public sealed partial class DownloadCenter
                 : added == 1 ? Strings.F("Downloading “{0}”", what) : Strings.F("Downloading {0} songs", added);
             ShellPage.Current?.ShowNotice(text, InfoBarSeverity.Informational, Strings.T("Downloads"), () => ShellPage.Current.Navigate("downloads"));
         }
-        if (added > 0) SaveQueue();
+        if (added > 0) WriteQueue(); // at once: the app may quit right after
         Pump();
         Raise();
         return added;

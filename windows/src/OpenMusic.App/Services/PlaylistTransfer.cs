@@ -31,7 +31,18 @@ public static class PlaylistTransfer
         picker.FileTypeChoices.Add(T("CSV Spreadsheet"), [".csv"]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, Hwnd);
         if (await picker.PickSaveFileAsync() is not { } file) return;
-        if (await load() is not { } tracks) return;
+        if (await load() is not { } tracks)
+        {
+            // The dialog made an empty file for a new name: nothing was saved, so it goes.
+            try
+            {
+                if (new FileInfo(file.Path) is { Exists: true, Length: 0 } empty) empty.Delete();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+            return;
+        }
         var entries = tracks.Select(PlaylistFileEntry.Of).ToList();
         try
         {
