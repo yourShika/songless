@@ -107,8 +107,11 @@ final class SmartDownloader {
 
     private func settingsChanged() {
         quietUntil = 0
-        Task { await step() }
+        look()
     }
+
+    /// Looks at once what is to do now.
+    func look() { Task { await step() } }
 
     // MARK: What is there
 

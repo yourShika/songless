@@ -666,6 +666,7 @@ final class DownloadCenter {
         refresh()
         diag("downloads", "saved \(job.track.title): \(bytes / 1024) KB, \(Int(length)) s, lyrics \(lyricsSaved ? (lyrics == nil ? "none" : "yes") : "?"), canvas \(canvasFile == nil ? "no" : "yes")")
         pump()
+        if job.smart == true { smart.look() }
     }
 
     private func fail(_ id: String, _ message: String) {

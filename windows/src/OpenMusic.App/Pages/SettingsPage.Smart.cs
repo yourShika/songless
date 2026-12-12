@@ -16,11 +16,11 @@ public sealed partial class SettingsPage
 {
     private static SmartDownloader Smart => DownloadCenter.Shared.Smart;
 
-    private static FrameworkElement SmartDownloadsSection()
+    /// <param name="alongside">Drawn again with it, when a download came or went.</param>
+    private static FrameworkElement SmartDownloadsSection(Action alongside)
     {
-        var panel = new StackPanel { Spacing = 4 };
+        var panel = new StackPanel { Spacing = 4, Margin = new Thickness(0, 12, 0, 12) };
         var options = new StackPanel { Spacing = 4 };
-        panel.Children.Add(Header(T("Smart Downloads")));
         var toggle = Toggle(Smart.IsOn, on => Smart.IsOn = on, "SmartDownloadsSwitch");
         AutomationProperties.SetName(toggle, T("Smart Downloads"));
         panel.Children.Add(Card("\uE945", T("Smart Downloads"),
@@ -54,7 +54,7 @@ public sealed partial class SettingsPage
         var playlists = Card("\uE142", T("Chosen Playlists"), chosen, choose);
         options.Children.Add(playlists);
 
-        var remove = Card("\uE74D", T("Remove Smart Downloads"), "", Plain(T("Remove Smart Downloads"), "SmartDownloadsRemove", async () =>
+        var remove = Card("\uE74D", T("Remove Smart Downloads"), "", Plain(T("Remove All…"), "SmartDownloadsRemove", async () =>
         {
             var dialog = new ContentDialog
             {
@@ -75,6 +75,7 @@ public sealed partial class SettingsPage
             chosen.Text = T("Their most played, liked and newest songs.") + "\n"
                 + (Smart.Playlists.Count == 0 ? T("No playlists chosen") : string.Join(", ", Smart.Playlists.Select(p => p.Title)));
             used.Draw();
+            alongside();
         }
         void Redraw() => panel.DispatcherQueue.TryEnqueue(Draw);
         panel.Loaded += (_, _) => DownloadCenter.Shared.Changed += Redraw;

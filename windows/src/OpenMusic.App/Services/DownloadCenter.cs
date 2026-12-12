@@ -356,6 +356,7 @@ public sealed partial class DownloadCenter
         SaveQueue();
         Pump();
         Raise();
+        if (job.Smart) Smart.Step();
     }
 
     /// <summary>The track whose audio is saved, and the YouTube Music copy when that isn't the song itself (Spotify

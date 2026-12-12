@@ -108,9 +108,15 @@ public sealed partial class SettingsPage
         Body.Children.Add(Card("\uEB51", T("Download Liked Songs"),
             T("Saves every song you like, and the ones you liked before, from all signed-in services, a few at a time. Spotify songs are saved from YouTube Music, as Spotify's own audio can't be saved."),
             Toggle(center.DownloadLiked, on => center.DownloadLiked = on, "DownloadLikedSwitch")));
-        Body.Children.Add(SmartDownloadsSection());
         var store = center.Store;
-        Body.Children.Add(Card("\uE8B7", T("Storage Used"), $"{DownloadCenter.FormatBytes(store.TotalBytes)} · {F("{0} songs", store.Count)}",
+        var stored = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap };
+        Button? removeAll = null;
+        Body.Children.Add(SmartDownloadsSection(() =>
+        {
+            stored.Text = $"{DownloadCenter.FormatBytes(store.TotalBytes)} · {F("{0} songs", store.Count)}";
+            if (removeAll is not null) removeAll.IsEnabled = store.Count > 0 || center.Pending.Count > 0;
+        }));
+        Body.Children.Add(Card("\uE8B7", T("Storage Used"), stored,
             Plain(T("Show Downloads"), "SettingsShowDownloads", () =>
             {
                 ShellPage.Current.Navigate("downloads");
@@ -138,7 +144,7 @@ public sealed partial class SettingsPage
                 Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 0),
             });
         }
-        var removeAll = Plain(T("Remove All Downloads"), "SettingsRemoveAllDownloads", async () =>
+        removeAll = Plain(T("Remove All Downloads"), "SettingsRemoveAllDownloads", async () =>
         {
             var dialog = new ContentDialog
             {
