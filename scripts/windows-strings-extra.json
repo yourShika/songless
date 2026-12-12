@@ -913,7 +913,9 @@
     "Empty While Paused": "Bei Pause leer",
     "All Commands and Examples": "Alle Befehle und Beispiele",
     "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Zeigt die Programme, die auf diesem PC gerade Ton ausgeben können. Fehlt deins, starte es zuerst.",
-    "At the start of a week and a month, Home offers the Recap of the last one. You can close it there.": "Zu Beginn einer Woche oder eines Monats zeigt Home den Rückblick auf die Woche oder den Monat davor. Dort kannst du ihn schließen."
+    "At the start of a week and a month, Home offers the Recap of the last one. You can close it there.": "Zu Beginn einer Woche oder eines Monats zeigt Home den Rückblick auf die Woche oder den Monat davor. Dort kannst du ihn schließen.",
+    "A version's menu can put it in this song's place in “{0}”.": "Im Menü einer Version kannst du sie statt dieses Songs in „{0}“ einsetzen.",
+    "Replace in Playlist": "In Playlist ersetzen"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1830,6 +1832,8 @@
     "Empty While Paused": "Puste podczas pauzy",
     "All Commands and Examples": "Wszystkie polecenia i przykłady",
     "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Pokazuje programy, które mogą teraz odtwarzać dźwięk na tym komputerze. Jeśli brakuje Twojego, najpierw je uruchom.",
-    "At the start of a week and a month, Home offers the Recap of the last one. You can close it there.": "Na początku tygodnia lub miesiąca Główna pokazuje podsumowanie poprzedniego. Można je tam zamknąć."
+    "At the start of a week and a month, Home offers the Recap of the last one. You can close it there.": "Na początku tygodnia lub miesiąca Główna pokazuje podsumowanie poprzedniego. Można je tam zamknąć.",
+    "A version's menu can put it in this song's place in “{0}”.": "W menu wersji możesz wstawić ją do „{0}” zamiast tego utworu.",
+    "Replace in Playlist": "Zastąp na playliście"
   }
 }

@@ -156,6 +156,10 @@
     <value>The hub's fingerprint isn't the one it announced. Compare it carefully.</value>
     <comment>The hub's fingerprint isn't the one it announced. Compare it carefully.</comment>
   </data>
+  <data name="T_06DE606B" xml:space="preserve">
+    <value>Demos, Extended Mixes and Radio Edits</value>
+    <comment>Demos, Extended Mixes and Radio Edits</comment>
+  </data>
   <data name="T_071924B2" xml:space="preserve">
     <value>The search didn't go through. Try searching again.</value>
     <comment>The search didn't go through. Try searching again.</comment>
@@ -191,6 +195,10 @@
   <data name="T_0808AD47" xml:space="preserve">
     <value>Enter the address of your {0} server. {1} checks it before switching, and sign-in then goes through that server.</value>
     <comment>Enter the address of your {0} server. {1} checks it before switching, and sign-in then goes through that server.</comment>
+  </data>
+  <data name="T_085AB5A4" xml:space="preserve">
+    <value>{0} couldn't be asked.</value>
+    <comment>{0} couldn't be asked.</comment>
   </data>
   <data name="T_085E4E8A" xml:space="preserve">
     <value>Some choices come from an earlier conversion.</value>
@@ -331,6 +339,10 @@
   <data name="T_0CCCAEC4" xml:space="preserve">
     <value>Taking your sign-ins…</value>
     <comment>Taking your sign-ins…</comment>
+  </data>
+  <data name="T_0CDCC7AF" xml:space="preserve">
+    <value>May be another recording</value>
+    <comment>May be another recording</comment>
   </data>
   <data name="T_0D30AD68" xml:space="preserve">
     <value>Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't get around age limits or YouTube asking to confirm you're not a bot.</value>
@@ -572,6 +584,10 @@
     <value>Playing · {0}</value>
     <comment>Playing · {0}</comment>
   </data>
+  <data name="T_1554E1DE" xml:space="preserve">
+    <value>A playlist is only on its own service. Convert Playlist makes a copy on another one.</value>
+    <comment>A playlist is only on its own service. Convert Playlist makes a copy on another one.</comment>
+  </data>
   <data name="T_155EE43C" xml:space="preserve">
     <value>Year</value>
     <comment>Year</comment>
@@ -651,6 +667,10 @@
   <data name="T_17CB8A82" xml:space="preserve">
     <value>Your week</value>
     <comment>Your week</comment>
+  </data>
+  <data name="T_17E19906" xml:space="preserve">
+    <value>Other Versions</value>
+    <comment>Other Versions</comment>
   </data>
   <data name="T_18008299" xml:space="preserve">
     <value>From YouTube Music. {0}.</value>
@@ -1100,6 +1120,10 @@
     <value>Your Own Server</value>
     <comment>Your Own Server</comment>
   </data>
+  <data name="T_292A2074" xml:space="preserve">
+    <value>Live Versions</value>
+    <comment>Live Versions</comment>
+  </data>
   <data name="T_2954E1D0" xml:space="preserve">
     <value>Stop Syncing</value>
     <comment>Stop Syncing</comment>
@@ -1183,6 +1207,10 @@
   <data name="T_2BFABB7A" xml:space="preserve">
     <value>Signed in to {0} from {1}</value>
     <comment>Signed in to {0} from {1}</comment>
+  </data>
+  <data name="T_2C4AA348" xml:space="preserve">
+    <value>not certain</value>
+    <comment>not certain</comment>
   </data>
   <data name="T_2C657433" xml:space="preserve">
     <value>More by {0}</value>
@@ -1391,6 +1419,10 @@
   <data name="T_32D7A557" xml:space="preserve">
     <value>Skipped</value>
     <comment>Skipped</comment>
+  </data>
+  <data name="T_32FFF8A9" xml:space="preserve">
+    <value>Covers</value>
+    <comment>Covers</comment>
   </data>
   <data name="T_332FFBD5" xml:space="preserve">
     <value>Plays songs at a similar volume.</value>
@@ -1680,6 +1712,10 @@
     <value>12 s</value>
     <comment>12 s</comment>
   </data>
+  <data name="T_3EA952AE" xml:space="preserve">
+    <value>Instrumental Versions</value>
+    <comment>Instrumental Versions</comment>
+  </data>
   <data name="T_3EB2F46B" xml:space="preserve">
     <value>This iPhone's Name</value>
     <comment>This iPhone's Name</comment>
@@ -1823,6 +1859,10 @@
   <data name="T_465E85E0" xml:space="preserve">
     <value>Plays with Flow</value>
     <comment>Plays with Flow</comment>
+  </data>
+  <data name="T_466CCA0A" xml:space="preserve">
+    <value>Plays it at once, on any device with Songless</value>
+    <comment>Plays it at once, on any device with Songless</comment>
   </data>
   <data name="T_46A3BE11" xml:space="preserve">
     <value>Turn on ${feature}</value>
@@ -2000,6 +2040,10 @@
     <value>{0} plays</value>
     <comment>{0} plays</comment>
   </data>
+  <data name="T_4E998C55" xml:space="preserve">
+    <value>Link copied: {0}</value>
+    <comment>Link copied: {0}</comment>
+  </data>
   <data name="T_4EBB075D" xml:space="preserve">
     <value>Automatic · {0} beats · {1} s</value>
     <comment>Automatic · {0} beats · {1} s</comment>
@@ -2051,6 +2095,10 @@
   <data name="T_50E33DFD" xml:space="preserve">
     <value>Karaoke</value>
     <comment>Karaoke</comment>
+  </data>
+  <data name="T_50E9C54F" xml:space="preserve">
+    <value>Replace in “{0}”</value>
+    <comment>Replace in “{0}”</comment>
   </data>
   <data name="T_511842C9" xml:space="preserve">
     <value>In the {0} source, open sync/self-host, put your Clerk keys in .env and run ./deploy.sh. It needs Docker or Podman.</value>
@@ -2123,6 +2171,10 @@
   <data name="T_53FE3073" xml:space="preserve">
     <value>Open Now Playing</value>
     <comment>Open Now Playing</comment>
+  </data>
+  <data name="T_540CEB46" xml:space="preserve">
+    <value>Looking for the link…</value>
+    <comment>Looking for the link…</comment>
   </data>
   <data name="T_541B36B1" xml:space="preserve">
     <value>Offline, reconnecting…</value>
@@ -2476,6 +2528,10 @@
     <value>Playlists, Albums and Artists</value>
     <comment>Playlists, Albums and Artists</comment>
   </data>
+  <data name="T_640DA1AE" xml:space="preserve">
+    <value>Remixes</value>
+    <comment>Remixes</comment>
+  </data>
   <data name="T_6427A18E" xml:space="preserve">
     <value>Days in a Row</value>
     <comment>Days in a Row</comment>
@@ -2511,6 +2567,10 @@
   <data name="T_6552A6C7" xml:space="preserve">
     <value>Turn On</value>
     <comment>Turn On</comment>
+  </data>
+  <data name="T_655920CE" xml:space="preserve">
+    <value>No other versions found. Look for More searches for one kind at a time.</value>
+    <comment>No other versions found. Look for More searches for one kind at a time.</comment>
   </data>
   <data name="T_655D8AC5" xml:space="preserve">
     <value>Songs</value>
@@ -2599,6 +2659,10 @@
   <data name="T_67DABB22" xml:space="preserve">
     <value>Volume on {0}</value>
     <comment>Volume on {0}</comment>
+  </data>
+  <data name="T_68C5F8D6" xml:space="preserve">
+    <value>Links for All Services…</value>
+    <comment>Links for All Services…</comment>
   </data>
   <data name="T_68D0C184" xml:space="preserve">
     <value>Share…</value>
@@ -3216,6 +3280,10 @@
     <value>Not Found ({0})</value>
     <comment>Not Found ({0})</comment>
   </data>
+  <data name="T_82466D88" xml:space="preserve">
+    <value>Copy Link: {0}</value>
+    <comment>Copy Link: {0}</comment>
+  </data>
   <data name="T_8256E448" xml:space="preserve">
     <value>Your account replaced the key for its YouTube Music and Spotify sign-ins, and this iPhone missed it. Ask again, then compare the code with {0}.</value>
     <comment>Your account replaced the key for its YouTube Music and Spotify sign-ins, and this iPhone missed it. Ask again, then compare the code with {0}.</comment>
@@ -3388,6 +3456,10 @@
     <value>Light</value>
     <comment>Light</comment>
   </data>
+  <data name="T_8B04387B" xml:space="preserve">
+    <value>Sped Up and Slowed</value>
+    <comment>Sped Up and Slowed</comment>
+  </data>
   <data name="T_8B04466A" xml:space="preserve">
     <value>Connected as {0}</value>
     <comment>Connected as {0}</comment>
@@ -3407,6 +3479,10 @@
   <data name="T_8BB8038D" xml:space="preserve">
     <value>Pink</value>
     <comment>Pink</comment>
+  </data>
+  <data name="T_8BC98DD2" xml:space="preserve">
+    <value>“{0}” is now in {1}</value>
+    <comment>“{0}” is now in {1}</comment>
   </data>
   <data name="T_8C0B8CC7" xml:space="preserve">
     <value>Playing from {0} instead of {1}</value>
@@ -3832,6 +3908,10 @@
     <value>Music stops at {0}.</value>
     <comment>Music stops at {0}.</comment>
   </data>
+  <data name="T_9F3AB7E2" xml:space="preserve">
+    <value>Looking on your services…</value>
+    <comment>Looking on your services…</comment>
+  </data>
   <data name="T_9F51D33D" xml:space="preserve">
     <value>This file isn't a Songless playlist.</value>
     <comment>This file isn't a Songless playlist.</comment>
@@ -3912,9 +3992,17 @@
     <value>Remove this device?</value>
     <comment>Remove this device?</comment>
   </data>
+  <data name="T_A2B57686" xml:space="preserve">
+    <value>“{0}” is no longer in {1}</value>
+    <comment>“{0}” is no longer in {1}</comment>
+  </data>
   <data name="T_A2FA160D" xml:space="preserve">
     <value>deploy.sh ends with the address to paste. Check it here, then sign in with the same email on each device.</value>
     <comment>deploy.sh ends with the address to paste. Check it here, then sign in with the same email on each device.</comment>
+  </data>
+  <data name="T_A2FE7692" xml:space="preserve">
+    <value>Original</value>
+    <comment>Original</comment>
   </data>
   <data name="T_A3248C7D" xml:space="preserve">
     <value>City lights are calling</value>
@@ -3967,6 +4055,10 @@
   <data name="T_A474CA48" xml:space="preserve">
     <value>Imported Listening History</value>
     <comment>Imported Listening History</comment>
+  </data>
+  <data name="T_A4CE8607" xml:space="preserve">
+    <value>All links copied</value>
+    <comment>All links copied</comment>
   </data>
   <data name="T_A52A7736" xml:space="preserve">
     <value>Don't Crossfade Within Albums</value>
@@ -4136,6 +4228,10 @@
     <value>Continue</value>
     <comment>Continue</comment>
   </data>
+  <data name="T_AB47F625" xml:space="preserve">
+    <value>It has no page of its own.</value>
+    <comment>It has no page of its own.</comment>
+  </data>
   <data name="T_AB5BAE88" xml:space="preserve">
     <value>Move Down</value>
     <comment>Move Down</comment>
@@ -4292,6 +4388,10 @@
     <value>Try All Again</value>
     <comment>Try All Again</comment>
   </data>
+  <data name="T_B29F9676" xml:space="preserve">
+    <value>Links for All Services</value>
+    <comment>Links for All Services</comment>
+  </data>
   <data name="T_B2D3579B" xml:space="preserve">
     <value>Too many tries. Wait a moment and try again.</value>
     <comment>Too many tries. Wait a moment and try again.</comment>
@@ -4432,6 +4532,10 @@
     <value>Can't Export</value>
     <comment>Can't Export</comment>
   </data>
+  <data name="T_B78E263A" xml:space="preserve">
+    <value>Sign in to {0} in Settings to find its link.</value>
+    <comment>Sign in to {0} in Settings to find its link.</comment>
+  </data>
   <data name="T_B7DE4AE8" xml:space="preserve">
     <value>Flow on (0: off)</value>
     <comment>Flow on (0: off)</comment>
@@ -4547,6 +4651,10 @@
   <data name="T_BC57B1B3" xml:space="preserve">
     <value>Focus</value>
     <comment>Focus</comment>
+  </data>
+  <data name="T_BC5A1614" xml:space="preserve">
+    <value>Share Link: {0}</value>
+    <comment>Share Link: {0}</comment>
   </data>
   <data name="T_BC92C01B" xml:space="preserve">
     <value>From {0}</value>
@@ -4880,6 +4988,10 @@
     <value>192.168.1.20 or hub.example.org</value>
     <comment>192.168.1.20 or hub.example.org</comment>
   </data>
+  <data name="T_CC576551" xml:space="preserve">
+    <value>Couldn't ask this service.</value>
+    <comment>Couldn't ask this service.</comment>
+  </data>
   <data name="T_CC5E1935" xml:space="preserve">
     <value>Length</value>
     <comment>Length</comment>
@@ -4927,6 +5039,10 @@
   <data name="T_CE837EAA" xml:space="preserve">
     <value>The song can't play on this iPhone right now.</value>
     <comment>The song can't play on this iPhone right now.</comment>
+  </data>
+  <data name="T_CEA0BF56" xml:space="preserve">
+    <value>Look for More</value>
+    <comment>Look for More</comment>
   </data>
   <data name="T_CEC248FD" xml:space="preserve">
     <value>Open {0} on {1} to approve {2}</value>
@@ -5776,6 +5892,10 @@
     <value>Edit Order</value>
     <comment>Edit Order</comment>
   </data>
+  <data name="T_F33EBA1E" xml:space="preserve">
+    <value>Copy All Links</value>
+    <comment>Copy All Links</comment>
+  </data>
   <data name="T_F345098C" xml:space="preserve">
     <value>Pair this iPhone with your Songless Hub to see your other devices and play on them.</value>
     <comment>Pair this iPhone with your Songless Hub to see your other devices and play on them.</comment>
@@ -5839,6 +5959,10 @@
   <data name="T_F6815BDF" xml:space="preserve">
     <value>{0} shows a code too. If it's the same as this one, tap Allow on {1} and Codes Match here. If it isn't, tap Codes Don't Match.</value>
     <comment>{0} shows a code too. If it's the same as this one, tap Allow on {1} and Codes Match here. If it isn't, tap Codes Don't Match.</comment>
+  </data>
+  <data name="T_F6A5049B" xml:space="preserve">
+    <value>Acoustic Versions</value>
+    <comment>Acoustic Versions</comment>
   </data>
   <data name="T_F6B16427" xml:space="preserve">
     <value>Open {0} on {1}</value>

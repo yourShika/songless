@@ -86,7 +86,7 @@ struct HomeStats: View {
         let week = RecapSpan.current(.week, at: Date())
         let minutes = Int(model.playLog.plays.between(week.start(), week.end()).reduce(0) { $0 + $1.seconds } / 60)
         return HStack(spacing: 12) {
-            Image(systemName: "chart.bar.fill").font(.headline).foregroundStyle(.songless).frame(width: 28)
+            Image(systemName: "chart.bar.fill").font(.headline).foregroundStyle(Color.songless).frame(width: 28)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Stats & Recap").font(.headline)
                 (minutes > 0 ? Text("\(minutes) minutes this week") : Text("Nothing played this week yet"))

@@ -829,6 +829,7 @@ public sealed partial class ShellPage : Page
             "settings" => (typeof(SettingsPage), parameter),
             "downloads" => (typeof(DownloadsPage), null),
             "convert" => (typeof(ConvertPage), parameter),
+            "versions" => (typeof(VersionsPage), parameter),
             _ when tag.StartsWith("playlist:", StringComparison.Ordinal) => (typeof(PlaylistPage), tag["playlist:".Length..]),
             _ => (typeof(ShelvesPage), ShelvesPage.Home),
         };

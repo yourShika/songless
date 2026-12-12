@@ -36,6 +36,9 @@ public enum ServiceLink: Hashable, Sendable {
         func value(_ name: String) -> String? { query.first { $0.name == name }?.value.flatMap { $0.isEmpty ? nil : $0 } }
 
         switch host {
+        // Share Links' own link: the page it carries.
+        case "open" where url.scheme == "songless" || url.scheme == "openmusic":
+            return value("url").flatMap(parse)
         case "open.spotify.com", "play.spotify.com":
             // /intl-de/track/ID
             let rest = path.first?.hasPrefix("intl-") == true ? Array(path.dropFirst()) : path

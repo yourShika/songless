@@ -45,6 +45,9 @@ public abstract record ServiceLink
 
         switch (host)
         {
+            // Share Links' own link: the page it carries.
+            case "open" when url.Scheme is "songless" or "openmusic":
+                return Value("url") is { } page ? Parse(page) : null;
             case "open.spotify.com" or "play.spotify.com":
             {
                 // /intl-de/track/ID

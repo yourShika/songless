@@ -1,0 +1,31 @@
+{
+  "about": "The links of Share Links. ShareLinksTests.swift and ShareLinksTests.cs read the same cases.",
+  "songless": [
+    { "page": "https://open.spotify.com/track/abc123", "words": "Get Lucky Daft Punk", "link": "songless://open?url=https%3A%2F%2Fopen.spotify.com%2Ftrack%2Fabc123&play=1&q=Get%20Lucky%20Daft%20Punk" },
+    { "page": "https://music.youtube.com/watch?v=a_b-c", "words": "Krzyż & C++", "link": "songless://open?url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3Da_b-c&play=1&q=Krzy%C5%BC%20%26%20C%2B%2B" },
+    { "page": "https://soundcloud.com/someone/sets/a-set", "words": "", "link": "songless://open?url=https%3A%2F%2Fsoundcloud.com%2Fsomeone%2Fsets%2Fa-set&play=1" }
+  ],
+  "notPlaying": [
+    "songless://open?url=https%3A%2F%2Fopen.spotify.com%2Ftrack%2Fabc",
+    "songless://open?play=1",
+    "songless://play?q=x&play=1&url=https%3A%2F%2Fopen.spotify.com%2Ftrack%2Fabc",
+    "https://open.spotify.com/track/abc?play=1"
+  ],
+  "text": [
+    {
+      "title": "Get Lucky – Daft Punk",
+      "links": [["youtubeMusic", "https://music.youtube.com/watch?v=a", true], ["spotify", "https://open.spotify.com/track/b", false]],
+      "songless": "songless://open?url=x&play=1", "unsure": "not certain",
+      "lines": ["Get Lucky – Daft Punk", "YouTube Music: https://music.youtube.com/watch?v=a", "Spotify (not certain): https://open.spotify.com/track/b", "Songless: songless://open?url=x&play=1"]
+    },
+    { "title": "T", "links": [], "songless": null, "unsure": "?", "lines": ["T"] }
+  ],
+  "albums": [
+    { "name": "the one with as many songs", "album": ["Discovery", "Daft Punk", 14], "candidates": [["Discovery (Deluxe)", "Daft Punk", 20], ["Discovery", "Daft Punk", 14]], "found": 1, "sure": true },
+    { "name": "another count: maybe", "album": ["Discovery", "Daft Punk", 14], "candidates": [["Discovery", "Daft Punk", 12]], "found": 0, "sure": false },
+    { "name": "no count there, only one", "album": ["Discovery", "Daft Punk", 14], "candidates": [["Discovery", "DaftPunk", null], ["Homework", "Daft Punk", 16]], "found": 0, "sure": true },
+    { "name": "no count there, two", "album": ["Discovery", "Daft Punk", 14], "candidates": [["Discovery", "Daft Punk", null], ["Discovery", "Daft Punk", null]], "found": 0, "sure": false },
+    { "name": "another artist", "album": ["Discovery", "Daft Punk", 14], "candidates": [["Discovery", "Electric Light Orchestra", 9]], "found": null, "sure": false },
+    { "name": "another album", "album": ["Discovery", "Daft Punk", 14], "candidates": [["Homework", "Daft Punk", 14]], "found": null, "sure": false }
+  ]
+}

@@ -56,8 +56,8 @@ public sealed partial class ShellPage
                 var mix = mixes[index];
                 if (mix.Tracks.Count > 0) player.Play(mix.Tracks.ToList(), shuffled: shuffle, context: mix.Context);
                 break;
-            case SonglessCommand.Open { Link: var target }:
-                OpenLink(target);
+            case SonglessCommand.Open { Link: var target, Play: var play, Words: var words }:
+                OpenLink(target, play, words);
                 break;
             default:
                 RunMore(command);
@@ -67,8 +67,16 @@ public sealed partial class ShellPage
 
     /// <summary>Opens what a Spotify, YouTube or SoundCloud link points at: plays a song, opens an album, playlist or
     /// artist. A short link is followed first.</summary>
-    public async void OpenLink(ServiceLink link)
+    /// <param name="play">Plays an album or a playlist instead of opening it.</param>
+    /// <param name="words">With <paramref name="play"/>: the best match for these plays when the link's service can't
+    /// (nobody is signed in there, the song isn't available).</param>
+    public async void OpenLink(ServiceLink link, bool play = false, string words = "")
     {
+        if (play && words.Length > 0 && !ServiceSets.Browse(ProviderCapabilities.Search).Any(p => p.Id == link.Provider))
+        {
+            _ = PlaySearchAsync(words);
+            return;
+        }
         try
         {
             if (link is ServiceLink.Short { Url: var url })
@@ -97,6 +105,12 @@ public sealed partial class ShellPage
                     var linked = await provider.TrackAsync(id);
                     if (services.Player.IsLatestStart(start)) PlayLinked(linked);
                     break;
+                case ServiceLink.Item { What: ServiceLink.Kind.Album, Service: var s, Id: var id } when play:
+                    MediaMenus.Play(MediaItem.Of((await provider.AlbumAsync(id)).Album));
+                    break;
+                case ServiceLink.Item { What: ServiceLink.Kind.Playlist, Service: var s, Id: var id } when play:
+                    MediaMenus.Play(MediaItem.Of(new Playlist { ProviderID = id, Provider = s, Title = "" }));
+                    break;
                 case ServiceLink.Item { What: ServiceLink.Kind.Album, Service: var s, Id: var id }:
                     Navigate("album", AppServices.PageId(s, id));
                     break;
@@ -117,12 +131,18 @@ public sealed partial class ShellPage
                     {
                         if (services.Player.IsLatestStart(start)) PlayLinked(track);
                     }
+                    else if (play && MediaMenus.CanPlay(item)) MediaMenus.Play(item);
                     else Open(item);
                     break;
             }
         }
         catch (Exception e)
         {
+            if (play && words.Length > 0)
+            {
+                _ = PlaySearchAsync(words);
+                return;
+            }
             Log.Info($"link: couldn't open a {link.Provider.RawValue()} link: {Log.Redact(e.Message)}");
             ShowNotice(e is ProviderException { Kind: ProviderErrorKind.NotFound } ? Strings.T("This link doesn't lead to music Songless can open.") : e.Message,
                 InfoBarSeverity.Warning);

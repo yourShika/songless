@@ -224,6 +224,7 @@ public static class SelfTest
                 return false;
             default:
                 if (await SelfTestData.Run(parts[0], arg)) break; // win-n-data
+                if (await SelfTestMore.Run(parts[0], arg)) break;
                 if (await SelfTestLists.Run(parts[0], arg)) break;
                 if (await SelfTestFlow.Run(parts[0], arg)) break; // win-flow
                 if (await SelfTestParity.Run(parts[0], arg)) break; // win-parity-links

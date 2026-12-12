@@ -81,6 +81,7 @@ public static partial class MediaMenus
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(Item(T("Go to Album"), AlbumGlyph, "MenuGoToAlbum", () => _ = GoToAlbumAsync(track)));
             menu.Items.Add(Item(T("Go to Artist"), ArtistGlyph, "MenuGoToArtist", () => _ = GoToArtistAsync(track)));
+            menu.Items.Add(VersionsItem(track, inMix));
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(AddToPlaylistMenu([track], service));
             if (signedIn && caps.HasFlag(ProviderCapabilities.Like)) menu.Items.Add(LikeItem(track, account));
@@ -92,7 +93,7 @@ public static partial class MediaMenus
             menu.Items.Add(TransitionMenu(track)); // win-flow
             AddAdjustItems(menu, track);
             if (StreamInfoItem(track) is { } info) menu.Items.Add(info);
-            menu.Items.Add(CopyLinkItem(MediaItem.Of(track)));
+            AddLinkItems(menu, MediaItem.Of(track));
             menu.Items.Add(ShareAsPictureItem(track));
         };
         return WithShellItems(menu, () => TrackShellItems([track]));
@@ -175,7 +176,7 @@ public static partial class MediaMenus
             menu.Items.Add(AddToPlaylistMenu([], P(album.Provider), album));
             AddLibraryItem(menu, MediaItem.Of(album), inLibrary);
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(CopyLinkItem(MediaItem.Of(album)));
+            AddLinkItems(menu, MediaItem.Of(album));
         };
         return WithShellItems(menu, () => AlbumShellItems(album));
     }
@@ -191,7 +192,7 @@ public static partial class MediaMenus
                 menu.Items.Add(Item(T("Start Radio"), RadioGlyph, "MenuStartRadio", () => _ = StartArtistRadioAsync(artist)));
             AddLibraryItem(menu, MediaItem.Of(artist), inLibrary);
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(CopyLinkItem(MediaItem.Of(artist)));
+            AddLinkItems(menu, MediaItem.Of(artist));
         };
         return menu;
     }
@@ -211,7 +212,7 @@ public static partial class MediaMenus
                 menu.Items.Add(Item(T("Start Radio"), RadioGlyph, "MenuStartRadio", () => _ = StartSeedRadioAsync(playlist.ProviderID, playlist.Title, playlist.Artwork?.Url(300), provider: playlist.Provider)));
             AddLibraryItem(menu, MediaItem.Of(playlist), inLibrary);
             menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(CopyLinkItem(MediaItem.Of(playlist)));
+            AddLinkItems(menu, MediaItem.Of(playlist));
         };
         return WithShellItems(menu, () => PlaylistShellItems(playlist));
     }

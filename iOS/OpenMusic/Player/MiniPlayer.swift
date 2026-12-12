@@ -141,7 +141,7 @@ struct MiniPlayer: View {
                 Divider()
                 Button("Go to Album", systemImage: "square.stack") { model.goToAlbum(track) }
                 Button("Go to Artist", systemImage: "music.mic") { model.goToArtist(track) }
-                ShareItems(url: track.webURL, title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine))
+                ShareItems(url: track.webURL, title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine), item: .track(track))
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: player.isPlaying)
