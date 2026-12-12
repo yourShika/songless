@@ -68,7 +68,7 @@ The device token is what lets a device control your others, so it should not tra
    it a real certificate on `https://<machine>.<tailnet>.ts.net`, which the iPhone trusts like any website, from home and
    away. No pinning, no App Transport Security exceptions.
    ```bash
-   Songless.Hub.Server run --bind 127.0.0.1 --tls none --public-url https://hdm.<tailnet>.ts.net
+   Songless.Hub.Server run --bind 127.0.0.1 --tls none --public-url https://<machine>.<tailnet>.ts.net
    tailscale serve --bg --https=443 http://127.0.0.1:7843
    ```
    (`tailscale serve` as a normal user needs `sudo tailscale set --operator=$USER` once.) Tailscale Serve passes
@@ -78,7 +78,7 @@ The device token is what lets a device control your others, so it should not tra
    Caddy: `hub.example.org { reverse_proxy 127.0.0.1:7843 }`.
 3. **Self-signed (`--tls self-signed`, good on the LAN).** The hub makes an ECDSA P-256 certificate on first run and
    devices pin its public key when they pair. Pair from the pairing link (QR code) and the pin comes with it; typing the
-   address and code by hand, the app shows the fingerprint (`A8B5 484A 9AC3 6171`) to compare with the hub's log. The
+   address and code by hand, the app shows the fingerprint (`4EA3 D723 457A F949`) to compare with the hub's log. The
    key never changes (renewals reuse it), so the pin stays valid.
 4. **Plain HTTP (`--tls none`) on the LAN.** Works (the iPhone app needs `NSAllowsLocalNetworking`), but anyone on the
    network can read the tokens. Only on a network you trust.

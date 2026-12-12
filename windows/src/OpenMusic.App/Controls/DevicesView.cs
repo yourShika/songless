@@ -211,7 +211,7 @@ public sealed partial class DevicesView : UserControl
     {
         var player = App.Services.Player;
         var cards = CardPanel();
-        cards.Children.Add(DeviceCard(Glyph(Songless.Hub.Protocol.DeviceKinds.Pc), Strings.F("{0} (this PC)", "Riley's PC"),
+        cards.Children.Add(DeviceCard(Glyph(Songless.Hub.Protocol.DeviceKinds.Pc), Strings.F("{0} (this PC)", AppServices.DemoDeviceName),
             player.Current is { } t ? $"{(player.IsPlaying ? Strings.T("Playing") : Strings.T("Paused"))} · {t.Title}" : Strings.T("Not playing"), null, []));
         foreach (var (name, kind, title, artist, playing, at, length) in new[]
         {

@@ -22,6 +22,9 @@ public sealed partial class AppServices
 {
     public static string DataDirectory => AppPaths.Root;
 
+    /// <summary>What this PC is called in demo runs.</summary>
+    public const string DemoDeviceName = "Riley's PC";
+
     public AppOptions Options { get; }
     public DispatcherQueue Dispatcher { get; }
     public AppSettings Settings { get; }
@@ -245,6 +248,8 @@ public sealed partial class AppServices
             Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(DataDirectory, options.IsDemo ? "queue-demo.json" : "queue.json")));
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
         if (options.DeviceName is { Length: > 0 } deviceName) HubService.NameOverride = deviceName;
+        // Screenshots come from the demo: a made-up name there, never this PC's own.
+        else if (options.IsDemo) HubService.NameOverride = DemoDeviceName;
         Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog,
             Transitions);
         NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);

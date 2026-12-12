@@ -86,7 +86,7 @@ public class ProtocolTests
     [Fact]
     public void Pairing_links_round_trip()
     {
-        var link = new PairingUri(new Uri("https://192.168.1.5:7843"), "12345678", "qLVISprDYXE5Mw88XjZ6lzved+ZB1OD+ypErEhDIQkw=", "Hub & Co");
+        var link = new PairingUri(new Uri("https://192.168.1.5:7843"), "12345678", "TqPXI0V6+Umw+12BEk3eGBbYpbu0WNtEFSWYl1aBSqo=", "Hub & Co");
         var text = link.ToString();
         Assert.StartsWith("songless://pair?hub=https%3A%2F%2F192.168.1.5%3A7843&code=12345678&fp=", text);
         Assert.True(PairingUri.TryParse(text, out var parsed));
@@ -97,7 +97,7 @@ public class ProtocolTests
         Assert.False(PairingUri.TryParse("https://example.com/pair?code=1", out _));
         Assert.True(PairingUri.TryParse("songless://pair?hub=http%3A%2F%2Fhub.local%3A7843&code=1234%205678", out var spaced));
         Assert.Equal("12345678", spaced!.Code);
-        Assert.Equal("A8B5 484A 9AC3 6171", Fingerprints.Short("qLVISprDYXE5Mw88XjZ6lzved+ZB1OD+ypErEhDIQkw="));
+        Assert.Equal("4EA3 D723 457A F949", Fingerprints.Short("TqPXI0V6+Umw+12BEk3eGBbYpbu0WNtEFSWYl1aBSqo="));
     }
 
     [Fact]
