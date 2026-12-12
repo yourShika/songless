@@ -319,7 +319,7 @@ Examples:
 Hubs that send `"features":["library"]` in `welcome` keep records every device shares: the Songless playlists
 (`collection: "mix"`), plays for Stats and Recap (`"play"`), Flow's transitions (`"transition"`) and whatever later
 needs to be the same everywhere. The hub doesn't look inside `data`; it only keeps the newest version of each
-`collection`/`id`.
+`collection`/`id`. The one exception is the `play` record `cleared` (below).
 
 A client takes part only while the user shares the library with that hub: the Songless apps ask when pairing ("Share
 Playlists, Plays and Transitions", off by default; the same switch covers all three) and keep the answer per hub id; without it they neither send nor apply records
@@ -352,6 +352,34 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   in that order). A device that doesn't know a field keeps the rest, but writing the playlist back drops it, so every
   device that edits playlists must carry all three) and `play` (id: `<provider>:<trackId>@<unix seconds>`, `updatedAt` the play's time; data `{ track: Track, at: unix ms,
   seconds }`).
+- **A playlist changed on two devices.** A `mix` may carry `base` (Unix ms): the version (`updatedAt`) it was made from,
+  the last one its device and the hub had in common. A device that gets a newer version while its own also changed since
+  that common version, and that the new one wasn't made from, merges both instead of taking the newer one, and puts the
+  result with a later `updatedAt` than either. The merge goes by song: removed on either side is gone, added on either
+  side is there once; the order is that of the side that moved songs (both: the newer one's), the other side's new songs
+  go behind the song they stood behind there; `title`, `about`, `cover` and `pinned` come from the side that changed
+  them (both: the newer one). For that each device keeps, per hub, the song ids and fields of the common version. The
+  version that is replaced stays on the device for 30 days. Both apps run the same cases
+  (`Tests/SonglessLogicTests/Fixtures/mix-merge.json`). Without `base` (an app from before) the same rule applies.
+- **Playlists too large for one record** (512 KiB). Parts go first, as `mix.part` records with the same `updatedAt` as
+  their `mix`, which goes last:
+  - Too large only with its cover: part `<playlist>/cover` with `{ cover }`, and the `mix` without `cover` but with
+    `coverApart: true`. A cover that doesn't fit at all has no part; a device that misses the part keeps the cover it has.
+  - Too large without it: parts `<playlist>/0`, `<playlist>/1` … with `{ tracks: Track[] }` (about 400 KiB each, at most
+    64), and a `mix` with `{ name, parts, count, created, updated, about?, pinned?, base?, coverApart? }`. It has no
+    `title`, so an app that doesn't know parts skips the record and keeps the playlist as it has it.
+  - A device keeps parts until their `mix` arrives; parts count only with the same `updatedAt`. If some are missing (it
+    was closed in between) it fetches everything from revision 0 once. Parts a new version doesn't need any more, and
+    the parts of a deleted playlist, are put as removals.
+  - A playlist too large even for this stays on its device, which names it in its settings. Whatever happens to a
+    playlist never holds up plays and transitions.
+- **Plays taken out of the statistics.** A play removed on a device is put as `deleted: true` with the time of the
+  removal; the other devices take the play out (the same song within 90 s is the same play). Put back (Undo, a restored
+  backup), it is put again with the time of that as `updatedAt`, later than `data.at`.
+  "Clear History and Statistics" puts one `play` record with the id `cleared` and data `{ before: unix ms }`
+  (`updatedAt` the same): every play with an `updatedAt` up to then is gone. The hub deletes those records when it gets
+  it, and drops such plays that come in later from a device that was away; a time more than a day ahead counts as a day
+  ahead. A hub from before only stores the record, and an app from before ignores it.
 - `transition`: a Flow transition the listener picked for one song (how it goes into whatever comes next; id
   `song:<song id>`) or made in the editor for one pair of songs (id `pair:<song id>><song id>`, the pair's key as the
   apps keep it), where a song id is `<provider>:<trackId>` (`song:youtubeMusic:dQw4w9WgXcQ`,
@@ -446,6 +474,11 @@ that stayed up 30 s. On iOS, also reconnect at once when the app comes to the fo
 and let the socket go when the app is suspended without playing; the hub marks the phone offline (and freezes its state)
 until it is back.
 
+The hub's address may have changed (another lease, another network). After three failed attempts, and every fifth after
+that, a client paired with a certificate pin looks for `_songless._tcp` on the local network, takes the hub whose TXT
+`id` is the one it is paired with, and asks its `/v1/info` with the pin checked as always; only a hub with that id and
+that certificate gets the token. The address found is kept beside the paired one, and the two are tried in turn.
+
 After a reconnect: replace the local picture with the snapshot, publish the current state again, and retry an unanswered
 `command.send` with the **same** `commandId` if it is still wanted. There is no replay of missed events: the snapshot is
 the truth.
@@ -495,6 +528,9 @@ The URL is `http(s)://<address>:<port>` with `https` when `tls=1`. iOS: `NWBrows
 and resolve the endpoint (needs `NSBonjourServices`). The TXT `fp` is only a hint: mDNS is not authenticated, so either
 pair from a pairing link or have the user compare the short fingerprint. Over Tailscale there is no mDNS; enter the
 `ts.net` URL.
+
+When the machine's network changes, the hub joins the multicast group on the new interfaces and announces itself again
+with its new addresses, and new pairing links use the new address.
 
 ## 15. Security model (summary)
 
