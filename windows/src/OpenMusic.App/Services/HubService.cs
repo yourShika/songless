@@ -39,6 +39,7 @@ public sealed class HubService
     private bool _catchUpAgain;
     private bool _pushing;
     private bool _pushAgain;
+    private IReadOnlyList<string> _tooLargeToShare = [];
     private HubClient? _client;
     private HubCredentials? _credentials;
     private SonglessHub? _host;
@@ -99,6 +100,13 @@ public sealed class HubService
     public bool SharesLibrary => _credentials is { } c && SharesWith(c.HubId);
 
     private bool SharesWith(string hubId) => !_settings.Values.HubShareLibrary.TryGetValue(hubId, out var on) || on;
+
+    /// <summary>Names of Songless playlists that are too large for the hub and so stay on this PC (Settings › Devices).</summary>
+    public IReadOnlyList<string> TooLargeToShare => SharesLibrary ? _tooLargeToShare : [];
+
+    /// <summary>The address this PC reaches its hub at (it can differ from the one it was paired with: the hub is found
+    /// again on the local network when its address changes).</summary>
+    public Uri? Address => _client?.Address ?? _credentials?.FoundUrl ?? _credentials?.HubUrl;
 
     /// <summary>Turns sharing the library with the paired hub on or off; on catches up at once when connected.</summary>
     public void SetSharesLibrary(bool on)
@@ -208,7 +216,21 @@ public sealed class HubService
 
     private void Connect(HubCredentials credentials)
     {
-        var client = new HubClient(credentials, new HubClientOptions { Device = ThisDevice(_settings), CommandHandler = HandleCommandAsync });
+        var client = new HubClient(credentials, new HubClientOptions
+        {
+            Device = ThisDevice(_settings),
+            CommandHandler = HandleCommandAsync,
+            // The hub's address changed: it is looked for by its id. Not for this PC's own hub, which is at loopback.
+            Locate = credentials.HubUrl.IsLoopback || _demo ? null
+                : (wanted, stop) => HubDiscovery.FindAsync(wanted, TimeSpan.FromSeconds(3), stop),
+        });
+        client.AddressChanged += changed => _ui.TryEnqueue(() =>
+        {
+            if (!ReferenceEquals(_client, client)) return;
+            _credentials = changed;
+            _secrets.Write(_secretName, JsonSerializer.SerializeToUtf8Bytes(changed));
+            RaiseChanged();
+        });
         client.ConnectionStateChanged += state =>
         {
             Log.Info($"hub: {state.ToString().ToLowerInvariant()}");
@@ -225,9 +247,10 @@ public sealed class HubService
             _libraryStartedOver |= startOver;
             if (startOver) Log.Info("hub: fetching the whole library again: mixes.json or play-log.json was damaged");
             library = new LibrarySync(_mixes, _playLog, Path.Combine(AppServices.DataDirectory, _demo ? "hub-library-demo" : "hub-library", LibrarySync.StateFileName(credentials.HubId)), startOver,
-                _transitions, _settings.Values.Flow);
+                _transitions, _settings.Values.Flow, credentials.DeviceId);
         }
         _library = library;
+        _tooLargeToShare = [];
         client.Welcomed += _ =>
         {
             _lastPublished = "";
@@ -314,6 +337,8 @@ public sealed class HubService
                 BindAddress = _demo ? "127.0.0.1" : "*",
                 Mdns = !_demo,
             }, new LogBridge()));
+            // Another network: the address shown and the pairing link follow.
+            _host.PublicUrlChanged += _ => RaiseChanged();
             Log.Info($"hub: hosting {_host.Info.Name} on port {_host.Port}, pairing links point to {_host.PublicUrl?.ToString() ?? "(loopback only)"}");
             // This PC joins its own hub (over loopback), unless it's already paired with it.
             if (_credentials is { } c && c.HubId == _host.Info.Id && _host.Devices.Any(d => d.Id == c.DeviceId))
@@ -471,6 +496,7 @@ public sealed class HubService
         {
             var since = library!.Revision;
             var received = 0;
+            var everything = false;
             while (true)
             {
                 var page = await client.LibrarySyncAsync(since);
@@ -478,9 +504,14 @@ public sealed class HubService
                 library.Apply(page.Records.Select(FromHub));
                 received += page.Records.Count;
                 since = page.Revision;
-                library.SetRevision(since);
-                if (!page.More) break;
+                // While everything is fetched once more, what was seen before stays seen.
+                if (!everything || !page.More) library.SetRevision(since);
+                if (page.More) continue;
+                if (!library.NeedsEverything || everything) break;
+                everything = true;
+                since = 0;
             }
+            if (library.GiveUpOnParts() is > 0 and var missing) Log.Info($"hub: library: {missing} playlist(s) without all of their parts");
             if (received > 0) Log.Info($"hub: library: took {received} change(s) from the other devices");
             await PushLibraryAsync(afterCatchUp: true);
         }
@@ -506,7 +537,9 @@ public sealed class HubService
         if (!IsCurrent(client, library) || !SharesLibrary) return;
         library!.Apply(change.Records.Select(FromHub));
         // While catching up the pages before it may still be missing: the catch-up moves the revision on.
-        if (!_catchingUp && change.Revision > library.Revision) library.SetRevision(change.Revision);
+        if (_catchingUp) return;
+        if (change.Revision > library.Revision) library.SetRevision(change.Revision);
+        if (library.NeedsEverything) _ = CatchUpAsync(client, library);
     }
 
     private void ScheduleLibraryPush()
@@ -554,32 +587,66 @@ public sealed class HubService
 
     private async Task PushOnceAsync(HubClient client, LibrarySync library)
     {
-        int mixes = 0, plays = 0, transitions = 0;
-        var pending = library.PendingMixes(out var tooBig);
-        if (tooBig > 0) Log.Info($"hub: library: {tooBig} playlist(s) too big to share");
-        foreach (var batch in pending)
+        // Whatever goes wrong with the playlists, the plays and transitions still go.
+        var mixes = await PutAsync(client, library, "playlists", () =>
         {
-            await client.LibraryPutAsync([.. batch.Select(ToHub)]);
-            if (!IsCurrent(client, library)) return;
-            library.Sent(batch);
-            mixes += batch.Count;
-        }
-        foreach (var batch in library.PendingPlays())
-        {
-            await client.LibraryPutAsync([.. batch.Select(ToHub)]);
-            if (!IsCurrent(client, library)) return;
-            library.Sent(batch);
-            plays += batch.Count;
-        }
-        foreach (var batch in library.PendingTransitions())
-        {
-            await client.LibraryPutAsync([.. batch.Select(ToHub)]);
-            if (!IsCurrent(client, library)) return;
-            library.Sent(batch);
-            transitions += batch.Count;
-        }
+            var pending = library.PendingMixes(out var tooLarge);
+            if (tooLarge.Count > 0) Log.Info($"hub: library: {tooLarge.Count} playlist(s) too large to share");
+            if (!tooLarge.SequenceEqual(_tooLargeToShare))
+            {
+                _tooLargeToShare = tooLarge;
+                RaiseChanged();
+            }
+            return pending;
+        });
+        var plays = await PutAsync(client, library, "plays", library.PendingPlays);
+        var transitions = await PutAsync(client, library, "transitions", library.PendingTransitions);
         if (mixes > 0 || plays > 0 || transitions > 0)
             Log.Info($"hub: library: sent {mixes} playlist change(s), {plays} play(s) and {transitions} transition change(s)");
+    }
+
+    /// <summary>Sends records in order. One the hub refuses is left out and the rest go on. Returns how many it took.</summary>
+    private async Task<int> PutAsync(HubClient client, LibrarySync library, string what, Func<IReadOnlyList<IReadOnlyList<SharedRecord>>> pending)
+    {
+        var sent = 0;
+        if (!IsCurrent(client, library)) return sent;
+        try
+        {
+            foreach (var batch in pending())
+            {
+                try
+                {
+                    await client.LibraryPutAsync([.. batch.Select(ToHub)]);
+                    if (!IsCurrent(client, library)) return sent;
+                    library.Sent(batch);
+                    sent += batch.Count;
+                }
+                catch (HubException e) when (e.Code == H.ErrorCodes.BadRequest)
+                {
+                    Log.Info($"hub: library: the hub refused {batch.Count} record(s): {e.Message}");
+                    if (batch.Count == 1) continue;
+                    // It refuses a message as a whole: the others go on their own.
+                    foreach (var record in batch)
+                    {
+                        try
+                        {
+                            await client.LibraryPutAsync([ToHub(record)]);
+                            if (!IsCurrent(client, library)) return sent;
+                            library.Sent([record]);
+                            sent++;
+                        }
+                        catch (HubException refused) when (refused.Code == H.ErrorCodes.BadRequest)
+                        {
+                        }
+                    }
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Info($"hub: library: sending {what}: {e.Message}");
+        }
+        return sent;
     }
 
     private static H.LibraryRecord ToHub(SharedRecord record) => new()
@@ -588,11 +655,11 @@ public sealed class HubService
         Id = record.Id,
         UpdatedAt = record.UpdatedAt,
         Deleted = record.Deleted,
-        Data = record.Data is { } data ? JsonDocument.Parse(data.ToJsonString()).RootElement.Clone() : null,
+        Data = record.Data is { } data ? JsonDocument.Parse(SharedRecords.Text(data)).RootElement.Clone() : null,
     };
 
     private static SharedRecord FromHub(H.LibraryRecord record) => new(record.Collection, record.Id, record.UpdatedAt, record.Deleted,
-        record.Data is { ValueKind: JsonValueKind.Object or JsonValueKind.Array } data ? JsonNode.Parse(data.GetRawText()) : null);
+        record.Data is { ValueKind: JsonValueKind.Object or JsonValueKind.Array } data ? JsonNode.Parse(data.GetRawText()) : null, record.DeviceId);
 
     // ---------------------------------------------------------------------------------------------------------
     // Commands from other devices

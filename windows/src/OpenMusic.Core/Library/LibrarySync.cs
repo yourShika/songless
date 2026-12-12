@@ -6,15 +6,18 @@ namespace OpenMusic.Core.Library;
 // Port of the record handling in iOS/OpenMusic/Hub/HubLibrarySync.swift. hub/PROTOCOL.md section 7a is the wire format;
 // the shapes here must stay byte-for-byte what the iPhone sends, since both read each other's records.
 
-/// <summary>A shared record as the Songless Hub carries it (<c>LibraryRecord</c> without the hub's own fields).</summary>
-public sealed record SharedRecord(string Collection, string Id, long UpdatedAt, bool Deleted = false, JsonNode? Data = null);
+/// <summary>A shared record as the Songless Hub carries it (<c>LibraryRecord</c>).</summary>
+/// <param name="DeviceId">The device that sent it (the hub says so); null for a record to send.</param>
+public sealed record SharedRecord(string Collection, string Id, long UpdatedAt, bool Deleted = false, JsonNode? Data = null, string? DeviceId = null);
 
-/// <summary>The records Songless shares through the hub: playlists (<c>mix</c>), plays (<c>play</c>) and Flow's
-/// transitions (<c>transition</c>, <see cref="TransitionLedger"/>).</summary>
+/// <summary>The records Songless shares through the hub: playlists (<c>mix</c>, large ones in parts: <see cref="MixRecords"/>),
+/// plays (<c>play</c>) and Flow's transitions (<c>transition</c>, <see cref="TransitionLedger"/>).</summary>
 public static class SharedRecords
 {
     public const string MixCollection = "mix";
     public const string PlayCollection = "play";
+    /// <summary>The record among the plays that says every play up to then was taken out of the statistics.</summary>
+    public const string PlaysClearedId = "cleared";
 
     /// <summary>The hub refuses a record whose data is larger than this (its JSON text).</summary>
     public const int MaxDataLength = 512 * 1024;
@@ -27,7 +30,8 @@ public static class SharedRecords
 
     /// <summary><c>{ title, tracks, created, updated, about?, cover?, pinned? }</c>, dates as Unix ms (<c>updated</c> whole
     /// seconds × 1000); <c>cover</c> is the JPEG as base64 (Swift's <c>Data</c>). The optional ones are left out when unset.</summary>
-    public static SharedRecord ForMix(Mix mix)
+    /// <param name="madeFrom">The version (Unix seconds) it was made from, sent as <c>base</c> (ms); null when not known.</param>
+    public static SharedRecord ForMix(Mix mix, long? madeFrom = null)
     {
         var data = new JsonObject
         {
@@ -39,19 +43,33 @@ public static class SharedRecords
         if (mix.About is { } about) data["about"] = about;
         if (mix.Cover is { Length: > 0 } cover) data["cover"] = Convert.ToBase64String(cover);
         if (mix.Pinned is { } pinned) data["pinned"] = pinned.ToUnixTimeMilliseconds();
+        if (madeFrom is { } version) data["base"] = version * 1000;
         return new(MixCollection, MixId(mix.Id), Version(mix) * 1000, Data: data);
     }
 
     /// <summary>A deleted playlist: <c>deleted: true</c>, no data, the removal's time.</summary>
     public static SharedRecord Removal(Guid id, DateTimeOffset at) => new(MixCollection, MixId(id), at.ToUnixTimeSeconds() * 1000, Deleted: true);
 
-    /// <summary><c>{ track, at, seconds }</c>, <c>at</c> as Unix ms (whole seconds × 1000); id <c>&lt;provider&gt;:&lt;id&gt;@&lt;unix seconds&gt;</c>.</summary>
-    public static SharedRecord ForPlay(PlayLog.Play play) => new(PlayCollection, play.Id, play.At.ToUnixTimeSeconds() * 1000, Data: new JsonObject
+    /// <summary><c>{ track, at, seconds }</c>, <c>at</c> as Unix ms (whole seconds × 1000); id <c>&lt;provider&gt;:&lt;id&gt;@&lt;unix seconds&gt;</c>.
+    /// <c>updatedAt</c> is when it played, or when it was put back after it had been removed.</summary>
+    public static SharedRecord ForPlay(PlayLog.Play play) => new(PlayCollection, play.Id, play.Version * 1000, Data: new JsonObject
     {
         ["track"] = TrackNode(play.Track),
         ["at"] = play.At.ToUnixTimeSeconds() * 1000,
         ["seconds"] = play.Seconds,
     });
+
+    /// <summary>A play taken out of the statistics: <c>deleted: true</c>, no data, when it was removed.</summary>
+    public static SharedRecord PlayRemoval(PlayRemovals.Removal removal) => new(PlayCollection, removal.Id, removal.Removed * 1000, Deleted: true);
+
+    /// <summary>Every play up to <paramref name="before"/> (Unix seconds) was taken out: <c>{ before }</c> as Unix ms.</summary>
+    public static SharedRecord PlaysCleared(long before) =>
+        new(PlayCollection, PlaysClearedId, before * 1000, Data: new JsonObject { ["before"] = before * 1000 });
+
+    /// <summary>The JSON text of a record's data, as it goes to the hub.</summary>
+    public static string Text(JsonNode data) => data.ToJsonString(Relaxed);
+
+    private static readonly JsonSerializerOptions Relaxed = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>A playlist from another device's record (ids in any case). Null when the data isn't a playlist.</summary>
     public static Mix? MixFrom(Guid id, JsonNode? data, long updatedAt = 0)
@@ -173,9 +191,9 @@ public static class SharedRecords
         return node;
     }
 
-    private static string? String(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+    internal static string? String(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 
-    private static long? Long(JsonNode? node)
+    internal static long? Long(JsonNode? node)
     {
         if (node is not JsonValue v) return null;
         if (v.TryGetValue<long>(out var l)) return l;
@@ -188,8 +206,9 @@ public static class SharedRecords
 /// The Songless playlists, plays and transitions on one hub: what this PC has seen of the hub (its revision, and the
 /// version of each playlist and transition the hub has from here or sent here, saved per hub), records from the hub
 /// applied to <see cref="MixStore"/>, <see cref="PlayLog"/> and <see cref="FlowSettings"/> (through
-/// <see cref="TransitionLedger"/>), and the records to send. The newest change of a playlist or transition wins; plays
-/// only add up.
+/// <see cref="TransitionLedger"/>), and the records to send. The newest change of a playlist or transition wins; a playlist
+/// changed on two devices at once is merged (<see cref="MixMerge"/>); plays add up, except the ones taken out of the
+/// statistics (<see cref="PlayRemovals"/>).
 /// Single-threaded: use from the UI thread, like the stores. The transport is the app's (HubService).
 /// </summary>
 public sealed class LibrarySync
@@ -211,6 +230,13 @@ public sealed class LibrarySync
     private readonly FlowSettings? _flow;
     /// <summary>The time (Unix ms) of each transition the hub has from here or sent here, by record id.</summary>
     private readonly Dictionary<string, long> _knownTransitions = new(StringComparer.Ordinal);
+    private readonly string? _deviceId;
+    /// <summary>Playlists that came in parts.</summary>
+    private readonly MixInbox _inbox = new();
+    /// <summary>Each playlist as it was in the version this PC and the hub last had in common, by uppercase id.</summary>
+    private readonly Dictionary<string, MixSnapshot> _bases = new(StringComparer.Ordinal);
+    /// <summary>The parts the hub has of each large playlist.</summary>
+    private readonly Dictionary<string, MixParts> _parts = new(StringComparer.Ordinal);
 
     /// <param name="statePath">This hub's state file, or null to keep it in memory.</param>
     /// <param name="startOver">Forget what the hub was known to have (revision 0, no versions), so the next catch-up
@@ -218,9 +244,11 @@ public sealed class LibrarySync
     /// (the newest version of each playlist still wins).</param>
     /// <param name="transitions">Flow's transitions and their times; null leaves transitions out (records of them are
     /// skipped and none are sent).</param>
+    /// <param name="deviceId">This PC's id on the hub: its own records come back in a catch-up.</param>
     public LibrarySync(MixStore mixes, PlayLog plays, string? statePath, bool startOver = false, TransitionLedger? transitions = null,
-        FlowSettings? flow = null)
+        FlowSettings? flow = null, string? deviceId = null)
     {
+        _deviceId = deviceId;
         _mixes = mixes;
         _plays = plays;
         _statePath = statePath;
@@ -233,6 +261,13 @@ public sealed class LibrarySync
         // start sees no problem and would otherwise read the old revision back if the hub isn't reached before then.
         if (startOver) Save();
         else Load();
+        // Playlists that are as the hub has them, from before this was kept.
+        foreach (var mix in _mixes.All)
+        {
+            var key = SharedRecords.MixId(mix.Id);
+            if (_known.GetValueOrDefault(key) == SharedRecords.Version(mix) && _bases.GetValueOrDefault(key)?.Version != SharedRecords.Version(mix))
+                _bases[key] = MixSnapshot.Of(mix);
+        }
     }
 
     /// <summary>The hub revision this PC has seen (0: nothing yet).</summary>
@@ -243,6 +278,18 @@ public sealed class LibrarySync
 
     /// <summary>The time (Unix ms) of each transition the hub has from here or sent here, by record id.</summary>
     public IReadOnlyDictionary<string, long> KnownTransitions => _knownTransitions;
+
+    /// <summary>A large playlist came without all of its parts (they were seen before Songless was closed, their playlist
+    /// only now): everything has to be fetched from the hub once more, then it is whole.</summary>
+    public bool NeedsEverything => _inbox.Incomplete.Count > 0;
+
+    /// <summary>Everything was fetched and parts are still missing; their number. The device that has them sends them again.</summary>
+    public int GiveUpOnParts()
+    {
+        var missing = _inbox.Incomplete.Count;
+        _inbox.GiveUp();
+        return missing;
+    }
 
     public void SetRevision(long revision)
     {
@@ -255,26 +302,36 @@ public sealed class LibrarySync
     public void Apply(IEnumerable<SharedRecord> records)
     {
         var plays = new List<PlayLog.Play>();
+        var removedPlays = new List<(string Id, long At)>();
+        long? clearedBefore = null;
         var transitions = new List<SharedRecord>();
         var knownChanged = false;
         foreach (var record in records)
         {
             switch (record.Collection)
             {
+                case MixRecords.PartCollection:
+                    if (TakePart(record)) knownChanged = true;
+                    _inbox.TakePart(record);
+                    break;
                 case SharedRecords.MixCollection:
-                    if (!Guid.TryParse(record.Id, out var id)) continue;
-                    if (record.Deleted) _mixes.RemoveRemote(id, DateTimeOffset.FromUnixTimeMilliseconds(record.UpdatedAt));
-                    else if (SharedRecords.MixFrom(id, record.Data, record.UpdatedAt) is { } mix) _mixes.ApplyRemote(mix);
-                    var key = SharedRecords.MixId(id);
-                    var version = record.UpdatedAt / 1000;
-                    if (version > _known.GetValueOrDefault(key))
-                    {
-                        _known[key] = version;
-                        knownChanged = true;
-                    }
+                    if (Guid.TryParse(record.Id, out var id) && ApplyMix(id, record)) knownChanged = true;
                     break;
                 case SharedRecords.PlayCollection:
-                    if (!record.Deleted && SharedRecords.PlayFrom(record.Data) is { } play) plays.Add(play);
+                    if (record.Deleted)
+                    {
+                        removedPlays.Add((record.Id, record.UpdatedAt / 1000));
+                    }
+                    else if (record.Id == SharedRecords.PlaysClearedId)
+                    {
+                        if (SharedRecords.Long((record.Data as JsonObject)?["before"]) is { } before) clearedBefore = Math.Max(clearedBefore ?? 0, before / 1000);
+                    }
+                    else if (SharedRecords.PlayFrom(record.Data) is { } play)
+                    {
+                        // Newer than the play itself: put back after it had been removed.
+                        var at = record.UpdatedAt / 1000;
+                        plays.Add(at > play.Second ? play with { Restored = DateTimeOffset.FromUnixTimeSeconds(at) } : play);
+                    }
                     break;
                 case TransitionLedger.Collection:
                     if (_transitions is null) continue;
@@ -292,32 +349,88 @@ public sealed class LibrarySync
         // Into the settings before the hub's times are saved: what the hub has is what this PC has then.
         if (transitions.Count > 0) _transitions!.Apply(_flow!, transitions);
         if (knownChanged) Save();
+        if (removedPlays.Count > 0 || clearedBefore is not null) _plays.ApplyRemote(removedPlays, clearedBefore);
         if (plays.Count > 0) _plays.MergeRemote(plays);
     }
 
-    /// <summary>Playlists changed or deleted here since the hub last had them, in puts (at most
-    /// <see cref="MixesPerPut"/> and about <see cref="BytesPerPut"/> each). A playlist too big for the hub is left out
-    /// (<paramref name="tooBig"/> counts them). Call <see cref="Sent"/> after each put.</summary>
-    public IReadOnlyList<IReadOnlyList<SharedRecord>> PendingMixes(out int tooBig)
+    /// <summary>A playlist from the hub. Whether what the hub is known to have changed.</summary>
+    private bool ApplyMix(Guid id, SharedRecord record)
     {
-        tooBig = 0;
+        var key = SharedRecords.MixId(id);
+        var version = record.UpdatedAt / 1000;
+        var known = _known.GetValueOrDefault(key);
+        if (record.Deleted)
+        {
+            _mixes.RemoveRemote(id, DateTimeOffset.FromUnixTimeSeconds(version));
+            _inbox.Forget(key);
+            return HubHas(key, version, null);
+        }
+        var taken = _inbox.Take(id, record);
+        if (taken.Outcome == MixInbox.Outcome.Waiting) return false;
+        if (taken.Mix is not { } mix) return HubHas(key, version, null);
+        var local = _mixes.Get(id);
+        // Too large to come along: the cover here stays.
+        if (taken.CoverMissing) mix = mix with { Cover = local?.Cover };
+        var own = record.DeviceId is not null && record.DeviceId == _deviceId;
+        if (MixMerge.ArrivalOf(mix, taken.MadeFrom, own, local, known) == MixMerge.Arrival.Merge)
+            _mixes.MergeRemote(mix, _bases.GetValueOrDefault(key) is { } common && common.Version == known ? common : null);
+        else if (!_mixes.ApplyRemote(mix) && known == 0 && !own)
+            _mixes.KeepEarlier(mix);
+        return HubHas(key, version, MixSnapshot.Of(mix));
+    }
+
+    /// <summary>The hub has this version of a playlist (from here or from another device), unless it is known to have a later
+    /// one already: a put may have waited while a change came in.</summary>
+    private bool HubHas(string key, long version, MixSnapshot? snapshot)
+    {
+        if (version < _known.GetValueOrDefault(key)) return false;
+        _known[key] = version;
+        if (snapshot is null) _bases.Remove(key);
+        else _bases[key] = snapshot;
+        return true;
+    }
+
+    private bool TakePart(SharedRecord record)
+    {
+        if (MixRecords.PartOf(record) is not var (mix, key)) return false;
+        var before = _parts.GetValueOrDefault(mix) ?? new MixParts();
+        var after = before.Take(key, record.Deleted);
+        if (after == before) return false;
+        if (after.IsEmpty) _parts.Remove(mix);
+        else _parts[mix] = after;
+        return true;
+    }
+
+    /// <summary>The snapshots of the playlists in the last <see cref="PendingMixes"/>, until <see cref="Sent"/>.</summary>
+    private readonly Dictionary<string, MixSnapshot> _sending = new(StringComparer.Ordinal);
+
+    /// <summary>Playlists changed or deleted here since the hub last had them, in puts (at most
+    /// <see cref="MixesPerPut"/> and about <see cref="BytesPerPut"/> each), large ones in parts (<see cref="MixRecords"/>).
+    /// One too large even for that is left out (<paramref name="leftOut"/> has their names). Call <see cref="Sent"/> after
+    /// each put.</summary>
+    public IReadOnlyList<IReadOnlyList<SharedRecord>> PendingMixes(out IReadOnlyList<string> leftOut)
+    {
+        var tooLarge = new List<string>();
+        leftOut = tooLarge;
+        _sending.Clear();
         var records = new List<(SharedRecord Record, int Size)>();
         foreach (var mix in _mixes.All)
         {
-            if (SharedRecords.Version(mix) <= _known.GetValueOrDefault(SharedRecords.MixId(mix.Id))) continue;
-            var record = SharedRecords.ForMix(mix);
-            var size = record.Data!.ToJsonString().Length;
-            if (size > SharedRecords.MaxDataLength)
+            var key = SharedRecords.MixId(mix.Id);
+            if (SharedRecords.Version(mix) <= _known.GetValueOrDefault(key) || _inbox.Incomplete.Contains(key)) continue;
+            if (MixRecords.Pack(mix, _known.TryGetValue(key, out var known) ? known : null, _parts.GetValueOrDefault(key)) is not { } some)
             {
-                tooBig++;
+                tooLarge.Add(mix.Title);
                 continue;
             }
-            records.Add((record, size));
+            records.AddRange(some.Select(r => (r, r.Data is { } data ? MixRecords.Size(data) : 0)));
+            _sending[key] = MixSnapshot.Of(mix);
         }
         foreach (var (id, at) in _mixes.Removed)
         {
-            if (_mixes.Get(id) is not null || at.ToUnixTimeSeconds() <= _known.GetValueOrDefault(SharedRecords.MixId(id))) continue;
-            records.Add((SharedRecords.Removal(id, at), 0));
+            var key = SharedRecords.MixId(id);
+            if (_mixes.Get(id) is not null || at.ToUnixTimeSeconds() <= _known.GetValueOrDefault(key)) continue;
+            records.AddRange(MixRecords.Removal(id, at, _parts.GetValueOrDefault(key)).Select(r => (r, 0)));
         }
         var batches = new List<IReadOnlyList<SharedRecord>>();
         var batch = new List<SharedRecord>();
@@ -362,20 +475,33 @@ public sealed class LibrarySync
         return batches;
     }
 
-    /// <summary>Plays not on the hub yet, in puts of <see cref="PlaysPerPut"/>.</summary>
+    /// <summary>Plays taken out of the statistics and plays not on the hub yet, in puts of <see cref="PlaysPerPut"/>.</summary>
     public IReadOnlyList<IReadOnlyList<SharedRecord>> PendingPlays() =>
-        [.. _plays.Unsynced.Chunk(PlaysPerPut).Select(chunk => (IReadOnlyList<SharedRecord>)[.. chunk.Select(SharedRecords.ForPlay)])];
+    [
+        .. _plays.Removals.UnsyncedClear is { } before ? (IReadOnlyList<SharedRecord>[])[[SharedRecords.PlaysCleared(before)]] : [],
+        .. _plays.Removals.Unsynced.Chunk(PlaysPerPut).Select(chunk => (IReadOnlyList<SharedRecord>)[.. chunk.Select(SharedRecords.PlayRemoval)]),
+        .. _plays.Unsynced.Chunk(PlaysPerPut).Select(chunk => (IReadOnlyList<SharedRecord>)[.. chunk.Select(SharedRecords.ForPlay)]),
+    ];
 
     /// <summary>The hub has these records now (it took them, or had them already or newer).</summary>
     public void Sent(IEnumerable<SharedRecord> records)
     {
         var knownChanged = false;
         var plays = new List<string>();
+        var removedPlays = new List<(string Id, long At)>();
+        long? cleared = null;
         foreach (var record in records)
         {
             if (record.Collection == SharedRecords.PlayCollection)
             {
-                plays.Add(record.Id);
+                if (record.Deleted) removedPlays.Add((record.Id, record.UpdatedAt / 1000));
+                else if (record.Id == SharedRecords.PlaysClearedId) cleared = record.UpdatedAt / 1000;
+                else plays.Add(record.Id);
+                continue;
+            }
+            if (record.Collection == MixRecords.PartCollection)
+            {
+                knownChanged |= TakePart(record);
                 continue;
             }
             if (record.Collection == TransitionLedger.Collection)
@@ -386,16 +512,15 @@ public sealed class LibrarySync
                 continue;
             }
             if (record.Collection != SharedRecords.MixCollection) continue;
-            var version = record.UpdatedAt / 1000;
-            if (version <= _known.GetValueOrDefault(record.Id)) continue;
-            _known[record.Id] = version;
-            knownChanged = true;
+            knownChanged |= HubHas(record.Id, record.UpdatedAt / 1000, record.Deleted ? null : _sending.GetValueOrDefault(record.Id));
         }
         if (knownChanged) Save();
         if (plays.Count > 0) _plays.MarkSynced(plays);
+        if (removedPlays.Count > 0 || cleared is not null) _plays.MarkRemovalsSynced(removedPlays, cleared);
     }
 
-    // MARK: State file: { "revision": n, "mixes": { "UUID": unix seconds }, "transitions": { "song:…": unix ms } }
+    // MARK: State file: { "revision": n, "mixes": { "UUID": unix seconds }, "transitions": { "song:…": unix ms },
+    // "bases": { "UUID": MixSnapshot }, "parts": { "UUID": { "songs": n, "cover": bool } } }
 
     private void Load()
     {
@@ -410,6 +535,14 @@ public sealed class LibrarySync
             if (root["transitions"] is JsonObject transitions)
                 foreach (var (key, value) in transitions)
                     if (value is JsonValue v && v.TryGetValue<long>(out var at)) _knownTransitions[key] = at;
+            if (root["bases"] is JsonObject bases)
+                foreach (var (key, value) in bases)
+                    if (MixSnapshot.From(value) is { } snapshot) _bases[key] = snapshot;
+            if (root["parts"] is JsonObject parts)
+                foreach (var (key, value) in parts)
+                    if (value is JsonObject p)
+                        _parts[key] = new MixParts((int)Math.Clamp(SharedRecords.Long(p["songs"]) ?? 0, 0, MixRecords.MaxParts),
+                            p["cover"] is JsonValue c && c.TryGetValue<bool>(out var cover) && cover);
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -430,6 +563,15 @@ public sealed class LibrarySync
             var transitions = new JsonObject();
             foreach (var (key, at) in _knownTransitions.OrderBy(p => p.Key, StringComparer.Ordinal)) transitions[key] = at;
             root["transitions"] = transitions;
+        }
+        var bases = new JsonObject();
+        foreach (var (key, snapshot) in _bases.OrderBy(p => p.Key, StringComparer.Ordinal)) bases[key] = snapshot.ToNode();
+        root["bases"] = bases;
+        if (_parts.Count > 0)
+        {
+            var parts = new JsonObject();
+            foreach (var (key, part) in _parts.OrderBy(p => p.Key, StringComparer.Ordinal)) parts[key] = new JsonObject { ["songs"] = part.Songs, ["cover"] = part.Cover };
+            root["parts"] = parts;
         }
         try
         {

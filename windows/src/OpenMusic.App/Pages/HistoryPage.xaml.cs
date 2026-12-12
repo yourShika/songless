@@ -15,7 +15,8 @@ namespace OpenMusic.App.Pages;
 /// <summary>
 /// History: the songs the listener heard, newest first, from every service (iOS HistoryTab), by day with the time each
 /// was played. A song counts after 30 s (or half its length). Double-click one to play the history from there; Remove
-/// from History (or Delete) takes songs out, Clear History all of them, each with Undo.
+/// from History (or Delete) takes songs out, Clear History all of them (and, if wanted, every play in Stats), each with
+/// Undo.
 /// </summary>
 public sealed partial class HistoryPage : Page
 {
@@ -40,7 +41,7 @@ public sealed partial class HistoryPage : Page
         _clear.Content = Strings.T("Clear History");
         _clear.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_clear, "ClearHistory");
-        _clear.Click += (_, _) => Clear();
+        _clear.Click += async (_, _) => await AskClearAsync();
         // win-n-data: Stats (and the Recap) open from here, as on the iPhone.
         var stats = new Button
         {
@@ -121,19 +122,54 @@ public sealed partial class HistoryPage : Page
     private void Remove(IReadOnlyList<TrackRow> rows)
     {
         var player = App.Services.Player;
+        var log = App.Services.PlayLog;
         var before = player.RecentlyPlayed.ToList();
-        player.RemoveFromHistory(rows.Select(r => r.Track.Id));
-        App.Services.Undo.Register(Strings.T("Remove from History"), () => player.MergeHistory(before));
+        var ids = rows.Select(r => r.Track.Id).ToHashSet();
+        player.RemoveFromHistory(ids);
+        var plays = log.Forget(before.Where(p => ids.Contains(p.Track.Id)));
+        App.Services.Undo.Register(Strings.T("Remove from History"), () =>
+        {
+            player.MergeHistory(before);
+            log.Restore(plays);
+        });
         var what = rows.Count == 1 ? rows[0].Title : Strings.F("{0} songs", rows.Count);
         ShellPage.Current.ShowNotice(Strings.F("Removed “{0}” from History", what), InfoBarSeverity.Informational, Strings.T("Undo"), () => ShellPage.Current.Undo());
     }
 
-    private void Clear()
+    /// <summary>Clear History: the list only, or the statistics with it (iOS HistoryTab).</summary>
+    private async Task AskClearAsync()
+    {
+        var answer = await Dialogs.ShowAsync(ClearDialog());
+        if (answer != ContentDialogResult.None) Clear(statistics: answer == ContentDialogResult.Secondary);
+    }
+
+    private static ContentDialog ClearDialog() => new()
+    {
+        Title = Strings.T("Clear your listening history?"),
+        Content = new TextBlock
+        {
+            Text = Strings.T("History Only: Stats and Recap stay as they are. History and Statistics: every play counted so far is removed too, also on the devices that share a hub with this one. Your playlists, likes and downloads stay."),
+            TextWrapping = TextWrapping.Wrap,
+        },
+        PrimaryButtonText = Strings.T("History Only"),
+        SecondaryButtonText = Strings.T("History and Statistics"),
+        CloseButtonText = Strings.Get("Cancel", "Cancel"),
+        DefaultButton = ContentDialogButton.Close,
+    };
+
+    private void Clear(bool statistics)
     {
         var player = App.Services.Player;
+        var log = App.Services.PlayLog;
         var before = player.RecentlyPlayed.ToList();
+        var plays = log.Plays.ToList();
         player.ClearHistory();
-        App.Services.Undo.Register(Strings.T("Clear History"), () => player.MergeHistory(before));
+        if (statistics) log.ForgetAll();
+        App.Services.Undo.Register(Strings.T("Clear History"), () =>
+        {
+            player.MergeHistory(before);
+            if (statistics) log.Restore(plays);
+        });
         ShellPage.Current.ShowNotice(Strings.T("Cleared History"), InfoBarSeverity.Informational, Strings.T("Undo"), () => ShellPage.Current.Undo());
     }
 }

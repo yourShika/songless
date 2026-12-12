@@ -36,6 +36,9 @@ public class BackupTests
         Assert.Empty(BackupSettings.Read(backup.Settings, state));
         mixes.MergeRemoved(state.RemovedMixes);
 
+        // A restored playlist counts as changed now, so a hub doesn't bring its own version back.
+        Assert.All(backup.Playlists, p => Assert.True(mixes.Get(p.Id)!.Updated > p.Updated));
+
         // What Windows took.
         Assert.Equal(backup.History.Select(p => p.Track.Id), player.RecentlyPlayed.Select(p => p.Track.Id));
         Assert.False(state.Autoplay);
@@ -68,7 +71,7 @@ public class BackupTests
         var again = new SonglessBackup
         {
             Created = backup.Created,
-            Playlists = mixes.All,
+            Playlists = [.. mixes.All.Select(m => m with { Updated = backup.Playlists.Single(p => p.Id == m.Id).Updated })],
             History = player.RecentlyPlayed,
             Plays = log.Plays,
             Settings = BackupSettings.Write(state),

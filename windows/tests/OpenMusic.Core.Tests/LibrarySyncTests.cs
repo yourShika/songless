@@ -201,17 +201,28 @@ public class LibrarySyncTests
         var provider = new MockProvider(ProviderId.YouTubeMusic);
         player.Register(provider);
         var log = new PlayLog(null);
-        player.OnHistoryRemoved = log.Forget;
         player.OnHistoryMerged = log.Merge;
         var tracks = provider.SampleTracks(3);
         player.MergeHistory(tracks.Select((t, i) => new PlayedTrack(t, T0.AddMinutes(-i))));
         Assert.Equal(3, log.Plays.Count);
+        // As HistoryPage does it: Remove takes the plays out too.
+        log.Forget(player.RecentlyPlayed.Where(p => p.Track.Id == tracks[1].Id).ToList());
         player.RemoveFromHistory([tracks[1].Id]);
         Assert.Equal(2, log.Plays.Count);
         var before = player.RecentlyPlayed.ToList();
+        var plays = log.Plays.ToList();
+        // History Only: the statistics stay.
         player.ClearHistory();
+        Assert.Equal(2, log.Plays.Count);
+        player.MergeHistory(before);
+        Assert.Equal(2, log.Plays.Count);
+        // History and Statistics: the list coming back alone doesn't count the plays again, their Undo does.
+        player.ClearHistory();
+        log.ForgetAll();
         Assert.Empty(log.Plays);
-        player.MergeHistory(before);                     // Undo
+        player.MergeHistory(before);
+        Assert.Empty(log.Plays);
+        Assert.Equal(2, log.Restore(plays));
         Assert.Equal(2, log.Plays.Count);
         return Task.CompletedTask;
     });
@@ -343,7 +354,7 @@ public class LibrarySyncTests
 
             // Only "Mine" goes out: the others came from the hub.
             var batch = Assert.Single(sync.PendingMixes(out var tooBig));
-            Assert.Equal(0, tooBig);
+            Assert.Empty(tooBig);
             Assert.Equal(SharedRecords.MixId(mine.Id), Assert.Single(batch).Id);
             sync.Sent(batch);
             Assert.Empty(sync.PendingMixes(out _));
@@ -380,14 +391,20 @@ public class LibrarySyncTests
         for (var i = 0; i < 25; i++) mixes.Create($"Small {i}", MakeTracks(2, $"s{i}_"));
         for (var i = 0; i < 3; i++) mixes.Create($"Big {i}", MakeTracks(1500, $"b{i}_"));
         var batches = sync.PendingMixes(out var tooBig);
-        Assert.Equal(0, tooBig);
+        Assert.Empty(tooBig);
         Assert.Equal(28, batches.Sum(b => b.Count));
         Assert.All(batches, b => Assert.InRange(b.Count, 1, LibrarySync.MixesPerPut));
         Assert.All(batches.Where(b => b.Count > 1), b => Assert.True(b.Sum(r => r.Data!.ToJsonString().Length) <= LibrarySync.BytesPerPut));
 
-        mixes.Create("Huge", MakeTracks(5000, "h"));
-        sync.PendingMixes(out tooBig);
-        Assert.Equal(1, tooBig);
+        // Too large for one record: in parts. Too large even for that: left out, by name, and the others still go.
+        var huge = mixes.Create("Huge", MakeTracks(5000, "h"));
+        mixes.Create("Monster", [MakeTracks(1, "m")[0] with { Title = new string('x', 600_000) }]);
+        batches = sync.PendingMixes(out tooBig);
+        Assert.Equal(["Monster"], tooBig);
+        var sent = batches.SelectMany(b => b).ToList();
+        Assert.True(sent.Count(r => r.Collection == MixRecords.PartCollection) >= 2);
+        Assert.Contains(sent, r => r.Collection == "mix" && r.Id == SharedRecords.MixId(huge.Id));
+        Assert.Equal(29, sent.Count(r => r.Collection == "mix"));
     }
 
     [Fact]

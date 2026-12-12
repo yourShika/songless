@@ -32,6 +32,10 @@
     <value>Z SoundCloud. Niedostępne na YouTube.</value>
     <comment>From SoundCloud. Not available on YouTube.</comment>
   </data>
+  <data name="T_01E2162D" xml:space="preserve">
+    <value>Usuń wszystkie</value>
+    <comment>Delete All</comment>
+  </data>
   <data name="T_01E26AD2" xml:space="preserve">
     <value>Spotify obecnie odrzuca żądania z {0}. Spróbuj za kilka minut lub zaloguj się własnym Client ID (Ustawienia › Spotify › Zaawansowane).</value>
     <comment>Spotify is turning away requests from {0} right now. Try again in a few minutes, or sign in with your own Client ID (Settings › Spotify › Advanced).</comment>
@@ -99,6 +103,10 @@
   <data name="T_05418D88" xml:space="preserve">
     <value>Format strumienia</value>
     <comment>Stream format</comment>
+  </data>
+  <data name="T_054E125B" xml:space="preserve">
+    <value>Za duże dla huba, tylko na tym iPhonie: {0}</value>
+    <comment>Too large for the hub, only on this iPhone: {0}</comment>
   </data>
   <data name="T_05767C2C" xml:space="preserve">
     <value>Inna aplikacja używa tych klawiszy.</value>
@@ -656,6 +664,10 @@
     <value>Nie udało się wysłać nowego kodu</value>
     <comment>Couldn't send a new code</comment>
   </data>
+  <data name="T_15A015FF" xml:space="preserve">
+    <value>Tylko historia</value>
+    <comment>History Only</comment>
+  </data>
   <data name="T_15C211BD" xml:space="preserve">
     <value>Skieruj aparat na kod QR.</value>
     <comment>Point the camera at the QR code.</comment>
@@ -1119,6 +1131,10 @@
   <data name="T_2661262A" xml:space="preserve">
     <value>Brak strony wykonawcy dla tego utworu</value>
     <comment>No artist page for this song</comment>
+  </data>
+  <data name="T_26A51165" xml:space="preserve">
+    <value>Potem nie da się ich przywrócić. Utwory zostają w swoich serwisach.</value>
+    <comment>They can't be restored after that. The songs stay on their services.</comment>
   </data>
   <data name="T_26BEB928" xml:space="preserve">
     <value>Powtarzaj: wył., wszystkie, jeden</value>
@@ -1820,6 +1836,10 @@
     <value>Obserwujesz: {0}</value>
     <comment>Following {0}</comment>
   </data>
+  <data name="T_3C123D26" xml:space="preserve">
+    <value>Przywrócono wcześniejszą wersję „{0}”</value>
+    <comment>Restored an earlier version of “{0}”</comment>
+  </data>
   <data name="T_3C16FD7A" xml:space="preserve">
     <value>Krok {0}, {1}. {2}</value>
     <comment>Step {0}, {1}. {2}</comment>
@@ -1851,6 +1871,10 @@
   <data name="T_3CB1AEB2" xml:space="preserve">
     <value>Przywrócono playlisty: {0}</value>
     <comment>Restored {0} playlists</comment>
+  </data>
+  <data name="T_3CE49C86" xml:space="preserve">
+    <value>Potem nie da się jej przywrócić. Utwory zostają w swoich serwisach.</value>
+    <comment>It can't be restored after that. The songs stay on their services.</comment>
   </data>
   <data name="T_3CF6BD69" xml:space="preserve">
     <value>Pozycja na {0}</value>
@@ -1951,10 +1975,6 @@
   <data name="T_3FC610D1" xml:space="preserve">
     <value>Przekierowanie</value>
     <comment>Redirect</comment>
-  </data>
-  <data name="T_4002452E" xml:space="preserve">
-    <value>Odtworzone utwory zostaną usunięte z historii na tym iPhonie. Playlisty, polubienia i pobrane zostają.</value>
-    <comment>Songs you played are removed from History on this iPhone. Your playlists, likes and downloads stay.</comment>
   </data>
   <data name="T_4049FB50" xml:space="preserve">
     <value>Jesteś offline. Pobrane utwory nadal grają.</value>
@@ -2260,6 +2280,10 @@
     <value>Konto zmieniło się przed wysłaniem.</value>
     <comment>The account changed before this was sent.</comment>
   </data>
+  <data name="T_4D125E57" xml:space="preserve">
+    <value>Nic nie usunięto</value>
+    <comment>Nothing Deleted</comment>
+  </data>
   <data name="T_4D2CF951" xml:space="preserve">
     <value>Łączenie…</value>
     <comment>Connecting…</comment>
@@ -2411,6 +2435,10 @@
   <data name="T_5256DFC9" xml:space="preserve">
     <value>Korzystasz bez konta</value>
     <comment>Using without an account</comment>
+  </data>
+  <data name="T_52616993" xml:space="preserve">
+    <value>Do {0}</value>
+    <comment>Kept until {0}</comment>
   </data>
   <data name="T_526BD9E4" xml:space="preserve">
     <value>Paruj tylko z hubem, który sam uruchamiasz. Sparowany hub widzi, co gra ten komputer, i może nim sterować.</value>
@@ -2864,6 +2892,10 @@
     <value>Brak albumu dla tego utworu</value>
     <comment>No album for this song</comment>
   </data>
+  <data name="T_61436758" xml:space="preserve">
+    <value>Usunięte playlisty zostają tu przez 30 dni. Po przywróceniu playlista wraca z utworami, także na innych urządzeniach.</value>
+    <comment>Deleted playlists stay here for 30 days. Restoring one brings it back with its songs, on your other devices too.</comment>
+  </data>
   <data name="T_615FEAF2" xml:space="preserve">
     <value>Odsłuchaj przejście</value>
     <comment>Preview Transition</comment>
@@ -2976,6 +3008,10 @@
     <value>Pokaż więcej</value>
     <comment>Show More</comment>
   </data>
+  <data name="T_6479C4F9" xml:space="preserve">
+    <value>Przywróć wcześniejszą wersję</value>
+    <comment>Restore Earlier Version</comment>
+  </data>
   <data name="T_64DDB4CF" xml:space="preserve">
     <value>{0} jest offline.</value>
     <comment>{0} isn't online.</comment>
@@ -3015,6 +3051,10 @@
   <data name="T_669014A6" xml:space="preserve">
     <value>Kliknij prawym przyciskiem utwór, album lub playlistę i wybierz Pobierz, aby słuchać bez internetu.</value>
     <comment>Right-click a song, album or playlist and choose Download to listen without the internet.</comment>
+  </data>
+  <data name="T_669AB38D" xml:space="preserve">
+    <value>Historia i statystyki</value>
+    <comment>History and Statistics</comment>
   </data>
   <data name="T_66A173F8" xml:space="preserve">
     <value>Anuluj wszystkie</value>
@@ -3752,6 +3792,10 @@
     <value>Zaloguj się do YouTube Music, Spotify lub SoundCloud, aby tam przenosić.</value>
     <comment>Sign in to YouTube Music, Spotify or SoundCloud to convert to them.</comment>
   </data>
+  <data name="T_7F43696E" xml:space="preserve">
+    <value>Usunięte playlisty Songless zostają tu przez 30 dni.</value>
+    <comment>Songless playlists you delete stay here for 30 days.</comment>
+  </data>
   <data name="T_7F478485" xml:space="preserve">
     <value>Nic nie trafia z tego iPhone’a do huba, dopóki go nie sparujesz.</value>
     <comment>Nothing leaves this iPhone for a hub until you pair one.</comment>
@@ -3992,6 +4036,10 @@
     <value>Pod tym adresem nie działa serwer synchronizacji {0}.</value>
     <comment>That address doesn't run the {0} sync server.</comment>
   </data>
+  <data name="T_88E77936" xml:space="preserve">
+    <value>Usunąć „{0}” na stałe?</value>
+    <comment>Delete “{0}” for good?</comment>
+  </data>
   <data name="T_890AE052" xml:space="preserve">
     <value>Otwórz {0} na urządzeniu: {1}. Pojawi się prośba o zatwierdzenie tego iPhone’a i ten sam kod.</value>
     <comment>Open {0} on {1}. It asks to approve this iPhone and shows the same code.</comment>
@@ -4079,6 +4127,10 @@
   <data name="T_8C141B56" xml:space="preserve">
     <value>Lubię to</value>
     <comment>Like</comment>
+  </data>
+  <data name="T_8C1A1B16" xml:space="preserve">
+    <value>Przywrócono „{0}”</value>
+    <comment>Restored “{0}”</comment>
   </data>
   <data name="T_8C795379" xml:space="preserve">
     <value>– BPM</value>
@@ -4236,6 +4288,10 @@
     <value>Retro</value>
     <comment>Retro</comment>
   </data>
+  <data name="T_924C13B0" xml:space="preserve">
+    <value>Ostatnio usunięte</value>
+    <comment>Recently Deleted</comment>
+  </data>
   <data name="T_92773890" xml:space="preserve">
     <value>Do lewej</value>
     <comment>Left</comment>
@@ -4319,6 +4375,10 @@
   <data name="T_9615070E" xml:space="preserve">
     <value>Co ostatnio robił Songless. Tokeny logowania są pomijane.</value>
     <comment>What Songless did recently. Sign-in tokens are left out.</comment>
+  </data>
+  <data name="T_963EB4EE" xml:space="preserve">
+    <value>Usuń teraz</value>
+    <comment>Delete Now</comment>
   </data>
   <data name="T_96595CD4" xml:space="preserve">
     <value>Zalogowano</value>
@@ -4767,6 +4827,10 @@
   <data name="T_A61C1A71" xml:space="preserve">
     <value>Wyczyścić historię słuchania?</value>
     <comment>Clear your listening history?</comment>
+  </data>
+  <data name="T_A662E22F" xml:space="preserve">
+    <value>Usunąć wszystkie te playlisty na stałe?</value>
+    <comment>Delete all of these playlists for good?</comment>
   </data>
   <data name="T_A6929293" xml:space="preserve">
     <value>Co nowego</value>
@@ -5368,6 +5432,10 @@
     <value>Wybierz, jak chcesz korzystać z YouTube Music, albo połącz Spotify lub SoundCloud, aby kontynuować.</value>
     <comment>Choose how to use YouTube Music, or connect Spotify or SoundCloud, to continue.</comment>
   </data>
+  <data name="T_BB571653" xml:space="preserve">
+    <value>Za duże dla huba, tylko na tym komputerze: {0}</value>
+    <comment>Too large for the hub, only on this PC: {0}</comment>
+  </data>
   <data name="T_BB6972BB" xml:space="preserve">
     <value>Wyłącz wyciszenie</value>
     <comment>Unmute</comment>
@@ -5819,6 +5887,10 @@
   <data name="T_CE02F23C" xml:space="preserve">
     <value>Na urządzeniu {0} nic nie jest załadowane.</value>
     <comment>Nothing is loaded on {0}.</comment>
+  </data>
+  <data name="T_CE0817BA" xml:space="preserve">
+    <value>Tylko historia: statystyki i podsumowanie zostają bez zmian. Historia i statystyki: usuwane są też wszystkie policzone dotąd odtworzenia, także na urządzeniach korzystających z tego samego huba. Playlisty, polubienia i pobrane zostają.</value>
+    <comment>History Only: Stats and Recap stay as they are. History and Statistics: every play counted so far is removed too, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.</comment>
   </data>
   <data name="T_CE364F94" xml:space="preserve">
     <value>Podczas odtwarzania ekran pozostaje włączony przez ten czas od ostatniego dotknięcia, potem przygasa, a minutę później wyłącza go blokada automatyczna.</value>
@@ -7039,6 +7111,10 @@
   <data name="T_FE2E59F1" xml:space="preserve">
     <value>Urządzenie Connect</value>
     <comment>Connect device</comment>
+  </data>
+  <data name="T_FEB55DD4" xml:space="preserve">
+    <value>Przywróć „{0}”</value>
+    <comment>Restore “{0}”</comment>
   </data>
   <data name="T_FED65F70" xml:space="preserve">
     <value>1. Na developer.spotify.com/dashboard utwórz aplikację (dowolna nazwa) z Web API.</value>

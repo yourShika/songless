@@ -42,7 +42,10 @@ public sealed record Mix
 /// memory (demo runs, tests). Single-threaded: use from the UI thread.
 /// <para>Deleted playlists are remembered for a month (<see cref="Removed"/>, in <c>mixes-removed.json</c> next to
 /// <c>mixes.json</c>) so the Songless Hub can pass the removal on. <see cref="ApplyRemote"/> and
-/// <see cref="RemoveRemote"/> take other devices' changes; the newest change of a playlist wins.</para>
+/// <see cref="RemoveRemote"/> take other devices' changes; the newest change of a playlist wins, and one changed on two
+/// devices is merged (<see cref="MergeRemote"/>).</para>
+/// <para>What was deleted or replaced stays for a month in <c>mixes-kept.json</c> (<see cref="RecentlyDeleted"/>,
+/// <see cref="Versions"/>), on this PC only.</para>
 /// </summary>
 public sealed class MixStore
 {
@@ -51,9 +54,11 @@ public sealed class MixStore
 
     private readonly JsonFileStore<List<Mix>>? _file;
     private readonly string? _removedPath;
+    private readonly string? _keptPath;
     private readonly Func<DateTimeOffset> _clock;
     private List<Mix> _mixes = [];
     private Dictionary<Guid, DateTimeOffset> _removed = [];
+    private List<KeptMix> _kept = [];
 
     /// <param name="clock">Now (tests); the store keeps whole seconds of it.</param>
     public MixStore(string? path, Func<DateTimeOffset>? clock = null)
@@ -62,6 +67,8 @@ public sealed class MixStore
         if (path is null) return;
         _removedPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "mixes-removed.json");
         _removed = LoadRemoved(_removedPath);
+        _keptPath = Path.Combine(Path.GetDirectoryName(_removedPath)!, "mixes-kept.json");
+        _kept = KeptMix.Current(LoadKept(_keptPath), _clock());
         // A playlist that can't be read is left out and the others load; a file that can't be read at all is set aside
         // and the last good version (mixes.json.bak) used instead. Nothing is written over unseen (JsonFileStore).
         _file = JsonFileStore<List<Mix>>.Lenient(path, bytes =>
@@ -192,6 +199,7 @@ public sealed class MixStore
         // After its last change, so the removal wins over it everywhere and counts as newer than the version the hub has.
         _removed[id] = Later(mix.Updated);
         SaveRemoved();
+        Keep(KeptMix.Deleting(mix, _kept, _clock()));
         Save();
         return (mix, i);
     }
@@ -205,7 +213,76 @@ public sealed class MixStore
         if (_removed.Remove(mix.Id, out var gone) && updated <= gone) updated = gone.AddSeconds(1);
         SaveRemoved();
         _mixes.Insert(Math.Clamp(index, 0, _mixes.Count), mix with { Updated = updated });
+        ForgetDeleted(mix.Id);
         Save();
+    }
+
+    // MARK: Recently Deleted, earlier versions
+
+    /// <summary>Deleted playlists that can still come back, the last deleted first.</summary>
+    public IReadOnlyList<KeptMix> RecentlyDeleted =>
+        [.. KeptMix.DeletedIn(KeptMix.Current(_kept, _clock())).Where(k => Index(k.Mix.Id) < 0)];
+
+    /// <summary>Earlier versions of a playlist (replaced by another device's change or a backup), the newest first.</summary>
+    public IReadOnlyList<KeptMix> Versions(Guid id) => KeptMix.VersionsOf(id, KeptMix.Current(_kept, _clock()));
+
+    /// <summary>Recently Deleted › Restore: the playlist with its songs, on the other devices too.</summary>
+    public void RestoreDeleted(KeptMix entry) => Reinsert(entry.Mix, _mixes.Count);
+
+    /// <summary>Recently Deleted › Delete Now: gone for good, with its earlier versions.</summary>
+    public void DeleteForGood(IEnumerable<KeptMix> entries)
+    {
+        var ids = entries.Select(e => e.Mix.Id).ToHashSet();
+        Keep([.. _kept.Where(k => !ids.Contains(k.Mix.Id) || Index(k.Mix.Id) >= 0)]);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Restore Earlier Version: name, description, cover and songs as they were then. What they replace is kept as
+    /// an earlier version itself.</summary>
+    public void RestoreVersion(KeptMix entry)
+    {
+        var i = Index(entry.Mix.Id);
+        if (i < 0) return;
+        var mix = _mixes[i] with { Title = entry.Mix.Title, About = entry.Mix.About, Cover = entry.Mix.Cover, Tracks = entry.Mix.Tracks };
+        Keep(KeptMix.Replacing(_mixes[i], mix, _kept.Where(k => k.Id != entry.Id), _clock(), always: true));
+        Touch(i, mix);
+    }
+
+    private void ForgetDeleted(Guid id)
+    {
+        if (_kept.Any(k => k.Reason == KeptReason.Deleted && k.Mix.Id == id))
+            Keep([.. _kept.Where(k => k.Reason != KeptReason.Deleted || k.Mix.Id != id)]);
+    }
+
+    private void Keep(List<KeptMix> list)
+    {
+        if (list.SequenceEqual(_kept)) return;
+        _kept = list;
+        if (_keptPath is null) return;
+        try
+        {
+            JsonFileStore<JsonObject>.Write(_keptPath, System.Text.Encoding.UTF8.GetBytes(KeptMix.ToNode(list).ToJsonString(Indented)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            SaveError?.Invoke(e.Message);
+        }
+    }
+
+    private static List<KeptMix> LoadKept(string path)
+    {
+        foreach (var file in new[] { path, path + ".bak" })
+        {
+            try
+            {
+                if (File.Exists(file) && JsonNode.Parse(File.ReadAllText(file)) is JsonArray array) return KeptMix.FromNode(array);
+            }
+            catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+            {
+                // The version before it, or none: the playlists themselves are in mixes.json.
+            }
+        }
+        return [];
     }
 
     // MARK: From another device (the hub)
@@ -219,15 +296,40 @@ public sealed class MixStore
         if (i >= 0)
         {
             if (mix.Updated <= _mixes[i].Updated) return false;
+            Keep(KeptMix.Replacing(_mixes[i], mix, _kept, _clock()));
             _mixes[i] = mix;
         }
         else
         {
             _mixes.Add(mix);
+            ForgetDeleted(mix.Id);
         }
         if (_removed.Remove(mix.Id)) SaveRemoved();
         Save(local: false);
         return true;
+    }
+
+    /// <summary>Another device's version that lost to a newer one here when both first met on a hub.</summary>
+    public void KeepEarlier(Mix mix)
+    {
+        var i = Index(mix.Id);
+        if (i >= 0 && SharedRecords.Version(mix) < SharedRecords.Version(_mixes[i]))
+            Keep(KeptMix.Replacing(mix, _mixes[i], _kept, _clock(), always: true));
+    }
+
+    /// <summary>Another device changed a playlist that was also changed here since <paramref name="common"/>, the version
+    /// both had: one playlist from both (<see cref="MixMerge"/>), newer than either, which goes back to the hub. The version
+    /// here is kept.</summary>
+    public void MergeRemote(Mix remote, MixSnapshot? common)
+    {
+        var i = Index(remote.Id);
+        if (i < 0) return;
+        var merged = MixMerge.Merge(common, _mixes[i], remote, _clock());
+        Keep(KeptMix.Replacing(_mixes[i], merged, _kept, _clock(), always: true));
+        // Nothing of this PC's to add: just the other device's version.
+        var same = MixMerge.SameContent(merged, remote) && merged.Pinned == remote.Pinned && remote.Updated > _mixes[i].Updated;
+        _mixes[i] = same ? remote : merged;
+        Save(local: !same);
     }
 
     /// <summary>Another device deleted the playlist at <paramref name="at"/>: it goes here too, unless it was changed
@@ -238,6 +340,7 @@ public sealed class MixStore
         if (i >= 0)
         {
             if (_mixes[i].Updated > at) return false;
+            Keep(KeptMix.Deleting(_mixes[i], _kept, _clock()));
             _mixes.RemoveAt(i);
         }
         if (!_removed.TryGetValue(id, out var known) || known < at) _removed[id] = at;
@@ -246,15 +349,31 @@ public sealed class MixStore
         return true;
     }
 
-    /// <summary>A restored backup: its playlists join these; one with the same id replaces the one here.</summary>
+    /// <summary>A restored backup: its playlists join these; one with the same id replaces the one here (which is kept as an
+    /// earlier version). What that changes counts as changed now, like an Undo, so the other devices get it too instead of
+    /// their version coming back.</summary>
     public void Restore(IEnumerable<Mix> list)
     {
         foreach (var mix in list)
         {
             var i = Index(mix.Id);
-            if (i >= 0) _mixes[i] = mix;
-            else _mixes.Add(mix);
+            if (i >= 0 && MixMerge.SameContent(_mixes[i], mix) && _mixes[i].Pinned == mix.Pinned) continue;
+            var after = mix.Updated;
+            if (i >= 0 && _mixes[i].Updated > after) after = _mixes[i].Updated;
+            if (_removed.Remove(mix.Id, out var gone) && gone > after) after = gone;
+            var restored = mix with { Updated = Later(after) };
+            if (i >= 0)
+            {
+                Keep(KeptMix.Replacing(_mixes[i], restored, _kept, _clock(), always: true));
+                _mixes[i] = restored;
+            }
+            else
+            {
+                _mixes.Add(restored);
+                ForgetDeleted(mix.Id);
+            }
         }
+        SaveRemoved();
         Save();
     }
 
@@ -295,12 +414,7 @@ public sealed class MixStore
 
     /// <summary>Now, but at least a second after <paramref name="previous"/>: the hub compares whole seconds, and an
     /// edit in the same second as the version it has would not count as newer.</summary>
-    private DateTimeOffset Later(DateTimeOffset previous)
-    {
-        var now = Now();
-        var next = WholeSeconds(previous).AddSeconds(1);
-        return now >= next ? now : next;
-    }
+    private DateTimeOffset Later(DateTimeOffset previous) => MixMerge.Later(previous, _clock());
 
     private static List<Track> Unique(IEnumerable<Track> tracks)
     {

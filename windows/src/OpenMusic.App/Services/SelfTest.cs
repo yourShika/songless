@@ -93,6 +93,10 @@ public static class SelfTest
                 break;
             case "youtube-signin": shell.SignInToYouTube(); break;
             case "shortcuts": _ = Shortcuts.ShowDialogAsync(); break;
+            case "delete-mix":
+                // "delete-mix 1": deletes that Songless playlist without asking, for Recently Deleted.
+                if (services.Mixes.Sorted.ElementAtOrDefault(int.TryParse(arg, out var which) ? which : 0) is { } doomed) services.Mixes.Delete(doomed.Id);
+                break;
             case "close-dialog": Dialogs.Current?.Hide(); break;
             case "account-menu": shell.OpenAccountMenu(); break;
             case "menu": OpenMenu(arg); break;
