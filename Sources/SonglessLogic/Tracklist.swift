@@ -107,7 +107,7 @@ public struct Tracklist: Codable, Hashable, Sendable {
     /// Where this song starts, or the one before when this one just started; the set's start in the first one.
     public func previous(before time: TimeInterval) -> TimeInterval {
         guard let index = index(at: time) else { return 0 }
-        if time - entries[index].start > restart { return entries[index].start }
+        if time - entries[index].start > Self.restart { return entries[index].start }
         return index > 0 ? entries[index - 1].start : 0
     }
 
