@@ -27,7 +27,7 @@ extension AppModel {
         activity.suggestedInvocationPhrase = String(localized: "Play \(title)", bundle: .app)
         activity.userInfo = info
         activity.persistentIdentifier = id
-        activity.isEligibleForSearch = true
+        activity.isEligibleForSearch = systemSearch.isOn
         activity.isEligibleForPrediction = true
         activity.becomeCurrent()
         donatedActivity = activity
@@ -41,9 +41,8 @@ extension AppModel {
             return
         }
         guard activity.activityType == Self.playPlaylistActivity, let name = activity.userInfo?["name"] as? String,
-              var components = URLComponents(string: "songless://playlist") else { return }
-        components.queryItems = [URLQueryItem(name: "name", value: name)]
-        if let url = components.url { handle(url: url) }
+              let url = DonatedLink.link("playlist", ["name": name]).flatMap(URL.init(string:)) else { return }
+        handle(url: url)
     }
 }
 

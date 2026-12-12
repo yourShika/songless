@@ -103,6 +103,7 @@ enum BackupService {
         .init("downloads.kept", .kept),
         .init("downloads.cellular", .bool, only: .iPhone),
         .init("app.language", .text),
+        .init("spotlight.on", .bool, only: .iPhone),
         .init("history.clearedAt", .number),
         .init("history.forgotten", .strings),
         .init("mixes.removed", .secondsByID),
@@ -172,6 +173,7 @@ enum BackupService {
             "downloads.liked": .bool(model.downloads.downloadLiked),
             "downloads.cellular": .bool(model.downloads.overCellular),
             "app.language": .text(model.language),
+            "spotlight.on": .bool(model.systemSearch.isOn),
         ]
         settings["playback.flowDefault"] = encoded(playback.flowDefault)
         settings["playback.transitions"] = encoded(playback.transitions)
@@ -404,6 +406,7 @@ extension AppModel {
         if lyricsStyle != style { lyricsStyle = style }
         AccentStore.shared.reload()
         autoMode.read()
+        systemSearch.read()
         let liked = defaults.bool(forKey: "downloads.liked")
         if downloads.downloadLiked != liked { downloads.downloadLiked = liked }
         let cellular = defaults.bool(forKey: "downloads.cellular")

@@ -201,6 +201,7 @@ public static class BackupKeys
         new("downloads.kept", BackupValueKind.Kept),
         new("downloads.cellular", BackupValueKind.Bool, BackupPlatform.IPhone),
         new("app.language", BackupValueKind.Text),
+        new("spotlight.on", BackupValueKind.Bool, BackupPlatform.IPhone),
         new("history.clearedAt", BackupValueKind.Number),
         new("history.forgotten", BackupValueKind.Strings),
         new("mixes.removed", BackupValueKind.SecondsById),

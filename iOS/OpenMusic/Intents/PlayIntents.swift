@@ -4,7 +4,7 @@ import OpenMusicCore
 // Actions that start music. They run in the background: Songless doesn't come up, and Siri says what plays.
 
 /// "Play music in Songless": asks what to hear and plays the best match.
-nonisolated struct PlaySongsIntent: AudioPlaybackIntent {
+struct PlaySongsIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Play Music"
     static let description = IntentDescription("Plays a song, an artist, an album or a playlist by name. Left empty, Siri asks what you want to hear.")
     static var parameterSummary: some ParameterSummary { Summary("Play \(\.$wanted)") }
@@ -21,7 +21,7 @@ nonisolated struct PlaySongsIntent: AudioPlaybackIntent {
 }
 
 /// "Play Road Trip in Songless", with the names Siri learned (`SiriSources.choices`).
-nonisolated struct PlayChoiceIntent: AudioPlaybackIntent {
+struct PlayChoiceIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Play Playlist, Artist or Song"
     static let description = IntentDescription("Plays one of your Songless playlists, or an artist or song you play often.")
     static var parameterSummary: some ParameterSummary { Summary("Play \(\.$choice)") }
@@ -34,7 +34,7 @@ nonisolated struct PlayChoiceIntent: AudioPlaybackIntent {
     }
 }
 
-nonisolated struct PlayPlaylistIntent: AudioPlaybackIntent {
+struct PlayPlaylistIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Play Songless Playlist"
     static let description = IntentDescription("Plays one of your Songless playlists.")
     static var parameterSummary: some ParameterSummary { Summary("Play \(\.$playlist)") { \.$shuffled } }
@@ -48,7 +48,7 @@ nonisolated struct PlayPlaylistIntent: AudioPlaybackIntent {
     }
 }
 
-nonisolated struct PlayLikedIntent: AudioPlaybackIntent {
+struct PlayLikedIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Play Liked Songs"
     static let description = IntentDescription("Plays the liked songs of all your services.")
     static var parameterSummary: some ParameterSummary { Summary("Play liked songs") { \.$shuffled } }
@@ -61,7 +61,7 @@ nonisolated struct PlayLikedIntent: AudioPlaybackIntent {
     }
 }
 
-nonisolated struct PlayDownloadsIntent: AudioPlaybackIntent {
+struct PlayDownloadsIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Play Downloads"
     static let description = IntentDescription("Plays everything you downloaded. Works without a connection.")
     static var parameterSummary: some ParameterSummary { Summary("Play downloads") { \.$shuffled } }
@@ -74,7 +74,7 @@ nonisolated struct PlayDownloadsIntent: AudioPlaybackIntent {
     }
 }
 
-nonisolated struct ResumeIntent: AudioPlaybackIntent {
+struct ResumeIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Continue Playing"
     static let description = IntentDescription("Goes on where you stopped. With nothing in the queue, plays your liked songs or downloads.")
 
@@ -84,7 +84,7 @@ nonisolated struct ResumeIntent: AudioPlaybackIntent {
     }
 }
 
-nonisolated struct StartRadioIntent: AudioPlaybackIntent {
+struct StartRadioIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Start Radio"
     static let description = IntentDescription("Plays songs like the one that's playing.")
 

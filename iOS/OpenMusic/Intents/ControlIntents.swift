@@ -3,7 +3,7 @@ import OpenMusicCore
 
 // Actions for what already plays, and switches. None of them opens Songless, except Auto Mode.
 
-nonisolated struct PauseIntent: AudioPlaybackIntent {
+struct PauseIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Pause"
 
     @MainActor
@@ -14,7 +14,7 @@ nonisolated struct PauseIntent: AudioPlaybackIntent {
     }
 }
 
-nonisolated struct NextSongIntent: AudioPlaybackIntent {
+struct NextSongIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Next Song"
 
     @MainActor
@@ -25,7 +25,7 @@ nonisolated struct NextSongIntent: AudioPlaybackIntent {
     }
 }
 
-nonisolated struct PreviousSongIntent: AudioPlaybackIntent {
+struct PreviousSongIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Previous Song"
 
     @MainActor
@@ -36,7 +36,7 @@ nonisolated struct PreviousSongIntent: AudioPlaybackIntent {
     }
 }
 
-nonisolated struct LikeSongIntent: AppIntent {
+struct LikeSongIntent: AppIntent {
     static let title: LocalizedStringResource = "Like This Song"
     static let description = IntentDescription("Adds the song that's playing to your liked songs.")
 
@@ -53,7 +53,7 @@ nonisolated struct LikeSongIntent: AppIntent {
     }
 }
 
-nonisolated struct WhatsPlayingIntent: AppIntent {
+struct WhatsPlayingIntent: AppIntent {
     static let title: LocalizedStringResource = "What's Playing"
     static let description = IntentDescription("Says the song that's playing, and hands its title and artist to the next action.")
 
@@ -70,7 +70,7 @@ nonisolated struct WhatsPlayingIntent: AppIntent {
     }
 }
 
-nonisolated struct SleepTimerIntent: AppIntent {
+struct SleepTimerIntent: AppIntent {
     static let title: LocalizedStringResource = "Set Sleep Timer"
     static let description = IntentDescription("Stops the music after some minutes. 0 turns the timer off; left empty, it takes the length you used last.")
     static var parameterSummary: some ParameterSummary { Summary("Stop the music in \(\.$minutes) minutes") }
@@ -88,7 +88,7 @@ nonisolated struct SleepTimerIntent: AppIntent {
     }
 }
 
-nonisolated struct TurnOnIntent: AppIntent {
+struct TurnOnIntent: AppIntent {
     static let title: LocalizedStringResource = "Turn On"
     static let description = IntentDescription("Turns on Flow, a Private Session, Shuffle, Shuffle & Discover or Repeat.")
     static var parameterSummary: some ParameterSummary { Summary("Turn on \(\.$feature)") }
@@ -101,7 +101,7 @@ nonisolated struct TurnOnIntent: AppIntent {
     }
 }
 
-nonisolated struct TurnOffIntent: AppIntent {
+struct TurnOffIntent: AppIntent {
     static let title: LocalizedStringResource = "Turn Off"
     static let description = IntentDescription("Turns off Flow, a Private Session, Shuffle, Shuffle & Discover or Repeat.")
     static var parameterSummary: some ParameterSummary { Summary("Turn off \(\.$feature)") }
@@ -114,7 +114,7 @@ nonisolated struct TurnOffIntent: AppIntent {
     }
 }
 
-nonisolated struct AutoModeIntent: AppIntent {
+struct AutoModeIntent: AppIntent {
     static let title: LocalizedStringResource = "Open Auto Mode"
     static let description = IntentDescription("Opens Songless with the large cover and buttons for the car.")
     static let openAppWhenRun = true

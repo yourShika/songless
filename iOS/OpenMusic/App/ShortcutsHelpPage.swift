@@ -43,6 +43,7 @@ struct ShortcutsHelpPage: View {
     private static let hasSiriActions = Bundle.main.url(forResource: "Metadata", withExtension: "appintents") != nil
 
     var body: some View {
+        @Bindable var search = model.systemSearch
         List {
             if Self.hasSiriActions {
                 Section {
@@ -53,6 +54,11 @@ struct ShortcutsHelpPage: View {
                 } footer: {
                     Text("Say it after “Hey Siri”, always with “Songless” in it. Asked to play music, Siri asks back what you want to hear: a song, an artist, an album or a playlist. Your Songless playlists and what you play most also work in one sentence. The language is the one Siri is set to.")
                 }
+            }
+            Section {
+                Toggle("Show in iPhone Search", isOn: $search.isOn)
+            } footer: {
+                Text("Swipe down on the Home Screen and type: your Songless playlists, downloaded albums and the artists you play most open right there. It stays on this iPhone, and is empty during a Private Session.")
             }
             ForEach(Array(SonglessCommand.help.enumerated()), id: \.offset) { index, section in
                 Section {

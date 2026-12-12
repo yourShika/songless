@@ -129,6 +129,7 @@ struct RootView: View {
         }
         .mixSheets()
         .autoModeHost()
+        .systemSearchHost()
         .overlay(alignment: .top) { ToastView() }
         .onGeometryChange(for: Bool.self) { geo in
             geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom < 740

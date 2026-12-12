@@ -58,6 +58,7 @@ final class AppModel {
     /// Private Session: no History, Stats or Discord status for a while.
     let privateSession = PrivateSession()
     let autoMode = AutoMode()
+    let systemSearch = SystemSearch()
     /// Saved files that couldn't be read at launch (the playlists, the play log, the queue and History, the downloads
     /// index): each was set aside and its last good version used (`SafeJSONFile`). RootView's alert says so once.
     /// Windows: ShellPage.Files.cs.
@@ -1362,14 +1363,19 @@ final class AppModel {
         guard let provider = provider(id) else { return }
         Task {
             // `trySignOut` deletes the saved sign-in first and throws (staying signed in) if that fails.
-            do { try await provider.trySignOut() } catch { report(error) }
+            do {
+                try await provider.trySignOut()
+                systemSearch.signedOut(of: id)
+            } catch { report(error) }
             await refreshLibraryState()
+            systemSearch.refreshSoon(self, after: .seconds(1))
         }
     }
 
     func signInFinished() {
         signInProvider = nil
         Task { await refreshLibraryState() }
+        systemSearch.refreshSoon(self)
     }
 
     // MARK: Search

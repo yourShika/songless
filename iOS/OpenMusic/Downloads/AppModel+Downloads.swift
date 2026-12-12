@@ -39,6 +39,7 @@ extension AppModel {
     func startDownloads() {
         // Songs added to a kept Songless playlist (here or on another device) download too.
         mixes.onSaved = { [weak self] in
+            if let self { self.systemSearch.refreshSoon(self) }
             guard let self, self.downloads.kept.contains(where: { $0.mix != nil }) else { return }
             self.downloads.syncKept(force: true)
         }
