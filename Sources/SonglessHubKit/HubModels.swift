@@ -70,11 +70,14 @@ public struct HubQueueSnapshot: Codable, Sendable, Hashable {
     public var index: Int
     /// Length of the whole queue on the device when the window is cut.
     public var total: Int?
+    /// The place of `tracks[0]` in the device's whole queue, for commands that name an entry.
+    public var start: Int?
 
-    public init(tracks: [HubTrack], index: Int, total: Int? = nil) {
+    public init(tracks: [HubTrack], index: Int, total: Int? = nil, start: Int? = nil) {
         self.tracks = tracks
         self.index = index
         self.total = total
+        self.start = start
     }
 }
 
@@ -92,11 +95,16 @@ public struct HubPlaybackState: Codable, Sendable, Hashable {
     /// `off`, `all` or `one`.
     public var `repeat`: String?
     public var queue: HubQueueSnapshot?
+    /// Whether the track is liked there; nil when the device can't like it (or is an older app).
+    public var liked: Bool?
+    /// The device paused and offers its playback to the others (its screen was locked).
+    public var offered: Bool?
     /// Set by the hub.
     public var updatedAt: Int64?
 
     public init(track: HubTrack?, positionMs: Int64, positionAt: Int64? = nil, isPlaying: Bool, volume: Double? = nil,
-                shuffle: Bool? = nil, repeat: String? = nil, queue: HubQueueSnapshot? = nil, updatedAt: Int64? = nil) {
+                shuffle: Bool? = nil, repeat: String? = nil, queue: HubQueueSnapshot? = nil, liked: Bool? = nil,
+                offered: Bool? = nil, updatedAt: Int64? = nil) {
         self.track = track
         self.positionMs = positionMs
         self.positionAt = positionAt
@@ -105,6 +113,8 @@ public struct HubPlaybackState: Codable, Sendable, Hashable {
         self.shuffle = shuffle
         self.repeat = `repeat`
         self.queue = queue
+        self.liked = liked
+        self.offered = offered
         self.updatedAt = updatedAt
     }
 
@@ -118,6 +128,8 @@ public struct HubPlaybackState: Codable, Sendable, Hashable {
         shuffle = try c.decodeIfPresent(Bool.self, forKey: .shuffle)
         `repeat` = try c.decodeIfPresent(String.self, forKey: .repeat)
         queue = try c.decodeIfPresent(HubQueueSnapshot.self, forKey: .queue)
+        liked = try c.decodeIfPresent(Bool.self, forKey: .liked)
+        offered = try c.decodeIfPresent(Bool.self, forKey: .offered)
         updatedAt = try c.decodeIfPresent(Int64.self, forKey: .updatedAt)
     }
 
@@ -140,9 +152,12 @@ public struct HubDeviceView: Codable, Sendable, Hashable, Identifiable {
     public var online: Bool
     public var lastSeenAt: Int64
     public var pairedAt: Int64
+    /// The announced commands (`HubCommandKind.announced`) the device runs, while it's online. Nil for a device or a hub
+    /// that doesn't know them.
+    public var commands: [String]?
 
     public init(id: String, name: String, kind: String, model: String? = nil, appVersion: String? = nil, online: Bool,
-                lastSeenAt: Int64, pairedAt: Int64) {
+                lastSeenAt: Int64, pairedAt: Int64, commands: [String]? = nil) {
         self.id = id
         self.name = name
         self.kind = kind
@@ -151,6 +166,12 @@ public struct HubDeviceView: Codable, Sendable, Hashable, Identifiable {
         self.online = online
         self.lastSeenAt = lastSeenAt
         self.pairedAt = pairedAt
+        self.commands = commands
+    }
+
+    /// Whether the device runs `kind`: everyone runs the first seven, the others only when it said so.
+    public func runs(_ kind: String) -> Bool {
+        HubCommandKind.basic.contains(kind) || commands?.contains(kind) == true
     }
 
     public init(from decoder: any Decoder) throws {
@@ -163,6 +184,7 @@ public struct HubDeviceView: Codable, Sendable, Hashable, Identifiable {
         online = try c.decodeIfPresent(Bool.self, forKey: .online) ?? false
         lastSeenAt = try c.decodeIfPresent(Int64.self, forKey: .lastSeenAt) ?? 0
         pairedAt = try c.decodeIfPresent(Int64.self, forKey: .pairedAt) ?? 0
+        commands = try c.decodeIfPresent([String].self, forKey: .commands)
     }
 }
 
@@ -172,12 +194,16 @@ public struct HubDeviceInfo: Codable, Sendable, Hashable {
     public var kind: String?
     public var model: String?
     public var appVersion: String?
+    /// In `hello`: the commands beyond the first seven this device runs.
+    public var commands: [String]?
 
-    public init(name: String? = nil, kind: String? = nil, model: String? = nil, appVersion: String? = nil) {
+    public init(name: String? = nil, kind: String? = nil, model: String? = nil, appVersion: String? = nil,
+                commands: [String]? = nil) {
         self.name = name
         self.kind = kind
         self.model = model
         self.appVersion = appVersion
+        self.commands = commands
     }
 }
 
@@ -211,9 +237,18 @@ public struct HubCommand: Codable, Sendable, Hashable {
     public var index: Int?
     public var play: Bool?
     public var transferId: String?
+    /// `setShuffle`
+    public var shuffle: Bool?
+    /// `setRepeat`: `off`, `all` or `one`.
+    public var `repeat`: String?
+    /// `like`: like the song, or take the like back.
+    public var liked: Bool?
+    /// `queueNext`, `queueAdd`: the songs, in order.
+    public var tracks: [HubTrack]?
 
     public init(kind: String, positionMs: Int64? = nil, positionAt: Int64? = nil, volume: Double? = nil, track: HubTrack? = nil,
-                queue: [HubTrack]? = nil, index: Int? = nil, play: Bool? = nil, transferId: String? = nil) {
+                queue: [HubTrack]? = nil, index: Int? = nil, play: Bool? = nil, transferId: String? = nil,
+                shuffle: Bool? = nil, repeat: String? = nil, liked: Bool? = nil, tracks: [HubTrack]? = nil) {
         self.kind = kind
         self.positionMs = positionMs
         self.positionAt = positionAt
@@ -223,6 +258,10 @@ public struct HubCommand: Codable, Sendable, Hashable {
         self.index = index
         self.play = play
         self.transferId = transferId
+        self.shuffle = shuffle
+        self.repeat = `repeat`
+        self.liked = liked
+        self.tracks = tracks
     }
 
     public static let play = HubCommand(kind: HubCommandKind.play)
@@ -231,6 +270,27 @@ public struct HubCommand: Codable, Sendable, Hashable {
     public static let previous = HubCommand(kind: HubCommandKind.previous)
     public static func seek(_ positionMs: Int64) -> HubCommand { HubCommand(kind: HubCommandKind.seek, positionMs: max(0, positionMs)) }
     public static func setVolume(_ volume: Double) -> HubCommand { HubCommand(kind: HubCommandKind.setVolume, volume: min(1, max(0, volume))) }
+
+    // For devices that announce them (`HubDeviceView.runs`).
+    public static func setShuffle(_ on: Bool) -> HubCommand { HubCommand(kind: HubCommandKind.setShuffle, shuffle: on) }
+    public static func setRepeat(_ mode: String) -> HubCommand { HubCommand(kind: HubCommandKind.setRepeat, repeat: mode) }
+    public static func like(_ track: HubTrack, _ liked: Bool) -> HubCommand {
+        HubCommand(kind: HubCommandKind.like, track: track, liked: liked)
+    }
+    /// At most 500 songs (the hub's limit); the first ones count.
+    public static func queueNext(_ tracks: [HubTrack]) -> HubCommand {
+        HubCommand(kind: HubCommandKind.queueNext, tracks: Array(tracks.prefix(HubProtocol.maxQueueTracks)))
+    }
+    public static func queueAdd(_ tracks: [HubTrack]) -> HubCommand {
+        HubCommand(kind: HubCommandKind.queueAdd, tracks: Array(tracks.prefix(HubProtocol.maxQueueTracks)))
+    }
+    /// `index` is the entry's place in the device's whole queue, `track` the song seen there.
+    public static func playIndex(_ index: Int, _ track: HubTrack) -> HubCommand {
+        HubCommand(kind: HubCommandKind.playIndex, track: track, index: index)
+    }
+    public static func queueRemove(_ index: Int, _ track: HubTrack) -> HubCommand {
+        HubCommand(kind: HubCommandKind.queueRemove, track: track, index: index)
+    }
 }
 
 // MARK: - Message data, client to hub

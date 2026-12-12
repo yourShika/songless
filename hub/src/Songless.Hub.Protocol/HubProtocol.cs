@@ -170,7 +170,20 @@ public static class CommandKinds
     public const string SetVolume = "setVolume";
     public const string PlayTrack = "playTrack";
 
+    /// <summary>The kinds every device runs (or refuses itself with <c>unsupported</c>).</summary>
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal) { Play, Pause, Next, Previous, Seek, SetVolume, PlayTrack };
+
+    // Only for devices that announce them in DeviceView.commands.
+    public const string SetShuffle = "setShuffle";
+    public const string SetRepeat = "setRepeat";
+    public const string Like = "like";
+    public const string QueueNext = "queueNext";
+    public const string QueueAdd = "queueAdd";
+    public const string PlayIndex = "playIndex";
+    public const string QueueRemove = "queueRemove";
+
+    /// <summary>The kinds a device has to announce before anyone sends them to it.</summary>
+    public static readonly IReadOnlySet<string> Announced = new HashSet<string>(StringComparer.Ordinal) { SetShuffle, SetRepeat, Like, QueueNext, QueueAdd, PlayIndex, QueueRemove };
 }
 
 /// <summary>Values of <see cref="CommandResultData.Reason"/> a target reports when it can't run a command.</summary>
@@ -180,5 +193,7 @@ public static class CommandFailureReasons
     public const string NothingToPlay = "nothingToPlay";
     public const string ProviderUnavailable = "providerUnavailable";
     public const string PlaybackFailed = "playbackFailed";
+    /// <summary><c>playIndex</c>, <c>queueRemove</c>: the song isn't in the queue any more.</summary>
+    public const string NotInQueue = "notInQueue";
     public const string Failed = "failed";
 }

@@ -202,7 +202,8 @@ Rules:
    after a hub restart this is how it learns it again.
 
 ```json
-→ {"type":"hello","id":"hello","data":{"token":"slh1_…","protocol":1,"device":{"kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0"}}}
+→ {"type":"hello","id":"hello","data":{"token":"slh1_…","protocol":1,"device":{"kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0",
+     "commands":["setShuffle","setRepeat","like","queueNext","queueAdd","playIndex","queueRemove"]}}}
 ← {"type":"welcome","re":"hello","data":{"protocol":1,"deviceId":"d1e1…","hub":{"id":"0123…","name":"Songless Hub (living-room)","version":"0.1.0"},
      "serverTime":1765396800000,"heartbeatSeconds":15,"presenceTimeoutSeconds":45,
      "snapshot":{"devices":[{"id":"d1e1…","name":"Riley's iPhone","kind":"iphone","model":"iPhone17,1","appVersion":"1.4.0","online":true,"lastSeenAt":1765396800000,"pairedAt":1765300000000},
@@ -213,6 +214,10 @@ Rules:
 
 `hello.device` is optional; when present, its `kind`, `model` and `appVersion` update the stored device (the name changes
 only with `device.rename`). If the same device is already connected, the older connection is closed with `4409`.
+
+`hello.device.commands` announces the commands beyond the first seven (section 8) this app runs. The hub keeps it with the
+connection and shows it to the others as `DeviceView.commands`; a hello without it announces none. A hub that is older
+than this field leaves it out, so its clients offer none of them and everything works as before.
 
 ### Clock
 
@@ -248,6 +253,8 @@ From the Swift `Track`: `id` = `providerID`, `durationMs` = `duration × 1000`, 
 | `shuffle` | bool? | |
 | `repeat` | `off` \| `all` \| `one`? | |
 | `queue` | `QueueSnapshot`? | Optional; needed for a transfer to carry the queue |
+| `liked` | bool? | Whether the track is liked on the device. Missing when it can't like it (not signed in to the service), or from an older app |
+| `offered` | bool? | `true`: the device paused because its screen was locked and offers its playback to the others, who may show "Continue from …" until it plays again or takes the offer back |
 | `updatedAt` | int | Set by the hub |
 
 **Live position** while playing: `min(durationMs, positionMs + max(0, hubNow − positionAt))`; while paused, `positionMs`.
@@ -256,13 +263,18 @@ while nothing changes.
 
 ### `QueueSnapshot`
 
-`{ "tracks": [Track], "index": int, "total"?: int }`: a window of the queue with `tracks[index]` the current track
-(`index` 0 when `tracks` is empty), at most 500 tracks; `total` is the length of the whole queue on the device when the
-window is cut. Suggested window: 20 before and 100 after the current track.
+`{ "tracks": [Track], "index": int, "total"?: int, "start"?: int }`: a window of the queue with `tracks[index]` the
+current track (`index` 0 when `tracks` is empty), at most 500 tracks; `total` is the length of the whole queue on the
+device when the window is cut; `start` is the place of `tracks[0]` in the whole queue, so `start + i` names an entry for
+`playIndex` and `queueRemove` (missing: from an older app, which has neither). Suggested window: up to 20 before and 100
+after the current track. Publish again when songs of the window change, also while paused.
 
 ### `DeviceView`
 
-`{ "id", "name", "kind", "model"?, "appVersion"?, "online": bool, "lastSeenAt": int, "pairedAt": int }`
+`{ "id", "name", "kind", "model"?, "appVersion"?, "online": bool, "lastSeenAt": int, "pairedAt": int, "commands"?: [string] }`
+
+`commands`: the announced commands (section 8) the device runs; only while it is online. Missing: the device or the hub
+doesn't know them. Accept names you don't know.
 
 ### `HubCommand`
 
@@ -420,6 +432,25 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 | `setVolume` | `volume` 0…1 (required) | Set its own volume |
 | `playTrack` | `track` (required), `queue`?, `index`? (required with `queue`, inside it), `positionMs`?, `positionAt`?, `play`? (default true), `transferId`? | Load the queue (or just the track) at `index`, cue at the position, play unless `play` is `false` |
 
+Every device runs these seven, or refuses one itself with `unsupported`. The following ones are **announced**: a device
+runs them only when they are in its `DeviceView.commands`. Never send one to a device that doesn't announce it, and don't
+show a button for it. The hub refuses one with `commandFailed` and reason `unsupported` without passing it on.
+
+| `kind` | Fields (all required) | The target should |
+| --- | --- | --- |
+| `setShuffle` | `shuffle` bool | Switch shuffle on or off |
+| `setRepeat` | `repeat` `off` \| `all` \| `one` | Set repeat |
+| `like` | `track`, `liked` bool | Like the song with its own account, or take the like back |
+| `queueNext` | `tracks` (1–500) | Put the songs right after the current one, in this order |
+| `queueAdd` | `tracks` (1–500) | Put the songs where its own "Add to Queue" puts them |
+| `playIndex` | `index` ≥ 0, `track` | Play that entry of its queue |
+| `queueRemove` | `index` ≥ 0, `track` | Take that entry out of its queue, never the current one |
+
+`index` is the entry's place in the device's **whole** queue (`queue.start + i`) and `track` the song the sender saw there.
+The queue may have moved on since: the target takes the entry at `index` when it is that song, else the same song nearest
+to it, else it answers `notInQueue` (`QueuePlaces.Find`, `HubQueuePlaces.find`). Songs of a service the target doesn't
+know are left out; when none is left it answers `providerUnavailable`.
+
 Starting position of a `playTrack`: `positionMs + max(0, hubNow − positionAt)` when `positionAt` is present and `play` is
 not `false`, else `positionMs` (else 0), clamped to the duration. Compute it **when the stream is ready**, so loading time
 doesn't cost position (`HubClient.StartPositionMs`).
@@ -427,7 +458,7 @@ doesn't cost position (`HubClient.StartPositionMs`).
 The target runs each command and answers **once** with `command.result`:
 - `ok: true` once it did it (for `playTrack`: once it plays, or is cued when `play` is `false`).
 - `ok: false` with a `reason`: `unsupported`, `nothingToPlay`, `providerUnavailable` (not signed in to that service),
-  `playbackFailed`, `failed`; optionally a short `message` for people (≤ 500 characters).
+  `playbackFailed`, `notInQueue` (the song isn't in the queue any more), `failed`; optionally a short `message` for people (≤ 500 characters).
 
 The hub waits **20 seconds** (`expiresAt`); a result after that is ignored and the sender gets `timeout`. A target that
 goes offline fails its pending commands with `targetOffline`. Commands are never queued for offline devices.
@@ -520,7 +551,8 @@ the truth.
 | Message | 1 MiB |
 | Device name | 1–64 characters |
 | Track: id 256, title/artist/album 500, artists 20, URL 2048, extra 16 entries (key 64, value 1024) | |
-| Queue window | 500 tracks |
+| Queue window, songs of a `queueNext` or `queueAdd` | 500 tracks |
+| Announced commands | 64 short words |
 | Messages per connection | 50/s sustained, bursts of 200 |
 | Devices per hub | 64 |
 | Valid pairing codes at once | 5 |
