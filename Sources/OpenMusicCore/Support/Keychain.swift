@@ -14,7 +14,8 @@ public enum Keychain {
     public static let service = "dev.openmusic"
 
     /// Every account the app saves. The Mac app's Keychain service serves only these (its own copy of the list is in
-    /// `Resources/KeychainService/main.swift`, and changing it signs everyone out once), so a new account needs both.
+    /// `Resources/KeychainService/main.swift`, and changing it signs everyone out once), so a new account the Mac app
+    /// saves needs both. It has no SoundCloud: those two are the iPhone's.
     public static let accounts: Set<String> = [
         "spotify.token", "spotify.account",
         "ytm.credentials", "ytm.account", "ytm.transfer",
