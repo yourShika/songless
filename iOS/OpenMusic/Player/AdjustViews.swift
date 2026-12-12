@@ -27,21 +27,25 @@ extension AppModel {
     func trimHere(_ track: Track, start: Bool) {
         // The song may have changed while the menu was open.
         guard player.current?.settingsID == track.settingsID else { return }
-        let at = Scrubber.format(player.currentTime)
-        changeTrim(of: track, text: start ? String(localized: "From now on this song starts at \(at).", bundle: .app)
-                   : String(localized: "From now on this song ends at \(at).", bundle: .app)) {
-            if start { player.startHere() } else { player.endHere() }
+        changeTrim(of: track) {
+            guard let seconds = start ? player.startHere() : player.endHere() else { return nil }
+            let at = Scrubber.format(seconds)
+            return start ? String(localized: "From now on this song starts at \(at).", bundle: .app)
+                : String(localized: "From now on this song ends at \(at).", bundle: .app)
         }
     }
 
     func removeTrim(of track: Track) {
         AdjustState.shared.editTrim(of: nil)
-        changeTrim(of: track, text: String(localized: "The song plays from start to end again.", bundle: .app)) { player.setTrim(.none, for: track) }
+        changeTrim(of: track) {
+            player.setTrim(.none, for: track) ? String(localized: "The song plays from start to end again.", bundle: .app) : nil
+        }
     }
 
-    private func changeTrim(of track: Track, text: String, _ change: () -> Void) {
+    /// `change` returns what to say about it, nil when nothing changed.
+    private func changeTrim(of track: Track, _ change: () -> String?) {
         let before = player.trim(of: track)
-        change()
+        guard let text = change() else { return }
         show(Toast(text: text, undo: { [weak self] in self?.player.setTrim(before, for: track) }))
     }
 }
@@ -148,6 +152,8 @@ struct TempoSheet: View {
 /// Between the times under the progress bar while the song doesn't play at 1x: a tap goes back to 1x, touch and hold
 /// opens Tempo & Pitch. Done takes its place while the handles of Start and End show. Nothing otherwise.
 private struct AdjustBadge: View {
+    /// How far it is from the times to the buttons below them.
+    let gap: CGFloat
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -176,7 +182,9 @@ private struct AdjustBadge: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 3)
             .background(.white.opacity(0.18), in: .capsule)
-            .frame(minWidth: 60, minHeight: 44)
+            // What can be touched is the chip and the gap below it, not above it: there the bar is dragged.
+            .padding(.bottom, gap - 3)
+            .frame(minWidth: 60)
             .contentShape(.rect)
     }
 }
@@ -268,10 +276,11 @@ private struct TrimMarks: View {
 
 extension View {
     /// On the progress bar in Now Playing: the song's own start and end, and its tempo. Draws nothing for a song without.
-    func songAdjustments() -> some View {
+    /// `gap`: the space under the progress bar, up to the buttons.
+    func songAdjustments(gap: CGFloat) -> some View {
         overlay(alignment: .top) { TrimMarks() }
-            // Centered on the times; half of the 44 pt reach into the gap below them.
-            .overlay(alignment: .bottom) { AdjustBadge().offset(y: 14) }
+            // Centered on the times; its touch area reaches through the gap below them, up to the buttons.
+            .overlay(alignment: .bottom) { AdjustBadge(gap: gap).offset(y: gap) }
     }
 
     /// The sheet Tempo & Pitch opens over Now Playing.

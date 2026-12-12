@@ -276,13 +276,13 @@ final class AppModel {
     }
 
     /// The stores' launch problems, logged and kept for RootView's alert (not in screenshot runs).
-    private func collectFileProblems() async {
+    private func collectFileProblems(_ playerExtras: [FileProblem]) async {
         var problems: [FileProblem] = []
         if let problem = mixes.loadProblem { problems.append(FileProblem(kind: .playlists, problem: problem)) }
         if let problem = playLog.loadProblem { problems.append(FileProblem(kind: .stats, problem: problem)) }
         if let problem = await playback.persistence.store.loadProblem { problems.append(FileProblem(kind: .history, problem: problem)) }
         if let problem = DownloadStore.shared.loadProblem { problems.append(FileProblem(kind: .downloads, problem: problem)) }
-        problems += await startPlayerExtras()
+        problems += playerExtras
         for item in problems {
             let problem = item.problem
             diag("files", "\(problem.file) couldn't be read in full (\(problem.error)); set aside: \(problem.brokenCopy ?? (problem.wasMissing ? "nothing, it was missing" : "nothing, left as it is")); from the .bak: \(problem.fromBackup)")
@@ -315,8 +315,16 @@ final class AppModel {
         // iOS volume is the system volume (buttons, Control Center, MPVolumeView); the player stays at full.
         playback.settings.volume = 1
         if options.mock { await playback.persistence.store.clear() }
+        // Before anything can play: what starts in a Private Session is private from its first song on.
+        player.isPrivate = privateSession.isOn
+        privateSession.onChange = { [weak self] in
+            guard let self else { return }
+            self.player.isPrivate = self.privateSession.isOn
+            self.discord?.privacyChanged()
+        }
+        let extraProblems = await startPlayerExtras()
         await playback.start()
-        await collectFileProblems()
+        await collectFileProblems(extraProblems)
         // The lock screen and Control Center heart follow every track change, not only Now Playing.
         _ = player.addChangeHandler { [weak self] change in
             if change == .track { self?.currentTrackChanged() }
@@ -325,12 +333,6 @@ final class AppModel {
         let log = playLog
         player.onTrackPlayed = { log.record($0) }
         log.merge(player.recentlyPlayed)
-        player.isPrivate = privateSession.isOn
-        privateSession.onChange = { [weak self] in
-            guard let self else { return }
-            self.player.isPrivate = self.privateSession.isOn
-            self.discord?.privacyChanged()
-        }
         await resumeSessions()
         // All at once: one slow service doesn't hold up the others.
         let checks = providers.map { provider in Task { await provider.restoreSession() } }

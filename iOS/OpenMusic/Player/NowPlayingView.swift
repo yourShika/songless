@@ -936,7 +936,7 @@ private struct Controls: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Scrubber(accent: accent).songAdjustments()
+            Scrubber(accent: accent).songAdjustments(gap: 14)
             Transport(accent: accent)
             BottomBar()
         }
@@ -1359,7 +1359,7 @@ private struct LandscapePlayer: View {
                             .offset(x: 4, y: -4)
                         }
                     TitleRow(track: track, large: false)
-                    Scrubber(accent: progress).songAdjustments()
+                    Scrubber(accent: progress).songAdjustments(gap: 8)
                     Transport(accent: progress)
                 }
                 .frame(width: column)
