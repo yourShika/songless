@@ -5,7 +5,7 @@ namespace OpenMusic.Core;
 /// <summary>
 /// Plays a service's whole playlist while only its first songs are loaded (the iPhone's <c>playPlaylist</c>): it starts at
 /// once with those and adds the later pages to the end of the queue as they arrive, until something else is played.
-/// Shuffling from the start loads every page first, so all songs take part. Use it on the player's thread.
+/// Shuffling from the start, or playing it sorted, loads every page first, so all songs take part. Use it on the player's thread.
 /// </summary>
 public static class PlaylistPlayback
 {
@@ -27,31 +27,39 @@ public static class PlaylistPlayback
     /// <param name="shown">The songs as the list shows them now (the listener may have moved some); null: the pager's.</param>
     /// <param name="startAt">The song in <paramref name="shown"/> to start with: it starts at once, shuffled or not.</param>
     /// <param name="shuffled">Null: as shuffle is set.</param>
+    /// <param name="sorted">The list is shown in another order: asked once every page is there, for the songs in that order
+    /// and the one to start with (instead of <paramref name="shown"/> and <paramref name="startAt"/>).</param>
     public static async Task<Outcome> PlayAsync(PlayerController player, PlaylistPager pager,
         Func<string, CancellationToken, Task<Page<Track>>> fetch, PlaybackContext? context,
-        IReadOnlyList<Track>? shown = null, int? startAt = null, bool? shuffled = null)
+        IReadOnlyList<Track>? shown = null, int? startAt = null, bool? shuffled = null,
+        Func<(IReadOnlyList<Track> Tracks, int? StartAt)>? sorted = null)
     {
         var generation = player.ListGeneration;
+        // Of two lists that both load before they play, the one asked for last does.
+        var request = ++player.ListRequest;
+        bool Replaced() => player.ListGeneration != generation || player.ListRequest != request;
+        var whole = sorted is not null || (shuffled == true && startAt is null);
         // A page that failed before is asked for again: the listener wants the whole list.
         pager.ClearError();
-        if (startAt is null && (shuffled == true || !(shown ?? pager.Tracks).Any(t => t.IsPlayable)))
+        if (whole || (startAt is null && !(shown ?? pager.Tracks).Any(t => t.IsPlayable)))
         {
             // Nothing to start with yet, or all of it is needed first.
             var known = pager.Tracks.Count;
             var pages = 0;
             do
             {
-                await pager.LoadRestAsync(fetch, shuffled == true ? PlaylistPager.PlayPageBudget : 1, () => player.ListGeneration == generation);
-                if (player.ListGeneration != generation) return new Outcome(Result.Replaced);
-            } while (shuffled != true && pager.HasMore && !pager.Tracks.Any(t => t.IsPlayable) && ++pages < PlaylistPager.PlayPageBudget);
+                await pager.LoadRestAsync(fetch, whole ? PlaylistPager.PlayPageBudget : 1, () => !Replaced());
+                if (Replaced()) return new Outcome(Result.Replaced);
+            } while (!whole && pager.HasMore && !pager.Tracks.Any(t => t.IsPlayable) && ++pages < PlaylistPager.PlayPageBudget);
             shown = [.. shown ?? pager.Tracks.Take(known), .. pager.Tracks.Skip(known)];
+            if (sorted is not null) (shown, startAt) = sorted();
         }
         var queued = pager.Tracks.Count;
         player.Play(shown ?? [.. pager.Tracks], startAt, shuffled, context);
         // Nothing playable: what played before plays on, and gets none of this list's songs.
         if (player.ListGeneration == generation) return new Outcome(pager.Error is null ? Result.Whole : Result.Replaced);
         var now = new Outcome(pager.Error is null ? Result.Whole : Result.Partial, player.ListGeneration, queued);
-        return shuffled == true && startAt is null ? now : await ContinueAsync(player, pager, fetch, context, now);
+        return whole ? now : await ContinueAsync(player, pager, fetch, context, now);
     }
 
     /// <summary>Loads the pages still missing and adds them to the queue <paramref name="from"/> stands for, while it's

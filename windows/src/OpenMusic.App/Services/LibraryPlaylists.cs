@@ -57,7 +57,7 @@ public static class LibraryPlaylists
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
                     Log.Info($"library playlists ({service.Id.DisplayName()}): couldn't ask again: {Log.Redact(e.Message)}");
-                    failure ??= e;
+                    failure ??= ViewModels.PageViewModel.From(service.Id, e);
                 }
             }
         }

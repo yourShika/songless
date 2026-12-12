@@ -3,6 +3,7 @@ using OpenMusic.App.Controls;
 using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core;
+using OpenMusic.Core.Library;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -178,21 +179,21 @@ public sealed partial class DownloadsPage : Page
         var shown = pending.Take(30).ToList();
         Sync(_pendingRows, _pendingById, shown.Select(p => p.Track).ToList(), PendingRow);
         foreach (var (track, progress, running) in shown)
-            _pendingById[track.Id].Say(running ? $"{(int)Math.Round(progress * 100)} %" : Strings.T("Waiting"), progress, running);
+            _pendingById[DownloadStore.SongId(track)].Say(running ? $"{(int)Math.Round(progress * 100)} %" : Strings.T("Waiting"), progress, running);
         _pendingMore.Visibility = pending.Count > 30 ? Visibility.Visible : Visibility.Collapsed;
         _pendingMore.Text = Strings.F("and {0} more", pending.Count - 30);
 
         _failedHeading.Visibility = failed.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         var lost = failed.Take(30).ToList();
         Sync(_failedRows, _failedById, lost.Select(f => f.Track).ToList(), FailedRow);
-        foreach (var (track, message) in lost) _failedById[track.Id].Say(message);
+        foreach (var (track, message) in lost) _failedById[DownloadStore.SongId(track)].Say(message);
     }
 
     /// <summary>Takes out the rows of songs that left, puts new ones in at their place, and leaves the others alone. The
     /// keyboard focus goes from a row that left to the one now in its place.</summary>
     private static void Sync(StackPanel panel, Dictionary<string, SongRow> rows, IReadOnlyList<Track> songs, Func<Track, SongRow> make)
     {
-        var wanted = songs.Select(s => s.Id).ToHashSet();
+        var wanted = songs.Select(DownloadStore.SongId).ToHashSet();
         var focusAt = -1;
         foreach (var (id, row) in rows.Where(r => !wanted.Contains(r.Key)).ToList())
         {
@@ -203,7 +204,9 @@ public sealed partial class DownloadsPage : Page
         }
         for (var i = 0; i < songs.Count; i++)
         {
-            if (!rows.TryGetValue(songs[i].Id, out var row)) panel.Children.Insert(i, (rows[songs[i].Id] = make(songs[i])).View);
+            // As the queue tells songs apart: a stand-in and the song with the same video are two.
+            var id = DownloadStore.SongId(songs[i]);
+            if (!rows.TryGetValue(id, out var row)) panel.Children.Insert(i, (rows[id] = make(songs[i])).View);
             else if (panel.Children.IndexOf(row.View) is var at && at != i) panel.Children.Move((uint)at, (uint)i);
         }
         if (focusAt < 0 || panel.Children.Count == 0) return;

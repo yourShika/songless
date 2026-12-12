@@ -5732,6 +5732,10 @@
     <value>„{0}“ aus der Warteliste entfernt</value>
     <comment>Removed “{0}” from the queue</comment>
   </data>
+  <data name="T_C701B860" xml:space="preserve">
+    <value>„{0}“ wird ganz geladen, um alles zu sortieren …</value>
+    <comment>Loading all of “{0}” to sort it…</comment>
+  </data>
   <data name="T_C80631F3" xml:space="preserve">
     <value>Umbenennen</value>
     <comment>Rename</comment>

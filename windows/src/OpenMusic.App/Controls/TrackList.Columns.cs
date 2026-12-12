@@ -55,6 +55,18 @@ public sealed partial class TrackList
     /// where to start. Not while the list is filtered or sorted: then it plays what's shown.</summary>
     internal Action<IReadOnlyList<Track>, int>? PlayWhole { get; set; }
 
+    /// <summary>The same while it's sorted: the songs in the order shown and where to start, to be asked once all of them
+    /// are loaded, and whether they're the whole list (no filter).</summary>
+    internal Action<Func<(IReadOnlyList<Track> Tracks, int? StartAt)>, bool>? PlaySorted { get; set; }
+
+    /// <summary>The songs as the filter and the order give them now, starting with <paramref name="row"/>'s.</summary>
+    private (IReadOnlyList<Track> Tracks, int? StartAt) NarrowedFrom(TrackRow row)
+    {
+        var tracks = Narrowed().Select(r => r.Track).ToList();
+        var at = tracks.FindIndex(t => t.Id == row.Track.Id);
+        return (tracks, at < 0 ? null : at);
+    }
+
     /// <summary>Every row in the sorted order (the filter aside), for the page's Play; null in the list's own order.</summary>
     internal IReadOnlyList<Track>? SortedTracks => _sort == TrackSort.None ? null : [.. Sorted(_rows).Select(r => r.Track)];
 
@@ -219,10 +231,10 @@ public sealed partial class TrackList
 
     private (TrackRow Row, long At)? _pressed;
 
-    private void PlayRow_Click(object sender, RoutedEventArgs e)
+    private void PlayRow_Click(object? sender, EventArgs e)
     {
-        if (sender is not Button { DataContext: TrackRow row }) return;
-        // Used to double-clicking: the second click would pause what the first one started.
+        if (sender is not FrameworkElement { DataContext: TrackRow row }) return;
+        // Used to double-clicking: a slow second click would pause what the first one started.
         var now = Environment.TickCount64;
         if (_pressed is { } last && ReferenceEquals(last.Row, row) && now - last.At < 500) return;
         _pressed = (row, now);

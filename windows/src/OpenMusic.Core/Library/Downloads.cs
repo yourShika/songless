@@ -397,6 +397,13 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         RetryAt = null;
     }
 
+    /// <summary>The pause a bot check began before the app was closed goes on (never longer than a new one would).</summary>
+    public void PauseUntil(DateTimeOffset until)
+    {
+        var now = _clock();
+        if (until > now) PausedUntil = until < now + BotPause ? until : now + BotPause;
+    }
+
     public void DismissFailure(string songId) => _failed.Remove(songId);
 
     /// <summary>A running song failed with <paramref name="message"/>. <paramref name="network"/>: because of the
@@ -439,26 +446,40 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         HttpRequestException or TimeoutException or OperationCanceledException or System.Net.Sockets.SocketException or HttpIOException => true,
         _ => error.InnerException is { } inner && IsNetworkFailure(inner),
     };
+
+    /// <summary>For a PC that is offline: whether that may be why the song failed, whatever <paramref name="error"/> says.
+    /// Not for a full or write-protected disk, nor for a song YouTube refused before the connection went.</summary>
+    public static bool MayBeOffline(Exception error) => error switch
+    {
+        _ when error.HResult == unchecked((int)0x80070070) => false,
+        UnauthorizedAccessException or FileNotFoundException => false,
+        ProviderException { Kind: ProviderErrorKind.Unplayable } e => YouTubeRefusals.From(e.Detail ?? "") is null,
+        _ => true,
+    };
 }
 
 /// <summary>
 /// The songs waiting or downloading, in <c>downloads-queue.json</c> in the Downloads folder, so closing the app (or a
-/// power cut) in the middle of a big playlist doesn't lose the rest: they go back in line at the next start. The file is
-/// gone when nothing waits. Not thread-safe.
+/// power cut) in the middle of a big playlist doesn't lose the rest: they go back in line at the next start. A bot-check
+/// pause is kept with them: a restart doesn't ask YouTube any sooner. The file is gone when nothing waits. Not thread-safe.
 /// </summary>
 public sealed class DownloadQueueFile
 {
     public const string FileName = "downloads-queue.json";
 
     private readonly string _path;
-    private readonly JsonFileStore<List<Track>> _file;
+    private readonly JsonFileStore<Saved> _file;
+
+    /// <param name="Songs">The songs that were still waiting, in order.</param>
+    /// <param name="PausedUntil">Downloads wait for YouTube until then.</param>
+    public sealed record Saved(IReadOnlyList<Track> Songs, DateTimeOffset? PausedUntil = null);
 
     public DownloadQueueFile(string folder)
     {
         _path = Path.Combine(folder, FileName);
-        _file = JsonFileStore<List<Track>>.Lenient(_path, bytes =>
+        _file = JsonFileStore<Saved>.Lenient(_path, bytes =>
         {
-            if (JsonNode.Parse(bytes) is not JsonArray array) throw new JsonException("not a list of songs");
+            if (JsonNode.Parse(bytes) is not JsonObject root || root["songs"] is not JsonArray array) throw new JsonException("not a list of songs");
             var songs = new List<Track>();
             foreach (var entry in array)
             {
@@ -472,34 +493,36 @@ public sealed class DownloadQueueFile
                 }
             }
             // A song that can't be read is only left out: it can be downloaded again by hand.
-            return (songs, 0);
+            return (new Saved(songs, DateTimeOffset.TryParse(root["pausedUntil"]?.ToString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var until) ? until : null), 0);
         });
     }
 
-    /// <summary>The songs that were still waiting, in order. Empty when there were none or the file can't be read.</summary>
-    public IReadOnlyList<Track> Load()
+    /// <summary>What was saved last. No songs when none waited or the file can't be read.</summary>
+    public Saved Load()
     {
         try
         {
-            return File.Exists(_path) ? _file.Load() ?? [] : [];
+            return (File.Exists(_path) ? _file.Load() : null) ?? new Saved([]);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return [];
+            return new Saved([]);
         }
     }
 
     /// <summary>Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> when the disk refuses.</summary>
-    public void Save(IReadOnlyList<Track> songs)
+    public void Save(IReadOnlyList<Track> songs, DateTimeOffset? pausedUntil = null)
     {
         if (songs.Count == 0)
         {
             File.Delete(_path);
-            File.Delete(JsonFileStore<List<Track>>.BackupPathOf(_path));
+            File.Delete(JsonFileStore<Saved>.BackupPathOf(_path));
             return;
         }
         var array = new JsonArray();
         foreach (var song in songs) array.Add(JsonNode.Parse(OpenMusicJson.Serialize(song, OpenMusicJsonContext.Default.Track)));
-        _file.Save(System.Text.Encoding.UTF8.GetBytes(array.ToJsonString()));
+        var root = new JsonObject { ["songs"] = array };
+        if (pausedUntil is { } until) root["pausedUntil"] = until.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        _file.Save(System.Text.Encoding.UTF8.GetBytes(root.ToJsonString()));
     }
 }

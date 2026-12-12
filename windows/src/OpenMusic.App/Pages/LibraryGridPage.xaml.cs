@@ -69,7 +69,7 @@ public sealed partial class LibraryGridPage : Page, IRefreshable, IFindable
         var accounts = LibraryViewModel.Signature;
         if (kind == _kind && _version == App.Services.SessionVersion && accounts == _accounts)
         {
-            _ = ViewModel.FreshenAsync();
+            _ = ViewModel.FreshenAsync(shown: true);
             return;
         }
         _kind = kind;

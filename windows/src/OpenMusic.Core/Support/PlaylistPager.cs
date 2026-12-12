@@ -91,12 +91,17 @@ public sealed class PlaylistPager
         {
             ct.ThrowIfCancellationRequested();
             if (goOn?.Invoke() == false) break;
-            if (_running is { IsCompleted: false } running) await running;
-            else await LoadNextAsync(fetch, ct: ct);
+            await LoadNextSharedAsync(fetch, ct: ct);
         }
         ct.ThrowIfCancellationRequested();
         return !IsPartial;
     }
+
+    /// <summary><see cref="LoadNextAsync"/>, but a page someone else asked for (the player, or the list's page) is waited
+    /// for instead of asked for twice.</summary>
+    public Task<int> LoadNextSharedAsync(Func<string, CancellationToken, Task<Page<Track>>> fetch, bool eager = false, bool empty = false,
+        CancellationToken ct = default) =>
+        _running is { IsCompleted: false } running ? running : LoadNextAsync(fetch, eager, empty, ct);
 
     /// <summary>Fetches the next page and appends its new songs. Returns how many rows it added (0 when nothing changed).</summary>
     public Task<int> LoadNextAsync(Func<string, CancellationToken, Task<Page<Track>>> fetch, bool eager = false, bool empty = false,

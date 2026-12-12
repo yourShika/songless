@@ -71,7 +71,7 @@ public static partial class MediaMenus
         catch (Exception e)
         {
             Log.Error($"library ({service.Id.DisplayName()}): {(saved ? "save" : "remove")} failed: {e.GetType().Name}: {e.Message}");
-            Shell.ShowNotice(Strings.F("Couldn't change your library. {0}", ViewModels.PageViewModel.Friendly(e)), InfoBarSeverity.Error);
+            Shell.ShowNotice(Strings.F("Couldn't change your library. {0}", ViewModels.PageViewModel.Friendly(e, service.Id)), InfoBarSeverity.Error);
             return false;
         }
         SavedOverrides[item.Id] = saved;

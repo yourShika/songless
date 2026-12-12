@@ -14,13 +14,30 @@ public static partial class MediaMenus
 {
     // MARK: Playing a service's playlist
 
-    /// <summary>A playlist as its page has it (and keeps it): its details and the pages loaded so far.</summary>
-    public static Task<(Playlist, PlaylistPager)> PagerAsync(ProviderId id, string providerId) =>
-        S.Cache.GetAsync($"playlist:{AppServices.PageId(id, providerId)}", async () =>
+    /// <summary>A playlist as its page has it (and keeps it): its details and the pages loaded so far. Kept too long, it's
+    /// asked for again first: a card plays what's in the playlist now. When that fails, what's kept does.</summary>
+    public static async Task<(Playlist, PlaylistPager)> PagerAsync(ProviderId id, string providerId)
+    {
+        var key = $"playlist:{AppServices.PageId(id, providerId)}";
+        if (Refresh.IsDue(key))
         {
-            var detail = await P(id).PlaylistAsync(providerId);
+            try
+            {
+                return await S.Cache.LoadAsync(key, () => Load(fresh: true));
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                Log.Info($"playlist: couldn't ask again, the kept one is used: {Log.Redact(e.Message)}");
+            }
+        }
+        return await S.Cache.GetAsync(key, () => Load(fresh: false));
+
+        async Task<(Playlist, PlaylistPager)> Load(bool fresh)
+        {
+            var detail = fresh ? await P(id).UncachedPlaylistAsync(providerId) : await P(id).PlaylistAsync(providerId);
             return (detail.Playlist, new PlaylistPager(detail));
-        });
+        }
+    }
 
     /// <summary>Plays a service's playlist from a card or a menu.</summary>
     public static Task PlayPlaylistAsync(Playlist playlist, bool shuffled) => Reported(playlist.Title, async () =>
@@ -30,17 +47,19 @@ public static partial class MediaMenus
     });
 
     /// <summary>Plays the playlist whose pages <paramref name="pager"/> loads: at once with what's there, the rest goes to
-    /// the end of the queue as it arrives; Shuffle loads all of it first (<see cref="PlaylistPlayback"/>).</summary>
+    /// the end of the queue as it arrives; Shuffle and a sorted list load all of it first (<see cref="PlaylistPlayback"/>).</summary>
     /// <param name="shown">The songs as its page lists them.</param>
     /// <param name="startAt">The song to start with.</param>
     /// <param name="shuffled">Null: as shuffle is set.</param>
-    public static async Task PlayPagesAsync(Playlist playlist, PlaylistPager pager, IReadOnlyList<Track>? shown = null, int? startAt = null, bool? shuffled = null)
+    /// <param name="sorted">Its page shows it in another order: the songs in that order and the one to start with.</param>
+    public static async Task PlayPagesAsync(Playlist playlist, PlaylistPager pager, IReadOnlyList<Track>? shown = null, int? startAt = null, bool? shuffled = null,
+        Func<(IReadOnlyList<Track> Tracks, int? StartAt)>? sorted = null)
     {
         var service = P(playlist.Provider);
         Task<Page<Track>> Fetch(string token, CancellationToken ct) => service.PlaylistTracksAsync(token, ct);
-        if (shuffled == true && startAt is null && pager.Continuation is not null)
-            Shell.ShowNotice(Strings.F("Loading all of “{0}” to shuffle it…", playlist.Title), InfoBarSeverity.Informational);
-        var result = await PlaylistPlayback.PlayAsync(S.Player, pager, Fetch, PlaybackContext.ForPlaylist(playlist), shown, startAt, shuffled);
+        if (pager.Continuation is not null && (sorted is not null || (shuffled == true && startAt is null)))
+            Shell.ShowNotice(Strings.F(sorted is not null ? "Loading all of “{0}” to sort it…" : "Loading all of “{0}” to shuffle it…", playlist.Title), InfoBarSeverity.Informational);
+        var result = await PlaylistPlayback.PlayAsync(S.Player, pager, Fetch, PlaybackContext.ForPlaylist(playlist), shown, startAt, shuffled, sorted);
         while (result.Result == PlaylistPlayback.Result.Partial)
         {
             Log.Info($"playlist: {pager.Tracks.Count} of {pager.EntryTotal} songs loaded: {Log.Redact(pager.Error ?? "")}");

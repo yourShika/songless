@@ -33,7 +33,7 @@ public sealed partial class ShelvesPage : Page, Services.IRefreshable
         {
             if (e.PropertyName == nameof(ShelvesViewModel.Shelves)) Draw();
         };
-        _refresh = new Services.RefreshButton(() => ViewModel.LoadAsync(_kind ?? Home, refresh: true));
+        _refresh = new Services.RefreshButton(() => ViewModel.LoadAsync(_kind ?? Home, refresh: true, again: _drawn is not null));
         _refresh.View.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(_refresh.View, 1);
         HeadingRow.Children.Add(_refresh.View);
@@ -49,12 +49,12 @@ public sealed partial class ShelvesPage : Page, Services.IRefreshable
         // The recent searches change between visits, even when the shelves don't.
         if (kind == Browse) DrawBrowseExtras();
         var accounts = ShelvesViewModel.Signature(kind);
-        // Cached page, same screen and accounts: already drawn. The greeting is the hour's, and shelves kept for long are
-        // asked for again behind what's shown.
-        if (kind == _kind && _version == App.Services.SessionVersion && accounts == _accounts)
+        // Cached page, same screen and accounts: already drawn (when that failed, it's loaded like a new one). The greeting is the hour's, and shelves kept for long (or
+        // not complete) are asked for again behind what's shown.
+        if (kind == _kind && _version == App.Services.SessionVersion && accounts == _accounts && (_drawn is not null || ViewModel.IsLoading))
         {
             if (kind == Home) Heading.Text = Greeting();
-            if (ShelvesViewModel.IsDue(kind)) _ = ViewModel.LoadAsync(kind);
+            if (ViewModel.IsDue(kind)) _ = ViewModel.LoadAsync(kind, again: _drawn is not null);
             return;
         }
         if (kind != _kind) Scroller.ChangeView(null, 0, null, disableAnimation: true);

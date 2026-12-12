@@ -71,12 +71,23 @@ public sealed partial class AlbumViewModel : PageViewModel
         _ = FindCopiesAsync(origin, generation);
     }, Strings.T("this album"), Services.Resolve(id).Provider.Id);
 
-    /// <summary>F5: the album's own copy as its service has it now.</summary>
-    public async Task RefreshAsync()
+    /// <summary>F5: the copy shown as its service has it now. When that fails, what's shown and kept stays.</summary>
+    public Task RefreshAsync()
     {
-        if (_originId is not { } id) return;
-        Services.Cache.Remove($"album:{id}");
-        await LoadAsync(id);
+        if (_origin is not { } origin || _originId is not { } id) return Retry?.Invoke() ?? Task.CompletedTask;
+        var asked = Shown ?? origin.Album.Provider;
+        var own = asked == origin.Album.Provider;
+        if (!own) id = AppServices.PageId(asked, _copies[asked].ProviderID);
+        var (service, raw) = Services.Resolve(id);
+        return Run(async () =>
+        {
+            var detail = await Services.Cache.LoadAsync($"album:{id}", () => service.AlbumAsync(raw));
+            // Another album, or meanwhile another copy of it.
+            if (_origin != origin) return;
+            if (own) _origin = detail;
+            else _loaded[asked] = detail;
+            if (Shown == asked) Show(detail);
+        }, Strings.T("this album"), asked);
     }
 
     private void Show(AlbumDetail detail)

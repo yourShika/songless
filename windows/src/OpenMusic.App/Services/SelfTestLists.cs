@@ -31,6 +31,26 @@ internal static class SelfTestLists
             case "play-row":
                 List().PlayRowAt(int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture));
                 return true;
+            case "press-play":
+                // "press-play <n>": the Play button on the n-th row's cover or number.
+                All<RowPlay>(shell.ContentFrameElement).ElementAt(int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)).Press();
+                return true;
+            case "expire":
+                // "expire spotify [rate|off]": its library answers as if the sign-in ended (or as if it were asked too much).
+                var which = arg.Split(' ');
+                var expired = (OpenMusic.Core.Mock.MockProvider)services.ProviderFor(OpenMusic.Core.ProviderIdExtensions.Parse(which[0])!.Value);
+                expired.LibraryFailure = which.ElementAtOrDefault(1) switch { "off" => null, "rate" => OpenMusic.Core.ProviderException.RateLimited(), _ => OpenMusic.Core.ProviderException.NotSignedIn() };
+                return true;
+            case "sign-out-main": await services.Mock!.SignOutAsync(); return true;
+            case "close-window":
+                // As Quit in the tray: what still has to be saved is.
+                App.MainWindow!.Quit();
+                return true;
+            case "fail-details":
+                // "fail-details on|off": albums and playlists can't be loaded.
+                services.Mock!.DetailFailure = arg == "off" ? null : OpenMusic.Core.ProviderException.Network("The connection was lost.");
+                return true;
+            case "bot-check": OpenMusic.Core.YouTubeBotCheck.Note("Sign in to confirm you're not a bot"); return true;
             case "latency":
                 services.Mock!.Latency = TimeSpan.FromMilliseconds(int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture));
                 return true;

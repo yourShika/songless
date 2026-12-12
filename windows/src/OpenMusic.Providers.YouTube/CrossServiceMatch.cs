@@ -61,17 +61,20 @@ public sealed partial class YouTubeMusicProvider
     /// nothing matches well enough (title and artist must agree). The copy carries <c>Extra["substituteFor"]</c> (the
     /// original's id) and <c>Extra["substituteFrom"]</c> (its service), so Now Playing can say where it came from.
     /// </summary>
-    public async Task<Track?> MatchSongAsync(Track track, CancellationToken ct = default)
+    /// <param name="throwOffline">Throws when nothing was found because the connection failed, instead of null.</param>
+    public async Task<Track?> MatchSongAsync(Track track, CancellationToken ct = default, bool throwOffline = false)
     {
         var query = string.Join(' ', new[] { track.Artists.FirstOrDefault()?.Name, track.Title }.Where(s => !string.IsNullOrEmpty(s)));
         Track? found = null;
+        ProviderException? offline = null;
         try
         {
             var results = await Client.SearchAsync(query, SearchScope.Songs, ct).ConfigureAwait(false);
             found = SongMatcher.Best(results.Tracks.Where(t => t.IsPlayable), track, 10);
         }
-        catch (ProviderException)
+        catch (ProviderException e)
         {
+            if (e.Kind == ProviderErrorKind.Network) offline = e;
         }
         if (found is null)
         {
@@ -81,11 +84,12 @@ public sealed partial class YouTubeMusicProvider
                 var videos = await Client.SearchVideosAsync(query, ct).ConfigureAwait(false);
                 found = SongMatcher.Best(videos.Where(t => t.IsPlayable), track, 15, minimum: 5);
             }
-            catch (ProviderException)
+            catch (ProviderException e)
             {
+                if (e.Kind == ProviderErrorKind.Network) offline = e;
             }
         }
-        if (found is null) return null;
+        if (found is null) return throwOffline && offline is not null ? throw offline : null;
         var extra = new Dictionary<string, string>(found.Extra) { ["substituteFor"] = track.Id, ["substituteFrom"] = track.Provider.RawValue() };
         return new Track
         {

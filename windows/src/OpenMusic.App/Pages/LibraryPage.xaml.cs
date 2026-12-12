@@ -82,6 +82,10 @@ public sealed partial class LibraryPage : Page, IRefreshable
             await LibraryPlaylists.FreshenAsync(all: true);
             ShellPage.Current.ClearPageError();
         }
+        catch (ProviderException e) when (e.Kind == ProviderErrorKind.NotSignedIn)
+        {
+            ViewModels.PageViewModel.ShowSignIn(ViewModels.PageViewModel.AskedService(e), Strings.T("library"));
+        }
         catch (Exception e)
         {
             ShellPage.Current.ShowPageError(Strings.F("Couldn't refresh {0}", Strings.T("Library")), ViewModels.PageViewModel.Friendly(e), Strings.T("Try Again"), RefreshAsync);
@@ -164,6 +168,7 @@ public sealed partial class LibraryPage : Page, IRefreshable
 
         // Every signed-in service's own playlists, after Songless's.
         var failed = new List<string>();
+        Exception? why = null;
         foreach (var service in LibraryPlaylists.Services)
         {
             try
@@ -184,10 +189,13 @@ public sealed partial class LibraryPage : Page, IRefreshable
                 Log.Error($"library playlists ({service.Id.DisplayName()}): {e.Message}");
                 if (generation != _generation) return;
                 failed.Add(service.Id.DisplayName());
+                why = ViewModels.PageViewModel.From(service.Id, e);
             }
         }
         // Say so, with Try Again, rather than leave a service's playlists silently missing.
-        if (failed.Count > 0)
+        if (failed.Count == 1 && why is ProviderException { Kind: ProviderErrorKind.NotSignedIn })
+            ViewModels.PageViewModel.ShowSignIn(ViewModels.PageViewModel.AskedService(why), Strings.T("library"));
+        else if (failed.Count > 0)
             ShellPage.Current.ShowPageError(Strings.F("Couldn't load your playlists on {0}", string.Join(", ", failed)),
                 Strings.T("Check your connection, then try again."), Strings.T("Try Again"), () =>
                 {

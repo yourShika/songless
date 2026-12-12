@@ -142,6 +142,57 @@ public class PlaylistPlaybackTests
         await player.SettleAsync();
     });
 
+    /// <summary>A list sorted by a column: its later pages belong in between, so they're loaded before it plays.</summary>
+    [Fact]
+    public void ASortedListIsLoadedWholeBeforeItPlays() => OnMain(async () =>
+    {
+        var player = Player();
+        player.Play(MakeTracks(1, "before"));
+        var pages = new Pages(3, 2);
+        pages.Gates["p2"] = new TaskCompletionSource();
+        var pager = pages.Pager();
+        (IReadOnlyList<Track>, int?) Sorted() => (pager.Tracks.OrderByDescending(t => t.ProviderID, StringComparer.Ordinal).ToList(), 1);
+        var playing = PlaylistPlayback.PlayAsync(player, pager, pages.Fetch, Context, shuffled: false, sorted: Sorted);
+        Assert.Equal("before0", player.Current?.ProviderID);
+        pages.Gates["p2"].SetResult();
+        Assert.Equal(PlaylistPlayback.Result.Whole, (await playing).Result);
+        Assert.Equal(["s2-1", "s2-0", "s1-1", "s1-0", "s0-1", "s0-0"], player.Queue.Select(e => e.Track.ProviderID));
+        Assert.Equal("s2-0", player.Current?.ProviderID);
+        await player.SettleAsync();
+    });
+
+    [Fact]
+    public void ASortedListThatFailsHalfwayPlaysWhatIsThereAndSaysSo() => OnMain(async () =>
+    {
+        var player = Player();
+        var pages = new Pages(3, 2);
+        pages.Failures["p1"] = 1;
+        var pager = pages.Pager();
+        var partial = await PlaylistPlayback.PlayAsync(player, pager, pages.Fetch, Context, shuffled: false, sorted: () => (pager.Tracks.Reverse().ToList(), null));
+        Assert.Equal(PlaylistPlayback.Result.Partial, partial.Result);
+        Assert.Equal(["s0-1", "s0-0"], player.Queue.Select(e => e.Track.ProviderID));
+        Assert.Equal(PlaylistPlayback.Result.Whole, (await PlaylistPlayback.ContinueAsync(player, pager, pages.Fetch, Context, partial)).Result);
+        Assert.Equal(6, player.Queue.Count);
+        await player.SettleAsync();
+    });
+
+    [Fact]
+    public void OfTwoListsStillLoadingTheLastOnePlays() => OnMain(async () =>
+    {
+        var player = Player();
+        var pages = new Pages(2, 3);
+        pages.Gates["p1"] = new TaskCompletionSource();
+        var pager = pages.Pager();
+        var first = PlaylistPlayback.PlayAsync(player, pager, pages.Fetch, Context, shuffled: false, sorted: () => (pager.Tracks, 0));
+        var second = PlaylistPlayback.PlayAsync(player, pager, pages.Fetch, Context, shuffled: false, sorted: () => (pager.Tracks, 4));
+        pages.Gates["p1"].SetResult();
+        Assert.Equal(PlaylistPlayback.Result.Replaced, (await first).Result);
+        Assert.Equal(PlaylistPlayback.Result.Whole, (await second).Result);
+        Assert.Equal("s1-1", player.Current?.ProviderID);
+        Assert.Equal(["p1"], pages.Asked);
+        await player.SettleAsync();
+    });
+
     [Fact]
     public void AFailedPageIsPartialAndTheRestFollowsWhenAskedAgain() => OnMain(async () =>
     {
@@ -190,6 +241,22 @@ public class PlaylistPlaybackTests
         var rest = pager.LoadRestAsync(pages.Fetch);
         pages.Gates["p1"].SetResult();
         Assert.Equal(2, await scrolled);
+        Assert.True(await rest);
+        Assert.Equal(["p1", "p2"], pages.Asked);
+        Assert.Equal(6, pager.Tracks.Count);
+    });
+
+    /// <summary>The other way round: the playlist's page opens while the player loads the rest.</summary>
+    [Fact]
+    public void ThePageJoinsThePlayersRequest() => OnMain(async () =>
+    {
+        var pages = new Pages(3, 2);
+        pages.Gates["p1"] = new TaskCompletionSource();
+        var pager = pages.Pager();
+        var rest = pager.LoadRestAsync(pages.Fetch);
+        var opened = pager.LoadNextSharedAsync(pages.Fetch, eager: true);
+        pages.Gates["p1"].SetResult();
+        Assert.Equal(2, await opened);
         Assert.True(await rest);
         Assert.Equal(["p1", "p2"], pages.Asked);
         Assert.Equal(6, pager.Tracks.Count);
@@ -274,16 +341,55 @@ public class DownloadRetryTests : IDisposable
     public void TheWaitingSongsSurviveARestart()
     {
         var file = new DownloadQueueFile(_folder);
-        Assert.Empty(file.Load());
+        Assert.Empty(file.Load().Songs);
         file.Save(MakeTracks(3));
-        Assert.Equal(["t0", "t1", "t2"], new DownloadQueueFile(_folder).Load().Select(t => t.ProviderID));
+        Assert.Equal(["t0", "t1", "t2"], new DownloadQueueFile(_folder).Load().Songs.Select(t => t.ProviderID));
+        Assert.Null(new DownloadQueueFile(_folder).Load().PausedUntil);
         file.Save([]);
         file.Save([]);
-        Assert.Empty(new DownloadQueueFile(_folder).Load());
+        Assert.Empty(new DownloadQueueFile(_folder).Load().Songs);
         Assert.Empty(Directory.GetFiles(_folder));
         // Damaged: no songs, no exception, and the file is kept aside.
         File.WriteAllText(Path.Combine(_folder, DownloadQueueFile.FileName), "[{]");
-        Assert.Empty(new DownloadQueueFile(_folder).Load());
+        Assert.Empty(new DownloadQueueFile(_folder).Load().Songs);
         Assert.Single(Directory.GetFiles(_folder), f => f.Contains(".broken-"));
+    }
+
+    /// <summary>YouTube asked for a bot check, the app was closed and opened again: downloads still wait the pause out.</summary>
+    [Fact]
+    public void TheBotCheckPauseSurvivesARestart()
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        var queue = new DownloadQueue(() => now);
+        queue.Enqueue(MakeTracks(2));
+        Assert.Equal(DownloadQueue.Outcome.Paused, queue.Fail(queue.TakeNext()!.Id, "Sign in to confirm you’re not a bot"));
+        new DownloadQueueFile(_folder).Save([.. queue.Waiting.Select(j => j.Track)], queue.PausedUntil);
+
+        now += TimeSpan.FromMinutes(10);
+        var saved = new DownloadQueueFile(_folder).Load();
+        Assert.Equal(now + TimeSpan.FromMinutes(20), saved.PausedUntil);
+        var next = new DownloadQueue(() => now);
+        next.Enqueue(saved.Songs);
+        next.PauseUntil(saved.PausedUntil!.Value);
+        Assert.Null(next.TakeNext());
+        now += TimeSpan.FromMinutes(21);
+        Assert.NotNull(next.TakeNext());
+
+        // Long over, or a clock that was wrong: no pause, never more than a full one.
+        next.PauseUntil(now - TimeSpan.FromMinutes(1));
+        Assert.Null(next.PausedUntil);
+        next.PauseUntil(now + TimeSpan.FromDays(3));
+        Assert.Equal(now + DownloadQueue.BotPause, next.PausedUntil);
+    }
+
+    [Fact]
+    public void OfflineASongFailsForWantOfAConnectionUnlessYouTubeRefusedIt()
+    {
+        Assert.True(DownloadQueue.MayBeOffline(ProviderException.Unplayable("VISIONOS: LOGIN_REQUIRED; ANDROID_VR: The request timed out.")));
+        Assert.True(DownloadQueue.MayBeOffline(new IOException("cut")));
+        Assert.False(DownloadQueue.MayBeOffline(ProviderException.Unplayable("VISIONOS: This video is not available")));
+        Assert.False(DownloadQueue.MayBeOffline(ProviderException.Unplayable("VISIONOS: Sign in to confirm your age")));
+        Assert.False(DownloadQueue.MayBeOffline(new IOException("full", unchecked((int)0x80070070))));
+        Assert.False(DownloadQueue.MayBeOffline(new UnauthorizedAccessException()));
     }
 }

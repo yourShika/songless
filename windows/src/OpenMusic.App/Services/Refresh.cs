@@ -23,10 +23,18 @@ public interface IFindable
 /// <summary>When pages ask their service again without being told to.</summary>
 public static class Refresh
 {
-    /// <summary>What's kept under <paramref name="key"/> is older than <see cref="BrowseCache.MaxAge"/>, and asking is
+    /// <summary>What's kept under <paramref name="key"/> is older than <see cref="KeptItems.MaxAge"/>, and asking is
     /// possible now: not offline, not while YouTube's bot check holds background requests back.</summary>
-    public static bool IsDue(string key) =>
-        App.Services.Cache.IsStale(key) && DownloadCenter.Shared.IsOnline && !YouTubeBotCheck.IsPaused;
+    /// <param name="orMissing">For a page that shows its content already: due too when nothing is kept (any more).</param>
+    public static bool IsDue(string key, bool orMissing = false) =>
+        (App.Services.Cache.IsStale(key) || (orMissing && App.Services.Cache.IsMissing(key))) && DownloadCenter.Shared.IsOnline && !YouTubeBotCheck.IsPaused;
+
+    /// <summary>Asking for <paramref name="key"/> failed: a page that shows its content already waits a little before it
+    /// asks again. Not when the PC was offline: then it asks as soon as it's back.</summary>
+    public static void Missed(string key)
+    {
+        if (DownloadCenter.Shared.IsOnline) App.Services.Cache.NoteMissed(key);
+    }
 }
 
 /// <summary>The Refresh button of a page: a ring turns in it while the page loads again (F5 runs it too).</summary>

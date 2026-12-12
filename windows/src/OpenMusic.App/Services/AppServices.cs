@@ -632,32 +632,27 @@ public sealed class LyricsService(PlayerController player)
 /// whenever the account changes.</summary>
 public sealed class BrowseCache
 {
-    /// <summary>Older than this, a page opened again shows what's here and asks anew behind it (<see cref="IsStale"/>).</summary>
-    public static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(20);
+    private readonly KeptItems _items = new();
 
-    private readonly Dictionary<string, object> _items = [];
-    private readonly Dictionary<string, DateTime> _loaded = [];
+    /// <inheritdoc cref="KeptItems.IsStale"/>
+    public bool IsStale(string key) => _items.IsStale(key);
 
-    /// <summary>Something is kept under <paramref name="key"/>, loaded more than <see cref="MaxAge"/> ago.</summary>
-    public bool IsStale(string key) =>
-        _items.ContainsKey(key) && _loaded.TryGetValue(key, out var at) && DateTime.UtcNow - at > MaxAge;
+    /// <inheritdoc cref="KeptItems.IsMissing"/>
+    public bool IsMissing(string key) => _items.IsMissing(key);
 
-    /// <summary>What's kept under <paramref name="key"/> was compared with the service and is current.</summary>
-    public void Touch(string key)
-    {
-        if (_items.ContainsKey(key)) _loaded[key] = DateTime.UtcNow;
-    }
+    /// <inheritdoc cref="KeptItems.NoteMissed"/>
+    public void NoteMissed(string key) => _items.NoteMissed(key);
+
+    /// <inheritdoc cref="KeptItems.Touch"/>
+    public void Touch(string key) => _items.Touch(key);
 
 #if DEBUG
     /// <summary>Debug self-test (<c>age-cache</c>): everything kept counts as loaded long ago.</summary>
-    public void AgeAll()
-    {
-        foreach (var key in _items.Keys) _loaded[key] = DateTime.UtcNow - MaxAge - MaxAge;
-    }
+    public void AgeAll() => _items.AgeAll();
 #endif
 
     public Task<T> GetAsync<T>(string key, Func<Task<T>> load) where T : notnull =>
-        _items.TryGetValue(key, out var hit) && hit is T value ? Task.FromResult(value) : LoadAsync(key, load);
+        _items.TryGet<T>(key, out var value) ? Task.FromResult(value) : LoadAsync(key, load);
 
     /// <summary>Asks again, whatever is kept; the new answer replaces it once it's there (a failure leaves it).</summary>
     public async Task<T> LoadAsync<T>(string key, Func<Task<T>> load) where T : notnull
@@ -671,35 +666,15 @@ public sealed class BrowseCache
         return loaded;
     }
 
-    public bool TryGet<T>(string key, out T value)
-    {
-        if (_items.TryGetValue(key, out var hit) && hit is T v)
-        {
-            value = v;
-            return true;
-        }
-        value = default!;
-        return false;
-    }
+    public bool TryGet<T>(string key, out T value) => _items.TryGet(key, out value);
 
-    public void Set(string key, object value)
-    {
-        _items[key] = value;
-        _loaded[key] = DateTime.UtcNow;
-    }
+    public void Set(string key, object value) => _items.Set(key, value);
 
     public void Remove(string key) => _items.Remove(key);
 
-    public void RemoveWhere(Func<string, bool> match)
-    {
-        foreach (var key in _items.Keys.Where(match).ToList()) _items.Remove(key);
-    }
+    public void RemoveWhere(Func<string, bool> match) => _items.RemoveWhere(match);
 
-    public void Clear()
-    {
-        _items.Clear();
-        _loaded.Clear();
-    }
+    public void Clear() => _items.Clear();
 }
 
 /// <summary>The demo's Spotify without Connect: every song fails to load with <paramref name="why"/>.</summary>

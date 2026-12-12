@@ -5736,6 +5736,10 @@
     <value>Usunięto „{0}” z kolejki</value>
     <comment>Removed “{0}” from the queue</comment>
   </data>
+  <data name="T_C701B860" xml:space="preserve">
+    <value>Wczytywanie całej playlisty „{0}”, żeby ją posortować…</value>
+    <comment>Loading all of “{0}” to sort it…</comment>
+  </data>
   <data name="T_C80631F3" xml:space="preserve">
     <value>Zmień nazwę</value>
     <comment>Rename</comment>

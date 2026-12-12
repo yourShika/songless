@@ -61,7 +61,7 @@ public sealed partial class RowLink : Grid
     /// <summary>With Shift or Ctrl held a click adds to the selection, wherever in the row it is.</summary>
     private bool Opens => IsLink && Text.Length > 0 && !Held(Windows.System.VirtualKey.Control) && !Held(Windows.System.VirtualKey.Shift);
 
-    private static bool Held(Windows.System.VirtualKey key) =>
+    internal static bool Held(Windows.System.VirtualKey key) =>
         InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
 
     private void Hover(bool on)

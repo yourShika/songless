@@ -298,6 +298,11 @@ public sealed partial class TrackList : UserControl
 
     private void PlayFromRow(TrackRow row)
     {
+        if (PlaySorted is { } sorted && _sort != TrackSort.None)
+        {
+            sorted(() => NarrowedFrom(row), _filter.Length == 0);
+            return;
+        }
         var (tracks, index) = Source(row);
         // All of a service's playlist, the pages not loaded yet too; filtered or sorted, what's shown.
         if (PlayWhole is { } whole && !IsNarrowed) whole(tracks, index);

@@ -23,7 +23,8 @@ public abstract partial class PageViewModel : ObservableObject
     /// <summary>What Try Again runs: the page's last load.</summary>
     protected Func<Task>? Retry { get; set; }
 
-    /// <param name="service">The service asked, for what an error says (null: the main one).</param>
+    /// <param name="service">The service asked, for what an error says (null: the main one).
+    /// An error that says which service it's from (<see cref="From"/>) goes before this.</param>
     protected async Task Run(Func<Task> load, string what, ProviderId? service = null)
     {
         Retry = () => Run(load, what, service);
@@ -38,16 +39,7 @@ public abstract partial class PageViewModel : ObservableObject
         catch (ProviderException e) when (e.Kind == ProviderErrorKind.NotSignedIn)
         {
             NeedsSignIn = true;
-            // YouTube has its sign-in window; every other service's account is in Settings › Services.
-            var asked = service ?? Provider.Id;
-            var isYouTube = asked == ProviderId.YouTubeMusic;
-            ShellPage.Current?.ShowPageError(isYouTube ? Strings.T("Sign in to YouTube Music") : Strings.F("Sign in to {0}", asked.DisplayName()),
-                Strings.F("Sign in to see {0}.", what), isYouTube ? Strings.T("Sign In") : Strings.T("Open Settings"), () =>
-                {
-                    if (isYouTube) ShellPage.Current.SignInToYouTube();
-                    else ShellPage.Current.Navigate("settings", "services");
-                    return Task.CompletedTask;
-                });
+            ShowSignIn(AskedService(e, service), what);
         }
         catch (OperationCanceledException)
         {
@@ -64,11 +56,35 @@ public abstract partial class PageViewModel : ObservableObject
         }
     }
 
-    /// <param name="service">The service that was asked (null: the main one).</param>
+    /// <summary>Says on the error which service it's from: a page that asked several knows it only where it asked.</summary>
+    public static Exception From(ProviderId service, Exception e)
+    {
+        e.Data["service"] = service;
+        return e;
+    }
+
+    /// <summary>The service an error is from: as <see cref="From"/> noted, else <paramref name="service"/>, else the main one.</summary>
+    public static ProviderId AskedService(Exception e, ProviderId? service = null) => e.Data["service"] is ProviderId noted ? noted : service ?? Provider.Id;
+
+    /// <summary>"Sign in to Spotify" with the button that leads there: YouTube has its sign-in window, every other
+    /// service's account is in Settings › Services.</summary>
+    public static void ShowSignIn(ProviderId asked, string what)
+    {
+        var isYouTube = asked == ProviderId.YouTubeMusic;
+        ShellPage.Current?.ShowPageError(isYouTube ? Strings.T("Sign in to YouTube Music") : Strings.F("Sign in to {0}", asked.DisplayName()),
+            Strings.F("Sign in to see {0}.", what), isYouTube ? Strings.T("Sign In") : Strings.T("Open Settings"), () =>
+            {
+                if (isYouTube) ShellPage.Current.SignInToYouTube();
+                else ShellPage.Current.Navigate("settings", "services");
+                return Task.CompletedTask;
+            });
+    }
+
+    /// <param name="service">The service that was asked, when the error doesn't say (null: the main one).</param>
     public static string Friendly(Exception e, ProviderId? service = null) => e switch
     {
         ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException => Strings.T("Check your internet connection."),
-        ProviderException { Kind: ProviderErrorKind.RateLimited } => Strings.F("{0} asked {1} to slow down. Try again in a minute.", (service ?? Provider.Id).DisplayName(), ProductInfo.Name),
+        ProviderException { Kind: ProviderErrorKind.RateLimited } => Strings.F("{0} asked {1} to slow down. Try again in a minute.", AskedService(e, service).DisplayName(), ProductInfo.Name),
         _ => e.Message,
     };
 
@@ -95,7 +111,8 @@ public sealed partial class ShelvesViewModel : PageViewModel
     /// iPhone's Home and New &amp; Charts. Each service's are saved on disk under its own account and drawn from there
     /// first; one service failing leaves the others (and its saved shelves) showing. Shelves kept too long show at once
     /// and are asked for again behind them; <paramref name="refresh"/> (F5) asks whatever their age.</summary>
-    public Task LoadAsync(string kind, bool refresh = false) => Run(async () =>
+    /// <param name="again">The page shows this kind already: that stays until the new shelves are there.</param>
+    public Task LoadAsync(string kind, bool refresh = false, bool again = false) => Run(async () =>
     {
         // Search's browse view shows what New shows (the providers' explore shelves).
         if (kind == "browse") kind = "new";
@@ -103,7 +120,8 @@ public sealed partial class ShelvesViewModel : PageViewModel
         var services = ServicesFor(kind);
         var key = Key(kind);
         var kept = Services.Cache.TryGet<List<ShelfModel>>(key, out var memory);
-        var quiet = kept && !refresh;
+        var shown = kept || (again && Shelves.Count > 0);
+        var quiet = shown && !refresh;
         if (kept)
         {
             Shelves = memory!;
@@ -118,7 +136,7 @@ public sealed partial class ShelvesViewModel : PageViewModel
         var saved = await Task.Run(() => services.Select((p, i) => cache.Load(page, p.Id, sessions[i])).ToList());
         if (request != _request) return;
         var stillCurrent = services.Select((p, i) => p.Session == sessions[i]).ToList();
-        if (!kept && saved.Where((s, i) => s is not null && stillCurrent[i]).Any())
+        if (!shown && saved.Where((s, i) => s is not null && stillCurrent[i]).Any())
         {
             Shelves = Merge(saved.Select((s, i) => stillCurrent[i] ? s : null));
             IsRefreshing = true;
@@ -134,22 +152,24 @@ public sealed partial class ShelvesViewModel : PageViewModel
                 try { fresh[i] = await asks[i]; }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    failure ??= e;
+                    failure ??= From(services[i].Id, e);
                     Log.Error($"shelves ({kind}, {services[i].Id.DisplayName()}): {e.GetType().Name}: {e.Message}");
                 }
             }
             if (request != _request) return;
+            // Not kept, so the next visit asks again, but not at once.
+            if (failure is not null && !kept) Refresh.Missed(key);
             if (failure is not null && fresh.All(f => f is null)) throw failure;
             // Keep only what came back for accounts that are still current; a service that failed shows what was saved.
-            var shown = new List<IReadOnlyList<Shelf>?>();
+            var lists = new List<IReadOnlyList<Shelf>?>();
             var complete = failure is null;
             for (var i = 0; i < services.Count; i++)
             {
                 var current = services[i].Session == sessions[i] && sessions[i].Identity.Kind != SessionIdentityKind.Changing;
                 if (!current) complete = false;
-                shown.Add(current ? fresh[i] ?? saved[i] : null);
+                lists.Add(current ? fresh[i] ?? saved[i] : null);
             }
-            var models = Merge(shown);
+            var models = Merge(lists);
             // Kept ones stay kept, with the services that answered.
             if (complete || kept) Services.Cache.Set(key, models);
             if (!SameShelves(Shelves.Select(s => s.Shelf).ToList(), models.Select(s => s.Shelf).ToList())) Shelves = models;
@@ -164,10 +184,12 @@ public sealed partial class ShelvesViewModel : PageViewModel
                 });
             }
         }
-        catch (Exception) when (kept || saved.Any(s => s is not null))
+        catch (Exception e) when (shown || saved.Any(s => s is not null))
         {
             // Nobody asked for this refresh: what's shown stays, without a word.
             if (quiet) throw new OperationCanceledException();
+            // A sign-in that ended: Run says where.
+            if (e is ProviderException { Kind: ProviderErrorKind.NotSignedIn }) throw;
             // Offline with something saved: keep showing it, and say it may be old.
             ShellPage.Current?.ShowPageError(Strings.F("Couldn't refresh {0}", kind == "new" ? Strings.T("New Releases") : Strings.T("Home")), Strings.T("Showing what was saved. Check your internet connection."), Strings.T("Try Again"), Retry);
             throw new OperationCanceledException();
@@ -180,8 +202,9 @@ public sealed partial class ShelvesViewModel : PageViewModel
 
     private static string Key(string kind) => $"shelves:{(kind == "browse" ? "new" : kind)}:{ServiceSets.Accounts(ServicesFor(kind == "browse" ? "new" : kind))}";
 
-    /// <summary>The shelves kept for <paramref name="kind"/> are old enough to ask again.</summary>
-    public static bool IsDue(string kind) => Refresh.IsDue(Key(kind));
+    /// <summary>For the page that shows <paramref name="kind"/> already: its shelves are old enough to ask again, or not
+    /// all services answered last time.</summary>
+    public bool IsDue(string kind) => !IsLoading && Refresh.IsDue(Key(kind), orMissing: true);
 
     /// <summary>The services' shelves one after another, without empty ones.</summary>
     private static List<ShelfModel> Merge(IEnumerable<IReadOnlyList<Shelf>?> lists) =>
@@ -370,7 +393,7 @@ public sealed partial class PlaylistViewModel : PageViewModel
         var generation = _generation;
         IsLoadingMore = true;
         var service = _id is { } pageId ? Services.Resolve(pageId).Provider : Provider;
-        await pager.LoadNextAsync((token, ct) => service.PlaylistTracksAsync(token, ct), eager, empty);
+        await pager.LoadNextSharedAsync((token, ct) => service.PlaylistTracksAsync(token, ct), eager, empty);
         IsLoadingMore = false;
         if (generation == _generation && pager.Error is { } error) ShowLoadError(pager, error, LoadMoreAsync);
     }
@@ -406,7 +429,8 @@ public sealed partial class PlaylistViewModel : PageViewModel
     public void Play()
     {
         // Sorted by a column: in that order. Else the whole playlist, as its card and its menu play it.
-        if (SortedOrder?.Invoke() is { } sorted) Services.Player.Play(sorted, shuffled: false, context: Context);
+        if (SortedOrder?.Invoke() is not null)
+            PlaySorted(() => (SortedOrder() ?? Tracks.Select(t => t.Track).ToList(), null), all: true, shuffled: false);
         else PlayFrom(null, null, shuffled: false);
     }
 
@@ -419,6 +443,23 @@ public sealed partial class PlaylistViewModel : PageViewModel
     {
         if (Playlist is { } playlist && _pager is { } pager)
             _ = MediaMenus.PlayPagesAsync(playlist, pager, shown ?? Tracks.Select(t => t.Track).ToList(), startAt, shuffled);
+    }
+
+    /// <summary>Plays the playlist in the order of a column: the pages not loaded yet are loaded first, since their songs
+    /// belong in between.</summary>
+    /// <param name="sorted">The songs loaded by then in that order, and the one to start with.</param>
+    /// <param name="all">They are the whole list, not what a filter leaves of it.</param>
+    public void PlaySorted(Func<(IReadOnlyList<Track> Tracks, int? StartAt)> sorted, bool all, bool? shuffled = null)
+    {
+        if (Playlist is not { } playlist || _pager is not { } pager) return;
+        _ = MediaMenus.PlayPagesAsync(playlist, pager, shuffled: shuffled, sorted: () =>
+        {
+            var (list, startAt) = sorted();
+            if (!all || list.Count >= pager.Tracks.Count) return (list, startAt);
+            // The page was left meanwhile, so its rows didn't follow: the later songs go after them.
+            var listed = list.Select(t => t.Id).ToHashSet();
+            return ([.. list, .. pager.Tracks.Where(t => !listed.Contains(t.Id))], startAt);
+        });
     }
 
     [RelayCommand]
@@ -445,24 +486,22 @@ public sealed partial class SearchViewModel : PageViewModel
     private ProviderId Asked(string query) =>
         query.StartsWith("shelf:", StringComparison.Ordinal) ? Services.Resolve(query["shelf:".Length..]).Provider.Id : Service;
 
-    /// <summary>F5: what's kept for the search is forgotten, so loading it asks again.</summary>
-    public void Forget(string query, SearchScope scope)
-    {
-        Services.Cache.Remove(query);
-        Services.Cache.Remove(Key(query, scope));
-    }
+    /// <summary>What's kept for the search, or (F5: <paramref name="again"/>) its answer now; a failure leaves what's kept.</summary>
+    private static Task<T> Get<T>(string key, bool again, Func<Task<T>> load) where T : notnull =>
+        again ? Services.Cache.LoadAsync(key, load) : Services.Cache.GetAsync(key, load);
 
     private string Key(string query, SearchScope scope) => $"search:{Services.ProviderFor(Service).Id.RawValue()}:{scope}:{query}";
 
-    public Task LoadAsync(string query, SearchScope scope) => Run(async () =>
+    /// <param name="again">F5: asks the service whatever is kept. What's shown stays until it answers.</param>
+    public Task LoadAsync(string query, SearchScope scope, bool again = false) => Run(async () =>
     {
         var request = ++_request;
-        Query = query;
+        if (!again) Query = query;
         // "shelf:<token>": a shelf's See All, or a mood's playlists.
         if (query.StartsWith("shelf:", StringComparison.Ordinal))
         {
             var (owner, token) = Services.Resolve(query["shelf:".Length..]);
-            var shelf = await Services.Cache.GetAsync(query, () => owner.ShelfAsync(token));
+            var shelf = await Get(query, again, () => owner.ShelfAsync(token));
             if (request != _request) return;
             Query = shelf.Title;
             Top = null;
@@ -481,7 +520,7 @@ public sealed partial class SearchViewModel : PageViewModel
         }
         var started = System.Diagnostics.Stopwatch.StartNew();
         var searcher = Services.ProviderFor(Service);
-        var results = await Services.Cache.GetAsync(Key(query, scope), () => searcher.SearchAsync(query, scope));
+        var results = await Get(Key(query, scope), again, () => searcher.SearchAsync(query, scope));
         if (request != _request) return;
         Log.Info($"timing: search ({scope}) answered in {started.ElapsedMilliseconds} ms");
         Top = results.Top is { } top && scope == SearchScope.All ? new CardItem(top) : null;
@@ -556,32 +595,62 @@ public sealed partial class LibraryViewModel : PageViewModel
 
     /// <summary>Lists kept too long: one request per service tells whether the newest items changed, and only then the
     /// list is loaded again, behind the one shown. Failures stay quiet.</summary>
-    public async Task FreshenAsync()
+    /// <param name="shown">The page came back as it was left: a list forgotten since (a song was liked), or one that never
+    /// came, is loaded too.</param>
+    public async Task FreshenAsync(bool shown = false)
     {
         var request = _request;
         var kind = _kind;
-        var changed = false;
-        foreach (var service in ServiceSets.Library)
+        if (shown && (IsLoading || _freshening == kind)) return;
+        if (shown && _failed)
         {
-            var key = Key(kind, service);
-            if (!Refresh.IsDue(key) || !Services.Cache.TryGet<List<MediaItem>>(key, out var kept)) continue;
-            Services.Cache.Touch(key);
-            try
+            // Nothing came at all last time: loaded like a new page.
+            await Load(kind, _cards, _newestFirst);
+            return;
+        }
+        _freshening = kind;
+        try
+        {
+            var changed = false;
+            foreach (var service in ServiceSets.Library)
+                if (Refresh.IsDue(Key(kind, service), orMissing: shown)) changed |= await FreshenAsync(service, kind);
+            if (changed && request == _request) await Load(kind, _cards, _newestFirst, keep: true);
+        }
+        finally
+        {
+            _freshening = null;
+        }
+    }
+
+    private LibraryKind? _freshening;
+    /// <summary>The last load brought nothing: no service answered.</summary>
+    private bool _failed;
+
+    /// <summary>Asks for one service's list again. Returns whether it's another one now.</summary>
+    private static async Task<bool> FreshenAsync(IMusicProvider service, LibraryKind kind)
+    {
+        var key = Key(kind, service);
+        try
+        {
+            if (Services.Cache.TryGet<List<MediaItem>>(key, out var kept))
             {
+                Services.Cache.Touch(key);
                 var session = service.Session;
                 var first = await service.LibraryAsync(kind, null);
-                if (service.Session != session) return;
+                if (service.Session != session) return false;
                 var ids = first.Items.Select(i => i.Id).Distinct().ToList();
-                if (ids.SequenceEqual(kept!.Take(ids.Count).Select(i => i.Id)) && (first.Continuation is not null || ids.Count == kept!.Count)) continue;
+                if (ids.SequenceEqual(kept!.Take(ids.Count).Select(i => i.Id)) && (first.Continuation is not null || ids.Count == kept!.Count)) return false;
                 await LoadAll(service, kind, first);
-                changed = true;
             }
-            catch (Exception e)
-            {
-                Log.Info($"library ({kind}, {service.Id.DisplayName()}): couldn't ask again: {Log.Redact(e.Message)}");
-            }
+            else await LoadAll(service, kind);
+            return true;
         }
-        if (changed && request == _request) await Load(kind, _cards, _newestFirst, keep: true);
+        catch (Exception e)
+        {
+            Refresh.Missed(key);
+            Log.Info($"library ({kind}, {service.Id.DisplayName()}): couldn't ask again: {Log.Redact(e.Message)}");
+            return false;
+        }
     }
 
     private Task Load(LibraryKind kind, bool cards, bool newestFirst, bool again = false, bool keep = false) => Run(async () =>
@@ -618,15 +687,16 @@ public sealed partial class LibraryViewModel : PageViewModel
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                failure ??= e;
+                failure ??= From(services[i].Id, e);
                 failed ??= services[i].Id;
+                Refresh.Missed(Key(kind, services[i]));
                 Log.Error($"library ({kind}, {services[i].Id.DisplayName()}): {e.GetType().Name}: {e.Message}");
                 // Asked again in vain: what it had stays.
-                if (keep && Services.Cache.TryGet<List<MediaItem>>(Key(kind, services[i]), out var before))
-                    merged.AddRange(newestFirst && Services.IsDemo ? Enumerable.Reverse(before!) : before!);
+                if (keep) merged.AddRange(_items.Where(m => m.Provider == services[i].Id));
             }
         }
         if (request != _request) return;
+        _failed = !answered && _items.Count == 0;
         if (!answered && failure is not null) throw failure;
         // Asked again, and nothing changed: the rows stay as they are, with the place in the list and the selection.
         var same = keep && _items.Count == merged.Count

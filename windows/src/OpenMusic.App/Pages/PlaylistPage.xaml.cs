@@ -18,6 +18,7 @@ public sealed partial class PlaylistPage : Page, Services.IRefreshable, Services
         Songs.Sortable = true;
         // A row plays the whole playlist from there, sorted rows as sorted.
         Songs.PlayWhole = (tracks, index) => ViewModel.PlayFrom(tracks, index);
+        Songs.PlaySorted = (sorted, all) => ViewModel.PlaySorted(sorted, all);
         ViewModel.SortedOrder = () => Songs.SortedTracks;
         Songs.NeedsAll += () => _ = ViewModel.LoadAllAsync();
         // Rows start at the page inset (36 px, PagePadding): 28 here plus the row's own 8; the header adds 8 to match.

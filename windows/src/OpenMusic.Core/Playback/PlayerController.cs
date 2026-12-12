@@ -531,6 +531,10 @@ public sealed class PlayerController : INotifyPropertyChanged
     /// when Up Next is cleared. A playlist still loading its later pages stops adding them then (<see cref="Append"/>).</summary>
     public int ListGeneration { get; private set; }
 
+    /// <summary>Counts the playlists asked for (<see cref="PlaylistPlayback"/>): one that still loads before it plays gives
+    /// way to a newer one.</summary>
+    internal int ListRequest { get; set; }
+
     /// <summary>The next songs of the list playing now, as if they had been there when it started: after its own songs
     /// and the listener's, before autoplay's. With shuffle on they go in at random places among the ones still to come,
     /// and back to their own places when it's turned off. False (nothing added) once <see cref="ListGeneration"/> isn't

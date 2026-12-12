@@ -32,7 +32,7 @@ public sealed record StreamResolution(PlayableStream Stream, string Client, int?
 /// The client that worked last is tried first next time. A "confirm you're not a bot" refusal from any client stops the
 /// round (it is the network that is refused, not the client); it gets one retry with a fresh visitor id, at most once per
 /// bot-check pause (<see cref="YouTubeBotCheck.MayRefreshVisitor"/>). Background lookups (<see cref="YouTubeBotCheck.Background"/>)
-/// never take the pause's one try.
+/// never take the pause's one try. No client reached at all is a network failure, not an unplayable song.
 /// </summary>
 public sealed class YouTubeStreamResolver : IStreamResolver
 {
@@ -216,6 +216,9 @@ public sealed class YouTubeStreamResolver : IStreamResolver
     async Task<StreamResolution> ResolveOnceAsync(string videoId, StreamPreference preference, CancellationToken ct)
     {
         var failures = new List<string>();
+        // What the connection did to the clients, and whether any of them said something about the song.
+        Exception? lost = null;
+        var answered = false;
         foreach (var (name, profile) in ClientsInOrder())
         {
             try
@@ -223,6 +226,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
                 var info = await _client.PlayerAsync(videoId, profile, ct).ConfigureAwait(false);
                 if (info.Status != "OK")
                 {
+                    answered = true;
                     // LOGIN_REQUIRED ("confirm you're not a bot"), age gates and "made for kids" differ per client.
                     failures.Add($"{name}: {info.Reason ?? info.Status}");
                     // The bot check for one client is the bot check for all (the network is refused): stop asking.
@@ -234,29 +238,41 @@ public sealed class YouTubeStreamResolver : IStreamResolver
                     lock (_lock) _preferred = name;
                     return resolution;
                 }
+                answered = true;
                 failures.Add($"{name}: no playable audio");
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 failures.Add($"{name}: {e.Message}");
+                if (IsConnection(e)) lost ??= e;
+                else answered = true;
             }
         }
+        if (lost is not null && !answered) throw ProviderException.Network((lost as ProviderException)?.Detail ?? lost.Message, lost);
         throw ProviderException.Unplayable(string.Join("; ", failures));
     }
 
+    static bool IsConnection(Exception e) => e is ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException or IOException;
+
+    /// <summary>The stream of a client's answer that can be played, or null. Throws a network failure when that is why none can.</summary>
     async Task<StreamResolution?> UsableAsync(PlayerInfo info, string name, InnerTubeProfile profile, StreamPreference preference, CancellationToken ct)
     {
         var expires = _time.GetUtcNow() + TimeSpan.FromSeconds(info.ExpiresIn ?? 6 * 3600);
         var headers = new Dictionary<string, string> { ["User-Agent"] = profile.UserAgent };
         var mode = LaunchEnvironment.Get("OPENMUSIC_YTM_STREAM"); // "hls" | "direct" (testing)
         var duration = info.LengthSeconds;
+        Exception? lost = null;
 
         async Task<StreamResolution?> Hls()
         {
             if (mode == "direct" || info.HlsManifestUrl is not { } manifest) return null;
             HlsRendition? audio;
             try { audio = await AudioRenditionAsync(manifest, headers, ct).ConfigureAwait(false); }
-            catch (Exception) when (!ct.IsCancellationRequested) { audio = null; } // Swift: try?
+            catch (Exception e) when (!ct.IsCancellationRequested) // Swift: try?
+            {
+                lost ??= e;
+                audio = null;
+            }
             if (audio == null) return null;
             var stream = new PlayableStream(audio.Url)
             {
@@ -270,7 +286,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         {
             // Not from IOS: its direct formats need a PO token.
             if (name == "IOS" || mode == "hls" || info.BestDirectAudio is not { Url: { } url } format) return null;
-            if (!await ProbeAsync(url, format.ContentLength, headers, ct).ConfigureAwait(false)) return null;
+            if (!await ProbeAsync(url, format.ContentLength, headers, e => lost ??= e, ct).ConfigureAwait(false)) return null;
             var stream = new PlayableStream(url)
             {
                 HttpHeaders = headers, ExpiresAt = expires, LoudnessDb = format.LoudnessDb ?? info.LoudnessDb, MimeType = format.MimeType,
@@ -279,14 +295,18 @@ public sealed class YouTubeStreamResolver : IStreamResolver
             return new StreamResolution(stream, name, format.Itag);
         }
 
-        return preference == StreamPreference.Hls
+        var usable = preference == StreamPreference.Hls
             ? await Hls().ConfigureAwait(false) ?? await Direct().ConfigureAwait(false)
             : await Direct().ConfigureAwait(false) ?? await Hls().ConfigureAwait(false);
+        if (usable is null && lost is not null)
+            throw ProviderException.Network(lost is OperationCanceledException ? "The request timed out." : lost.Message, lost);
+        return usable;
     }
 
     /// <summary>A 2-byte range request: googlevideo answers 403 when a URL needs a PO token or is bound elsewhere. The
-    /// file's last two bytes when its length is known: a refused file often still serves its start.</summary>
-    async Task<bool> ProbeAsync(Uri url, long? length, IReadOnlyDictionary<string, string> headers, CancellationToken ct)
+    /// file's last two bytes when its length is known: a refused file often still serves its start. Without an answer
+    /// <paramref name="lost"/> is told why.</summary>
+    async Task<bool> ProbeAsync(Uri url, long? length, IReadOnlyDictionary<string, string> headers, Action<Exception> lost, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         foreach (var (k, v) in headers) request.Headers.TryAddWithoutValidation(k, v);
@@ -301,6 +321,7 @@ public sealed class YouTubeStreamResolver : IStreamResolver
         }
         catch (Exception e) when (e is HttpRequestException or IOException || (e is OperationCanceledException && !ct.IsCancellationRequested))
         {
+            lost(e);
             return false;
         }
     }

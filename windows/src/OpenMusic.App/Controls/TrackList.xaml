@@ -9,33 +9,6 @@
     xmlns:vm="using:OpenMusic.App.ViewModels">
 
     <UserControl.Resources>
-        <!-- Play on a row's cover or number: no frame of its own, so it looks the same in both themes. -->
-        <Style x:Key="RowPlayButtonStyle" TargetType="Button">
-            <Setter Property="IsTabStop" Value="False" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Grid x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
-                            <VisualStateManager.VisualStateGroups>
-                                <VisualStateGroup x:Name="CommonStates">
-                                    <VisualState x:Name="Normal" />
-                                    <VisualState x:Name="PointerOver" />
-                                    <VisualState x:Name="Pressed">
-                                        <VisualState.Setters>
-                                            <Setter Target="Content.Opacity" Value="0.6" />
-                                        </VisualState.Setters>
-                                    </VisualState>
-                                    <VisualState x:Name="Disabled" />
-                                </VisualStateGroup>
-                            </VisualStateManager.VisualStateGroups>
-                            <ContentPresenter x:Name="Content" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <DataTemplate x:Key="NumberedTemplate" x:DataType="vm:TrackRow">
             <Grid Height="48" ColumnSpacing="12" Background="Transparent" PointerEntered="Row_PointerEntered" PointerExited="Row_PointerExited" PointerCanceled="Row_PointerExited"
                   Opacity="{x:Bind controls:TrackList.RowOpacity(IsOutOfReach), Mode=OneWay}">
@@ -51,10 +24,10 @@
                 <FontIcon Glyph="{x:Bind IndicatorGlyph, Mode=OneWay}" FontSize="14" HorizontalAlignment="Right" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                           Visibility="{x:Bind controls:TrackList.Only(IsCurrent, IsHovered), Mode=OneWay}" />
                 <!-- Play, over the number, while the pointer is on the row. -->
-                <Button Width="32" Height="32" Margin="0,0,-9,0" HorizontalAlignment="Right" Style="{StaticResource RowPlayButtonStyle}" Visibility="{x:Bind IsHovered, Mode=OneWay}" Click="PlayRow_Click"
+                <controls:RowPlay Width="32" Height="32" Margin="0,0,-9,0" HorizontalAlignment="Right" Visibility="{x:Bind IsHovered, Mode=OneWay}" Click="PlayRow_Click"
                         AutomationProperties.Name="{x:Bind controls:TrackList.PlayName}" AutomationProperties.AutomationId="RowPlay">
                     <FontIcon Glyph="{x:Bind controls:TrackList.PlayGlyph(IsPlaying), Mode=OneWay}" FontSize="14" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
-                </Button>
+                </controls:RowPlay>
                 <!-- A Grid, not a horizontal StackPanel, so the title trims against its column; the explicit mark comes first. -->
                 <Grid Grid.Column="1" ColumnSpacing="{x:Bind controls:TrackList.BadgeGap(IsExplicit)}" VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
@@ -97,10 +70,10 @@
                     <FontIcon Glyph="{x:Bind IndicatorGlyph, Mode=OneWay}" FontSize="14" Foreground="White" />
                 </Border>
                 <!-- Play, over the cover, while the pointer is on the row. -->
-                <Button Width="40" Height="40" CornerRadius="{StaticResource SmallArtworkCornerRadius}" Background="#99000000" Style="{StaticResource RowPlayButtonStyle}" Visibility="{x:Bind IsHovered, Mode=OneWay}" Click="PlayRow_Click"
+                <controls:RowPlay Width="40" Height="40" CornerRadius="{StaticResource SmallArtworkCornerRadius}" Background="#99000000" Visibility="{x:Bind IsHovered, Mode=OneWay}" Click="PlayRow_Click"
                         AutomationProperties.Name="{x:Bind controls:TrackList.PlayName}" AutomationProperties.AutomationId="RowPlay">
                     <FontIcon Glyph="{x:Bind controls:TrackList.PlayGlyph(IsPlaying), Mode=OneWay}" FontSize="14" Foreground="White" />
-                </Button>
+                </controls:RowPlay>
                 <!-- With no album to show, the title takes the album's column too. -->
                 <StackPanel Grid.Column="1" Grid.ColumnSpan="{x:Bind controls:TrackList.TitleSpan(Album)}" VerticalAlignment="Center">
                     <Grid ColumnSpacing="{x:Bind controls:TrackList.BadgeGap(IsExplicit)}">
@@ -149,10 +122,10 @@
                     <FontIcon Glyph="{x:Bind IndicatorGlyph, Mode=OneWay}" FontSize="14" Foreground="White" />
                 </Border>
                 <!-- Play, over the cover, while the pointer is on the row. -->
-                <Button Width="40" Height="40" CornerRadius="{StaticResource SmallArtworkCornerRadius}" Background="#99000000" Style="{StaticResource RowPlayButtonStyle}" Visibility="{x:Bind IsHovered, Mode=OneWay}" Click="PlayRow_Click"
+                <controls:RowPlay Width="40" Height="40" CornerRadius="{StaticResource SmallArtworkCornerRadius}" Background="#99000000" Visibility="{x:Bind IsHovered, Mode=OneWay}" Click="PlayRow_Click"
                         AutomationProperties.Name="{x:Bind controls:TrackList.PlayName}" AutomationProperties.AutomationId="RowPlay">
                     <FontIcon Glyph="{x:Bind controls:TrackList.PlayGlyph(IsPlaying), Mode=OneWay}" FontSize="14" Foreground="White" />
-                </Button>
+                </controls:RowPlay>
                 <StackPanel Grid.Column="1" Grid.ColumnSpan="{x:Bind controls:TrackList.TitleSpan(Album)}" VerticalAlignment="Center">
                     <Grid ColumnSpacing="{x:Bind controls:TrackList.BadgeGap(IsExplicit)}">
                         <Grid.ColumnDefinitions>

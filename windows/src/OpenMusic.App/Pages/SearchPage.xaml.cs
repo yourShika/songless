@@ -110,16 +110,15 @@ public sealed partial class SearchPage : Page, IRefreshable
     public async Task RefreshAsync()
     {
         if (_query.Length == 0 || (!IsShelf && IsYours)) return;
-        ViewModel.Forget(_query, ChosenScope);
-        await Load(ChosenScope);
+        await Load(ChosenScope, again: true);
     }
 
-    private async Task Load(SearchScope scope)
+    private async Task Load(SearchScope scope, bool again = false)
     {
         var run = ++_run;
         // The title at once; older results stay, dimmed, until the new ones are there.
         if (!IsShelf) Heading.Text = Strings.F("Results for “{0}”", _query);
-        var load = ViewModel.LoadAsync(_query, scope);
+        var load = ViewModel.LoadAsync(_query, scope, again);
         if (!load.IsCompleted)
         {
             // The first search has nothing to dim yet, not even headings.

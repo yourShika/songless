@@ -146,7 +146,7 @@ public sealed partial class DownloadCenter
     {
         var id = DownloadStore.SongId(track);
         if (_active.Remove(id, out var a)) a.Cts.Cancel();
-        if (_queue.Cancel(id)) SaveQueue();
+        if (_queue.Cancel(id)) WriteQueue(); // at once: what was cancelled must not come back at the next start
         Pump();
         Raise();
     }
@@ -156,7 +156,7 @@ public sealed partial class DownloadCenter
         foreach (var a in _active.Values) a.Cts.Cancel();
         _active.Clear();
         _queue.CancelAll();
-        SaveQueue();
+        WriteQueue();
         Raise();
     }
 
@@ -188,6 +188,7 @@ public sealed partial class DownloadCenter
         // YouTube's bot-check pause, whoever met it (a played song, a Canvas lookup): downloads wait it out without asking.
         if (YouTubeBotCheck.PausedUntil is { } botPause)
         {
+            if (PausedUntil != _savedPause) SaveQueue();
             ScheduleResume(botPause);
             return;
         }
@@ -324,7 +325,7 @@ public sealed partial class DownloadCenter
         // Spotify's own audio is DRM-protected and never saved: its YouTube Music copy is.
         if (track.Provider != ProviderId.Spotify) return (track, null);
         Track? match;
-        if (_services.YouTube is { } youtube) match = await youtube.MatchSongAsync(track, ct);
+        if (_services.YouTube is { } youtube) match = await youtube.MatchSongAsync(track, ct, throwOffline: true);
         else
         {
             var mock = _services.ProviderFor(ProviderId.YouTubeMusic);
