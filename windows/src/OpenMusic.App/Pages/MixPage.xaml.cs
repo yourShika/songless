@@ -34,14 +34,31 @@ public sealed partial class MixPage : Page, IFindable
         _list.Sortable = true;
         _list.Padding = new Thickness(28, 0, 28, 24);
         Content = _list;
-        Loaded += (_, _) => App.Services.Mixes.Changed += Reload;
-        Unloaded += (_, _) => App.Services.Mixes.Changed -= Reload;
+        Loaded += (_, _) =>
+        {
+            App.Services.Mixes.Changed += Reload;
+            App.Services.Smart.Changed += Redraw;
+        };
+        Unloaded += (_, _) =>
+        {
+            App.Services.Mixes.Changed -= Reload;
+            App.Services.Smart.Changed -= Redraw;
+        };
+    }
+
+    /// <summary>It became smart or normal, or its rules changed.</summary>
+    private void Redraw()
+    {
+        if (_mix is null) return;
+        _list.Mix = _mix.Id;
+        DrawHeader();
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         if (e.Parameter is string id && Guid.TryParse(id, out var guid)) _mix = App.Services.Mixes.Get(guid);
         Draw();
+        if (_mix is { } mix) _ = App.Services.Smart.OpenedAsync(mix.Id);
     }
 
     public bool Find() => _list.FocusFilter();
@@ -90,7 +107,7 @@ public sealed partial class MixPage : Page, IFindable
         Grid.SetColumn(text, 1);
         text.Children.Add(new TextBlock
         {
-            Text = Strings.Get("Mix_Kind", "Songless Playlist"),
+            Text = MediaMenus.KindOf(mix),
             Style = Style("CaptionTextBlockStyle"),
             Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
         });
@@ -103,6 +120,8 @@ public sealed partial class MixPage : Page, IFindable
         // win-n-data: its description (Edit Details).
         if (!string.IsNullOrWhiteSpace(mix.About))
             text.Children.Add(new TextBlock { Text = mix.About, Style = Style("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left });
+
+        AddRules(text, mix);
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0) };
         Button Action(string glyph, string label, Action run, bool accent = false)
@@ -132,7 +151,7 @@ public sealed partial class MixPage : Page, IFindable
             () => Task.FromResult<IReadOnlyList<OpenMusic.Core.Track>?>(mix.Tracks.ToList())));
         _header.Children.Add(text);
 
-        if (mix.Tracks.Count == 0)
+        if (mix.Tracks.Count == 0 && MediaMenus.TakesSongs(mix.Id))
             text.Children.Add(Secondary(Strings.Get("Mix_Empty", "Add songs from any service: right-click a song and choose Add to Playlist.")));
     }
 }

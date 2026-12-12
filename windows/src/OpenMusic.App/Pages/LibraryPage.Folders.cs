@@ -24,9 +24,11 @@ public sealed partial class LibraryPage
     private void WatchFolders(bool on)
     {
         App.Services.Folders.Changed -= PlacesChanged;
+        App.Services.Smart.Changed -= PlacesChanged;
         PlaylistPlaces.OpenChanged -= Fill;
         if (!on) return;
         App.Services.Folders.Changed += PlacesChanged;
+        App.Services.Smart.Changed += PlacesChanged;
         PlaylistPlaces.OpenChanged += Fill;
     }
 
@@ -160,13 +162,13 @@ public sealed partial class LibraryPage
         return row;
     }
 
-    private static Button NewFolderButton()
+    private static Button IconButton(string glyph, string name, string id, Action run)
     {
-        var button = new Button { Content = new FontIcon { Glyph = MediaMenus.NewFolderGlyph, FontSize = 14 }, Height = 32, VerticalAlignment = VerticalAlignment.Stretch };
-        AutomationProperties.SetName(button, Strings.T("New Folder"));
-        AutomationProperties.SetAutomationId(button, "LibraryNewFolder");
-        ToolTipService.SetToolTip(button, Strings.T("New Folder"));
-        button.Click += async (_, _) => await MediaMenus.NewFolderAsync();
+        var button = new Button { Content = new FontIcon { Glyph = glyph, FontSize = 14 }, Height = 32, VerticalAlignment = VerticalAlignment.Stretch };
+        AutomationProperties.SetName(button, Strings.T(name));
+        AutomationProperties.SetAutomationId(button, id);
+        ToolTipService.SetToolTip(button, Strings.T(name));
+        button.Click += (_, _) => run();
         return button;
     }
 }

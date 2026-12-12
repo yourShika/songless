@@ -92,6 +92,7 @@ public static partial class MediaMenus
     {
         var menu = new MenuFlyout();
         menu.Items.Add(Item(T("New Playlist…"), NewPlaylistGlyph, "MenuNewPlaylist", () => _ = Shell.NewMixAsync()));
+        menu.Items.Add(Item(T("New Smart Playlist…"), SmartGlyph, "MenuNewSmartPlaylist", () => Shell.Navigate("smart")));
         menu.Items.Add(Item(T("New Folder…"), NewFolderGlyph, "MenuNewFolder", () => _ = NewFolderAsync()));
         return menu;
     }

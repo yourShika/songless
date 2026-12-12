@@ -46,6 +46,29 @@ internal static partial class SelfTestPlaylists
                 var shelf = PlaylistPlaces.Arrange(await LibraryAsync());
                 Log.Info($"selftest: places pinned [{Titles(shelf.Pinned)}] {string.Join(" ", shelf.Folders.Select(f => $"{f.Folder.Name} [{Titles(f.Playlists)}]"))} rest [{Titles(shelf.Rest)}]");
                 return true;
+            case "smart":
+                // "smart <example>": the editor takes that example; "smart save" makes the playlist.
+                var page = (Pages.SmartPage)ShellPage.Current.ContentFrameElement.Content;
+                if (arg == "save") await page.SaveAsync();
+                else if (arg == "all") page.Take(new SmartRules
+                {
+                    All = false, Order = "random",
+                    Rules = [.. Enum.GetValues<SmartKind>().Select(k => SmartRule.Of(k) with { Days = 30, Text = k == SmartKind.Service ? "spotify" : "a", From = 100, To = 400 })],
+                });
+                else page.Take(SmartText.Examples.First(e => e.Id == arg));
+                return true;
+            case "smart-fill": await App.Services.Smart.FillAllAsync(); return true;
+            case "smart-normal": MediaMenus.MakeNormal(App.Services.Mixes.Sorted.First(m => m.Title == arg)); return true;
+            case "mix-take":
+                // "mix-take <title>": its first song.
+                var mix = App.Services.Mixes.Sorted.First(m => m.Title == arg);
+                MediaMenus.RemoveFromMix([mix.Tracks[0]], mix.Id);
+                return true;
+            case "lists-undo": ShellPage.Current.Undo(); return true;
+            case "mixes":
+                foreach (var m in App.Services.Mixes.Sorted)
+                    Log.Info($"selftest: mix {m.Title}: {m.Tracks.Count} songs [{string.Join(", ", m.Tracks.Take(6).Select(t => t.Title))}] {(App.Services.Smart.Get(m.Id) is { } r ? SmartText.Describe(r) + $" without {r.Without?.Count ?? 0}" : "")}");
+                return true;
             default:
                 return false;
         }

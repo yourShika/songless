@@ -136,9 +136,14 @@ public static partial class MediaMenus
     {
         if (S.Mixes.Get(mixId) is not { } mix) return;
         var before = mix.Tracks.ToList();
+        var takeBack = S.Smart.LeaveOut(mixId, [.. tracks.Select(t => t.Id)]);
         foreach (var track in tracks) S.Mixes.Remove(track, mixId);
         removed?.Invoke();
-        S.Undo.Register(T("Remove from Playlist"), () => RestoreMix(mixId, before));
+        S.Undo.Register(T("Remove from Playlist"), () =>
+        {
+            takeBack();
+            RestoreMix(mixId, before);
+        });
         var what = tracks.Count == 1 ? tracks[0].DisplayTitle : Strings.F("{0} songs", tracks.Count);
         Shell.ShowNotice(Strings.F("Removed “{0}” from {1}", what, mix.Title), InfoBarSeverity.Success, T("Undo"), () => Shell.Undo());
     }

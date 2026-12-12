@@ -170,7 +170,8 @@ public sealed partial class LibraryPage : Page, IRefreshable
             deleted.Click += (_, _) => ShellPage.Current.Navigate("deleted");
             actions.Children.Add(deleted);
         }
-        actions.Children.Add(NewFolderButton());
+        actions.Children.Add(IconButton(MediaMenus.SmartGlyph, "New Smart Playlist", "LibraryNewSmartPlaylist", () => ShellPage.Current.Navigate("smart")));
+        actions.Children.Add(IconButton(MediaMenus.NewFolderGlyph, "New Folder", "LibraryNewFolder", () => _ = MediaMenus.NewFolderAsync()));
         actions.Children.Add(create);
         Grid.SetColumn(actions, 1);
         header.Children.Add(actions);

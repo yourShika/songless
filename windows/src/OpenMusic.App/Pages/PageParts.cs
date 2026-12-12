@@ -97,16 +97,19 @@ internal static class PageParts
     public static StackPanel MixMarks(Mix mix, double size = 11)
     {
         var marks = ServiceMarks(mix.Services, size);
+        if (App.Services.Smart.IsSmart(mix.Id)) marks.Children.Insert(0, KindMark(MediaMenus.SmartGlyph, Strings.T("Smart Playlist"), size));
         if (mix.Pinned is not null) marks.Children.Insert(0, PinMark(size));
         return marks;
     }
 
     /// <summary>The small pin of a pinned playlist or album.</summary>
-    public static FontIcon PinMark(double size)
+    public static FontIcon PinMark(double size) => KindMark("\uE840", Strings.T("Pinned"), size);
+
+    private static FontIcon KindMark(string glyph, string name, double size)
     {
-        var pin = new FontIcon { Glyph = "\uE840", FontSize = size, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pin, Strings.T("Pinned"));
-        ToolTipService.SetToolTip(pin, Strings.T("Pinned"));
+        var pin = new FontIcon { Glyph = glyph, FontSize = size, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pin, name);
+        ToolTipService.SetToolTip(pin, name);
         return pin;
     }
 

@@ -11,7 +11,6 @@
     "Saved in {0}": "Gespeichert in {0}",
     "Downloads are paused": "Downloads sind pausiert",
     "YouTube asks to confirm this isn't a bot. Downloads go on at {0}.": "YouTube will bestätigt haben, dass hier kein Bot am Werk ist. Downloads gehen um {0} weiter.",
-    "from {0}": "von {0}",
     "Downloading ({0})": "Wird geladen ({0})",
     "Cancel All": "Alle abbrechen",
     "Cancel Download": "Download abbrechen",
@@ -532,7 +531,6 @@
     "Include Prereleases": "Vorabversionen einbeziehen",
     "Also offer test versions published before a release.": "Auch Testversionen anbieten, die vor einer Veröffentlichung erscheinen.",
     "{0} beats": "{0} Beats",
-    "{0} BPM": "{0} BPM",
     "The equalizer can't run on this PC, so Flow crossfades without filters or echo.": "Der Equalizer läuft auf diesem PC nicht, deshalb blendet Flow ohne Filter und Echo über.",
     "Transition After This Song": "Übergang nach diesem Song",
     "Edit Transition": "Übergang bearbeiten",
@@ -901,7 +899,6 @@
     "Bottom": "Unten",
     "Size": "Größe",
     "Progress Bar": "Fortschrittsbalken",
-    "Times": "Zeiten",
     "Hide While Paused": "Bei Pause ausblenden",
     "The overlay takes the cover's color. During a Private Session it stays empty.": "Das Overlay übernimmt die Farbe des Covers. Während einer privaten Sitzung bleibt es leer.",
     "Files for OBS": "Dateien für OBS",
@@ -917,7 +914,10 @@
     "Move to {0}": "In {0} verschieben",
     "Expanded": "Aufgeklappt",
     "Collapsed": "Zugeklappt",
-    "Nothing here yet. Right-click a playlist and choose Move to Folder, or drag one onto the folder.": "Noch nichts hier. Klick mit rechts auf eine Playlist und wähle „In Ordner verschieben“, oder zieh eine auf den Ordner."
+    "Nothing here yet. Right-click a playlist and choose Move to Folder, or drag one onto the folder.": "Noch nichts hier. Klick mit rechts auf eine Playlist und wähle „In Ordner verschieben“, oder zieh eine auf den Ordner.",
+    "Songs found": "Gefundene Songs",
+    "New Smart Playlist…": "Neue schlaue Playlist…",
+    "Create Playlist": "Playlist erstellen"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -931,7 +931,6 @@
     "Saved in {0}": "Zapisane w {0}",
     "Downloads are paused": "Pobieranie wstrzymane",
     "YouTube asks to confirm this isn't a bot. Downloads go on at {0}.": "YouTube prosi o potwierdzenie, że to nie bot. Pobieranie ruszy o {0}.",
-    "from {0}": "z {0}",
     "Downloading ({0})": "Pobieranie ({0})",
     "Cancel All": "Anuluj wszystkie",
     "Cancel Download": "Anuluj pobieranie",
@@ -1452,7 +1451,6 @@
     "Include Prereleases": "Uwzględniaj wersje przedpremierowe",
     "Also offer test versions published before a release.": "Proponuj też wersje testowe publikowane przed wydaniem.",
     "{0} beats": "{0} bitów",
-    "{0} BPM": "{0} BPM",
     "The equalizer can't run on this PC, so Flow crossfades without filters or echo.": "Korektor nie działa na tym komputerze, więc Flow przenika bez filtrów i echa.",
     "Transition After This Song": "Przejście po tym utworze",
     "Edit Transition": "Edytuj przejście",
@@ -1822,7 +1820,6 @@
     "Bottom": "Na dole",
     "Size": "Rozmiar",
     "Progress Bar": "Pasek postępu",
-    "Times": "Czasy",
     "Hide While Paused": "Ukryj podczas pauzy",
     "The overlay takes the cover's color. During a Private Session it stays empty.": "Nakładka przejmuje kolor okładki. Podczas sesji prywatnej pozostaje pusta.",
     "Files for OBS": "Pliki dla OBS",
@@ -1838,6 +1835,9 @@
     "Move to {0}": "Przenieś do: {0}",
     "Expanded": "Rozwinięty",
     "Collapsed": "Zwinięty",
-    "Nothing here yet. Right-click a playlist and choose Move to Folder, or drag one onto the folder.": "Jeszcze nic tu nie ma. Kliknij playlistę prawym przyciskiem i wybierz „Przenieś do folderu” albo przeciągnij ją na folder."
+    "Nothing here yet. Right-click a playlist and choose Move to Folder, or drag one onto the folder.": "Jeszcze nic tu nie ma. Kliknij playlistę prawym przyciskiem i wybierz „Przenieś do folderu” albo przeciągnij ją na folder.",
+    "Songs found": "Znalezione utwory",
+    "New Smart Playlist…": "Nowa inteligentna playlista…",
+    "Create Playlist": "Utwórz playlistę"
   }
 }

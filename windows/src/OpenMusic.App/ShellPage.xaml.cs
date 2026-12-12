@@ -139,6 +139,7 @@ public sealed partial class ShellPage : Page
         AutoBackup.Start(DispatcherQueue); // also while waiting in the tray
         await _window.Seen; // started with Windows: the rest waits until it's opened
         NoteSignInCheck();
+        services.Smart.Start(DispatcherQueue);
         _ = LoadPlaylistsAsync();
         // The first run covers the window from the start (Home loads behind it), so nothing flashes before it.
         switch (FirstRunAtLaunch())
@@ -589,7 +590,8 @@ public sealed partial class ShellPage : Page
     private PlaylistRow RowFor(ListedPlaylist listed, string key)
     {
         if (listed.Mix is { } mix)
-            return UpdateRow(key, mix.Title, Strings.T("Songless Playlist"), "\uE8D6", () => MediaMenus.ForMix(mix), tracks =>
+            return UpdateRow(key, mix.Title, MediaMenus.KindOf(mix), App.Services.Smart.IsSmart(mix.Id) ? MediaMenus.SmartGlyph : "\uE8D6", () => MediaMenus.ForMix(mix),
+                !MediaMenus.TakesSongs(mix.Id) ? null : tracks =>
             {
                 var added = App.Services.Mixes.Add(tracks, mix.Id);
                 ShowNotice(added == 0 ? Strings.F("Already in {0}", mix.Title) : Strings.F("Added to {0}", mix.Title), InfoBarSeverity.Success);
@@ -838,6 +840,7 @@ public sealed partial class ShellPage : Page
             "settings" => (typeof(SettingsPage), parameter),
             "downloads" => (typeof(DownloadsPage), null),
             "convert" => (typeof(ConvertPage), parameter),
+            "smart" => (typeof(SmartPage), parameter),
             _ when tag.StartsWith("playlist:", StringComparison.Ordinal) => (typeof(PlaylistPage), tag["playlist:".Length..]),
             _ when tag.StartsWith("album:", StringComparison.Ordinal) => (typeof(AlbumPage), tag["album:".Length..]), // pinned
             _ => (typeof(ShelvesPage), ShelvesPage.Home),

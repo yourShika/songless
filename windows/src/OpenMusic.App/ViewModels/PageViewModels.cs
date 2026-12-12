@@ -819,7 +819,7 @@ public sealed partial class LibraryViewModel : PageViewModel
                 next = page.Continuation is { } c && used.Add(c) ? c : null;
             } while (next is not null && all.Count < 5000);
             // The hearts in every other list.
-            if (kind == LibraryKind.LikedSongs && service.Session == session) LikedSongs.NoteAll(service.Id, all.OfType<MediaItem.TrackItem>().Select(t => t.Track));
+            if (kind == LibraryKind.LikedSongs && service.Session == session) LikedSongs.NoteAll(service.Id, all.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList());
             return all;
         }
     }
@@ -838,6 +838,10 @@ public sealed partial class LibraryViewModel : PageViewModel
         }
         return all.Count == 0 && failure is not null ? throw failure : all;
     }
+
+    /// <summary>One service's liked songs, from the list kept when there is one.</summary>
+    internal static async Task<IReadOnlyList<Track>> LikedSongsAsync(IMusicProvider service) =>
+        [.. (await LoadAll(service, LibraryKind.LikedSongs)).OfType<MediaItem.TrackItem>().Select(t => t.Track)];
 
     /// <summary>After Add to / Remove from Library: every library list asks again.</summary>
     public static void Forget() => App.Services.Cache.RemoveWhere(k => k.StartsWith("library:all:", StringComparison.Ordinal));

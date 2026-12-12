@@ -186,6 +186,13 @@ public struct SmartPool: Sendable {
     let entries: [Entry]
     public var count: Int { entries.count }
 
+    /// Every artist there is a song of, the one with the most songs first.
+    public var artists: [String] {
+        var counts: [String: Int] = [:]
+        for entry in entries { for artist in entry.facts.track.artists where !artist.name.isEmpty { counts[artist.name, default: 0] += 1 } }
+        return counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.map(\.key)
+    }
+
     public init(_ songs: [SmartSong]) {
         let playable = songs.filter { $0.track.isPlayable && !$0.track.isNameOnly }
         entries = SameSongs.recordings(playable.map(\.track)).map { places in

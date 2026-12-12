@@ -473,6 +473,41 @@ a new kind of data is a new collection there and needs nothing from the hub. Bot
   its folder again when it is restored. Places of deleted folders go when the collection is full.
 - A `place` with neither `folder` nor `pinned` is removed.
 
+#### Smart playlists
+
+A `rule` record makes the Songless playlist with its id fill itself. The songs found are written into the playlist itself
+(section 7's `mix`), so an app that doesn't know the collection has a normal playlist with the songs last found.
+
+- `kind` is one of `played`, `unheard`, `liked`, `artist`, `service`, `length` (seconds), `tempo` (BPM), `added`,
+  `downloaded`, `title`; `order` one of `mostPlayed`, `newest`, `longestUnheard`, `random`, `tempo`. What each finds is in
+  `Tests/SonglessLogicTests/Fixtures/smart-playlists.json`. `random` is the same on every device for a day: it is mixed by
+  the day, the playlist's id and the song's id.
+- **Who writes**: the device whose listener opens the playlist or changes its rules, and nobody when the songs found are
+  the ones already there. When it writes, it sets `filled` to now. By itself, in the background, only the device that wrote
+  the `filled` the record has now looks again, every few hours at most. So there is one device that keeps a playlist up to
+  date, and two never answer each other. A change that came from another device never makes a device look.
+- **Finding nothing** (or not knowing everything the rules ask about: the liked songs weren't read yet) doesn't empty a
+  playlist another device filled.
+- A song the listener takes out goes into `without` and doesn't come back.
+- A record with a `kind` or `order` the app doesn't know is left alone, and so are the playlist's songs.
+- Removing the record makes it a normal playlist.
+
+#### Linked playlists
+
+A `link` record lets the Songless playlist with its id follow a playlist on a service, `source`. It goes one way: nothing
+is ever written to the service.
+
+- `songs` are the ids that were there when a device last looked (`checked`), `version` what the service calls that version
+  of its playlist. A song there that isn't in `songs` is new and comes in at the end. One of `songs` that is no longer
+  there was removed there: `removed` says whether it stays (`keep`), goes (`remove`) or waits in `gone` for the listener
+  (`ask`). Every other song in the playlist is the listener's own and stays. A song the listener took out of the Songless
+  playlist is in `songs` and not in the playlist, so it doesn't come back.
+- When only a part of the playlist could be loaded, or it is empty all of a sudden, songs come in but none counts as
+  removed.
+- A device looks when its listener opens the playlist (not again within 30 minutes), and by itself once a day when `daily`
+  is on. The cases are in `Tests/SonglessLogicTests/Fixtures/linked-playlists.json`.
+- Removing the record ends the link; the songs stay.
+
 ## 8. Commands
 
 | `kind` | Fields | The target should |

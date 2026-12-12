@@ -93,6 +93,8 @@ public static class PaletteItems
             yield return Act("Start Radio", "\uEC05", () => _ = MediaMenus.StartTrackRadioAsync(song)) with { Detail = song.DisplayTitle };
         }
         yield return Act("Import Playlist File…", "\uE8B5", () => _ = PlaylistTransfer.ImportAsync());
+        yield return Act("New Smart Playlist…", MediaMenus.SmartGlyph, () => Shell.Navigate("smart"));
+        yield return Act("New Folder…", MediaMenus.NewFolderGlyph, () => _ = MediaMenus.NewFolderAsync());
     }
 
     private static string GlyphFor(string shortcut) => shortcut switch
@@ -130,7 +132,7 @@ public static class PaletteItems
     private static IEnumerable<PaletteItem> Playlists()
     {
         foreach (var mix in S.Mixes.Sorted)
-            yield return new PaletteItem(mix.Title, T("Songless Playlist"), T("Playlist"), "\uE8D6", () => Shell.Navigate("mix", mix.Id.ToString()))
+            yield return new PaletteItem(mix.Title, MediaMenus.KindOf(mix), T("Playlist"), "\uE8D6", () => Shell.Navigate("mix", mix.Id.ToString()))
             {
                 Artwork = mix.Covers(120).FirstOrDefault(), Bonus = 2,
             };

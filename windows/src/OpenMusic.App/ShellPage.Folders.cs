@@ -23,6 +23,7 @@ public sealed partial class ShellPage
     private void InitFolders()
     {
         App.Services.Folders.Changed += ListFolders;
+        App.Services.Smart.Changed += ListFolders;
         PlaylistPlaces.OpenChanged += ListFolders;
         // Out of a folder: onto the heading or New Playlist.
         PlaylistDrag.Accept(PlaylistsHeader, () => (null, null));

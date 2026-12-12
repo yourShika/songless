@@ -12,9 +12,9 @@ namespace OpenMusic.Core.Library;
 public sealed class SongDates
 {
     /// <summary>Unix seconds by song id; 0: there before, nobody knows since when.</summary>
-    [JsonInclude] [JsonPropertyName("added")] public Dictionary<string, long> Added { get; private set; } = [];
+    [JsonInclude] [JsonPropertyName("added")] public Dictionary<string, long> Added { get; internal set; } = [];
     /// <summary>The lists looked at before ("liked:spotify:…", "mix:…"): in a new one nothing counts as new.</summary>
-    [JsonInclude] [JsonPropertyName("lists")] public HashSet<string> Lists { get; private set; } = [];
+    [JsonInclude] [JsonPropertyName("lists")] public HashSet<string> Lists { get; internal set; } = [];
 
     /// <param name="since">For a list seen the first time, when it was made (Unix seconds), as far as that is known.</param>
     /// <returns>Whether something is new.</returns>
@@ -35,16 +35,14 @@ public sealed class SongDates
     /// <summary>Null: not known.</summary>
     public long? Date(string id) => Added.TryGetValue(id, out var at) && at > 0 ? at : null;
 
-    public SongDates Copy() => new() { Added = new(Added), Lists = [.. Lists] };
-
-    public string ToJson() => JsonSerializer.Serialize(this);
+    public string ToJson() => JsonSerializer.Serialize(this, PlaylistRecordsJson.Default.SongDates);
 
     /// <summary>A damaged file starts over.</summary>
     public static SongDates FromJson(string? json)
     {
         try
         {
-            return json is null ? new() : JsonSerializer.Deserialize<SongDates>(json) is { Added: not null, Lists: not null } dates ? dates : new();
+            return (json is null ? null : JsonSerializer.Deserialize(json, PlaylistRecordsJson.Default.SongDates)) ?? new();
         }
         catch (JsonException)
         {

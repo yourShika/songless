@@ -145,6 +145,7 @@ public static class SmartNames
     RespectNullableAnnotations = true)]
 [JsonSerializable(typeof(SmartRules))]
 [JsonSerializable(typeof(PlaylistLink))]
+[JsonSerializable(typeof(SongDates))]
 internal sealed partial class PlaylistRecordsJson : JsonSerializerContext;
 
 /// <summary>A whole number from another app or an edited backup, kept within what can be counted with.</summary>
@@ -213,6 +214,10 @@ public sealed class SmartPool
 
     internal IReadOnlyList<Entry> Entries { get; }
     public int Count => Entries.Count;
+
+    /// <summary>Every artist there is a song of, the one with the most songs first.</summary>
+    public IReadOnlyList<string> Artists => [.. Entries.SelectMany(e => e.Facts.Track.Artists.Select(a => a.Name)).Where(n => n.Length > 0)
+        .CountBy(n => n).OrderByDescending(n => n.Value).ThenBy(n => n.Key, StringComparer.Ordinal).Select(n => n.Key)];
 
     public SmartPool(IEnumerable<SmartSong> songs)
     {
