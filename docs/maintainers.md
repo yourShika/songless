@@ -53,3 +53,12 @@ Versions are x.xx.xx (major . features . fixes, `scripts/version.py`) wherever p
 Windows, for `docs/windows-screenshots/`: a Debug build with `--demo`, a data folder of its own (`--data-dir <dir>`), `--size 1440x900` and `--self-test <file>` with commands such as `screen library`, or `--snapshot <dir>` for every main screen ([windows/README.md](../windows/README.md#run)). Demo runs call the PC "Riley's PC", `--demo-sync` adds made-up devices to the Devices page, and `--hub` lets Settings › Devices & Hub work on the loopback address only. For anything outside the documentation pictures use `--dataset sample` (invented artists, drawn covers).
 
 iPhone: the `ios-build.yml` workflow, started by hand, takes the names of the screens to capture (`iOS/OpenMusic/App/SnapshotDriver.swift`) and keeps the pictures as an artifact, light and dark. On a Mac, `scripts/ios.sh <slot> snapshots` ([upstream/maintainers.md](upstream/maintainers.md#build-mac)).
+
+## The website
+
+<https://yourshika.github.io/songless/> is plain HTML built by [`site/build.py`](../site/build.py): English at the root, German in `de/`, Polish in `pl/`. It loads nothing from other sites but the list of releases from GitHub's API, so the download buttons always lead to the newest IPA and MSI without a new build.
+
+- Texts: `site/src/en.json`, `de.json`, `pl.json` (same keys in all three; the build checks it). Look and behaviour: `site/src/site.css`, `site.js`.
+- Preview: `python -I site/build.py --serve`, then <http://127.0.0.1:8123/songless/>.
+- Pictures: captures of the app with the sample library and the drawn covers (`--demo --dataset sample --demo-art site/art`), never with real artists or covers. `python site/tools/pictures.py <folder>` makes the web versions. `site/tools/covers.py` draws the covers.
+- Publishing: the built folder `build/site` is the content of the branch `gh-pages`, which GitHub Pages serves. Build, look at it, commit it to that branch and push. There is no workflow for it on purpose.
