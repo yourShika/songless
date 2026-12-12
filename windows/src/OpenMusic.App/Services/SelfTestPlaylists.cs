@@ -85,6 +85,31 @@ internal static partial class SelfTestPlaylists
                 var settled = App.Services.Mixes.Sorted.First(m => App.Services.Links.IsLinked(m.Id));
                 MediaMenus.SettleGone(settled, [.. App.Services.Links.Get(settled.Id)!.Gone!.Take(int.Parse(arg, CultureInfo.InvariantCulture))]);
                 return true;
+            case "beats":
+                // "beats <title>": as if Flow had measured all but the last two songs.
+                var beats = (Dictionary<string, FlowInfo>)typeof(FlowAnalyzer).GetField("_results", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                    .GetValue(App.Services.FlowAnalyzer)!;
+                foreach (var (t, n) in App.Services.Mixes.Sorted.First(m => m.Title == arg).Tracks.SkipLast(2).Select((t, n) => (t, n)))
+                {
+                    BeatGrid Grid(double bpm) => new() { Bpm = bpm, Confidence = 1, Energy = [0.3f + n % 5 * 0.1f] };
+                    beats[t.Id] = new FlowInfo { Intro = Grid(90 + n * 37 % 60), Tail = Grid(90 + n * 37 % 60 + n % 3) };
+                }
+                return true;
+            case "floworder": MediaMenus.SortForFlow(App.Services.Mixes.Sorted.First(m => m.Title == arg)); return true;
+            case "floworder-apply": ((Pages.FlowOrderPage)ShellPage.Current.ContentFrameElement.Content).Apply(); return true;
+            case "tidy-demo":
+                // The first songs of the playlist once more from the other services, one live, two that can't be played.
+                var messy = App.Services.Mixes.Sorted.First(m => m.Title == arg);
+                Track Copy(Track t, ProviderId on, string after = "", bool plays = true) => t with { Provider = on, ProviderID = t.ProviderID + "x" + on, Title = t.Title + after, IsPlayable = plays };
+                App.Services.Mixes.SetTracks(messy.Id,
+                [
+                    .. messy.Tracks, .. messy.Tracks.Take(2).Select(t => Copy(t, ProviderId.SoundCloud)), Copy(messy.Tracks[3], ProviderId.YouTubeMusic, " (Live)"),
+                    .. App.Services.Mock!.Catalog.Albums[1].ProviderID is { } album ? (await App.Services.Mock.AlbumAsync(album)).Tracks.Take(2).Select(t => Copy(t, ProviderId.Spotify, plays: false)) : [],
+                ]);
+                return true;
+            case "tidy": ShellPage.Current.Navigate("tidy", App.Services.Mixes.Sorted.First(m => m.Title == arg).Id.ToString()); return true;
+            case "tidy-search": await ((Pages.TidyPage)ShellPage.Current.ContentFrameElement.Content).SearchAsync(); return true;
+            case "tidy-apply": ((Pages.TidyPage)ShellPage.Current.ContentFrameElement.Content).Apply(); return true;
             case "lists-undo": ShellPage.Current.Undo(); return true;
             case "mixes":
                 foreach (var m in App.Services.Mixes.Sorted)

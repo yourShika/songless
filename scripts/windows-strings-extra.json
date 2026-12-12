@@ -543,7 +543,6 @@
     "Drag a song sideways to move it against the other.": "Zieh einen Song zur Seite, um ihn gegen den anderen zu verschieben.",
     "Ending song": "Endender Song",
     "Earlier": "Früher",
-    "no steady beat": "kein gleichmäßiger Beat",
     "These songs can't be mixed here: the song ends too soon.": "Diese Songs lassen sich hier nicht mischen: Der Song endet zu früh.",
     "No steady beat: the songs crossfade.": "Kein gleichmäßiger Beat: Die Songs werden übergeblendet.",
     "No tempo bend: the next song plays at its own tempo.": "Keine Tempoanpassung: Der nächste Song läuft in seinem eigenen Tempo.",
@@ -924,7 +923,15 @@
     "1 song was removed": "1 Song wurde entfernt",
     "{0} songs were removed": "{0} Songs wurden entfernt",
     "1 song is no longer there.": "1 Song gibt es dort nicht mehr.",
-    "{0} songs are no longer there.": "{0} Songs gibt es dort nicht mehr."
+    "{0} songs are no longer there.": "{0} Songs gibt es dort nicht mehr.",
+    "1 song isn't measured yet and stands at the end.": "1 Song ist noch nicht gemessen und steht am Ende.",
+    "{0} songs aren't measured yet and stand at the end.": "{0} Songs sind noch nicht gemessen und stehen am Ende.",
+    "1 of them is downloaded and can be measured now, without the internet.": "1 davon ist geladen und lässt sich jetzt ohne Internet messen.",
+    "{0} of them are downloaded and can be measured now, without the internet.": "{0} davon sind geladen und lassen sich jetzt ohne Internet messen.",
+    "1 song goes": "1 Song wird entfernt",
+    "{0} songs go": "{0} Songs werden entfernt",
+    "1 song is replaced": "1 Song wird ersetzt",
+    "{0} songs are replaced": "{0} Songs werden ersetzt"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1470,7 +1477,6 @@
     "Drag a song sideways to move it against the other.": "Przeciągnij utwór w bok, aby przesunąć go względem drugiego.",
     "Ending song": "Kończący się utwór",
     "Earlier": "Wcześniej",
-    "no steady beat": "brak równego bitu",
     "These songs can't be mixed here: the song ends too soon.": "Tych utworów nie da się tu zmiksować: utwór kończy się za wcześnie.",
     "No steady beat: the songs crossfade.": "Brak równego bitu: utwory płynnie się przenikają.",
     "No tempo bend: the next song plays at its own tempo.": "Bez zmiany tempa: następny utwór gra we własnym tempie.",
@@ -1852,6 +1858,14 @@
     "1 song was removed": "Usunięto 1 utwór",
     "{0} songs were removed": "Usunięte utwory: {0}",
     "1 song is no longer there.": "1 utworu już tam nie ma.",
-    "{0} songs are no longer there.": "Utwory, których już tam nie ma: {0}."
+    "{0} songs are no longer there.": "Utwory, których już tam nie ma: {0}.",
+    "1 song isn't measured yet and stands at the end.": "1 utwór nie jest jeszcze zmierzony i stoi na końcu.",
+    "{0} songs aren't measured yet and stand at the end.": "Niezmierzone utwory, które stoją na końcu: {0}.",
+    "1 of them is downloaded and can be measured now, without the internet.": "1 z nich jest pobrany i można go zmierzyć teraz, bez internetu.",
+    "{0} of them are downloaded and can be measured now, without the internet.": "Z nich pobrane i do zmierzenia teraz, bez internetu: {0}.",
+    "1 song goes": "1 utwór do usunięcia",
+    "{0} songs go": "Utwory do usunięcia: {0}",
+    "1 song is replaced": "1 utwór do zastąpienia",
+    "{0} songs are replaced": "Utwory do zastąpienia: {0}"
   }
 }

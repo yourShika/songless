@@ -79,13 +79,8 @@ public sealed class SmartPlaylists
             foreach (var (list, songs) in liked) changed |= dates.Look("liked:" + list, songs.Select(s => s.Id), now);
             foreach (var mix in mixes) changed |= dates.Look("mix:" + mix.Id, mix.Tracks.Select(t => t.Id), now, mix.Created.ToUnixTimeSeconds());
             if (changed) dates.Forget(liked.Values.SelectMany(s => s).Concat(mixes.SelectMany(m => m.Tracks)).Select(t => t.Id).ToHashSet(StringComparer.Ordinal));
-            // A song is measured as what played: for one without sound of its own the copy from another service.
-            var copies = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var play in plays)
-                if (play.Track.Extra.GetValueOrDefault("substituteFor") is { } original) copies[original] = play.Track.Id;
-            foreach (var song in downloads)
-                if (song.Source is { } source) copies[song.Id] = source.Id;
-            double? Bpm(string id) => SmartLibrary.Tempo(analyzer.Cached(id)) ?? (copies.TryGetValue(id, out var copy) ? SmartLibrary.Tempo(analyzer.Cached(copy)) : null);
+            var copies = SongBeats.Copies(plays, downloads);
+            double? Bpm(string id) => SmartLibrary.Tempo(SongBeats.Of(id, analyzer, copies));
             var all = SmartLibrary.Songs(plays, liked.Values.SelectMany(s => s), mixes.SelectMany(m => m.Tracks), downloads.Select(d => (d.Track, d.Date.ToUnixTimeSeconds())), dates, Bpm);
             return (new SmartPool(all), dates.ToJson(), changed);
         });
