@@ -62,6 +62,11 @@ public static class MessageTypes
     public const string PairingCreate = "pairing.create";
     public const string LibrarySync = "library.sync";
     public const string LibraryPut = "library.put";
+    public const string PartyOpen = "party.open";
+    public const string PartyUpdate = "party.update";
+    public const string PartyAct = "party.act";
+    public const string PartyResult = "party.result";
+    public const string PartyClose = "party.close";
 
     // Hub to client
     public const string Welcome = "welcome";
@@ -74,6 +79,9 @@ public static class MessageTypes
     public const string Command = "command";
     public const string Revoked = "revoked";
     public const string LibraryChanged = "library.changed";
+    public const string PartyChanged = "party.changed";
+    public const string PartySearch = "party.search";
+    public const string PartyEnded = "party.ended";
 }
 
 /// <summary>What a hub can do beyond protocol 1's core (<c>welcome.features</c>). Older hubs send none.</summary>
@@ -81,6 +89,8 @@ public static class HubFeatures
 {
     /// <summary><c>library.sync</c>, <c>library.put</c> and <c>library.changed</c>: data shared by every device.</summary>
     public const string Library = "library";
+    /// <summary><c>party.*</c>: the hub can serve the page guests wish for songs on.</summary>
+    public const string Party = "party";
 }
 
 /// <summary>The shared records the hub itself understands (PROTOCOL.md section 7a); it only stores all others.</summary>
@@ -109,6 +119,12 @@ public static class ErrorCodes
     public const string RateLimited = "rateLimited";
     public const string InvalidCode = "invalidCode";
     public const string TooManyDevices = "tooManyDevices";
+    /// <summary><c>party.open</c>: another device has a party on this hub.</summary>
+    public const string PartyBusy = "partyBusy";
+    /// <summary><c>party.*</c>: this device has no party.</summary>
+    public const string NoParty = "noParty";
+    /// <summary><c>party.open</c>: the hub is in no private network, or no port was free.</summary>
+    public const string PartyUnavailable = "partyUnavailable";
     public const string Internal = "internal";
 }
 

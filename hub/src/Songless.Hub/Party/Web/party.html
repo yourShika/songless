@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f2f6f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b1216" media="(prefers-color-scheme: dark)">
+  <meta name="robots" content="noindex">
+  <title>Songless</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/party.css">
+</head>
+<body>
+  <!-- Every text is filled in by party.js, in the language of the browser. -->
+  <header>
+    <img src="/icon.svg" alt="" width="26" height="26">
+    <span class="word">Songless</span>
+    <span id="me" hidden></span>
+  </header>
+
+  <p id="offline" role="status" hidden></p>
+
+  <main>
+    <section id="message" hidden>
+      <h1 id="message-title" tabindex="-1"></h1>
+      <p id="message-text"></p>
+    </section>
+
+    <form id="join" hidden>
+      <h1 data-t="joinTitle"></h1>
+      <p data-t="joinText"></p>
+      <label for="name" data-t="yourName"></label>
+      <input id="name" name="name" type="text" maxlength="24" autocomplete="given-name" autocapitalize="words" spellcheck="false" enterkeyhint="go" required>
+      <p class="problem" id="join-problem" role="alert" hidden></p>
+      <button class="main" type="submit" data-t="join"></button>
+      <p class="note" data-t="privacy"></p>
+    </form>
+
+    <div id="party" hidden>
+      <section aria-labelledby="now-title">
+        <h2 id="now-title" data-t="now"></h2>
+        <div id="now-song"></div>
+      </section>
+
+      <section aria-labelledby="wish-title">
+        <h2 id="wish-title" data-t="wish"></h2>
+        <form id="search" role="search">
+          <label class="hidden" for="query" data-t="searchLabel"></label>
+          <input id="query" type="search" maxlength="100" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+          <button class="main" type="submit" data-t="search"></button>
+        </form>
+        <p class="note" id="left"></p>
+        <p id="search-state" role="status"></p>
+        <ul id="results" class="songs"></ul>
+        <button id="results-close" class="plain" type="button" data-t="closeResults" hidden></button>
+      </section>
+
+      <section id="mine" aria-labelledby="mine-title" hidden>
+        <h2 id="mine-title" data-t="mine"></h2>
+        <ul id="wishes" class="songs"></ul>
+      </section>
+
+      <section aria-labelledby="next-title">
+        <h2 id="next-title" data-t="next"></h2>
+        <p class="note" id="votes-note" data-t="votesNote"></p>
+        <p class="note" id="next-empty" data-t="nextEmpty" hidden></p>
+        <ol id="queue" class="songs"></ol>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">This page needs JavaScript. · Diese Seite braucht JavaScript. · Ta strona wymaga JavaScriptu.</p></noscript>
+  <script src="/party.js"></script>
+</body>
+</html>

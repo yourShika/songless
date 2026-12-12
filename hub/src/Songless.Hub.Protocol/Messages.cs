@@ -468,4 +468,11 @@ public sealed record HttpError
 [JsonSerializable(typeof(LibraryPutData))]
 [JsonSerializable(typeof(LibraryPutResult))]
 [JsonSerializable(typeof(LibraryChangedData))]
+[JsonSerializable(typeof(PartyOpenData))]
+[JsonSerializable(typeof(PartyUpdateData))]
+[JsonSerializable(typeof(PartyActData))]
+[JsonSerializable(typeof(PartyResultData))]
+[JsonSerializable(typeof(PartyChangedData))]
+[JsonSerializable(typeof(PartySearchData))]
+[JsonSerializable(typeof(PartyEndedData))]
 internal sealed partial class HubJsonContext : JsonSerializerContext;

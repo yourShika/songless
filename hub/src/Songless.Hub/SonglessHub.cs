@@ -17,6 +17,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Songless.Hub.Discovery;
 using Songless.Hub.Engine;
 using Songless.Hub.Hosting;
+using Songless.Hub.Party;
 using Songless.Hub.Protocol;
 using Songless.Hub.Storage;
 
@@ -162,6 +163,9 @@ public sealed class SonglessHub : IAsyncDisposable
         hub._addresses = localAddresses();
         if (options.PublicUrl is null && !loopbackOnly) hub._findPublicUrl = () => DefaultPublicUrl(certificate is not null, hub.Port, hub._addresses);
         engine.PublicUrl = options.PublicUrl ?? hub._findPublicUrl?.Invoke();
+
+        if (options.Party && !loopbackOnly)
+            engine.Party = new PartyRelay(options, () => hub._addresses, () => engine.PublicUrl, engine.SendTo, loggerFactory.CreateLogger("Songless.Hub.Party"));
 
         hub.WriteRuntimeFile();
         if (options.Mdns && !loopbackOnly)
@@ -392,6 +396,7 @@ public sealed class SonglessHub : IAsyncDisposable
     public async Task StopAsync()
     {
         if (Interlocked.Exchange(ref _stopped, 1) != 0) return;
+        if (_engine.Party is { } party) await party.DisposeAsync().ConfigureAwait(false);
         _engine.Shutdown();
         await _stop.CancelAsync().ConfigureAwait(false);
         if (_sweep is not null) await _sweep.ConfigureAwait(false);

@@ -11,6 +11,10 @@
     <ProjectReference Include="..\Songless.Hub.Protocol\Songless.Hub.Protocol.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The page of a party (Party/PartyServer.cs). -->
+    <EmbeddedResource Include="Party\Web\*" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Songless.Hub.Tests" />
   </ItemGroup>
 </Project>
