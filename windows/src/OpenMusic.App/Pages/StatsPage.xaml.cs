@@ -192,7 +192,7 @@ public sealed partial class StatsPage : Page
     }
 
     /// <summary>The Songless sea green: deep on light, bright on dark.</summary>
-    private Color Accent() => (Color)Application.Current.Resources[ActualTheme == ElementTheme.Light ? "SonglessSeaDeepColor" : "SonglessSeaColor"];
+    private Color Accent() => AccentColor.Fill(ActualTheme);
 
     private static Border Tile(int value, string label, string glyph, Color color, double delay)
     {

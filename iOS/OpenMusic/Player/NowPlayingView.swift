@@ -1026,7 +1026,14 @@ private struct Transport: View {
         let player = model.player
         HStack {
             // Shuffle and repeat flank the transport, so repeating one song is a tap or two away.
-            ModeToggle(symbol: "shuffle", isOn: player.shuffle, label: "Shuffle") { player.shuffle.toggle() }
+            ModeToggle(symbol: "shuffle", isOn: player.shuffle, sparkles: player.shuffleMode == .discover,
+                       label: player.shuffleMode == .discover ? "Shuffle & Discover" : "Shuffle") {
+                player.shuffleMode = player.shuffleMode.next
+                if player.shuffleMode == .discover {
+                    model.show(AppModel.Toast(text: String(localized: "Shuffle & Discover: a new song that fits after every one or two.", bundle: .app),
+                                              symbol: "sparkles"))
+                }
+            }
             Spacer()
             Button { player.previous() } label: {
                 Image(systemName: "backward.fill").font(.system(size: 32))
@@ -1084,6 +1091,8 @@ private struct Transport: View {
 private struct ModeToggle: View {
     let symbol: String
     let isOn: Bool
+    /// Shuffle & Discover: a sparkle beside the symbol.
+    var sparkles = false
     let label: LocalizedStringKey
     let action: () -> Void
 
@@ -1098,8 +1107,14 @@ private struct ModeToggle: View {
                 .overlay(alignment: .bottom) {
                     Circle().fill(.white).frame(width: 4, height: 4).offset(y: 2).opacity(isOn ? 1 : 0)
                 }
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: "sparkle").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                        .scaleEffect(sparkles ? 1 : 0.2).opacity(sparkles ? 1 : 0)
+                        .offset(x: 1, y: 2)
+                        .animation(.spring(response: 0.32, dampingFraction: 0.55), value: sparkles)
+                }
         }
-        .sensoryFeedback(.selection, trigger: symbol + "\(isOn)")
+        .sensoryFeedback(.selection, trigger: symbol + "\(isOn)\(sparkles)")
         .accessibilityLabel(label)
         .accessibilityValue(isOn ? "On" : "Off")
     }

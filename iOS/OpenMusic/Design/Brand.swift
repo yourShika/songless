@@ -4,16 +4,13 @@ import UIKit
 
 /// Songless's colors, taken from the app icon: a glass ribbon in sea green on deep blue-black.
 extension Color {
-    /// The accent: buttons, the selected tab, toggles. Light sea green on dark, deeper on light backgrounds.
-    static let songless = Color(UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.494, green: 0.808, blue: 0.784, alpha: 1)   // #7ECEC8
-            : UIColor(red: 0.125, green: 0.471, blue: 0.463, alpha: 1)   // #207876
-    })
+    /// The accent: buttons, the selected tab, toggles. The song's color, sea green or your own (Settings › Accent Color,
+    /// `AccentStore`); light on dark, deeper on light backgrounds.
+    static var songless: Color { AccentStore.shared.color }
     /// The icon's tile: deep blue-black, for backgrounds that should feel like the app.
     static let songlessDeep = Color(red: 0.043, green: 0.075, blue: 0.098)        // #0B1319
-    /// The ribbon's glow, for washes of color behind pages.
-    static let songlessGlow = Color(red: 0.247, green: 0.420, blue: 0.435)        // #3F6B6F
+    /// The ribbon's glow in the accent's hue, for washes of color behind pages.
+    static var songlessGlow: Color { AccentStore.shared.glow }
 }
 
 /// Each service's own color and name, for the marks in Settings and the tags in mixed lists.
@@ -53,7 +50,7 @@ extension ProviderID {
     }
 }
 
-/// A page's backdrop: the Songless sea green washing down from the top, and over it the playing song's colors.
+/// A page's backdrop: the accent's glow washing down from the top, and over it the playing song's colors.
 struct SonglessBackdrop: View {
     let artwork: Artwork?
 

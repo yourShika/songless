@@ -212,6 +212,10 @@
     <value>Aktualisieren</value>
     <comment>Refresh</comment>
   </data>
+  <data name="T_0818ECC4" xml:space="preserve">
+    <value>Knöpfe, Regler und der laufende Song. Automatisch passt zu deinem Farbschema oder, wenn keins gewählt ist, zum Cover des Songs.</value>
+    <comment>Buttons, sliders and the playing song. Automatic matches your color scheme, or the song's cover when there is none.</comment>
+  </data>
   <data name="T_0829ABA1" xml:space="preserve">
     <value>{0} Playlists wiederhergestellt. Einstellungen gelten ab dem nächsten Start von Songless.</value>
     <comment>Restored {0} playlists. Settings take effect the next time Songless starts.</comment>
@@ -1160,6 +1164,10 @@
     <value>Neue Playlist …</value>
     <comment>New Playlist…</comment>
   </data>
+  <data name="T_27E9EEA6" xml:space="preserve">
+    <value>Zufällig &amp; Entdecken: Nach jedem ein oder zwei Songs kommt ein neuer, der passt.</value>
+    <comment>Shuffle &amp; Discover: a new song that fits after every one or two.</comment>
+  </data>
   <data name="T_2862E180" xml:space="preserve">
     <value>Kein Spotify-Connect-Gerät verfügbar. Öffne Spotify auf einem Telefon, Lautsprecher oder Computer, der mit deinem Account angemeldet ist.</value>
     <comment>No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account.</comment>
@@ -1315,6 +1323,10 @@
   <data name="T_2C96CCF4" xml:space="preserve">
     <value>Welle</value>
     <comment>Wave</comment>
+  </data>
+  <data name="T_2CD3DF7D" xml:space="preserve">
+    <value>Zufällig: ein</value>
+    <comment>Shuffle: On</comment>
   </data>
   <data name="T_2CD7856A" xml:space="preserve">
     <value>Mit {0} gekoppelt</value>
@@ -1795,6 +1807,10 @@
   <data name="T_3A90A80A" xml:space="preserve">
     <value>dein stärkster Tag: {0} Minuten</value>
     <comment>your biggest day: {0} minutes</comment>
+  </data>
+  <data name="T_3AC6FFBA" xml:space="preserve">
+    <value>Grau</value>
+    <comment>Gray</comment>
   </data>
   <data name="T_3B67E484" xml:space="preserve">
     <value>Wählt für jedes Song-Paar: Mischen, wenn die Beats passen, sonst ein Echo, und wie viele Beats der Übergang dauert.</value>
@@ -3348,6 +3364,10 @@
     <value>Warteschlange vom {0}</value>
     <comment>Queue of {0}</comment>
   </data>
+  <data name="T_727B390B" xml:space="preserve">
+    <value>Orange</value>
+    <comment>Orange</comment>
+  </data>
   <data name="T_728C049B" xml:space="preserve">
     <value>{0} kann gerade keine Befehle ausführen.</value>
     <comment>{0} can't run commands right now.</comment>
@@ -3679,6 +3699,10 @@
   <data name="T_7C628F67" xml:space="preserve">
     <value>Mit einem anderen Hub koppeln</value>
     <comment>Pair With Another Hub</comment>
+  </data>
+  <data name="T_7C746439" xml:space="preserve">
+    <value>Zufällig: aus</value>
+    <comment>Shuffle: Off</comment>
   </data>
   <data name="T_7C974A20" xml:space="preserve">
     <value>Tippe jetzt auf {0} auf „Erlauben“.</value>
@@ -4027,6 +4051,10 @@
   <data name="T_8B44849E" xml:space="preserve">
     <value>Die Musik stoppt, wenn dieser Titel endet.</value>
     <comment>Music stops when this song ends.</comment>
+  </data>
+  <data name="T_8BB8038D" xml:space="preserve">
+    <value>Rosa</value>
+    <comment>Pink</comment>
   </data>
   <data name="T_8BE991AC" xml:space="preserve">
     <value>Dieser PC heißt {0}</value>
@@ -4668,6 +4696,10 @@
     <value>Heute sind {0} Anfragen nach deinen Anmeldedaten fehlgeschlagen oder wurden abgelehnt. Wenn sie nicht von dir kamen, entferne Geräte, die du nicht kennst, und melde die anderen Sitzungen deines Accounts ab.</value>
     <comment>{0} requests for your sign-ins failed or were refused today. If they weren't yours, remove devices you don't know and sign out of your account's other sessions.</comment>
   </data>
+  <data name="T_A37F187C" xml:space="preserve">
+    <value>Rot</value>
+    <comment>Red</comment>
+  </data>
   <data name="T_A39D7184" xml:space="preserve">
     <value>Die Playlist hat sich inzwischen geändert. Öffne sie neu und versuch es noch mal.</value>
     <comment>The playlist changed in the meantime. Open it again and retry.</comment>
@@ -4748,6 +4780,10 @@
     <value>Öffne das [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) und klicke auf „Create app“.</value>
     <comment>Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and click Create app.</comment>
   </data>
+  <data name="T_A73AE30C" xml:space="preserve">
+    <value>Knöpfe, Schalter und der laufende Song. Automatisch nimmt die Farbe aus dem Cover des Songs; bei grauen Covern bleibt es das Meergrün von Songless.</value>
+    <comment>Buttons, switches and the playing song. Automatic takes the color from the song's cover; a gray cover gets Songless's sea green.</comment>
+  </data>
   <data name="T_A846F211" xml:space="preserve">
     <value>Wähle einen Song zum Starten</value>
     <comment>Pick a song to start</comment>
@@ -4788,6 +4824,10 @@
     <value>Alles, was du in Songless gehört hast – YouTube Music, Spotify und SoundCloud zusammen.</value>
     <comment>Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together.</comment>
   </data>
+  <data name="T_A90DC4B3" xml:space="preserve">
+    <value>Für dich entdeckt</value>
+    <comment>Discovered for you</comment>
+  </data>
   <data name="T_A9116C16" xml:space="preserve">
     <value>Backup gesichert.</value>
     <comment>Backup saved.</comment>
@@ -4795,6 +4835,10 @@
   <data name="T_A928A363" xml:space="preserve">
     <value>Deine anderen Geräte bleiben gekoppelt. Um den Hub hier wieder zu nutzen, kopple mit einem neuen Code.</value>
     <comment>Your other devices stay paired. To use the hub here again, pair with a new code.</comment>
+  </data>
+  <data name="T_A953C75C" xml:space="preserve">
+    <value>Grün</value>
+    <comment>Green</comment>
   </data>
   <data name="T_A968F1F1" xml:space="preserve">
     <value>Gefällt mir nicht mehr</value>
@@ -5020,6 +5064,10 @@
     <value>Code {0}</value>
     <comment>Code {0}</comment>
   </data>
+  <data name="T_B1FB3BC8" xml:space="preserve">
+    <value>Akzentfarbe</value>
+    <comment>Accent Color</comment>
+  </data>
   <data name="T_B200ECB1" xml:space="preserve">
     <value>Übertragen nicht möglich</value>
     <comment>Can't Convert</comment>
@@ -5211,6 +5259,10 @@
   <data name="T_B6727986" xml:space="preserve">
     <value>Weiter mit {0}</value>
     <comment>Continue with {0}</comment>
+  </data>
+  <data name="T_B682BA1F" xml:space="preserve">
+    <value>Lila</value>
+    <comment>Purple</comment>
   </data>
   <data name="T_B68C451C" xml:space="preserve">
     <value>Jetzt neu starten</value>
@@ -5503,6 +5555,10 @@
   <data name="T_C1A8C1E2" xml:space="preserve">
     <value>Der Sync-Server</value>
     <comment>The sync server</comment>
+  </data>
+  <data name="T_C1C1265B" xml:space="preserve">
+    <value>Zufällig &amp; Entdecken</value>
+    <comment>Shuffle &amp; Discover</comment>
   </data>
   <data name="T_C214A513" xml:space="preserve">
     <value>Das sind {0} Stunden Musik.</value>
@@ -6104,6 +6160,10 @@
     <value>Diese Anmeldung stammt aus dem Account, den dieses Gerät verlassen hat, und wird hier daher nicht geteilt. Melde dich erneut an, um eine zu teilen.</value>
     <comment>This sign-in came from the library this device left, so it isn't shared here. Sign in again to share one.</comment>
   </data>
+  <data name="T_D9CDEC69" xml:space="preserve">
+    <value>Gelb</value>
+    <comment>Yellow</comment>
+  </data>
   <data name="T_D9D9F76D" xml:space="preserve">
     <value>Das Backup konnte nicht gesichert werden. {0}</value>
     <comment>Couldn't save the backup. {0}</comment>
@@ -6523,6 +6583,10 @@
   <data name="T_E9B6EA78" xml:space="preserve">
     <value>Deine Anmeldung auf diesem Gerät ist abgelaufen. {0} hat dich abgemeldet, statt zu einer anderen gefundenen Anmeldung ({1}) zu wechseln. Melde dich erneut an, um den Account auszuwählen.</value>
     <comment>Your sign-in on this device ended. {0} signed you out instead of switching to another sign-in it found ({1}). Sign in again to choose the account.</comment>
+  </data>
+  <data name="T_E9DD1FED" xml:space="preserve">
+    <value>Blau</value>
+    <comment>Blue</comment>
   </data>
   <data name="T_EA073F24" xml:space="preserve">
     <value>Spotify akzeptiert die Anmeldung von deinem anderen Gerät nicht mehr. Melde dich dort oder hier erneut an.</value>

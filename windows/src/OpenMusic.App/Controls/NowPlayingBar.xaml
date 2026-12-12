@@ -79,12 +79,10 @@
         <!-- Transport and scrubber -->
         <StackPanel x:Name="Center" Grid.Column="1" Width="560" VerticalAlignment="Center" Spacing="0">
             <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="6">
-                <ToggleButton
+                <controls:ModeButton
                     x:Name="ShuffleButton"
-                    Style="{StaticResource TransportToggleButtonStyle}"
-                    Content="&#xE8B1;"
-                    IsChecked="{x:Bind ViewModel.IsShuffle, Mode=TwoWay}"
                     IsEnabled="{x:Bind ViewModel.HasTrack, Mode=OneWay}"
+                    Click="ShuffleButton_Click"
                     AutomationProperties.AutomationId="ShuffleButton" />
                 <Button
                     Style="{StaticResource TransportButtonStyle}"
@@ -106,15 +104,11 @@
                     Content="&#xE893;"
                     Command="{x:Bind ViewModel.NextCommand}"
                     AutomationProperties.AutomationId="NextButton" />
-                <ToggleButton
+                <controls:ModeButton
                     x:Name="RepeatButton"
-                    Style="{StaticResource TransportToggleButtonStyle}"
-                    Content="{x:Bind ViewModel.RepeatGlyph, Mode=OneWay}"
-                    IsChecked="{x:Bind ViewModel.IsRepeatOn, Mode=OneWay}"
                     IsEnabled="{x:Bind ViewModel.HasTrack, Mode=OneWay}"
                     Click="RepeatButton_Click"
-                    AutomationProperties.Name="{x:Bind ViewModel.RepeatLabel, Mode=OneWay}"
-                    ToolTipService.ToolTip="{x:Bind ViewModel.RepeatLabel, Mode=OneWay}" />
+                    AutomationProperties.AutomationId="RepeatButton" />
             </StackPanel>
             <Grid x:Name="ScrubberRow" ColumnSpacing="10" Margin="0,-2,0,0">
                 <Grid.ColumnDefinitions>

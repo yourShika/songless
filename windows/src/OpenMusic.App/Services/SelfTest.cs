@@ -68,6 +68,10 @@ public static class SelfTest
                 if (look.Length > 2) services.Settings.Values.DarkBase = look[2];
                 Appearance.Apply();
                 break;
+            case "accent":
+                services.Settings.Values.Accent = arg;
+                Appearance.Apply();
+                break;
             case "mini":
                 if (arg == "off") window.MiniPlayer?.Close();
                 else window.ShowMiniPlayer();
@@ -140,6 +144,9 @@ public static class SelfTest
             case "pause": services.Player.Pause(); break;
             case "resume": services.Player.Resume(); break;
             case "seek": services.Player.Seek(double.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)); break;
+            case "queue":
+                Log.Info($"selftest: shuffle {services.Player.ShuffleMode}; " + string.Join(" | ", services.Player.UpNext.Take(14).Select(q => (q.IsDiscovery ? "*" : q.IsAutoplay ? "~" : "") + q.Track.Title)));
+                break;
             case "state":
                 Log.Info($"selftest: state {services.Player.State} \"{services.Player.Current?.Title}\" ({services.Player.Current?.Provider}, \"{services.PlayerViewModel.ServiceName}\") at {services.Player.CurrentTime:F1}s, queue {services.Player.Queue.Count} (up next {services.Player.UpNext.Count}), " +
                          $"youtube {services.Provider.AuthStatus.State} {services.Provider.AuthStatus.Account?.Name}, hub {(services.Hub.IsPaired ? services.Hub.State.ToString() : "not paired")}, devices {services.Hub.OtherDevices.Count}, " +

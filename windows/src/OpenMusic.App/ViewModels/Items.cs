@@ -215,6 +215,9 @@ public sealed partial class QueueRow : ObservableObject
     public override string ToString() => Artist.Length > 0 ? $"{Title}, {Artist}" : Title;
     public Uri? Artwork { get; }
     public string DurationText { get; }
+    /// <summary>Shuffle &amp; Discover's songs carry a sparkle.</summary>
+    public Microsoft.UI.Xaml.Visibility DiscoveryVisibility => Entry.IsDiscovery ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+    public string DiscoveryLabel => Strings.T("Discovered for you");
 }
 
 /// <summary>A row in the search box's suggestions: a query completion or a direct match.</summary>

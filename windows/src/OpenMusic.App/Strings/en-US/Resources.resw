@@ -820,6 +820,10 @@
     <value>New Playlist…</value>
     <comment>New Playlist…</comment>
   </data>
+  <data name="T_27E9EEA6" xml:space="preserve">
+    <value>Shuffle &amp; Discover: a new song that fits after every one or two.</value>
+    <comment>Shuffle &amp; Discover: a new song that fits after every one or two.</comment>
+  </data>
   <data name="T_2862E180" xml:space="preserve">
     <value>No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account.</value>
     <comment>No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account.</comment>
@@ -1215,6 +1219,10 @@
   <data name="T_3A90A80A" xml:space="preserve">
     <value>your biggest day: {0} minutes</value>
     <comment>your biggest day: {0} minutes</comment>
+  </data>
+  <data name="T_3AC6FFBA" xml:space="preserve">
+    <value>Gray</value>
+    <comment>Gray</comment>
   </data>
   <data name="T_3B67E484" xml:space="preserve">
     <value>Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes.</value>
@@ -2208,6 +2216,10 @@
     <value>Queue of {0}</value>
     <comment>Queue of {0}</comment>
   </data>
+  <data name="T_727B390B" xml:space="preserve">
+    <value>Orange</value>
+    <comment>Orange</comment>
+  </data>
   <data name="T_728C049B" xml:space="preserve">
     <value>{0} can't run commands right now.</value>
     <comment>{0} can't run commands right now.</comment>
@@ -2652,6 +2664,10 @@
     <value>More for {0}</value>
     <comment>More for {0}</comment>
   </data>
+  <data name="T_8BB8038D" xml:space="preserve">
+    <value>Pink</value>
+    <comment>Pink</comment>
+  </data>
   <data name="T_8C0B8CC7" xml:space="preserve">
     <value>Playing from {0} instead of {1}</value>
     <comment>Playing from {0} instead of {1}</comment>
@@ -3032,6 +3048,10 @@
     <value>{0} requests for your sign-ins failed or were refused today. If they weren't yours, remove devices you don't know and sign out of your account's other sessions.</value>
     <comment>{0} requests for your sign-ins failed or were refused today. If they weren't yours, remove devices you don't know and sign out of your account's other sessions.</comment>
   </data>
+  <data name="T_A37F187C" xml:space="preserve">
+    <value>Red</value>
+    <comment>Red</comment>
+  </data>
   <data name="T_A39D7184" xml:space="preserve">
     <value>The playlist changed in the meantime. Open it again and retry.</value>
     <comment>The playlist changed in the meantime. Open it again and retry.</comment>
@@ -3096,6 +3116,10 @@
     <value>Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and click Create app.</value>
     <comment>Open the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) and click Create app.</comment>
   </data>
+  <data name="T_A73AE30C" xml:space="preserve">
+    <value>Buttons, switches and the playing song. Automatic takes the color from the song's cover; a gray cover gets Songless's sea green.</value>
+    <comment>Buttons, switches and the playing song. Automatic takes the color from the song's cover; a gray cover gets Songless's sea green.</comment>
+  </data>
   <data name="T_A846F211" xml:space="preserve">
     <value>Pick a song to start</value>
     <comment>Pick a song to start</comment>
@@ -3112,9 +3136,17 @@
     <value>Night Owl: most of your music plays late at night.</value>
     <comment>Night Owl: most of your music plays late at night.</comment>
   </data>
+  <data name="T_A88396B6" xml:space="preserve">
+    <value>Your Own</value>
+    <comment>Your Own</comment>
+  </data>
   <data name="T_A9070428" xml:space="preserve">
     <value>Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together.</value>
     <comment>Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together.</comment>
+  </data>
+  <data name="T_A90DC4B3" xml:space="preserve">
+    <value>Discovered for you</value>
+    <comment>Discovered for you</comment>
   </data>
   <data name="T_A9116C16" xml:space="preserve">
     <value>Backup saved.</value>
@@ -3123,6 +3155,10 @@
   <data name="T_A928A363" xml:space="preserve">
     <value>Your other devices stay paired. To use the hub here again, pair with a new code.</value>
     <comment>Your other devices stay paired. To use the hub here again, pair with a new code.</comment>
+  </data>
+  <data name="T_A953C75C" xml:space="preserve">
+    <value>Green</value>
+    <comment>Green</comment>
   </data>
   <data name="T_A968F1F1" xml:space="preserve">
     <value>Unlike</value>
@@ -3256,6 +3292,10 @@
     <value>Code {0}</value>
     <comment>Code {0}</comment>
   </data>
+  <data name="T_B1FB3BC8" xml:space="preserve">
+    <value>Accent Color</value>
+    <comment>Accent Color</comment>
+  </data>
   <data name="T_B200ECB1" xml:space="preserve">
     <value>Can't Convert</value>
     <comment>Can't Convert</comment>
@@ -3387,6 +3427,10 @@
   <data name="T_B6727986" xml:space="preserve">
     <value>Continue with {0}</value>
     <comment>Continue with {0}</comment>
+  </data>
+  <data name="T_B682BA1F" xml:space="preserve">
+    <value>Purple</value>
+    <comment>Purple</comment>
   </data>
   <data name="T_B72E9B6B" xml:space="preserve">
     <value>Waiting for Spotify…</value>
@@ -3571,6 +3615,10 @@
   <data name="T_C1A8C1E2" xml:space="preserve">
     <value>The sync server</value>
     <comment>The sync server</comment>
+  </data>
+  <data name="T_C1C1265B" xml:space="preserve">
+    <value>Shuffle &amp; Discover</value>
+    <comment>Shuffle &amp; Discover</comment>
   </data>
   <data name="T_C214A513" xml:space="preserve">
     <value>That's {0} hours of music.</value>
@@ -3928,6 +3976,10 @@
     <value>This sign-in came from the library this device left, so it isn't shared here. Sign in again to share one.</value>
     <comment>This sign-in came from the library this device left, so it isn't shared here. Sign in again to share one.</comment>
   </data>
+  <data name="T_D9CDEC69" xml:space="preserve">
+    <value>Yellow</value>
+    <comment>Yellow</comment>
+  </data>
   <data name="T_D9F7AB7E" xml:space="preserve">
     <value>Tap Codes Match if {0} showed this same code. If it didn't, tap Codes Don't Match: this iPhone then doesn't take anything.</value>
     <comment>Tap Codes Match if {0} showed this same code. If it didn't, tap Codes Don't Match: this iPhone then doesn't take anything.</comment>
@@ -4203,6 +4255,10 @@
   <data name="T_E9B6EA78" xml:space="preserve">
     <value>Your sign-in on this device ended. {0} signed you out instead of switching to another sign-in it found ({1}). Sign in again to choose the account.</value>
     <comment>Your sign-in on this device ended. {0} signed you out instead of switching to another sign-in it found ({1}). Sign in again to choose the account.</comment>
+  </data>
+  <data name="T_E9DD1FED" xml:space="preserve">
+    <value>Blue</value>
+    <comment>Blue</comment>
   </data>
   <data name="T_EA073F24" xml:space="preserve">
     <value>Spotify no longer accepts the sign-in from your other device. Sign in again there or here.</value>

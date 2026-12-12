@@ -22,7 +22,13 @@
                     <TextBlock Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" MaxLines="1" />
                     <TextBlock Text="{x:Bind Artist}" Style="{StaticResource CardSubtitleTextStyle}" />
                 </StackPanel>
-                <TextBlock Grid.Column="2" Text="{x:Bind DurationText}" Style="{StaticResource TimeTextStyle}" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Border Width="20" Height="20" Background="Transparent" Visibility="{x:Bind DiscoveryVisibility}" ToolTipService.ToolTip="{x:Bind DiscoveryLabel}">
+                        <Path Width="11" Height="11" Stretch="Uniform" Style="{StaticResource ModeMarkStyle}"
+                              Data="M5,0 C5.4,3.2 6.8,4.6 10,5 C6.8,5.4 5.4,6.8 5,10 C4.6,6.8 3.2,5.4 0,5 C3.2,4.6 4.6,3.2 5,0 Z" />
+                    </Border>
+                    <TextBlock Text="{x:Bind DurationText}" Style="{StaticResource TimeTextStyle}" VerticalAlignment="Center" />
+                </StackPanel>
             </Grid>
         </DataTemplate>
     </UserControl.Resources>

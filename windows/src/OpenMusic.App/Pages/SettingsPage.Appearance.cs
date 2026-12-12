@@ -99,6 +99,48 @@ public sealed partial class SettingsPage
             look.Children.Add(editor);
         }
 
+        // Accent color.
+        look.Children.Add(Header(T("Accent Color")));
+        look.Children.Add(new TextBlock { Text = T("Buttons, sliders and the playing song. Automatic matches your color scheme, or the song's cover when there is none."), Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -4, 0, 6) });
+        var accents = Wrap(76, 76);
+        var accent = OpenMusic.Core.Support.AccentShades.Valid(values.Accent);
+        Brush AccentFill(string choice) => new SolidColorBrush(AccentColor.ToColor(ActualTheme == ElementTheme.Light ? AccentColor.Shades(choice).Dark1 : AccentColor.Shades(choice).Light2));
+        void AccentTile(string id, string title, string choice, bool picked, string? glyph = null)
+        {
+            var swatch = Swatch(AccentFill(choice), glyph);
+            if (glyph is not null && swatch.Children[0] is FontIcon icon) icon.Foreground = Appearance.ThemeBrush("TextOnAccentFillColorPrimaryBrush");
+            accents.Children.Add(Tile("accent-" + id, title, swatch, picked, () => { values.Accent = choice; Changed(rebuild: true); }));
+        }
+        var own = accent.StartsWith('#') && AccentColor.Presets.All(p => p.Hex != accent);
+        AccentTile("auto", T("Automatic"), "auto", accent == "auto", "\uE790");
+        AccentTile("songless", "Songless", "songless", accent == "songless");
+        foreach (var (name, hex) in AccentColor.Presets) AccentTile(name.ToLowerInvariant(), T(name), hex, accent == hex);
+        // Your own starts from the color showing now.
+        AccentTile("custom", T("Your Own"), own ? accent : AccentColor.Current.Base.Hex, own, "\uE70F");
+        look.Children.Add(accents);
+        if (own)
+        {
+            var picker = new ColorPicker
+            {
+                Color = Appearance.Parse(accent),
+                IsAlphaEnabled = false,
+                IsMoreButtonVisible = false,
+                IsColorSliderVisible = true,
+                IsColorChannelTextInputVisible = false,
+                IsHexInputVisible = true,
+                ColorSpectrumShape = ColorSpectrumShape.Box,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 6, 0, 0),
+            };
+            AutomationProperties.SetAutomationId(picker, "AccentPicker");
+            picker.ColorChanged += (_, e) =>
+            {
+                values.Accent = new OpenMusic.Core.Support.AccentShades.Rgb(e.NewColor.R, e.NewColor.G, e.NewColor.B).Hex;
+                Changed(rebuild: false);
+            };
+            look.Children.Add(picker);
+        }
+
         // Lyrics.
         look.Children.Add(Header(T("Lyrics")));
         look.Children.Add(Card("\uE8D2", T("Lyrics Style"), T("How the full lyrics move from line to line."),

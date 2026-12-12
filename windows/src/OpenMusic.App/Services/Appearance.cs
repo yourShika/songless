@@ -88,6 +88,7 @@ public static class Appearance
                 brush.Color = color;
             }
         }
+        AccentColor.Apply();
         var layer = shell.SchemeLayerElement;
         if (colors is null)
         {

@@ -1,0 +1,36 @@
+{
+  "shades": [
+    {"color": "#E5484D", "shades": ["#FECDC9", "#FEABA6", "#F87E7A", "#D15B5A", "#A83538", "#882328", "#650D15"]},
+    {"color": "#F0803C", "shades": ["#FECFB7", "#FFAF83", "#F2884A", "#CC6523", "#9B480C", "#7B3604", "#582400"]},
+    {"color": "#E5B800", "shades": ["#F1D995", "#E8BF3A", "#C9A31D", "#A28212", "#796008", "#5E4B02", "#423300"]},
+    {"color": "#3FB65F", "shades": ["#B2ECBA", "#78DF8D", "#5AC171", "#339E50", "#107734", "#065D26", "#014218"]},
+    {"color": "#3D8BFD", "shades": ["#C5DCFF", "#A0C6FF", "#71A8FC", "#4985DF", "#2560B7", "#154A95", "#023271"]},
+    {"color": "#9B6BF2", "shades": ["#DED3FE", "#CAB7FD", "#B292FA", "#916FD4", "#6E4BAD", "#56388C", "#3D226A"]},
+    {"color": "#EC5FA4", "shades": ["#FFC9DF", "#FFA4CB", "#EE7DB0", "#C85B8E", "#9F366B", "#802454", "#5F0F3B"]},
+    {"color": "#9A9EA6", "shades": ["#D8DBE0", "#C0C4CC", "#A4A8B0", "#82868E", "#60636B", "#4A4D53", "#33353B"]},
+    {"color": "#A18CD1", "shades": ["#DFD3FF", "#CBB6FE", "#AF9AE0", "#8D78BC", "#6A5596", "#534178", "#3B2B59"]},
+    {"color": "#C2185B", "shades": ["#FFCBD5", "#FEA7BA", "#F47C9A", "#CE5979", "#A53457", "#852242", "#630C2C"]},
+    {"color": "#207876", "shades": ["#B7E5E3", "#84D5D2", "#67B8B5", "#439593", "#16716F", "#005958", "#033E3D"]},
+    {"color": "#0000FF", "shades": ["#CADBFE", "#A8C4FC", "#7CA5FD", "#5782E0", "#365DB8", "#264796", "#142F72"]},
+    {"color": "#FFFF00", "shades": ["#DEE09B", "#CBCC49", "#AEAF22", "#8C8C00", "#68680C", "#515104", "#383800"]},
+    {"color": "#000000", "shades": ["#DBDBDB", "#C4C4C4", "#A8A8A8", "#868686", "#636363", "#4D4D4D", "#353535"]},
+    {"color": "#FFFFFF", "shades": ["#DBDBDB", "#C4C4C4", "#A8A8A8", "#868686", "#636363", "#4D4D4D", "#353535"]}
+  ],
+  "picks": [
+    {"colors": ["#A18CD1", "#FBC2EB"], "pick": "#A18CD1"},
+    {"colors": ["#52127A", "#C2185B"], "pick": "#C2185B"},
+    {"colors": ["#808080", "#101010", "#FFFFFF"], "pick": null},
+    {"colors": ["#FF0000", "#FF0000"], "pick": "#FF0000"},
+    {"colors": [], "pick": null}
+  ],
+  "valid": [
+    {"choice": "auto", "valid": "auto"},
+    {"choice": "songless", "valid": "songless"},
+    {"choice": "#e5484d", "valid": "#E5484D"},
+    {"choice": "#FF3D8BFD", "valid": "#3D8BFD"},
+    {"choice": "", "valid": "auto"},
+    {"choice": "red", "valid": "auto"},
+    {"choice": "#12345", "valid": "auto"},
+    {"choice": "#GG0000", "valid": "auto"}
+  ]
+}

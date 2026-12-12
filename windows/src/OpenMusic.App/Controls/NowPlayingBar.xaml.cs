@@ -43,6 +43,8 @@ public sealed partial class NowPlayingBar : UserControl
         UpdateTint(animate: false);
         UpdateServiceMark();
         SetLabels();
+        ShowModes();
+        AccentColor.Changed += () => UpdateTint(animate: true);
         VolumeButton.ContextFlyout = CreateVolumeFlyout();
         SyncVolume();
         InitRemote();
@@ -56,7 +58,6 @@ public sealed partial class NowPlayingBar : UserControl
             AutomationProperties.SetName(element, name);
             ToolTipService.SetToolTip(element, shortcut is null ? name : Shortcuts.Tip(name, shortcut));
         }
-        Label(ShuffleButton, Strings.T("Shuffle"), "shuffle");
         Label(PreviousButton, Strings.T("Previous"), "previous");
         Label(NextButton, Strings.T("Next"), "next");
         Label(LyricsButton, Strings.T("Lyrics"), "lyrics");
@@ -78,24 +79,26 @@ public sealed partial class NowPlayingBar : UserControl
     private Microsoft.UI.Xaml.Media.Animation.Storyboard? _tintStory;
 
     /// <summary>The song's accent on dark, deepened on light (the accent is lifted toward white for dark backdrops);
-    /// the Songless sea green when the setting is off or nothing plays.</summary>
+    /// the app's accent when the setting is off or nothing plays.</summary>
     public static Windows.UI.Color TintFor(ArtworkPalette palette, bool dark, bool songColored)
     {
-        var sea = dark ? Windows.UI.Color.FromArgb(255, 0x7E, 0xCE, 0xC8) : Windows.UI.Color.FromArgb(255, 0x20, 0x78, 0x76);
-        if (!songColored || ReferenceEquals(palette, ArtworkPalette.Songless)) return sea;
+        if (!songColored || ReferenceEquals(palette, ArtworkPalette.Songless)) return AccentColor.Fill(dark ? ElementTheme.Dark : ElementTheme.Light);
         return dark ? palette.Accent : ArtworkPalette.Mix(palette.Accent, Windows.UI.Color.FromArgb(255, 0, 0, 0), 0.5);
     }
 
     private void UpdateTint(bool animate)
     {
         var target = TintFor(ViewModel.Palette, ActualTheme == ElementTheme.Dark, App.Services.Settings.Values.SongColoredProgress);
+        var from = _tint.Color;
         _tintStory?.Stop();
-        if (!animate)
+        _tint.Color = target;
+        if (!animate || !Motion.Enabled || from == target) return;
+        // The brush belongs to no element the compositor could animate it on, so the UI thread does.
+        var anim = new Microsoft.UI.Xaml.Media.Animation.ColorAnimation
         {
-            _tint.Color = target;
-            return;
-        }
-        var anim = new Microsoft.UI.Xaml.Media.Animation.ColorAnimation { To = target, Duration = TimeSpan.FromMilliseconds(900) };
+            From = from, To = target, Duration = TimeSpan.FromMilliseconds(900), EnableDependentAnimation = true,
+            FillBehavior = Microsoft.UI.Xaml.Media.Animation.FillBehavior.Stop,
+        };
         Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(anim, _tint);
         Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(anim, "Color");
         var story = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
@@ -117,6 +120,7 @@ public sealed partial class NowPlayingBar : UserControl
         if (e.PropertyName is nameof(PlayerViewModel.Position) or nameof(PlayerViewModel.DurationSeconds) && !_scrubbing)
             SetScrubber(ViewModel.Position);
         if (e.PropertyName is nameof(PlayerViewModel.Service) or nameof(PlayerViewModel.ServiceName)) UpdateServiceMark();
+        if (e.PropertyName is nameof(PlayerViewModel.ShuffleMode) or nameof(PlayerViewModel.RepeatLabel)) ShowModes();
         if (e.PropertyName is nameof(PlayerViewModel.Volume) && RemoteDevice is null) SyncVolume();
     }
 
@@ -148,10 +152,25 @@ public sealed partial class NowPlayingBar : UserControl
 
     private void TrackButton_Click(object sender, RoutedEventArgs e) => NowPlayingRequested?.Invoke();
 
-    private void RepeatButton_Click(object sender, RoutedEventArgs e)
+    private void RepeatButton_Click(object sender, RoutedEventArgs e) => ViewModel.CycleRepeat();
+
+    private void ShuffleButton_Click(object sender, RoutedEventArgs e)
     {
-        ViewModel.CycleRepeat();
-        RepeatButton.IsChecked = ViewModel.IsRepeatOn;
+        ViewModel.CycleShuffle();
+        if (ViewModel.ShuffleMode == OpenMusic.Core.ShuffleMode.Discover)
+            ShellPage.Current.ShowNotice(Strings.T("Shuffle & Discover: a new song that fits after every one or two."), InfoBarSeverity.Informational);
+    }
+
+    /// <summary>Shuffle and repeat as they are now, with their state in the name and tooltip.</summary>
+    private void ShowModes()
+    {
+        ShuffleButton.Show("\uE8B1", ViewModel.ShuffleMode != OpenMusic.Core.ShuffleMode.Off, ViewModel.ShuffleMode == OpenMusic.Core.ShuffleMode.Discover);
+        RepeatButton.Show(ViewModel.RepeatGlyph, ViewModel.IsRepeatOn);
+        foreach (var (button, label) in new[] { (ShuffleButton, ViewModel.ShuffleLabel), (RepeatButton, ViewModel.RepeatLabel) })
+        {
+            AutomationProperties.SetName(button, label);
+            ToolTipService.SetToolTip(button, label);
+        }
     }
 
     private void LyricsButton_Click(object sender, RoutedEventArgs e) => LyricsToggled?.Invoke(LyricsButton.IsChecked == true);

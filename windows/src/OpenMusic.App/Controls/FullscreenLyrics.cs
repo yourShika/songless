@@ -16,7 +16,7 @@ namespace OpenMusic.App.Controls;
 internal sealed partial class FullscreenLyrics : Grid
 {
     private readonly PaletteBackdrop _backdrop = new() { Dim = 0.35 };
-    private readonly LyricsView _lyrics = new() { Anchor = 0.42, IdPrefix = "Fullscreen" };
+    private readonly LyricsView _lyrics = new() { Anchor = 0.42, FadesEdges = true, IdPrefix = "Fullscreen" };
     private readonly TextBlock _title = new() { FontSize = 34, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Microsoft.UI.Colors.White), TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _artist = new() { FontSize = 20, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xC8, 0xFF, 0xFF, 0xFF)), TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _album = new() { FontSize = 15, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0x8C, 0xFF, 0xFF, 0xFF)), TextTrimming = TextTrimming.CharacterEllipsis };
@@ -102,7 +102,7 @@ internal sealed partial class FullscreenLyrics : Grid
         _side.Children.Add(transport);
         layout.Children.Add(_side);
 
-        _lyrics.UseHugeType();
+        _lyrics.SetType("huge");
         Grid.SetColumn(_lyrics, 1);
         layout.Children.Add(_lyrics);
         SizeChanged += (_, _) => SizeCover();

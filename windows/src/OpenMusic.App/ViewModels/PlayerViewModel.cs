@@ -70,7 +70,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     [ObservableProperty] public partial double DurationSeconds { get; set; } = 1;
     [ObservableProperty] public partial string PositionText { get; set; } = "0:00";
     [ObservableProperty] public partial string DurationText { get; set; } = "";
-    [ObservableProperty] public partial bool IsShuffle { get; set; }
+    [ObservableProperty] public partial ShuffleMode ShuffleMode { get; set; }
     [ObservableProperty] public partial bool IsRepeatOn { get; set; }
     [ObservableProperty] public partial string RepeatGlyph { get; set; } = "";
     [ObservableProperty] public partial string RepeatLabel { get; set; } = "";
@@ -155,11 +155,6 @@ public sealed partial class PlayerViewModel : ObservableObject
         _ => "",
     };
 
-    partial void OnIsShuffleChanged(bool value)
-    {
-        if (_player.Shuffle != value) _player.Shuffle = value;
-    }
-
     // Nothing loaded: the transport is disabled, as in Media Player, rather than inviting a Play that can't start.
     /// <summary>The heart beside the song: shown when the service can like songs for the signed-in account.</summary>
     [ObservableProperty] public partial bool CanLike { get; set; }
@@ -207,7 +202,21 @@ public sealed partial class PlayerViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(HasTrack))] public void PlayPause() => _player.TogglePlayPause();
     [RelayCommand(CanExecute = nameof(HasTrack))] public void Next() => _player.Next();
     [RelayCommand(CanExecute = nameof(HasTrack))] public void Previous() => _player.Previous();
-    [RelayCommand] public void ToggleShuffle() => _player.Shuffle = !_player.Shuffle;
+    /// <summary>Off, Shuffle, Shuffle &amp; Discover.</summary>
+    [RelayCommand]
+    public void CycleShuffle() => _player.ShuffleMode = _player.ShuffleMode switch
+    {
+        ShuffleMode.Off => ShuffleMode.On,
+        ShuffleMode.On => ShuffleMode.Discover,
+        _ => ShuffleMode.Off,
+    };
+
+    public string ShuffleLabel => Shortcuts.Tip(ShuffleMode switch
+    {
+        ShuffleMode.Discover => Strings.T("Shuffle & Discover"),
+        ShuffleMode.On => Strings.T("Shuffle: On"),
+        _ => Strings.T("Shuffle: Off"),
+    }, "shuffle");
 
     [RelayCommand]
     public void CycleRepeat() => _player.RepeatMode = _player.RepeatMode switch
@@ -252,8 +261,8 @@ public sealed partial class PlayerViewModel : ObservableObject
             case nameof(PlayerController.ListeningHistory):
                 ScheduleQueueSync();
                 break;
-            case nameof(PlayerController.Shuffle):
-                IsShuffle = _player.Shuffle;
+            case nameof(PlayerController.ShuffleMode):
+                ShuffleMode = _player.ShuffleMode;
                 break;
             case nameof(PlayerController.RepeatMode):
                 SyncRepeat();
@@ -271,7 +280,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         SyncState();
         SyncTime();
         SyncRepeat();
-        IsShuffle = _player.Shuffle;
+        ShuffleMode = _player.ShuffleMode;
         SyncQueue();
     }
 
@@ -284,7 +293,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         AlbumTitle = track?.Album?.Title ?? "";
         Artwork = track?.Artwork?.Url(600);
         if (track is { Artwork: null }) _ = FillArtworkAsync(track);
-        SourceLabel = ContextLabel(_player.CurrentContext);
+        SourceLabel = Source();
         ServiceShortName = track?.Provider.DisplayName() ?? "";
         // A stand-in (a Spotify or SoundCloud song playing from YouTube Music) says so: iOS PlayingService.
         ServiceName = track is null ? ""
@@ -353,12 +362,15 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         Replace(UpNext, _player.UpNext.Select(e => new QueueRow(e)));
         Replace(History, _player.ListeningHistory.Take(30).Select(p => new QueueRow(new QueueEntry(p.Track, context: p.Context))));
-        SourceLabel = ContextLabel(_player.CurrentContext);
+        SourceLabel = Source();
         var next = _player.UpNext.FirstOrDefault();
         UpNextHeader = next?.IsAutoplay == true ? Strings.T("Autoplay")
             : _player.CurrentContext is { Kind: not PlaybackContextKind.Autoplay } context ? $"{Strings.T("Playing Next")} · {ContextTitle(context)}"
             : Strings.T("Playing Next");
     }
+
+    /// <summary>Where the current song comes from; one of Shuffle &amp; Discover's isn't in the playlist at all.</summary>
+    private string Source() => _player.CurrentEntry is { IsDiscovery: true } ? Strings.T("Discovered for you") : ContextLabel(_player.CurrentContext);
 
     private static void Replace<T>(ObservableCollection<T> target, IEnumerable<T> items)
     {

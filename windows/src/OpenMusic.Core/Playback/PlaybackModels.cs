@@ -74,6 +74,9 @@ public sealed record QueueEntry
     /// <summary>True when the user added it with Play Next, Add to Queue or insert. User-queued entries are never
     /// shuffled, matching Apple Music's "Playing Next".</summary>
     [JsonPropertyName("isUserQueued")] public bool IsUserQueued { get; init; }
+    /// <summary>True when Shuffle &amp; Discover put it between the queue's own songs (<see cref="ShuffleDiscovery"/>). Only written
+    /// when true.</summary>
+    [JsonPropertyName("isDiscovery")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool IsDiscovery { get; init; }
     /// <summary>The album, playlist or radio this entry came from.</summary>
     [JsonPropertyName("context")] public PlaybackContext? Context { get; init; }
 
@@ -150,6 +153,8 @@ public sealed record PlayerSnapshot
     [JsonPropertyName("currentIndex")] public int? CurrentIndex { get; init; }
     [JsonPropertyName("position")] public double Position { get; init; }
     [JsonPropertyName("shuffle")] public bool Shuffle { get; init; }
+    /// <summary>Shuffle &amp; Discover; only written when it is on.</summary>
+    [JsonPropertyName("discover")] public bool? Discover { get; init; }
     [JsonPropertyName("repeatMode")] public RepeatMode RepeatMode { get; init; }
     /// <summary>Pre-shuffle order of the queue (uids), so unshuffle still works after a relaunch.</summary>
     [JsonPropertyName("originalOrder")] public IReadOnlyList<Guid>? OriginalOrder { get; init; }
@@ -159,7 +164,7 @@ public sealed record PlayerSnapshot
 
     public bool Equals(PlayerSnapshot? o) =>
         o is not null && Version == o.Version && Queue.SequenceEqual(o.Queue) && CurrentIndex == o.CurrentIndex
-        && Position.Equals(o.Position) && Shuffle == o.Shuffle && RepeatMode == o.RepeatMode
+        && Position.Equals(o.Position) && Shuffle == o.Shuffle && Discover == o.Discover && RepeatMode == o.RepeatMode
         && Eq.SeqOrNull(OriginalOrder, o.OriginalOrder) && RecentlyPlayed.SequenceEqual(o.RecentlyPlayed) && SavedAt == o.SavedAt;
 
     public override int GetHashCode() => HashCode.Combine(Queue.Count, CurrentIndex, Position, SavedAt);

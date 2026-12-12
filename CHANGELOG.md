@@ -7,6 +7,8 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.72.00** · 2026-12-12 · New: Shuffle & Discover: a third step of the shuffle button. After every one or two songs of your playlist comes a new one that fits, marked with a sparkle in the queue; turning it off takes the waiting ones out again.
+- **1.71.00** · 2026-12-12 · New: Accent color: buttons, sliders and switches follow your color scheme, or without one the playing song's cover; or pick Songless's sea green, one of eight colors or your own in Settings > Appearance.
 - **1.70.00** · 2026-12-11 · New: Flow transitions sync with Windows through the Songless Hub (newest change wins, a reset resets the other device too); the hub's sharing switch is now Share Playlists, Plays and Transitions
 - **1.69.00** · 2026-12-11 · New: Flow: the transition mark shows from the start of a song (planned from the ending song alone, the next one measured early), a missed start moves to a later bar or fades at the end instead of glitching, a song is no longer skipped after a seek (fresh link once, then HLS), stand-ins for the next Spotify song are found ahead; Automatic also picks the transition's length (4, 8, 16 or 32 beats) per pair
 - **1.68.00** · 2026-12-11 · New: Song titles without (Official Video), [Lyrics] and the like (Settings › Now Playing › Clean Up Song Titles, on); audit fixes: pairing links ask first, sharing the library is per hub, one backup format with Windows (transitions included), damaged saved files set aside and the last good copy used; Canvas: no cover over it on a sideways swipe, a stuck loop is loaded again; swiping up scrolls to the lyrics, only down closes the player; artist page buttons no longer break words
@@ -139,6 +141,11 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.44.00** · 2026-12-12 · New: Shuffle and repeat move as on the iPhone: the symbol dips and springs back, changes into the next one, and a small dot pops up under it when it's on.
+- **1.43.00** · 2026-12-12 · New: Shuffle & Discover: a third step of the shuffle button. After every one or two songs of your playlist comes a new one that fits, marked with a sparkle in the queue; turning it off takes the waiting ones out again.
+- **1.42.00** · 2026-12-12 · New: Accent color: buttons, sliders and switches follow your color scheme, or without one the playing song's cover; or pick Songless's sea green, one of eight colors or your own in Settings > Appearance.
+- **1.41.00** · 2026-12-12 · New: Player: the lyrics lie straight on the Canvas or the song's colors, as in full screen, without a card around them; a new song's lyrics fade in.
+- **1.40.01** · 2026-12-12 · Fix: The progress bar takes the song's color again: it stayed sea green whatever played.
 - **1.40.00** · 2026-12-12 · New: Player: while a Canvas plays, the cover makes way for it and the song's title sits at the foot of the picture. The Canvas fades in from the song's colors instead of black, no longer shows black bars for a moment, and skipping from one Canvas to the next doesn't flash the cover. The narrow navigation beside the player keeps its icons.
 - **1.39.01** · 2026-12-12 · Fix: Now Playing in narrower windows: the navigation moves the player aside instead of covering the cover and title; over a page it takes the color scheme's tone instead of black
 - **1.39.00** · 2026-12-12 · New: Now Playing: the navigation and the queue can be open on either side, and the lyrics take the cover's place in the middle

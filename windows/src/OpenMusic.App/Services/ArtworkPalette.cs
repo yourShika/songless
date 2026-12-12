@@ -12,8 +12,6 @@ public sealed record ArtworkPalette(Color[] Colors, Color Accent)
 {
     public Color Top => Colors[1];
     public Color Bottom => Colors[7];
-    /// <summary>The lyrics card's color: the middle of the cover, deepened.</summary>
-    public Color CardTint => Mix(Colors[4], Color.FromArgb(255, 0, 0, 0), 0.35);
 
     public static ArtworkPalette Neutral { get; } = new(
         Enumerable.Range(0, 9).Select(i => Gray(i < 3 ? 0.28 : i < 6 ? 0.2 : 0.12)).ToArray(),
