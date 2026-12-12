@@ -35,6 +35,7 @@ public sealed partial class SettingsPage
         if (!hub.IsAllowed)
         {
             Body.Children.Add(Card("", T("Devices"), hub.StatusText, null));
+            AddLockSection();
             return;
         }
         _devicesStatus = new StackPanel { Spacing = 4 };
@@ -56,6 +57,8 @@ public sealed partial class SettingsPage
 
         Body.Children.Add(Header(T("Run the Hub on This PC")));
         Body.Children.Add(HostCard());
+
+        AddLockSection();
     }
 
     private void BuildDevicesStatus()

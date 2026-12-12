@@ -524,6 +524,10 @@
     <value>{0} gespeichert ({1})</value>
     <comment>Saved {0} ({1})</comment>
   </data>
+  <data name="T_10382E16" xml:space="preserve">
+    <value>Wenn dieser PC gesperrt wird</value>
+    <comment>When This PC Is Locked</comment>
+  </data>
   <data name="T_10389B0A" xml:space="preserve">
     <value>Songs hinzufügen</value>
     <comment>Add Songs</comment>
@@ -743,6 +747,10 @@
   <data name="T_16BC77E7" xml:space="preserve">
     <value>Dieser Link führt zu keiner Musik, die Songless öffnen kann.</value>
     <comment>This link doesn't lead to music Songless can open.</comment>
+  </data>
+  <data name="T_16E6045A" xml:space="preserve">
+    <value>Hier weiterspielen</value>
+    <comment>Continue here</comment>
   </data>
   <data name="T_16E6537C" xml:space="preserve">
     <value>Auf diesem iPhone abmelden</value>
@@ -1303,6 +1311,10 @@
   <data name="T_28C4A4D0" xml:space="preserve">
     <value>Abmelden</value>
     <comment>Sign Out</comment>
+  </data>
+  <data name="T_28D0EC82" xml:space="preserve">
+    <value>Musik, die du selbst pausiert hast, bleibt pausiert.</value>
+    <comment>Music you paused yourself stays paused.</comment>
   </data>
   <data name="T_28E349B4" xml:space="preserve">
     <value>Die Liste der Änderungen konnte nicht geladen werden.</value>
@@ -2152,6 +2164,10 @@
     <value>Bei YouTube Music anmelden</value>
     <comment>Sign In to YouTube Music</comment>
   </data>
+  <data name="T_41865D89" xml:space="preserve">
+    <value>Nichts tun</value>
+    <comment>Do nothing</comment>
+  </data>
   <data name="T_419A380C" xml:space="preserve">
     <value>Leg einen dieser Links in eine Desktop-Verknüpfung, ein Hotkey-Tool, eine Stream-Deck-Taste oder ein Browser-Lesezeichen: Beim Öffnen führt Songless den Befehl aus. Wiedergabe, Pause, Weiter, Zurück und „Gefällt mir“ lassen das Fenster, wo es ist. Klick auf einen Link, um ihn zu kopieren.</value>
     <comment>Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Play, pause, next, previous and Like leave the window where it is. Click a link to copy it.</comment>
@@ -2765,7 +2781,7 @@
     <comment>Week</comment>
   </data>
   <data name="T_55F6025E" xml:space="preserve">
-    <value>Auf {0} pausiert</value>
+    <value>Pausiert auf {0}</value>
     <comment>Paused on {0}</comment>
   </data>
   <data name="T_55F680BA" xml:space="preserve">
@@ -2948,6 +2964,10 @@
     <value>{0} wird geprüft …</value>
     <comment>Checking {0}…</comment>
   </data>
+  <data name="T_5B6BDE13" xml:space="preserve">
+    <value>Beim Sperren dieses PCs pausiert: {0}</value>
+    <comment>Paused when this PC was locked: {0}</comment>
+  </data>
   <data name="T_5B8BD4E6" xml:space="preserve">
     <value>Zur Warteliste hinzufügen</value>
     <comment>Add to Queue</comment>
@@ -3017,7 +3037,7 @@
     <comment>How the full lyrics move from line to line.</comment>
   </data>
   <data name="T_5E26C89B" xml:space="preserve">
-    <value>Weiter auf {0}</value>
+    <value>Auf {0} weiterspielen</value>
     <comment>Continue on {0}</comment>
   </data>
   <data name="T_5E4BAA18" xml:space="preserve">
@@ -3239,6 +3259,10 @@
   <data name="T_6427A18E" xml:space="preserve">
     <value>Tage am Stück</value>
     <comment>Days in a Row</comment>
+  </data>
+  <data name="T_64442A7D" xml:space="preserve">
+    <value>Wenn dieser PC entsperrt wird</value>
+    <comment>When This PC Is Unlocked</comment>
   </data>
   <data name="T_64468894" xml:space="preserve">
     <value>Dieses Konto ist für den Sync, getrennt von deiner Musik-Anmeldung.</value>
@@ -4123,6 +4147,10 @@
   <data name="T_80BB559F" xml:space="preserve">
     <value>Details, Hilfe bei Problemen und Updates findest du in der Anleitung zum Selbsthosten, die dem Server beiliegt. Dein Server speichert keine Namen oder E-Mail-Adressen und nie den Schlüssel zu dem, was du hörst.</value>
     <comment>Details, troubleshooting and upgrades are in the self-hosting guide that comes with the server. Your server stores no names or email addresses, and never the key to what you play.</comment>
+  </data>
+  <data name="T_80C0245C" xml:space="preserve">
+    <value>Ein iPhone kann nur übernehmen, während Songless dort offen ist. Sonst pausiert die Musik hier, und das iPhone bietet an weiterzuhören, wenn du Songless dort öffnest.</value>
+    <comment>An iPhone can take over only while Songless is open on it. Otherwise the music pauses here, and the iPhone offers to continue it when you open Songless there.</comment>
   </data>
   <data name="T_80D6C1E0" xml:space="preserve">
     <value>Canvas aus</value>
@@ -6260,6 +6288,10 @@
     <value>{0} kann keine Songs von diesem Dienst abspielen.</value>
     <comment>{0} can't play songs of that service.</comment>
   </data>
+  <data name="T_C9AC8798" xml:space="preserve">
+    <value>Kopple diesen PC mit einem Hub, um auf einem anderen Gerät weiterzuhören.</value>
+    <comment>Pair this PC with a hub to continue on another device.</comment>
+  </data>
   <data name="T_C9B2D82E" xml:space="preserve">
     <value>Nicht jetzt</value>
     <comment>Not Now</comment>
@@ -6363,6 +6395,10 @@
   <data name="T_CDC0A4DA" xml:space="preserve">
     <value>Hub auf diesem PC ausführen</value>
     <comment>Run the Hub on This PC</comment>
+  </data>
+  <data name="T_CDEC7146" xml:space="preserve">
+    <value>Weiterspielen</value>
+    <comment>Keep playing</comment>
   </data>
   <data name="T_CE02F23C" xml:space="preserve">
     <value>Auf {0} ist nichts geladen.</value>
@@ -6712,6 +6748,10 @@
     <value>Gib nur die Adresse des Servers ohne Pfad ein, zum Beispiel https://sync.example.com:3443.</value>
     <comment>Enter only the server's address, without a path, for example https://sync.example.com:3443.</comment>
   </data>
+  <data name="T_D8A1850B" xml:space="preserve">
+    <value>Sperren dieses PCs</value>
+    <comment>Locking This PC</comment>
+  </data>
   <data name="T_D8A204F9" xml:space="preserve">
     <value>Der Stream dieses Songs lässt sich nicht filtern.</value>
     <comment>This song's stream can't be filtered.</comment>
@@ -6931,6 +6971,10 @@
   <data name="T_E0208A17" xml:space="preserve">
     <value>Miniplayer</value>
     <comment>Mini Player</comment>
+  </data>
+  <data name="T_E058607A" xml:space="preserve">
+    <value>Pausieren und auf deinen anderen Geräten anbieten</value>
+    <comment>Pause and offer it to your other devices</comment>
   </data>
   <data name="T_E12B6EDD" xml:space="preserve">
     <value>Songtext von {0}</value>
@@ -7359,6 +7403,10 @@
   <data name="T_EE46E613" xml:space="preserve">
     <value>YouTube Music, Spotify und SoundCloud in einem Player, mit eigenen Playlists über alle Dienste hinweg. Kein Account bei uns, kein Server von uns: Alles bleibt auf deinem iPhone oder auf einem Server, den du selbst betreibst.</value>
     <comment>YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself.</comment>
+  </data>
+  <data name="T_EEB58B8E" xml:space="preserve">
+    <value>Fragen, ob es hier weitergeht</value>
+    <comment>Ask to continue here</comment>
   </data>
   <data name="T_EEF62613" xml:space="preserve">
     <value>Schnelle Bassabsenkung</value>

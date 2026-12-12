@@ -66,6 +66,9 @@ public sealed partial class MainWindow
             _tray = null;
         };
 
+        // Before the hotkeys: the hook goes by the last listener's answer.
+        var locks = new LockWatcher(Hwnd, _hook, services, RegistersWithWindows);
+        Closed += (_, _) => locks.Dispose();
         _ = new GlobalHotkeys(Hwnd, _hook, services.Settings, RegistersWithWindows);
         _ = new SongNotifier(services.Player, services.Settings, IsInBackground, RegistersWithWindows);
         if (RegistersWithWindows)

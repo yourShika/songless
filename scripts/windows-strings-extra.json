@@ -747,7 +747,21 @@
     "Insert Key": "Einfg",
     "Delete Key": "Entf",
     "Show Playing Next and Lyrics": "„Als Nächstes“ und Songtext zeigen",
-    "Hide Playing Next and Lyrics": "„Als Nächstes“ und Songtext ausblenden"
+    "Hide Playing Next and Lyrics": "„Als Nächstes“ und Songtext ausblenden",
+    "Locking This PC": "Sperren dieses PCs",
+    "When This PC Is Locked": "Wenn dieser PC gesperrt wird",
+    "When This PC Is Unlocked": "Wenn dieser PC entsperrt wird",
+    "Keep playing": "Weiterspielen",
+    "Pause and offer it to your other devices": "Pausieren und auf deinen anderen Geräten anbieten",
+    "Continue on {0}": "Auf {0} weiterspielen",
+    "An iPhone can take over only while Songless is open on it. Otherwise the music pauses here, and the iPhone offers to continue it when you open Songless there.": "Ein iPhone kann nur übernehmen, während Songless dort offen ist. Sonst pausiert die Musik hier, und das iPhone bietet an weiterzuhören, wenn du Songless dort öffnest.",
+    "Pair this PC with a hub to continue on another device.": "Kopple diesen PC mit einem Hub, um auf einem anderen Gerät weiterzuhören.",
+    "Music you paused yourself stays paused.": "Musik, die du selbst pausiert hast, bleibt pausiert.",
+    "Do nothing": "Nichts tun",
+    "Ask to continue here": "Fragen, ob es hier weitergeht",
+    "Continue here": "Hier weiterspielen",
+    "Paused when this PC was locked: {0}": "Beim Sperren dieses PCs pausiert: {0}",
+    "Paused on {0}": "Pausiert auf {0}"
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1498,6 +1512,20 @@
     "Insert Key": "Insert",
     "Delete Key": "Delete",
     "Show Playing Next and Lyrics": "Pokaż następne utwory i tekst",
-    "Hide Playing Next and Lyrics": "Ukryj następne utwory i tekst"
+    "Hide Playing Next and Lyrics": "Ukryj następne utwory i tekst",
+    "Locking This PC": "Blokowanie tego PC",
+    "When This PC Is Locked": "Gdy ten PC zostanie zablokowany",
+    "When This PC Is Unlocked": "Gdy ten PC zostanie odblokowany",
+    "Keep playing": "Odtwarzaj dalej",
+    "Pause and offer it to your other devices": "Wstrzymaj i zaproponuj na innych urządzeniach",
+    "Continue on {0}": "Kontynuuj na {0}",
+    "An iPhone can take over only while Songless is open on it. Otherwise the music pauses here, and the iPhone offers to continue it when you open Songless there.": "iPhone może przejąć muzykę tylko wtedy, gdy Songless jest na nim otwarty. W innym razie muzyka zatrzyma się tutaj, a iPhone zaproponuje kontynuację po otwarciu Songless.",
+    "Pair this PC with a hub to continue on another device.": "Sparuj ten PC z hubem, aby kontynuować na innym urządzeniu.",
+    "Music you paused yourself stays paused.": "Muzyka wstrzymana ręcznie pozostaje wstrzymana.",
+    "Do nothing": "Nic nie rób",
+    "Ask to continue here": "Zapytaj, czy kontynuować tutaj",
+    "Continue here": "Kontynuuj tutaj",
+    "Paused when this PC was locked: {0}": "Wstrzymano przy blokowaniu tego PC: {0}",
+    "Paused on {0}": "Wstrzymano na {0}"
   }
 }
