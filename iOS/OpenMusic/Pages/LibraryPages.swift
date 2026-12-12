@@ -467,15 +467,16 @@ struct LibraryListPage: View {
     /// (its own progress, so it ends when this page is gone too); shuffled, sorted or found, every page loads first, as
     /// a sorted playlist does.
     private func playAll(from track: Track? = nil, shuffled: Bool = false) {
+        let ticket = model.takePlayTicket()
         Task {
-            if shuffled || rearranged { await loadAll() }
+            if shuffled || rearranged { await model.withLoadingHint(ticket) { await loadAll() } }
             let list = tracks
-            guard !list.isEmpty else { return }
+            guard !list.isEmpty, model.isCurrent(ticket) else { return }
             if shuffled {
                 model.play(list, shuffled: true, from: context)
                 return
             }
-            let index = track.flatMap { t in list.firstIndex { $0.id == t.id } } ?? 0
+            let index = track.map { t in list.firstIndex { $0.id == t.id } ?? 0 }
             guard !rearranged else { return model.play(list, startAt: index, from: context) }
             await model.playLibrary(list, startAt: index, kind: kind, context: context, continuations: continuations,
                                     pagesDone: pages, only: onlyService, maxPages: Self.maxPages)

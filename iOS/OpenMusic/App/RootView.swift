@@ -137,9 +137,12 @@ private struct ToastView: View {
                     Label(toast.text, systemImage: toast.symbol)
                         .lineLimit(2)
                     if let undo = toast.undo {
-                        Button("Undo") {
+                        Button {
                             undo()
-                            model.toast = nil
+                            // What it did may say something itself.
+                            if model.toast?.id == toast.id { model.toast = nil }
+                        } label: {
+                            if let action = toast.action { Text(verbatim: action) } else { Text("Undo") }
                         }
                         .foregroundStyle(.tint)
                     }
@@ -155,7 +158,7 @@ private struct ToastView: View {
             }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: model.toast)
-        .sensoryFeedback(.success, trigger: model.toast) { _, new in new != nil && new?.symbol != "exclamationmark.triangle.fill" && new?.symbol != "wifi.slash" }
+        .sensoryFeedback(.success, trigger: model.toast) { _, new in new != nil && new?.symbol != "exclamationmark.triangle.fill" && new?.symbol != "wifi.slash" && new?.symbol != "hourglass" }
         .sensoryFeedback(.error, trigger: model.toast) { _, new in new?.symbol == "exclamationmark.triangle.fill" }
     }
 }

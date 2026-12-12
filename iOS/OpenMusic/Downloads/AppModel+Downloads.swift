@@ -24,6 +24,15 @@ extension AppModel {
             }
             return .play(track)
         }
+        // Without a network a song that isn't downloaded waits where it is, and goes on once there is one again.
+        player.connectionChanged(online: downloads.isOnline)
+        downloads.onPathChange = { [weak self] online in self?.player.connectionChanged(online: online) }
+        player.onAutoplayFailure = { [weak self] in
+            guard let self else { return }
+            let player = self.player
+            self.show(Toast(text: String(localized: "Autoplay couldn't load more songs.", bundle: .app), symbol: "exclamationmark.triangle.fill",
+                            undo: { player.retryAutoplay() }, action: String(localized: "Try Again", bundle: .app)), seconds: 10)
+        }
     }
 
     /// Starts the saved downloads and Download Liked Songs once the services restored their sign-ins.

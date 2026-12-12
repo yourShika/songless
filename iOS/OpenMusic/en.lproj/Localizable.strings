@@ -1330,3 +1330,9 @@
 "Shuffle & Discover: a new song that fits after every one or two." = "Shuffle & Discover: a new song that fits after every one or two.";
 "Shuffle +" = "Shuffle +";
 "Discovered for you" = "Discovered for you";
+
+/* Playback without a connection */
+"Waiting for connection" = "Waiting for connection";
+"Autoplay couldn't load more songs." = "Autoplay couldn't load more songs.";
+"Another song was picked on this iPhone." = "Another song was picked on this iPhone.";
+"The song can't play on this iPhone right now." = "The song can't play on this iPhone right now.";

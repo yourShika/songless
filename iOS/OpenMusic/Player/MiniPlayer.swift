@@ -78,7 +78,9 @@ struct MiniPlayer: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(track == nil ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(.primary))
                     .lineLimit(1)
-                if let track, placement != .inline {
+                if player.isWaitingForConnection, placement != .inline {
+                    WaitingForConnection().font(.caption).foregroundStyle(.secondaryText)
+                } else if let track, placement != .inline {
                     // A tiny mark of the service it plays from, then the artist.
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         PlayingServiceMark(track: track).font(.caption2.weight(.semibold))
@@ -137,5 +139,15 @@ struct MiniPlayer: View {
         .sensoryFeedback(.impact(weight: .light), trigger: player.isPlaying)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: "Open Now Playing") { model.presentNowPlaying() }
+    }
+}
+
+/// In place of the artist while the song waits for the network (`PlayerController.isWaitingForConnection`).
+struct WaitingForConnection: View {
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Image(systemName: "wifi.slash").imageScale(.small).accessibilityHidden(true)
+            Text("Waiting for connection").lineLimit(1)
+        }
     }
 }

@@ -1330,3 +1330,9 @@
 "Shuffle & Discover: a new song that fits after every one or two." = "Zufällig & Entdecken: Nach jedem ein oder zwei Songs kommt ein neuer, der passt.";
 "Shuffle +" = "Zufällig +";
 "Discovered for you" = "Für dich entdeckt";
+
+/* Playback without a connection */
+"Waiting for connection" = "Warten auf Verbindung";
+"Autoplay couldn't load more songs." = "Autoplay konnte keine weiteren Titel laden.";
+"Another song was picked on this iPhone." = "Auf diesem iPhone wurde ein anderer Titel gewählt.";
+"The song can't play on this iPhone right now." = "Der Titel kann auf diesem iPhone gerade nicht abgespielt werden.";
