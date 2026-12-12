@@ -83,7 +83,7 @@ struct VersionsPage: View {
         }
         .task(id: round) {
             // Back from a song's album: what was found is still there.
-            guard hits.isEmpty || !failed.isEmpty else { return }
+            guard waiting == 0, hits.isEmpty || !failed.isEmpty else { return }
             await search(nil)
         }
     }
@@ -92,11 +92,9 @@ struct VersionsPage: View {
         let services = services
         waiting += services.count
         failed = []
-        await withDiscardingTaskGroup { group in
-            for service in services.map(\.id) {
-                group.addTask { await ask(service, more) }
-            }
-        }
+        // All at once. Leaving the page lets them finish: what they find is kept for an hour.
+        let asking = services.map { service in Task { await ask(service.id, more) } }
+        for task in asking { await task.value }
     }
 
     private func ask(_ id: ProviderID, _ more: SongVersions.Group?) async {
