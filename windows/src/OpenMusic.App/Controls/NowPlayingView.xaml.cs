@@ -19,7 +19,7 @@ public sealed partial class NowPlayingView : UserControl
 
     public event Action? CloseRequested;
 
-    /// <summary>The lyrics in the middle instead of the cover (the bar's Lyrics button); kept while the app runs. A song
+    /// <summary>The lyrics beside the cover, or instead of it (the bar's Lyrics button); kept while the app runs. A song
     /// without lyrics shows its cover all the same.</summary>
     public bool ShowsLyrics
     {
@@ -34,38 +34,75 @@ public sealed partial class NowPlayingView : UserControl
 
     private bool LyricsInMiddle => ShowsLyrics && Player.HasTrack && !Player.NoLyrics;
 
-    /// <summary>The cover or the lyrics. While the next song's lyrics load the card stays (it says so), so the cover
-    /// doesn't flash up between two songs.</summary>
+    /// <summary>Room for the song on the left and its lyrics on the right, as in full screen.</summary>
+    private static bool Beside(Windows.Foundation.Size size) => size.Width >= 900 && size.Height >= 420;
+
+    private Windows.Foundation.Size Size => new(ActualWidth, ActualHeight);
+
+    private Storyboard? _artMove;
+    private Storyboard? _shadeFade;
+
+    /// <summary>The song alone, or with its lyrics. While the next song's lyrics load they stay (the view says so), so the
+    /// cover doesn't jump to the middle and back between two songs.</summary>
     private void UpdateMiddle(bool animate)
     {
         var lyrics = LyricsInMiddle;
         var note = ShowsLyrics && Player.NoLyrics ? Visibility.Visible : Visibility.Collapsed;
         if (LyricsNote.Visibility != note) LyricsNote.Visibility = note;
-        if (lyrics == (LyricsCard.Visibility == Visibility.Visible)) return;
-        LyricsCard.Visibility = lyrics ? Visibility.Visible : Visibility.Collapsed;
-        ArtPanel.Visibility = lyrics ? Visibility.Collapsed : Visibility.Visible;
+        if (lyrics == (LyricsPanel.Visibility == Visibility.Visible)) return;
+        animate = animate && _shown && Motion.Enabled;
+        var stays = ArtPanel.Visibility == Visibility.Visible && Beside(Size);
+        var from = stays ? ArtPanel.TransformToVisual(Layout).TransformPoint(default) : default;
+        var side = _side;
+        _artMove?.Stop();
+        _artMove = null;
+        LyricsPanel.Visibility = lyrics ? Visibility.Visible : Visibility.Collapsed;
+        LayoutFor(Size);
+        UpdateShade(animate);
         if (lyrics) DispatcherQueue.TryEnqueue(() => Lyrics.ScrollTo(Player.CurrentLyricIndex, animate: false));
-        if (!animate || !_shown || !Motion.Enabled) return;
+        if (!animate) return;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         var story = new Storyboard();
-        Add(story, lyrics ? LyricsCard : ArtPanel, "Opacity", 0, 1, 260, new CubicEase { EasingMode = EasingMode.EaseOut });
+        if (lyrics || !stays) Add(story, lyrics ? LyricsPanel : ArtPanel, "Opacity", 0, 1, 320, ease);
+        if (stays)
+        {
+            // The song glides aside for the lyrics, or back to the middle.
+            Layout.UpdateLayout();
+            var to = ArtPanel.TransformToVisual(Layout).TransformPoint(default);
+            var scale = _canvasLayout ? 1 : side / _side;
+            Add(story, ArtMove, "TranslateX", from.X - to.X, 0, 420, ease);
+            Add(story, ArtMove, "TranslateY", from.Y - to.Y, 0, 420, ease);
+            Add(story, ArtMove, "ScaleX", scale, 1, 420, ease);
+            Add(story, ArtMove, "ScaleY", scale, 1, 420, ease);
+        }
+        _artMove = story;
         story.Begin();
+    }
+
+    /// <summary>Darker behind the lyrics: a lot over a Canvas, a little over the song's own colors.</summary>
+    private void UpdateShade(bool animate)
+    {
+        var to = !LyricsInMiddle ? 0 : Canvas.Fills ? 0.55 : 0.3;
+        var from = LyricsShade.Opacity;
+        _shadeFade?.Stop();
+        _shadeFade = null;
+        LyricsShade.Opacity = to;
+        if (!animate || from == to) return;
+        _shadeFade = new Storyboard();
+        Add(_shadeFade, LyricsShade, "Opacity", from, to, 420, new CubicEase { EasingMode = EasingMode.EaseOut });
+        _shadeFade.Begin();
     }
 
     public NowPlayingView()
     {
         InitializeComponent();
         OpenMusic.App.Services.Strings.Localize(this);
-        Lyrics.Large = true;
+        Lyrics.SetType("large");
         SizeChanged += (_, e) => LayoutFor(e.NewSize);
-        Player.PaletteChanged += p =>
-        {
-            Backdrop.Show(p, animate: true);
-            TintCard(p, animate: true);
-        };
+        Player.PaletteChanged += p => Backdrop.Show(p, animate: true);
         Player.TrackChanged += forward => SlideCover(forward);
         Player.PropertyChanged += Player_PropertyChanged;
         Backdrop.Show(Player.Palette, animate: false);
-        TintCard(Player.Palette, animate: false);
         ShowCover(Player.Artwork, animate: false, forward: true);
         UpdateServiceMark();
         CoverHost.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
@@ -95,9 +132,12 @@ public sealed partial class NowPlayingView : UserControl
 
     private void Layout_ContextRequested(UIElement sender, Microsoft.UI.Xaml.Input.ContextRequestedEventArgs e)
     {
-        if (!_canvasLayout || LyricsInMiddle || App.Services.Player.Current is not { } track) return;
+        if (!_canvasLayout || ArtPanel.Visibility == Visibility.Collapsed || App.Services.Player.Current is not { } track) return;
+        var placed = e.TryGetPosition(Layout, out var point);
+        // The lyrics' side is the lyrics' own.
+        if (placed && LyricsInMiddle && point.X > Layout.Padding.Left + _side) return;
         var menu = MediaMenus.ForTrack(track);
-        if (e.TryGetPosition(Layout, out var point)) menu.ShowAt(Layout, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = point });
+        if (placed) menu.ShowAt(Layout, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = point });
         else menu.ShowAt(SongPanel);
         e.Handled = true;
     }
@@ -172,6 +212,7 @@ public sealed partial class NowPlayingView : UserControl
     /// come back. Either way round at any moment: a change halfway through starts from what is wanted now.</summary>
     private void UpdateCanvasLayout()
     {
+        UpdateShade(_shown && Motion.Enabled);
         // High Contrast hides the Canvas, so the cover stays.
         var canvas = Canvas.Fills && !HighContrast;
         _coverFade?.Stop();
@@ -202,14 +243,15 @@ public sealed partial class NowPlayingView : UserControl
     private void SetCanvasLayout(bool canvas, bool animate)
     {
         var from = animate ? SongPanel.TransformToVisual(Layout).TransformPoint(default) : default;
+        _artMove?.Stop();
+        _artMove = null;
         _songMove?.Stop();
         _songMove = null;
         _canvasLayout = canvas;
         CoverHost.Visibility = canvas ? Visibility.Collapsed : Visibility.Visible;
         SongPanel.Margin = new Thickness(0, canvas ? 0 : 26, 0, 0);
         ArtPanel.VerticalAlignment = canvas ? VerticalAlignment.Bottom : VerticalAlignment.Center;
-        ArtPanel.HorizontalAlignment = canvas ? HorizontalAlignment.Left : HorizontalAlignment.Center;
-        LayoutFor(new Windows.Foundation.Size(ActualWidth, ActualHeight));
+        LayoutFor(Size);
         if (!animate) return;
         Layout.UpdateLayout();
         var to = SongPanel.TransformToVisual(Layout).TransformPoint(default);
@@ -321,27 +363,7 @@ public sealed partial class NowPlayingView : UserControl
         story.Children.Add(animation);
     }
 
-    // MARK: Card
-
-    private Storyboard? _tintStory;
-
-    private void TintCard(ArtworkPalette palette, bool animate)
-    {
-        var color = palette.CardTint;
-        _tintStory?.Stop();
-        if (!animate)
-        {
-            CardTint.Color = color;
-            return;
-        }
-        var anim = new ColorAnimation { To = color, Duration = TimeSpan.FromMilliseconds(900), EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
-        Storyboard.SetTarget(anim, CardTint);
-        Storyboard.SetTargetProperty(anim, "Color");
-        var story = new Storyboard();
-        story.Children.Add(anim);
-        _tintStory = story;
-        story.Begin();
-    }
+    // MARK: Layout
 
     /// <summary>Keeps the cover square and as large as fits between the navigation and the queue.</summary>
     private void LayoutFor(Windows.Foundation.Size size)
@@ -352,7 +374,20 @@ public sealed partial class NowPlayingView : UserControl
         var margin = slim ? 24 : 48;
         Layout.Padding = new Thickness(margin, 56, margin, slim ? 20 : 32);
         CanvasMarkText.Visibility = size.Width < 360 ? Visibility.Collapsed : Visibility.Visible;
-        _side = Math.Max(160, Math.Min(Math.Min(size.Width - margin * 2, 580), size.Height - 260));
+        var room = size.Width - margin * 2;
+        var lyrics = LyricsInMiddle;
+        var beside = lyrics && Beside(size);
+        _side = Math.Max(160, Math.Min(Math.Min(beside ? room * 0.34 : room, 580), size.Height - 260));
+        // The song's column is as wide as its cover, with a Canvas too: the lyrics keep their place when one starts.
+        SongColumn.Width = beside ? new GridLength(_side) : new GridLength(1, GridUnitType.Star);
+        LyricsColumn.Width = beside ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        Grid.SetColumn(LyricsPanel, beside ? 1 : 0);
+        LyricsPanel.Margin = new Thickness(beside ? Math.Clamp(room * 0.06, 36, 130) : 0, 0, 0, 0);
+        LyricsTitle.Visibility = beside ? Visibility.Collapsed : Visibility.Visible;
+        ArtPanel.Visibility = lyrics && !beside ? Visibility.Collapsed : Visibility.Visible;
+        ArtPanel.HorizontalAlignment = _canvasLayout || beside ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        // A big window gets the full-screen type (its white doesn't suit High Contrast).
+        Lyrics.SetType(beside && size.Width >= 1500 && size.Height >= 760 && !HighContrast ? "huge" : "large");
         foreach (var cover in CoverHost.Children.OfType<Border>())
         {
             cover.Width = _side;
@@ -360,7 +395,7 @@ public sealed partial class NowPlayingView : UserControl
         }
         CoverHost.Width = _side;
         CoverHost.Height = _side;
-        ArtPanel.Width = _canvasLayout ? Math.Min(size.Width - margin * 2, 520) : double.NaN;
+        ArtPanel.Width = !_canvasLayout ? double.NaN : beside ? _side : Math.Min(room, 520);
         ArtPanel.MaxWidth = _canvasLayout ? double.PositiveInfinity : _side;
     }
 

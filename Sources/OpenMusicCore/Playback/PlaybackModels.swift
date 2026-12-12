@@ -60,20 +60,24 @@ public struct QueueEntry: Identifiable, Hashable, Sendable, Codable {
     /// True when the user added it with Play Next / Add to Queue / insert, rather than it coming from the played context.
     /// User-queued entries are never shuffled, matching Apple Music's "Playing Next".
     public var isUserQueued: Bool
+    /// True when Shuffle & Discover put it between the queue's own songs (`ShuffleDiscovery`).
+    public var isDiscovery: Bool
     /// The album/playlist/radio this entry came from.
     public var context: PlaybackContext?
 
     public var id: UUID { uid }
 
-    public init(track: Track, isAutoplay: Bool = false, isUserQueued: Bool = false, context: PlaybackContext? = nil, uid: UUID = UUID()) {
+    public init(track: Track, isAutoplay: Bool = false, isUserQueued: Bool = false, isDiscovery: Bool = false, context: PlaybackContext? = nil,
+                uid: UUID = UUID()) {
         self.uid = uid
         self.track = track
         self.isAutoplay = isAutoplay
         self.isUserQueued = isUserQueued
+        self.isDiscovery = isDiscovery
         self.context = context
     }
 
-    private enum CodingKeys: String, CodingKey { case uid, track, isAutoplay, isUserQueued, context }
+    private enum CodingKeys: String, CodingKey { case uid, track, isAutoplay, isUserQueued, isDiscovery, context }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -81,7 +85,19 @@ public struct QueueEntry: Identifiable, Hashable, Sendable, Codable {
         track = try c.decode(Track.self, forKey: .track)
         isAutoplay = try c.decodeIfPresent(Bool.self, forKey: .isAutoplay) ?? false
         isUserQueued = try c.decodeIfPresent(Bool.self, forKey: .isUserQueued) ?? false
+        isDiscovery = try c.decodeIfPresent(Bool.self, forKey: .isDiscovery) ?? false
         context = try c.decodeIfPresent(PlaybackContext.self, forKey: .context)
+    }
+
+    /// `isDiscovery` is written only when true: the JSON stays as other versions know it.
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(uid, forKey: .uid)
+        try c.encode(track, forKey: .track)
+        try c.encode(isAutoplay, forKey: .isAutoplay)
+        try c.encode(isUserQueued, forKey: .isUserQueued)
+        if isDiscovery { try c.encode(true, forKey: .isDiscovery) }
+        try c.encodeIfPresent(context, forKey: .context)
     }
 }
 
@@ -123,6 +139,20 @@ public enum PlayerChange: Hashable, Sendable {
     case timing
 }
 
+/// Off, Shuffle, and Shuffle & Discover (`ShuffleDiscovery`).
+public enum ShuffleMode: Sendable, Hashable, CaseIterable {
+    case off, on, discover
+
+    /// What a tap on the shuffle button sets next.
+    public var next: ShuffleMode {
+        switch self {
+        case .off: .on
+        case .on: .discover
+        case .discover: .off
+        }
+    }
+}
+
 /// Everything needed to put the player back where it was. Written by `QueuePersistence`.
 public struct PlayerSnapshot: Codable, Sendable, Equatable {
     public static let currentVersion = 1
@@ -132,6 +162,8 @@ public struct PlayerSnapshot: Codable, Sendable, Equatable {
     public var currentIndex: Int?
     public var position: TimeInterval
     public var shuffle: Bool
+    /// Shuffle & Discover; only written when it is on.
+    public var discover: Bool?
     public var repeatMode: RepeatMode
     /// Pre-shuffle order of the queue (uids), so unshuffle still works after a relaunch.
     public var originalOrder: [UUID]?
@@ -143,6 +175,7 @@ public struct PlayerSnapshot: Codable, Sendable, Equatable {
         currentIndex: Int?,
         position: TimeInterval,
         shuffle: Bool,
+        discover: Bool? = nil,
         repeatMode: RepeatMode,
         originalOrder: [UUID]?,
         recentlyPlayed: [PlayedTrack],
@@ -153,6 +186,7 @@ public struct PlayerSnapshot: Codable, Sendable, Equatable {
         self.currentIndex = currentIndex
         self.position = position
         self.shuffle = shuffle
+        self.discover = discover
         self.repeatMode = repeatMode
         self.originalOrder = originalOrder
         self.recentlyPlayed = recentlyPlayed

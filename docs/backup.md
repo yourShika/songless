@@ -64,6 +64,7 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID.
 | `nowPlaying.songColoredProgress` | bool | | |
 | `nowPlaying.cleanTitles` | bool | | Clean Up Song Titles: hides tags such as (Official Video) in shown titles. |
 | `nowPlaying.lyricsStyle` | text | | `classic`, `glow`, `focus`, `bounce` or `wave`. |
+| `app.accent` | text | | Accent Color: `auto` (from the color scheme on Windows, else from the playing song), `songless` (the sea green) or `#RRGGBB`. |
 | `eq.on` | bool | | |
 | `eq.preset` | text | | The preset the gains came from; missing when they were set by hand. Without `eq.gains`, the preset's gains are taken. |
 | `eq.gains` | numbers | | Ten gains in dB, 32 Hz to 16 kHz, taken within ±12 dB in half-dB steps. Gains that can't be read are skipped with their preset. |

@@ -24,6 +24,7 @@ struct OpenMusicMobileApp: App {
                     if model.options.selfTest == "perf", model.options.mock { await PerfSelfTest(model: model).run() }
                     #endif
                 }
+                .background { AccentFollower() }
                 .overlay { LaunchCurtain(ready: model.homeShown) }
                 .onOpenURL { model.handle(url: $0) }
                 .onContinueUserActivity(AppModel.playPlaylistActivity) { model.continueActivity($0) }

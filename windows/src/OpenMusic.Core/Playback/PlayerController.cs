@@ -122,6 +122,18 @@ public sealed class PlayerController : INotifyPropertyChanged
         set => SetShuffle(value);
     }
 
+    /// <summary>Shuffle, and whether it also brings songs that aren't in the queue but fit it
+    /// (<see cref="ShuffleDiscovery"/>).</summary>
+    public ShuffleMode ShuffleMode
+    {
+        get => !_shuffleEnabled ? ShuffleMode.Off : _discovers ? ShuffleMode.Discover : ShuffleMode.On;
+        set
+        {
+            SetShuffle(value != ShuffleMode.Off);
+            SetDiscovers(value == ShuffleMode.Discover);
+        }
+    }
+
     public RepeatMode RepeatMode
     {
         get => _repeatMode;
@@ -281,6 +293,12 @@ public sealed class PlayerController : INotifyPropertyChanged
     private readonly Dictionary<Guid, Action<PlayerChange>> _changeHandlers = [];
 
     private bool _shuffleEnabled;
+    private bool _discovers;
+    private ShuffleDiscovery _discovery = new();
+    private Task? _discoveryTask;
+    private CancellationTokenSource? _discoveryCts;
+    /// <summary>Radios asked since the current song started; after a few it waits for the next song.</summary>
+    private int _discoveryTries;
     private float _volumeLevel = 0.8f;
     private double _crossfadeSeconds;
     /// <summary>Rank of each entry before shuffle was turned on.</summary>
@@ -890,6 +908,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         CurrentIndex = _currentIndex,
         Position = _currentTime,
         Shuffle = _shuffleEnabled,
+        Discover = _shuffleEnabled && _discovers ? true : null,
         RepeatMode = _repeatMode,
         OriginalOrder = _originalRank?.OrderBy(kv => kv.Value).Select(kv => kv.Key).ToList(),
         RecentlyPlayed = _recentlyPlayed.ToList(),
@@ -906,6 +925,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         ReplaceQueue(snapshot.Queue);
         SetRecentlyPlayed(snapshot.RecentlyPlayed.Take(MaxRecentlyPlayed).ToList());
         SetShuffleEnabled(snapshot.Shuffle);
+        SetDiscoversFlag(snapshot.Shuffle && snapshot.Discover == true);
         if (snapshot.Shuffle && snapshot.OriginalOrder is { } order)
         {
             _originalRank = [];
@@ -992,6 +1012,7 @@ public sealed class PlayerController : INotifyPropertyChanged
             if (token != _loadToken) return;
             UpdatePrepareNext();
             ExtendWithRadioIfNeeded();
+            AddDiscoveries();
         }
         catch (OperationCanceledException)
         {
@@ -1269,6 +1290,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         _loadToken++;
         _queueGeneration++;
         CancelRadio();
+        ResetDiscovery();
         _originalRank = null;
         _consecutiveFailures = 0;
         _exhaustedRadioSeed = null;
@@ -1337,6 +1359,7 @@ public sealed class PlayerController : INotifyPropertyChanged
     private void SetShuffle(bool on)
     {
         if (on == _shuffleEnabled) return;
+        if (!on) SetDiscovers(false);
         SetShuffleEnabled(on);
         var start = UpNextStartIndex;
         var head = _queue.Take(start).ToList();
@@ -1377,7 +1400,103 @@ public sealed class PlayerController : INotifyPropertyChanged
     {
         if (_shuffleEnabled == on) return;
         _shuffleEnabled = on;
+        if (!on) _discovers = false;
         Raise(nameof(Shuffle));
+        Raise(nameof(ShuffleMode));
+    }
+
+    // MARK: Internals: Shuffle & Discover
+
+    private void SetDiscovers(bool on)
+    {
+        if (on == _discovers) return;
+        SetDiscoversFlag(on);
+        ResetDiscovery();
+        if (on) AddDiscoveries();
+        // The ones still waiting go; the queue's own songs stay as they are.
+        else if (UpNext.Any(e => e.IsDiscovery)) ReplaceQueue([.. _queue.Take(UpNextStartIndex), .. UpNext.Where(e => !e.IsDiscovery)]);
+        QueueDidChange();
+    }
+
+    private void SetDiscoversFlag(bool on)
+    {
+        if (_discovers == on) return;
+        _discovers = on;
+        Raise(nameof(ShuffleMode));
+    }
+
+    private void ResetDiscovery()
+    {
+        _discoveryCts?.Cancel();
+        _discoveryCts = null;
+        _discoveryTask = null;
+        _discovery = new ShuffleDiscovery();
+        _discoveryTries = 0;
+    }
+
+    /// <summary>Keeps the next few discoveries in Up Next, and asks for another song's radio when they run low.</summary>
+    private void AddDiscoveries()
+    {
+        if (!_discovers || !_shuffleEnabled || _currentIndex is not { } index || index < 0 || index >= _queue.Count) return;
+        var start = UpNextStartIndex;
+        var places = _queue.Skip(start).Select(e => e.IsAutoplay ? ShuffleDiscovery.Place.Autoplay
+            : e.IsUserQueued ? ShuffleDiscovery.Place.Queued : e.IsDiscovery ? ShuffleDiscovery.Place.Discovery : ShuffleDiscovery.Place.Own).ToList();
+        var since = 0;
+        for (var i = index; i >= 0 && since < 2 && _queue[i] is { IsDiscovery: false, IsAutoplay: false }; i--) since++;
+        var heard = _recentlyPlayed.Select(p => p.Track).ToList();
+        int? open = null;
+        var changed = _queue.ToList();
+        foreach (var spot in ShuffleDiscovery.Spots(places, since, () => Random.Shared.Next(1, 3)))
+        {
+            var at = start + spot + changed.Count - _queue.Count;
+            if (_discovery.Take(changed[at - 1].Track, changed[at].Track, changed.ConvertAll(e => e.Track), heard) is not { } track)
+            {
+                open = at;
+                break;
+            }
+            changed.Insert(at, new QueueEntry(WithKnownDuration(track), context: changed[at].Context) { IsDiscovery = true });
+        }
+        var added = changed.Count > _queue.Count;
+        if (added)
+        {
+            ReplaceQueue(changed);
+            QueueDidChange();
+        }
+        if (open is not null || (added && _discovery.WantsRadio)) AskForDiscoveries(open ?? index);
+    }
+
+    /// <summary>Asks for the radio of one of the queue's own songs, from <paramref name="place"/> on.</summary>
+    private void AskForDiscoveries(int place)
+    {
+        if (_discoveryTask is not null || _discoveryTries >= 3) return;
+        var from = Math.Max(0, place - 1);
+        var seeds = _queue.Skip(from).Concat(_queue.Take(from)).Where(e => !e.IsDiscovery && !e.IsAutoplay
+            && _providers.TryGetValue(e.Track.Provider, out var p) && p.Capabilities.HasFlag(ProviderCapabilities.Radio)).Select(e => e.Track);
+        if (_discovery.NextSeed(seeds) is not { } seed || !_providers.TryGetValue(seed.Provider, out var provider)) return;
+        _discoveryTries++;
+        var cts = new CancellationTokenSource();
+        _discoveryCts = cts;
+        _discoveryTask = RunDiscovery(provider, seed, _queueGeneration, cts.Token);
+    }
+
+    private async Task RunDiscovery(IMusicProvider provider, Track seed, int generation, CancellationToken ct)
+    {
+        await Task.Yield();
+        IReadOnlyList<Track> tracks;
+        try
+        {
+            tracks = await provider.RadioAsync(seed, ct);
+        }
+        catch (Exception)
+        {
+            tracks = [];
+        }
+        if (ct.IsCancellationRequested || generation != _queueGeneration) return;
+        _discoveryTask = null;
+        _discoveryCts = null;
+        LearnCatalogDurations(tracks);
+        _discovery.Add(tracks);
+        AddDiscoveries();
     }
 
     // MARK: Internals: autoplay radio
@@ -1679,8 +1798,10 @@ public sealed class PlayerController : INotifyPropertyChanged
             var radio = _radioTask;
             if (load is not null) await load;
             if (radio is not null) await radio;
+            var discovered = _discoveryTask;
+            if (discovered is not null) await discovered;
             await Task.Yield();
-            if (ReferenceEquals(load, _loadTask) && ReferenceEquals(radio, _radioTask)) return;
+            if (ReferenceEquals(load, _loadTask) && ReferenceEquals(radio, _radioTask) && ReferenceEquals(discovered, _discoveryTask)) return;
         }
     }
 }

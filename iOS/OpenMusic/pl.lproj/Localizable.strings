@@ -1311,3 +1311,21 @@
 "%@: the file was damaged. Songless kept it as %@ and went back to the last good copy." = "%@: plik był uszkodzony. Songless zachował go jako %@ i wrócił do ostatniej poprawnej kopii.";
 "%@: the file was damaged. Songless kept it as %@ and started over." = "%@: plik był uszkodzony. Songless zachował go jako %@ i zaczął od nowa.";
 "%@: the file was missing. Songless went back to the last good copy." = "%@: brakowało pliku. Songless wrócił do ostatniej poprawnej kopii.";
+
+/* Settings › Accent Color */
+"Accent Color" = "Kolor akcentu";
+"Red" = "Czerwony";
+"Orange" = "Pomarańczowy";
+"Yellow" = "Żółty";
+"Green" = "Zielony";
+"Blue" = "Niebieski";
+"Purple" = "Fioletowy";
+"Pink" = "Różowy";
+"Gray" = "Szary";
+"Your Own" = "Własny";
+"Buttons, switches and the playing song. Automatic takes the color from the song's cover; a gray cover gets Songless's sea green." = "Przyciski, przełączniki i odtwarzany utwór. Automatyczny bierze kolor z okładki utworu; przy szarej okładce zostaje morska zieleń Songless.";
+
+/* Shuffle & Discover */
+"Shuffle & Discover" = "Losowo i odkrywaj";
+"Shuffle & Discover: a new song that fits after every one or two." = "Losowo i odkrywaj: co jeden lub dwa utwory nowy, który pasuje.";
+"Discovered for you" = "Odkryte dla ciebie";

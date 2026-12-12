@@ -29,7 +29,6 @@
             <SolidColorBrush x:Key="NowPlayingChipBrush" Color="#26FFFFFF" />
             <SolidColorBrush x:Key="NowPlayingBackgroundBrush" Color="#FF0B1319" />
             <x:Double x:Key="NowPlayingArtOpacity">1</x:Double>
-            <SolidColorBrush x:Key="NowPlayingCardOverlayBrush" Color="Transparent" />
             <SolidColorBrush x:Key="NowPlayingCardBorderBrush" Color="Transparent" />
             <Color x:Key="SnapshotBackdropColor">#FFF0F2F5</Color>
             <!-- The first run's card, its art pane (a wash of the app icon's pink and blue) and the art's round plates. -->
@@ -67,7 +66,6 @@
             <SolidColorBrush x:Key="NowPlayingChipBrush" Color="#26FFFFFF" />
             <SolidColorBrush x:Key="NowPlayingBackgroundBrush" Color="#FF0B1319" />
             <x:Double x:Key="NowPlayingArtOpacity">1</x:Double>
-            <SolidColorBrush x:Key="NowPlayingCardOverlayBrush" Color="Transparent" />
             <SolidColorBrush x:Key="NowPlayingCardBorderBrush" Color="Transparent" />
             <Color x:Key="SnapshotBackdropColor">#FF1F1F24</Color>
             <SolidColorBrush x:Key="OnboardingCardBrush" Color="#FF2B2B2B" />
@@ -98,7 +96,6 @@
             <SolidColorBrush x:Key="NowPlayingBackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <!-- High Contrast: no cover colors or video behind the text, the lyrics card in the window's color. -->
             <x:Double x:Key="NowPlayingArtOpacity">0</x:Double>
-            <SolidColorBrush x:Key="NowPlayingCardOverlayBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="NowPlayingCardBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <Color x:Key="SnapshotBackdropColor">#FF000000</Color>
             <SolidColorBrush x:Key="OnboardingCardBrush" Color="{ThemeResource SystemColorWindowColor}" />
@@ -112,8 +109,6 @@
 
     <!-- Songless brand (iOS/OpenMusic/Design/Brand.swift): the icon's sea green, its deep tile and the ribbon's glow,
          and each service's own color for its mark. -->
-    <Color x:Key="SonglessSeaColor">#FF7ECEC8</Color>
-    <Color x:Key="SonglessSeaDeepColor">#FF207876</Color>
     <Color x:Key="SonglessDeepColor">#FF0B1319</Color>
     <Color x:Key="SonglessGlowColor">#FF3F6B6F</Color>
     <SolidColorBrush x:Key="SonglessDeepBrush" Color="#FF0B1319" />
@@ -199,6 +194,18 @@
         <Setter Property="CornerRadius" Value="18" />
         <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
         <Setter Property="FontSize" Value="15" />
+    </Style>
+    <!-- Shuffle and repeat (Controls/ModeButton): the symbol off and on, and the dot and sparkle. -->
+    <Style x:Key="ModeGlyphOffStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{ThemeResource SymbolThemeFontFamily}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
+    <Style x:Key="ModeGlyphOnStyle" TargetType="TextBlock" BasedOn="{StaticResource ModeGlyphOffStyle}">
+        <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+    </Style>
+    <Style x:Key="ModeMarkStyle" TargetType="Shape">
+        <Setter Property="Fill" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
     </Style>
     <Style x:Key="PlayPauseButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
         <Setter Property="Width" Value="40" />

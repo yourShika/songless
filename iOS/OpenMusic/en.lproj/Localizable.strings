@@ -1311,3 +1311,21 @@
 "%@: the file was damaged. Songless kept it as %@ and went back to the last good copy." = "%@: the file was damaged. Songless kept it as %@ and went back to the last good copy.";
 "%@: the file was damaged. Songless kept it as %@ and started over." = "%@: the file was damaged. Songless kept it as %@ and started over.";
 "%@: the file was missing. Songless went back to the last good copy." = "%@: the file was missing. Songless went back to the last good copy.";
+
+/* Settings › Accent Color */
+"Accent Color" = "Accent Color";
+"Red" = "Red";
+"Orange" = "Orange";
+"Yellow" = "Yellow";
+"Green" = "Green";
+"Blue" = "Blue";
+"Purple" = "Purple";
+"Pink" = "Pink";
+"Gray" = "Gray";
+"Your Own" = "Your Own";
+"Buttons, switches and the playing song. Automatic takes the color from the song's cover; a gray cover gets Songless's sea green." = "Buttons, switches and the playing song. Automatic takes the color from the song's cover; a gray cover gets Songless's sea green.";
+
+/* Shuffle & Discover */
+"Shuffle & Discover" = "Shuffle & Discover";
+"Shuffle & Discover: a new song that fits after every one or two." = "Shuffle & Discover: a new song that fits after every one or two.";
+"Discovered for you" = "Discovered for you";

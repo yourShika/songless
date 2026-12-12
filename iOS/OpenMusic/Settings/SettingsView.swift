@@ -5,7 +5,7 @@ import SwiftUI
 enum SettingsRoute: Hashable {
     case provider(ProviderID)
     case diagnostics
-    case playback, crossfade, nowPlaying, about, backup, language, downloads, lyricsStyle, shortcuts, equalizer
+    case playback, crossfade, nowPlaying, about, backup, language, downloads, lyricsStyle, shortcuts, equalizer, accent
     /// Settings › Devices & Hub (Songless Hub).
     case hub
     /// Settings › Discord (status on the listener's Discord profile).
@@ -65,6 +65,9 @@ struct SettingsView: View {
                         .foregroundStyle(.secondaryText)
                 }
                 Section {
+                    NavigationLink(value: SettingsRoute.accent) {
+                        SettingsTile(title: "Accent Color", symbol: "paintpalette.fill", color: .songless)
+                    }
                     NavigationLink(value: SettingsRoute.language) {
                         SettingsTile(title: "Language", symbol: "globe", color: .blue,
                                      value: LanguageSettingsPage.name(of: model.language))
@@ -125,6 +128,7 @@ struct SettingsView: View {
                 case .lyricsStyle: LyricsStyleSettingsPage()
                 case .shortcuts: ShortcutsHelpPage()
                 case .equalizer: EqualizerPage()
+                case .accent: AccentSettingsPage()
                 }
             }
             .toolbar {

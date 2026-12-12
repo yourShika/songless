@@ -1502,5 +1502,61 @@
   "kind": "feature",
   "commit": "",
   "text": "Player: while a Canvas plays, the cover makes way for it and the song's title sits at the foot of the picture. The Canvas fades in from the song's colors instead of black, no longer shows black bars for a moment, and skipping from one Canvas to the next doesn't flash the cover. The narrow navigation beside the player keeps its icons."
+ },
+ {
+  "app": "windows",
+  "version": "1.40.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The progress bar takes the song's color again: it stayed sea green whatever played."
+ },
+ {
+  "app": "windows",
+  "version": "1.41.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Player: the lyrics lie straight on the Canvas or the song's colors, as in full screen, without a card around them; a new song's lyrics fade in."
+ },
+ {
+  "app": "ios",
+  "version": "1.71.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Accent color: buttons, sliders and switches follow your color scheme, or without one the playing song's cover; or pick Songless's sea green, one of eight colors or your own in Settings > Appearance."
+ },
+ {
+  "app": "windows",
+  "version": "1.42.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Accent color: buttons, sliders and switches follow your color scheme, or without one the playing song's cover; or pick Songless's sea green, one of eight colors or your own in Settings > Appearance."
+ },
+ {
+  "app": "ios",
+  "version": "1.72.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Shuffle & Discover: a third step of the shuffle button. After every one or two songs of your playlist comes a new one that fits, marked with a sparkle in the queue; turning it off takes the waiting ones out again."
+ },
+ {
+  "app": "windows",
+  "version": "1.43.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Shuffle & Discover: a third step of the shuffle button. After every one or two songs of your playlist comes a new one that fits, marked with a sparkle in the queue; turning it off takes the waiting ones out again."
+ },
+ {
+  "app": "windows",
+  "version": "1.44.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Shuffle and repeat move as on the iPhone: the symbol dips and springs back, changes into the next one, and a small dot pops up under it when it's on."
  }
 ]

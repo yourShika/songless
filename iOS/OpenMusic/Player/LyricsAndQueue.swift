@@ -375,7 +375,8 @@ struct QueuePane: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Playing Next").font(.headline).foregroundStyle(.white)
                     if let context = player.currentContext {
-                        (context.kind == .autoplay ? Text("Autoplay: similar music") : Text("From \(context.sourceName)"))
+                        (player.currentEntry?.isDiscovery == true ? Text("Discovered for you")
+                            : context.kind == .autoplay ? Text("Autoplay: similar music") : Text("From \(context.sourceName)"))
                             .font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                     }
                 }
@@ -701,6 +702,9 @@ private struct QueueRow<Handle: Gesture>: View {
                 Text(entry.track.artistLine).font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
             }
             Spacer(minLength: 0)
+            if entry.isDiscovery {
+                Image(systemName: "sparkle").font(.caption).foregroundStyle(.white.opacity(0.75)).accessibilityLabel("Discovered for you")
+            }
             if entry.isAutoplay {
                 Image(systemName: "dot.radiowaves.left.and.right").font(.caption).foregroundStyle(.white.opacity(0.5)).accessibilityLabel("Autoplay")
             }

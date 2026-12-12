@@ -84,6 +84,7 @@ enum BackupService {
         .init("nowPlaying.songColoredProgress", .bool),
         .init("nowPlaying.cleanTitles", .bool),
         .init("nowPlaying.lyricsStyle", .text),
+        .init("app.accent", .text),
         .init("eq.on", .bool),
         .init("eq.preset", .text),
         .init("eq.gains", .numbers),
@@ -147,6 +148,7 @@ enum BackupService {
             "nowPlaying.songColoredProgress": .bool(model.songColoredProgress),
             "nowPlaying.cleanTitles": .bool(model.cleanTitles),
             "nowPlaying.lyricsStyle": .text(model.lyricsStyle.rawValue),
+            "app.accent": .text(AccentStore.shared.choice),
             "eq.on": .bool(eq.isOn),
             "downloads.liked": .bool(model.downloads.downloadLiked),
             "downloads.cellular": .bool(model.downloads.overCellular),
@@ -365,6 +367,7 @@ extension AppModel {
         if cleanTitles != clean { cleanTitles = clean }
         let style = LyricsStyle(rawValue: defaults.string(forKey: "nowPlaying.lyricsStyle") ?? "") ?? .classic
         if lyricsStyle != style { lyricsStyle = style }
+        AccentStore.shared.reload()
         let liked = defaults.bool(forKey: "downloads.liked")
         if downloads.downloadLiked != liked { downloads.downloadLiked = liked }
         let cellular = defaults.bool(forKey: "downloads.cellular")

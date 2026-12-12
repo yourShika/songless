@@ -43,6 +43,7 @@
     }
   ],
   "settings" : {
+    "app.accent" : { "text" : { "_0" : "#3D8BFD" } },
     "app.language" : { "text" : { "_0" : "de" } },
     "downloads.cellular" : { "bool" : { "_0" : true } },
     "downloads.liked" : { "bool" : { "_0" : true } },

@@ -183,6 +183,7 @@ public static class BackupKeys
         new("nowPlaying.songColoredProgress", BackupValueKind.Bool),
         new("nowPlaying.cleanTitles", BackupValueKind.Bool),
         new("nowPlaying.lyricsStyle", BackupValueKind.Text),
+        new("app.accent", BackupValueKind.Text),
         new("eq.on", BackupValueKind.Bool),
         new("eq.preset", BackupValueKind.Text),
         new("eq.gains", BackupValueKind.Numbers),
@@ -226,6 +227,7 @@ public sealed class BackupState
     public bool SongColoredProgress { get; set; } = true;
     public bool CleanTitles { get; set; } = true;
     public string LyricsStyle { get; set; } = "classic";
+    public string Accent { get; set; } = AccentShades.Automatic;
     public EqualizerSettings Equalizer { get; set; } = new();
     public bool DownloadLiked { get; set; }
     /// <summary>"" follows the system; else en, de or pl.</summary>
@@ -273,6 +275,7 @@ public static class BackupSettings
             ["nowPlaying.songColoredProgress"] = state.SongColoredProgress,
             ["nowPlaying.cleanTitles"] = state.CleanTitles,
             ["nowPlaying.lyricsStyle"] = state.LyricsStyle,
+            ["app.accent"] = AccentShades.Valid(state.Accent),
             ["eq.on"] = eq.IsOn,
             ["eq.gains"] = Numbers(eq.Gains),
             ["downloads.liked"] = state.DownloadLiked,
@@ -369,6 +372,7 @@ public static class BackupSettings
                 case "nowPlaying.songColoredProgress": ok = Bool(value, v => state.SongColoredProgress = v); break;
                 case "nowPlaying.cleanTitles": ok = Bool(value, v => state.CleanTitles = v); break;
                 case "nowPlaying.lyricsStyle": ok = Text(value, v => state.LyricsStyle = v.Length > 0 ? v : "classic"); break;
+                case "app.accent": ok = Text(value, v => state.Accent = AccentShades.Valid(v)); break;
                 case "eq.on": ok = Bool(value, v => state.Equalizer.IsOn = v); break;
                 case "eq.preset": ok = Text(value, v => preset = v); break;
                 case "eq.gains": ok = (gains = ParseNumbers(value)) is not null; break;

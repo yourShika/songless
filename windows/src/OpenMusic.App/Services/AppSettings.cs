@@ -23,6 +23,8 @@ public sealed partial class AppSettings
         [JsonPropertyName("schemeAngle")] public int SchemeAngle { get; set; } = 135;
         /// <summary>How strongly the scheme colors the window, 10...100.</summary>
         [JsonPropertyName("schemeIntensity")] public int SchemeIntensity { get; set; } = 60;
+        /// <summary>The accent color: "auto" (from the scheme or the song), "songless" or "#RRGGBB" (iOS "app.accent").</summary>
+        [JsonPropertyName("accent")] public string Accent { get; set; } = "auto";
         /// <summary>Lyrics type: small, medium, large or huge.</summary>
         [JsonPropertyName("lyricsSize")] public string LyricsSize { get; set; } = "medium";
         /// <summary>Lyrics lines: left or center.</summary>

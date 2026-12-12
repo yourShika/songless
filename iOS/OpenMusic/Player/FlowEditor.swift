@@ -124,7 +124,7 @@ struct FlowPlaylistToggle: View {
             .font(.subheadline.weight(.semibold))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(on ? Color.accentColor : .secondaryText)
+        .foregroundStyle(on ? Color.songless : .secondaryText)
         .accessibilityValue(on ? Text("On") : Text("Off"))
         .accessibilityHint("Songs of this playlist blend into each other like a mix.")
     }
@@ -166,7 +166,7 @@ struct FlowSongLine: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(Color.songless)
                 .accessibilityLabel(Text("Edit Transition"))
             }
         }
@@ -268,7 +268,7 @@ struct TransitionEditor: View {
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 44, height: 44)
                         .foregroundStyle(playing ? Color.black : .white)
-                        .background(playing ? Color.accentColor : Color.white.opacity(0.08), in: .circle)
+                        .background(playing ? Color.songless : Color.white.opacity(0.08), in: .circle)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(playing ? Text("Stop Preview") : Text("Preview Transition"))
@@ -296,7 +296,7 @@ struct TransitionEditor: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(changed ? Color.black : .secondaryText)
-            .background(changed ? Color.accentColor : Color.white.opacity(0.08), in: .capsule)
+            .background(changed ? Color.songless : Color.white.opacity(0.08), in: .capsule)
             .disabled(!changed)
         }
         .padding(.horizontal, 18)
@@ -471,7 +471,7 @@ struct TransitionEditor: View {
                     }
                     .disabled(choice.style == .cut)
                 }
-                DetailRow(color: .accentColor, title: Text("Tempo")) {
+                DetailRow(color: .songless, title: Text("Tempo")) {
                     if let plan, abs(plan.rate - 1) > 0.0005 {
                         Text("Matched, next song \(String(format: "%+.1f %%", (plan.rate - 1) * 100))")
                     } else if tempoUnmatched {
@@ -723,7 +723,7 @@ struct TransitionDeck: View {
                     drawHandles(in: &context, box: box)
                     if let position = preview.position {
                         let px = x(plan.outStart + position)
-                        context.fill(Path(CGRect(x: px - 1.5, y: 4, width: 3, height: h - 8)), with: .color(.accentColor))
+                        context.fill(Path(CGRect(x: px - 1.5, y: 4, width: 3, height: h - 8)), with: .color(.songless))
                     }
                 }
                 .allowsHitTesting(false)
@@ -1132,7 +1132,7 @@ private struct MixCard<Option: Hashable>: View {
                                 HStack(spacing: 12) {
                                     Text("Custom").font(.body)
                                     Spacer(minLength: 8)
-                                    Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.accentColor)
+                                    Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.songless)
                                 }
                                 .padding(.horizontal, 18)
                                 .frame(minHeight: 58)
@@ -1148,7 +1148,7 @@ private struct MixCard<Option: Hashable>: View {
                                     Text(option[keyPath: label]).font(.body).multilineTextAlignment(.leading)
                                     Spacer(minLength: 8)
                                     if on {
-                                        Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.accentColor)
+                                        Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.songless)
                                     }
                                 }
                                 .padding(.horizontal, 18)
@@ -1179,7 +1179,7 @@ private struct MixCard<Option: Hashable>: View {
                 (editing ? Text("Done") : Text("Customize")).font(.body.weight(.semibold))
             }
             .buttonStyle(.plain)
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(Color.songless)
         )
     }
 }

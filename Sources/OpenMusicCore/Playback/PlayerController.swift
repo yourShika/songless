@@ -31,6 +31,15 @@ public final class PlayerController {
         set { setShuffle(newValue) }
     }
 
+    /// Shuffle, and whether it also brings songs that aren't in the queue but fit it (`ShuffleDiscovery`).
+    public var shuffleMode: ShuffleMode {
+        get { !shuffleEnabled ? .off : discovers ? .discover : .on }
+        set {
+            setShuffle(newValue != .off)
+            setDiscovers(newValue == .discover)
+        }
+    }
+
     /// Asked when a track fails to load: another service's copy to play in its place, or nil to skip as usual.
     /// The stand-in carries `extra["substituteFor"]`, so it is never asked about again.
     @ObservationIgnored public var substitute: (@MainActor (Track, any Error) async -> Track?)?
@@ -135,6 +144,11 @@ public final class PlayerController {
     @ObservationIgnored private var changeHandlers: [UUID: @MainActor (PlayerChange) -> Void] = [:]
 
     private var shuffleEnabled = false
+    private var discovers = false
+    @ObservationIgnored private var discovery = ShuffleDiscovery()
+    @ObservationIgnored private var discoveryTask: Task<Void, Never>?
+    /// Radios asked since the current song started; after a few it waits for the next song.
+    @ObservationIgnored private var discoveryTries = 0
     private var volumeLevel: Float = 0.8
     private var crossfadeSeconds: TimeInterval = 0
     /// Rank of each entry before shuffle was turned on.
@@ -235,6 +249,7 @@ public final class PlayerController {
 
         resetQueueState()
         shuffleEnabled = useShuffle
+        if !useShuffle { discovers = false }
         if useShuffle {
             originalRank = Self.rankMap(entries)
             let first = entries.remove(at: start)
@@ -257,6 +272,7 @@ public final class PlayerController {
         learnCatalogDurations(entries.map(\.track))
         resetQueueState()
         shuffleEnabled = shuffle
+        if !shuffle { discovers = false }
         self.repeatMode = repeatMode
         queue = entries.map { entry in
             var e = entry
@@ -697,6 +713,7 @@ public final class PlayerController {
             currentIndex: currentIndex,
             position: currentTime,
             shuffle: shuffleEnabled,
+            discover: shuffleEnabled && discovers ? true : nil,
             repeatMode: repeatMode,
             originalOrder: order,
             recentlyPlayed: recentlyPlayed,
@@ -713,6 +730,7 @@ public final class PlayerController {
         queue = snapshot.queue
         recentlyPlayed = Array(snapshot.recentlyPlayed.prefix(Self.maxRecentlyPlayed))
         shuffleEnabled = snapshot.shuffle
+        discovers = snapshot.shuffle && snapshot.discover == true
         if snapshot.shuffle, let order = snapshot.originalOrder {
             originalRank = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
         }
@@ -764,6 +782,7 @@ public final class PlayerController {
         listenedSeconds = 0
         playRecorded = false
         needsLoad = false
+        discoveryTries = 0
         loadAutoplays = autoplay
         loadToken += 1
         let token = loadToken
@@ -803,6 +822,7 @@ public final class PlayerController {
                 guard let self, token == self.loadToken else { return }
                 self.updatePrepareNext()
                 self.extendWithRadioIfNeeded()
+                self.addDiscoveries()
             } catch {
                 guard let self, token == self.loadToken, !(error is CancellationError) else { return }
                 self.substituteOrSkip(error.localizedDescription, error: error, token: token)
@@ -1030,6 +1050,7 @@ public final class PlayerController {
         loadToken += 1
         queueGeneration += 1
         cancelRadio()
+        resetDiscovery()
         originalRank = nil
         consecutiveFailures = 0
         exhaustedRadioSeed = nil
@@ -1081,6 +1102,7 @@ public final class PlayerController {
 
     private func setShuffle(_ on: Bool) {
         guard on != shuffleEnabled else { return }
+        if !on { setDiscovers(false) }
         shuffleEnabled = on
         let start = upNextStartIndex
         let head = Array(queue[..<start])
@@ -1109,6 +1131,77 @@ public final class PlayerController {
             originalRank = nil
         }
         queueDidChange()
+    }
+
+    // MARK: Internals: Shuffle & Discover
+
+    private func setDiscovers(_ on: Bool) {
+        guard on != discovers else { return }
+        discovers = on
+        resetDiscovery()
+        if on {
+            addDiscoveries()
+        } else if upNext.contains(where: \.isDiscovery) {
+            // The ones still waiting go; the queue's own songs stay as they are.
+            queue = Array(queue[..<upNextStartIndex]) + upNext.filter { !$0.isDiscovery }
+        }
+        queueDidChange()
+    }
+
+    private func resetDiscovery() {
+        discoveryTask?.cancel()
+        discoveryTask = nil
+        discovery = ShuffleDiscovery()
+        discoveryTries = 0
+    }
+
+    /// Keeps the next few discoveries in Up Next, and asks for another song's radio when they run low.
+    private func addDiscoveries() {
+        guard discovers, shuffleEnabled, let index = currentIndex, queue.indices.contains(index) else { return }
+        let start = upNextStartIndex
+        let places = upNext.map { entry -> ShuffleDiscovery.Place in
+            entry.isAutoplay ? .autoplay : entry.isUserQueued ? .queued : entry.isDiscovery ? .discovery : .own
+        }
+        let since = queue[...index].reversed().prefix { !$0.isDiscovery && !$0.isAutoplay }.prefix(2).count
+        let spots = ShuffleDiscovery.spots(in: places, since: since) { Int.random(in: 1...2) }
+        let heard = recentlyPlayed.map(\.track)
+        var open: Int?
+        var changed = queue
+        for (added, spot) in spots.enumerated() {
+            let at = start + spot + added
+            guard let track = discovery.take(before: changed[at - 1].track, after: changed[at].track, queue: changed.map(\.track), heard: heard) else {
+                open = at
+                break
+            }
+            changed.insert(QueueEntry(track: withKnownDuration(track), isDiscovery: true, context: changed[at].context), at: at)
+        }
+        let added = changed.count > queue.count
+        if added {
+            queue = changed
+            queueDidChange()
+        }
+        if open != nil || (added && discovery.wantsRadio) { askForDiscoveries(near: open ?? index) }
+    }
+
+    /// Asks for the radio of one of the queue's own songs, from `place` on.
+    private func askForDiscoveries(near place: Int) {
+        guard discoveryTask == nil, discoveryTries < 3 else { return }
+        let from = max(0, place - 1)
+        let seeds = (queue[from...] + queue[..<from]).filter { entry in
+            !entry.isDiscovery && !entry.isAutoplay && providers[entry.track.provider]?.capabilities.contains(.radio) == true
+        }
+        guard let seed = discovery.nextSeed(seeds.map(\.track)), let provider = providers[seed.provider] else { return }
+        discoveryTries += 1
+        let generation = queueGeneration
+        discoveryTask = Task { [weak self] in
+            let tracks = (try? await provider.radio(seed: seed)) ?? []
+            guard let self, !Task.isCancelled, generation == self.queueGeneration else { return }
+            self.discoveryTask = nil
+            self.learnCatalogDurations(tracks)
+            let usable = self.discovery.add(tracks)
+            diag("player", "discover: \(usable) songs that fit \(seed.title)")
+            self.addDiscoveries()
+        }
     }
 
     // MARK: Internals: autoplay radio
@@ -1308,8 +1401,10 @@ public final class PlayerController {
             let radio = radioTask
             await load?.value
             await radio?.value
+            let discovered = discoveryTask
+            await discovered?.value
             await Task.yield()
-            if load == loadTask && radio == radioTask { return }
+            if load == loadTask && radio == radioTask && discovered == discoveryTask { return }
         }
     }
 }

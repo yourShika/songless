@@ -12,7 +12,8 @@
             </ResourceDictionary.MergedDictionaries>
             <!-- Songless's sea green replaces the system accent everywhere WinUI uses it (toggles, sliders, the selected
                  navigation item, accent buttons). Dark theme fills with Light2 (#7ECEC8), light theme with Dark1
-                 (#207876), the two accent shades of iOS/OpenMusic/Design/Brand.swift. -->
+                 (#207876), the two accent shades of iOS/OpenMusic/Design/Brand.swift. Services/AccentColor recolors what
+                 comes of these for another accent. -->
             <Color x:Key="SystemAccentColor">#FF2F8C88</Color>
             <Color x:Key="SystemAccentColorLight1">#FF52A8A3</Color>
             <Color x:Key="SystemAccentColorLight2">#FF7ECEC8</Color>

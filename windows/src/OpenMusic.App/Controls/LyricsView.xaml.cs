@@ -15,22 +15,47 @@ public sealed partial class LyricsView : UserControl
 
     public PlayerViewModel ViewModel { get; } = App.Services.PlayerViewModel;
 
-    /// <summary>Large type, for Now Playing.</summary>
-    public bool Large
+    private string _type = "pane";
+
+    /// <summary>The lines' size: "pane" (the side pane), "large" (Now Playing) or "huge" (full screen, and Now Playing in a
+    /// big window).</summary>
+    public void SetType(string type)
     {
-        get => Lines.ItemTemplate == Resources["LargeLineTemplate"];
-        set
+        if (_type == type) return;
+        _type = type;
+        Lines.ItemTemplate = (DataTemplate)Resources[type switch { "huge" => "HugeLineTemplate", "large" => "LargeLineTemplate", _ => "LineTemplate" }];
+        KaraokeStage.Kind = type;
+        DispatcherQueue.TryEnqueue(() => ScrollTo(ViewModel.CurrentLyricIndex, animate: false));
+    }
+
+    /// <summary>Lines dissolve toward the top and bottom instead of being cut off there: for lyrics that lie straight on a
+    /// picture, with no card around them.</summary>
+    public bool FadesEdges { get; set; }
+
+    private const double EdgeFade = 90;
+
+    private void FadeEdges()
+    {
+        if (!FadesEdges) return;
+        FindLines();
+        if (_scroller is not { ViewportHeight: > 0 } scroller || Lines.ItemsPanelRoot is not { } panel) return;
+        // Nothing beyond the edge, no fade: the first line stands clear at the start.
+        var above = Math.Min(EdgeFade, scroller.VerticalOffset);
+        var below = Math.Min(EdgeFade, scroller.ScrollableHeight - scroller.VerticalOffset);
+        foreach (var line in panel.Children)
         {
-            Lines.ItemTemplate = (DataTemplate)Resources[value ? "LargeLineTemplate" : "LineTemplate"];
-            KaraokeStage.Kind = value ? "large" : "pane";
+            var top = line.TransformToVisual(scroller).TransformPoint(default).Y;
+            var bottom = scroller.ViewportHeight - top - line.ActualSize.Y;
+            var opacity = Math.Min(above < 1 ? 1 : Math.Clamp(top / above, 0, 1), below < 1 ? 1 : Math.Clamp(bottom / below, 0, 1));
+            if (Math.Abs(line.Opacity - opacity) > 0.005) line.Opacity = opacity;
         }
     }
 
-    /// <summary>Full-screen type (F11): huge, centered lines.</summary>
-    public void UseHugeType()
+    private void FindLines()
     {
-        Lines.ItemTemplate = (DataTemplate)Resources["HugeLineTemplate"];
-        KaraokeStage.Kind = "huge";
+        if (_scroller is not null) return;
+        _scroller = FindScroller(Lines);
+        if (_scroller is not null && FadesEdges) _scroller.ViewChanged += (_, _) => FadeEdges();
     }
 
     /// <summary>Where the current line sits, as a fraction of the visible height.</summary>
@@ -85,6 +110,7 @@ public sealed partial class LyricsView : UserControl
         {
             if (args.ItemContainer is not { } container || container.ContentTemplateRoot is not LyricLineView line) return;
             line.ApplyLook();
+            if (FadesEdges) DispatcherQueue.TryEnqueue(FadeEdges);
             if (container.Tag is null)
             {
                 container.Tag = true;
@@ -115,6 +141,8 @@ public sealed partial class LyricsView : UserControl
     private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(PlayerViewModel.HasLyrics) or nameof(PlayerViewModel.LyricsStatus)) UpdateMode();
+        // The next song's lines come in softly, once they lie where they belong.
+        if (e.PropertyName is nameof(PlayerViewModel.HasLyrics) && ViewModel.HasLyrics && Lines.Visibility == Visibility.Visible) Fade(Lines);
     }
 
     /// <summary>Karaoke (synced lyrics only) or the lines; the switch shows which.</summary>
@@ -217,7 +245,7 @@ public sealed partial class LyricsView : UserControl
     public void ScrollTo(int index, bool animate)
     {
         if (index < 0 || index >= ViewModel.LyricLines.Count) return;
-        _scroller ??= FindScroller(Lines);
+        FindLines();
         if (_scroller is null || _scroller.ViewportHeight <= 0) return;
         if (Lines.ContainerFromIndex(index) is not UIElement container)
         {
@@ -229,6 +257,7 @@ public sealed partial class LyricsView : UserControl
         var top = container.TransformToVisual((UIElement)_scroller.Content).TransformPoint(default).Y;
         var target = Math.Max(0, top - _scroller.ViewportHeight * Anchor);
         _scroller.ChangeView(null, target, null, !animate);
+        FadeEdges();
     }
 
     private static ScrollViewer? FindScroller(DependencyObject root)
