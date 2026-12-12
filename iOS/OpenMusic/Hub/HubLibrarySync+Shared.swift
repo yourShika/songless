@@ -1,4 +1,5 @@
 import Foundation
+import OpenMusicCore
 import SonglessHubKit
 
 /// The collections of `SharedRecordStore` (folders, where playlists stand…) on the hub. Playlists, plays and transitions

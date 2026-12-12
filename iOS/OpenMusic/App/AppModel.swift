@@ -1,5 +1,6 @@
 import OpenMusicCore
 import Observation
+import SonglessHubKit
 import SoundCloudKit
 import SpotifyKit
 import SwiftUI
