@@ -940,7 +940,7 @@ struct Scrubber: View {
     /// The played part and the knob.
     var accent: Color = .white
     @Environment(AppModel.self) private var model
-    /// The finger on the bar. Touching it doesn't move the song yet.
+    /// A finger dragging the bar.
     @State private var drag: ScrubDrag?
 
     var body: some View {
@@ -976,8 +976,6 @@ struct Scrubber: View {
                         .offset(x: max(0, geo.size.width * fraction - (dragging ? 8 : 6)))
                 }
                 .frame(height: dragging ? 6 : 4)
-                .frame(maxHeight: .infinity)
-                .contentShape(.rect)
                 .scrubbing($drag, from: played, width: geo.size.width, enabled: duration > 0) { player.seek(to: $0 * duration) }
             }
             .scrubBarHeight()
@@ -989,11 +987,12 @@ struct Scrubber: View {
             .font(.caption.weight(.medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.6))
             .scaleEffect(drag == nil ? 1 : 1.04)
+            .allowsHitTesting(false)
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: drag == nil)
         // The next song's color flows in with the backdrop's.
         .animation(.easeInOut(duration: 0.9), value: accent)
-        .sensoryFeedback(.selection, trigger: drag?.isScrubbing == true)
+        .sensoryFeedback(.selection, trigger: drag == nil)
         .accessibilityElement()
         .accessibilityLabel("Position")
         .accessibilityValue("\(Self.format(elapsed)) of \(Self.format(duration))")

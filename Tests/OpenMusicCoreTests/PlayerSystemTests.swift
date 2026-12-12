@@ -297,6 +297,32 @@ struct PersistenceTests {
         #expect(relaunched.state == .paused)
     }
 
+    /// A song tapped before the saved queue was read keeps playing; only History comes back.
+    @Test func restoringLeavesWhatAlreadyPlays() async throws {
+        let scheduler = ManualScheduler()
+        let store = tempStore()
+        let old = makeTracks(3, prefix: "old")
+        try await store.save(PlayerSnapshot(
+            queue: old.map { QueueEntry(track: $0) }, currentIndex: 1, position: 12, shuffle: false, repeatMode: .off,
+            originalOrder: nil, recentlyPlayed: [PlayedTrack(track: old[0], playedAt: Date(timeIntervalSince1970: 1000), context: nil)],
+            savedAt: Date()
+        ))
+        let player = PlayerController(scheduler: scheduler)
+        let provider = FakeProvider()
+        player.register(provider)
+        player.autoplay = false
+        let tapped = makeTracks(2)
+        player.play(tapped)
+        await player.settle()
+        provider.engine.play(until: 5)
+
+        #expect(await QueuePersistence(player: player, store: store, scheduler: scheduler).restore())
+        #expect(player.queue.map(\.track.id) == tapped.map(\.id))
+        #expect(player.current?.id == tapped[0].id)
+        #expect(player.isPlaying)
+        #expect(player.recentlyPlayed.map(\.track.id) == [old[0].id])
+    }
+
     @Test func queueEntryDecodesOlderPayloads() throws {
         let entry = QueueEntry(track: makeTracks(1)[0])
         var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(entry)) as! [String: Any]

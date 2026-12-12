@@ -157,12 +157,16 @@ extension AppModel {
         show(Toast(text: String(localized: "Saved as \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
     }
 
-    /// The page of an artist from the stats. The log doesn't always know it: then the artist of exactly that name is
-    /// looked up, on the service the songs came from first.
+    /// The artist's page as the log knows it, while its service can show it (Spotify can't when signed out).
+    func knownArtist(_ artist: ListeningStats.ArtistCount) -> Artist? {
+        guard let id = artist.artistID, browseProviders(.search).contains(where: { $0.id == artist.provider }) else { return nil }
+        return Artist(providerID: id, provider: artist.provider, name: artist.name)
+    }
+
+    /// The page of an artist from the stats. Without a page it can open, the artist of exactly that name is looked up,
+    /// on the service the songs came from first.
     func openArtist(_ artist: ListeningStats.ArtistCount) {
-        if let id = artist.artistID {
-            return open(.artist(Artist(providerID: id, provider: artist.provider, name: artist.name)))
-        }
+        if let known = knownArtist(artist) { return open(.artist(known)) }
         Task {
             let services = browseProviders(.search).sorted { ($0.id == artist.provider ? 0 : 1) < ($1.id == artist.provider ? 0 : 1) }
             for service in services {
@@ -222,9 +226,9 @@ private struct StatsArtistRow: View {
 
     @ViewBuilder private var menu: some View {
         Button("Go to Artist", systemImage: "music.mic") { model.openArtist(artist) }
-        if let id = artist.artistID {
+        if let known = model.knownArtist(artist) {
             Divider()
-            ItemMenu(item: .artist(Artist(providerID: id, provider: artist.provider, name: artist.name)))
+            ItemMenu(item: .artist(known))
         }
     }
 }

@@ -4,39 +4,37 @@ import Testing
 
 /// Dragging the progress bar.
 @Suite struct ScrubDragTests {
-    @Test func aTouchChangesNothing() {
-        var drag = ScrubDrag(from: 0.4)
-        #expect(!drag.isScrubbing && drag.fraction == 0.4)
-        drag.move(dx: 2, dy: 1, width: 300)
-        #expect(!drag.isScrubbing && drag.fraction == 0.4)
-        // Up and down (closing the player, scrolling to the lyrics) isn't a drag on the bar.
-        drag.move(dx: 10, dy: 60, width: 300)
-        #expect(!drag.isScrubbing && drag.fraction == 0.4)
+    @Test func upAndDownStaysThePages() {
+        #expect(ScrubDrag.isSideways(dx: 10, dy: 3) && ScrubDrag.isSideways(dx: -10, dy: 9))
+        // Closing the player, scrolling to the lyrics.
+        #expect(!ScrubDrag.isSideways(dx: 3, dy: 10) && !ScrubDrag.isSideways(dx: 9, dy: -10))
+        #expect(!ScrubDrag.isSideways(dx: 0, dy: 0))
     }
 
     @Test func itMovesByAsMuchAsTheFinger() {
-        var drag = ScrubDrag(from: 0.4)
-        drag.move(dx: 4, dy: 0, width: 300)
-        // Getting going doesn't jump.
-        #expect(drag.isScrubbing && drag.fraction == 0.4)
-        drag.move(dx: 34, dy: 80, width: 300)
+        // The finger moved 10 pt before it counted as a drag: getting going doesn't jump.
+        var drag = ScrubDrag(from: 0.4, at: 10)
+        #expect(drag.fraction == 0.4)
+        drag.move(dx: 10, width: 300)
+        #expect(drag.fraction == 0.4)
+        drag.move(dx: 40, width: 300)
         #expect(abs(drag.fraction - 0.5) < 1e-9)
-        drag.move(dx: -26, dy: 0, width: 300)
+        drag.move(dx: -20, width: 300)
         #expect(abs(drag.fraction - 0.3) < 1e-9)
-        var back = ScrubDrag(from: 0.4)
-        back.move(dx: -34, dy: 3, width: 300)
+        var back = ScrubDrag(from: 0.4, at: -10)
+        back.move(dx: -40, width: 300)
         #expect(abs(back.fraction - 0.3) < 1e-9)
     }
 
     @Test func itStaysOnTheBar() {
-        var drag = ScrubDrag(from: 0.9)
-        drag.move(dx: 400, dy: 0, width: 300)
+        var drag = ScrubDrag(from: 0.9, at: 0)
+        drag.move(dx: 400, width: 300)
         #expect(drag.fraction == 1)
-        drag.move(dx: -900, dy: 0, width: 300)
+        drag.move(dx: -900, width: 300)
         #expect(drag.fraction == 0)
-        var none = ScrubDrag(from: 1.7)
-        none.move(dx: 50, dy: 0, width: 0)
-        #expect(none.fraction == 1 && !none.isScrubbing)
+        var none = ScrubDrag(from: 1.7, at: 0)
+        none.move(dx: 50, width: 0)
+        #expect(none.fraction == 1)
     }
 }
 

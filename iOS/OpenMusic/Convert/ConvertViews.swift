@@ -31,7 +31,13 @@ struct ConvertSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) {
-                        if session?.phase == .review, session?.hasChanges == true { asksToLeave = true } else { dismiss() }
+                        if session?.phase == .filling {
+                            session?.stopFilling()
+                        } else if session?.phase == .review, session?.hasChanges == true {
+                            asksToLeave = true
+                        } else {
+                            dismiss()
+                        }
                     }
                     .confirmationDialog("Discard this transfer?", isPresented: $asksToLeave, titleVisibility: .visible) {
                         Button("Discard", role: .destructive) { dismiss() }
@@ -66,7 +72,7 @@ struct ConvertSheet: View {
     private var staysOpen: Bool {
         guard let session else { return false }
         return switch session.phase {
-        case .creating, .filling: true
+        case .creating, .filling, .deleting: true
         case .review: session.hasChanges
         default: false
         }
@@ -85,6 +91,12 @@ struct ConvertSheet: View {
             ConvertFilling(session: session)
         case .stopped(let reason):
             ConvertStopped(session: session, reason: reason)
+        case .deleting:
+            VStack(spacing: 18) {
+                ProgressView()
+                Text("Deleting the playlist…").foregroundStyle(.secondaryText)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed(let message):
             TileUnavailableView(title: "Can't Convert", symbol: "exclamationmark.triangle.fill", color: .orange, message: Text(message))
         }
@@ -117,7 +129,7 @@ private struct ConvertTargetList: View {
             if !unfinished.isEmpty {
                 Section {
                     ForEach(unfinished, id: \.playlist.id) { job in
-                        Button { session.resume(job) } label: {
+                        Button { session.showUnfinished(job) } label: {
                             HStack(spacing: 12) {
                                 ServiceMark(id: job.target, size: 34)
                                 VStack(alignment: .leading, spacing: 2) {

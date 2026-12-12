@@ -57,6 +57,8 @@ final class ConvertSession {
         case filling
         /// That broke off: some songs are in. It can go on from there.
         case stopped(String)
+        /// The unfinished playlist is being deleted.
+        case deleting
         case failed(String)
     }
 
@@ -152,7 +154,8 @@ final class ConvertSession {
     }
 
     func cancel() {
-        work?.cancel()
+        // A deletion the listener confirmed goes through, also when the sheet closes.
+        if phase != .deleting { work?.cancel() }
         work = nil
         ConvertMemory.shared.flush()
     }
@@ -377,15 +380,32 @@ final class ConvertSession {
             finish(.playlist(shown), text: String(localized: "Created \(shown.title) on \(job.target.displayName)", bundle: .app))
         } catch {
             diag("convert", "filling the \(job.target.displayName) playlist stopped at \(job.done) of \(job.tracks.count): \(error.localizedDescription)")
-            phase = .stopped(error is CancellationError ? "" : error.localizedDescription)
+            phase = .stopped(Self.reason(error))
         }
+    }
+
+    /// What to say about a break; nothing when the listener stopped it.
+    private static func reason(_ error: any Error) -> String {
+        Task.isCancelled || error is CancellationError ? "" : error.localizedDescription
+    }
+
+    /// Cancel while songs are added: stops after what is in, and asks what to do with the playlist (`.stopped`).
+    func stopFilling() {
+        guard phase == .filling else { return }
+        work?.cancel()
+    }
+
+    /// One that broke off earlier: asks what to do with it before anything is sent.
+    func showUnfinished(_ job: PendingConversion) {
+        guard phase == .choosing else { return }
+        target = job.target
+        pending = job
+        phase = .stopped("")
     }
 
     /// Goes on where it broke off, in the same playlist.
     func resume(_ job: PendingConversion) {
-        guard phase == .choosing || isStopped else { return }
-        target = job.target
-        pending = job
+        guard isStopped else { return }
         if let reason = unavailableReason(job.target) {
             phase = .stopped(reason)
             return
@@ -401,10 +421,9 @@ final class ConvertSession {
                     job.settle(count: count, batch: provider.playlistEditBatchSize ?? 50)
                 }
             } catch {
-                phase = .stopped(error is CancellationError ? "" : error.localizedDescription)
+                phase = .stopped(Self.reason(error))
                 return
             }
-            guard !Task.isCancelled else { return }
             await fill(job, with: provider)
         }
     }
@@ -412,7 +431,7 @@ final class ConvertSession {
     /// Deletes the unfinished playlist on its service.
     func deletePending() {
         guard let job = pending, isStopped, let provider = model.provider(job.target) else { return }
-        phase = .filling
+        phase = .deleting
         work = Task {
             do {
                 do {

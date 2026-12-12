@@ -324,8 +324,6 @@ private struct RemoteScrubber: View {
                             .offset(x: max(0, geo.size.width * fraction - (drag == nil ? 6 : 8)))
                     }
                     .frame(height: drag == nil ? 4 : 6)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(.rect)
                     .scrubbing($drag, from: played, width: geo.size.width, enabled: duration > 0) {
                         model.hub?.sendToRemote(.seek(Int64($0 * duration * 1000)))
                     }
@@ -338,6 +336,7 @@ private struct RemoteScrubber: View {
                 }
                 .font(.caption.weight(.medium).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.6))
+                .allowsHitTesting(false)
             }
             .accessibilityElement()
             .accessibilityLabel("Position")

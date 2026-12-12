@@ -279,20 +279,20 @@ final class AppModel {
         static let recentSearches = "recentSearches"
     }
 
-    /// Restores sessions and the saved queue, then starts Now Playing, the audio session and persistence.
+    /// Restores the saved queue and starts Now Playing, the audio session and persistence, then restores the sessions.
+    /// What is on this iPhone comes first: the sign-in checks need the network and can take long, and the app can be used
+    /// meanwhile.
     func launch() async {
         CrashReports.shared.start()
         // iOS volume is the system volume (buttons, Control Center, MPVolumeView); the player stays at full.
         playback.settings.volume = 1
         if options.mock { await playback.persistence.store.clear() }
-        for provider in providers { await provider.restoreSession() }
         await playback.start()
         await collectFileProblems()
         // The lock screen and Control Center heart follow every track change, not only Now Playing.
         _ = player.addChangeHandler { [weak self] change in
             if change == .track { self?.currentTrackChanged() }
         }
-        currentTrackChanged()
         // Stats count every play from now on, starting with what History already holds.
         let log = playLog
         player.onTrackPlayed = { log.record($0) }
@@ -303,6 +303,9 @@ final class AppModel {
             self.player.isPrivate = self.privateSession.isOn
             self.discord?.privacyChanged()
         }
+        for provider in providers { await provider.restoreSession() }
+        // Whether the song is liked can only be asked now.
+        currentTrackChanged()
         // The first-run flow, decided from what is on this iPhone before any network: a fresh install shows it, one
         // that answered it (or the welcome before it) or restored a service sign-in doesn't. Snapshot runs choose
         // their own screen.
