@@ -209,20 +209,47 @@ public sealed partial class OnboardingView : UserControl
         e.Handled = true;
     }
 
+    /// <summary>The setup is over without its last step (its Continue Setup bar was closed).</summary>
+    public void Skip() => MarkDone("closed");
+
+    /// <summary>Where Continue Setup goes on: the music step while YouTube Music is undecided, else the iPhone step.</summary>
+    public Step NextUnfinishedStep => _youTubeChosen || App.Services.Provider.AuthStatus.IsSignedIn ? Step.Devices : Step.Services;
+
     private void Finish(string how)
     {
         if (_finished) return;
         _finished = true;
         Watch(false);
+        MarkDone(how);
+        Finished?.Invoke();
+    }
+
+    private void MarkDone(string how)
+    {
         var settings = App.Services.Settings;
         settings.Values.WelcomeDone = true;
         settings.Values.FirstRunPending = false;
         settings.SaveNow();
         Log.Info($"onboarding: finished at {Current} ({how})");
-        Finished?.Invoke();
     }
 
-    /// <summary>Leaves the setup for a page of Settings that finishes a step (Spotify's own app, the hub's pairing).</summary>
+    /// <summary>Leaves the setup for a page of Settings without finishing it: a bar over the page goes on with it, and a
+    /// later launch shows it again.</summary>
+    private void PauseThenOpen(string why, string settingsSection)
+    {
+        if (_finished) return;
+        _finished = true;
+        Watch(false);
+        Log.Info($"onboarding: left at {Current} ({why})");
+        Finished?.Invoke();
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            ShellPage.Current.Navigate("settings", settingsSection);
+            ShellPage.Current.OfferToContinueSetup();
+        });
+    }
+
+    /// <summary>Leaves the setup for a page of Settings that finishes its last step (the hub's pairing).</summary>
     private void FinishThenOpen(string how, string settingsSection)
     {
         Finish(how);
@@ -316,8 +343,8 @@ public sealed partial class OnboardingView : UserControl
     }
 
     /// <summary>Spotify signs in through the listener's own Spotify app, a few steps that Settings › Services shows: leave
-    /// the setup for them (YouTube Music and SoundCloud work meanwhile).</summary>
-    private void SpotifySetUp_Click(object sender, RoutedEventArgs e) => FinishThenOpen("spotify setup", "services");
+    /// the setup for them, with a way back to it (YouTube Music and SoundCloud work meanwhile).</summary>
+    private void SpotifySetUp_Click(object sender, RoutedEventArgs e) => PauseThenOpen("spotify setup", "services");
 
     /// <summary>SoundCloud signs in on soundcloud.com in a window of its own; the row follows the provider's status.</summary>
     private void SoundCloudSignIn_Click(object sender, RoutedEventArgs e)
