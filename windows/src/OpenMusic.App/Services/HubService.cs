@@ -590,7 +590,7 @@ public sealed class HubService
         // Whatever goes wrong with the playlists, the plays and transitions still go.
         var mixes = await PutAsync(client, library, "playlists", () =>
         {
-            var pending = library.PendingMixes(out var tooLarge);
+            var pending = library.PendingMixes(out var tooLarge, client.ServerNow / 1000);
             if (tooLarge.Count > 0) Log.Info($"hub: library: {tooLarge.Count} playlist(s) too large to share");
             if (!tooLarge.SequenceEqual(_tooLargeToShare))
             {

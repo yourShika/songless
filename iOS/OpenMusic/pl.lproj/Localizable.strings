@@ -1350,3 +1350,6 @@
 "History Only" = "Tylko historia";
 "History and Statistics" = "Historia i statystyki";
 "History Only: Stats and Recap stay as they are. History and Statistics: every play counted so far is removed too, also on the devices that share a hub with this one. Your playlists, likes and downloads stay." = "Tylko historia: statystyki i podsumowanie zostają bez zmian. Historia i statystyki: usuwane są też wszystkie policzone dotąd odtworzenia, także na urządzeniach korzystających z tego samego huba. Playlisty, polubienia i pobrane zostają.";
+"Clear your statistics?" = "Wyczyścić statystyki?";
+"Clear Statistics" = "Wyczyść statystyki";
+"Every play counted so far is removed, also on the devices that share a hub with this one. Your playlists, likes and downloads stay." = "Usuwane są wszystkie policzone dotąd odtworzenia, także na urządzeniach korzystających z tego samego huba. Playlisty, polubienia i pobrane zostają.";

@@ -23,6 +23,8 @@ public sealed class PlayRemovals
         public string Id => string.Create(CultureInfo.InvariantCulture, $"{Song}@{At}");
     }
 
+    /// <summary>A clock that is ahead by more than this (seconds) doesn't count.</summary>
+    private const long Slack = 60;
     /// <summary>Removals are kept this long (seconds): History could still hold the song.</summary>
     private const long KeepFor = 366 * 86_400;
     private static readonly long Window = (long)PlayLog.SamePlay.TotalSeconds;
@@ -42,6 +44,14 @@ public sealed class PlayRemovals
 
     public bool Accepts(PlayLog.Play play) => IsEmpty || Accepts(play.Track.Id, play.Second, play.Version);
 
+    /// <summary>The plays that count, of a whole log.</summary>
+    public List<PlayLog.Play> Accepted(IEnumerable<PlayLog.Play> plays)
+    {
+        if (IsEmpty) return [.. plays];
+        var songs = _removed.ToLookup(r => r.Song, StringComparer.Ordinal);
+        return [.. plays.Where(p => !(p.Version <= Cleared) && !songs[p.Track.Id].Any(r => Math.Abs(r.At - p.Second) < Window && r.Removed >= p.Version))];
+    }
+
     // MARK: Here
 
     /// <summary><paramref name="plays"/> were removed here.</summary>
@@ -57,7 +67,7 @@ public sealed class PlayRemovals
         var seconds = now.ToUnixTimeSeconds();
         // A play just put back is a second ahead. One dated far ahead (a wrong clock) goes on its own, so the plays to come
         // aren't taken for old ones.
-        var before = plays.Select(p => p.Version).Where(v => v <= seconds + 60).Append(seconds).Max();
+        var before = plays.Select(p => p.Version).Where(v => v <= seconds + Slack).Append(seconds).Max();
         Cleared = Math.Max(Cleared ?? 0, before);
         _clearedSynced = false;
         _removed.RemoveAll(r => r.Removed <= before);
@@ -92,13 +102,16 @@ public sealed class PlayRemovals
     /// <paramref name="log"/> that go.</summary>
     public List<PlayLog.Play> ApplyClear(long before, IEnumerable<PlayLog.Play> log, DateTimeOffset now)
     {
-        // A clock far ahead there must not swallow the plays to come here.
-        before = Math.Min(before, now.ToUnixTimeSeconds() + 86_400);
-        if (before <= (Cleared ?? 0)) return [];
-        Cleared = before;
+        // A clock that is ahead there must not swallow the plays to come here.
+        var limit = Math.Min(before, now.ToUnixTimeSeconds() + Slack);
+        if (limit <= (Cleared ?? 0)) return [];
+        Cleared = limit;
         _clearedSynced = true;
-        _removed.RemoveAll(r => r.Removed <= before);
-        return [.. log.Where(p => p.Version <= before)];
+        _removed.RemoveAll(r => r.Removed <= limit);
+        var gone = log.Where(p => p.Version <= before).ToList();
+        // Plays already here with a time ahead are that clock's: they go one by one.
+        foreach (var play in gone.Where(p => p.Version > limit)) Note(new Removal(play.Track.Id, play.Second, play.Version));
+        return gone;
     }
 
     // MARK: To the hub

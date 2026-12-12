@@ -237,12 +237,17 @@ final class HubLibrarySync {
         case .mix(let shared):
             let local = store.mix(id)
             var mix = Mix(id: id, shared)
+            let parts = memory.parts[key] ?? HubMixParts()
+            let unseen = MixMerge.unseen(by: mix, madeFrom: shared.base, coverApart: shared.coverApart == true,
+                                         songParts: parts.songs, coverPart: parts.cover)
             // Too large to come along: the cover here stays.
             if shared.coverApart == true { mix.cover = local?.cover }
-            switch MixMerge.arrival(of: mix, madeFrom: shared.base.map { $0 / 1000 }, own: own, local: local, known: known) {
+            switch MixMerge.arrival(of: mix, madeFrom: shared.base.map { $0 / 1000 }, own: own, local: local, known: known, unseen: unseen) {
             case .merge:
-                store.mergeRemote(mix, base: memory.bases[key].flatMap { $0.version == known ? $0 : nil })
-                diag("hub", "library: merged a playlist changed on two devices")
+                let common = memory.bases[key].flatMap { $0.version == known ? $0 : nil }
+                store.mergeRemote(mix, base: MixMerge.base(common, for: mix, unseen: unseen))
+                diag("hub", unseen == .nothing ? "library: merged a playlist changed on two devices"
+                    : "library: merged a playlist changed by a version of Songless that doesn't get all of it")
             case .newest:
                 if !store.applyRemote(mix), known == 0, !own { store.keepEarlier(mix) }
             }
@@ -281,6 +286,7 @@ final class HubLibrarySync {
     private func pushMixes(_ client: HubClient) async throws {
         guard let model else { return }
         let known = self.known
+        model.mixes.correctDates(known: known, hubNow: client.hubNow() / 1000)
         var leftOut: [String] = []
         var records: [HubLibraryRecord] = []
         var sent: [String: MixSnapshot] = [:]

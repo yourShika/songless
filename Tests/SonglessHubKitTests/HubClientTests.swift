@@ -140,13 +140,14 @@ func welcomeText(serverTime: Int64 = 1_765_396_800_000, active: String? = "pc", 
 
     // MARK: A hub whose address changed
 
-    private func pinned(_ transport: FakeHubTransport, found: URL? = nil) -> HubClient {
+    private func pinned(_ transport: FakeHubTransport, found: URL? = nil, connectTimeout: TimeInterval = 10, pause: TimeInterval = 0.02) -> HubClient {
         var credentials = HubCredentials(hubURL: URL(string: "https://192.168.1.5:7843")!, deviceId: "me", token: "slh1_secret",
                                          fingerprint: "pin", hubId: "h1", hubName: "Test Hub")
         credentials.foundURL = found
         var options = HubClient.Options()
-        options.minReconnectDelay = 0.01
-        options.maxReconnectDelay = 0.02
+        options.minReconnectDelay = pause / 2
+        options.maxReconnectDelay = pause
+        options.connectTimeout = connectTimeout
         return HubClient(credentials: credentials, device: HubDeviceInfo(kind: "iphone"), transport: transport, options: options)
     }
 
@@ -176,6 +177,76 @@ func welcomeText(serverTime: Int64 = 1_765_396_800_000, active: String? = "pc", 
         transport.sockets[3].hubSends(welcomeText())
         #expect(await eventually { client.connectionState == .connected })
         #expect(client.address.host == "192.168.1.9")
+        client.stop()
+    }
+
+    /// Songless opened for a moment at a time: what failed before still counts.
+    @Test func looksForTheHubAcrossShortVisits() async throws {
+        let transport = FakeHubTransport()
+        let client = pinned(transport)
+        var asked = 0
+        client.locate = { _ in asked += 1; return nil }
+        client.start()
+        for n in 1...2 {
+            #expect(await eventually { transport.sockets.count == n })
+            transport.sockets[n - 1].hubCloses(code: nil)
+        }
+        #expect(await eventually { transport.sockets.count == 3 })
+        client.suspend()
+        #expect(asked == 0)
+        client.start()
+        #expect(await eventually { transport.sockets.count == 4 })
+        transport.sockets[3].hubCloses(code: nil)
+        #expect(await eventually { asked == 1 })
+        client.stop()
+    }
+
+    @Test func anAddressThatDoesNotAnswerIsEnoughToLookForTheHub() async throws {
+        let transport = FakeHubTransport()
+        let client = pinned(transport, connectTimeout: 0.05)
+        var asked = 0
+        client.locate = { _ in asked += 1; return URL(string: "https://192.168.1.9:7843") }
+        client.start()
+        #expect(await eventually { transport.sockets.count == 2 })
+        #expect(asked == 1)
+        #expect(transport.urls.map { $0.host ?? "" } == ["192.168.1.5", "192.168.1.9"])
+        client.stop()
+    }
+
+    @Test func aHubFoundAfterDisconnectIsNotKept() async throws {
+        let transport = FakeHubTransport()
+        let client = pinned(transport, connectTimeout: 0.05)
+        var asked = 0, answer = false, saved = 0
+        client.locate = { _ in
+            asked += 1
+            while !answer { await Task.yield() }
+            return URL(string: "https://192.168.1.9:7843")
+        }
+        client.onAddressChanged = { _ in saved += 1 }
+        client.start()
+        #expect(await eventually { asked == 1 })
+        client.stop()
+        answer = true
+        try await Task.sleep(nanoseconds: 50_000_000)
+        #expect(saved == 0)
+        #expect(client.credentials.foundURL == nil)
+        #expect(transport.sockets.count == 1)
+    }
+
+    @Test func backOnANetworkWhileLookingSkipsThePause() async throws {
+        let transport = FakeHubTransport()
+        let client = pinned(transport, connectTimeout: 0.05, pause: 60)
+        var asked = 0, answer = false
+        client.locate = { _ in
+            asked += 1
+            while !answer { await Task.yield() }
+            return nil
+        }
+        client.start()
+        #expect(await eventually { asked == 1 })
+        client.reconnectNow()
+        answer = true
+        #expect(await eventually { transport.sockets.count == 2 })
         client.stop()
     }
 

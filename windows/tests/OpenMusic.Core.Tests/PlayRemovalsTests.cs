@@ -71,11 +71,69 @@ public class PlayRemovalsTests
                 var p = Play((string)a!["play"]!);
                 Assert.True(removals.Accepts(p.Track.Id, p.Second, (long?)a["version"] ?? p.Second) == (bool)a["counts"]!, $"{name}: {a["play"]}");
             }
+            // A whole log at once, as at launch.
+            var logged = Strings(c["log"]).Select(Play).ToList();
+            Same(logged.Where(removals.Accepts).Select(Text), removals.Accepted(logged).Select(Text));
             var back = PlayRemovals.From(JsonNode.Parse(removals.ToNode().ToJsonString()));
             Assert.Equal(removals.Removed, back.Removed);
             Assert.Equal((removals.Cleared, removals.UnsyncedClear), (back.Cleared, back.UnsyncedClear));
         }
     }
+
+    private static void InFolder(Action<string> test)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), $"removals-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try { test(folder); }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    private static PlayedTrack Played(string song, long at) => new(Song(song), At(at));
+
+    /// <summary>Songless was closed (or the PC switched off) after the removals were written and before the log was.</summary>
+    [Fact]
+    public void AClearSurvivesAStopBeforeTheLogIsWritten() => InFolder(folder =>
+    {
+        var path = Path.Combine(folder, "play-log.json");
+        var log = new PlayLog(path, clock: () => At(5000));
+        log.Merge([Played("a", 1000), Played("b", 2000), Played("c", 6000)]);
+        var before = File.ReadAllBytes(path);
+        log.ForgetAll();
+        File.WriteAllBytes(path, before);
+        File.WriteAllBytes(path + ".bak", before);
+
+        // The play dated after the clear went on its own; all are gone, on the next start and in the .bak.
+        Assert.Empty(new PlayLog(path).Plays);
+        Assert.Empty(PlayLog.Decode(File.ReadAllBytes(path)).Plays);
+        Assert.Empty(PlayLog.Decode(File.ReadAllBytes(path + ".bak")).Plays);
+    });
+
+    [Fact]
+    public void ARemovalsFileThatCannotBeOpenedIsNotWrittenOver() => InFolder(folder =>
+    {
+        var path = Path.Combine(folder, "play-log.json");
+        var log = new PlayLog(path, clock: () => At(5000));
+        log.Merge([Played("a", 1000), Played("b", 2000)]);
+        log.Forget([Played("a", 1000)]);
+        var file = Path.Combine(folder, "play-log-removed.json");
+        PlayLog second;
+        using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None)) second = new PlayLog(path, clock: () => At(5000));
+        second.Forget([Played("b", 2000)]);
+        Assert.Equal(["a@1000"], new PlayLog(path).Removals.Removed.Select(r => Short(r.Id)));
+    });
+
+    [Fact]
+    public void AKeptPlaylistsFileThatCannotBeOpenedIsNotWrittenOver() => InFolder(folder =>
+    {
+        var path = Path.Combine(folder, "mixes.json");
+        var store = new MixStore(path);
+        var first = store.Create("First", [Song("a")]).Id;
+        store.Delete(first);
+        MixStore second;
+        using (File.Open(Path.Combine(folder, "mixes-kept.json"), FileMode.Open, FileAccess.Read, FileShare.None)) second = new MixStore(path);
+        second.Delete(second.Create("Second", [Song("b")]).Id);
+        Assert.Equal(["First"], new MixStore(path).RecentlyDeleted.Select(k => k.Mix.Title));
+    });
 
     [Fact]
     public void WhatTheHubHasIsNotSentAgain()

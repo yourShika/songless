@@ -1928,6 +1928,10 @@
     <value>{0} BPM</value>
     <comment>{0} BPM</comment>
   </data>
+  <data name="T_61D0815A" xml:space="preserve">
+    <value>Every play counted so far is removed, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.</value>
+    <comment>Every play counted so far is removed, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.</comment>
+  </data>
   <data name="T_61D4AAAD" xml:space="preserve">
     <value>Transition into the Next Song</value>
     <comment>Transition into the Next Song</comment>
@@ -2087,6 +2091,10 @@
   <data name="T_6900CE8F" xml:space="preserve">
     <value>Songs you like show up here.</value>
     <comment>Songs you like show up here.</comment>
+  </data>
+  <data name="T_691E0CF5" xml:space="preserve">
+    <value>Clear your statistics?</value>
+    <comment>Clear your statistics?</comment>
   </data>
   <data name="T_693FDDB7" xml:space="preserve">
     <value>Flow (Automatic)</value>
@@ -4531,6 +4539,10 @@
   <data name="T_F9800C10" xml:space="preserve">
     <value>Back to Automatic</value>
     <comment>Back to Automatic</comment>
+  </data>
+  <data name="T_F99BD671" xml:space="preserve">
+    <value>Clear Statistics</value>
+    <comment>Clear Statistics</comment>
   </data>
   <data name="T_FA03DE70" xml:space="preserve">
     <value>{0} isn't supported.</value>

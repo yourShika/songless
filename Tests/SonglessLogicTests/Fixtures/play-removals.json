@@ -12,6 +12,7 @@
     {"name": "put back here after it was removed there", "log": ["a@1000/5500"], "steps": [{"now": 6000, "remoteRemoval": "a@1000", "at": 5000}], "expectLog": ["a@1000/5500"], "expectRemoved": ["a@1000=5000"], "expectUnsynced": []},
     {"name": "cleared on another device", "log": ["a@1000", "b@7000"], "steps": [{"now": 8000, "remoteClear": 5000}], "expectLog": ["b@7000"], "expectCleared": 5000, "expectRemoved": [], "expectUnsynced": []},
     {"name": "an older clear changes nothing", "log": ["b@4000/6500"], "steps": [{"now": 6000, "clear": true}, {"now": 7000, "restore": ["b@4000"]}, {"now": 8000, "remoteClear": 5000}], "expectLog": ["b@4000/7000"], "expectCleared": 6000, "expectRemoved": ["b@4000=6500"], "expectUnsynced": ["b@4000"]},
-    {"name": "a clock far ahead there", "log": ["b@7000"], "steps": [{"now": 8000, "remoteClear": 99999999}], "expectLog": [], "expectCleared": 94400, "expectRemoved": [], "expectUnsynced": []}
+    {"name": "a clock far ahead there", "log": ["b@7000"], "steps": [{"now": 8000, "remoteClear": 99999999}], "expectLog": [], "expectCleared": 8060, "expectRemoved": [], "expectUnsynced": []},
+    {"name": "a clock two hours ahead there", "log": ["a@7000", "p@12000", "p@16000"], "steps": [{"now": 8000, "remoteClear": 15200}], "expectLog": ["p@16000"], "expectCleared": 8060, "expectRemoved": ["p@12000=12000"], "expectUnsynced": ["p@12000"], "accepts": [{"play": "a@7000", "counts": false}, {"play": "c@8060", "counts": false}, {"play": "c@8061", "counts": true}, {"play": "c@12000", "counts": true}, {"play": "p@12000", "counts": false}]}
   ]
 }

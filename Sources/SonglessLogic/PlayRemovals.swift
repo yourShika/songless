@@ -32,6 +32,9 @@ public struct PlayRemovals: Codable, Hashable, Sendable {
     public private(set) var cleared: Int64?
     public private(set) var clearedSynced: Bool?
 
+    /// A clock that is ahead by more than this (seconds) doesn't count.
+    static let slack: Int64 = 60
+
     /// Removals are kept this long (seconds): History could still hold the song.
     static let keepFor: Int64 = 366 * 86_400
 
@@ -47,6 +50,18 @@ public struct PlayRemovals: Codable, Hashable, Sendable {
 
     public func accepts(_ play: PlayRecord) -> Bool { accepts(song: play.track.id, at: play.second, version: play.version) }
 
+    /// The plays that count, of a whole log.
+    public func accepted(_ plays: [PlayRecord]) -> [PlayRecord] {
+        guard !isEmpty else { return plays }
+        let songs = Dictionary(grouping: removed, by: \.song)
+        return plays.filter { play in
+            let version = play.version
+            if let cleared, version <= cleared { return false }
+            guard let gone = songs[play.track.id] else { return true }
+            return !gone.contains { abs($0.at - play.second) < Int64(PlayRecord.samePlayWindow) && $0.removed >= version }
+        }
+    }
+
     // MARK: Here
 
     /// `plays` were removed here.
@@ -60,7 +75,7 @@ public struct PlayRemovals: Codable, Hashable, Sendable {
         let seconds = Self.seconds(now)
         // A play just put back is a second ahead. One dated far ahead (a wrong clock) goes on its own, so the plays to
         // come aren't taken for old ones.
-        let before = plays.map(\.version).filter { $0 <= seconds + 60 }.max().map { max($0, seconds) } ?? seconds
+        let before = plays.map(\.version).filter { $0 <= seconds + Self.slack }.max().map { max($0, seconds) } ?? seconds
         cleared = max(cleared ?? 0, before)
         clearedSynced = nil
         removed.removeAll { $0.removed <= before }
@@ -93,13 +108,16 @@ public struct PlayRemovals: Codable, Hashable, Sendable {
 
     /// Another device cleared everything up to `before`. Returns the plays of `log` that go.
     public mutating func applyClear(before: Int64, log: [PlayRecord], now: Date = Date()) -> [PlayRecord] {
-        // A clock far ahead there must not swallow the plays to come here.
-        let before = min(before, Self.seconds(now) + 86_400)
-        guard before > (cleared ?? 0) else { return [] }
-        cleared = before
+        // A clock that is ahead there must not swallow the plays to come here.
+        let limit = min(before, Self.seconds(now) + Self.slack)
+        guard limit > (cleared ?? 0) else { return [] }
+        cleared = limit
         clearedSynced = true
-        removed.removeAll { $0.removed <= before }
-        return log.filter { $0.version <= before }
+        removed.removeAll { $0.removed <= limit }
+        let gone = log.filter { $0.version <= before }
+        // Plays already here with a time ahead are that clock's: they go one by one.
+        for play in gone where play.version > limit { note(Removal(song: play.track.id, at: play.second, removed: play.version)) }
+        return gone
     }
 
     // MARK: To the hub

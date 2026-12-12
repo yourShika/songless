@@ -2920,6 +2920,10 @@
     <value>{0} BPM</value>
     <comment>{0} BPM</comment>
   </data>
+  <data name="T_61D0815A" xml:space="preserve">
+    <value>Usuwane są wszystkie policzone dotąd odtworzenia, także na urządzeniach korzystających z tego samego huba. Playlisty, polubienia i pobrane zostają.</value>
+    <comment>Every play counted so far is removed, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.</comment>
+  </data>
   <data name="T_61D4AAAD" xml:space="preserve">
     <value>Przejście w następny utwór</value>
     <comment>Transition into the Next Song</comment>
@@ -2943,6 +2947,10 @@
   <data name="T_62407A2B" xml:space="preserve">
     <value>Otwórz {0} na urządzeniu: {1}.</value>
     <comment>Open {0} on {1}.</comment>
+  </data>
+  <data name="T_62933876" xml:space="preserve">
+    <value>Wyczyszczono statystyki</value>
+    <comment>Cleared Statistics</comment>
   </data>
   <data name="T_62A0AB3B" xml:space="preserve">
     <value>Utwory Spotify grają tylko w aplikacji Spotify, więc ich podgląd odtwarza ten sam utwór z YouTube Music.</value>
@@ -3147,6 +3155,10 @@
   <data name="T_6900CE8F" xml:space="preserve">
     <value>Polubione utwory pojawią się tutaj.</value>
     <comment>Songs you like show up here.</comment>
+  </data>
+  <data name="T_691E0CF5" xml:space="preserve">
+    <value>Wyczyścić statystyki?</value>
+    <comment>Clear your statistics?</comment>
   </data>
   <data name="T_69398412" xml:space="preserve">
     <value>Odtwarzane z radia: {0}</value>
@@ -7011,6 +7023,10 @@
   <data name="T_F9941D7A" xml:space="preserve">
     <value>Korektor nie działa na tym komputerze, więc Flow przenika bez filtrów i echa.</value>
     <comment>The equalizer can't run on this PC, so Flow crossfades without filters or echo.</comment>
+  </data>
+  <data name="T_F99BD671" xml:space="preserve">
+    <value>Wyczyść statystyki</value>
+    <comment>Clear Statistics</comment>
   </data>
   <data name="T_FA03DE70" xml:space="preserve">
     <value>{0} nie jest obsługiwane.</value>

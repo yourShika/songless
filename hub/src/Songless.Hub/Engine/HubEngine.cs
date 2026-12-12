@@ -52,7 +52,7 @@ internal sealed class HubEngine
             _byTokenHash[device.TokenHash] = device;
         }
         _lastSave = Now;
-        _library = LibraryStore.Open(store.Directory);
+        _library = LibraryStore.Open(store.Directory, Now);
         _lastLibrarySave = Now;
     }
 

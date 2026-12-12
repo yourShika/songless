@@ -171,7 +171,11 @@ final class HubSession {
         client.onDiagnostic = { message in diag("hub", message) }
         // The hub's address changed: it is looked for by its id, and its new address kept.
         client.locate = { await HubLocator.find($0) }
-        client.onAddressChanged = { credentials in try? Keychain.storeCodable(credentials, for: Self.credentialsKey) }
+        client.onAddressChanged = { [weak self, weak client] credentials in
+            // Not after Disconnect: the pairing is forgotten.
+            guard let client, self?.client === client else { return }
+            try? Keychain.storeCodable(credentials, for: Self.credentialsKey)
+        }
         self.client = client
         endedReason = nil
         publishNow()

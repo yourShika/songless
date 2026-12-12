@@ -76,14 +76,48 @@ public static class MixMerge
         Merge,
     }
 
+    /// <summary>What the device a change comes from didn't have of the version before: an app that doesn't know parts skips
+    /// a playlist whose songs are in parts, and gets one whose cover is in a part without it.</summary>
+    public enum Unseen
+    {
+        Nothing,
+        Cover,
+        Songs,
+    }
+
+    /// <param name="madeFrom">The version <paramref name="remote"/> was made from. Every app that knows parts says it.</param>
+    /// <param name="coverApart"><paramref name="remote"/> says that its cover didn't come along.</param>
+    /// <param name="had">What the hub had in parts of the version before.</param>
+    public static Unseen UnseenBy(Mix remote, long? madeFrom, bool coverApart, MixParts had)
+    {
+        if (madeFrom is not null || coverApart) return Unseen.Nothing;
+        if (had.Songs > 0) return Unseen.Songs;
+        return had.Cover && remote.Cover is not { Length: > 0 } ? Unseen.Cover : Unseen.Nothing;
+    }
+
     /// <param name="known">The version this device and the hub last had in common (0: none yet).</param>
     /// <param name="madeFrom">The version <paramref name="remote"/> was made from, when it says so.</param>
     /// <param name="own">This device sent it itself.</param>
-    public static Arrival ArrivalOf(Mix remote, long? madeFrom, bool own, Mix? local, long known)
+    /// <param name="unseen">What its device didn't have; then it is merged even when nothing changed here, so that isn't
+    /// lost.</param>
+    public static Arrival ArrivalOf(Mix remote, long? madeFrom, bool own, Mix? local, long known, Unseen unseen = Unseen.Nothing)
     {
-        if (local is null || own || known <= 0 || SharedRecords.Version(local) <= known || SharedRecords.Version(remote) <= known
-            || madeFrom == SharedRecords.Version(local)) return Arrival.Newest;
+        if (local is null || own || known <= 0 || SharedRecords.Version(remote) <= known) return Arrival.Newest;
+        if (unseen == Unseen.Nothing && (SharedRecords.Version(local) <= known || madeFrom == SharedRecords.Version(local))) return Arrival.Newest;
         return SameContent(local, remote) && local.Pinned == remote.Pinned ? Arrival.Newest : Arrival.Merge;
+    }
+
+    /// <summary>The common version as the device that made <paramref name="remote"/> had it: songs it doesn't have were never
+    /// there for it (not removed), and neither was the cover.</summary>
+    public static MixSnapshot? BaseFor(MixSnapshot? common, Mix remote, Unseen unseen)
+    {
+        if (common is null || unseen == Unseen.Nothing) return common;
+        if (unseen == Unseen.Songs)
+        {
+            var there = remote.Tracks.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+            common = common with { Songs = [.. common.Songs.Where(there.Contains)] };
+        }
+        return remote.Cover is { Length: > 0 } ? common : common with { Cover = null };
     }
 
     /// <summary>The same name, description, cover and songs in the same order (pins and dates don't count).</summary>
@@ -164,6 +198,15 @@ public static class MixMerge
     public static DateTimeOffset Later(DateTimeOffset previous, DateTimeOffset now) =>
         DateTimeOffset.FromUnixTimeSeconds(Math.Max(now.ToUnixTimeSeconds(), previous.ToUnixTimeSeconds() + 1));
 
+    /// <summary>Dates this far (seconds) ahead of the hub's clock come from a wrong clock.</summary>
+    private const long AheadOfHub = 300;
+
+    /// <summary>The version a change made here goes to the hub with. One dated ahead of the hub's clock (this PC's is wrong)
+    /// gets the hub's time, or it would win over every later change of the other devices for as long; still later than
+    /// <paramref name="known"/>, the version the hub has. All in Unix seconds.</summary>
+    public static long VersionToSend(long version, long known, long hubNow) =>
+        version > hubNow + AheadOfHub ? Math.Min(version, Math.Max(hubNow, known + 1)) : version;
+
     private static List<string> Unique(IEnumerable<string> ids) => [.. ids.Distinct(StringComparer.Ordinal)];
 }
 
@@ -184,6 +227,10 @@ public sealed record KeptMix(Guid Id, Mix Mix, DateTimeOffset At, KeptReason Rea
     /// <summary>Changes arriving this close together replace one version, not one each: what was there before them is kept.</summary>
     public static readonly TimeSpan SameChange = TimeSpan.FromMinutes(10);
 
+    /// <summary>The version (Unix seconds) that replaced it, when that came from the hub. While the playlist still is that
+    /// version, nothing was changed here since.</summary>
+    public long? By { get; init; }
+
     /// <summary>Whole days until it goes for good, at least 1.</summary>
     public int DaysLeft(DateTimeOffset now) => Math.Max(1, (int)Math.Ceiling((KeepFor - (now - At)).TotalDays));
 
@@ -195,19 +242,27 @@ public sealed record KeptMix(Guid Id, Mix Mix, DateTimeOffset At, KeptReason Rea
         [.. Current(kept, now).Where(k => !(k.Reason == KeptReason.Deleted && k.Mix.Id == mix.Id)), new(Guid.NewGuid(), mix, now, KeptReason.Deleted)];
 
     /// <summary><paramref name="kept"/> with a version that is being replaced by <paramref name="replacement"/>. Nothing is
-    /// added when both have the same content, or when a version of the playlist was kept a moment ago (a song at a time
-    /// arriving from another device), unless <paramref name="always"/> (it holds changes made here).</summary>
-    public static List<KeptMix> Replacing(Mix mix, Mix replacement, IEnumerable<KeptMix> kept, DateTimeOffset now, bool always = false)
+    /// added when both have the same content, or when <paramref name="mix"/> is itself one of several changes arriving from
+    /// the hub (a song at a time): a version from before them was kept a moment ago, and nothing was changed here since.</summary>
+    /// <param name="fromHub"><paramref name="replacement"/> is another device's version, or a merge with one.</param>
+    public static List<KeptMix> Replacing(Mix mix, Mix replacement, IEnumerable<KeptMix> kept, DateTimeOffset now, bool fromHub)
     {
         var list = Current(kept, now);
-        if (MixMerge.SameContent(mix, replacement)) return list;
         var versions = list.Where(k => k.Reason == KeptReason.Replaced && k.Mix.Id == mix.Id).ToList();
-        if (versions.Count > 0)
+        long? by = fromHub ? SharedRecords.Version(replacement) : null;
+        var last = list.FindLastIndex(k => k.Reason == KeptReason.Replaced && k.Mix.Id == mix.Id);
+        var goesOn = last >= 0 && list[last].By == SharedRecords.Version(mix);
+        if (MixMerge.SameContent(mix, replacement))
         {
-            if (MixMerge.SameContent(versions[^1].Mix, mix)) return list;
-            if (!always && now - versions[^1].At < SameChange) return list;
+            if (goesOn) list[last] = list[last] with { By = by };
+            return list;
         }
-        list.Add(new KeptMix(Guid.NewGuid(), mix, now, KeptReason.Replaced));
+        if (last >= 0 && (MixMerge.SameContent(list[last].Mix, mix) || (fromHub && goesOn && now - list[last].At < SameChange)))
+        {
+            list[last] = list[last] with { By = by };
+            return list;
+        }
+        list.Add(new KeptMix(Guid.NewGuid(), mix, now, KeptReason.Replaced) { By = by });
         foreach (var old in versions.Take(versions.Count + 1 - VersionsPerMix)) list.Remove(old);
         return list;
     }
@@ -221,12 +276,14 @@ public sealed record KeptMix(Guid Id, Mix Mix, DateTimeOffset At, KeptReason Rea
 
     // MARK: JSON (the iPhone's shape)
 
-    internal static JsonArray ToNode(IEnumerable<KeptMix> kept) => new([.. kept.Select(k => (JsonNode)new JsonObject
+    internal static JsonArray ToNode(IEnumerable<KeptMix> kept) => new([.. kept.Select(k =>
     {
-        ["at"] = MixStore.Iso(k.At),
-        ["id"] = k.Id.ToString().ToUpperInvariant(),
-        ["mix"] = MixStore.ToNode([k.Mix])[0]!.DeepClone(),
-        ["reason"] = k.Reason == KeptReason.Deleted ? "deleted" : "replaced",
+        var node = new JsonObject { ["at"] = MixStore.Iso(k.At) };
+        if (k.By is { } by) node["by"] = by;
+        node["id"] = k.Id.ToString().ToUpperInvariant();
+        node["mix"] = MixStore.ToNode([k.Mix])[0]!.DeepClone();
+        node["reason"] = k.Reason == KeptReason.Deleted ? "deleted" : "replaced";
+        return (JsonNode)node;
     })]);
 
     /// <summary>Entries that can't be read are left out.</summary>
@@ -239,7 +296,7 @@ public sealed record KeptMix(Guid Id, Mix Mix, DateTimeOffset At, KeptReason Rea
             if (reason is null || !Guid.TryParse(SharedRecords.String(entry["id"]), out var id)
                 || !DateTimeOffset.TryParse(SharedRecords.String(entry["at"]), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var when)
                 || entry["mix"] is not JsonObject mix) continue;
-            if (MixStore.FromNodeLenient(new JsonArray(mix.DeepClone()), out _) is [var one]) list.Add(new KeptMix(id, one, when, reason.Value));
+            if (MixStore.FromNodeLenient(new JsonArray(mix.DeepClone()), out _) is [var one]) list.Add(new KeptMix(id, one, when, reason.Value) { By = SharedRecords.Long(entry["by"]) });
         }
         return list;
     }

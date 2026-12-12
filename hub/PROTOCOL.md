@@ -361,6 +361,10 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   them (both: the newer one). For that each device keeps, per hub, the song ids and fields of the common version. The
   version that is replaced stays on the device for 30 days. Both apps run the same cases
   (`Tests/SonglessLogicTests/Fixtures/mix-merge.json`). Without `base` (an app from before) the same rule applies.
+- **Dates.** A change is dated at least a second after the version before it, also when the device's clock is behind. A
+  change dated more than five minutes ahead of the hub's clock (`serverTime`) gets the hub's time before it is sent, but
+  still later than the version the hub has: a date days ahead would win over everyone's later changes for as long. The hub
+  doesn't limit it, because the device that sent it would keep its own date and refuse the later changes.
 - **Playlists too large for one record** (512 KiB). Parts go first, as `mix.part` records with the same `updatedAt` as
   their `mix`, which goes last:
   - Too large only with its cover: part `<playlist>/cover` with `{ cover }`, and the `mix` without `cover` but with
@@ -368,6 +372,9 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   - Too large without it: parts `<playlist>/0`, `<playlist>/1` … with `{ tracks: Track[] }` (about 400 KiB each, at most
     64), and a `mix` with `{ name, parts, count, created, updated, about?, pinned?, base?, coverApart? }`. It has no
     `title`, so an app that doesn't know parts skips the record and keeps the playlist as it has it.
+  - Such an app later sends its own, shorter copy (or one without the cover). It has no `base`, and the hub still has parts
+    of the version before: a device that knows parts merges it, also when nothing changed there. Songs the copy doesn't
+    have count as never seen, not as removed; so does the cover. The result goes back to the hub.
   - A device keeps parts until their `mix` arrives; parts count only with the same `updatedAt`. If some are missing (it
     was closed in between) it fetches everything from revision 0 once. Parts a new version doesn't need any more, and
     the parts of a deleted playlist, are put as removals.
@@ -378,8 +385,10 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
   backup), it is put again with the time of that as `updatedAt`, later than `data.at`.
   "Clear History and Statistics" puts one `play` record with the id `cleared` and data `{ before: unix ms }`
   (`updatedAt` the same): every play with an `updatedAt` up to then is gone. The hub deletes those records when it gets
-  it, and drops such plays that come in later from a device that was away; a time more than a day ahead counts as a day
-  ahead. A hub from before only stores the record, and an app from before ignores it.
+  it, and drops such plays that come in later from a device that was away. A time more than a minute ahead of the hub's
+  clock is limited to that, in the record it keeps and passes on too, so it doesn't swallow the plays to come; the plays it
+  has from after that and up to the time as sent (the same wrong clock dated them) become removals. Devices limit the time
+  to their own clock the same way. A hub from before only stores the record, and an app from before ignores it.
 - `transition`: a Flow transition the listener picked for one song (how it goes into whatever comes next; id
   `song:<song id>`) or made in the editor for one pair of songs (id `pair:<song id>><song id>`, the pair's key as the
   apps keep it), where a song id is `<provider>:<trackId>` (`song:youtubeMusic:dQw4w9WgXcQ`,
@@ -474,10 +483,11 @@ that stayed up 30 s. On iOS, also reconnect at once when the app comes to the fo
 and let the socket go when the app is suspended without playing; the hub marks the phone offline (and freezes its state)
 until it is back.
 
-The hub's address may have changed (another lease, another network). After three failed attempts, and every fifth after
-that, a client paired with a certificate pin looks for `_songless._tcp` on the local network, takes the hub whose TXT
+The hub's address may have changed (another lease, another network). After three failed attempts (counted across a
+suspend until the next `welcome`), and every fifth after that, a client paired with a certificate pin looks for `_songless._tcp` on the local network, takes the hub whose TXT
 `id` is the one it is paired with, and asks its `/v1/info` with the pin checked as always; only a hub with that id and
 that certificate gets the token. The address found is kept beside the paired one, and the two are tried in turn.
+The iPhone, which is often open only for a moment, looks already after the first attempt that got no answer in time.
 
 After a reconnect: replace the local picture with the snapshot, publish the current state again, and retry an unanswered
 `command.send` with the **same** `commandId` if it is still wanted. There is no replay of missed events: the snapshot is

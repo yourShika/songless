@@ -54,7 +54,8 @@ public sealed class MixStore
 
     private readonly JsonFileStore<List<Mix>>? _file;
     private readonly string? _removedPath;
-    private readonly string? _keptPath;
+    /// <summary>mixes-kept.json; one that couldn't be opened is left as it is until the next start.</summary>
+    private readonly JsonFileStore<List<KeptMix>>? _keptFile;
     private readonly Func<DateTimeOffset> _clock;
     private List<Mix> _mixes = [];
     private Dictionary<Guid, DateTimeOffset> _removed = [];
@@ -67,8 +68,9 @@ public sealed class MixStore
         if (path is null) return;
         _removedPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "mixes-removed.json");
         _removed = LoadRemoved(_removedPath);
-        _keptPath = Path.Combine(Path.GetDirectoryName(_removedPath)!, "mixes-kept.json");
-        _kept = KeptMix.Current(LoadKept(_keptPath), _clock());
+        _keptFile = new(Path.Combine(Path.GetDirectoryName(_removedPath)!, "mixes-kept.json"),
+            bytes => KeptMix.FromNode(JsonNode.Parse(bytes) as JsonArray ?? throw new JsonException("not a list of playlists")), () => _clock().ToLocalTime());
+        _kept = KeptMix.Current(_keptFile.Load() ?? [], _clock());
         // A playlist that can't be read is left out and the others load; a file that can't be read at all is set aside
         // and the last good version (mixes.json.bak) used instead. Nothing is written over unseen (JsonFileStore).
         _file = JsonFileStore<List<Mix>>.Lenient(path, bytes =>
@@ -244,7 +246,7 @@ public sealed class MixStore
         var i = Index(entry.Mix.Id);
         if (i < 0) return;
         var mix = _mixes[i] with { Title = entry.Mix.Title, About = entry.Mix.About, Cover = entry.Mix.Cover, Tracks = entry.Mix.Tracks };
-        Keep(KeptMix.Replacing(_mixes[i], mix, _kept.Where(k => k.Id != entry.Id), _clock(), always: true));
+        Keep(KeptMix.Replacing(_mixes[i], mix, _kept.Where(k => k.Id != entry.Id), _clock(), fromHub: false));
         Touch(i, mix);
     }
 
@@ -258,31 +260,15 @@ public sealed class MixStore
     {
         if (list.SequenceEqual(_kept)) return;
         _kept = list;
-        if (_keptPath is null) return;
+        if (_keptFile is null) return;
         try
         {
-            JsonFileStore<JsonObject>.Write(_keptPath, System.Text.Encoding.UTF8.GetBytes(KeptMix.ToNode(list).ToJsonString(Indented)));
+            _keptFile.Save(System.Text.Encoding.UTF8.GetBytes(KeptMix.ToNode(list).ToJsonString(Indented)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             SaveError?.Invoke(e.Message);
         }
-    }
-
-    private static List<KeptMix> LoadKept(string path)
-    {
-        foreach (var file in new[] { path, path + ".bak" })
-        {
-            try
-            {
-                if (File.Exists(file) && JsonNode.Parse(File.ReadAllText(file)) is JsonArray array) return KeptMix.FromNode(array);
-            }
-            catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
-            {
-                // The version before it, or none: the playlists themselves are in mixes.json.
-            }
-        }
-        return [];
     }
 
     // MARK: From another device (the hub)
@@ -296,7 +282,7 @@ public sealed class MixStore
         if (i >= 0)
         {
             if (mix.Updated <= _mixes[i].Updated) return false;
-            Keep(KeptMix.Replacing(_mixes[i], mix, _kept, _clock()));
+            Keep(KeptMix.Replacing(_mixes[i], mix, _kept, _clock(), fromHub: true));
             _mixes[i] = mix;
         }
         else
@@ -314,7 +300,7 @@ public sealed class MixStore
     {
         var i = Index(mix.Id);
         if (i >= 0 && SharedRecords.Version(mix) < SharedRecords.Version(_mixes[i]))
-            Keep(KeptMix.Replacing(mix, _mixes[i], _kept, _clock(), always: true));
+            Keep(KeptMix.Replacing(mix, _mixes[i], _kept, _clock(), fromHub: false));
     }
 
     /// <summary>Another device changed a playlist that was also changed here since <paramref name="common"/>, the version
@@ -325,11 +311,31 @@ public sealed class MixStore
         var i = Index(remote.Id);
         if (i < 0) return;
         var merged = MixMerge.Merge(common, _mixes[i], remote, _clock());
-        Keep(KeptMix.Replacing(_mixes[i], merged, _kept, _clock(), always: true));
         // Nothing of this PC's to add: just the other device's version.
         var same = MixMerge.SameContent(merged, remote) && merged.Pinned == remote.Pinned && remote.Updated > _mixes[i].Updated;
-        _mixes[i] = same ? remote : merged;
+        var next = same ? remote : merged;
+        Keep(KeptMix.Replacing(_mixes[i], next, _kept, _clock(), fromHub: true));
+        _mixes[i] = next;
         Save(local: !same);
+    }
+
+    /// <summary>Changes made here that are dated ahead of the hub's clock (this PC's is wrong) get the hub's time before they
+    /// are sent (<see cref="MixMerge.VersionToSend"/>).</summary>
+    /// <param name="known">The version of each playlist the hub has, by uppercase id.</param>
+    /// <param name="hubNow">The hub's clock, Unix seconds.</param>
+    public void CorrectDates(IReadOnlyDictionary<string, long> known, long hubNow)
+    {
+        var changed = false;
+        for (var i = 0; i < _mixes.Count; i++)
+        {
+            var version = SharedRecords.Version(_mixes[i]);
+            var last = known.GetValueOrDefault(SharedRecords.MixId(_mixes[i].Id));
+            var corrected = MixMerge.VersionToSend(version, last, hubNow);
+            if (version <= last || corrected == version) continue;
+            _mixes[i] = _mixes[i] with { Updated = DateTimeOffset.FromUnixTimeSeconds(corrected) };
+            changed = true;
+        }
+        if (changed) Save(local: false);
     }
 
     /// <summary>Another device deleted the playlist at <paramref name="at"/>: it goes here too, unless it was changed
@@ -364,7 +370,7 @@ public sealed class MixStore
             var restored = mix with { Updated = Later(after) };
             if (i >= 0)
             {
-                Keep(KeptMix.Replacing(_mixes[i], restored, _kept, _clock(), always: true));
+                Keep(KeptMix.Replacing(_mixes[i], restored, _kept, _clock(), fromHub: false));
                 _mixes[i] = restored;
             }
             else

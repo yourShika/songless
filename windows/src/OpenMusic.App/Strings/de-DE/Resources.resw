@@ -2920,6 +2920,10 @@
     <value>{0} BPM</value>
     <comment>{0} BPM</comment>
   </data>
+  <data name="T_61D0815A" xml:space="preserve">
+    <value>Alle bisher gezählten Wiedergaben werden entfernt, auch auf den Geräten, die sich einen Hub mit diesem teilen. Playlists, Likes und Downloads bleiben.</value>
+    <comment>Every play counted so far is removed, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.</comment>
+  </data>
   <data name="T_61D4AAAD" xml:space="preserve">
     <value>Übergang in den nächsten Song</value>
     <comment>Transition into the Next Song</comment>
@@ -2943,6 +2947,10 @@
   <data name="T_62407A2B" xml:space="preserve">
     <value>Öffne {0} auf {1}.</value>
     <comment>Open {0} on {1}.</comment>
+  </data>
+  <data name="T_62933876" xml:space="preserve">
+    <value>Statistik gelöscht</value>
+    <comment>Cleared Statistics</comment>
   </data>
   <data name="T_62A0AB3B" xml:space="preserve">
     <value>Spotify-Songs spielen nur in der Spotify-App, daher kommt ihre Vorschau vom selben Song auf YouTube Music.</value>
@@ -3147,6 +3155,10 @@
   <data name="T_6900CE8F" xml:space="preserve">
     <value>Titel, die dir gefallen, erscheinen hier.</value>
     <comment>Songs you like show up here.</comment>
+  </data>
+  <data name="T_691E0CF5" xml:space="preserve">
+    <value>Deine Statistik löschen?</value>
+    <comment>Clear your statistics?</comment>
   </data>
   <data name="T_69398412" xml:space="preserve">
     <value>Läuft aus dem Radio zu {0}</value>
@@ -7007,6 +7019,10 @@
   <data name="T_F9941D7A" xml:space="preserve">
     <value>Der Equalizer läuft auf diesem PC nicht, deshalb blendet Flow ohne Filter und Echo über.</value>
     <comment>The equalizer can't run on this PC, so Flow crossfades without filters or echo.</comment>
+  </data>
+  <data name="T_F99BD671" xml:space="preserve">
+    <value>Statistik löschen</value>
+    <comment>Clear Statistics</comment>
   </data>
   <data name="T_FA03DE70" xml:space="preserve">
     <value>{0} wird nicht unterstützt.</value>

@@ -14,6 +14,16 @@ extension Mix {
     /// The version the hub compares: whole Unix seconds of the last change.
     public var version: Int64 { Int64(updated.timeIntervalSince1970.rounded(.down)) }
 
+    /// Dates this far (seconds) ahead of the hub's clock come from a wrong clock.
+    static let aheadOfHub: Int64 = 300
+
+    /// The version a change made here goes to the hub with. One dated ahead of the hub's clock (this device's is wrong)
+    /// gets the hub's time, or it would win over every later change of the other devices for as long; still later than
+    /// `known`, the version the hub has. All in Unix seconds.
+    public static func version(_ version: Int64, after known: Int64, hubNow: Int64) -> Int64 {
+        version > hubNow + aheadOfHub ? min(version, max(hubNow, known + 1)) : version
+    }
+
     /// The same name, description, cover and songs in the same order (pins and dates don't count).
     public func hasSameContent(as other: Mix) -> Bool {
         title == other.title && (about ?? "") == (other.about ?? "") && (cover ?? Data()) == (other.cover ?? Data())
@@ -62,13 +72,41 @@ public enum MixMerge {
         case merge
     }
 
+    /// What the device a change comes from didn't have of the version before: an app that doesn't know parts skips a
+    /// playlist whose songs are in parts, and gets one whose cover is in a part without it.
+    public enum Unseen: String, Sendable { case nothing, cover, songs }
+
+    /// - Parameters:
+    ///   - madeFrom: the version `remote` was made from. Every app that knows parts says it.
+    ///   - coverApart: `remote` says that its cover didn't come along.
+    ///   - songParts, coverPart: what the hub had in parts of the version before.
+    public static func unseen(by remote: Mix, madeFrom: Int64?, coverApart: Bool, songParts: Int, coverPart: Bool) -> Unseen {
+        guard madeFrom == nil, !coverApart else { return .nothing }
+        if songParts > 0 { return .songs }
+        return coverPart && (remote.cover ?? Data()).isEmpty ? .cover : .nothing
+    }
+
     /// - Parameters:
     ///   - known: the version this device and the hub last had in common (0: none yet).
     ///   - madeFrom: the version `remote` was made from, when it says so.
     ///   - own: this device sent it itself.
-    public static func arrival(of remote: Mix, madeFrom: Int64?, own: Bool, local: Mix?, known: Int64) -> Arrival {
-        guard let local, !own, known > 0, local.version > known, remote.version > known, madeFrom != local.version else { return .newest }
+    ///   - unseen: what its device didn't have; then it is merged even when nothing changed here, so that isn't lost.
+    public static func arrival(of remote: Mix, madeFrom: Int64?, own: Bool, local: Mix?, known: Int64, unseen: Unseen = .nothing) -> Arrival {
+        guard let local, !own, known > 0, remote.version > known else { return .newest }
+        guard unseen != .nothing || (local.version > known && madeFrom != local.version) else { return .newest }
         return local.hasSameContent(as: remote) && local.pinned == remote.pinned ? .newest : .merge
+    }
+
+    /// The common version as the device that made `remote` had it: songs it doesn't have were never there for it (not
+    /// removed), and so was the cover.
+    public static func base(_ common: MixSnapshot?, for remote: Mix, unseen: Unseen) -> MixSnapshot? {
+        guard var base = common, unseen != .nothing else { return common }
+        if unseen == .songs {
+            let there = Set(remote.tracks.map(\.id))
+            base.songs.removeAll { !there.contains($0) }
+        }
+        if (remote.cover ?? Data()).isEmpty { base.cover = nil }
+        return base
     }
 
     /// One playlist from two that were changed on different devices since `base`:
@@ -152,12 +190,16 @@ public struct KeptMix: Identifiable, Codable, Hashable, Sendable {
     /// When it was deleted or replaced.
     public var at: Date
     public var reason: Reason
+    /// The version (`Mix.version`) that replaced it, when that came from the hub. While the playlist still is that
+    /// version, nothing was changed here since.
+    public var by: Int64?
 
-    public init(id: UUID = UUID(), mix: Mix, at: Date, reason: Reason) {
+    public init(id: UUID = UUID(), mix: Mix, at: Date, reason: Reason, by: Int64? = nil) {
         self.id = id
         self.mix = mix
         self.at = at
         self.reason = reason
+        self.by = by
     }
 
     public static let keepFor: TimeInterval = 30 * 86_400
@@ -182,17 +224,25 @@ public struct KeptMix: Identifiable, Codable, Hashable, Sendable {
     }
 
     /// `kept` with a version that is being replaced by `replacement`. Nothing is added when both have the same content, or
-    /// when a version of the playlist was kept a moment ago (a song at a time arriving from another device), unless
-    /// `always` (it holds changes made here).
-    public static func replacing(_ mix: Mix, with replacement: Mix, in kept: [KeptMix], always: Bool = false, now: Date = Date()) -> [KeptMix] {
+    /// when `mix` is itself one of several changes arriving from the hub (a song at a time): a version from before them
+    /// was kept a moment ago, and nothing was changed here since.
+    /// - Parameter fromHub: `replacement` is another device's version, or a merge with one.
+    public static func replacing(_ mix: Mix, with replacement: Mix, in kept: [KeptMix], fromHub: Bool, now: Date = Date()) -> [KeptMix] {
         var list = current(kept, now: now)
-        guard !mix.hasSameContent(as: replacement) else { return list }
         let versions = list.filter { $0.reason == .replaced && $0.mix.id == mix.id }
-        if let last = versions.last {
-            if last.mix.hasSameContent(as: mix) { return list }
-            if !always, now.timeIntervalSince(last.at) < sameChangeWindow { return list }
+        let by = fromHub ? replacement.version : nil
+        let last = list.lastIndex { $0.reason == .replaced && $0.mix.id == mix.id }
+        let goesOn = last.map { list[$0].by == mix.version } ?? false
+        guard !mix.hasSameContent(as: replacement) else {
+            if let last, goesOn { list[last].by = by }
+            return list
         }
-        list.append(KeptMix(mix: mix, at: now, reason: .replaced))
+        if let last, list[last].mix.hasSameContent(as: mix)
+            || (fromHub && goesOn && now.timeIntervalSince(list[last].at) < sameChangeWindow) {
+            list[last].by = by
+            return list
+        }
+        list.append(KeptMix(mix: mix, at: now, reason: .replaced, by: by))
         let surplus = versions.count + 1 - versionsPerMix
         if surplus > 0 {
             let oldest = Set(versions.prefix(surplus).map(\.id))

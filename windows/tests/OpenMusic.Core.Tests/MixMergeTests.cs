@@ -59,6 +59,52 @@ public class MixMergeTests
     }
 
     [Fact]
+    public void AnAppWithoutPartsLosesNothingItDidNotHave()
+    {
+        var cases = Fixture("mix-merge")["oldApps"]!.AsArray();
+        Assert.True(cases.Count >= 10);
+        foreach (var c in cases)
+        {
+            var name = (string)c!["name"]!;
+            var (common, local, remote) = (MixSnapshot.Of(MixOf(c["common"])!), MixOf(c["local"])!, MixOf(c["remote"])!);
+            var madeFrom = (long?)c["madeFrom"];
+            var unseen = MixMerge.UnseenBy(remote, madeFrom, (bool?)c["coverApart"] == true, new MixParts((int)c["songParts"]!, (bool)c["coverPart"]!));
+            Assert.True((string)c["unseen"]! == unseen.ToString().ToLowerInvariant(), name);
+            var arrival = MixMerge.ArrivalOf(remote, madeFrom, own: false, local, common.Version, unseen);
+            Assert.True((string)c["arrival"]! == arrival.ToString().ToLowerInvariant(), name);
+            if (MixOf(c["expect"]) is not { } expected) continue;
+            var merged = MixMerge.Merge(MixMerge.BaseFor(common, remote, unseen), local, remote, At((long)c["now"]!));
+            Assert.True(MixMerge.SameContent(expected, merged) && expected.Updated == merged.Updated, $"{name}: {string.Join(" ", merged.Tracks.Select(t => t.ProviderID))}");
+        }
+    }
+
+    [Fact]
+    public void ReplacedVersionsAsTheSharedCasesSay()
+    {
+        var cases = Fixture("mix-merge")["replaced"]!.AsArray();
+        Assert.True(cases.Count >= 5);
+        foreach (var c in cases)
+        {
+            List<KeptMix> kept = [];
+            foreach (var step in c!["steps"]!.AsArray())
+                kept = KeptMix.Replacing(MixOf(step!["from"])!, MixOf(step["to"])!, kept, At((long)step["now"]!), (bool)step["fromHub"]!);
+            var songs = KeptMix.VersionsOf(Id, kept).Select(k => string.Join(" ", k.Mix.Tracks.Select(t => t.ProviderID))).ToList();
+            Assert.True(c["expect"]!.AsArray().Select(n => (string)n!).SequenceEqual(songs), $"{c["name"]}: {string.Join(", ", songs)}");
+            var back = KeptMix.FromNode((JsonArray)JsonNode.Parse(KeptMix.ToNode(kept).ToJsonString())!);
+            Assert.Equal(kept.Select(k => (k.Id, k.By)), back.Select(k => (k.Id, k.By)));
+        }
+    }
+
+    [Fact]
+    public void ADateAheadOfTheHubIsCorrected()
+    {
+        var cases = Fixture("mix-merge")["versions"]!.AsArray();
+        Assert.True(cases.Count >= 6);
+        foreach (var c in cases)
+            Assert.True((long)c!["expect"]! == MixMerge.VersionToSend((long)c["version"]!, (long)c["known"]!, (long)c["hubNow"]!), (string)c["name"]!);
+    }
+
+    [Fact]
     public void AVersionIsAlwaysLaterThanTheOneBefore()
     {
         Assert.Equal(At(200), MixMerge.Later(At(100), At(200)));
@@ -108,17 +154,17 @@ public class MixMergeTests
     {
         Mix a = Road(Id, "a"), ab = Road(Id, "a", "b"), abc = Road(Id, "a", "b", "c");
         // A pin or a new date alone is no other version.
-        Assert.Empty(KeptMix.Replacing(a, a, [], At(0)));
-        var kept = KeptMix.Replacing(a, ab, [], At(0));
+        Assert.Empty(KeptMix.Replacing(a, a, [], At(0), fromHub: true));
+        var kept = KeptMix.Replacing(a, ab, [], At(0), fromHub: true);
         // Song after song arriving: what was there before them is kept, not each step.
-        kept = KeptMix.Replacing(ab, abc, kept, At(60));
+        kept = KeptMix.Replacing(ab, abc, kept, At(60), fromHub: true);
         Assert.Equal([1], KeptMix.VersionsOf(Id, kept).Select(k => k.Mix.Tracks.Count));
         // Changes made here are kept whatever came before, but not twice.
-        kept = KeptMix.Replacing(ab, abc, kept, At(61), always: true);
-        kept = KeptMix.Replacing(ab, abc, kept, At(62), always: true);
+        kept = KeptMix.Replacing(ab, abc, kept, At(61), fromHub: false);
+        kept = KeptMix.Replacing(ab, abc, kept, At(62), fromHub: false);
         Assert.Equal([2, 1], KeptMix.VersionsOf(Id, kept).Select(k => k.Mix.Tracks.Count));
         // At most ten, the oldest go.
-        for (var n = 0; n < 12; n++) kept = KeptMix.Replacing(Road(Id, $"n{n}"), a, kept, At(1000 * (n + 1)));
+        for (var n = 0; n < 12; n++) kept = KeptMix.Replacing(Road(Id, $"n{n}"), a, kept, At(1000 * (n + 1)), fromHub: true);
         var versions = KeptMix.VersionsOf(Id, kept);
         Assert.Equal(10, versions.Count);
         Assert.Equal("n11", versions[0].Mix.Tracks[0].ProviderID);

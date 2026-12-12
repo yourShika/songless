@@ -11,6 +11,9 @@ public sealed class LibraryTwoDevicesTests : IDisposable
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"two-devices-{Guid.NewGuid():N}");
     private DateTimeOffset _now = At(1_765_000_000);
     private readonly Hub _hub = new();
+    /// <summary>How far the devices' clock is ahead of the hub's.</summary>
+    private int _ahead;
+    private long HubNow => _now.ToUnixTimeSeconds() - _ahead;
 
     public void Dispose()
     {
@@ -65,7 +68,7 @@ public sealed class LibraryTwoDevicesTests : IDisposable
             }
             Assert.Equal(0, Sync.GiveUpOnParts());
             Sync.SetRevision(revision);
-            foreach (var batch in Sync.PendingMixes(out _).Concat(Sync.PendingPlays()))
+            foreach (var batch in Sync.PendingMixes(out _, test.HubNow).Concat(Sync.PendingPlays()))
             {
                 test._hub.Put(name, batch);
                 Sync.Sent(batch);
@@ -182,6 +185,88 @@ public sealed class LibraryTwoDevicesTests : IDisposable
         c.Sync.Apply(records);
         Assert.False(c.Sync.NeedsEverything);
         Assert.Equal(9001, c.Mixes.Get(id)!.Tracks.Count);
+    }
+
+    /// <summary>A change as an app from before parts sends it: without <c>base</c>, from the copy it has.</summary>
+    private void PutFromOldApp(Mix mix) => _hub.Put("old", [SharedRecords.ForMix(mix)]);
+
+    [Fact]
+    public void AnAppFromBeforePartsDoesNotCutALargePlaylistShort()
+    {
+        var a = Open("a");
+        var b = Open("b");
+        var id = a.Mixes.Create("Everything", T.MakeTracks(900, "s")).Id;
+        a.Meet();
+        b.Meet();
+        var onOldApp = a.Mixes.Get(id)!;
+        Later();
+        a.Mixes.Add(T.MakeTracks(9000, "s").Skip(900), id);
+        a.Meet();
+        b.Meet();
+        Later();
+        // It still has 900 songs and adds one.
+        PutFromOldApp(onOldApp with { Tracks = [.. onOldApp.Tracks, Song("new")], Updated = _now });
+        b.Start().Meet();
+        a.Meet();
+        b.Meet();
+        foreach (var device in new[] { a, b })
+        {
+            Assert.Equal(9001, device.Mixes.Get(id)!.Tracks.Count);
+            Assert.Empty(device.Sync.PendingMixes(out _));
+        }
+    }
+
+    [Fact]
+    public void AnAppFromBeforePartsDoesNotTakeTheCoverAway()
+    {
+        var a = Open("a");
+        var b = Open("b");
+        // Songs and cover fit only apart.
+        var id = a.Mixes.Create("Photo", T.MakeTracks(1200, "s")).Id;
+        var cover = new byte[300_000];
+        Random.Shared.NextBytes(cover);
+        a.Mixes.Edit(id, "Photo", "", cover);
+        a.Meet();
+        b.Meet();
+        Assert.Equal(cover, b.Mixes.Get(id)!.Cover);
+        Later();
+        var without = a.Mixes.Get(id)! with { Cover = null, Updated = _now };
+        PutFromOldApp(without with { Tracks = [.. without.Tracks, Song("new")] });
+        a.Meet();
+        b.Meet();
+        var c = Open("c").Meet();
+        foreach (var device in new[] { a, b, c })
+        {
+            Assert.Equal(1201, device.Mixes.Get(id)!.Tracks.Count);
+            Assert.Equal(cover, device.Mixes.Get(id)!.Cover);
+        }
+    }
+
+    [Fact]
+    public void AClockDaysAheadDoesNotWinOverLaterChanges()
+    {
+        var a = Open("a");
+        var b = Open("b");
+        var id = a.Mixes.Create("Road", List("1 2")).Id;
+        a.Meet();
+        b.Meet();
+        Later();
+        // This device's clock is five days ahead while it changes the playlist.
+        _ahead = 5 * 86_400;
+        Later(_ahead);
+        a.Mixes.Add([Song("3")], id);
+        a.Meet();
+        Later(-_ahead);
+        _ahead = 0;
+        Assert.Equal(_now, a.Mixes.Get(id)!.Updated);
+        Assert.Empty(a.Sync.PendingMixes(out _));
+        b.Meet();
+        Later();
+        b.Mixes.Add([Song("4")], id);
+        Assert.Equal(_now, b.Mixes.Get(id)!.Updated);
+        b.Meet();
+        a.Meet();
+        Assert.Equal("1 2 3 4", a.Songs(id));
     }
 
     [Fact]

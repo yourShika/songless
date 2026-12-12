@@ -29,6 +29,8 @@ internal sealed class LibraryStore
 
     private readonly string _path;
     private readonly Dictionary<(string, string), LibraryRecord> _records = [];
+    /// <summary>A clear dated further ahead than this (ms) comes from a wrong clock and is limited to now.</summary>
+    private const long ClearSlack = 60_000;
     /// <summary>Plays up to this second were cleared (the marker <see cref="LibraryRecords.ClearedId"/>); 0 for never.</summary>
     private long _playsCleared;
 
@@ -37,7 +39,8 @@ internal sealed class LibraryStore
 
     private LibraryStore(string path) => _path = path;
 
-    public static LibraryStore Open(string directory)
+    /// <param name="now">Unix ms.</param>
+    public static LibraryStore Open(string directory, long now)
     {
         var store = new LibraryStore(Path.Combine(directory, FileName));
         if (File.Exists(store._path))
@@ -45,8 +48,17 @@ internal sealed class LibraryStore
             var file = JsonSerializer.Deserialize(File.ReadAllText(store._path), LibraryJsonContext.Default.LibraryFile) ?? new LibraryFile();
             store.Revision = file.Revision;
             foreach (var record in file.Records) store._records[(record.Collection, record.Id)] = record;
-            // A hub from before only stored the marker.
-            if (store._records.TryGetValue((LibraryRecords.Plays, LibraryRecords.ClearedId), out var marker)) store.ClearPlays(marker, marker.UpdatedAt);
+            // A hub from before only stored the marker, as it came.
+            if (store._records.TryGetValue((LibraryRecords.Plays, LibraryRecords.ClearedId), out var marker))
+            {
+                var limited = Limited(marker, now);
+                if (!ReferenceEquals(limited, marker))
+                {
+                    store._records[(marker.Collection, marker.Id)] = limited;
+                    store.Dirty = true;
+                }
+                store.ClearPlays(Before(limited) ?? 0);
+            }
         }
         return store;
     }
@@ -57,8 +69,9 @@ internal sealed class LibraryStore
     public List<LibraryRecord> Apply(IEnumerable<LibraryRecord> records, string deviceId, long now)
     {
         var applied = new List<LibraryRecord>();
-        foreach (var record in records)
+        foreach (var sent in records)
         {
+            var record = IsClear(sent) ? Limited(sent, now) : sent;
             var key = (record.Collection, record.Id);
             // A play cleared meanwhile that a device still sends (it was offline): gone already.
             if (IsPlay(record) && record.UpdatedAt / 1000 <= _playsCleared) continue;
@@ -79,7 +92,9 @@ internal sealed class LibraryStore
             };
             _records[key] = stored;
             applied.Add(stored);
-            if (record is { Collection: LibraryRecords.Plays, Id: LibraryRecords.ClearedId }) ClearPlays(record, now);
+            if (!IsClear(record) || Before(record) is not { } before) continue;
+            ClearPlays(before);
+            if (Before(sent) is { } asSent && asSent > before) applied.AddRange(RemoveAhead(asSent, deviceId));
         }
         if (applied.Count > 0)
         {
@@ -90,15 +105,44 @@ internal sealed class LibraryStore
     }
 
     private static bool IsPlay(LibraryRecord record) => record is { Collection: LibraryRecords.Plays, Id: not LibraryRecords.ClearedId };
+    private static bool IsClear(LibraryRecord record) => record is { Collection: LibraryRecords.Plays, Id: LibraryRecords.ClearedId };
 
-    /// <summary>Drops the plays (and their removals) a clear marker covers. The devices do the same when they get the
-    /// marker, so nothing is sent for each of them.</summary>
-    private void ClearPlays(LibraryRecord marker, long now)
+    /// <summary>The time in a clear marker, in Unix seconds.</summary>
+    private static long? Before(LibraryRecord marker) =>
+        marker.Data is { ValueKind: JsonValueKind.Object } data && data.TryGetProperty("before", out var value)
+        && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var ms) ? ms / 1000 : null;
+
+    /// <summary>A clear marker from a clock that is ahead, dated now, so it doesn't swallow the plays to come, here or on
+    /// the devices it goes to. Any other marker as it is.</summary>
+    private static LibraryRecord Limited(LibraryRecord marker, long now)
     {
-        if (marker.Data is not { ValueKind: JsonValueKind.Object } data || !data.TryGetProperty("before", out var value)
-            || value.ValueKind != JsonValueKind.Number || !value.TryGetInt64(out var before)) return;
-        // A clock far ahead must not swallow the plays to come.
-        before = Math.Min(before, now + 86_400_000) / 1000;
+        var limit = (now + ClearSlack) / 1000 * 1000;
+        if (Before(marker) is not { } before || before * 1000 <= limit) return marker;
+        return marker with
+        {
+            UpdatedAt = Math.Min(marker.UpdatedAt, limit),
+            Data = JsonDocument.Parse($$"""{"before":{{limit}}}""").RootElement.Clone(),
+        };
+    }
+
+    /// <summary>The plays already here that the clear meant but its limited time doesn't reach (dated by the same wrong
+    /// clock) become removals, which the devices get one by one.</summary>
+    private List<LibraryRecord> RemoveAhead(long before, string deviceId)
+    {
+        var removals = new List<LibraryRecord>();
+        foreach (var record in _records.Values.Where(r => IsPlay(r) && !r.Deleted && r.UpdatedAt / 1000 <= before).ToList())
+        {
+            var removal = record with { Revision = ++Revision, DeviceId = deviceId, Deleted = true, Data = null };
+            _records[(record.Collection, record.Id)] = removal;
+            removals.Add(removal);
+        }
+        return removals;
+    }
+
+    /// <summary>Drops the plays (and their removals) up to this second. The devices do the same when they get the
+    /// marker, so nothing is sent for each of them.</summary>
+    private void ClearPlays(long before)
+    {
         if (before <= _playsCleared) return;
         _playsCleared = before;
         foreach (var key in _records.Where(r => IsPlay(r.Value) && r.Value.UpdatedAt / 1000 <= before).Select(r => r.Key).ToList()) _records.Remove(key);

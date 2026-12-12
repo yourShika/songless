@@ -59,8 +59,17 @@ public sealed partial class HistoryPage : Page
         _content.Children.Add(_empty);
         _content.Children.Add(_days);
         Content = new ScrollViewer { Content = _content };
-        Loaded += (_, _) => App.Services.Player.PropertyChanged += Player_PropertyChanged;
-        Unloaded += (_, _) => App.Services.Player.PropertyChanged -= Player_PropertyChanged;
+        Loaded += (_, _) =>
+        {
+            App.Services.Player.PropertyChanged += Player_PropertyChanged;
+            App.Services.PlayLog.Changed += ShowClear;
+            ShowClear();
+        };
+        Unloaded += (_, _) =>
+        {
+            App.Services.Player.PropertyChanged -= Player_PropertyChanged;
+            App.Services.PlayLog.Changed -= ShowClear;
+        };
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e) => Draw();
@@ -70,12 +79,21 @@ public sealed partial class HistoryPage : Page
         if (e.PropertyName == nameof(PlayerController.RecentlyPlayed)) DispatcherQueue.TryEnqueue(Draw);
     }
 
+    /// <summary>Clear is there for the list, and without one for plays that still count in Stats (the list was cleared
+    /// before, or they came from another device).</summary>
+    private void ShowClear()
+    {
+        var history = App.Services.Player.RecentlyPlayed.Count > 0;
+        _clear.Content = history ? Strings.T("Clear History") : Strings.T("Clear Statistics");
+        _clear.Visibility = history || !App.Services.PlayLog.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void Draw()
     {
         var played = App.Services.Player.RecentlyPlayed;
         _days.Children.Clear();
         _empty.Visibility = played.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        _clear.Visibility = played.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ShowClear();
         var today = DateTimeOffset.Now.Date;
         var todayCount = played.Count(p => p.PlayedAt.ToLocalTime().Date == today);
         _summary.Text = played.Count == 0 ? "" : $"{Songs(played.Count)} · {Strings.Format("History_Today", "{0} today", todayCount)}";
@@ -139,6 +157,11 @@ public sealed partial class HistoryPage : Page
     /// <summary>Clear History: the list only, or the statistics with it (iOS HistoryTab).</summary>
     private async Task AskClearAsync()
     {
+        if (App.Services.Player.RecentlyPlayed.Count == 0)
+        {
+            if (await Dialogs.ShowAsync(ClearStatisticsDialog()) == ContentDialogResult.Primary) Clear(statistics: true);
+            return;
+        }
         var answer = await Dialogs.ShowAsync(ClearDialog());
         if (answer != ContentDialogResult.None) Clear(statistics: answer == ContentDialogResult.Secondary);
     }
@@ -157,6 +180,19 @@ public sealed partial class HistoryPage : Page
         DefaultButton = ContentDialogButton.Close,
     };
 
+    private static ContentDialog ClearStatisticsDialog() => new()
+    {
+        Title = Strings.T("Clear your statistics?"),
+        Content = new TextBlock
+        {
+            Text = Strings.T("Every play counted so far is removed, also on the devices that share a hub with this one. Your playlists, likes and downloads stay."),
+            TextWrapping = TextWrapping.Wrap,
+        },
+        PrimaryButtonText = Strings.T("Clear Statistics"),
+        CloseButtonText = Strings.Get("Cancel", "Cancel"),
+        DefaultButton = ContentDialogButton.Close,
+    };
+
     private void Clear(bool statistics)
     {
         var player = App.Services.Player;
@@ -165,11 +201,11 @@ public sealed partial class HistoryPage : Page
         var plays = log.Plays.ToList();
         player.ClearHistory();
         if (statistics) log.ForgetAll();
-        App.Services.Undo.Register(Strings.T("Clear History"), () =>
+        App.Services.Undo.Register(before.Count > 0 ? Strings.T("Clear History") : Strings.T("Clear Statistics"), () =>
         {
             player.MergeHistory(before);
             if (statistics) log.Restore(plays);
         });
-        ShellPage.Current.ShowNotice(Strings.T("Cleared History"), InfoBarSeverity.Informational, Strings.T("Undo"), () => ShellPage.Current.Undo());
+        ShellPage.Current.ShowNotice(before.Count > 0 ? Strings.T("Cleared History") : Strings.T("Cleared Statistics"), InfoBarSeverity.Informational, Strings.T("Undo"), () => ShellPage.Current.Undo());
     }
 }

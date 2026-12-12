@@ -6,6 +6,8 @@ struct HistoryTab: View {
     @Environment(AppModel.self) private var model
     @Environment(\.locale) private var locale
     @State private var confirmClear = false
+    /// Clear was tapped without a History: only the statistics can go.
+    @State private var statisticsOnly = false
 
     var body: some View {
         NavigationStack(path: model.path(.history)) {
@@ -41,9 +43,13 @@ struct HistoryTab: View {
             .navigationTitle("History")
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
-                if !model.player.recentlyPlayed.isEmpty {
+                // Also without a History: plays can still count in Stats (cleared before, or from other devices).
+                if !model.player.recentlyPlayed.isEmpty || !model.playLog.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Clear", role: .destructive) { confirmClear = true }
+                        Button("Clear", role: .destructive) {
+                            statisticsOnly = model.player.recentlyPlayed.isEmpty
+                            confirmClear = true
+                        }
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -52,11 +58,20 @@ struct HistoryTab: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) { AccountButton() }
             }
-            .confirmationDialog("Clear your listening history?", isPresented: $confirmClear, titleVisibility: .visible) {
-                Button("History Only", role: .destructive) { clear(statistics: false) }
-                Button("History and Statistics", role: .destructive) { clear(statistics: true) }
+            .confirmationDialog(statisticsOnly ? Text("Clear your statistics?") : Text("Clear your listening history?"),
+                                isPresented: $confirmClear, titleVisibility: .visible) {
+                if statisticsOnly {
+                    Button("Clear Statistics", role: .destructive) { clear(statistics: true) }
+                } else {
+                    Button("History Only", role: .destructive) { clear(statistics: false) }
+                    Button("History and Statistics", role: .destructive) { clear(statistics: true) }
+                }
             } message: {
-                Text("History Only: Stats and Recap stay as they are. History and Statistics: every play counted so far is removed too, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.")
+                if statisticsOnly {
+                    Text("Every play counted so far is removed, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.")
+                } else {
+                    Text("History Only: Stats and Recap stay as they are. History and Statistics: every play counted so far is removed too, also on the devices that share a hub with this one. Your playlists, likes and downloads stay.")
+                }
             }
             .openMusicDestinations()
         }

@@ -42,7 +42,8 @@ public sealed class PlayLog
     public static readonly TimeSpan SamePlay = TimeSpan.FromSeconds(90);
 
     private readonly string? _path;
-    private readonly string? _removalsPath;
+    /// <summary>play-log-removed.json; one that couldn't be opened is left as it is until the next start.</summary>
+    private readonly JsonFileStore<PlayRemovals>? _removalsFile;
     private readonly Func<DateTimeOffset> _clock;
     private readonly TimeSpan _saveDelay;
     private readonly Lock _fileLock = new();
@@ -66,8 +67,9 @@ public sealed class PlayLog
         _saveDelay = saveDelay;
         _clock = clock ?? (() => DateTimeOffset.UtcNow);
         if (path is null) return;
-        _removalsPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "play-log-removed.json");
-        Removals = LoadRemovals(_removalsPath);
+        _removalsFile = new(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "play-log-removed.json"),
+            bytes => PlayRemovals.From(System.Text.Json.Nodes.JsonNode.Parse(bytes)));
+        Removals = _removalsFile.Load() ?? new PlayRemovals();
         // A damaged file is set aside and the last good version (play-log.json.bak) read instead; a play that can't be
         // read is left out and the rest kept. Nothing is written over unseen (JsonFileStore).
         _file = JsonFileStore<List<Play>>.Lenient(path, Decode);
@@ -75,6 +77,12 @@ public sealed class PlayLog
         // Partly read: what was read is written back at once (the file as it was is kept aside), so the next start reads
         // a clean file instead of copying it aside and telling again.
         if (Problem is { PartlyRead: true, SavesBlocked: false }) Write([.. _plays], ++_version);
+        // Songless was closed right after plays were taken out, before the log itself was written: they go now.
+        var counted = Removals.Accepted(_plays);
+        if (counted.Count == _plays.Count) return;
+        Reset(counted);
+        _backUpFrom = ++_version;
+        Write([.. _plays], _version);
     }
 
     private readonly JsonFileStore<List<Play>>? _file;
@@ -269,31 +277,15 @@ public sealed class PlayLog
 
     private void SaveRemovals()
     {
-        if (_removalsPath is null) return;
+        if (_removalsFile is null) return;
         try
         {
-            JsonFileStore<PlayRemovals>.Write(_removalsPath, System.Text.Encoding.UTF8.GetBytes(Removals.ToNode().ToJsonString()));
+            _removalsFile.Save(System.Text.Encoding.UTF8.GetBytes(Removals.ToNode().ToJsonString()));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             SaveError?.Invoke(e.Message);
         }
-    }
-
-    private static PlayRemovals LoadRemovals(string path)
-    {
-        foreach (var file in new[] { path, path + ".bak" })
-        {
-            try
-            {
-                if (File.Exists(file) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file)) is { } node) return PlayRemovals.From(node);
-            }
-            catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
-            {
-                // The version before it, or none: a removed play may come back from the hub once.
-            }
-        }
-        return new PlayRemovals();
     }
 
     /// <summary>Plays were taken out on purpose: the write also replaces play-log.json.bak, so a damaged file later can't

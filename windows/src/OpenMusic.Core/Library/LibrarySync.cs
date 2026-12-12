@@ -372,8 +372,10 @@ public sealed class LibrarySync
         // Too large to come along: the cover here stays.
         if (taken.CoverMissing) mix = mix with { Cover = local?.Cover };
         var own = record.DeviceId is not null && record.DeviceId == _deviceId;
-        if (MixMerge.ArrivalOf(mix, taken.MadeFrom, own, local, known) == MixMerge.Arrival.Merge)
-            _mixes.MergeRemote(mix, _bases.GetValueOrDefault(key) is { } common && common.Version == known ? common : null);
+        // An app from before parts changed what it has of a playlist that went to the hub in parts.
+        var unseen = MixMerge.UnseenBy(mix, taken.MadeFrom, taken.CoverMissing, _parts.GetValueOrDefault(key) ?? new MixParts());
+        if (MixMerge.ArrivalOf(mix, taken.MadeFrom, own, local, known, unseen) == MixMerge.Arrival.Merge)
+            _mixes.MergeRemote(mix, MixMerge.BaseFor(_bases.GetValueOrDefault(key) is { } common && common.Version == known ? common : null, mix, unseen));
         else if (!_mixes.ApplyRemote(mix) && known == 0 && !own)
             _mixes.KeepEarlier(mix);
         return HubHas(key, version, MixSnapshot.Of(mix));
@@ -408,8 +410,11 @@ public sealed class LibrarySync
     /// <see cref="MixesPerPut"/> and about <see cref="BytesPerPut"/> each), large ones in parts (<see cref="MixRecords"/>).
     /// One too large even for that is left out (<paramref name="leftOut"/> has their names). Call <see cref="Sent"/> after
     /// each put.</summary>
-    public IReadOnlyList<IReadOnlyList<SharedRecord>> PendingMixes(out IReadOnlyList<string> leftOut)
+    /// <param name="hubNow">The hub's clock (Unix seconds): playlists dated ahead of it get its time first
+    /// (<see cref="MixStore.CorrectDates"/>).</param>
+    public IReadOnlyList<IReadOnlyList<SharedRecord>> PendingMixes(out IReadOnlyList<string> leftOut, long? hubNow = null)
     {
+        if (hubNow is { } clock) _mixes.CorrectDates(_known, clock);
         var tooLarge = new List<string>();
         leftOut = tooLarge;
         _sending.Clear();

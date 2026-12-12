@@ -42,8 +42,45 @@ private func date(_ seconds: Int64) -> Date { Date(timeIntervalSince1970: TimeIn
             var remote: Version
             var expect: String
         }
+        /// A change by an app that doesn't know parts.
+        struct OldApp: Decodable {
+            var name: String
+            var songParts: Int
+            var coverPart: Bool
+            var coverApart: Bool?
+            var madeFrom: Int64?
+            var common: Version
+            var local: Version
+            var remote: Version
+            var now: Int64
+            var unseen: String
+            var arrival: String
+            var expect: Version?
+        }
+        struct Replaced: Decodable {
+            struct Step: Decodable {
+                var now: Int64
+                var from: Version
+                var to: Version
+                var fromHub: Bool
+            }
+            var name: String
+            var steps: [Step]
+            /// The songs of the versions kept, the newest first.
+            var expect: [String]
+        }
+        struct Dated: Decodable {
+            var name: String
+            var version: Int64
+            var known: Int64
+            var hubNow: Int64
+            var expect: Int64
+        }
         var merges: [Merge]
         var arrivals: [Arrival]
+        var oldApps: [OldApp]
+        var replaced: [Replaced]
+        var versions: [Dated]
     }
 
     private let id = UUID()
@@ -68,6 +105,38 @@ private func date(_ seconds: Int64) -> Date { Date(timeIntervalSince1970: TimeIn
             let arrival = MixMerge.arrival(of: c.remote.mix(id), madeFrom: c.madeFrom, own: c.own, local: c.local?.mix(id), known: c.known)
             #expect(arrival.rawValue == c.expect, "\(c.name)")
         }
+    }
+
+    @Test func anAppWithoutPartsLosesNothingItDidNotHave() throws {
+        let cases = try JSONDecoder().decode(Cases.self, from: fixture("mix-merge")).oldApps
+        #expect(cases.count >= 10)
+        for c in cases {
+            let common = MixSnapshot(c.common.mix(id)), local = c.local.mix(id), remote = c.remote.mix(id)
+            let unseen = MixMerge.unseen(by: remote, madeFrom: c.madeFrom, coverApart: c.coverApart == true, songParts: c.songParts, coverPart: c.coverPart)
+            #expect(unseen.rawValue == c.unseen, "\(c.name)")
+            let arrival = MixMerge.arrival(of: remote, madeFrom: c.madeFrom, own: false, local: local, known: c.common.version, unseen: unseen)
+            #expect(arrival.rawValue == c.arrival, "\(c.name)")
+            guard let expected = c.expect?.mix(id) else { continue }
+            let merged = MixMerge.merge(base: MixMerge.base(common, for: remote, unseen: unseen), local: local, remote: remote, now: date(c.now))
+            #expect(merged.hasSameContent(as: expected) && merged.version == expected.version, "\(c.name): \(merged.tracks.map(\.providerID))")
+        }
+    }
+
+    @Test func replacedVersionsAsTheSharedCasesSay() throws {
+        let cases = try JSONDecoder().decode(Cases.self, from: fixture("mix-merge")).replaced
+        #expect(cases.count >= 5)
+        for c in cases {
+            var kept: [KeptMix] = []
+            for step in c.steps { kept = KeptMix.replacing(step.from.mix(id), with: step.to.mix(id), in: kept, fromHub: step.fromHub, now: date(step.now)) }
+            #expect(KeptMix.versions(of: id, in: kept).map { $0.mix.tracks.map(\.providerID).joined(separator: " ") } == c.expect, "\(c.name)")
+            #expect(try Mix.decoder.decode([KeptMix].self, from: Mix.encoder.encode(kept)) == kept)
+        }
+    }
+
+    @Test func aDateAheadOfTheHubIsCorrected() throws {
+        let cases = try JSONDecoder().decode(Cases.self, from: fixture("mix-merge")).versions
+        #expect(cases.count >= 6)
+        for c in cases { #expect(Mix.version(c.version, after: c.known, hubNow: c.hubNow) == c.expect, "\(c.name)") }
     }
 
     @Test func aVersionIsAlwaysLaterThanTheOneBefore() {
@@ -112,18 +181,18 @@ private func date(_ seconds: Int64) -> Date { Date(timeIntervalSince1970: TimeIn
     @Test func replacedVersionsAreKeptOncePerBurst() {
         let a = mix("a", id: id), ab = mix("a", "b", id: id), abc = mix("a", "b", "c", id: id)
         // A pin or a new date alone is no other version.
-        #expect(KeptMix.replacing(a, with: a, in: [], now: date(0)).isEmpty)
-        var kept = KeptMix.replacing(a, with: ab, in: [], now: date(0))
+        #expect(KeptMix.replacing(a, with: a, in: [], fromHub: true, now: date(0)).isEmpty)
+        var kept = KeptMix.replacing(a, with: ab, in: [], fromHub: true, now: date(0))
         // Song after song arriving: what was there before them is kept, not each step.
-        kept = KeptMix.replacing(ab, with: abc, in: kept, now: date(60))
+        kept = KeptMix.replacing(ab, with: abc, in: kept, fromHub: true, now: date(60))
         #expect(KeptMix.versions(of: id, in: kept).map(\.mix.tracks.count) == [1])
         // Changes made here are kept whatever came before, but not twice.
-        kept = KeptMix.replacing(ab, with: abc, in: kept, always: true, now: date(61))
-        kept = KeptMix.replacing(ab, with: abc, in: kept, always: true, now: date(62))
+        kept = KeptMix.replacing(ab, with: abc, in: kept, fromHub: false, now: date(61))
+        kept = KeptMix.replacing(ab, with: abc, in: kept, fromHub: false, now: date(62))
         #expect(KeptMix.versions(of: id, in: kept).map(\.mix.tracks.count) == [2, 1])
         // At most ten, the oldest go.
         for n in 0..<12 {
-            kept = KeptMix.replacing(mix("n\(n)", id: id), with: a, in: kept, now: date(Int64(1000 * (n + 1))))
+            kept = KeptMix.replacing(mix("n\(n)", id: id), with: a, in: kept, fromHub: true, now: date(Int64(1000 * (n + 1))))
         }
         let versions = KeptMix.versions(of: id, in: kept)
         #expect(versions.count == 10)
@@ -208,6 +277,8 @@ private func date(_ seconds: Int64) -> Date { Date(timeIntervalSince1970: TimeIn
                 let p = play(a.play)
                 #expect(removals.accepts(song: p.track.id, at: p.second, version: a.version ?? p.second) == a.counts, "\(c.name): \(a.play)")
             }
+            // A whole log at once, as at launch.
+            #expect(removals.accepted(c.log.map(play)) == c.log.map(play).filter(removals.accepts), "\(c.name)")
             #expect(try JSONDecoder().decode(PlayRemovals.self, from: JSONEncoder().encode(removals)) == removals)
         }
     }

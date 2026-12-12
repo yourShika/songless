@@ -26,12 +26,15 @@ final class PlayLog {
     @ObservationIgnored private var backUpNextSave = false
     /// Plays taken out on purpose, here or on another device.
     @ObservationIgnored private(set) var removals = PlayRemovals()
+    /// play-log-removed.json couldn't be opened at launch: it is left as it is until the next one.
+    @ObservationIgnored private var removalsBlocked = false
 
     init(file: URL? = PlayLog.defaultURL) {
         self.file = file
         guard let file else { return }
-        removals = SafeJSONFile.read(Self.removalsURL(for: file)) { data in (try JSONDecoder().decode(PlayRemovals.self, from: data), 0) }.value
-            ?? PlayRemovals()
+        let out = SafeJSONFile.read(Self.removalsURL(for: file)) { data in (try JSONDecoder().decode(PlayRemovals.self, from: data), 0) }
+        removals = out.value ?? PlayRemovals()
+        removalsBlocked = out.problem?.savesBlocked == true
         // A play that can't be read is left out and the rest kept; a damaged file is set aside and the last good
         // version (play-log.json.bak) read instead. Nothing is written over unseen (SafeJSONFile).
         let read = SafeJSONFile.read(file) { data in try PlayLog.decode(data) }
@@ -41,6 +44,14 @@ final class PlayLog {
         // a clean file instead of copying it aside and telling again.
         if let problem = read.problem, problem.partlyRead, !problem.savesBlocked, let data = try? JSONEncoder().encode(plays) {
             try? SafeJSONFile.write(data, to: file)
+        }
+        // Songless was closed right after plays were taken out, before the log itself was written: they go now.
+        let counted = removals.accepted(plays)
+        if counted.count != plays.count {
+            plays = counted
+            if loadProblem?.savesBlocked != true, let data = try? JSONEncoder().encode(plays) {
+                try? SafeJSONFile.write(data, to: file, alsoAsBackup: true)
+            }
         }
     }
 
@@ -119,7 +130,7 @@ final class PlayLog {
     }
 
     private func saveRemovals() {
-        guard let file, let data = try? JSONEncoder().encode(removals) else { return }
+        guard let file, !removalsBlocked, let data = try? JSONEncoder().encode(removals) else { return }
         do {
             try SafeJSONFile.write(data, to: Self.removalsURL(for: file), options: [.completeFileProtectionUntilFirstUserAuthentication])
         } catch {
