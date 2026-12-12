@@ -187,7 +187,7 @@ public sealed class LocalApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, posted.StatusCode);
         Assert.Equal(
             [
-                new LocalCommand.Link(new SonglessCommand.Control(SonglessCommand.Transport.Next)), new LocalCommand.Link(new SonglessCommand.SetVolume(0.3)),
+                Link("next"), new LocalCommand.SetVolume(0.3),
                 new LocalCommand.SeekTo(42.5),
             ], _host.Commands);
     }
@@ -228,21 +228,23 @@ public sealed class LocalApiTests : IAsyncLifetime
         Assert.Empty(_host.Commands);
     }
 
+    private static LocalCommand.Link Link(string link) => new(SonglessCommand.Parse(new Uri("songless://" + link))!);
+
     public static TheoryData<string, string, LocalCommand?> CommandTexts => new()
     {
         { "seek", "by=-10", new LocalCommand.SeekBy(-10) },
         { "seek", "seconds=0", new LocalCommand.SeekTo(0) },
         { "seek", "seconds=-1", null },
         { "seek", "", null },
-        { "like", "", new LocalCommand.Link(new SonglessCommand.Like()) },
+        { "like", "", Link("like") },
         { "like", "on=0", new LocalCommand.SetLiked(false) },
         { "like", "on=toggle", new LocalCommand.SetLiked(null) },
         { "like", "on=maybe", null },
         { "volume", "by=-5", new LocalCommand.VolumeBy(-0.05) },
-        { "volume", "level=50", new LocalCommand.Link(new SonglessCommand.SetVolume(0.5)) },
+        { "volume", "level=50", new LocalCommand.SetVolume(0.5) },
         { "mute", "", new LocalCommand.Mute(null) },
         { "mute", "on=1", new LocalCommand.Mute(true) },
-        { "REPEAT", "mode=one", new LocalCommand.Link(new SonglessCommand.SetRepeat(RepeatMode.One)) },
+        { "REPEAT", "mode=one", Link("repeat?mode=one") },
         { "pair", "", null },
         { "signin-callback", "", null },
     };
@@ -252,10 +254,24 @@ public sealed class LocalApiTests : IAsyncLifetime
     public void CommandsParse(string name, string query, LocalCommand? expected) =>
         Assert.Equal(expected, LocalCommand.Parse(name, ServiceLink.Query(new Uri("http://x/?" + query))));
 
-    [Fact]
-    public void EveryLinkCommandIsThereToo()
+    [Theory]
+    [InlineData("playlist?name=Road%20Trip&shuffle=1")]
+    [InlineData("mix?name=Discover%20Weekly&service=spotify")]
+    [InlineData("play?q=Rock%20%2B%20Roll%20%26%20100%25")]
+    [InlineData("open?url=https%3A%2F%2Fopen.spotify.com%2Ftrack%2Fabc")]
+    [InlineData("search?q=Queen")]
+    [InlineData("sleep?minutes=30")]
+    [InlineData("sleep?end=song")]
+    [InlineData("liked?shuffle=1")]
+    [InlineData("downloads")]
+    [InlineData("radio")]
+    [InlineData("resume")]
+    [InlineData("flow?on=1")]
+    [InlineData("private?on=0")]
+    public void ALinkAndACommandMeanTheSame(string link)
     {
-        foreach (var (link, _) in SonglessCommand.Help) Assert.True(LocalCommand.IsKnown(new Uri(link).Host), link);
+        Assert.NotNull(Link(link).Command);
+        Assert.Equal(Link(link), LocalCommand.Parse(link.Split('?')[0], ServiceLink.Query(new Uri("http://x/?" + link.Split('?').ElementAtOrDefault(1)))));
     }
 
     // MARK: WebSocket
@@ -308,7 +324,7 @@ public sealed class LocalApiTests : IAsyncLifetime
         var answer = await Read(socket);
         Assert.True(answer.GetProperty("ok").GetBoolean());
         Assert.Equal("1", answer.GetProperty("id").GetString());
-        Assert.Equal([new LocalCommand.Link(new SonglessCommand.SetShuffle(true))], _host.Commands);
+        Assert.Equal([Link("shuffle?on=1")], _host.Commands);
         await Send(socket, "nonsense");
         Assert.False((await Read(socket)).GetProperty("ok").GetBoolean());
         await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, null, CancellationToken.None);

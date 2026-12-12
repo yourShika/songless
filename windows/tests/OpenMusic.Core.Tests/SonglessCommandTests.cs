@@ -14,7 +14,7 @@ public class SonglessCommandTests
         Assert.Equal(new SonglessCommand.Sleep(30), Parse("sleep?minutes=30"));
         Assert.Equal(new SonglessCommand.Sleep(0), Parse("sleep?minutes=0"));
         Assert.Equal(new SonglessCommand.Sleep(0), Parse("sleep?minutes=off"));
-        Assert.Equal(new SonglessCommand.Sleep(null, EndOfSong: true), Parse("sleep?minutes=end"));
+        Assert.Equal(new SonglessCommand.Sleep(null, EndOfSong: true), Parse("sleep?end=song"));
         Assert.Equal(new SonglessCommand.Sleep(null), Parse("sleep"));
         Assert.Equal(new SonglessCommand.PlayLiked(true), Parse("liked?shuffle=1"));
         Assert.Equal(new SonglessCommand.PlayLiked(false), Parse("liked"));

@@ -2044,10 +2044,6 @@
     <value>Weiterspielen</value>
     <comment>Go On Playing</comment>
   </data>
-  <data name="T_39C9F90D" xml:space="preserve">
-    <value>Eine Playlist oder einen Mix nach Namen von einem Dienst abspielen (youtube, spotify, soundcloud oder songless)</value>
-    <comment>Play a playlist or mix by name from one service (youtube, spotify, soundcloud or songless)</comment>
-  </data>
   <data name="T_39F75C76" xml:space="preserve">
     <value>Weiter von {0}</value>
     <comment>Continue from {0}</comment>
@@ -5700,6 +5696,10 @@
     <value>{0} läuft bereits, reagiert aber nicht. Beende es im Task-Manager und starte es erneut.</value>
     <comment>{0} is already running but not responding. End it in Task Manager and start it again.</comment>
   </data>
+  <data name="T_AF5A3DBB" xml:space="preserve">
+    <value>Eine Playlist oder einen Mix nach Namen von einem Dienst abspielen (spotify, youtube oder soundcloud)</value>
+    <comment>Play a playlist or mix by name from one service (spotify, youtube or soundcloud)</comment>
+  </data>
   <data name="T_AFFCF2A5" xml:space="preserve">
     <value>und {0} weitere</value>
     <comment>and {0} more</comment>
@@ -6028,6 +6028,10 @@
     <value>Canvas festgelegt</value>
     <comment>Canvas set</comment>
   </data>
+  <data name="T_B9F098CD" xml:space="preserve">
+    <value>Den Schlaftimer starten (end=song: am Ende des Songs, minutes=0: aus)</value>
+    <comment>Start the sleep timer (end=song: at the end of the song, minutes=0: off)</comment>
+  </data>
   <data name="T_BA33C5CA" xml:space="preserve">
     <value>Angemeldet, aber dieses iPhone kann noch nicht synchronisieren: {0} Es versucht es weiter; unter „Einstellungen“ › „Account“ siehst du den Stand.</value>
     <comment>Signed in, but this iPhone can't sync yet: {0} It keeps trying; Settings › Account shows how it's going.</comment>
@@ -6171,10 +6175,6 @@
   <data name="T_BD785790" xml:space="preserve">
     <value>Zu „{0}“ hinzugefügt</value>
     <comment>Added to {0}</comment>
-  </data>
-  <data name="T_BD910479" xml:space="preserve">
-    <value>Den Schlaftimer starten (minutes=end: am Ende des Songs, minutes=0: aus)</value>
-    <comment>Start the sleep timer (minutes=end: at the end of the song, minutes=0: off)</comment>
   </data>
   <data name="T_BD94C134" xml:space="preserve">
     <value>Lautstärke anpassen</value>

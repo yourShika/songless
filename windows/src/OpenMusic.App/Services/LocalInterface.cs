@@ -247,6 +247,9 @@ public sealed class LocalInterface : ILocalHost
                 if (player.Current is null || !vm.CanLike) return false;
                 if ((on ?? !vm.IsLiked) != vm.IsLiked) _ = vm.ToggleLike();
                 return true;
+            case LocalCommand.SetVolume { Level: var level }:
+                Transport.VolumeHere = level;
+                return true;
             case LocalCommand.VolumeBy { Change: var change }:
                 Transport.VolumeHere += change;
                 return true;
@@ -254,10 +257,11 @@ public sealed class LocalInterface : ILocalHost
                 if ((on ?? player.Volume > 0.001) != player.Volume <= 0.001) Transport.ToggleMuteHere();
                 return true;
             case LocalCommand.Link { Command: var link }:
-                if (player.Current is null && link is SonglessCommand.Control or SonglessCommand.Radio or SonglessCommand.Sleep { EndOfSong: true }) return false;
+                if (player.Current is null && link is SonglessCommand.Control or SonglessCommand.Radio) return false;
                 if (link is SonglessCommand.Like && (player.Current is null || !vm.CanLike)) return false;
                 if (App.MainWindow is not { } window) return false;
-                if (link.StaysInBackground)
+                // Playing something leaves the window where it is; only what is there to be looked at brings it up.
+                if (link is not (SonglessCommand.Open or SonglessCommand.Search))
                 {
                     window.Shell.RunCommand(link);
                     return true;

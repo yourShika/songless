@@ -56,7 +56,7 @@ public abstract record SonglessCommand
 
     /// <summary>The command called <paramref name="name"/> with its parameters, or null when there is none or a parameter
     /// makes no sense.</summary>
-    public static SonglessCommand? Parse(string name, IReadOnlyDictionary<string, string> query)
+    private static SonglessCommand? Parse(string name, IReadOnlyDictionary<string, string> query)
     {
         string Text(string key) => (query.GetValueOrDefault(key) ?? "").Trim();
         var shuffle = query.GetValueOrDefault("shuffle") == "1";
@@ -73,11 +73,11 @@ public abstract record SonglessCommand
                 return new PlayPlaylist(query.GetValueOrDefault("name") ?? "", shuffle);
             case "open":
                 return query.GetValueOrDefault("url") is { Length: > 0 } shared && ServiceLink.Find(shared) is { } target ? new Open(target) : null;
+            case "sleep" when Text("end").Equals("song", StringComparison.OrdinalIgnoreCase): return new Sleep(null, EndOfSong: true);
             case "sleep":
                 return Text("minutes").ToLowerInvariant() switch
                 {
                     "" => new Sleep(null),
-                    "end" => new Sleep(null, EndOfSong: true),
                     "off" => new Sleep(0),
                     var minutes => Number(minutes) is >= 0 and <= MaxSleepMinutes and var m ? new Sleep(m) : null,
                 };
@@ -190,10 +190,10 @@ public abstract record SonglessCommand
         ("songless://search?q=Daft%20Punk", "Search for what you write after q="),
         ("songless://liked?shuffle=1", "Shuffle your liked songs (without shuffle=1: in order)"),
         ("songless://downloads?shuffle=1", "Shuffle your downloads (without shuffle=1: in order)"),
-        ("songless://mix?name=Discover%20Weekly&service=spotify", "Play a playlist or mix by name from one service (youtube, spotify, soundcloud or songless)"),
+        ("songless://mix?name=Discover%20Weekly&service=spotify", "Play a playlist or mix by name from one service (spotify, youtube or soundcloud)"),
         ("songless://radio", "Start the radio of the song that's playing"),
         ("songless://resume", "Go on playing where you stopped"),
-        ("songless://sleep?minutes=30", "Start the sleep timer (minutes=end: at the end of the song, minutes=0: off)"),
+        ("songless://sleep?minutes=30", "Start the sleep timer (end=song: at the end of the song, minutes=0: off)"),
         ("songless://volume?level=40", "Set the volume, 0 to 100"),
         ("songless://shuffle?on=1", "Shuffle on (on=0: off, without on: switch over)"),
         ("songless://repeat?mode=all", "Repeat the queue (mode=one: the song, mode=off: off)"),

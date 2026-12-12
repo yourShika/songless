@@ -1,12 +1,13 @@
 using System.Globalization;
 using System.Text.Json;
+using OpenMusic.Core;
 using OpenMusic.Core.Support;
 
 namespace OpenMusic.LocalApi;
 
 /// <summary>
 /// A command of the local interface: everything the <c>songless://</c> links know, under the same names and parameters,
-/// and what only makes sense here: <c>seek?seconds=|by=</c>, <c>like?on=1|0|toggle</c>, <c>volume?by=</c>, <c>mute?on=</c>.
+/// and what only makes sense here: <c>seek?seconds=|by=</c>, <c>like?on=1|0|toggle</c>, <c>volume?level=|by=</c>, <c>mute?on=</c>.
 /// </summary>
 public abstract record LocalCommand
 {
@@ -15,6 +16,8 @@ public abstract record LocalCommand
     public sealed record SeekBy(double Seconds) : LocalCommand;
     /// <summary>Null switches over.</summary>
     public sealed record SetLiked(bool? On) : LocalCommand;
+    /// <summary>0…1.</summary>
+    public sealed record SetVolume(double Level) : LocalCommand;
     /// <summary>-1…1.</summary>
     public sealed record VolumeBy(double Change) : LocalCommand;
     /// <summary>Null switches over.</summary>
@@ -42,11 +45,15 @@ public abstract record LocalCommand
                 return on.Equals("toggle", StringComparison.OrdinalIgnoreCase) ? new SetLiked(null) : Switch(on) is { } liked ? new SetLiked(liked) : null;
             case "volume" when Text("by") is { Length: > 0 } step:
                 return Number(step.TrimEnd('%')) is { } change ? new VolumeBy(Math.Clamp(change, -100, 100) / 100) : null;
+            case "volume":
+                return Number(Text("level").TrimEnd('%')) is { } level ? new SetVolume(Math.Clamp(level, 0, 100) / 100) : null;
             case "mute":
                 if (Text("on") is not { Length: > 0 } mute) return new Mute(null);
                 return Switch(mute) is { } muted ? new Mute(muted) : null;
             default:
-                return IsKnown(name) && SonglessCommand.Parse(name, query) is { } command ? new Link(command) : null;
+                // Read as the link it would be, so both always know the same.
+                var link = $"{ProductInfo.UrlScheme}://{name}?" + string.Join('&', query.Select(p => $"{Uri.EscapeDataString(p.Key)}={Uri.EscapeDataString(p.Value)}"));
+                return IsKnown(name) && SonglessCommand.Parse(new Uri(link)) is { } command ? new Link(command) : null;
         }
     }
 

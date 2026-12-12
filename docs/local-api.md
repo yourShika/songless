@@ -50,12 +50,12 @@ those need no key, but know no seeking, muting or volume steps.
 | `repeat`, `repeat?mode=off`, `all` or `one` | Repeat (without `mode`: the next one) |
 | `flow`, `flow?on=1`, `flow?on=0` | Flow |
 | `private`, `private?on=1`, `private?on=0` | Private Session |
-| `sleep?minutes=30`, `sleep?minutes=end`, `sleep?minutes=0` | Sleep timer: minutes, at the end of the song, off |
+| `sleep?minutes=30`, `sleep?end=song`, `sleep?minutes=0` | Sleep timer: minutes, at the end of the song, off |
 | `radio` | The radio of the song that's playing |
 | `liked`, `liked?shuffle=1` | Your liked songs |
 | `downloads`, `downloads?shuffle=1` | Your downloads |
 | `playlist?name=Road%20Trip` | A Songless playlist (`&shuffle=1` shuffles) |
-| `mix?name=Discover%20Weekly&service=spotify` | A playlist or mix of one service (`youtube`, `spotify`, `soundcloud`, `songless`) |
+| `mix?name=Discover%20Weekly&service=spotify` | A playlist or mix of one service (`spotify`, `youtube`, `soundcloud`) |
 | `play?q=Blinding%20Lights` | Plays the best match |
 | `search?q=Daft%20Punk` | Opens Search in the window |
 | `open?url=…` | Opens a Spotify, YouTube or SoundCloud link in the window |

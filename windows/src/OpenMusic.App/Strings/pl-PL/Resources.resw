@@ -2044,10 +2044,6 @@
     <value>Wznawiaj odtwarzanie</value>
     <comment>Go On Playing</comment>
   </data>
-  <data name="T_39C9F90D" xml:space="preserve">
-    <value>Odtwarza playlistę lub miks według nazwy z jednego serwisu (youtube, spotify, soundcloud lub songless)</value>
-    <comment>Play a playlist or mix by name from one service (youtube, spotify, soundcloud or songless)</comment>
-  </data>
   <data name="T_39F75C76" xml:space="preserve">
     <value>Kontynuuj z {0}</value>
     <comment>Continue from {0}</comment>
@@ -5704,6 +5700,10 @@
     <value>Aplikacja {0} jest już uruchomiona, ale nie odpowiada. Zakończ ją w Menedżerze zadań i uruchom ponownie.</value>
     <comment>{0} is already running but not responding. End it in Task Manager and start it again.</comment>
   </data>
+  <data name="T_AF5A3DBB" xml:space="preserve">
+    <value>Odtwarza playlistę lub miks według nazwy z jednego serwisu (spotify, youtube lub soundcloud)</value>
+    <comment>Play a playlist or mix by name from one service (spotify, youtube or soundcloud)</comment>
+  </data>
   <data name="T_AFFCF2A5" xml:space="preserve">
     <value>i {0} więcej</value>
     <comment>and {0} more</comment>
@@ -6032,6 +6032,10 @@
     <value>Ustawiono Canvas</value>
     <comment>Canvas set</comment>
   </data>
+  <data name="T_B9F098CD" xml:space="preserve">
+    <value>Włącza wyłącznik czasowy (end=song: na końcu utworu, minutes=0: wyłączony)</value>
+    <comment>Start the sleep timer (end=song: at the end of the song, minutes=0: off)</comment>
+  </data>
   <data name="T_BA33C5CA" xml:space="preserve">
     <value>Zalogowano, ale ten iPhone nie może jeszcze synchronizować: {0} Będzie próbować dalej; postęp zobaczysz w Ustawienia › Konto.</value>
     <comment>Signed in, but this iPhone can't sync yet: {0} It keeps trying; Settings › Account shows how it's going.</comment>
@@ -6175,10 +6179,6 @@
   <data name="T_BD785790" xml:space="preserve">
     <value>Dodano do „{0}”</value>
     <comment>Added to {0}</comment>
-  </data>
-  <data name="T_BD910479" xml:space="preserve">
-    <value>Włącza wyłącznik czasowy (minutes=end: na końcu utworu, minutes=0: wyłączony)</value>
-    <comment>Start the sleep timer (minutes=end: at the end of the song, minutes=0: off)</comment>
   </data>
   <data name="T_BD94C134" xml:space="preserve">
     <value>Wyrównywanie głośności</value>
