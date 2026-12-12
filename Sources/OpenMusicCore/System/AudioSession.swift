@@ -438,7 +438,7 @@ public final class AudioSessionController {
             }
             if policy.interruptionBegan(isPlayingLocally: player.isPlaying && isLocal, appWasSuspended: reason == .appWasSuspended) {
                 pausingForInterruption = true
-                player.pause()
+                player.pauseHere()
                 pausingForInterruption = false
             }
         case .ended:

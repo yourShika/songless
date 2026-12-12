@@ -244,6 +244,18 @@ public final class PlayerController {
     var adjustingEngines: [any SongAdjustingEngine] { providers.values.compactMap { $0.playbackEngine as? any SongAdjustingEngine } }
     func songSettingsChanged() { notify(.timing) }
 
+    // Playing in sync (PlayerSync.swift, and the extension at the end of this file).
+    private var syncGate: (any SyncGate)?
+    /// The player moves by the group's order: nobody is told.
+    @ObservationIgnored private var syncOrdered = false
+    @ObservationIgnored private var syncAtEnd = false
+    /// The song is to play, but waits, silent, for the moment it starts everywhere.
+    @ObservationIgnored private var syncWaits = false
+    /// The song is loading or being put in place, and where it was asked for meanwhile.
+    @ObservationIgnored private var syncLoads = false
+    @ObservationIgnored private var syncPlace: TimeInterval?
+    @ObservationIgnored private var syncError: (any Error)?
+
     public static let maxRecentlyPlayed = 100
     public static let maxRadioBatch = 25
     public static let maxCrossfade: TimeInterval = 12
@@ -687,6 +699,7 @@ public final class PlayerController {
 
     /// Stop and empty the queue.
     public func clearQueue() {
+        syncGate?.stopped()
         activeEngine?.stop()
         resetQueueState()
         queue = []
@@ -713,6 +726,7 @@ public final class PlayerController {
     }
 
     public func pause() {
+        if let syncGate { return syncPause(syncGate) }
         if isWaitingForConnection {
             // Paused: the song stays where it is, also once the network is back.
             endConnectionWait()
@@ -741,6 +755,7 @@ public final class PlayerController {
             if !queue.isEmpty { startEntry(at: 0) }
             return
         }
+        if let syncGate { return syncGate.resumes() }
         if pendingRadioAdvance != nil {
             // The listener already moved past this track; play the next one once radio delivers it.
             pendingRadioAdvance = true
@@ -773,6 +788,7 @@ public final class PlayerController {
 
     /// Stop playback but keep the queue. Play resumes the current entry from the start.
     public func stop() {
+        syncGate?.stopped()
         activeEngine?.stop()
         cancelLoad()
         endConnectionWait()
@@ -793,7 +809,7 @@ public final class PlayerController {
     /// The soft Next: asks the engine to blend into the next song, which `startEntry` then adopts. Nothing happens (and
     /// Next is instant, as ever) when it isn't on, nothing plays, or the next song isn't ready.
     private func blendIntoNext() {
-        guard songSettings.softNext, state == .playing, pendingLoad == nil, !needsLoad, let engine = activeEngine as? any SongAdjustingEngine,
+        guard syncGate == nil, songSettings.softNext, state == .playing, pendingLoad == nil, !needsLoad, let engine = activeEngine as? any SongAdjustingEngine,
               let next = nextIndex(wrapping: repeatMode == .all) else { return }
         let track = queue[next].track
         guard providers[track.provider]?.playbackEngine === engine else { return }
@@ -821,6 +837,7 @@ public final class PlayerController {
 
     public func seek(to seconds: TimeInterval) {
         let target = max(0, min(seconds, duration ?? .greatestFiniteMagnitude))
+        if let syncGate { return syncSeek(syncGate, to: target) }
         // Back into the song after Next at the end of the queue (or after its end): it plays on, and the radio still
         // being fetched only fills Up Next.
         let playsOn = pendingRadioAdvance == true
@@ -897,6 +914,7 @@ public final class PlayerController {
     /// Put back a saved queue, paused at the saved position. Nothing is resolved or loaded until Play,
     /// so launch stays instant and offline-safe.
     public func restore(_ snapshot: PlayerSnapshot) {
+        syncGate?.stopped()
         activeEngine?.stop()
         activeEngine = nil
         resetQueueState()
@@ -957,7 +975,7 @@ public final class PlayerController {
             queue[index].track = other
             track = other
             notify(.queue)
-        case .unavailable(let message)?:
+        case .unavailable(let message)? where syncGate == nil:
             return playOffline(from: index, position: startAt, autoplay: autoplay, message: message, reason: reason)
         default:
             break
@@ -969,6 +987,7 @@ public final class PlayerController {
         loadAutoplays = autoplay
         cancelLoad()
         let token = loadToken
+        syncStarts(at: index, position: startAt, plays: autoplay)
 
         guard let provider = providers[track.provider] else {
             notify(.track)
@@ -996,8 +1015,10 @@ public final class PlayerController {
             guard !Task.isCancelled, let start = self?.takePendingLoad(token) else { return }
             do {
                 let position = self?.startPosition(engine, track, asked: start.position) ?? start.position
-                try await engine.load(track, startAt: position, autoplay: start.autoplay)
+                try self?.checkSync(engine, track)
+                try await engine.load(track, startAt: position, autoplay: start.autoplay && self?.syncGate == nil)
                 guard let self, token == self.loadToken else { return }
+                if self.syncGate != nil { guard try await self.syncReady(engine, token: token) else { return } }
                 self.updatePrepareNext()
                 self.extendWithRadioIfNeeded()
                 self.addDiscoveries()
@@ -1057,6 +1078,7 @@ public final class PlayerController {
     /// connection (`lost`) is tried again a few times first.
     private func handleLoadFailure(_ message: String, token: Int, lost: Bool = false) {
         guard token == loadToken else { return }
+        if let syncGate { return syncFailed(syncGate, message) }
         if lost, let i = currentIndex {
             connectionTrouble = currentTime
             if connectionTries < ConnectionWait.retries.count {
@@ -1212,8 +1234,11 @@ public final class PlayerController {
             // `.ended` is decided by the controller (repeat, autoplay, sleep timer), not the engine.
             guard s != .ended, s != state else { return }
             if s == .idle && currentEntry != nil && !needsLoad { return }
+            // Cued for the moment it starts everywhere.
+            if syncWaits, s == .paused { return }
             state = s
             if s == .playing {
+                syncWaits = false
                 loadAutoplays = true
                 // After a connection failure a moment of sound proves nothing yet (`.time` below).
                 if connectionTrouble == nil { songPlays() }
@@ -1255,7 +1280,8 @@ public final class PlayerController {
     /// can't play), asked once per entry; else skip as usual.
     private func substituteOrSkip(_ message: String, error: (any Error)?, token: Int) {
         guard token == loadToken else { return }
-        if !online, let i = currentIndex {
+        syncError = error
+        if !online, syncGate == nil, let i = currentIndex {
             connectionTrouble = currentTime
             // The song's copy on the device plays on from here (tried once), else the next one there is.
             if offlineFailed.insert(queue[i].uid).inserted, case .play? = beforeLoad?(queue[i].track) {
@@ -1284,16 +1310,18 @@ public final class PlayerController {
             if let stand, let at = self.queue.firstIndex(where: { $0.uid == entry.uid }), self.providers[stand.provider] != nil {
                 self.queue[at].track = stand
                 self.notify(.queue)
-                self.startEntry(at: at, startAt: position, autoplay: autoplay)
+                self.ordered { self.startEntry(at: at, startAt: position, autoplay: autoplay) }
             } else {
                 // Without a network by now: as any song offline.
-                if !self.online { return self.substituteOrSkip(message, error: error, token: token) }
+                if !self.online, self.syncGate == nil { return self.substituteOrSkip(message, error: error, token: token) }
                 self.handleLoadFailure(message, token: token, lost: lost)
             }
         }
     }
 
     private func trackFinished() {
+        syncAtEnd = true
+        defer { syncAtEnd = false }
         songPlays()
         if sleepTimer == .endOfTrack {
             sleepTimer = .off
@@ -1304,6 +1332,7 @@ public final class PlayerController {
             }
             return
         }
+        if repeatMode == .one, syncGate != nil, let again = currentIndex { return startEntry(at: again) }
         if repeatMode == .one {
             listenedSeconds = 0
             playRecorded = false
@@ -1336,7 +1365,7 @@ public final class PlayerController {
     /// cursor moves and Play loads it later.
     private func go(to index: Int, autoplay: Bool) {
         guard queue.indices.contains(index) else { return }
-        if needsLoad && !autoplay {
+        if needsLoad && !autoplay && syncGate == nil {
             clearRadioAdvance()
             currentIndex = index
             currentTime = 0
@@ -1354,7 +1383,7 @@ public final class PlayerController {
         guard currentIndex != nil else { return }
         if let next = nextIndex(wrapping: repeatMode == .all) {
             go(to: next, autoplay: shouldPlay)
-        } else if needsLoad {
+        } else if needsLoad || leavesQueueToOthers {
             return
         } else if autoplay {
             pendingRadioAdvance = shouldPlay
@@ -1382,6 +1411,8 @@ public final class PlayerController {
         state = .ended
         currentTime = 0
         notify(.state)
+        syncWaits = false
+        syncGate?.queueEnded()
     }
 
     /// Tell the engine what will play after the current entry so it can resolve and buffer it early.
@@ -1554,7 +1585,7 @@ public final class PlayerController {
 
     /// Keeps the next few discoveries in Up Next, and asks for another song's radio when they run low.
     private func addDiscoveries() {
-        guard discovers, shuffleEnabled, let index = currentIndex, queue.indices.contains(index) else { return }
+        guard !leavesQueueToOthers, discovers, shuffleEnabled, let index = currentIndex, queue.indices.contains(index) else { return }
         let start = upNextStartIndex
         let places = upNext.map { entry -> ShuffleDiscovery.Place in
             entry.isUserQueued ? .queued : entry.isDiscovery ? .discovery : .own
@@ -1604,7 +1635,7 @@ public final class PlayerController {
     // MARK: Internals: autoplay radio
 
     private func extendWithRadioIfNeeded() {
-        guard autoplay, repeatMode != .all, currentIndex != nil, upNext.count < 2 else { return }
+        guard !leavesQueueToOthers, autoplay, repeatMode != .all, currentIndex != nil, upNext.count < 2 else { return }
         requestRadio()
     }
 
@@ -1891,5 +1922,240 @@ public final class PlayerController {
             await Task.yield()
             if load == loadTask && radio == radioTask && discovered == discoveryTask { return }
         }
+    }
+}
+
+// MARK: - Playing in sync with other devices (PlayerSync.swift)
+
+extension PlayerController {
+    public var isInSync: Bool { syncGate != nil }
+
+    private var timedEngines: [any TimedPlaybackEngine] {
+        var seen: Set<ObjectIdentifier> = []
+        return providers.values.compactMap { $0.playbackEngine as? any TimedPlaybackEngine }.filter { seen.insert(ObjectIdentifier($0)).inserted }
+    }
+
+    private var leavesQueueToOthers: Bool { syncGate?.extends == false }
+
+    /// From now on songs start and stop with the other devices. What makes a song different here (own tempo, own start
+    /// and end, crossfade, Flow, Skip Silence) rests meanwhile.
+    public func startSync(_ gate: any SyncGate) {
+        syncGate = gate
+        for engine in timedEngines { engine.inTime = true }
+        adjustmentsDidChange()
+    }
+
+    /// The player is this device's own again. What waited for its moment plays now, unless `pause`.
+    public func endSync(pause: Bool) {
+        guard syncGate != nil else { return }
+        syncGate = nil
+        let waited = syncWaits, loads = syncLoads
+        syncWaits = false
+        syncLoads = false
+        let place = syncPlace ?? currentTime
+        syncPlace = nil
+        for engine in timedEngines { engine.inTime = false }
+        adjustmentsDidChange()
+        if pause {
+            self.pause()
+            // Silent already: the engine has nothing new to say.
+            if state == .loading, !needsLoad { setState(.paused) }
+        } else if waited, let i = currentIndex {
+            // Still loading to stay silent: again, to play.
+            if loads { startEntry(at: i, startAt: place, reason: .again) } else {
+                activeEngine?.seek(to: place)
+                resume()
+            }
+        }
+        updatePrepareNext()
+        extendWithRadioIfNeeded()
+    }
+
+    /// The group's queue, and its song at `index` made ready at `position`, silent. Entries that are there already keep
+    /// what is known of them (who queued them, from where).
+    public func syncLoad(_ tracks: [Track], at index: Int, position: TimeInterval, plays: Bool, repeatMode mode: RepeatMode) {
+        guard tracks.indices.contains(index) else { return }
+        let entries = adopt(tracks)
+        let here = Set(queue.map(\.uid))
+        if !entries.contains(where: { here.contains($0.uid) }) {
+            keepEarlierQueue(replacedBy: entries)
+            queueIsPrivate = isPrivate
+            resetQueueState()
+            shuffleEnabled = false
+            discovers = false
+        }
+        queue = entries
+        currentIndex = nil
+        if repeatMode != mode { repeatMode = mode }
+        notify(.queue)
+        ordered { startEntry(at: index, startAt: max(0, position), autoplay: plays) }
+    }
+
+    /// The group's queue around the song that stays.
+    public func syncQueue(_ tracks: [Track], at index: Int, repeatMode mode: RepeatMode) {
+        guard tracks.indices.contains(index) else { return }
+        queue = adopt(tracks, current: index)
+        currentIndex = index
+        if repeatMode != mode { repeatMode = mode }
+        queueDidChange()
+    }
+
+    /// The loaded song ready at another place, silent.
+    public func syncCue(at position: TimeInterval, plays: Bool) {
+        guard let i = currentIndex else { return }
+        syncWaits = plays
+        loadAutoplays = plays
+        if syncLoads || pendingLoad != nil || searchesStandIn {
+            // It goes there once the song is there.
+            pendingLoad?.position = position
+            syncPlace = position
+            currentTime = position
+            return
+        }
+        guard !needsLoad, state != .ended, state != .failed, state != .idle, let engine = activeEngine as? any TimedPlaybackEngine else {
+            return ordered { startEntry(at: i, startAt: position, autoplay: plays, reason: state == .ended ? .turn : .again) }
+        }
+        waitHere(plays: plays)
+        currentTime = position
+        lastTickTime = position
+        notify(.timing)
+        let token = loadToken
+        Task { [weak self] in
+            let cued = await engine.cue(at: position)
+            guard let self, token == self.loadToken, let gate = self.syncGate, let cued else { return }
+            if cued { gate.loaded() } else {
+                // Its stream died: loaded again.
+                self.ordered { self.startEntry(at: i, startAt: position, autoplay: plays, reason: .again) }
+            }
+        }
+    }
+
+    /// The song cued at `position` is heard in `delay` seconds.
+    public func syncStart(at position: TimeInterval, in delay: TimeInterval) {
+        guard !syncLoads, let engine = activeEngine as? any TimedPlaybackEngine else { return }
+        waitHere(plays: true)
+        engine.play(at: position, in: delay)
+    }
+
+    /// Where the song is, exactly; nil while nothing is heard.
+    public var syncPosition: TimeInterval? {
+        guard !syncWaits, !syncLoads, state == .playing else { return nil }
+        return (activeEngine as? any TimedPlaybackEngine)?.preciseTime
+    }
+
+    public func syncBend(_ rate: Double) { (activeEngine as? any TimedPlaybackEngine)?.bend(rate) }
+
+    /// The song loaded, but isn't what the others play.
+    public func syncRefuse(_ why: any Error) {
+        guard let syncGate else { return }
+        syncError = why
+        syncFailed(syncGate, why.localizedDescription)
+    }
+
+    /// Stops on this device alone (a call, the headphones unplugged): the others play on, and Play comes back in.
+    /// Without a group the same as `pause()`.
+    public func pauseHere() {
+        guard syncGate != nil else { return pause() }
+        syncWaits = false
+        loadAutoplays = false
+        activeEngine?.pause()
+        setState(.paused)
+    }
+
+    private func waitHere(plays: Bool) {
+        syncWaits = plays
+        loadAutoplays = plays
+        setState(plays ? .loading : .paused)
+    }
+
+    private func ordered(_ action: () -> Void) {
+        syncOrdered = true
+        action()
+        syncOrdered = false
+    }
+
+    /// The group's songs as this queue's entries.
+    private func adopt(_ tracks: [Track], current: Int? = nil) -> [QueueEntry] {
+        learnCatalogDurations(tracks)
+        func key(_ track: Track) -> String { track.extra["substituteFor"] ?? track.id }
+        var here: [String: [QueueEntry]] = [:]
+        for entry in queue.reversed() where current == nil || entry.uid != currentEntry?.uid { here[key(entry.track), default: []].append(entry) }
+        return tracks.enumerated().map { i, track in
+            if i == current, let playing = currentEntry { return playing }
+            return here[key(track)]?.popLast() ?? QueueEntry(track: withKnownDuration(track))
+        }
+    }
+
+    // Hooks of the player
+
+    /// The listener (or the player itself) started a song: the others follow.
+    private func syncStarts(at index: Int, position: TimeInterval, plays: Bool) {
+        syncPlace = nil
+        syncError = nil
+        syncLoads = syncGate != nil
+        guard let syncGate else { return }
+        syncWaits = plays
+        if !syncOrdered { syncGate.starts(index, position: position, plays: plays, atEnd: syncAtEnd) }
+    }
+
+    private func checkSync(_ engine: any PlaybackEngine, _ track: Track) throws {
+        guard syncGate != nil else { return }
+        if !track.isPlayable || !(engine is any TimedPlaybackEngine) { throw NotTimedError(provider: track.provider) }
+    }
+
+    /// The song has loaded: put where it was asked for meanwhile, ready to start. False when another one took its place.
+    private func syncReady(_ engine: any PlaybackEngine, token: Int) async throws -> Bool {
+        guard let engine = engine as? any TimedPlaybackEngine else { return true }
+        while true {
+            let place = syncPlace ?? currentTime
+            syncPlace = nil
+            let cued = await engine.cue(at: place)
+            guard token == loadToken, let gate = syncGate else { return false }
+            if syncPlace != nil { continue }
+            guard let cued else { return false }
+            guard cued else { throw ProviderError.unplayable("the stream ended") }
+            syncLoads = false
+            gate.loaded()
+            return token == loadToken
+        }
+    }
+
+    private func syncPause(_ gate: any SyncGate) {
+        syncWaits = false
+        gate.paused()
+        pendingLoad?.autoplay = false
+        loadAutoplays = false
+        guard !needsLoad else { return }
+        activeEngine?.pause()
+        setState(.paused)
+    }
+
+    private func syncSeek(_ gate: any SyncGate, to target: TimeInterval) {
+        if syncLoads || pendingLoad != nil || searchesStandIn {
+            pendingLoad?.position = target
+            syncPlace = target
+        } else if state == .playing || state == .buffering {
+            waitHere(plays: true)
+            activeEngine?.pause()
+        }
+        currentTime = target
+        lastTickTime = target
+        notify(.timing)
+        gate.seeks(to: target)
+    }
+
+    /// A song that can't play here doesn't move the queue on: the others play it.
+    private func syncFailed(_ gate: any SyncGate, _ message: String) {
+        consecutiveFailures = 0
+        syncWaits = false
+        syncLoads = false
+        loadAutoplays = false
+        lastError = message
+        if let track = currentEntry?.track { onLoadFailure?(track, message) }
+        activeEngine?.stop()
+        needsLoad = true
+        state = .failed
+        notify(.state)
+        gate.failed(syncError)
     }
 }

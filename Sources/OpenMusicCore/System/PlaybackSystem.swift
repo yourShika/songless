@@ -97,12 +97,12 @@ public final class PlaybackSystem {
         // The device we were playing through: the preferred one if it was in use, else the old default.
         let inUse = player.outputDeviceUID ?? previousDefaultUID
         guard let inUse, removed.contains(where: { $0.uid == inUse }) else { return }
-        if player.isPlaying { player.pause() }
+        if player.isPlaying { player.pauseHere() }
     }
 
     private func headphonesUnplugged() {
         // Only matters when playing through the built-in output (the default, not a chosen external device).
         guard player.outputDeviceUID == nil || player.outputDeviceUID == outputs.defaultDeviceUID else { return }
-        if player.isPlaying { player.pause() }
+        if player.isPlaying { player.pauseHere() }
     }
 }
