@@ -122,7 +122,10 @@ public static class SelfTest
                 break;
             case "snap":
                 // "snap <file.png>": the window's content as it is now.
-                if (window.Content is FrameworkElement root)
+                // "snap mini <file.png>": the mini player's.
+                var ofMini = arg.StartsWith("mini ", StringComparison.Ordinal);
+                if (ofMini) arg = arg[5..];
+                if ((ofMini ? window.MiniPlayer?.Content : window.Content) is FrameworkElement root)
                     await Snapshotter.Save(root, Path.GetFullPath(arg), (int)root.ActualWidth, (int)root.ActualHeight, root.ActualTheme);
                 break;
             case "volume": services.Player.Volume = float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture); break;
@@ -139,6 +142,10 @@ public static class SelfTest
                 break;
             case "radio": await services.Player.PlayRadioAsync(services.Player.Current!); break;
             case "next": services.Player.Next(); break;
+            case "next-discovery":
+                // Skips to the next song Shuffle & Discover put in.
+                services.Player.Jump(services.Player.UpNext.First(q => q.IsDiscovery).Uid);
+                break;
             case "jump-last": services.Player.Jump(services.Player.Queue[^1].Uid); break;
             case "seek-end": services.Player.Seek(Math.Max(0, (services.Player.Duration ?? 0) - double.Parse(arg, System.Globalization.CultureInfo.InvariantCulture))); break;
             case "pause": services.Player.Pause(); break;

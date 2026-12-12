@@ -47,15 +47,17 @@
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock AutomationProperties.AutomationId="BarTitle" Text="{x:Bind ViewModel.Title, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" MaxLines="1" />
                     <!-- The artist, and which service plays the song: a small mark, its name in the tooltip. -->
-                    <Grid ColumnSpacing="6">
+                    <Grid>
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <ContentPresenter x:Name="ServiceMark" Width="12" Height="12" VerticalAlignment="Center"
+                        <ContentPresenter x:Name="ServiceMark" Width="12" Height="12" Margin="0,0,6,0" VerticalAlignment="Center"
                                           ToolTipService.ToolTip="{x:Bind ViewModel.ServiceName, Mode=OneWay}"
                                           AutomationProperties.Name="{x:Bind ViewModel.ServiceName, Mode=OneWay}" />
-                        <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Artist, Mode=OneWay}" Style="{StaticResource CardSubtitleTextStyle}" VerticalAlignment="Center" />
+                        <controls:DiscoveryBadge x:Name="Discovery" Grid.Column="1" Margin="0,0,6,0" Visibility="{x:Bind ViewModel.IsDiscovery, Mode=OneWay}" />
+                        <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.Artist, Mode=OneWay}" Style="{StaticResource CardSubtitleTextStyle}" VerticalAlignment="Center" />
                     </Grid>
                 </StackPanel>
             </Grid>

@@ -33,6 +33,8 @@ public sealed partial class AppSettings
         [JsonPropertyName("lyricsStyle")] public string LyricsStyle { get; set; } = "classic";
         /// <summary>Full-screen lyrics show the cover, the song and its controls on the left.</summary>
         [JsonPropertyName("fullscreenCover")] public bool FullscreenCover { get; set; } = true;
+        /// <summary>What plays next at the right edge of full screen.</summary>
+        [JsonPropertyName("fullscreenQueue")] public bool FullscreenQueue { get; set; } = true;
         /// <summary>The first-run setup was finished or skipped, or this install was in use before it existed; it never
         /// shows again by itself (an update doesn't reset it).</summary>
         [JsonPropertyName("welcomeDone")] public bool WelcomeDone { get; set; }

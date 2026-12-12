@@ -7,6 +7,7 @@ import Foundation
 /// ("歌ってみた") are their own videos. So any video counts when its title names the song (and the artist) clearly,
 /// the kind of recording is the same (a cover stays a cover, a nightcore edit a nightcore edit), and it is no lyric
 /// video, audio upload, hour-long loop or game play. Whether its picture moves is checked later, on the clip itself.
+/// (Windows: `CanvasMatching.cs`, same rules; both read `Fixtures/canvas-matching.json`.)
 public enum CanvasMatching {
     /// A video found for a song: how well it fits (higher is better), and why.
     public struct Pick: Sendable, Hashable {
@@ -31,6 +32,18 @@ public enum CanvasMatching {
 
     static func fold(_ text: String) -> String {
         text.precomposedStringWithCompatibilityMapping.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
+            .replacingOccurrences(of: "ł", with: "l").replacingOccurrences(of: "ø", with: "o").replacingOccurrences(of: "ß", with: "s")
+    }
+
+    /// A title without who else is on it: "feat. X", "FIT. X, Y" (Polish), "(prod. by Z)". Videos name them in other
+    /// ways or not at all. What follows after a dash or a bracket stays ("A ft. B - Song").
+    static func withoutCredits(_ title: String) -> String {
+        let credit = #"(?:feat\.|ft\.|fit\.|prod\.(?:\s*by\b)?|(?:feat|ft|featuring|prod(?:uced)?\s+by)\b)"#
+        let bracketed = title.replacingOccurrences(of: #"[(\[]\s*"# + credit + #"[^)\]]*[)\]]"#, with: " ",
+                                                   options: [.regularExpression, .caseInsensitive])
+        let bare = bracketed.replacingOccurrences(of: #"\s"# + credit + #".*?(?=\s[-–—]\s|[(\[|/／【]|$)"#, with: " ",
+                                                  options: [.regularExpression, .caseInsensitive])
+        return bare.trimmingCharacters(in: .whitespaces).isEmpty ? title : bare
     }
 
     static func words(_ text: String) -> [String] { SongMatching.words(text) }
@@ -190,20 +203,40 @@ public enum CanvasMatching {
 
     /// What to search for: an upload's title words; else the song's name, its version and the main artist.
     public static func query(for song: Track) -> String {
+        query(for: song, versions: true)
+    }
+
+    /// The searches to try, one after the other until one finds a video: the song's own name; then, for a sped up or
+    /// slowed song, the original (its picture fits just as well), else the title exactly as written.
+    public static func queries(for song: Track) -> [String] {
+        let first = query(for: song)
+        let second = isOtherSpeed(song) ? query(for: song, versions: false)
+            : ([song.artists.first?.name, song.title].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " ")
+        return [first, second].reduce(into: []) { all, q in if !q.isEmpty, !all.contains(q) { all.append(q) } }
+    }
+
+    /// Sped up or slowed, and nothing else: the same song at another speed.
+    static func isOtherSpeed(_ song: Track) -> Bool {
+        let kinds = versions(song.title)
+        return !kinds.isEmpty && kinds.isSubset(of: ["sped up", "slowed"])
+    }
+
+    private static func query(for song: Track, versions named: Bool) -> String {
+        let title = withoutCredits(song.title)
         if isUpload(song) {
             var seen = Set<String>()
-            return words(song.title.precomposedStringWithCompatibilityMapping)
-                .filter { let f = fold($0); return !junk.contains(f) && !subtitleWords.contains(f) && seen.insert(f).inserted }
+            return words(title.precomposedStringWithCompatibilityMapping)
+                .filter { let f = fold($0); return !junk.contains(f) && !subtitleWords.contains(f) && (named || !versionWords.contains(f)) && seen.insert(f).inserted }
                 .joined(separator: " ")
         }
-        var name = song.title
+        var name = title
         for (open, close) in [("(", ")"), ("[", "]")] {
             while let a = name.firstIndex(of: Character(open)), let b = name[a...].firstIndex(of: Character(close)) {
                 name.removeSubrange(a...b)
             }
         }
         if let r = name.range(of: " - ") { name = String(name[..<r.lowerBound]) }
-        let parts = [name.trimmingCharacters(in: .whitespaces)] + versions(song.title).sorted() + [song.artists.first?.name].compactMap { $0 }
+        let parts = [name.trimmingCharacters(in: .whitespaces)] + (named ? versions(song.title).sorted() : []) + [song.artists.first?.name].compactMap { $0 }
         return parts.filter { !$0.isEmpty }.joined(separator: " ")
     }
 
@@ -233,7 +266,8 @@ public enum CanvasMatching {
         return !song.artists.contains { fold($0.name) == name }
     }
 
-    public static func score(_ video: Track, for song: Track) -> Result<Pick, Rejection> {
+    /// With `otherSpeed`, the original's official video stands for a sped up or slowed song: the Canvas is silent.
+    public static func score(_ video: Track, for song: Track, otherSpeed: Bool = false) -> Result<Pick, Rejection> {
         func no(_ why: String) -> Result<Pick, Rejection> { .failure(Rejection(video: video, why: why)) }
         let kind = video.extra["musicVideoType"]
         if kind == "MUSIC_VIDEO_TYPE_PODCAST_EPISODE" { return no("podcast") }
@@ -241,10 +275,11 @@ public enum CanvasMatching {
         if isVisualizerChannel(video, for: song) { return no("visualizer") }
         let channelLine = video.artists.map(\.name).joined(separator: " ")
         if unusable(title: channelLine, duration: nil) == "game play" { return no("game play") }
-        let wanted = versions(song.title), have = versions(video.title)
+        let wanted = otherSpeed ? [] : versions(song.title), have = versions(video.title)
+        if otherSpeed, kind != "MUSIC_VIDEO_TYPE_OMV" { return no("other version, not official") }
         if wanted != have { return no("other version (\(wanted.symmetricDifference(have).sorted().joined(separator: ", ")))") }
         var difference: TimeInterval?
-        if let a = video.duration, let b = song.duration, a > 0, b > 0 {
+        if !otherSpeed, let a = video.duration, let b = song.duration, a > 0, b > 0 {
             difference = a - b
             // Videos run longer than the song (intros, outros, a story before the music); a shorter one is another cut.
             if a - b < -20 || a - b > 150 { return no("length \(a - b > 0 ? "+" : "")\(Int(a - b)) s") }
@@ -257,7 +292,7 @@ public enum CanvasMatching {
         var artists: [[String]] = []
         if isUpload(song) {
             var seen = Set<String>()
-            let want = coreWords(song.title).filter { seen.insert($0).inserted }
+            let want = coreWords(withoutCredits(song.title)).filter { seen.insert($0).inserted }
             guard !want.isEmpty else { return no("no words to match") }
             let misses = want.filter { !found($0, in: pool) }.count
             // A Japanese name and its romaji often stand side by side; a video may have only one of them.
@@ -265,7 +300,7 @@ public enum CanvasMatching {
             value += 60 - 10 * misses
             accounted = Set(want)
         } else {
-            let (base, others) = names(song.title)
+            let (base, others) = names(withoutCredits(song.title))
             let cleanBase = base.filter { !junk.contains($0) }
             var names = [cleanBase.isEmpty ? base : cleanBase]
             // "踊 - Odo": a video may give the romaji name only.
@@ -287,7 +322,8 @@ public enum CanvasMatching {
             accounted = Set(names.flatMap { $0 }).union(artists.flatMap { $0 }).union(others.flatMap { $0 })
         }
         // Words of the video's title the song doesn't account for: another song, or a lot of extras.
-        let strays = title.filter { word in !accounted.contains { matches($0, word) || matches(word, $0) } && !channel.contains(word) }
+        accounted.formUnion(coreWords(song.title))
+        let strays = coreWords(withoutCredits(video.title)).filter { word in !accounted.contains { matches($0, word) || matches(word, $0) } && !channel.contains(word) }
         value -= 4 * min(strays.count, 5)
         if let difference {
             switch abs(difference) {
@@ -329,7 +365,19 @@ public enum CanvasMatching {
             case .failure(let rejection): rejected.append(rejection)
             }
         }
+        if picks.isEmpty, isOtherSpeed(song) {
+            for video in videos where video.providerID != song.providerID && !picks.contains(where: { $0.video.providerID == video.providerID }) {
+                if case .success(let pick) = score(video, for: song, otherSpeed: true) { picks.append(pick) }
+            }
+        }
         return (picks.sorted { $0.score > $1.score }, rejected)
+    }
+
+    /// The chooser's list: the videos that fit the song first, best first, then the rest as YouTube gave them.
+    public static func sorted(_ videos: [Track], for song: Track) -> [Track] {
+        let best = rank(videos, for: song).picks.map(\.video)
+        let ids = Set(best.map(\.providerID))
+        return best + videos.filter { !ids.contains($0.providerID) }
     }
 
     /// Whether the playing song is itself a video worth trying first (an official video, or an upload that isn't a

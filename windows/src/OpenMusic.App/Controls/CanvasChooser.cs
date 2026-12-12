@@ -2,6 +2,7 @@ using System.Numerics;
 using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 using OpenMusic.Providers.YouTube;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -94,7 +95,8 @@ internal sealed class CanvasChooser
         _pages.MinHeight = 520;
         _pages.Children.Add(SearchPage());
         _dialog.Content = _pages;
-        _query.Text = string.Join(' ', new[] { _song.Artists.FirstOrDefault()?.Name, _song.Title }.Where(s => !string.IsNullOrEmpty(s)));
+        // Without "(feat. …)" and the like, which keep YouTube from finding the official video.
+        _query.Text = CanvasMatching.Query(_song);
         _ = SearchAsync();
         await Dialogs.ShowAsync(_dialog);
     }
@@ -177,7 +179,8 @@ internal sealed class CanvasChooser
         _state.Text = "";
         try
         {
-            var found = await _videos.SearchAsync(wanted, CancellationToken.None);
+            // The ones that fit the song first.
+            var found = CanvasMatching.Sorted(await _videos.SearchAsync(wanted, CancellationToken.None), _song);
             _cache[wanted] = found;
             Log.Info($"canvas: chooser: \"{wanted}\" gave {found.Count} videos");
             if (wanted == FullQuery) ShowResults(found);

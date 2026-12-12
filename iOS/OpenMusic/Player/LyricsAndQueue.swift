@@ -148,10 +148,10 @@ private struct SyncedLyrics: View {
             }
             .onChange(of: active) { _, index in
                 if placedInstantly { placedInstantly = false; return }
-                guard let index else { return }
                 if let manualScrollAt, Date().timeIntervalSince(manualScrollAt) < 4 { return }
                 manualScrollAt = nil
-                withAnimation(.smooth(duration: 0.6)) { proxy.scrollTo(index, anchor: Self.anchor) }
+                // No line yet (the song starts over, or was wound back into its intro): the top.
+                withAnimation(.smooth(duration: 0.6)) { proxy.scrollTo(index ?? 0, anchor: Self.anchor) }
             }
         }
     }

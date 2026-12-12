@@ -368,7 +368,8 @@ public sealed partial class AppServices
             var source = YouTube ?? (Options.LiveCanvas ? _canvasSource ??= new YouTubeMusicProvider(new YouTubeMusicProviderOptions()) : null);
             if (source is null) return null;
             source.CanvasLog ??= text => Log.Info(text);
-            source.CanvasCheck ??= CanvasText.LyricsAsync;
+            source.CanvasCheck ??= CanvasPicture.CheckAsync;
+            source.CanvasStoryboardCheck ??= CanvasPicture.StoryboardAsync;
             source.CanvasChoices ??= Services.CanvasVideos.Choices;
             source.CanvasTrim ??= Services.CanvasVideos.TrimAsync;
             return _canvasVideos is { } known && known.Source == source ? known.Videos : (_canvasVideos = (source, new YouTubeCanvasVideos(source))).Value.Videos;

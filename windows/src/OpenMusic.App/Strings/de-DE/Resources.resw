@@ -3060,6 +3060,10 @@
     <value>Wähle „Laden“ im Menü eines Songs, um ihn auf diesem iPhone zu speichern. Geladene Songs spielen auch ohne Verbindung.</value>
     <comment>Choose Download in a song's menu to save it on this iPhone. Downloaded songs play without a connection.</comment>
   </data>
+  <data name="T_67AC1CB3" xml:space="preserve">
+    <value>Zufällig +</value>
+    <comment>Shuffle +</comment>
+  </data>
   <data name="T_67BEB618" xml:space="preserve">
     <value>{0} s</value>
     <comment>{0} s</comment>

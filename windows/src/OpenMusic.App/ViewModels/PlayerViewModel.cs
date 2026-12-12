@@ -63,6 +63,8 @@ public sealed partial class PlayerViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(PlayPauseCommand), nameof(NextCommand), nameof(PreviousCommand))]
     public partial bool HasTrack { get; set; }
     [ObservableProperty] public partial string SourceLabel { get; set; } = "";
+    /// <summary>Shuffle &amp; Discover put the current song in: the "Shuffle +" badge shows.</summary>
+    [ObservableProperty] public partial bool IsDiscovery { get; set; }
     [ObservableProperty] public partial bool IsPlaying { get; set; }
     [ObservableProperty] public partial string PlayPauseGlyphText { get; set; } = PlayGlyph;
     [ObservableProperty] public partial string PlayPauseLabel { get; set; } = Strings.T("Play");
@@ -294,6 +296,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         Artwork = track?.Artwork?.Url(600);
         if (track is { Artwork: null }) _ = FillArtworkAsync(track);
         SourceLabel = Source();
+        IsDiscovery = _player.CurrentEntry is { IsDiscovery: true };
         ServiceShortName = track?.Provider.DisplayName() ?? "";
         // A stand-in (a Spotify or SoundCloud song playing from YouTube Music) says so: iOS PlayingService.
         ServiceName = track is null ? ""
@@ -363,6 +366,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         Replace(UpNext, _player.UpNext.Select(e => new QueueRow(e)));
         Replace(History, _player.ListeningHistory.Take(30).Select(p => new QueueRow(new QueueEntry(p.Track, context: p.Context))));
         SourceLabel = Source();
+        IsDiscovery = _player.CurrentEntry is { IsDiscovery: true };
         var next = _player.UpNext.FirstOrDefault();
         UpNextHeader = next?.IsAutoplay == true ? Strings.T("Autoplay")
             : _player.CurrentContext is { Kind: not PlaybackContextKind.Autoplay } context ? $"{Strings.T("Playing Next")} · {ContextTitle(context)}"

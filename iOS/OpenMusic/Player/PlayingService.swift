@@ -33,6 +33,24 @@ struct PlayingService: Equatable {
     }
 }
 
+/// "Shuffle +": the playing song isn't from the playlist, Shuffle & Discover put it in. A small light pill before the
+/// artist (Windows: `DiscoveryBadge`).
+struct DiscoveryBadge: View {
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "shuffle").imageScale(.small)
+            Text("Shuffle +").lineLimit(1)
+        }
+        .font(.caption2.weight(.semibold))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2)
+        .background(.primary.opacity(0.14), in: .capsule)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Discovered for you")
+    }
+}
+
 /// A quiet mark of the playing song's service: its symbol, and in Now Playing its short name. Takes the color of
 /// the text around it, so it reads as part of the artist line rather than a badge.
 struct PlayingServiceMark: View {

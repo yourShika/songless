@@ -84,7 +84,8 @@ struct CanvasChooser: View {
         }
         .task {
             guard query.isEmpty else { return }
-            query = [song.artists.first?.name, song.title].compactMap { $0 }.joined(separator: " ")
+            // Without "(feat. …)" and the like, which keep YouTube from finding the official video.
+            query = CanvasMatching.query(for: song)
             search()
         }
     }
@@ -113,7 +114,8 @@ struct CanvasChooser: View {
         state = .loading
         Task {
             do {
-                let found = try await youtube.searchCanvasVideos(wanted)
+                // The ones that fit the song first.
+                let found = CanvasMatching.sorted(try await youtube.searchCanvasVideos(wanted), for: song)
                 cache[wanted] = found
                 guard wanted == fullQuery else { return }
                 results = found
