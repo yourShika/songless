@@ -68,12 +68,12 @@ final class HeldCookieProtocol: URLProtocol, @unchecked Sendable {
         let a = YTMCredentials(cookies: ["SAPISID": "a", "SID": "a"], datasyncId: "A||s")
         let b = YTMCredentials(cookies: ["SAPISID": "b", "SID": "b"], datasyncId: "B||s")
         _ = try await client.commit(a, persist: false, store: false, epoch: 1)
-        let late = Task { try await client.browse("FEmusic_liked_playlists") }
+        let late = Task { _ = try await client.browse("FEmusic_liked_playlists") }
         for _ in 0..<400 where !HeldCookieProtocol.reached { try await Task.sleep(for: .milliseconds(5)) }
         #expect(HeldCookieProtocol.reached)
         _ = try await client.commit(b, persist: false, store: false, epoch: 2)
         HeldCookieProtocol.release()
-        _ = try await late.value
+        try await late.value
         #expect(await client.cachedPages == 0, "A's late page is not kept")
         _ = try await client.browse("FEmusic_liked_playlists")
         #expect(await client.cachedPages == 1, "B's own page is")
