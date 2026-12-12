@@ -23,6 +23,7 @@ Written as Swift's `JSONEncoder` writes it: keys sorted, dates as ISO 8601 text 
 | `history` | History (the last songs, one entry each): joins the device's. |
 | `plays` | Every play the Stats and the Recap count: `{"at", "seconds", "track"}`, oldest first. A restore adds the plays that aren't there yet (the same song within 90 s is the same play); whether a play is on the Songless Hub stays on the device, so restored plays are sent to the hub (it keeps one record per play). Plays that were taken out of the statistics come back with the restore, on the other devices too. |
 | `settings` | The settings below, each as Swift writes an enum with a value: `{"bool":{"_0":true}}`, `{"number":{"_0":6}}`, `{"text":{"_0":"gentle"}}`. |
+| `shared` | Every other collection that is the same on every device ([hub/PROTOCOL.md](../hub/PROTOCOL.md) 7a, "Further collections"): `{"<collection>": {"<id>": data}}`, e.g. `{"folder": {"3C0D…": {"created": 1795500000000, "name": "Road"}}, "place": {"spotify:37i9…": {"folder": "3C0D…"}}}`. Left out when there are none; a file from before December 2026 has none. The records join the device's; the backup's wins for the same id, and what that changes counts as changed now (as for playlists). Records removed since the backup come back. A collection the app doesn't know, and a record that isn't an object, is left out. |
 
 ## Settings
 
@@ -89,6 +90,11 @@ hotkeys).
 Version 1 Windows backups also had `windows.flowSettings`, Windows' Flow settings as one JSON text
 (`{"flow", "flowDefault", "transitions", "pairTransitions", "flowPlaylists"}`). Both apps still read it (transitions
 and playlists join, as above); the keys above win when a file has both.
+
+## Adding a collection
+
+Nothing to do here: every collection declared for `SharedRecordStore` is in `shared`, unless its declaration says it
+isn't (`isInBackup: false`, for what can be fetched or measured again).
 
 ## Adding a setting
 

@@ -266,7 +266,8 @@ public sealed partial class SharedRecordStoreTests : IDisposable
 
     // MARK: Events, saving
 
-    private SharedRecordStore Store(bool saved = true, double delay = 0.01, SharedSpec[]? specs = null) =>
+    /// <summary>Saved after an hour (only by Flush), unless the test runs as the UI thread does.</summary>
+    private SharedRecordStore Store(bool saved = true, double delay = 3600, SharedSpec[]? specs = null) =>
         new(saved ? _folder : null, specs ?? Specs, () => StartTime, _ => TimeSpan.FromSeconds(delay));
 
     private string FileOf(string collection) => Path.Combine(_folder, collection + ".json");
@@ -323,7 +324,7 @@ public sealed partial class SharedRecordStoreTests : IDisposable
     [Fact]
     public void WhatCouldntBeWrittenIsWrittenLater() => MainThreadContext.Run(async () =>
     {
-        var store = Store();
+        var store = Store(delay: 0.01);
         var test = store.Get(Test);
         var failures = 0;
         var saved = false;

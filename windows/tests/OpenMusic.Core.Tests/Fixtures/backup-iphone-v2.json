@@ -77,5 +77,14 @@
     "playback.transitions" : { "text" : { "_0" : "{\"youtubeMusic:yt1\":{\"style\":\"echo\",\"beats\":4,\"outShift\":-2}}" } },
     "playback.youtubeStandIn" : { "bool" : { "_0" : false } }
   },
+  "shared" : {
+    "folder" : {
+      "3C0D8E52-9B1F-4C1A-8A55-0F6E7D8C9B0A" : { "created" : 1795500000000, "name" : "Unterwegs", "order" : 1795500000500.5 }
+    },
+    "place" : {
+      "mix:6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162" : { "folder" : "3C0D8E52-9B1F-4C1A-8A55-0F6E7D8C9B0A" },
+      "youtubeMusic:PL123" : { "cover" : "https:\/\/example.com\/c.jpg", "pinned" : 1795500001000, "title" : "Wieczór" }
+    }
+  },
   "version" : 2
 }

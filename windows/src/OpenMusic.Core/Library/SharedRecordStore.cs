@@ -37,7 +37,7 @@ public sealed class SharedRecordStore
     private readonly Dictionary<string, SharedCollection> _byName = new(StringComparer.Ordinal);
     private readonly Func<int, TimeSpan> _saveDelay;
     private readonly HashSet<string> _unsaved = new(StringComparer.Ordinal);
-    private bool _saveScheduled;
+    private CancellationTokenSource? _saveScheduled;
     /// <summary>Wait for the next write; for the writes on their way, by their number.</summary>
     private List<Action> _waiting = [];
     private readonly List<(int Number, List<Action> Done)> _writing = [];
@@ -246,18 +246,30 @@ public sealed class SharedRecordStore
     {
         if (collection.File is null) return;
         _unsaved.Add(collection.Name);
-        Schedule(_saveDelay(collection.Ledger.Records.Count));
+        _ = SaveLaterAsync(_saveDelay(collection.Ledger.Records.Count));
     }
 
-    private async void Schedule(TimeSpan delay)
+    /// <summary>Nobody waits for this one, so it says itself when something goes wrong.</summary>
+    private async Task SaveLaterAsync(TimeSpan delay)
     {
-        if (_saveScheduled) return;
-        _saveScheduled = true;
-        // Back on the caller's context (the UI thread).
-        await Task.Delay(delay);
-        if (!_saveScheduled) return; // flushed meanwhile
-        _saveScheduled = false;
-        await SaveAsync();
+        if (_saveScheduled is not null) return;
+        var scheduled = new CancellationTokenSource();
+        _saveScheduled = scheduled;
+        try
+        {
+            // Back on the caller's context (the UI thread).
+            await Task.Delay(delay, scheduled.Token);
+            _saveScheduled = null;
+            await SaveAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Flushed meanwhile.
+        }
+        catch (Exception e)
+        {
+            SaveError?.Invoke($"couldn't save the shared records: {e.Message}");
+        }
     }
 
     private sealed record Job(SharedCollection Collection, SharedLedger.Snapshot Snapshot);
@@ -312,7 +324,7 @@ public sealed class SharedRecordStore
             foreach (var (name, error) in failed) SaveError?.Invoke($"couldn't save {name}.json: {error}");
             _unsaved.UnionWith(failed.Select(f => f.Name));
             _waiting.InsertRange(0, done);
-            Schedule(TimeSpan.FromSeconds(30));
+            _ = SaveLaterAsync(TimeSpan.FromSeconds(30));
             return;
         }
         foreach (var body in done) body();
@@ -322,7 +334,9 @@ public sealed class SharedRecordStore
     public void Flush()
     {
         if (_unsaved.Count == 0 && _writing.Count == 0) return;
-        _saveScheduled = false;
+        var scheduled = _saveScheduled;
+        _saveScheduled = null;
+        scheduled?.Cancel();
         var jobs = TakeJobs();
         _lastWrite.Wait();
         _unsaved.UnionWith(Write(jobs).Select(f => f.Name));
