@@ -14,10 +14,10 @@ the key list below, the iPhone's and Windows' are the same.
 ## The weekly backup
 
 Off until switched on in Settings › Backup. A week after the last one, the app writes the same file into the folder the
-listener picked, as `Songless iPhone Backup 2026-12-12 18-30-05.json` or `Songless Windows Backup …`, and deletes its own
-files beyond the newest five; every other file in the folder stays. The iPhone does it when the app is opened or left
-(`AutoBackup.swift`, the folder is a security-scoped bookmark), Windows every hour while it runs
-(`Services/AutoBackup.cs`). The rules are `AutoBackupPlan` on both sides, tested with `Fixtures/auto-backup.json`.
+listener picked, as `Songless iPhone Backup 2026-12-12 18-30-05.json` or `Songless Windows Backup …`, and deletes the
+files this device wrote beyond the newest five; every other file in the folder stays, also another iPhone's or PC's.
+The iPhone does it when the app is opened or left (`AutoBackup.swift`, the folder is a security-scoped bookmark),
+Windows every hour while it runs (`Services/AutoBackup.cs`). The rules are `AutoBackupPlan` on both sides, tested with `Fixtures/auto-backup.json`.
 
 ## Format
 

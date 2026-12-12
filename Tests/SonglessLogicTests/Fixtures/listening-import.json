@@ -105,6 +105,29 @@
    "hidden": 0,
    "unreadable": 0,
    "plays": []
+  },
+  {
+   "name": "Songless' own private sessions",
+   "privateTimes": [
+    [
+     1614862800,
+     1614866400
+    ]
+   ],
+   "files": [
+    "[{\"ts\": \"2021-03-04T12:03:30Z\", \"ms_played\": 210000, \"master_metadata_track_name\": \"Paper Moon\", \"master_metadata_album_artist_name\": \"Blue Foxes\", \"master_metadata_album_album_name\": \"Night Rails\", \"spotify_track_uri\": \"spotify:track:1aB2cD3eF4gH5iJ6kL7mN8\", \"incognito_mode\": false}, {\"ts\": \"2021-03-04T13:03:30Z\", \"ms_played\": 210000, \"master_metadata_track_name\": \"Paper Moon\", \"master_metadata_album_artist_name\": \"Blue Foxes\", \"master_metadata_album_album_name\": \"Night Rails\", \"spotify_track_uri\": \"spotify:track:1aB2cD3eF4gH5iJ6kL7mN8\", \"incognito_mode\": false}, {\"ts\": \"2021-03-04T14:05:00Z\", \"ms_played\": 210000, \"master_metadata_track_name\": \"Paper Moon\", \"master_metadata_album_artist_name\": \"Blue Foxes\", \"master_metadata_album_album_name\": \"Night Rails\", \"spotify_track_uri\": \"spotify:track:1aB2cD3eF4gH5iJ6kL7mN8\", \"incognito_mode\": false}]",
+    "[{\"endTime\": \"2021-03-04 13:30\", \"artistName\": \"Blue Foxes\", \"trackName\": \"Regen\", \"msPlayed\": 180000}]",
+    "[{\"header\": \"YouTube Music\", \"title\": \"Watched Low Tide\", \"titleUrl\": \"https://music.youtube.com/watch?v=bbbbbbbbbb2\", \"subtitles\": [{\"name\": \"Blue Foxes - Topic\"}], \"time\": \"2021-03-04T13:00:20Z\"}, {\"header\": \"YouTube Music\", \"title\": \"Watched Regen\", \"titleUrl\": \"https://music.youtube.com/watch?v=aaaaaaaaaa1\", \"subtitles\": [{\"name\": \"Blue Foxes - Topic\"}], \"time\": \"2021-03-04T12:59:30Z\"}]"
+   ],
+   "short": 0,
+   "notSongs": 0,
+   "hidden": 3,
+   "unreadable": 0,
+   "plays": [
+    "1614859200|210|spotify|1aB2cD3eF4gH5iJ6kL7mN8|Blue Foxes|Paper Moon|Night Rails",
+    "1614862770|50|youtubeMusic|aaaaaaaaaa1|Blue Foxes|Regen|",
+    "1614866490|210|spotify|1aB2cD3eF4gH5iJ6kL7mN8|Blue Foxes|Paper Moon|Night Rails"
+   ]
   }
  ],
  "times": [

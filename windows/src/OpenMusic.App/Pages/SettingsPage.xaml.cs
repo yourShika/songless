@@ -492,15 +492,19 @@ public sealed partial class SettingsPage : Page
     }
 
     /// <summary>The whole backup as it would be saved now.</summary>
-    internal static SonglessBackup MakeBackup() => new()
+    internal static async Task<SonglessBackup> MakeBackupAsync()
     {
-        Playlists = S.Mixes.All,
-        History = S.Player.RecentlyPlayed,
-        Plays = S.PlayLog.Plays,
-        PlayImports = S.PlayImports.BackupText(),
-        Settings = BackupSettings(),
-        Shared = S.SharedRecords.Backup(),
-    };
+        var imports = await S.PlayImports.BackupTextAsync();
+        return new()
+        {
+            Playlists = S.Mixes.All,
+            History = S.Player.RecentlyPlayed,
+            Plays = S.PlayLog.Plays,
+            PlayImports = imports,
+            Settings = BackupSettings(),
+            Shared = S.SharedRecords.Backup(),
+        };
+    }
 
     /// <summary>Restores a backup: playlists replace the ones with the same id and join the rest, history and plays join
     /// (no play twice), settings are taken over.</summary>
@@ -511,13 +515,19 @@ public sealed partial class SettingsPage : Page
         var plays = S.PlayLog.Restore(backup.Plays);
         var shared = S.SharedRecords.Restore(backup.Shared);
         S.SharedRecords.Flush();
-        _ = S.PlayImports.RestoreAsync(backup.PlayImports);
+        _ = RestoreImportsAsync(backup.PlayImports);
         var languageChanged = ApplyBackupSettings(backup.Settings);
         Log.Info($"backup: restored {backup.Playlists.Count} playlists, {backup.History.Count} history entries, {plays} new plays, {shared} shared records, {backup.Settings.Count} settings (version {backup.Version})");
         var restored = F("Restored {0} playlists, your history and your settings.", backup.Playlists.Count);
         // One toast: a second one would replace the first at once. A new language needs a restart, offered there.
         if (languageChanged) ShellPage.Current?.ShowNotice(restored + " " + T("Restart Songless to switch the language."), InfoBarSeverity.Success, T("Restart Now"), Restart);
         else ShellPage.Current?.ShowNotice(restored, InfoBarSeverity.Success);
+    }
+
+    private static async Task RestoreImportsAsync(string? text)
+    {
+        if (await S.PlayImports.RestoreAsync(text) is not { } imports) Log.Error("backup: the backup's imported listening histories can't be read");
+        else if (imports > 0) Log.Info($"backup: {imports} imported listening histories restored");
     }
 
     private static nint Hwnd => App.MainWindow?.Hwnd ?? 0;
@@ -528,9 +538,9 @@ public sealed partial class SettingsPage : Page
         picker.FileTypeChoices.Add(T("Songless Backup"), [".json"]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, Hwnd);
         if (await picker.PickSaveFileAsync() is not { } file) return;
-        var backup = MakeBackup();
         try
         {
+            var backup = await MakeBackupAsync();
             await File.WriteAllTextAsync(file.Path, backup.Encode());
             ShellPage.Current.ShowNotice(F("Saved {0}", file.Name), InfoBarSeverity.Success);
         }

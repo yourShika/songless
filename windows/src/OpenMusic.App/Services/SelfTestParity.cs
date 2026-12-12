@@ -135,7 +135,7 @@ internal static class SelfTestParity
                 return true;
             case "backup-save":
                 // "backup-save <file>": writes what Save Backup… would.
-                await File.WriteAllTextAsync(arg, Pages.SettingsPage.MakeBackup().Encode());
+                await File.WriteAllTextAsync(arg, (await Pages.SettingsPage.MakeBackupAsync()).Encode());
                 Log.Info($"selftest: backup saved to {arg}");
                 return true;
             default:

@@ -6,7 +6,7 @@ import Foundation
 public enum AutoBackupPlan {
     /// Days between two backups.
     public static let interval: TimeInterval = 7 * 86_400
-    /// The files kept in the folder, per app.
+    /// The files kept in the folder, per device.
     public static let keep = 5
 
     /// The app a file comes from: an iPhone and a PC can share a folder (iCloud Drive) without taking each other's files.
@@ -31,10 +31,17 @@ public enum AutoBackupPlan {
         return "\(prefix(source))\(c.year ?? 2000)-\(two(c.month))-\(two(c.day)) \(two(c.hour))-\(two(c.minute))-\(two(c.second)).json"
     }
 
-    /// The files of this app beyond the newest `keep`. Anything with another name stays, also a backup saved by hand.
-    public static func surplus(_ names: [String], source: Source, keep: Int = AutoBackupPlan.keep) -> [String] {
-        let own = names.filter { isOwn($0, source: source) }.sorted(by: >)
+    /// The files this device wrote (`written`) beyond the newest `keep`. Everything else stays: a backup saved by hand, and
+    /// those of another iPhone or PC that shares the folder.
+    public static func surplus(_ names: [String], source: Source, written: some Sequence<String>, keep: Int = AutoBackupPlan.keep) -> [String] {
+        let mine = Set(written)
+        let own = names.filter { isOwn($0, source: source) && mine.contains($0) }.sorted(by: >)
         return Array(own.dropFirst(keep))
+    }
+
+    /// The names a device remembers as its own after it wrote `file` and deleted `gone`.
+    public static func remembered(_ written: [String], adding file: String, without gone: [String]) -> [String] {
+        Array((written.filter { $0 != file && !gone.contains($0) } + [file]).suffix(50))
     }
 
     static func isOwn(_ name: String, source: Source) -> Bool {

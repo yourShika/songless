@@ -12,7 +12,6 @@ namespace OpenMusic.Core.Library;
 /// </summary>
 public sealed class PlayImports
 {
-    private readonly string? _path;
     private readonly PlayLog _log;
     private readonly JsonFileStore<List<ImportedHistory>>? _file;
     private Task<List<ImportedHistory>>? _loading;
@@ -21,7 +20,6 @@ public sealed class PlayImports
 
     public PlayImports(string? path, PlayLog log)
     {
-        _path = path;
         _log = log;
         IsEmpty = path is null || (!File.Exists(path) && !File.Exists(JsonFileStore<List<ImportedHistory>>.BackupPathOf(path)));
         if (path is not null) _file = JsonFileStore<List<ImportedHistory>>.Lenient(path, bytes => ImportedHistories.Decode(bytes));
@@ -119,23 +117,17 @@ public sealed class PlayImports
 
     // MARK: Backup
 
-    /// <summary>The imports as a backup carries them: the file's JSON as a text, null when there are none.</summary>
-    public string? BackupText()
+    /// <summary>The imports as a backup carries them: the file's JSON as a text, null when there are none. Always from what
+    /// could be read: a damaged file's text would lose them in the backup too.</summary>
+    public async Task<string?> BackupTextAsync()
     {
-        if (IsEmpty) return null;
-        if (_loading is { IsCompletedSuccessfully: true, Result: var all }) return all.Count == 0 ? null : Encoding.UTF8.GetString(ImportedHistories.Encode(all));
-        try
-        {
-            return _path is null ? null : File.ReadAllText(_path);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
+        var all = (await LoadAsync()).ToList();
+        return all.Count == 0 ? null : await Task.Run(() => Encoding.UTF8.GetString(ImportedHistories.Encode(all)));
     }
 
-    /// <summary>Joins a backup's imports; the ones that are here stay. Returns how many came.</summary>
-    public async Task<int> RestoreAsync(string? text)
+    /// <summary>Joins a backup's imports; the ones that are here stay. Returns how many came, null when the backup's can't be
+    /// read.</summary>
+    public async Task<int?> RestoreAsync(string? text)
     {
         if (string.IsNullOrEmpty(text)) return 0;
         List<ImportedHistory> imports;
@@ -145,7 +137,7 @@ public sealed class PlayImports
         }
         catch (JsonException)
         {
-            return 0;
+            return null;
         }
         var before = (await LoadAsync()).Count;
         await PutBackAsync(imports);

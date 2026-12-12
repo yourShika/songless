@@ -19,7 +19,6 @@ import OpenMusicCore
     @ObservationIgnored private var isBlocked = false
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var writing: Task<Void, Never>?
-    @ObservationIgnored private var isWriting = false
     /// Told when the file couldn't be read in full: it is only read when something asks for it, so after the launch's own
     /// check of the other files.
     @ObservationIgnored var onProblem: ((SafeJSONFile.Problem) -> Void)?
@@ -108,9 +107,8 @@ import OpenMusicCore
     /// - Parameter isRepair: the file could be read only in part; as it was it stays as the .bak.
     private func save(isRepair: Bool = false) {
         guard let file, !isBlocked else { return }
-        let before = writing, snapshot = all, version = version
-        isWriting = true
-        writing = Task.detached(priority: .utility) { [weak self] in
+        let before = writing, snapshot = all
+        writing = Task.detached(priority: .utility) {
             await before?.value
             if snapshot.isEmpty, !isRepair {
                 try? FileManager.default.removeItem(at: file)
@@ -119,26 +117,27 @@ import OpenMusicCore
                 // Also as the .bak: what was taken out doesn't come back from there.
                 do { try SafeJSONFile.write(data, to: file, alsoAsBackup: !isRepair) } catch { diag("files", "couldn't save the imported plays: \(error.localizedDescription)") }
             }
-            await self?.written(version)
         }
-    }
-
-    private func written(_ version: Int) {
-        if self.version == version { isWriting = false }
     }
 
     // MARK: Backup
 
-    /// The imports as a backup carries them: the file's JSON as a text, nil when there are none.
-    func backupText() -> String? {
-        guard !isEmpty else { return nil }
-        if !isWriting, let file, let text = try? String(contentsOf: file, encoding: .utf8) { return text }
-        return isLoaded ? (try? ImportedHistories(all).encoded()).map { String(decoding: $0, as: UTF8.self) } : nil
+    /// The imports as a backup carries them: the file's JSON as a text, nil when there are none. Always from what could be
+    /// read: a damaged file's text would lose them in the backup too.
+    func backupText() async -> String? {
+        await load()
+        return all.isEmpty ? nil : await Self.encode(all)
+    }
+
+    @concurrent private nonisolated static func encode(_ list: [ImportedHistory]) async -> String? {
+        (try? ImportedHistories(list).encoded()).map { String(decoding: $0, as: UTF8.self) }
     }
 
     /// Joins a backup's imports; the ones that are here stay. `cleared`: when the statistics were cleared last.
     func restore(_ text: String?, cleared: Int64?) async {
-        guard let text, let list = await Self.decode(text), !list.isEmpty else { return }
+        guard let text else { return }
+        guard let list = await Self.decode(text) else { return diag("backup", "the backup's imported listening histories can't be read") }
+        guard !list.isEmpty else { return }
         await load()
         var here = ImportedHistories(all)
         let joined = here.join(list.map { history in
@@ -175,9 +174,10 @@ nonisolated enum HistoryFiles {
     static let maxUnpacked = 400 * 1024 * 1024
     static let maxBytes = 2 * 1024 * 1024 * 1024
 
+    /// - Parameter privateTimes: Songless' own private sessions (`PrivateSession.times`).
     /// - Parameter progress: 0…1, on any thread.
-    @concurrent static func read(_ urls: [URL], progress: @Sendable (Double) -> Void) async -> Reading {
-        var reading = ListeningImport()
+    @concurrent static func read(_ urls: [URL], privateTimes: [(start: Double, end: Double)], progress: @Sendable (Double) -> Void) async -> Reading {
+        var reading = ListeningImport(privateTimes: privateTimes)
         var names: [String] = [], failed: [String] = [], unread: [String] = []
         for (i, url) in urls.enumerated() where !reading.isFull && !Task.isCancelled {
             let scoped = url.startAccessingSecurityScopedResource()

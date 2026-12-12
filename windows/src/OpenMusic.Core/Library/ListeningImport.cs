@@ -29,7 +29,7 @@ public sealed partial class ListeningImport
     public const int MaxPlays = 2_000_000;
 
     /// <summary>Entries left out: under 30 seconds, not a song (podcasts, audiobooks, videos on YouTube), heard in one of
-    /// Spotify's private sessions, and ones that can't be read.</summary>
+    /// Spotify's or Songless' own private sessions, and ones that can't be read.</summary>
     public int Short { get; private set; }
     public int NotSongs { get; private set; }
     public int Hidden { get; private set; }
@@ -47,6 +47,21 @@ public sealed partial class ListeningImport
     private readonly Dictionary<ImportedSong, int> _indexes = [];
     private readonly List<Heard> _heard = [];
     private readonly List<Watched> _watched = [];
+
+    private readonly IReadOnlyList<(DateTimeOffset Start, DateTimeOffset End)> _privateTimes;
+
+    /// <param name="privateTimes">Songless' own private times (<see cref="PrivateSession.Windows"/>): what started in one
+    /// isn't counted.</param>
+    public ListeningImport(IReadOnlyList<(DateTimeOffset Start, DateTimeOffset End)>? privateTimes = null) => _privateTimes = privateTimes ?? [];
+
+    private bool IsPrivate(long start)
+    {
+        if (_privateTimes.Count == 0) return false;
+        var at = DateTimeOffset.FromUnixTimeSeconds(start);
+        foreach (var (from, to) in _privateTimes)
+            if (at >= from && at <= to) return true;
+        return false;
+    }
 
     private int Index(ImportedSong song)
     {
@@ -232,6 +247,11 @@ public sealed partial class ListeningImport
             return;
         }
         var seconds = (int)Math.Min(ms / 1000, 86_400);
+        if (IsPrivate(end - seconds))
+        {
+            Hidden++;
+            return;
+        }
         _heard.Add(new Heard(Index(new ImportedSong(ProviderId.Spotify, id, title, artist, album)), end - seconds, Math.Min(Longest, seconds)));
     }
 
@@ -255,6 +275,12 @@ public sealed partial class ListeningImport
         if (!isMusic || VideoId(url) is not { } id || string.IsNullOrEmpty(channel) || title.Length == 0 || title.StartsWith("http", StringComparison.Ordinal))
         {
             NotSongs++;
+            _watched.Add(new Watched(at, -1));
+            return;
+        }
+        if (IsPrivate(at))
+        {
+            Hidden++;
             _watched.Add(new Watched(at, -1));
             return;
         }

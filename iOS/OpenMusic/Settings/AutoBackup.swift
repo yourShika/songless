@@ -16,6 +16,8 @@ import UIKit
         static let folderName = "autoBackup.folderName"
         static let last = "autoBackup.last"
         static let offered = "autoBackup.offered"
+        /// The names of the files this iPhone wrote: only those are ever deleted.
+        static let written = "autoBackup.written"
     }
 
     /// Why the last attempt made no file. Shown on the page, and once as a note.
@@ -118,13 +120,15 @@ import UIKit
             task = .invalid
         }
         task = UIApplication.shared.beginBackgroundTask(withName: "Songless backup") { MainActor.assumeIsolated { endTask() } }
-        let backup = BackupService.content(of: model)
+        let written = defaults.stringArray(forKey: Keys.written) ?? []
         Task {
-            let result = await Task.detached(priority: .utility) { AutoBackupWriter.write(backup, bookmark: bookmark, now: Date()) }.value
+            let backup = await BackupService.content(of: model)
+            let result = await Task.detached(priority: .utility) { AutoBackupWriter.write(backup, bookmark: bookmark, written: written, now: Date()) }.value
             isRunning = false
             switch result {
-            case .saved(let date, let renewed):
+            case .saved(let date, let written, let renewed):
                 if let renewed { defaults.set(renewed, forKey: Keys.folder) }
+                defaults.set(written, forKey: Keys.written)
                 last = date
                 defaults.set(date, forKey: Keys.last)
                 problem = nil
@@ -160,12 +164,12 @@ import UIKit
 /// The part that runs off the main thread: encoding (a long play log takes a moment) and the file.
 private nonisolated enum AutoBackupWriter {
     enum Outcome: Sendable {
-        case saved(Date, renewedBookmark: Data?)
+        case saved(Date, written: [String], renewedBookmark: Data?)
         case folderGone
         case failed(String)
     }
 
-    static func write(_ backup: SonglessBackup, bookmark: Data, now: Date) -> Outcome {
+    static func write(_ backup: SonglessBackup, bookmark: Data, written: [String], now: Date) -> Outcome {
         var stale = false
         guard let folder = try? URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else { return .folderGone }
         let scoped = folder.startAccessingSecurityScopedResource()
@@ -174,7 +178,8 @@ private nonisolated enum AutoBackupWriter {
         guard !folder.pathComponents.contains(".Trash"), (try? folder.checkResourceIsReachable()) == true else { return .folderGone }
         do {
             let data = try BackupService.encode(backup)
-            let file = folder.appending(path: AutoBackupPlan.fileName(.iPhone, at: now), directoryHint: .notDirectory)
+            let name = AutoBackupPlan.fileName(.iPhone, at: now)
+            let file = folder.appending(path: name, directoryHint: .notDirectory)
             var coordination: NSError?
             var failure: (any Error)?
             NSFileCoordinator().coordinate(writingItemAt: file, options: .forReplacing, error: &coordination) { url in
@@ -182,11 +187,12 @@ private nonisolated enum AutoBackupWriter {
             }
             if let error = failure ?? coordination { return .failed(error.localizedDescription) }
             let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
-            for old in AutoBackupPlan.surplus(names, source: .iPhone) {
+            let surplus = AutoBackupPlan.surplus(names, source: .iPhone, written: written + [name])
+            for old in surplus {
                 NSFileCoordinator().coordinate(writingItemAt: folder.appending(path: old), options: .forDeleting, error: nil) { try? FileManager.default.removeItem(at: $0) }
             }
             let renewed = stale ? try? folder.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) : nil
-            return .saved(now, renewedBookmark: renewed)
+            return .saved(now, written: AutoBackupPlan.remembered(written, adding: name, without: surplus), renewedBookmark: renewed)
         } catch {
             return .failed(error.localizedDescription)
         }

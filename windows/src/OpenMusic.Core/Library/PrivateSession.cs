@@ -9,8 +9,8 @@ namespace OpenMusic.Core.Library;
 
 /// <summary>
 /// Private Session: for a while nothing goes to History, Stats or the Recap, and Discord shows no status. Earlier
-/// private times (start, end) are kept a month, so a later import of another service's played list (Spotify's recently
-/// played) can leave them out too (<see cref="Covers"/>). A null path keeps everything in memory (demo runs, tests).
+/// private times (start, end) are kept for over a year, so a later import of another service's played list (Spotify's
+/// recently played, a listening history handed out weeks later) can leave them out too (<see cref="Covers"/>). A null path keeps everything in memory (demo runs, tests).
 /// Single-threaded: use from the UI thread. Nothing runs on a timer here: the app calls <see cref="Refresh"/> when
 /// <see cref="Until"/> has passed.
 /// </summary>
@@ -22,7 +22,7 @@ public sealed class PrivateSession
     public static readonly DateTimeOffset Forever = new(4001, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     /// <summary>How long earlier private times are kept.</summary>
-    public static readonly TimeSpan KeepWindows = TimeSpan.FromDays(31);
+    public static readonly TimeSpan KeepWindows = TimeSpan.FromDays(400);
 
     private readonly string? _path;
     private readonly Func<DateTimeOffset> _clock;
@@ -118,8 +118,8 @@ public sealed class PrivateSession
 
     private void Save()
     {
-        var monthAgo = _clock() - KeepWindows;
-        _windows.RemoveAll(w => w.End < monthAgo);
+        var longAgo = _clock() - KeepWindows;
+        _windows.RemoveAll(w => w.End < longAgo);
         Changed?.Invoke();
         if (_path is null) return;
         try

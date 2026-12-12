@@ -29,7 +29,9 @@ struct BackupSettingsPage: View {
         Form {
             Section {
                 Button {
-                    do { exporting = BackupFile(data: try makeBackup()) } catch { message = error.localizedDescription }
+                    Task {
+                        do { exporting = BackupFile(data: try await BackupService.make(from: model)) } catch { message = error.localizedDescription }
+                    }
                 } label: {
                     SettingsTile(title: "Save Backup…", symbol: "square.and.arrow.up", color: .orange)
                 }
@@ -69,8 +71,6 @@ struct BackupSettingsPage: View {
         picksFolder = folder
         importing = true
     }
-
-    private func makeBackup() throws -> Data { try BackupService.make(from: model) }
 
     /// Reads the file, then asks before anything changes.
     private func read(_ url: URL) {

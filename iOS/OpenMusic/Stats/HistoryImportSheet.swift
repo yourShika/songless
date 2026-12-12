@@ -125,7 +125,7 @@ struct HistoryImportSheet: View {
         reading = Task {
             let (steps, step) = AsyncStream.makeStream(of: Double.self, bufferingPolicy: .bufferingNewest(1))
             let bar = Task { for await value in steps { progress = value } }
-            let result = await HistoryFiles.read(urls) { step.yield($0) }
+            let result = await HistoryFiles.read(urls, privateTimes: model.privateSession.times) { step.yield($0) }
             step.finish()
             bar.cancel()
             guard !Task.isCancelled else { return }
