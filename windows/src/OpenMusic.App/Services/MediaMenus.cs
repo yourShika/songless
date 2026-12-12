@@ -49,8 +49,8 @@ public static partial class MediaMenus
         switch (item)
         {
             case MediaItem.TrackItem t: S.Player.Play(t.Track); break;
-            case MediaItem.AlbumItem a: _ = WithTracks(a.Album, (t, c) => S.Player.Play(t, shuffled: false, context: c)); break;
-            case MediaItem.PlaylistItem p: _ = WithTracks(p.Playlist, (t, c) => S.Player.Play(t, shuffled: false, context: c)); break;
+            case MediaItem.AlbumItem a: _ = StartAsync(false, run => WithTracks(a.Album, run)); break;
+            case MediaItem.PlaylistItem p: _ = StartAsync(false, run => WithTracks(p.Playlist, run)); break;
         }
     }
 
@@ -118,18 +118,10 @@ public static partial class MediaMenus
     }
 
     private static MenuFlyoutItem PlayNextItem(IReadOnlyList<Track> tracks, string what, PlaybackContext? context = null) =>
-        Item(T("Play Next"), PlayNextGlyph, "MenuPlayNext", () =>
-        {
-            S.Player.PlayNext(tracks, context);
-            Shell.ShowNotice(Strings.F("“{0}” plays next", what), InfoBarSeverity.Informational);
-        });
+        Item(T("Play Next"), PlayNextGlyph, "MenuPlayNext", () => PlayNext(tracks, what, context));
 
     private static MenuFlyoutItem AddToQueueItem(IReadOnlyList<Track> tracks, string what, PlaybackContext? context = null) =>
-        Item(T("Add to Queue"), AddToQueueGlyph, "MenuAddToQueue", () =>
-        {
-            S.Player.AddToQueue(tracks, context);
-            Shell.ShowNotice(Strings.F("Added “{0}” to the queue", what), InfoBarSeverity.Informational);
-        });
+        Item(T("Add to Queue"), AddToQueueGlyph, "MenuAddToQueue", () => AddToQueue(tracks, what, context));
 
     private static MenuFlyoutItem RemoveFromPlaylistItem(Action run) => Item(T("Remove from Playlist"), RemoveGlyph, "MenuRemoveFromPlaylist", run);
 
@@ -164,10 +156,10 @@ public static partial class MediaMenus
         menu.Opening += (_, _) =>
         {
             menu.Items.Clear();
-            menu.Items.Add(Item(T("Play"), PlayGlyph, "MenuPlay", () => _ = WithTracks(album, (t, c) => S.Player.Play(t, shuffled: false, context: c))));
-            menu.Items.Add(Item(T("Shuffle"), ShuffleGlyph, "MenuShuffle", () => _ = WithTracks(album, (t, c) => S.Player.Play(t, shuffled: true, context: c))));
-            menu.Items.Add(Item(T("Play Next"), PlayNextGlyph, "MenuPlayNext", () => _ = WithTracks(album, (t, c) => { S.Player.PlayNext(t, c); Shell.ShowNotice(Strings.F("“{0}” plays next", album.Title), InfoBarSeverity.Informational); })));
-            menu.Items.Add(Item(T("Add to Queue"), AddToQueueGlyph, "MenuAddToQueue", () => _ = WithTracks(album, (t, c) => { S.Player.AddToQueue(t, c); Shell.ShowNotice(Strings.F("Added “{0}” to the queue", album.Title), InfoBarSeverity.Informational); })));
+            menu.Items.Add(Item(T("Play"), PlayGlyph, "MenuPlay", () => _ = StartAsync(false, run => WithTracks(album, run))));
+            menu.Items.Add(Item(T("Shuffle"), ShuffleGlyph, "MenuShuffle", () => _ = StartAsync(true, run => WithTracks(album, run))));
+            menu.Items.Add(Item(T("Play Next"), PlayNextGlyph, "MenuPlayNext", () => _ = WithTracks(album, (t, c) => PlayNext(t, album.Title, c))));
+            menu.Items.Add(Item(T("Add to Queue"), AddToQueueGlyph, "MenuAddToQueue", () => _ = WithTracks(album, (t, c) => AddToQueue(t, album.Title, c))));
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(Item(T("Go to Album"), AlbumGlyph, "MenuGoToAlbum", () => Shell.Navigate("album", AppServices.PageId(album.Provider, album.ProviderID))));
             if (album.Artists.FirstOrDefault(a => a.Id is not null) is { } artist)
@@ -205,10 +197,10 @@ public static partial class MediaMenus
         menu.Opening += (_, _) =>
         {
             menu.Items.Clear();
-            menu.Items.Add(Item(T("Play"), PlayGlyph, "MenuPlay", () => _ = WithTracks(playlist, (t, c) => S.Player.Play(t, shuffled: false, context: c))));
-            menu.Items.Add(Item(T("Shuffle"), ShuffleGlyph, "MenuShuffle", () => _ = WithTracks(playlist, (t, c) => S.Player.Play(t, shuffled: true, context: c))));
-            menu.Items.Add(Item(T("Play Next"), PlayNextGlyph, "MenuPlayNext", () => _ = WithTracks(playlist, (t, c) => { S.Player.PlayNext(t, c); Shell.ShowNotice(Strings.F("“{0}” plays next", playlist.Title), InfoBarSeverity.Informational); })));
-            menu.Items.Add(Item(T("Add to Queue"), AddToQueueGlyph, "MenuAddToQueue", () => _ = WithTracks(playlist, (t, c) => { S.Player.AddToQueue(t, c); Shell.ShowNotice(Strings.F("Added “{0}” to the queue", playlist.Title), InfoBarSeverity.Informational); })));
+            menu.Items.Add(Item(T("Play"), PlayGlyph, "MenuPlay", () => _ = StartAsync(false, run => WithTracks(playlist, run))));
+            menu.Items.Add(Item(T("Shuffle"), ShuffleGlyph, "MenuShuffle", () => _ = StartAsync(true, run => WithTracks(playlist, run))));
+            menu.Items.Add(Item(T("Play Next"), PlayNextGlyph, "MenuPlayNext", () => _ = WithTracks(playlist, (t, c) => PlayNext(t, playlist.Title, c))));
+            menu.Items.Add(Item(T("Add to Queue"), AddToQueueGlyph, "MenuAddToQueue", () => _ = WithTracks(playlist, (t, c) => AddToQueue(t, playlist.Title, c))));
             if (P(playlist.Provider).Capabilities.HasFlag(ProviderCapabilities.Radio))
                 menu.Items.Add(Item(T("Start Radio"), RadioGlyph, "MenuStartRadio", () => _ = StartSeedRadioAsync(playlist.ProviderID, playlist.Title, playlist.Artwork?.Url(300), provider: playlist.Provider)));
             AddLibraryItem(menu, MediaItem.Of(playlist), inLibrary);
@@ -523,9 +515,11 @@ public static partial class MediaMenus
 
     public static async Task StartArtistRadioAsync(Artist artist)
     {
+        var start = S.Player.BeginStart();
         try
         {
             var detail = await S.Cache.GetAsync($"artist:{AppServices.PageId(artist.Provider, artist.ProviderID)}", () => P(artist.Provider).ArtistAsync(artist.ProviderID));
+            if (!S.Player.IsLatestStart(start)) return; // something else was started meanwhile
             if (detail.RadioSeed is not { } seed)
             {
                 Shell.ShowNotice(Strings.F("{0} has no radio.", artist.Name), InfoBarSeverity.Informational);

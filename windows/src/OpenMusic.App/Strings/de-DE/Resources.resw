@@ -716,6 +716,10 @@
     <value>Synchronisierung wird auf diesem iPhone eingerichtet …</value>
     <comment>Setting up sync on this iPhone…</comment>
   </data>
+  <data name="T_17EDBEAB" xml:space="preserve">
+    <value>Der Download von „{0}“ ist beschädigt.</value>
+    <comment>The download of “{0}” is damaged.</comment>
+  </data>
   <data name="T_18008299" xml:space="preserve">
     <value>Von YouTube Music. {0}.</value>
     <comment>From YouTube Music. {0}.</comment>
@@ -727,6 +731,10 @@
   <data name="T_182B77DF" xml:space="preserve">
     <value>Synchronisierung wird eingerichtet</value>
     <comment>Setting up sync</comment>
+  </data>
+  <data name="T_182B9BB9" xml:space="preserve">
+    <value>Warte auf Verbindung</value>
+    <comment>Waiting for connection</comment>
   </data>
   <data name="T_183CCEE2" xml:space="preserve">
     <value>deinem anderen Gerät</value>
@@ -4732,6 +4740,10 @@
     <value>Stell die Lautstärke dieses iPhones mit seinen Tasten ein.</value>
     <comment>Set this iPhone's volume with its buttons.</comment>
   </data>
+  <data name="T_A40091FE" xml:space="preserve">
+    <value>YouTube sperrt dieses Netz gerade (zu viele Anfragen). Versuch es später noch mal oder nimm ein anderes Netz.</value>
+    <comment>YouTube is blocking this network for a while (too many requests). Try again later or use another network.</comment>
+  </data>
   <data name="T_A4685AAA" xml:space="preserve">
     <value>Melde dich auf soundcloud.com an. {0} behält nur die Sitzung, von Windows geschützt, nie dein Passwort.</value>
     <comment>Sign in on soundcloud.com. {0} keeps only the session, protected by Windows, never your password.</comment>
@@ -5335,6 +5347,10 @@
   <data name="T_BA51BD57" xml:space="preserve">
     <value>Tastenkombinationen</value>
     <comment>Keyboard Shortcuts</comment>
+  </data>
+  <data name="T_BA781BE1" xml:space="preserve">
+    <value>Autoplay konnte keine ähnlichen Titel laden.</value>
+    <comment>Autoplay couldn't load similar songs.</comment>
   </data>
   <data name="T_BA823370" xml:space="preserve">
     <value>{0} hat dieses iPhone erlaubt</value>
@@ -6267,6 +6283,10 @@
   <data name="T_DD4785BC" xml:space="preserve">
     <value>Keine Ergebnisse</value>
     <comment>No results</comment>
+  </data>
+  <data name="T_DD8F7661" xml:space="preserve">
+    <value>Neu laden</value>
+    <comment>Download Again</comment>
   </data>
   <data name="T_DD9A124C" xml:space="preserve">
     <value>Die Reihenfolge dieser Playlist ändern</value>

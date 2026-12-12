@@ -195,7 +195,7 @@ public sealed partial class AppServices
         foreach (var service in _providers) Player.Register(service);
         Player.Substitute = StandInAsync;
         Player.StandInAhead = StandInAheadAsync;
-        Player.OnLoadFailure = (track, why) => Log.Info($"couldn't play {track.Provider.RawValue()} song: {why}");
+        ReportPlaybackProblems();
         Player.Autoplay = Settings.Values.Autoplay;
         Player.NormalizationEnabled = Settings.Values.Normalize;
         Player.Volume = (float)Math.Clamp(Settings.Values.Volume, 0, 1);

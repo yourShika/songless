@@ -716,6 +716,10 @@
     <value>Konfigurowanie synchronizacji na tym iPhonie…</value>
     <comment>Setting up sync on this iPhone…</comment>
   </data>
+  <data name="T_17EDBEAB" xml:space="preserve">
+    <value>Pobrany plik „{0}” jest uszkodzony.</value>
+    <comment>The download of “{0}” is damaged.</comment>
+  </data>
   <data name="T_18008299" xml:space="preserve">
     <value>Z YouTube Music. {0}.</value>
     <comment>From YouTube Music. {0}.</comment>
@@ -727,6 +731,10 @@
   <data name="T_182B77DF" xml:space="preserve">
     <value>Konfigurowanie synchronizacji</value>
     <comment>Setting up sync</comment>
+  </data>
+  <data name="T_182B9BB9" xml:space="preserve">
+    <value>Czekam na połączenie</value>
+    <comment>Waiting for connection</comment>
   </data>
   <data name="T_183CCEE2" xml:space="preserve">
     <value>swoim drugim urządzeniu</value>
@@ -4736,6 +4744,10 @@
     <value>Głośność tego iPhone’a ustaw jego przyciskami.</value>
     <comment>Set this iPhone's volume with its buttons.</comment>
   </data>
+  <data name="T_A40091FE" xml:space="preserve">
+    <value>YouTube na chwilę blokuje tę sieć (za dużo zapytań). Spróbuj później albo użyj innej sieci.</value>
+    <comment>YouTube is blocking this network for a while (too many requests). Try again later or use another network.</comment>
+  </data>
   <data name="T_A4685AAA" xml:space="preserve">
     <value>Zaloguj się na soundcloud.com. {0} zachowuje tylko sesję, chronioną przez Windows, nigdy hasła.</value>
     <comment>Sign in on soundcloud.com. {0} keeps only the session, protected by Windows, never your password.</comment>
@@ -5339,6 +5351,10 @@
   <data name="T_BA51BD57" xml:space="preserve">
     <value>Skróty klawiszowe</value>
     <comment>Keyboard Shortcuts</comment>
+  </data>
+  <data name="T_BA781BE1" xml:space="preserve">
+    <value>Autoodtwarzanie nie może wczytać podobnych utworów.</value>
+    <comment>Autoplay couldn't load similar songs.</comment>
   </data>
   <data name="T_BA823370" xml:space="preserve">
     <value>{0} zezwolił temu iPhone'owi</value>
@@ -6271,6 +6287,10 @@
   <data name="T_DD4785BC" xml:space="preserve">
     <value>Brak wyników</value>
     <comment>No results</comment>
+  </data>
+  <data name="T_DD8F7661" xml:space="preserve">
+    <value>Pobierz ponownie</value>
+    <comment>Download Again</comment>
   </data>
   <data name="T_DD9A124C" xml:space="preserve">
     <value>Zmiana kolejności tej playlisty</value>

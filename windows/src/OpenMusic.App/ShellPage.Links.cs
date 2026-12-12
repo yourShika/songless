@@ -86,10 +86,13 @@ public sealed partial class ShellPage
                 return;
             }
             var provider = services.ProviderFor(link.Provider);
+            // A linked song plays once it's loaded, unless something else was started meanwhile.
+            var start = link is ServiceLink.Item { What: ServiceLink.Kind.Track } or ServiceLink.SoundCloudPage ? services.Player.BeginStart() : 0;
             switch (link)
             {
                 case ServiceLink.Item { What: ServiceLink.Kind.Track, Id: var id }:
-                    PlayLinked(await provider.TrackAsync(id));
+                    var linked = await provider.TrackAsync(id);
+                    if (services.Player.IsLatestStart(start)) PlayLinked(linked);
                     break;
                 case ServiceLink.Item { What: ServiceLink.Kind.Album, Service: var s, Id: var id }:
                     Navigate("album", AppServices.PageId(s, id));
@@ -107,7 +110,10 @@ public sealed partial class ShellPage
                         return;
                     }
                     var item = await soundcloud.ResolveLinkAsync(page);
-                    if (item is MediaItem.TrackItem { Track: var track }) PlayLinked(track);
+                    if (item is MediaItem.TrackItem { Track: var track })
+                    {
+                        if (services.Player.IsLatestStart(start)) PlayLinked(track);
+                    }
                     else Open(item);
                     break;
             }

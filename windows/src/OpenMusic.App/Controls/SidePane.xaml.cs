@@ -57,7 +57,7 @@ public sealed partial class SidePane : UserControl
         UpNextPanel.AddHandler(DropEvent, new DragEventHandler((_, e) =>
         {
             if (TrackList.Dragged is not { Count: > 0 } tracks) return;
-            App.Services.Player.AddToQueue(tracks);
+            Services.MediaMenus.AddToQueue(tracks, tracks.Count == 1 ? tracks[0].DisplayTitle : Strings.F("{0} songs", tracks.Count));
             e.Handled = true;
         }), true);
         var player = App.Services.Player;
