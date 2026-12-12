@@ -20,6 +20,10 @@
     <value>Odtwarzanie przeniesiono na ten komputer</value>
     <comment>Playback moved to this PC</comment>
   </data>
+  <data name="T_0089AF75" xml:space="preserve">
+    <value>Songless sprawdza przy otwarciu playlisty. Gdy to jest włączone, sprawdza też samo, najwyżej raz dziennie, gdy aplikacja jest otwarta.</value>
+    <comment>Songless looks when you open the playlist. With this on it also looks by itself, at most once a day, while the app is open.</comment>
+  </data>
   <data name="T_00B0A402" xml:space="preserve">
     <value>Ekran z tekstem i Canvas</value>
     <comment>Lyrics and Canvas Display</comment>
@@ -1916,10 +1920,6 @@
     <value>Aplikacją Spotify nie można sterować na iPhonie.</value>
     <comment>The Spotify app can't be controlled on iPhone.</comment>
   </data>
-  <data name="T_2D429749" xml:space="preserve">
-    <value>Nowe utwory z playlisty „{0}” w {1} trafiają do playlisty Songless. Własne dodatki zostają, a w {1} nic się nie zmienia.</value>
-    <comment>New songs in “{0}” on {1} come into a Songless playlist. Your own additions stay, and nothing is changed on {1}.</comment>
-  </data>
   <data name="T_2D6293D0" xml:space="preserve">
     <value>pobrane</value>
     <comment>downloaded</comment>
@@ -2515,6 +2515,10 @@
   <data name="T_3AC6FFBA" xml:space="preserve">
     <value>Szary</value>
     <comment>Gray</comment>
+  </data>
+  <data name="T_3AD2A063" xml:space="preserve">
+    <value>Nowe utwory z playlisty „{0}” w {1} trafiają do playlisty Songless. Własne dodatki zostają, a tam nic się nie zmienia.</value>
+    <comment>New songs in “{0}” on {1} come into a Songless playlist. Your own additions stay, and nothing is changed there.</comment>
   </data>
   <data name="T_3AD90B99" xml:space="preserve">
     <value>Wybierz pliki…</value>
@@ -3488,6 +3492,10 @@
     <value>U dołu na środku</value>
     <comment>Bottom, Centered</comment>
   </data>
+  <data name="T_542FED8A" xml:space="preserve">
+    <value>Foldery</value>
+    <comment>Folders</comment>
+  </data>
   <data name="T_5434974A" xml:space="preserve">
     <value>Kolejka: {0}</value>
     <comment>{0} Queue</comment>
@@ -4280,6 +4288,10 @@
     <value>Zaloguj się, aby synchronizować to urządzenie z pozostałymi.</value>
     <comment>Sign in to sync this device with your others.</comment>
   </data>
+  <data name="T_675F4D83" xml:space="preserve">
+    <value>Ułóż przypięte i foldery…</value>
+    <comment>Arrange Pins and Folders…</comment>
+  </data>
   <data name="T_676A0CC4" xml:space="preserve">
     <value>Słuchacz dzienny</value>
     <comment>Daytime Listener</comment>
@@ -4447,6 +4459,10 @@
   <data name="T_6AFB7962" xml:space="preserve">
     <value>Zaloguj się do {0}</value>
     <comment>Sign in to {0}</comment>
+  </data>
+  <data name="T_6B0AD3D9" xml:space="preserve">
+    <value>Usuń regułę</value>
+    <comment>Remove Rule</comment>
   </data>
   <data name="T_6B0AFA72" xml:space="preserve">
     <value>Połączono (wolna sieć)</value>
@@ -4748,6 +4764,10 @@
     <value>Nowy folder…</value>
     <comment>New Folder…</comment>
   </data>
+  <data name="T_73B7DDC5" xml:space="preserve">
+    <value>Przypięte</value>
+    <comment>Pins</comment>
+  </data>
   <data name="T_73E4B8B6" xml:space="preserve">
     <value>Widoczne</value>
     <comment>Shown</comment>
@@ -5028,6 +5048,10 @@
     <value>Ocean</value>
     <comment>Ocean</comment>
   </data>
+  <data name="T_7A30F8F8" xml:space="preserve">
+    <value>Brak folderów i przypiętych</value>
+    <comment>No Folders or Pins</comment>
+  </data>
   <data name="T_7A4E1F19" xml:space="preserve">
     <value>Polub lub cofnij polubienie</value>
     <comment>Like or Unlike</comment>
@@ -5163,6 +5187,10 @@
   <data name="T_7CDA760F" xml:space="preserve">
     <value>Wszystko zostaje na tym iPhonie. Zapisz kopię zapasową playlist i ustawień w pliku albo sparuj własny Songless Hub, aby widzieć Twoje inne urządzenia i nimi sterować.</value>
     <comment>Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or pair with your own Songless Hub to see and control your other devices.</comment>
+  </data>
+  <data name="T_7D2AA3B7" xml:space="preserve">
+    <value>Przeciągnij, aby zmienić kolejność.</value>
+    <comment>Drag to change the order.</comment>
   </data>
   <data name="T_7D41C0A7" xml:space="preserve">
     <value>Nagłówek Cookie musi zawierać ciasteczka SAPISID (lub __Secure-3PAPISID) i SID z music.youtube.com.</value>
@@ -7068,6 +7096,10 @@
     <value>Odtwarza playlistę lub miks według nazwy z jednego serwisu (spotify, youtube lub soundcloud)</value>
     <comment>Play a playlist or mix by name from one service (spotify, youtube or soundcloud)</comment>
   </data>
+  <data name="T_AFBDF343" xml:space="preserve">
+    <value>Dokąd</value>
+    <comment>Into</comment>
+  </data>
   <data name="T_AFFA50B4" xml:space="preserve">
     <value>U dołu po prawej</value>
     <comment>Bottom Right</comment>
@@ -7900,6 +7932,10 @@
     <value>Łączenie tego komputera…</value>
     <comment>Connecting this PC…</comment>
   </data>
+  <data name="T_C4CF2187" xml:space="preserve">
+    <value>Ułóż</value>
+    <comment>Arrange</comment>
+  </data>
   <data name="T_C4DED4A9" xml:space="preserve">
     <value>Połącz z Discordem</value>
     <comment>Connect Discord</comment>
@@ -8247,6 +8283,10 @@
   <data name="T_CE3A9BC9" xml:space="preserve">
     <value>Nie można odczytać logowania do Spotify z drugiego urządzenia. Zaktualizuj {0} na obu urządzeniach.</value>
     <comment>The Spotify sign-in from your other device couldn't be read. Update {0} on both devices.</comment>
+  </data>
+  <data name="T_CE56B161" xml:space="preserve">
+    <value>Znalezione utwory</value>
+    <comment>Songs Found</comment>
   </data>
   <data name="T_CE837EAA" xml:space="preserve">
     <value>Nie można teraz odtworzyć tego utworu na tym iPhonie.</value>
@@ -8787,6 +8827,10 @@
   <data name="T_DA4D03D0" xml:space="preserve">
     <value>Intensywność</value>
     <comment>Strength</comment>
+  </data>
+  <data name="T_DA5CB332" xml:space="preserve">
+    <value>Nowe playlisty i foldery</value>
+    <comment>New Playlists and Folders</comment>
   </data>
   <data name="T_DA731C15" xml:space="preserve">
     <value>Zatrzymaj muzykę po pewnym czasie.</value>

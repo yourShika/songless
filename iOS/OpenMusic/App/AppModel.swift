@@ -64,6 +64,8 @@ final class AppModel {
     let sharedRecords: SharedRecordStore
     /// Folders in Library and pinned service playlists.
     let folders: PlaylistFolders
+    /// Smart and linked playlists, and Library's sheets for them (Lists/PlaylistLists.swift).
+    @ObservationIgnored private(set) lazy var lists = PlaylistLists(model: self)
     /// The weekly backup into a folder (Settings › Backup).
     let autoBackup = AutoBackup()
     let autoMode = AutoMode()
@@ -296,6 +298,7 @@ final class AppModel {
         installStandIns()
         installDownloads()
         installSharedRecords()
+        lists.install()
         // Read when Stats asks for them, not at launch.
         playImports.onProblem = { [weak self] in self?.report([FileProblem(kind: .imports, problem: $0)]) }
     }
@@ -389,6 +392,7 @@ final class AppModel {
         await refreshLibraryState(atLaunch: true)
         backfillSpotifyHistory()
         startDownloads()
+        lists.start()
         replaceLyricCanvases()
         restoreFoundUpdate()
         showWhatsNew(usedBefore: usedBefore)
@@ -1016,9 +1020,14 @@ final class AppModel {
         let gone = mix.places(of: tracks)
         guard !gone.isEmpty else { return }
         mixes.remove(at: IndexSet(gone.map(\.offset)), from: id)
+        // A smart playlist doesn't find them again.
+        let takeBack = lists.smart.leaveOut(tracks.map(\.id), of: id)
         let mixes = mixes
         show(Toast(text: String(localized: "Removed from \(mix.title)", bundle: .app), symbol: "minus.circle",
-                   undo: { mixes.putBack(gone, in: id) }))
+                   undo: {
+                       takeBack()
+                       mixes.putBack(gone, in: id)
+                   }))
     }
 
     /// Adds a song, or everything behind an album, playlist or artist, to one of the listener's own playlists.

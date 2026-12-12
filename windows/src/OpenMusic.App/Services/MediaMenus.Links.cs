@@ -39,7 +39,7 @@ public static partial class MediaMenus
                 Spacing = 16, Width = 400,
                 Children =
                 {
-                    Plain(Strings.F("New songs in “{0}” on {1} come into a Songless playlist. Your own additions stay, and nothing is changed on {1}.", playlist.Title, playlist.Provider.DisplayName())),
+                    Plain(Strings.F("New songs in “{0}” on {1} come into a Songless playlist. Your own additions stay, and nothing is changed there.", playlist.Title, playlist.Provider.DisplayName())),
                     into, options,
                 },
             }),

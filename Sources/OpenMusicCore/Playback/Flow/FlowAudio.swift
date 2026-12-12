@@ -46,6 +46,14 @@ public final class FlowAnalyzer: @unchecked Sendable {
         lock.withLock { results[Self.key(for: track)] }
     }
 
+    /// The same by the song's id (`key(for:)`).
+    public func cached(id: String) -> FlowInfo? {
+        lock.withLock { results[id] }
+    }
+
+    /// How many songs are measured.
+    public var count: Int { lock.withLock { results.count } }
+
     /// The song couldn't be measured a little while ago (it isn't tried again for half an hour): Flow plans without its
     /// beat instead of waiting for one.
     public func hasFailed(_ track: Track) -> Bool {

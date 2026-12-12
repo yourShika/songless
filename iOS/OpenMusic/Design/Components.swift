@@ -396,6 +396,7 @@ struct ItemMenu: View {
                 ConvertMenuButton(source: .item(item))
                 ExportMenuButton(source: .item(item))
                 Button("Download", systemImage: "arrow.down.circle") { model.download(item) }
+                ListedItemMenu(item: item)
             }
             if let provider = model.provider(item.provider), provider.isSignedIn, provider.capabilities.contains(.library) {
                 Divider()
