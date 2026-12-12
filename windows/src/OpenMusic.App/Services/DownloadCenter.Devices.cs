@@ -24,7 +24,7 @@ public sealed partial class DownloadCenter
     /// <summary>The hub answered: songs waiting for YouTube's pause to end may be on another device.</summary>
     public void DevicesChanged()
     {
-        if (_queue.PausedUntil is not null) PumpFromDevices();
+        if (_queue.PausedUntil is not null || YouTubeBotCheck.PausedUntil is not null) Pump();
     }
 
     private async Task StartAsync(DownloadQueue.Job job, CancellationToken ct)
