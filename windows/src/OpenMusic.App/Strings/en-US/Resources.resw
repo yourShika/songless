@@ -108,6 +108,10 @@
     <value>Too large for the hub, only on this iPhone: {0}</value>
     <comment>Too large for the hub, only on this iPhone: {0}</comment>
   </data>
+  <data name="T_05AAB762" xml:space="preserve">
+    <value>Add to Stats</value>
+    <comment>Add to Stats</comment>
+  </data>
   <data name="T_06012CA9" xml:space="preserve">
     <value>Too many requests. Try again in a moment.</value>
     <comment>Too many requests. Try again in a moment.</comment>
@@ -115,6 +119,10 @@
   <data name="T_062EBA7E" xml:space="preserve">
     <value>A backup holds your playlists ({0}), your listening history and your settings, in one file you can keep in Files or iCloud Drive. Sign-ins aren't in it: after restoring on a new phone, sign in to the services again.</value>
     <comment>A backup holds your playlists ({0}), your listening history and your settings, in one file you can keep in Files or iCloud Drive. Sign-ins aren't in it: after restoring on a new phone, sign in to the services again.</comment>
+  </data>
+  <data name="T_06357AFD" xml:space="preserve">
+    <value>Folder</value>
+    <comment>Folder</comment>
   </data>
   <data name="T_06626D4A" xml:space="preserve">
     <value>Repeat</value>
@@ -188,6 +196,10 @@
     <value>Next Page</value>
     <comment>Next Page</comment>
   </data>
+  <data name="T_08E5269E" xml:space="preserve">
+    <value>Files without a Listening History</value>
+    <comment>Files without a Listening History</comment>
+  </data>
   <data name="T_08EC4E42" xml:space="preserve">
     <value>{0} signs in through your Spotify developer app. Takes effect the next time you sign in.</value>
     <comment>{0} signs in through your Spotify developer app. Takes effect the next time you sign in.</comment>
@@ -212,6 +224,10 @@
     <value>Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu.</value>
     <comment>Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu.</comment>
   </data>
+  <data name="T_09A452B4" xml:space="preserve">
+    <value>{0} songs in the file can't be used and are left out.</value>
+    <comment>{0} songs in the file can't be used and are left out.</comment>
+  </data>
   <data name="T_0A81D27E" xml:space="preserve">
     <value>Length: {0} s</value>
     <comment>Length: {0} s</comment>
@@ -227,6 +243,10 @@
   <data name="T_0AC8A560" xml:space="preserve">
     <value>Reset</value>
     <comment>Reset</comment>
+  </data>
+  <data name="T_0ADE21E3" xml:space="preserve">
+    <value>Take over Flow and its transitions</value>
+    <comment>Take over Flow and its transitions</comment>
   </data>
   <data name="T_0AEE0422" xml:space="preserve">
     <value>{0} was your biggest month.</value>
@@ -251,6 +271,10 @@
   <data name="T_0BA69648" xml:space="preserve">
     <value>Share Lyrics</value>
     <comment>Share Lyrics</comment>
+  </data>
+  <data name="T_0BADAEA2" xml:space="preserve">
+    <value>The last backup couldn't be saved. {0}</value>
+    <comment>The last backup couldn't be saved. {0}</comment>
   </data>
   <data name="T_0BBC1BD7" xml:space="preserve">
     <value>Electronic</value>
@@ -331,6 +355,10 @@
   <data name="T_0E3DF0D4" xml:space="preserve">
     <value>Enter the code sent to {0}.</value>
     <comment>Enter the code sent to {0}.</comment>
+  </data>
+  <data name="T_0E8160BF" xml:space="preserve">
+    <value>Podcasts and Videos</value>
+    <comment>Podcasts and Videos</comment>
   </data>
   <data name="T_0E8DD1BB" xml:space="preserve">
     <value>Sign in with Spotify Premium to play on a Spotify Connect device.</value>
@@ -420,6 +448,10 @@
     <value>Checking the code</value>
     <comment>Checking the code</comment>
   </data>
+  <data name="T_11D550BD" xml:space="preserve">
+    <value>Import Listening History</value>
+    <comment>Import Listening History</comment>
+  </data>
   <data name="T_120D5E8A" xml:space="preserve">
     <value>This sign-in was sealed with another library key.</value>
     <comment>This sign-in was sealed with another library key.</comment>
@@ -447,6 +479,10 @@
   <data name="T_1305E941" xml:space="preserve">
     <value>Adding songs at a position in a playlist</value>
     <comment>Adding songs at a position in a playlist</comment>
+  </data>
+  <data name="T_130FB69B" xml:space="preserve">
+    <value>Its plays leave Stats and Recap. What Songless counted itself stays.</value>
+    <comment>Its plays leave Stats and Recap. What Songless counted itself stays.</comment>
   </data>
   <data name="T_1385FB7F" xml:space="preserve">
     <value>More on SoundCloud</value>
@@ -504,6 +540,10 @@
     <value>History Only</value>
     <comment>History Only</comment>
   </data>
+  <data name="T_15B2EA1F" xml:space="preserve">
+    <value>You check the songs Songless isn't sure about before anything is created.</value>
+    <comment>You check the songs Songless isn't sure about before anything is created.</comment>
+  </data>
   <data name="T_15C211BD" xml:space="preserve">
     <value>Point the camera at the QR code.</value>
     <comment>Point the camera at the QR code.</comment>
@@ -536,6 +576,10 @@
     <value>Sign Out on This iPhone</value>
     <comment>Sign Out on This iPhone</comment>
   </data>
+  <data name="T_16FCDE13" xml:space="preserve">
+    <value>From Private Sessions</value>
+    <comment>From Private Sessions</comment>
+  </data>
   <data name="T_1704F113" xml:space="preserve">
     <value>Filter Sweep</value>
     <comment>Filter Sweep</comment>
@@ -547,6 +591,10 @@
   <data name="T_173881D9" xml:space="preserve">
     <value>Nothing is loaded on this iPhone.</value>
     <comment>Nothing is loaded on this iPhone.</comment>
+  </data>
+  <data name="T_179491F6" xml:space="preserve">
+    <value>{0} plays added to Stats</value>
+    <comment>{0} plays added to Stats</comment>
   </data>
   <data name="T_1794FFFF" xml:space="preserve">
     <value>{0} of {1} on this iPhone</value>
@@ -920,6 +968,10 @@
     <value>Can't play this song: {0}</value>
     <comment>Can't play this song: {0}</comment>
   </data>
+  <data name="T_2789A680" xml:space="preserve">
+    <value>New in Your Stats</value>
+    <comment>New in Your Stats</comment>
+  </data>
   <data name="T_27ACF320" xml:space="preserve">
     <value>Devices</value>
     <comment>Devices</comment>
@@ -972,6 +1024,10 @@
     <value>We run until the morning</value>
     <comment>We run until the morning</comment>
   </data>
+  <data name="T_29742E5C" xml:space="preserve">
+    <value>Show</value>
+    <comment>Show</comment>
+  </data>
   <data name="T_298329CB" xml:space="preserve">
     <value>A straight fade, a little quieter in the middle.</value>
     <comment>A straight fade, a little quieter in the middle.</comment>
@@ -979,6 +1035,10 @@
   <data name="T_2999FEF8" xml:space="preserve">
     <value>Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.</value>
     <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.</comment>
+  </data>
+  <data name="T_299D5B59" xml:space="preserve">
+    <value>Reading the files…</value>
+    <comment>Reading the files…</comment>
   </data>
   <data name="T_29AB6F83" xml:space="preserve">
     <value>Play</value>
@@ -1056,6 +1116,10 @@
     <value>Songless Playlists</value>
     <comment>Songless Playlists</comment>
   </data>
+  <data name="T_2D399156" xml:space="preserve">
+    <value>Choose File…</value>
+    <comment>Choose File…</comment>
+  </data>
   <data name="T_2D3ADEA3" xml:space="preserve">
     <value>The Spotify app can't be controlled on iPhone.</value>
     <comment>The Spotify app can't be controlled on iPhone.</comment>
@@ -1096,6 +1160,10 @@
     <value>Until {0}</value>
     <comment>Until {0}</comment>
   </data>
+  <data name="T_2ED41261" xml:space="preserve">
+    <value>CSV Spreadsheet</value>
+    <comment>CSV Spreadsheet</comment>
+  </data>
   <data name="T_2EEF7CE0" xml:space="preserve">
     <value>Your song of the year</value>
     <comment>Your song of the year</comment>
@@ -1111,6 +1179,10 @@
   <data name="T_2F1CB43C" xml:space="preserve">
     <value>Not found.</value>
     <comment>Not found.</comment>
+  </data>
+  <data name="T_2F5DDCE0" xml:space="preserve">
+    <value>Pick a folder, for example in iCloud Drive. Songless saves a backup there once a week.</value>
+    <comment>Pick a folder, for example in iCloud Drive. Songless saves a backup there once a week.</comment>
   </data>
   <data name="T_2F70CB4D" xml:space="preserve">
     <value>Edit Details…</value>
@@ -1191,6 +1263,10 @@
   <data name="T_32115CF3" xml:space="preserve">
     <value>Downloading {0} songs</value>
     <comment>Downloading {0} songs</comment>
+  </data>
+  <data name="T_3229F584" xml:space="preserve">
+    <value>You already have this playlist, as “{0}”. Replace it, or keep both?</value>
+    <comment>You already have this playlist, as “{0}”. Replace it, or keep both?</comment>
   </data>
   <data name="T_3240DE92" xml:space="preserve">
     <value>This iPhone sees what plays once it has your sign-in key.</value>
@@ -1372,6 +1448,10 @@
     <value>Gray</value>
     <comment>Gray</comment>
   </data>
+  <data name="T_3AD90B99" xml:space="preserve">
+    <value>Choose Files…</value>
+    <comment>Choose Files…</comment>
+  </data>
   <data name="T_3B776649" xml:space="preserve">
     <value>You're offline, and this song isn't downloaded.</value>
     <comment>You're offline, and this song isn't downloaded.</comment>
@@ -1399,6 +1479,10 @@
   <data name="T_3C235368" xml:space="preserve">
     <value>Playlists</value>
     <comment>Playlists</comment>
+  </data>
+  <data name="T_3C2D66CB" xml:space="preserve">
+    <value>Couldn't read {0}.</value>
+    <comment>Couldn't read {0}.</comment>
   </data>
   <data name="T_3C2DFE59" xml:space="preserve">
     <value>Hidden</value>
@@ -1496,9 +1580,17 @@
     <value>You're offline. Downloaded songs still play.</value>
     <comment>You're offline. Downloaded songs still play.</comment>
   </data>
+  <data name="T_40A0BBAC" xml:space="preserve">
+    <value>Back Up Every Week</value>
+    <comment>Back Up Every Week</comment>
+  </data>
   <data name="T_40CD1632" xml:space="preserve">
     <value>Do This Later</value>
     <comment>Do This Later</comment>
+  </data>
+  <data name="T_4131D0F9" xml:space="preserve">
+    <value>None yet</value>
+    <comment>None yet</comment>
   </data>
   <data name="T_41A68F32" xml:space="preserve">
     <value>Small Speakers</value>
@@ -1572,9 +1664,17 @@
     <value>Play Here</value>
     <comment>Play Here</comment>
   </data>
+  <data name="T_45A3AD20" xml:space="preserve">
+    <value>For other players: names and links.</value>
+    <comment>For other players: names and links.</comment>
+  </data>
   <data name="T_465AE09D" xml:space="preserve">
     <value>Show Downloads</value>
     <comment>Show Downloads</comment>
+  </data>
+  <data name="T_465E85E0" xml:space="preserve">
+    <value>Plays with Flow</value>
+    <comment>Plays with Flow</comment>
   </data>
   <data name="T_46C0E575" xml:space="preserve">
     <value>{0} songs you picked are from other services. A {1} playlist can't hold them, so they're left out; a Songless Playlist can mix services.</value>
@@ -1635,6 +1735,10 @@
   <data name="T_4A0419E5" xml:space="preserve">
     <value>Couldn't Load</value>
     <comment>Couldn't Load</comment>
+  </data>
+  <data name="T_4A185C1A" xml:space="preserve">
+    <value>Not Readable</value>
+    <comment>Not Readable</comment>
   </data>
   <data name="T_4A3AEFCD" xml:space="preserve">
     <value>Sign Out on All Devices</value>
@@ -1912,6 +2016,10 @@
     <value>Remove from Queue</value>
     <comment>Remove from Queue</comment>
   </data>
+  <data name="T_56B505C6" xml:space="preserve">
+    <value>Nothing New to Add</value>
+    <comment>Nothing New to Add</comment>
+  </data>
   <data name="T_56C14DCE" xml:space="preserve">
     <value>Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone.</value>
     <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone.</comment>
@@ -2047,6 +2155,10 @@
   <data name="T_5D8E0C18" xml:space="preserve">
     <value>Not Playing</value>
     <comment>Not Playing</comment>
+  </data>
+  <data name="T_5DD4D9B8" xml:space="preserve">
+    <value>In Google Takeout, pick only YouTube and YouTube Music, in it only the history, and JSON as its format. Google doesn't say how long a song played: Songless counts up to 3 minutes, and leaves out what you skipped within 30 seconds.</value>
+    <comment>In Google Takeout, pick only YouTube and YouTube Music, in it only the history, and JSON as its format. Google doesn't say how long a song played: Songless counts up to 3 minutes, and leaves out what you skipped within 30 seconds.</comment>
   </data>
   <data name="T_5E0A6295" xml:space="preserve">
     <value>How the full lyrics move from line to line.</value>
@@ -2212,6 +2324,10 @@
     <value>Turn On Canvas</value>
     <comment>Turn On Canvas</comment>
   </data>
+  <data name="T_6531F307" xml:space="preserve">
+    <value>Export Playlist</value>
+    <comment>Export Playlist</comment>
+  </data>
   <data name="T_655D8AC5" xml:space="preserve">
     <value>Songs</value>
     <comment>Songs</comment>
@@ -2227,6 +2343,10 @@
   <data name="T_6592E415" xml:space="preserve">
     <value>This iPhone stops syncing and is removed from your devices. It stays signed in to YouTube Music and Spotify.</value>
     <comment>This iPhone stops syncing and is removed from your devices. It stays signed in to YouTube Music and Spotify.</comment>
+  </data>
+  <data name="T_65E7FF0A" xml:space="preserve">
+    <value>For Excel, Numbers and other services.</value>
+    <comment>For Excel, Numbers and other services.</comment>
   </data>
   <data name="T_65F6EB28" xml:space="preserve">
     <value>The saved songs, their lyrics and Canvas clips are deleted from this iPhone. Your liked songs and playlists stay.</value>
@@ -2360,6 +2480,10 @@
     <value>Some text changes after Songless restarts. You can also choose the language in the Settings app, under Apps › Songless.</value>
     <comment>Some text changes after Songless restarts. You can also choose the language in the Settings app, under Apps › Songless.</comment>
   </data>
+  <data name="T_6AFA5EF0" xml:space="preserve">
+    <value>Choose Folder…</value>
+    <comment>Choose Folder…</comment>
+  </data>
   <data name="T_6B0AFA72" xml:space="preserve">
     <value>Connected (slow network)</value>
     <comment>Connected (slow network)</comment>
@@ -2415,6 +2539,10 @@
   <data name="T_6D7302F2" xml:space="preserve">
     <value>Server</value>
     <comment>Server</comment>
+  </data>
+  <data name="T_6E11B7A9" xml:space="preserve">
+    <value>Counted Already</value>
+    <comment>Counted Already</comment>
   </data>
   <data name="T_6E3A8D2D" xml:space="preserve">
     <value>Signing in…</value>
@@ -2475,6 +2603,10 @@
   <data name="T_7125C8E9" xml:space="preserve">
     <value>Stop Preview</value>
     <comment>Stop Preview</comment>
+  </data>
+  <data name="T_7169EC61" xml:space="preserve">
+    <value>Under 30 Seconds</value>
+    <comment>Under 30 Seconds</comment>
   </data>
   <data name="T_719CDE04" xml:space="preserve">
     <value>Couldn't cut the Canvas: {0}</value>
@@ -2568,6 +2700,10 @@
     <value>This server's sign-in also asks for {0}, which {1} doesn't support. Its Clerk app should ask only for an email address.</value>
     <comment>This server's sign-in also asks for {0}, which {1} doesn't support. Its Clerk app should ask only for an email address.</comment>
   </data>
+  <data name="T_75407A7D" xml:space="preserve">
+    <value>Export Playlist File…</value>
+    <comment>Export Playlist File…</comment>
+  </data>
   <data name="T_75437680" xml:space="preserve">
     <value>Not {0}</value>
     <comment>Not {0}</comment>
@@ -2595,6 +2731,10 @@
   <data name="T_76A17D91" xml:space="preserve">
     <value>When off, the pitch goes up and down with the tempo, as on a record player.</value>
     <comment>When off, the pitch goes up and down with the tempo, as on a record player.</comment>
+  </data>
+  <data name="T_76BF8EA3" xml:space="preserve">
+    <value>There are no plays in it that Songless can count.</value>
+    <comment>There are no plays in it that Songless can count.</comment>
   </data>
   <data name="T_76D5A66A" xml:space="preserve">
     <value>Cancel All Downloads?</value>
@@ -2672,6 +2812,10 @@
     <value>Pause on {0}</value>
     <comment>Pause on {0}</comment>
   </data>
+  <data name="T_7A54EFB8" xml:space="preserve">
+    <value>From a File</value>
+    <comment>From a File</comment>
+  </data>
   <data name="T_7A6CE78C" xml:space="preserve">
     <value>Low-Pass In</value>
     <comment>Low-Pass In</comment>
@@ -2704,6 +2848,10 @@
     <value>Early Bird</value>
     <comment>Early Bird</comment>
   </data>
+  <data name="T_7BDD24ED" xml:space="preserve">
+    <value>No songs found in {0}.</value>
+    <comment>No songs found in {0}.</comment>
+  </data>
   <data name="T_7BED0390" xml:space="preserve">
     <value>Boosts lower the whole song a little first, so it doesn't distort.</value>
     <comment>Boosts lower the whole song a little first, so it doesn't distort.</comment>
@@ -2711,6 +2859,10 @@
   <data name="T_7BF69370" xml:space="preserve">
     <value>Connected</value>
     <comment>Connected</comment>
+  </data>
+  <data name="T_7C0147DB" xml:space="preserve">
+    <value>This playlist has no songs Songless can use.</value>
+    <comment>This playlist has no songs Songless can use.</comment>
   </data>
   <data name="T_7C1D7610" xml:space="preserve">
     <value>Jazz</value>
@@ -2743,6 +2895,10 @@
   <data name="T_7D9E87CA" xml:space="preserve">
     <value>Playlist Name</value>
     <comment>Playlist Name</comment>
+  </data>
+  <data name="T_7DB14153" xml:space="preserve">
+    <value>For somebody else's Songless: with cover, description and transitions.</value>
+    <comment>For somebody else's Songless: with cover, description and transitions.</comment>
   </data>
   <data name="T_7DCBE5EE" xml:space="preserve">
     <value>Another app is using port {0}, so {1} can't hear back from your browser. Quit that app and try again, or switch the redirect to {2}:// in Settings.</value>
@@ -2815,6 +2971,10 @@
   <data name="T_81AA8034" xml:space="preserve">
     <value>Seamless Crossfade</value>
     <comment>Seamless Crossfade</comment>
+  </data>
+  <data name="T_81C9BAA6" xml:space="preserve">
+    <value>This playlist was made with a newer Songless. Update Songless to open it.</value>
+    <comment>This playlist was made with a newer Songless. Update Songless to open it.</comment>
   </data>
   <data name="T_81DDCF07" xml:space="preserve">
     <value>Not Found ({0})</value>
@@ -2908,6 +3068,10 @@
     <value>{0} didn't answer.</value>
     <comment>{0} didn't answer.</comment>
   </data>
+  <data name="T_879A77FB" xml:space="preserve">
+    <value>The backup folder is gone. Choose a folder again.</value>
+    <comment>The backup folder is gone. Choose a folder again.</comment>
+  </data>
   <data name="T_87AB81CC" xml:space="preserve">
     <value>Remove from Library</value>
     <comment>Remove from Library</comment>
@@ -2943,6 +3107,10 @@
   <data name="T_88D39BEE" xml:space="preserve">
     <value>That address doesn't run the {0} sync server.</value>
     <comment>That address doesn't run the {0} sync server.</comment>
+  </data>
+  <data name="T_88E136D0" xml:space="preserve">
+    <value>Plays</value>
+    <comment>Plays</comment>
   </data>
   <data name="T_88E77936" xml:space="preserve">
     <value>Delete “{0}” for good?</value>
@@ -3007,6 +3175,10 @@
   <data name="T_8C30C52A" xml:space="preserve">
     <value>Nothing comes after this song.</value>
     <comment>Nothing comes after this song.</comment>
+  </data>
+  <data name="T_8C606161" xml:space="preserve">
+    <value>Check First</value>
+    <comment>Check First</comment>
   </data>
   <data name="T_8C795379" xml:space="preserve">
     <value>– BPM</value>
@@ -3147,6 +3319,10 @@
   <data name="T_92E62468" xml:space="preserve">
     <value>{0} couldn't save a new key for your sign-ins. It tries again later.</value>
     <comment>{0} couldn't save a new key for your sign-ins. It tries again later.</comment>
+  </data>
+  <data name="T_933DEDC2" xml:space="preserve">
+    <value>The files hold names and links, no music.</value>
+    <comment>The files hold names and links, no music.</comment>
   </data>
   <data name="T_93AE68C7" xml:space="preserve">
     <value>Yesterday</value>
@@ -3300,6 +3476,10 @@
     <value>Not available on SoundCloud here</value>
     <comment>Not available on SoundCloud here</comment>
   </data>
+  <data name="T_9B07AC15" xml:space="preserve">
+    <value>Find Songs On</value>
+    <comment>Find Songs On</comment>
+  </data>
   <data name="T_9B586F9E" xml:space="preserve">
     <value>Sort and Filter</value>
     <comment>Sort and Filter</comment>
@@ -3324,6 +3504,10 @@
     <value>Results</value>
     <comment>Results</comment>
   </data>
+  <data name="T_9D0BD176" xml:space="preserve">
+    <value>Made with Songless.</value>
+    <comment>Made with Songless.</comment>
+  </data>
   <data name="T_9D0DA45E" xml:space="preserve">
     <value>1 song you picked is from another service. A {0} playlist can't hold it, so it's left out; a Songless Playlist can mix services.</value>
     <comment>1 song you picked is from another service. A {0} playlist can't hold it, so it's left out; a Songless Playlist can mix services.</comment>
@@ -3344,6 +3528,10 @@
     <value>Lyrics</value>
     <comment>Lyrics</comment>
   </data>
+  <data name="T_9E457A18" xml:space="preserve">
+    <value>{0} transitions of its own</value>
+    <comment>{0} transitions of its own</comment>
+  </data>
   <data name="T_9E8C6F31" xml:space="preserve">
     <value>The end of one song overlaps the start of the next.</value>
     <comment>The end of one song overlaps the start of the next.</comment>
@@ -3363,6 +3551,10 @@
   <data name="T_9EF3EBE4" xml:space="preserve">
     <value>Nothing logged yet. Play a song, then come back.</value>
     <comment>Nothing logged yet. Play a song, then come back.</comment>
+  </data>
+  <data name="T_9F51D33D" xml:space="preserve">
+    <value>This file isn't a Songless playlist.</value>
+    <comment>This file isn't a Songless playlist.</comment>
   </data>
   <data name="T_9F64D2E3" xml:space="preserve">
     <value>Install it with SideStore (or the app you installed Songless with). Your library and settings stay.</value>
@@ -3395,6 +3587,10 @@
   <data name="T_A055F47C" xml:space="preserve">
     <value>Same tempo</value>
     <comment>Same tempo</comment>
+  </data>
+  <data name="T_A0E7C1EE" xml:space="preserve">
+    <value>{0} plays · {1}</value>
+    <comment>{0} plays · {1}</comment>
   </data>
   <data name="T_A10EEC96" xml:space="preserve">
     <value>Low-Pass In, High-Pass Out</value>
@@ -3476,6 +3672,10 @@
     <value>No songs found.</value>
     <comment>No songs found.</comment>
   </data>
+  <data name="T_A474CA48" xml:space="preserve">
+    <value>Imported Listening History</value>
+    <comment>Imported Listening History</comment>
+  </data>
   <data name="T_A52A7736" xml:space="preserve">
     <value>Don't Crossfade Within Albums</value>
     <comment>Don't Crossfade Within Albums</comment>
@@ -3511,6 +3711,10 @@
   <data name="T_A6A045FC" xml:space="preserve">
     <value>Copy Link</value>
     <comment>Copy Link</comment>
+  </data>
+  <data name="T_A6A3BDF1" xml:space="preserve">
+    <value>Remove this import?</value>
+    <comment>Remove this import?</comment>
   </data>
   <data name="T_A6B21A04" xml:space="preserve">
     <value>Spotify refused the request (403): {0}. Try again later, or sign in with your own Client ID (Settings › Spotify › Advanced).</value>
@@ -3588,6 +3792,10 @@
     <value>Added back at the end of {0}</value>
     <comment>Added back at the end of {0}</comment>
   </data>
+  <data name="T_AA0BB3C6" xml:space="preserve">
+    <value>Remove Import</value>
+    <comment>Remove Import</comment>
+  </data>
   <data name="T_AA22BCBF" xml:space="preserve">
     <value>Autoplay picks similar songs when the queue ends.</value>
     <comment>Autoplay picks similar songs when the queue ends.</comment>
@@ -3607,6 +3815,10 @@
   <data name="T_AB219F3E" xml:space="preserve">
     <value>Make a Songless Playlist</value>
     <comment>Make a Songless Playlist</comment>
+  </data>
+  <data name="T_AB34E1D4" xml:space="preserve">
+    <value>Hours</value>
+    <comment>Hours</comment>
   </data>
   <data name="T_AB43D664" xml:space="preserve">
     <value>Continue</value>
@@ -3648,6 +3860,14 @@
     <value>Use your own server</value>
     <comment>Use your own server</comment>
   </data>
+  <data name="T_AD35C36B" xml:space="preserve">
+    <value>Count what you played on Spotify and YouTube Music before Songless too.</value>
+    <comment>Count what you played on Spotify and YouTube Music before Songless too.</comment>
+  </data>
+  <data name="T_AD4851E9" xml:space="preserve">
+    <value>Automatic backup didn't work</value>
+    <comment>Automatic backup didn't work</comment>
+  </data>
   <data name="T_AD4BBD04" xml:space="preserve">
     <value>Always</value>
     <comment>Always</comment>
@@ -3659,6 +3879,10 @@
   <data name="T_ADBCC5EE" xml:space="preserve">
     <value>minutes</value>
     <comment>minutes</comment>
+  </data>
+  <data name="T_ADE7D689" xml:space="preserve">
+    <value>Open Google Takeout</value>
+    <comment>Open Google Takeout</comment>
   </data>
   <data name="T_ADEB8214" xml:space="preserve">
     <value>Sign in with a browser cookie</value>
@@ -3675,6 +3899,10 @@
   <data name="T_AE595053" xml:space="preserve">
     <value>Email address</value>
     <comment>Email address</comment>
+  </data>
+  <data name="T_AE67290A" xml:space="preserve">
+    <value>One song per line, such as Artist - Title</value>
+    <comment>One song per line, such as Artist - Title</comment>
   </data>
   <data name="T_AFFCF2A5" xml:space="preserve">
     <value>and {0} more</value>
@@ -3740,6 +3968,10 @@
     <value>Too many tries. Wait a moment and try again.</value>
     <comment>Too many tries. Wait a moment and try again.</comment>
   </data>
+  <data name="T_B305CE7A" xml:space="preserve">
+    <value>Songs, one per line</value>
+    <comment>Songs, one per line</comment>
+  </data>
   <data name="T_B336F6FA" xml:space="preserve">
     <value>No Results for “{0}”</value>
     <comment>No Results for “{0}”</comment>
@@ -3800,6 +4032,10 @@
     <value>Hip-Hop</value>
     <comment>Hip-Hop</comment>
   </data>
+  <data name="T_B57FD4A1" xml:space="preserve">
+    <value>Once a week, when you open or leave Songless. The folder keeps the last {0} backups of this iPhone, older ones are deleted.</value>
+    <comment>Once a week, when you open or leave Songless. The folder keeps the last {0} backups of this iPhone, older ones are deleted.</comment>
+  </data>
   <data name="T_B59D4D74" xml:space="preserve">
     <value>{0} beats</value>
     <comment>{0} beats</comment>
@@ -3859,6 +4095,10 @@
   <data name="T_B72E9B6B" xml:space="preserve">
     <value>Waiting for Spotify…</value>
     <comment>Waiting for Spotify…</comment>
+  </data>
+  <data name="T_B7558A20" xml:space="preserve">
+    <value>Can't Export</value>
+    <comment>Can't Export</comment>
   </data>
   <data name="T_B7F9064A" xml:space="preserve">
     <value>days in a row with music, your longest streak</value>
@@ -3932,6 +4172,10 @@
     <value>Choose how to use YouTube Music, or connect Spotify or SoundCloud, to continue.</value>
     <comment>Choose how to use YouTube Music, or connect Spotify or SoundCloud, to continue.</comment>
   </data>
+  <data name="T_BB6E6703" xml:space="preserve">
+    <value>A play Songless counted itself, or one from another import, counts once.</value>
+    <comment>A play Songless counted itself, or one from another import, counts once.</comment>
+  </data>
   <data name="T_BBA8983D" xml:space="preserve">
     <value>Lyrics aren't available for this song.</value>
     <comment>Lyrics aren't available for this song.</comment>
@@ -3988,6 +4232,10 @@
     <value>Sound Check</value>
     <comment>Sound Check</comment>
   </data>
+  <data name="T_BD9FFE52" xml:space="preserve">
+    <value>Import Playlist</value>
+    <comment>Import Playlist</comment>
+  </data>
   <data name="T_BDA1AF41" xml:space="preserve">
     <value>Until I Turn It Off</value>
     <comment>Until I Turn It Off</comment>
@@ -3995,6 +4243,10 @@
   <data name="T_BDB07419" xml:space="preserve">
     <value>Add to Playlist</value>
     <comment>Add to Playlist</comment>
+  </data>
+  <data name="T_BDC632B6" xml:space="preserve">
+    <value>1 transition of its own</value>
+    <comment>1 transition of its own</comment>
   </data>
   <data name="T_BDC959EA" xml:space="preserve">
     <value>{0} playlists</value>
@@ -4027,6 +4279,10 @@
   <data name="T_BE67F92A" xml:space="preserve">
     <value>Spotify didn't finish the sign-in ({0}). Try again.</value>
     <comment>Spotify didn't finish the sign-in ({0}). Try again.</comment>
+  </data>
+  <data name="T_BE72CC70" xml:space="preserve">
+    <value>Lists from messages and notes, and screenshots of playlists in Spotify, YouTube Music or Apple Music. Pictures are read on this iPhone.</value>
+    <comment>Lists from messages and notes, and screenshots of playlists in Spotify, YouTube Music or Apple Music. Pictures are read on this iPhone.</comment>
   </data>
   <data name="T_BEDF408B" xml:space="preserve">
     <value>This iPhone's name</value>
@@ -4079,6 +4335,10 @@
   <data name="T_C1C1265B" xml:space="preserve">
     <value>Shuffle &amp; Discover</value>
     <comment>Shuffle &amp; Discover</comment>
+  </data>
+  <data name="T_C1DA900E" xml:space="preserve">
+    <value>Searches for the song</value>
+    <comment>Searches for the song</comment>
   </data>
   <data name="T_C214A513" xml:space="preserve">
     <value>That's {0} hours of music.</value>
@@ -4148,6 +4408,10 @@
     <value>Saved as {0}</value>
     <comment>Saved as {0}</comment>
   </data>
+  <data name="T_C5A4B025" xml:space="preserve">
+    <value>Back up every week by itself?</value>
+    <comment>Back up every week by itself?</comment>
+  </data>
   <data name="T_C5E4E9C5" xml:space="preserve">
     <value>Created {0}</value>
     <comment>Created {0}</comment>
@@ -4180,6 +4444,10 @@
     <value>Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once.</value>
     <comment>Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once.</comment>
   </data>
+  <data name="T_C80FD9D4" xml:space="preserve">
+    <value>This file is too large.</value>
+    <comment>This file is too large.</comment>
+  </data>
   <data name="T_C82832F2" xml:space="preserve">
     <value>{0} doesn't have your sign-in key yet, so it can't take over playback. Allow it on a device that has your sign-ins first.</value>
     <comment>{0} doesn't have your sign-in key yet, so it can't take over playback. Allow it on a device that has your sign-ins first.</comment>
@@ -4195,6 +4463,10 @@
   <data name="T_C9450E48" xml:space="preserve">
     <value>Waiting</value>
     <comment>Waiting</comment>
+  </data>
+  <data name="T_C950CEB3" xml:space="preserve">
+    <value>Back Up Now</value>
+    <comment>Back Up Now</comment>
   </data>
   <data name="T_C99491CC" xml:space="preserve">
     <value>Start Radio</value>
@@ -4219,6 +4491,14 @@
   <data name="T_CA0E5B5E" xml:space="preserve">
     <value>Until Tomorrow</value>
     <comment>Until Tomorrow</comment>
+  </data>
+  <data name="T_CA37A2EB" xml:space="preserve">
+    <value>Choose Screenshots…</value>
+    <comment>Choose Screenshots…</comment>
+  </data>
+  <data name="T_CA7F2F19" xml:space="preserve">
+    <value>The title comes first</value>
+    <comment>The title comes first</comment>
   </data>
   <data name="T_CAEC6DB7" xml:space="preserve">
     <value>Reduce Vocals</value>
@@ -4300,6 +4580,10 @@
     <value>The next song eases in slowly, then takes over.</value>
     <comment>The next song eases in slowly, then takes over.</comment>
   </data>
+  <data name="T_CF581A14" xml:space="preserve">
+    <value>Left Out</value>
+    <comment>Left Out</comment>
+  </data>
   <data name="T_CFBB8699" xml:space="preserve">
     <value>Asking to use your sign-ins</value>
     <comment>Asking to use your sign-ins</comment>
@@ -4331,6 +4615,10 @@
   <data name="T_D1A4505C" xml:space="preserve">
     <value>Pairing Code</value>
     <comment>Pairing Code</comment>
+  </data>
+  <data name="T_D1AC232C" xml:space="preserve">
+    <value>The .zip as you got it, or the .json and .html files in it. They are read on this iPhone.</value>
+    <comment>The .zip as you got it, or the .json and .html files in it. They are read on this iPhone.</comment>
   </data>
   <data name="T_D1C45D37" xml:space="preserve">
     <value>Copy to Another Service…</value>
@@ -4492,6 +4780,14 @@
     <value>Enter only the server's address, without a path, for example https://sync.example.com:3443.</value>
     <comment>Enter only the server's address, without a path, for example https://sync.example.com:3443.</comment>
   </data>
+  <data name="T_D89D4365" xml:space="preserve">
+    <value>Imported</value>
+    <comment>Imported</comment>
+  </data>
+  <data name="T_D8BB5A12" xml:space="preserve">
+    <value>Automatic Backup</value>
+    <comment>Automatic Backup</comment>
+  </data>
   <data name="T_D8D135B2" xml:space="preserve">
     <value>Evening Listener: your music comes on after the day is done.</value>
     <comment>Evening Listener: your music comes on after the day is done.</comment>
@@ -4508,6 +4804,10 @@
     <value>Sign out of {0} and sign in again to fix it.</value>
     <comment>Sign out of {0} and sign in again to fix it.</comment>
   </data>
+  <data name="T_D9885BAA" xml:space="preserve">
+    <value>M3U8 Playlist</value>
+    <comment>M3U8 Playlist</comment>
+  </data>
   <data name="T_D9BB90E4" xml:space="preserve">
     <value>This sign-in came from the library this device left, so it isn't shared here. Sign in again to share one.</value>
     <comment>This sign-in came from the library this device left, so it isn't shared here. Sign in again to share one.</comment>
@@ -4515,6 +4815,10 @@
   <data name="T_D9CDEC69" xml:space="preserve">
     <value>Yellow</value>
     <comment>Yellow</comment>
+  </data>
+  <data name="T_D9D5EB5E" xml:space="preserve">
+    <value>On Spotify's privacy page, ask for your extended streaming history: every play since your first day, usually within a few weeks. The account data comes in a few days and holds the last year.</value>
+    <comment>On Spotify's privacy page, ask for your extended streaming history: every play since your first day, usually within a few weeks. The account data comes in a few days and holds the last year.</comment>
   </data>
   <data name="T_D9F7AB7E" xml:space="preserve">
     <value>Tap Codes Match if {0} showed this same code. If it didn't, tap Codes Don't Match: this iPhone then doesn't take anything.</value>
@@ -4527,6 +4831,10 @@
   <data name="T_DA26B14F" xml:space="preserve">
     <value>Tap Allow on {0} to share your YouTube Music and Spotify sign-ins with this iPhone.</value>
     <comment>Tap Allow on {0} to share your YouTube Music and Spotify sign-ins with this iPhone.</comment>
+  </data>
+  <data name="T_DA43A8D9" xml:space="preserve">
+    <value>Last Backup</value>
+    <comment>Last Backup</comment>
   </data>
   <data name="T_DA999FD8" xml:space="preserve">
     <value>Gentle</value>
@@ -4547,6 +4855,10 @@
   <data name="T_DB62F057" xml:space="preserve">
     <value>Spotify Connect needs Premium and a device with Spotify open.</value>
     <comment>Spotify Connect needs Premium and a device with Spotify open.</comment>
+  </data>
+  <data name="T_DB82CE1B" xml:space="preserve">
+    <value>How to Get Your Data</value>
+    <comment>How to Get Your Data</comment>
   </data>
   <data name="T_DB89A899" xml:space="preserve">
     <value>Connect</value>
@@ -4624,6 +4936,10 @@
     <value>Daytime Listener: your music keeps you company through the day.</value>
     <comment>Daytime Listener: your music keeps you company through the day.</comment>
   </data>
+  <data name="T_DEF970B2" xml:space="preserve">
+    <value>Add Playlist</value>
+    <comment>Add Playlist</comment>
+  </data>
   <data name="T_DF26EED1" xml:space="preserve">
     <value>{0} (from {1})</value>
     <comment>{0} (from {1})</comment>
@@ -4676,6 +4992,10 @@
     <value>Into the Next Song</value>
     <comment>Into the Next Song</comment>
   </data>
+  <data name="T_E2B1BFD3" xml:space="preserve">
+    <value>A Songless playlist (.songless), M3U8 or CSV.</value>
+    <comment>A Songless playlist (.songless), M3U8 or CSV.</comment>
+  </data>
   <data name="T_E3061430" xml:space="preserve">
     <value>The song closes through a falling filter while the next one opens from thin to full.</value>
     <comment>The song closes through a falling filter while the next one opens from thin to full.</comment>
@@ -4711,6 +5031,10 @@
   <data name="T_E47CAD7B" xml:space="preserve">
     <value>Play Next on {0}</value>
     <comment>Play Next on {0}</comment>
+  </data>
+  <data name="T_E4D54F63" xml:space="preserve">
+    <value>Replace</value>
+    <comment>Replace</comment>
   </data>
   <data name="T_E512C5EC" xml:space="preserve">
     <value>Leave It as It Is</value>
@@ -4904,9 +5228,17 @@
     <value>What's it for? (Optional)</value>
     <comment>What's it for? (Optional)</comment>
   </data>
+  <data name="T_EC66E998" xml:space="preserve">
+    <value>Open Spotify's Privacy Page</value>
+    <comment>Open Spotify's Privacy Page</comment>
+  </data>
   <data name="T_EC7C594D" xml:space="preserve">
     <value>Your own sync server: the open-source sync backend in Docker on a computer of yours (see the guide in the source code). Without one, Songless keeps everything on this iPhone and talks to no server of its own.</value>
     <comment>Your own sync server: the open-source sync backend in Docker on a computer of yours (see the guide in the source code). Without one, Songless keeps everything on this iPhone and talks to no server of its own.</comment>
+  </data>
+  <data name="T_ECC08160" xml:space="preserve">
+    <value>Import…</value>
+    <comment>Import…</comment>
   </data>
   <data name="T_ED400E70" xml:space="preserve">
     <value>Paused · {0}</value>
@@ -4940,6 +5272,10 @@
     <value>Playing {0}</value>
     <comment>Playing {0}</comment>
   </data>
+  <data name="T_EF742DD4" xml:space="preserve">
+    <value>That isn't a listening history from Spotify or YouTube Music.</value>
+    <comment>That isn't a listening history from Spotify or YouTube Music.</comment>
+  </data>
   <data name="T_EF7CE39D" xml:space="preserve">
     <value>{0} of {1} songs are in “{2}” on {3}.</value>
     <comment>{0} of {1} songs are in “{2}” on {3}.</comment>
@@ -4955,6 +5291,10 @@
   <data name="T_F0A54D3E" xml:space="preserve">
     <value>Signed in as {0}</value>
     <comment>Signed in as {0}</comment>
+  </data>
+  <data name="T_F0CE5203" xml:space="preserve">
+    <value>Import Listening History…</value>
+    <comment>Import Listening History…</comment>
   </data>
   <data name="T_F175CB1E" xml:space="preserve">
     <value>A small relay you run yourself, on a computer at home. Nothing goes through a cloud.</value>
@@ -5020,13 +5360,25 @@
     <value>Unfollowed {0}</value>
     <comment>Unfollowed {0}</comment>
   </data>
+  <data name="T_F4D16D30" xml:space="preserve">
+    <value>From Text or Screenshots</value>
+    <comment>From Text or Screenshots</comment>
+  </data>
   <data name="T_F59D05FC" xml:space="preserve">
     <value>Unexpected sync response: {0}</value>
     <comment>Unexpected sync response: {0}</comment>
   </data>
+  <data name="T_F5A90212" xml:space="preserve">
+    <value>1 song in the file can't be used and is left out.</value>
+    <comment>1 song in the file can't be used and is left out.</comment>
+  </data>
   <data name="T_F5B37C9A" xml:space="preserve">
     <value>Try Again</value>
     <comment>Try Again</comment>
+  </data>
+  <data name="T_F5F8E36F" xml:space="preserve">
+    <value>No songs found in the picture. A screenshot of the list with titles and artists works best.</value>
+    <comment>No songs found in the picture. A screenshot of the list with titles and artists works best.</comment>
   </data>
   <data name="T_F6408CE8" xml:space="preserve">
     <value>Downloaded songs still play.</value>
@@ -5068,6 +5420,10 @@
     <value>Restored {0} playlists, your history and your settings.</value>
     <comment>Restored {0} playlists, your history and your settings.</comment>
   </data>
+  <data name="T_F8727F5C" xml:space="preserve">
+    <value>Copied text or a copied picture</value>
+    <comment>Copied text or a copied picture</comment>
+  </data>
   <data name="T_F91F074D" xml:space="preserve">
     <value>All Time</value>
     <comment>All Time</comment>
@@ -5104,6 +5460,10 @@
     <value>Singles &amp; EPs</value>
     <comment>Singles &amp; EPs</comment>
   </data>
+  <data name="T_FB4388E0" xml:space="preserve">
+    <value>Added “{0}”</value>
+    <comment>Added “{0}”</comment>
+  </data>
   <data name="T_FB8B0AE1" xml:space="preserve">
     <value>Network error: {0}</value>
     <comment>Network error: {0}</comment>
@@ -5135,6 +5495,14 @@
   <data name="T_FCCC59E0" xml:space="preserve">
     <value>Linear</value>
     <comment>Linear</comment>
+  </data>
+  <data name="T_FD41B537" xml:space="preserve">
+    <value>Keep Both</value>
+    <comment>Keep Both</comment>
+  </data>
+  <data name="T_FD473D37" xml:space="preserve">
+    <value>Imported plays stay on this iPhone and in its backup; they aren't sent to your Songless Hub. To count them on another device too, import the same files there.</value>
+    <comment>Imported plays stay on this iPhone and in its backup; they aren't sent to your Songless Hub. To count them on another device too, import the same files there.</comment>
   </data>
   <data name="T_FD4A408E" xml:space="preserve">
     <value>{0} on this iPhone so far</value>

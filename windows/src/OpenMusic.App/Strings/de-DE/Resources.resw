@@ -132,6 +132,10 @@
     <value>Eine andere App nutzt diese Tasten.</value>
     <comment>Another app uses these keys.</comment>
   </data>
+  <data name="T_05AAB762" xml:space="preserve">
+    <value>Zur Statistik hinzufügen</value>
+    <comment>Add to Stats</comment>
+  </data>
   <data name="T_05B386C4" xml:space="preserve">
     <value>YouTube will bestätigt haben, dass hier kein Bot am Werk ist. Downloads warten 30 Minuten.</value>
     <comment>YouTube asks to confirm this isn't a bot. Downloads wait 30 minutes.</comment>
@@ -147,6 +151,10 @@
   <data name="T_0631D9DF" xml:space="preserve">
     <value>{0} hat kein Radio.</value>
     <comment>{0} has no radio.</comment>
+  </data>
+  <data name="T_06357AFD" xml:space="preserve">
+    <value>Ordner</value>
+    <comment>Folder</comment>
   </data>
   <data name="T_06626D4A" xml:space="preserve">
     <value>Wiederholen</value>
@@ -260,6 +268,10 @@
     <value>Die Playlist verschwindet aus Songless. Die Titel bleiben bei ihren Diensten.</value>
     <comment>The playlist goes from Songless. The songs stay on their services.</comment>
   </data>
+  <data name="T_08E5269E" xml:space="preserve">
+    <value>Dateien ohne Hörverlauf</value>
+    <comment>Files without a Listening History</comment>
+  </data>
   <data name="T_08EC4E42" xml:space="preserve">
     <value>{0} meldet sich über deine Spotify-Entwickler-App an. Gilt ab der nächsten Anmeldung.</value>
     <comment>{0} signs in through your Spotify developer app. Takes effect the next time you sign in.</comment>
@@ -283,6 +295,10 @@
   <data name="T_09828519" xml:space="preserve">
     <value>Füge Songs von YouTube Music, Spotify oder SoundCloud über „Zu Playlist hinzufügen“ im Menü eines Songs hinzu.</value>
     <comment>Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu.</comment>
+  </data>
+  <data name="T_09A452B4" xml:space="preserve">
+    <value>{0} Songs in der Datei können nicht verwendet werden und fehlen.</value>
+    <comment>{0} songs in the file can't be used and are left out.</comment>
   </data>
   <data name="T_09BE5F96" xml:space="preserve">
     <value>Mittel</value>
@@ -324,6 +340,10 @@
     <value>Du bist nicht bei Spotify angemeldet.</value>
     <comment>Not signed in to Spotify.</comment>
   </data>
+  <data name="T_0ADE21E3" xml:space="preserve">
+    <value>Flow und seine Übergänge übernehmen</value>
+    <comment>Take over Flow and its transitions</comment>
+  </data>
   <data name="T_0AEE0422" xml:space="preserve">
     <value>{0} war dein stärkster Monat.</value>
     <comment>{0} was your biggest month.</comment>
@@ -351,6 +371,10 @@
   <data name="T_0BA69648" xml:space="preserve">
     <value>Songtext teilen</value>
     <comment>Share Lyrics</comment>
+  </data>
+  <data name="T_0BADAEA2" xml:space="preserve">
+    <value>Das letzte Backup konnte nicht gespeichert werden. {0}</value>
+    <comment>The last backup couldn't be saved. {0}</comment>
   </data>
   <data name="T_0BBC1BD7" xml:space="preserve">
     <value>Elektronisch</value>
@@ -451,6 +475,10 @@
   <data name="T_0E3DF0D4" xml:space="preserve">
     <value>Gib den Code ein, der an {0} gesendet wurde.</value>
     <comment>Enter the code sent to {0}.</comment>
+  </data>
+  <data name="T_0E8160BF" xml:space="preserve">
+    <value>Podcasts und Videos</value>
+    <comment>Podcasts and Videos</comment>
   </data>
   <data name="T_0E8DD1BB" xml:space="preserve">
     <value>Melde dich mit Spotify Premium an, um auf einem Spotify-Connect-Gerät abzuspielen.</value>
@@ -596,6 +624,10 @@
     <value>Code wird geprüft</value>
     <comment>Checking the code</comment>
   </data>
+  <data name="T_11D550BD" xml:space="preserve">
+    <value>Hörverlauf importieren</value>
+    <comment>Import Listening History</comment>
+  </data>
   <data name="T_120D5E8A" xml:space="preserve">
     <value>Diese Anmeldung wurde mit einem anderen Schlüssel versiegelt.</value>
     <comment>This sign-in was sealed with another library key.</comment>
@@ -635,6 +667,10 @@
   <data name="T_1305E941" xml:space="preserve">
     <value>Das Einfügen von Titeln an einer bestimmten Stelle einer Playlist</value>
     <comment>Adding songs at a position in a playlist</comment>
+  </data>
+  <data name="T_130FB69B" xml:space="preserve">
+    <value>Seine Wiedergaben verschwinden aus Statistik und Rückblick. Was Songless selbst gezählt hat, bleibt.</value>
+    <comment>Its plays leave Stats and Recap. What Songless counted itself stays.</comment>
   </data>
   <data name="T_13707BB5" xml:space="preserve">
     <value>6 Ziffern</value>
@@ -736,6 +772,10 @@
     <value>Nur Verlauf</value>
     <comment>History Only</comment>
   </data>
+  <data name="T_15B2EA1F" xml:space="preserve">
+    <value>Songs, bei denen Songless unsicher ist, prüfst du, bevor etwas erstellt wird.</value>
+    <comment>You check the songs Songless isn't sure about before anything is created.</comment>
+  </data>
   <data name="T_15C211BD" xml:space="preserve">
     <value>Richte die Kamera auf den QR-Code.</value>
     <comment>Point the camera at the QR code.</comment>
@@ -780,6 +820,10 @@
     <value>Ändern …</value>
     <comment>Change…</comment>
   </data>
+  <data name="T_16FCDE13" xml:space="preserve">
+    <value>Aus privaten Sitzungen</value>
+    <comment>From Private Sessions</comment>
+  </data>
   <data name="T_1704F113" xml:space="preserve">
     <value>Filterfahrt</value>
     <comment>Filter Sweep</comment>
@@ -799,6 +843,10 @@
   <data name="T_176A3128" xml:space="preserve">
     <value>Der Equalizer konnte auf diesem PC nicht starten.</value>
     <comment>The equalizer couldn't start on this PC.</comment>
+  </data>
+  <data name="T_179491F6" xml:space="preserve">
+    <value>{0} Wiedergaben zur Statistik hinzugefügt</value>
+    <comment>{0} plays added to Stats</comment>
   </data>
   <data name="T_1794FFFF" xml:space="preserve">
     <value>{0} von {1} auf diesem iPhone</value>
@@ -1304,6 +1352,10 @@
     <value>Dieser Song kann nicht spielen: {0}</value>
     <comment>Can't play this song: {0}</comment>
   </data>
+  <data name="T_2789A680" xml:space="preserve">
+    <value>Neu in deiner Statistik</value>
+    <comment>New in Your Stats</comment>
+  </data>
   <data name="T_27AA74E6" xml:space="preserve">
     <value>SoundCloud-Vorschauen</value>
     <comment>SoundCloud Previews</comment>
@@ -1403,6 +1455,10 @@
   <data name="T_2999FEF8" xml:space="preserve">
     <value>Andere Geräte sehen dieses iPhone, solange Songless geöffnet ist oder spielt. Deine Songless-Playlists, dein Hörverlauf für die Statistik und deine Übergänge sind auf allen Geräten an diesem Hub gleich.</value>
     <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.</comment>
+  </data>
+  <data name="T_299D5B59" xml:space="preserve">
+    <value>Dateien werden gelesen …</value>
+    <comment>Reading the files…</comment>
   </data>
   <data name="T_29AB6F83" xml:space="preserve">
     <value>Wiedergeben</value>
@@ -1544,6 +1600,10 @@
     <value>Songless-Playlists</value>
     <comment>Songless Playlists</comment>
   </data>
+  <data name="T_2D399156" xml:space="preserve">
+    <value>Datei auswählen …</value>
+    <comment>Choose File…</comment>
+  </data>
   <data name="T_2D3ADEA3" xml:space="preserve">
     <value>Die Spotify-App lässt sich auf dem iPhone nicht steuern.</value>
     <comment>The Spotify app can't be controlled on iPhone.</comment>
@@ -1608,6 +1668,10 @@
     <value>Dein Song des Jahres</value>
     <comment>Your song of the year</comment>
   </data>
+  <data name="T_2F05DF39" xml:space="preserve">
+    <value>Diese Dateien lassen sich nicht lesen.</value>
+    <comment>These files can't be read.</comment>
+  </data>
   <data name="T_2F06DBB3" xml:space="preserve">
     <value>{0} ist auf {1} nicht angemeldet.</value>
     <comment>{0} isn't signed in on {1}.</comment>
@@ -1627,6 +1691,10 @@
   <data name="T_2F310C35" xml:space="preserve">
     <value>Diese Playlist gibt es nicht mehr.</value>
     <comment>This playlist isn't here anymore.</comment>
+  </data>
+  <data name="T_2F5DDCE0" xml:space="preserve">
+    <value>Wähle einen Ordner, zum Beispiel in iCloud Drive. Songless legt dort einmal pro Woche ein Backup ab.</value>
+    <comment>Pick a folder, for example in iCloud Drive. Songless saves a backup there once a week.</comment>
   </data>
   <data name="T_2F70CB4D" xml:space="preserve">
     <value>Details bearbeiten …</value>
@@ -1743,6 +1811,10 @@
   <data name="T_32115CF3" xml:space="preserve">
     <value>{0} Songs werden geladen</value>
     <comment>Downloading {0} songs</comment>
+  </data>
+  <data name="T_3229F584" xml:space="preserve">
+    <value>Du hast diese Playlist schon, als „{0}“. Ersetzen oder beide behalten?</value>
+    <comment>You already have this playlist, as “{0}”. Replace it, or keep both?</comment>
   </data>
   <data name="T_3240DE92" xml:space="preserve">
     <value>Dieses iPhone sieht, was läuft, sobald es deinen Anmeldeschlüssel hat.</value>
@@ -2052,6 +2124,10 @@
     <value>Grau</value>
     <comment>Gray</comment>
   </data>
+  <data name="T_3AD90B99" xml:space="preserve">
+    <value>Dateien auswählen …</value>
+    <comment>Choose Files…</comment>
+  </data>
   <data name="T_3B776649" xml:space="preserve">
     <value>Du bist offline, und dieser Song ist nicht geladen.</value>
     <comment>You're offline, and this song isn't downloaded.</comment>
@@ -2059,6 +2135,10 @@
   <data name="T_3BAD14DE" xml:space="preserve">
     <value>Nur {0} von {1} Songs konnten geladen werden.</value>
     <comment>Only {0} of {1} songs could be loaded.</comment>
+  </data>
+  <data name="T_3BB9635A" xml:space="preserve">
+    <value>Bild einfügen</value>
+    <comment>Paste Picture</comment>
   </data>
   <data name="T_3BF5C8F2" xml:space="preserve">
     <value>Du folgst {0}</value>
@@ -2079,6 +2159,10 @@
   <data name="T_3C235368" xml:space="preserve">
     <value>Playlists</value>
     <comment>Playlists</comment>
+  </data>
+  <data name="T_3C2D66CB" xml:space="preserve">
+    <value>{0} konnte nicht gelesen werden.</value>
+    <comment>Couldn't read {0}.</comment>
   </data>
   <data name="T_3C2DFE59" xml:space="preserve">
     <value>Ausgeblendet</value>
@@ -2216,6 +2300,14 @@
     <value>Du bist offline. Geladene Songs spielen weiter.</value>
     <comment>You're offline. Downloaded songs still play.</comment>
   </data>
+  <data name="T_407E41DD" xml:space="preserve">
+    <value>Bilder auswählen …</value>
+    <comment>Choose Pictures…</comment>
+  </data>
+  <data name="T_40A0BBAC" xml:space="preserve">
+    <value>Jede Woche sichern</value>
+    <comment>Back Up Every Week</comment>
+  </data>
   <data name="T_40AF9944" xml:space="preserve">
     <value>{0} beenden</value>
     <comment>Quit {0}</comment>
@@ -2227,6 +2319,10 @@
   <data name="T_412BCB6A" xml:space="preserve">
     <value>{0}, absteigend sortiert</value>
     <comment>{0}, sorted descending</comment>
+  </data>
+  <data name="T_4131D0F9" xml:space="preserve">
+    <value>Noch keines</value>
+    <comment>None yet</comment>
   </data>
   <data name="T_4165F1B6" xml:space="preserve">
     <value>Bei YouTube Music anmelden</value>
@@ -2356,6 +2452,10 @@
     <value>Hier abspielen</value>
     <comment>Play Here</comment>
   </data>
+  <data name="T_45A3AD20" xml:space="preserve">
+    <value>Für andere Player: Namen und Links.</value>
+    <comment>For other players: names and links.</comment>
+  </data>
   <data name="T_45DE88B6" xml:space="preserve">
     <value>Einstellungen öffnen</value>
     <comment>Open Settings</comment>
@@ -2367,6 +2467,10 @@
   <data name="T_465AE09D" xml:space="preserve">
     <value>Downloads zeigen</value>
     <comment>Show Downloads</comment>
+  </data>
+  <data name="T_465E85E0" xml:space="preserve">
+    <value>Läuft mit Flow</value>
+    <comment>Plays with Flow</comment>
   </data>
   <data name="T_4697B8FD" xml:space="preserve">
     <value>{0} {1} ist verfügbar</value>
@@ -2476,6 +2580,10 @@
     <value>Konto und Hilfe</value>
     <comment>Account and help</comment>
   </data>
+  <data name="T_4A185C1A" xml:space="preserve">
+    <value>Nicht lesbar</value>
+    <comment>Not Readable</comment>
+  </data>
   <data name="T_4A3AEFCD" xml:space="preserve">
     <value>Auf allen Geräten abmelden</value>
     <comment>Sign Out on All Devices</comment>
@@ -2547,6 +2655,10 @@
   <data name="T_4BD53138" xml:space="preserve">
     <value>Playlist löschen</value>
     <comment>Delete Playlist</comment>
+  </data>
+  <data name="T_4C4EB240" xml:space="preserve">
+    <value>Listen aus Nachrichten und Notizen und Screenshots von Playlists in Spotify, YouTube Music oder Apple Music. Bilder werden auf diesem PC gelesen.</value>
+    <comment>Lists from messages and notes, and screenshots of playlists in Spotify, YouTube Music or Apple Music. Pictures are read on this PC.</comment>
   </data>
   <data name="T_4C5EC9DB" xml:space="preserve">
     <value>Der Account hat sich geändert, bevor dies gesendet wurde.</value>
@@ -2912,6 +3024,10 @@
     <value>von {0}</value>
     <comment>from {0}</comment>
   </data>
+  <data name="T_56B505C6" xml:space="preserve">
+    <value>Nichts Neues dabei</value>
+    <comment>Nothing New to Add</comment>
+  </data>
   <data name="T_56C14DCE" xml:space="preserve">
     <value>Andere Geräte sehen dieses iPhone, solange Songless geöffnet ist oder spielt. Deine Songless-Playlists und dein Hörverlauf für die Statistik bleiben auf diesem iPhone.</value>
     <comment>Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone.</comment>
@@ -3140,6 +3256,10 @@
     <value>Keine Wiedergabe</value>
     <comment>Not Playing</comment>
   </data>
+  <data name="T_5DD4D9B8" xml:space="preserve">
+    <value>Wähl in Google Takeout nur YouTube und YouTube Music, darin nur den Verlauf, und als Format JSON. Google sagt nicht, wie lange ein Song lief: Songless zählt bis zu 3 Minuten und lässt weg, was du innerhalb von 30 Sekunden übersprungen hast.</value>
+    <comment>In Google Takeout, pick only YouTube and YouTube Music, in it only the history, and JSON as its format. Google doesn't say how long a song played: Songless counts up to 3 minutes, and leaves out what you skipped within 30 seconds.</comment>
+  </data>
   <data name="T_5DED152A" xml:space="preserve">
     <value>Gerade läuft nichts.</value>
     <comment>Nothing is playing.</comment>
@@ -3191,6 +3311,10 @@
   <data name="T_5F52C28B" xml:space="preserve">
     <value>Du bist offline</value>
     <comment>You're Offline</comment>
+  </data>
+  <data name="T_5F63361D" xml:space="preserve">
+    <value>Playlist aus Text oder Bild …</value>
+    <comment>Playlist from Text or Picture…</comment>
   </data>
   <data name="T_5F86181C" xml:space="preserve">
     <value>{0} Sync ist im Demomodus aus.</value>
@@ -3408,6 +3532,10 @@
     <value>Deine Songless-Playlists, dein Hörverlauf für die Statistik und deine Übergänge gehen an diesen Hub und sind auf seinen anderen Geräten gleich.</value>
     <comment>Your Songless playlists, your listening for Stats and your transitions go to this hub and stay the same on its other devices.</comment>
   </data>
+  <data name="T_6531F307" xml:space="preserve">
+    <value>Playlist exportieren</value>
+    <comment>Export Playlist</comment>
+  </data>
   <data name="T_655D8AC5" xml:space="preserve">
     <value>Titel</value>
     <comment>Songs</comment>
@@ -3424,9 +3552,17 @@
     <value>Dieses iPhone hört auf zu synchronisieren und wird aus deinen Geräten entfernt. Bei YouTube Music und Spotify bleibt es angemeldet.</value>
     <comment>This iPhone stops syncing and is removed from your devices. It stays signed in to YouTube Music and Spotify.</comment>
   </data>
+  <data name="T_65E7FF0A" xml:space="preserve">
+    <value>Für Excel, Numbers und andere Dienste.</value>
+    <comment>For Excel, Numbers and other services.</comment>
+  </data>
   <data name="T_65F6EB28" xml:space="preserve">
     <value>Die gespeicherten Songs, ihre Songtexte und Canvas-Clips werden von diesem iPhone gelöscht. Deine Lieblingssongs und Playlists bleiben.</value>
     <comment>The saved songs, their lyrics and Canvas clips are deleted from this iPhone. Your liked songs and playlists stay.</comment>
+  </data>
+  <data name="T_660D984F" xml:space="preserve">
+    <value>Wähle einen Ordner, zum Beispiel auf einem anderen Laufwerk oder in OneDrive. Songless legt dort einmal pro Woche ein Backup ab.</value>
+    <comment>Pick a folder, for example on another drive or in OneDrive. Songless saves a backup there once a week.</comment>
   </data>
   <data name="T_6657E654" xml:space="preserve">
     <value>Wird gemessen …</value>
@@ -3612,6 +3748,10 @@
     <value>{0} zeigen</value>
     <comment>Show {0}</comment>
   </data>
+  <data name="T_6AFA5EF0" xml:space="preserve">
+    <value>Ordner wählen …</value>
+    <comment>Choose Folder…</comment>
+  </data>
   <data name="T_6AFB7962" xml:space="preserve">
     <value>Bei {0} anmelden</value>
     <comment>Sign in to {0}</comment>
@@ -3655,6 +3795,10 @@
   <data name="T_6C5A98EA" xml:space="preserve">
     <value>Dein Konto wird für deine Mediathek, Likes und Playlists genutzt. Songs spielen ohne es, eine Anmeldung hebt YouTubes Bot-Prüfung oder Altersbeschränkungen also nicht auf.</value>
     <comment>Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't lift YouTube's bot check or age restrictions.</comment>
+  </data>
+  <data name="T_6C5F26CF" xml:space="preserve">
+    <value>Einmal pro Woche, während Songless offen ist. Im Ordner bleiben die letzten {0} Backups dieses PCs, ältere werden gelöscht.</value>
+    <comment>Once a week, while Songless is open. The folder keeps the last {0} backups of this PC, older ones are deleted.</comment>
   </data>
   <data name="T_6C6080DD" xml:space="preserve">
     <value>Über Mobilfunk laden</value>
@@ -3703,6 +3847,10 @@
   <data name="T_6DEC18F4" xml:space="preserve">
     <value>Sichern …</value>
     <comment>Save…</comment>
+  </data>
+  <data name="T_6E11B7A9" xml:space="preserve">
+    <value>Schon gezählt</value>
+    <comment>Counted Already</comment>
   </data>
   <data name="T_6E230E94" xml:space="preserve">
     <value>Aktualisieren</value>
@@ -3799,6 +3947,10 @@
   <data name="T_7167AFD1" xml:space="preserve">
     <value>{0} (dieser PC)</value>
     <comment>{0} (this PC)</comment>
+  </data>
+  <data name="T_7169EC61" xml:space="preserve">
+    <value>Unter 30 Sekunden</value>
+    <comment>Under 30 Seconds</comment>
   </data>
   <data name="T_719CDE04" xml:space="preserve">
     <value>Canvas konnte nicht geschnitten werden: {0}</value>
@@ -3968,6 +4120,10 @@
     <value>Wenn aus, steigt und fällt die Tonhöhe mit dem Tempo, wie bei einem Plattenspieler.</value>
     <comment>When off, the pitch goes up and down with the tempo, as on a record player.</comment>
   </data>
+  <data name="T_76BF8EA3" xml:space="preserve">
+    <value>Darin sind keine Wiedergaben, die Songless zählen kann.</value>
+    <comment>There are no plays in it that Songless can count.</comment>
+  </data>
   <data name="T_76D5A66A" xml:space="preserve">
     <value>Alle Downloads abbrechen?</value>
     <comment>Cancel All Downloads?</comment>
@@ -4112,6 +4268,10 @@
     <value>Gefällt mir an oder aus</value>
     <comment>Like or Unlike</comment>
   </data>
+  <data name="T_7A54EFB8" xml:space="preserve">
+    <value>Aus einer Datei</value>
+    <comment>From a File</comment>
+  </data>
   <data name="T_7A6CE78C" xml:space="preserve">
     <value>Tiefpassfilter eingehend</value>
     <comment>Low-Pass In</comment>
@@ -4180,6 +4340,10 @@
     <value>Verbunden</value>
     <comment>Connected</comment>
   </data>
+  <data name="T_7C0147DB" xml:space="preserve">
+    <value>Diese Playlist hat keine Songs, mit denen Songless etwas anfangen kann.</value>
+    <comment>This playlist has no songs Songless can use.</comment>
+  </data>
   <data name="T_7C1D7610" xml:space="preserve">
     <value>Jazz</value>
     <comment>Jazz</comment>
@@ -4224,6 +4388,10 @@
     <value>Name der Playlist</value>
     <comment>Playlist Name</comment>
   </data>
+  <data name="T_7DB14153" xml:space="preserve">
+    <value>Für das Songless von jemand anderem: mit Cover, Beschreibung und Übergängen.</value>
+    <comment>For somebody else's Songless: with cover, description and transitions.</comment>
+  </data>
   <data name="T_7DCBE5EE" xml:space="preserve">
     <value>Eine andere App verwendet Port {0}, daher erhält {1} keine Antwort von deinem Browser. Beende diese App und versuche es noch einmal oder stelle die Weiterleitung in den Einstellungen auf {2}:// um.</value>
     <comment>Another app is using port {0}, so {1} can't hear back from your browser. Quit that app and try again, or switch the redirect to {2}:// in Settings.</comment>
@@ -4231,6 +4399,10 @@
   <data name="T_7DECC203" xml:space="preserve">
     <value>Song wird vorbereitet …</value>
     <comment>Preparing the song…</comment>
+  </data>
+  <data name="T_7E2C4952" xml:space="preserve">
+    <value>Diese Datei ist zu groß für eine Songless-Playlist.</value>
+    <comment>This file is too large for a Songless playlist.</comment>
   </data>
   <data name="T_7E700C28" xml:space="preserve">
     <value>Lege in der Kurzbefehle-App einen Kurzbefehl mit der Aktion „URL öffnen“ und einem dieser Links an – dann kannst du ihn auf die Aktionstaste oder den Home-Bildschirm legen oder Siri über seinen Namen bitten. Songless-Playlists, die du abspielst, erscheinen auch als Siri-Vorschläge.</value>
@@ -4335,6 +4507,10 @@
   <data name="T_81AA8034" xml:space="preserve">
     <value>Nahtlos überblenden</value>
     <comment>Seamless Crossfade</comment>
+  </data>
+  <data name="T_81C9BAA6" xml:space="preserve">
+    <value>Diese Playlist wurde mit einem neueren Songless gemacht. Aktualisiere Songless, um sie zu öffnen.</value>
+    <comment>This playlist was made with a newer Songless. Update Songless to open it.</comment>
   </data>
   <data name="T_81DDCF07" xml:space="preserve">
     <value>Nicht gefunden ({0})</value>
@@ -4476,6 +4652,10 @@
     <value>In Demo-Läufen aus.</value>
     <comment>Off in demo runs.</comment>
   </data>
+  <data name="T_879A77FB" xml:space="preserve">
+    <value>Der Backup-Ordner ist weg. Wähle wieder einen Ordner.</value>
+    <comment>The backup folder is gone. Choose a folder again.</comment>
+  </data>
   <data name="T_87AB81CC" xml:space="preserve">
     <value>Aus Mediathek entfernen</value>
     <comment>Remove from Library</comment>
@@ -4515,6 +4695,10 @@
   <data name="T_88D39BEE" xml:space="preserve">
     <value>Unter dieser Adresse läuft nicht der Sync-Server von {0}.</value>
     <comment>That address doesn't run the {0} sync server.</comment>
+  </data>
+  <data name="T_88E136D0" xml:space="preserve">
+    <value>Wiedergaben</value>
+    <comment>Plays</comment>
   </data>
   <data name="T_88E77936" xml:space="preserve">
     <value>„{0}“ endgültig löschen?</value>
@@ -4615,6 +4799,10 @@
   <data name="T_8C30C52A" xml:space="preserve">
     <value>Nach diesem Song kommt nichts mehr.</value>
     <comment>Nothing comes after this song.</comment>
+  </data>
+  <data name="T_8C606161" xml:space="preserve">
+    <value>Erst prüfen</value>
+    <comment>Check First</comment>
   </data>
   <data name="T_8C795379" xml:space="preserve">
     <value>– BPM</value>
@@ -4728,6 +4916,10 @@
     <value>Übergänge auf der Fortschrittsleiste zeigen</value>
     <comment>Show Transitions on the Progress Bar</comment>
   </data>
+  <data name="T_9094B1E4" xml:space="preserve">
+    <value>Die .zip, wie du sie bekommen hast, oder die .json- und .html-Dateien darin. Gelesen werden sie auf diesem PC.</value>
+    <comment>The .zip as you got it, or the .json and .html files in it. They are read on this PC.</comment>
+  </data>
   <data name="T_90A470B2" xml:space="preserve">
     <value>Songless auf dem iPhone kann Songs von dort nicht abspielen.</value>
     <comment>Songless on iPhone can't play songs from there.</comment>
@@ -4827,6 +5019,10 @@
   <data name="T_92E62468" xml:space="preserve">
     <value>{0} konnte keinen neuen Schlüssel für deine Anmeldedaten sichern und versucht es später noch einmal.</value>
     <comment>{0} couldn't save a new key for your sign-ins. It tries again later.</comment>
+  </data>
+  <data name="T_933DEDC2" xml:space="preserve">
+    <value>Die Dateien enthalten Namen und Links, keine Musik.</value>
+    <comment>The files hold names and links, no music.</comment>
   </data>
   <data name="T_93515164" xml:space="preserve">
     <value>Wiedergabe auf</value>
@@ -5060,6 +5256,10 @@
     <value>Auf SoundCloud hier nicht verfügbar</value>
     <comment>Not available on SoundCloud here</comment>
   </data>
+  <data name="T_9B07AC15" xml:space="preserve">
+    <value>Songs suchen bei</value>
+    <comment>Find Songs On</comment>
+  </data>
   <data name="T_9B586F9E" xml:space="preserve">
     <value>Sortieren und filtern</value>
     <comment>Sort and Filter</comment>
@@ -5108,9 +5308,17 @@
     <value>Ausgabegerät</value>
     <comment>Output Device</comment>
   </data>
+  <data name="T_9CF1B1A3" xml:space="preserve">
+    <value>Playlist aus Text oder Bild</value>
+    <comment>Playlist from Text or Picture</comment>
+  </data>
   <data name="T_9CF82695" xml:space="preserve">
     <value>Ergebnisse</value>
     <comment>Results</comment>
+  </data>
+  <data name="T_9D0BD176" xml:space="preserve">
+    <value>Mit Songless erstellt.</value>
+    <comment>Made with Songless.</comment>
   </data>
   <data name="T_9D0DA45E" xml:space="preserve">
     <value>1 von dir gewählter Song stammt von einem anderen Dienst. Eine {0}-Playlist kann ihn nicht aufnehmen, er wird weggelassen; eine Songless-Playlist kann Dienste mischen.</value>
@@ -5135,6 +5343,10 @@
   <data name="T_9E1F0405" xml:space="preserve">
     <value>Liedtext</value>
     <comment>Lyrics</comment>
+  </data>
+  <data name="T_9E457A18" xml:space="preserve">
+    <value>{0} eigene Übergänge</value>
+    <comment>{0} transitions of its own</comment>
   </data>
   <data name="T_9E78CE37" xml:space="preserve">
     <value>Ende des aktuellen Titels</value>
@@ -5175,6 +5387,10 @@
   <data name="T_9F190C21" xml:space="preserve">
     <value>Hinter „Jetzt läuft“ spielt eine kurze, stumme Schleife aus dem Musikvideo des Titels, wenn es eins gibt.</value>
     <comment>A short, silent loop of the song's music video plays behind Now Playing, when there is one.</comment>
+  </data>
+  <data name="T_9F51D33D" xml:space="preserve">
+    <value>Diese Datei ist keine Songless-Playlist.</value>
+    <comment>This file isn't a Songless playlist.</comment>
   </data>
   <data name="T_9F64D2E3" xml:space="preserve">
     <value>Installier es mit SideStore (oder der App, mit der du Songless installiert hast). Bibliothek und Einstellungen bleiben erhalten.</value>
@@ -5227,6 +5443,10 @@
   <data name="T_A0D0E32C" xml:space="preserve">
     <value>{0} ist erreichbar und für die Anmeldung eingerichtet.</value>
     <comment>{0} is reachable and set up for sign-in.</comment>
+  </data>
+  <data name="T_A0E7C1EE" xml:space="preserve">
+    <value>{0} Wiedergaben · {1}</value>
+    <comment>{0} plays · {1}</comment>
   </data>
   <data name="T_A0F1669F" xml:space="preserve">
     <value>Deine Anmeldungen bei YouTube Music und Spotify sind mit einem Schlüssel verschlüsselt, den nur deine Geräte haben. Mit der Freigabe bekommt dieser PC den Schlüssel.</value>
@@ -5380,6 +5600,10 @@
     <value>Keine Songs gefunden.</value>
     <comment>No songs found.</comment>
   </data>
+  <data name="T_A474CA48" xml:space="preserve">
+    <value>Importierter Hörverlauf</value>
+    <comment>Imported Listening History</comment>
+  </data>
   <data name="T_A49E4E11" xml:space="preserve">
     <value>Befehlspalette</value>
     <comment>Command Palette</comment>
@@ -5427,6 +5651,10 @@
   <data name="T_A6A045FC" xml:space="preserve">
     <value>Link kopieren</value>
     <comment>Copy Link</comment>
+  </data>
+  <data name="T_A6A3BDF1" xml:space="preserve">
+    <value>Diesen Import entfernen?</value>
+    <comment>Remove this import?</comment>
   </data>
   <data name="T_A6B1B0AA" xml:space="preserve">
     <value>Getrennt: {0}</value>
@@ -5540,6 +5768,10 @@
     <value>Am Ende von „{0}“ wieder hinzugefügt</value>
     <comment>Added back at the end of {0}</comment>
   </data>
+  <data name="T_AA0BB3C6" xml:space="preserve">
+    <value>Import entfernen</value>
+    <comment>Remove Import</comment>
+  </data>
   <data name="T_AA22BCBF" xml:space="preserve">
     <value>Autoplay wählt ähnliche Titel, wenn die Warteliste endet.</value>
     <comment>Autoplay picks similar songs when the queue ends.</comment>
@@ -5575,6 +5807,10 @@
   <data name="T_AB219F3E" xml:space="preserve">
     <value>Als Songless-Playlist anlegen</value>
     <comment>Make a Songless Playlist</comment>
+  </data>
+  <data name="T_AB34E1D4" xml:space="preserve">
+    <value>Stunden</value>
+    <comment>Hours</comment>
   </data>
   <data name="T_AB43D664" xml:space="preserve">
     <value>Weiter</value>
@@ -5640,6 +5876,14 @@
     <value>Eigenen Server verwenden</value>
     <comment>Use your own server</comment>
   </data>
+  <data name="T_AD35C36B" xml:space="preserve">
+    <value>Zähl auch mit, was du vor Songless auf Spotify und YouTube Music gehört hast.</value>
+    <comment>Count what you played on Spotify and YouTube Music before Songless too.</comment>
+  </data>
+  <data name="T_AD4851E9" xml:space="preserve">
+    <value>Automatisches Backup hat nicht geklappt</value>
+    <comment>Automatic backup didn't work</comment>
+  </data>
   <data name="T_AD4BBD04" xml:space="preserve">
     <value>Immer</value>
     <comment>Always</comment>
@@ -5664,6 +5908,10 @@
     <value>Minuten</value>
     <comment>minutes</comment>
   </data>
+  <data name="T_ADE7D689" xml:space="preserve">
+    <value>Google Takeout öffnen</value>
+    <comment>Open Google Takeout</comment>
+  </data>
   <data name="T_ADE9F9B2" xml:space="preserve">
     <value>{0} Playlists und {1} Titel Verlauf vom {2}. Deine Playlists bleiben; eine Playlist, die in beiden ist, wird durch die aus der Datei ersetzt.</value>
     <comment>{0} playlists and {1} songs of history from {2}. Your playlists stay; a playlist that's in both is replaced by the file's copy.</comment>
@@ -5687,6 +5935,10 @@
   <data name="T_AE595053" xml:space="preserve">
     <value>E-Mail-Adresse</value>
     <comment>Email address</comment>
+  </data>
+  <data name="T_AE67290A" xml:space="preserve">
+    <value>Ein Song pro Zeile, zum Beispiel Künstler - Titel</value>
+    <comment>One song per line, such as Artist - Title</comment>
   </data>
   <data name="T_AE722C2F" xml:space="preserve">
     <value>Das Update auf {0} hat nicht geklappt</value>
@@ -5824,6 +6076,10 @@
     <value>Vorabversionen einbeziehen</value>
     <comment>Include Prereleases</comment>
   </data>
+  <data name="T_B305CE7A" xml:space="preserve">
+    <value>Songs, einer pro Zeile</value>
+    <comment>Songs, one per line</comment>
+  </data>
   <data name="T_B30AE5F1" xml:space="preserve">
     <value>Erneut öffnen</value>
     <comment>Open Again</comment>
@@ -5908,6 +6164,10 @@
     <value>Hip-Hop</value>
     <comment>Hip-Hop</comment>
   </data>
+  <data name="T_B57FD4A1" xml:space="preserve">
+    <value>Einmal pro Woche, wenn du Songless öffnest oder verlässt. Im Ordner bleiben die letzten {0} Backups dieses iPhones, ältere werden gelöscht.</value>
+    <comment>Once a week, when you open or leave Songless. The folder keeps the last {0} backups of this iPhone, older ones are deleted.</comment>
+  </data>
   <data name="T_B59AF97A" xml:space="preserve">
     <value>Melde dich bei {0} an, um auf deinem Mac und iPhone abzuspielen und zu übernehmen, was dort läuft.</value>
     <comment>Sign in to {0} to play on your Mac and iPhone, and to pick up what they play.</comment>
@@ -5956,6 +6216,10 @@
     <value>Aktives Gerät</value>
     <comment>Active device</comment>
   </data>
+  <data name="T_B65D64E4" xml:space="preserve">
+    <value>In der Zwischenablage ist kein Bild.</value>
+    <comment>There is no picture in the clipboard.</comment>
+  </data>
   <data name="T_B66BC88C" xml:space="preserve">
     <value>Anmeldungen noch nicht mit diesem iPhone geteilt</value>
     <comment>Sign-ins aren't shared with this iPhone yet</comment>
@@ -5979,6 +6243,10 @@
   <data name="T_B72E9B6B" xml:space="preserve">
     <value>Warten auf Spotify …</value>
     <comment>Waiting for Spotify…</comment>
+  </data>
+  <data name="T_B7558A20" xml:space="preserve">
+    <value>Export nicht möglich</value>
+    <comment>Can't Export</comment>
   </data>
   <data name="T_B772A59E" xml:space="preserve">
     <value>Wenn {0} startet oder wieder nach vorne kommt, höchstens alle sechs Stunden. GitHub wird dabei nur nach der Liste der Versionen gefragt.</value>
@@ -6112,6 +6380,10 @@
     <value>Ton an</value>
     <comment>Unmute</comment>
   </data>
+  <data name="T_BB6E6703" xml:space="preserve">
+    <value>Eine Wiedergabe, die Songless selbst oder ein anderer Import schon gezählt hat, zählt nur einmal.</value>
+    <comment>A play Songless counted itself, or one from another import, counts once.</comment>
+  </data>
   <data name="T_BBA8983D" xml:space="preserve">
     <value>Für diesen Titel gibt es keinen Songtext.</value>
     <comment>Lyrics aren't available for this song.</comment>
@@ -6192,9 +6464,17 @@
     <value>Zu „{0}“ hinzugefügt</value>
     <comment>Added to {0}</comment>
   </data>
+  <data name="T_BD79B37D" xml:space="preserve">
+    <value>Wird gespeichert …</value>
+    <comment>Saving…</comment>
+  </data>
   <data name="T_BD94C134" xml:space="preserve">
     <value>Lautstärke anpassen</value>
     <comment>Sound Check</comment>
+  </data>
+  <data name="T_BD9FFE52" xml:space="preserve">
+    <value>Playlist importieren</value>
+    <comment>Import Playlist</comment>
   </data>
   <data name="T_BDA1AF41" xml:space="preserve">
     <value>Bis ich sie beende</value>
@@ -6211,6 +6491,10 @@
   <data name="T_BDBABADF" xml:space="preserve">
     <value>Cookie</value>
     <comment>Cookie</comment>
+  </data>
+  <data name="T_BDC632B6" xml:space="preserve">
+    <value>1 eigener Übergang</value>
+    <comment>1 transition of its own</comment>
   </data>
   <data name="T_BDC959EA" xml:space="preserve">
     <value>{0} Playlists</value>
@@ -6259,6 +6543,10 @@
   <data name="T_BE67F92A" xml:space="preserve">
     <value>Spotify hat die Anmeldung nicht abgeschlossen ({0}). Versuche es noch einmal.</value>
     <comment>Spotify didn't finish the sign-in ({0}). Try again.</comment>
+  </data>
+  <data name="T_BE72CC70" xml:space="preserve">
+    <value>Listen aus Nachrichten und Notizen und Screenshots von Playlists in Spotify, YouTube Music oder Apple Music. Bilder werden auf diesem iPhone gelesen.</value>
+    <comment>Lists from messages and notes, and screenshots of playlists in Spotify, YouTube Music or Apple Music. Pictures are read on this iPhone.</comment>
   </data>
   <data name="T_BEBA6915" xml:space="preserve">
     <value>Oben links</value>
@@ -6343,6 +6631,10 @@
   <data name="T_C1C43225" xml:space="preserve">
     <value>Leertaste</value>
     <comment>Space</comment>
+  </data>
+  <data name="T_C1DA900E" xml:space="preserve">
+    <value>Sucht den Song</value>
+    <comment>Searches for the song</comment>
   </data>
   <data name="T_C214A513" xml:space="preserve">
     <value>Das sind {0} Stunden Musik.</value>
@@ -6448,6 +6740,10 @@
     <value>Dieser Code hat nicht funktioniert. Codes gelten einmal und 5 Minuten lang; erstelle auf dem Hub einen neuen.</value>
     <comment>That code didn't work. Codes work once and for 5 minutes; make a new one on the hub.</comment>
   </data>
+  <data name="T_C5A4B025" xml:space="preserve">
+    <value>Jede Woche automatisch sichern?</value>
+    <comment>Back up every week by itself?</comment>
+  </data>
   <data name="T_C5E4E9C5" xml:space="preserve">
     <value>„{0}“ erstellt</value>
     <comment>Created {0}</comment>
@@ -6500,6 +6796,10 @@
     <value>Umbenennen</value>
     <comment>Rename</comment>
   </data>
+  <data name="T_C80FD9D4" xml:space="preserve">
+    <value>Diese Datei ist zu groß.</value>
+    <comment>This file is too large.</comment>
+  </data>
   <data name="T_C82832F2" xml:space="preserve">
     <value>{0} hat noch nicht den Schlüssel für deine Anmeldedaten und kann die Wiedergabe daher nicht übernehmen. Erlaube es zuerst auf einem Gerät, das deine Anmeldedaten hat.</value>
     <comment>{0} doesn't have your sign-in key yet, so it can't take over playback. Allow it on a device that has your sign-ins first.</comment>
@@ -6536,6 +6836,10 @@
     <value>Wartet</value>
     <comment>Waiting</comment>
   </data>
+  <data name="T_C950CEB3" xml:space="preserve">
+    <value>Jetzt sichern</value>
+    <comment>Back Up Now</comment>
+  </data>
   <data name="T_C97B3935" xml:space="preserve">
     <value>In diesem Netzwerk hat kein Hub geantwortet.</value>
     <comment>No hub answered on this network.</comment>
@@ -6564,6 +6868,10 @@
     <value>Abtastrate</value>
     <comment>Sample Rate</comment>
   </data>
+  <data name="T_C9E95A06" xml:space="preserve">
+    <value>Vor Songless</value>
+    <comment>Before Songless</comment>
+  </data>
   <data name="T_C9E9BD37" xml:space="preserve">
     <value>{0} ist nicht erreichbar</value>
     <comment>Can't reach {0}</comment>
@@ -6580,6 +6888,10 @@
     <value>Wird geladen ({0})</value>
     <comment>Downloading ({0})</comment>
   </data>
+  <data name="T_CA37A2EB" xml:space="preserve">
+    <value>Screenshots auswählen …</value>
+    <comment>Choose Screenshots…</comment>
+  </data>
   <data name="T_CA3A5BFC" xml:space="preserve">
     <value>„{0}“ konnte nicht gelöscht werden. {1}</value>
     <comment>Couldn't delete “{0}”. {1}</comment>
@@ -6587,6 +6899,10 @@
   <data name="T_CA5525AE" xml:space="preserve">
     <value>Oben rechts</value>
     <comment>Top Right</comment>
+  </data>
+  <data name="T_CA7F2F19" xml:space="preserve">
+    <value>Der Titel steht vorn</value>
+    <comment>The title comes first</comment>
   </data>
   <data name="T_CA8493C5" xml:space="preserve">
     <value>Auf {0} hat sich nichts geändert.</value>
@@ -6728,6 +7044,10 @@
     <value>Zu viele Versuche</value>
     <comment>Too many tries</comment>
   </data>
+  <data name="T_CF581A14" xml:space="preserve">
+    <value>Weggelassen</value>
+    <comment>Left Out</comment>
+  </data>
   <data name="T_CF697D7B" xml:space="preserve">
     <value>Messen fehlgeschlagen</value>
     <comment>Couldn't measure</comment>
@@ -6775,6 +7095,10 @@
   <data name="T_D1A4505C" xml:space="preserve">
     <value>Kopplungscode</value>
     <comment>Pairing Code</comment>
+  </data>
+  <data name="T_D1AC232C" xml:space="preserve">
+    <value>Die .zip, wie du sie bekommen hast, oder die .json- und .html-Dateien darin. Gelesen werden sie auf diesem iPhone.</value>
+    <comment>The .zip as you got it, or the .json and .html files in it. They are read on this iPhone.</comment>
   </data>
   <data name="T_D1C45D37" xml:space="preserve">
     <value>Zu anderem Dienst kopieren …</value>
@@ -6827,6 +7151,10 @@
   <data name="T_D2FF6F72" xml:space="preserve">
     <value>Spielmodus</value>
     <comment>Game Mode</comment>
+  </data>
+  <data name="T_D3055067" xml:space="preserve">
+    <value>Importierte Wiedergaben bleiben auf diesem PC und in seinem Backup; an deinen Songless Hub werden sie nicht geschickt. Damit sie auch auf einem anderen Gerät zählen, importier dort dieselben Dateien.</value>
+    <comment>Imported plays stay on this PC and in its backup; they aren't sent to your Songless Hub. To count them on another device too, import the same files there.</comment>
   </data>
   <data name="T_D316409A" xml:space="preserve">
     <value>Dieser PC führt den Hub aus.</value>
@@ -7028,6 +7356,10 @@
     <value>Gib nur die Adresse des Servers ohne Pfad ein, zum Beispiel https://sync.example.com:3443.</value>
     <comment>Enter only the server's address, without a path, for example https://sync.example.com:3443.</comment>
   </data>
+  <data name="T_D89D4365" xml:space="preserve">
+    <value>Importiert</value>
+    <comment>Imported</comment>
+  </data>
   <data name="T_D8A1850B" xml:space="preserve">
     <value>Sperren dieses PCs</value>
     <comment>Locking This PC</comment>
@@ -7039,6 +7371,10 @@
   <data name="T_D8B3AEF4" xml:space="preserve">
     <value>Suche nach Updates …</value>
     <comment>Checking for updates…</comment>
+  </data>
+  <data name="T_D8BB5A12" xml:space="preserve">
+    <value>Automatisches Backup</value>
+    <comment>Automatic Backup</comment>
   </data>
   <data name="T_D8D135B2" xml:space="preserve">
     <value>Abendhörer: Deine Musik läuft, wenn der Tag geschafft ist.</value>
@@ -7076,6 +7412,10 @@
     <value>Gelb</value>
     <comment>Yellow</comment>
   </data>
+  <data name="T_D9D5EB5E" xml:space="preserve">
+    <value>Fordere auf Spotifys Datenschutz-Seite deinen erweiterten Streaming-Verlauf an: jede Wiedergabe seit deinem ersten Tag, meist in ein paar Wochen da. Die Kontodaten kommen nach ein paar Tagen und enthalten das letzte Jahr.</value>
+    <comment>On Spotify's privacy page, ask for your extended streaming history: every play since your first day, usually within a few weeks. The account data comes in a few days and holds the last year.</comment>
+  </data>
   <data name="T_D9D9F76D" xml:space="preserve">
     <value>Das Backup konnte nicht gesichert werden. {0}</value>
     <comment>Couldn't save the backup. {0}</comment>
@@ -7095,6 +7435,10 @@
   <data name="T_DA26B14F" xml:space="preserve">
     <value>Tippe auf {0} auf „Erlauben“, um deine Anmeldungen für YouTube Music und Spotify mit diesem iPhone zu teilen.</value>
     <comment>Tap Allow on {0} to share your YouTube Music and Spotify sign-ins with this iPhone.</comment>
+  </data>
+  <data name="T_DA43A8D9" xml:space="preserve">
+    <value>Letztes Backup</value>
+    <comment>Last Backup</comment>
   </data>
   <data name="T_DA4D03D0" xml:space="preserve">
     <value>Stärke</value>
@@ -7131,6 +7475,10 @@
   <data name="T_DB62F057" xml:space="preserve">
     <value>Spotify Connect braucht Premium und ein Gerät, auf dem Spotify geöffnet ist.</value>
     <comment>Spotify Connect needs Premium and a device with Spotify open.</comment>
+  </data>
+  <data name="T_DB82CE1B" xml:space="preserve">
+    <value>So kommst du an deine Daten</value>
+    <comment>How to Get Your Data</comment>
   </data>
   <data name="T_DB89A899" xml:space="preserve">
     <value>Verbinden</value>
@@ -7240,6 +7588,10 @@
     <value>Tageshörer: Deine Musik begleitet dich durch den Tag.</value>
     <comment>Daytime Listener: your music keeps you company through the day.</comment>
   </data>
+  <data name="T_DEF970B2" xml:space="preserve">
+    <value>Playlist hinzufügen</value>
+    <comment>Add Playlist</comment>
+  </data>
   <data name="T_DF26EED1" xml:space="preserve">
     <value>{0} (aus {1})</value>
     <comment>{0} (from {1})</comment>
@@ -7332,6 +7684,10 @@
     <value>In den nächsten Song</value>
     <comment>Into the Next Song</comment>
   </data>
+  <data name="T_E2B1BFD3" xml:space="preserve">
+    <value>Eine Songless-Playlist (.songless), M3U8 oder CSV.</value>
+    <comment>A Songless playlist (.songless), M3U8 or CSV.</comment>
+  </data>
   <data name="T_E3061430" xml:space="preserve">
     <value>Der Song schließt sich durch einen fallenden Filter, während der nächste von dünn zu voll aufgeht.</value>
     <comment>The song closes through a falling filter while the next one opens from thin to full.</comment>
@@ -7371,6 +7727,10 @@
   <data name="T_E47CAD7B" xml:space="preserve">
     <value>Als Nächstes auf {0}</value>
     <comment>Play Next on {0}</comment>
+  </data>
+  <data name="T_E4D54F63" xml:space="preserve">
+    <value>Ersetzen</value>
+    <comment>Replace</comment>
   </data>
   <data name="T_E4EF56FF" xml:space="preserve">
     <value>Der Fortschrittsbalken nimmt die Farbe des Covers an.</value>
@@ -7660,6 +8020,10 @@
     <value>Wofür ist sie? (Optional)</value>
     <comment>What's it for? (Optional)</comment>
   </data>
+  <data name="T_EC66E998" xml:space="preserve">
+    <value>Spotifys Datenschutz-Seite öffnen</value>
+    <comment>Open Spotify's Privacy Page</comment>
+  </data>
   <data name="T_EC7C594D" xml:space="preserve">
     <value>Dein eigener Sync-Server: das Open-Source-Sync-Backend in Docker auf einem deiner Rechner (siehe Anleitung im Quellcode). Ohne ihn bleibt in Songless alles auf diesem iPhone, und es wird kein eigener Server kontaktiert.</value>
     <comment>Your own sync server: the open-source sync backend in Docker on a computer of yours (see the guide in the source code). Without one, Songless keeps everything on this iPhone and talks to no server of its own.</comment>
@@ -7679,6 +8043,10 @@
   <data name="T_EC929CB0" xml:space="preserve">
     <value>Wo die App vorn ist</value>
     <comment>Where the App in Front Is</comment>
+  </data>
+  <data name="T_ECC08160" xml:space="preserve">
+    <value>Importieren …</value>
+    <comment>Import…</comment>
   </data>
   <data name="T_ED34A1D1" xml:space="preserve">
     <value>Dieser Song kommt nur in Stücken (HLS) und kann nicht geladen werden.</value>
@@ -7744,6 +8112,10 @@
     <value>Spielt {0}</value>
     <comment>Playing {0}</comment>
   </data>
+  <data name="T_EF742DD4" xml:space="preserve">
+    <value>Das ist kein Hörverlauf von Spotify oder YouTube Music.</value>
+    <comment>That isn't a listening history from Spotify or YouTube Music.</comment>
+  </data>
   <data name="T_EF7CE39D" xml:space="preserve">
     <value>{0} von {1} Songs sind in „{2}“ auf {3}.</value>
     <comment>{0} of {1} songs are in “{2}” on {3}.</comment>
@@ -7775,6 +8147,10 @@
   <data name="T_F0BE6158" xml:space="preserve">
     <value>Keiner der {0} Songs aus {1} wurde auf deinen Diensten gefunden.</value>
     <comment>None of the {0} songs in {1} were found on your services.</comment>
+  </data>
+  <data name="T_F0CE5203" xml:space="preserve">
+    <value>Hörverlauf importieren …</value>
+    <comment>Import Listening History…</comment>
   </data>
   <data name="T_F1328E01" xml:space="preserve">
     <value>Erlaube Songless im Browser. Diese Seite aktualisiert sich, wenn du zurück bist.</value>
@@ -7876,6 +8252,10 @@
     <value>Du folgst {0} nicht mehr</value>
     <comment>Unfollowed {0}</comment>
   </data>
+  <data name="T_F4D16D30" xml:space="preserve">
+    <value>Aus Text oder Screenshots</value>
+    <comment>From Text or Screenshots</comment>
+  </data>
   <data name="T_F4ECE6B7" xml:space="preserve">
     <value>Kopple deine Geräte mit einem Songless Hub, um zu sehen, was jedes spielt, es von hier zu steuern und die Wiedergabe zwischen ihnen zu verschieben. Der Hub läuft auf einem deiner Computer; nichts geht über eine Cloud.</value>
     <comment>Pair your devices with a Songless Hub to see what each one plays, control it from here, and move playback between them. The hub runs on a computer of yours; nothing goes through a cloud.</comment>
@@ -7892,9 +8272,17 @@
     <value>Mehrere Songs auswählen</value>
     <comment>Select Several Songs</comment>
   </data>
+  <data name="T_F5A90212" xml:space="preserve">
+    <value>1 Song in der Datei kann nicht verwendet werden und fehlt.</value>
+    <comment>1 song in the file can't be used and is left out.</comment>
+  </data>
   <data name="T_F5B37C9A" xml:space="preserve">
     <value>Erneut versuchen</value>
     <comment>Try Again</comment>
+  </data>
+  <data name="T_F5F8E36F" xml:space="preserve">
+    <value>Im Bild wurden keine Songs gefunden. Am besten klappt ein Screenshot der Liste mit Titeln und Künstlern.</value>
+    <comment>No songs found in the picture. A screenshot of the list with titles and artists works best.</comment>
   </data>
   <data name="T_F6408CE8" xml:space="preserve">
     <value>Geladene Songs spielen weiter.</value>
@@ -7976,6 +8364,10 @@
     <value>Der Spielmodus ist an</value>
     <comment>Game Mode is on</comment>
   </data>
+  <data name="T_F8727F5C" xml:space="preserve">
+    <value>Kopierter Text oder ein kopiertes Bild</value>
+    <comment>Copied text or a copied picture</comment>
+  </data>
   <data name="T_F87627D3" xml:space="preserve">
     <value>„Lückenlose Alben“ spielt die Titel eines Albums ohne Pause nacheinander, so wie die Platte gemacht wurde. „Weich starten &amp; pausieren“ macht Start und Stopp sanfter. Überblenden funktioniert bei Titeln von YouTube Music; Spotify nutzt die eigene Einstellung in der Spotify-App.</value>
     <comment>Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play &amp; Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.</comment>
@@ -8048,6 +8440,10 @@
     <value>Singles &amp; EPs</value>
     <comment>Singles &amp; EPs</comment>
   </data>
+  <data name="T_FB4388E0" xml:space="preserve">
+    <value>„{0}“ hinzugefügt</value>
+    <comment>Added “{0}”</comment>
+  </data>
   <data name="T_FB8B0AE1" xml:space="preserve">
     <value>Netzwerkfehler: {0}</value>
     <comment>Network error: {0}</comment>
@@ -8095,6 +8491,14 @@
   <data name="T_FD15B0BA" xml:space="preserve">
     <value>Mit deinem iPhone verbinden</value>
     <comment>Connect to your iPhone</comment>
+  </data>
+  <data name="T_FD41B537" xml:space="preserve">
+    <value>Beide behalten</value>
+    <comment>Keep Both</comment>
+  </data>
+  <data name="T_FD473D37" xml:space="preserve">
+    <value>Importierte Wiedergaben bleiben auf diesem iPhone und in seinem Backup; an deinen Songless Hub werden sie nicht geschickt. Damit sie auch auf einem anderen Gerät zählen, importier dort dieselben Dateien.</value>
+    <comment>Imported plays stay on this iPhone and in its backup; they aren't sent to your Songless Hub. To count them on another device too, import the same files there.</comment>
   </data>
   <data name="T_FD4A408E" xml:space="preserve">
     <value>Bisher {0} auf diesem iPhone</value>
