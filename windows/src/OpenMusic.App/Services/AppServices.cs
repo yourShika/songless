@@ -252,6 +252,7 @@ public sealed partial class AppServices
         else if (options.IsDemo) HubService.NameOverride = DemoDeviceName;
         Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog,
             Transitions);
+        Hub.Follow(PlayerViewModel);
         NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
         Overtone = new OvertoneClient(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo || options.Overtone);

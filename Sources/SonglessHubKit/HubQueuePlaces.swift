@@ -22,7 +22,7 @@ public extension HubPlaybackState {
         public var position: Int
         public var track: HubTrack
 
-        public var id: String { "\(position)|\(track.provider):\(track.id)" }
+        public var id: String { "\(index ?? position)|\(track.provider):\(track.id)" }
     }
 
     /// The published songs after the current one.
