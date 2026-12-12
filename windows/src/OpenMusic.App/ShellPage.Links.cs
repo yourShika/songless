@@ -67,8 +67,14 @@ public sealed partial class ShellPage
 
     /// <summary>Opens what a Spotify, YouTube or SoundCloud link points at: plays a song, opens an album, playlist or
     /// artist. A short link is followed first.</summary>
-    public async void OpenLink(ServiceLink link)
+    /// <param name="bringUp">The window may be hidden or behind others: a page brings it up, a song doesn't.</param>
+    public async void OpenLink(ServiceLink link, bool bringUp = false)
     {
+        void Show(Action open)
+        {
+            if (bringUp) _window.BringToFront();
+            OnceOpened(open);
+        }
         try
         {
             if (link is ServiceLink.Short { Url: var url })
@@ -98,13 +104,13 @@ public sealed partial class ShellPage
                     if (services.Player.IsLatestStart(start)) PlayLinked(linked);
                     break;
                 case ServiceLink.Item { What: ServiceLink.Kind.Album, Service: var s, Id: var id }:
-                    Navigate("album", AppServices.PageId(s, id));
+                    Show(() => Navigate("album", AppServices.PageId(s, id)));
                     break;
                 case ServiceLink.Item { What: ServiceLink.Kind.Playlist, Service: var s, Id: var id }:
-                    Navigate("playlist", AppServices.PageId(s, id));
+                    Show(() => Navigate("playlist", AppServices.PageId(s, id)));
                     break;
                 case ServiceLink.Item { What: ServiceLink.Kind.Artist, Service: var s, Id: var id }:
-                    Navigate("artist", AppServices.PageId(s, id));
+                    Show(() => Navigate("artist", AppServices.PageId(s, id)));
                     break;
                 case ServiceLink.SoundCloudPage { Url: var page }:
                     if (services.SoundCloud is not { } soundcloud)
@@ -117,7 +123,7 @@ public sealed partial class ShellPage
                     {
                         if (services.Player.IsLatestStart(start)) PlayLinked(track);
                     }
-                    else Open(item);
+                    else Show(() => Open(item));
                     break;
             }
         }

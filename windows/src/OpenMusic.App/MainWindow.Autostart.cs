@@ -54,7 +54,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Settings › Go On Playing: once the song can load (the network may take a moment after sign-in), unless
-    /// the listener did something first.</summary>
+    /// the listener did something first, locked the PC (and music stops then) or listens on another device.</summary>
     public static async Task ResumeAfterAutostartAsync()
     {
         var player = App.Services.Player;
@@ -62,7 +62,20 @@ public sealed partial class MainWindow
         var position = player.CurrentTime;
         for (var waited = 0; waited < 120 && !DownloadCenter.Shared.IsOnline && DownloadCenter.Shared.Store.PlayableFile(track) is null; waited++)
             await Task.Delay(TimeSpan.FromSeconds(1));
+        // Whether another device plays by now: the hub gets a few seconds to say so.
+        var hub = App.Services.Hub;
+        for (var waited = 0; waited < 20 && hub.IsPaired && !hub.IsConnected; waited++) await Task.Delay(250);
         if (player.IsPlaying || player.Current?.Id != track.Id || player.CurrentTime != position) return;
+        if (LockWatcher.Current?.KeepsQuiet == true)
+        {
+            Log.Info("autostart: the PC is locked, stays paused");
+            return;
+        }
+        if (hub.ActiveRemote is { } remote && hub.StateOf(remote.Id)?.IsPlaying == true)
+        {
+            Log.Info("autostart: another device plays, stays paused");
+            return;
+        }
         Log.Info("autostart: goes on playing");
         player.Resume();
     }
