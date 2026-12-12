@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start (or upgrade) your OpenMusic sync server and deploy the backend to it. See docs/self-hosting.md.
+# Start (or upgrade) your OpenMusic sync server and deploy the backend to it. See docs/upstream/self-hosting.md.
 #
 #   ./deploy.sh                  start the backend, set the Clerk settings, deploy sync/convex, check config:get
 #   ./deploy.sh convex <args>    run any Convex CLI command against your server, e.g.
@@ -144,7 +144,7 @@ curl -fsS "$local_url/version" > /dev/null 2>&1 || die "the backend didn't answe
 # The admin key: generated once, then reused while the backend accepts it (a new volume has a new secret, and the
 # saved key stops working). Generate as rarely as possible: the backend image's generate_admin_key.sh hands the
 # instance secret to its key tool as a command-line argument, which other users of this machine can read in the
-# process list for that moment (docs/self-hosting.md, "On a shared machine").
+# process list for that moment (docs/upstream/self-hosting.md, "On a shared machine").
 # -T: no terminal, or the key comes back with a carriage return and the CLI calls it invalid.
 umask 077
 mkdir -p "$key_dir"
@@ -184,7 +184,7 @@ say "config:get on $local_url names your Clerk app."
 
 if [[ -z "$server_url" ]]; then
   say ""
-  say "Deployed. Next: give the server an HTTPS address (docs/self-hosting.md, step 3), put it in OPENMUSIC_SERVER_URL"
+  say "Deployed. Next: give the server an HTTPS address (docs/upstream/self-hosting.md, step 3), put it in OPENMUSIC_SERVER_URL"
   say "in .env and run ./deploy.sh again."
   exit 0
 fi

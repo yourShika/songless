@@ -2,29 +2,31 @@
 
 ## Reporting a vulnerability
 
-Report security problems privately through GitHub: [open a private vulnerability report](https://github.com/opencoredev/openmusic/security/advisories/new). Only the maintainers see it. Please don't open a public issue, discussion or pull request for a vulnerability before it is fixed.
+Report security problems privately through GitHub: [open a private vulnerability report](https://github.com/yourShika/songless/security/advisories/new). Only the maintainer sees it. If GitHub doesn't offer you the form, open a [normal issue](https://github.com/yourShika/songless/issues/new/choose) that only asks for a private contact, with no details about the problem. Please don't describe a vulnerability in public before it is fixed.
 
 Include what you can of:
 
-- what is affected (app and platform, sync backend, or the encryption) and which version or commit;
-- what an attacker can do, and what they need first (network position, a stolen device, a malicious sync server, another app on the same machine);
+- what is affected (iPhone app, Windows app, Songless Hub) and which version or commit;
+- what an attacker can do, and what they need first (your network, a stolen device, a paired device, another app on the same machine);
 - steps to reproduce, or a proof of concept;
 - anything you've found about the cause.
 
-Leave out real credentials: don't include your cookies, tokens, keys or anyone else's personal data. Use a test account if you need one.
+Leave out real credentials: no cookies, tokens, pairing codes, keys or anyone's personal data. Use a test account if you need one.
 
-The maintainers will acknowledge the report, keep you updated in the advisory, and credit you when the fix is published unless you'd rather not be named.
+You get an answer in the report, and credit when the fix is published unless you'd rather not be named.
 
 ## Scope
 
 In scope:
 
-- The OpenMusic apps for Mac, iPhone and Windows in this repository, including how they store sign-ins (Keychain, the Mac's Keychain XPC service, Windows DPAPI) and what they log.
-- The sync backend in `sync/convex/`, the self-hosting setup in `sync/self-host/`, and the hosted beta server's configuration.
-- The sync encryption and key exchange: content sealing, the six-digit device approval, key rotation, and the vault for service sign-ins ([docs/sync-design.md](docs/sync-design.md), [docs/accounts-design.md](docs/accounts-design.md)).
+- **The iPhone and Windows apps**: how they store sign-ins (the iPhone's Keychain; DPAPI on Windows), what they log and write into a backup, the links they open (`songless://`, `openmusic://`, shared music links), and the Windows app's updater.
+- **The Songless Hub** ([hub/PROTOCOL.md](hub/PROTOCOL.md)): pairing, device tokens, the pinned certificate, what one paired device can make another do, and what the hub stores.
+- **The release files**: the IPA, the MSI and the SideStore source.
 
-Out of scope: vulnerabilities in YouTube, Spotify, Clerk, Convex or other third-party services themselves (report those to their owners), and problems that need an already compromised device or operating system.
+Out of scope: vulnerabilities in YouTube, Spotify, SoundCloud, Discord or GitHub themselves (report those to their owners), problems that need an already compromised device or operating system, and running the hub over plain HTTP on a network you don't trust (its [README](hub/README.md#which-tls-setup) says why not to).
+
+The macOS app and its hosted sync (`Sources/OpenMusic/`, `Sources/OpenMusicSync/`, `sync/`) came with the fork and are not released by Songless. Report problems in them to [OpenMusic](https://github.com/opencoredev/openmusic).
 
 ## Supported versions
 
-Security fixes go into the latest release and the `main` branch. Older releases don't get fixes; update to the latest.
+Fixes go into the next release of each app and into `main`. Older releases don't get fixes; update to the latest.

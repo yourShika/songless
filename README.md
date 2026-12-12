@@ -13,6 +13,7 @@
   <a href="https://github.com/yourShika/songless/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/yourShika/songless?label=release&color=7ECEC8"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-0B1319"></a>
   <img alt="iOS 26" src="https://img.shields.io/badge/iOS-26-3F6B6F">
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-3F6B6F">
 </p>
 
 ---
@@ -29,71 +30,97 @@
 
 ## What it does
 
-- **One player for your services.** Browse, search and play YouTube Music and Spotify side by side; your likes and
-  playlists from each service show up in one library.
-- **Playlists that mix services.** Put a Spotify song, a YouTube Music song and a SoundCloud track in the same playlist.
-- **When a song can't play.** Songless plays the same song from YouTube Music instead (when Spotify or SoundCloud can't), or from SoundCloud (when YouTube refuses an age-restricted, blocked or removed song).
-- **Canvas.** A few seconds of the song's music video loop behind Now Playing, in up to 1080p (720p on the iPhone's mobile data), saved per song.
-- **Lyrics.** Synced lyrics under the player and full screen, from the services or LRCLIB.
-- **Crossfade, your way.** 0–12 seconds, four curves (Smooth, Linear, Gentle, Fade Out Then In), gapless albums, and
-  soft fades on play and pause.
-- **History.** Everything you played lately, from every service, grouped by day.
-- **Keep Screen On.** The screen stays on while music plays, dims after the minutes you pick, then Auto-Lock takes over.
-- **Diagnostics Log.** See what Songless asked each service and what came back, when a song won't play.
+**Your services together**
+
+- **One player for YouTube Music, Spotify and SoundCloud.** Browse, search and play them side by side; likes, playlists,
+  albums and artists from every service in one library.
+- **Playlists that mix services**, with a cover, a description and a pin of their own. Convert a playlist from one service
+  to another, or (on Windows) import one from a file.
+- **When a song can't play**, Songless plays the same song from another service: YouTube Music for Spotify and
+  SoundCloud, SoundCloud for what YouTube refuses.
+- **Downloads.** Keep songs, albums and playlists for offline (a Spotify song as its YouTube Music version).
+
+**The sound**
+
+- **Flow.** DJ-style transitions: on the beat, with a blend, a filter sweep, an echo or a cut, chosen by itself or drawn
+  by you in the transition editor.
+- **Crossfade, Gapless Albums, Skip Silence**, and an **Equalizer** with ten bands and presets.
+- **Shuffle & Discover.** Shuffle your playlist with new songs that fit in between.
+
+**The picture**
+
+- **Canvas.** A few seconds of the song's music video loop behind Now Playing, in up to 1080p.
+- **Lyrics** in time with the song, in several styles, full screen, with karaoke; share a verse as a card.
+- **Your colors.** Color schemes, accent colors, light and dark.
+
+**Yours**
+
+- **History, Stats and a yearly Recap** across all services, and a **Private Session** that stays out of them.
+- **Your devices together.** See what the other one plays, control it, take the music along, through a hub of your own.
+- **Discord status**, if you want it: the song you play on your profile.
+- In English, German and Polish.
 
 ## Private by design
 
-Songless talks only to the services you use (YouTube Music, Spotify, SoundCloud) and to LRCLIB for lyrics. There is no
-Songless account and no Songless server:
+There is no Songless account, no Songless server and no telemetry. Songless talks to:
 
-- Playlists, history, listening stats and settings live on your iPhone. **Settings › Backup** saves them as one JSON file
-  and restores them; the Windows app opens the same file ([docs/backup.md](docs/backup.md)).
-- Sign-ins stay in the iPhone's Keychain and are never part of a backup.
-- Want your iPhone and PC to see and control each other? Pair them with your **own** Songless Hub, a small relay that
-  runs on a computer at home (or inside Songless for Windows): **Settings › Devices & Hub** on the iPhone, **Settings ›
-  Devices** on Windows ([hub/README.md](hub/README.md)). Until you pair one, nothing is sent anywhere.
+- the services you use (YouTube Music, Spotify, SoundCloud), and LRCLIB for lyrics;
+- GitHub, to see whether there is a newer version (you can turn that off on Windows);
+- Discord, only after you turn the status on.
+
+Playlists, history, stats, downloads and settings live on your device. **Settings › Backup** saves them (without the
+downloads) as one file that both apps read ([docs/backup.md](docs/backup.md)). Sign-ins stay in the iPhone's Keychain or
+sealed by Windows, and are never part of a backup. Details: [docs/privacy.md](docs/privacy.md).
+
+Want your iPhone and PC to see and control each other? Pair them with your **own** Songless Hub, a small relay that runs
+inside Songless for Windows or on a computer at home: **Settings › Devices & Hub** in both apps
+([hub/README.md](hub/README.md)). Until you pair one, your devices know nothing of each other.
 
 ## Install
 
-Songless isn't in the App Store. Sideload the IPA from [Releases](https://github.com/yourShika/songless/releases):
+### iPhone
 
-- **SideStore (no computer after setup):** add this source in SideStore:
+Needs iOS 26. Songless isn't in the App Store; you sideload it with your own Apple ID (a free one works).
+
+- **SideStore** (no computer after the setup): add this source in SideStore:
   `https://raw.githubusercontent.com/yourShika/songless/main/sidestore/source.json`.
-  SideStore shows new versions there and refreshes the 7-day signature by itself (with a Shortcuts automation that runs
-  SideStore's "Refresh All").
-- **Sideloadly / AltStore:** open `Songless.ipa` and sign it with your Apple ID.
+  It shows new versions and refreshes the 7-day signature by itself (with a Shortcuts automation that runs SideStore's
+  "Refresh All").
+- **Sideloadly or AltStore:** take the newest `Songless-<version>.ipa` from
+  [Releases](https://github.com/yourShika/songless/releases) (tags `ios-v…`) and sign it with your Apple ID.
 
-Spotify playback needs Spotify Premium and your own Spotify app (Client ID) with the redirect URI
-`openmusic://spotify-callback`; see [docs/spotify.md](docs/spotify.md).
+### Windows
 
-## Windows
+Needs Windows 11, or Windows 10 2004 or later, 64-bit.
 
-`windows/` holds Songless for Windows (WinUI 3, .NET 10): the same services, mixed playlists, Canvas, lyrics,
-crossfade and the iPhone's backup format, plus Discord status through Overtone. With the **Songless Hub** (`hub/`, a
-small relay you run yourself) your iPhone and PC see what the other plays and can take over or remote-control it.
-See [windows/README.md](windows/README.md) and [docs/windows-screenshots](docs/windows-screenshots).
+Take the newest `Songless-<version>-x64.msi` from [Releases](https://github.com/yourShika/songless/releases) (tags
+`windows-v…`) and open it. It installs for your user, without admin rights. The installer isn't signed, so SmartScreen
+asks first: **More info › Run anyway**. After that Songless updates itself (Settings › About Songless).
 
-**Install:** download `Songless-<version>-x64.msi` from
-[Releases](https://github.com/yourShika/songless/releases/tag/windows-v1.0.0) and open it. It installs for your user
-without admin rights. The installer isn't signed, so SmartScreen asks first: **More info › Run anyway**.
+### Good to know
+
+- YouTube Music and SoundCloud work without an account. **Spotify** needs Premium and a Client ID of your own, which is
+  made in two minutes: [docs/spotify.md](docs/spotify.md).
+- Something doesn't work? [docs/troubleshooting.md](docs/troubleshooting.md).
+- What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Build
 
-On a Mac with Xcode 26: `cd iOS && xcodegen && open OpenMusic.xcodeproj`.
+| | |
+| --- | --- |
+| iPhone, on a Mac | `xcodegen generate --spec iOS/project.yml`, then open `iOS/OpenMusic.xcodeproj` ([iOS/README.md](iOS/README.md)) |
+| iPhone, on Linux | `scripts/server-ios.sh release` makes the unsigned `build/Songless.ipa` with [xtool](https://github.com/xtool-org/xtool) ([how](docs/maintainers.md#the-iphone-app-on-linux)) |
+| Windows | `powershell -File windows\scripts\build-msi.ps1` makes the MSI; a plain build needs only the .NET 10 SDK ([windows/README.md](windows/README.md)) |
+| Songless Hub | `dotnet run --project hub/src/Songless.Hub.Server` ([hub/README.md](hub/README.md)) |
 
-On Linux (no Mac needed) with [xtool](https://github.com/xtool-org/xtool) and XcodeGen:
-
-```sh
-scripts/server-ios.sh release   # → build/Songless.ipa (unsigned; your sideloading tool signs it)
-```
-
-The code is Swift 6 and SwiftUI: `Sources/OpenMusicCore` (player, queue, models), `Sources/YouTubeMusicKit`,
-`Sources/SpotifyKit` and `iOS/OpenMusic` (the app). Internal names still say OpenMusic; the app is Songless.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the repository map, the tests and the rules; [docs/](docs/README.md) the rest.
+Internal names still say OpenMusic; the apps are Songless.
 
 ## Credits
 
 Songless began as a fork of [OpenMusic](https://github.com/opencoredev/openmusic) (MIT, © 2026 The OpenMusic Authors)
-and keeps its license. Icon and Songless changes © 2026 yourShika, also MIT.
+and keeps its license. Icon and Songless changes © 2026 yourShika, also MIT. OpenMusic's macOS app and hosted sync are
+still in the repository, but Songless doesn't release them ([docs/upstream](docs/upstream/README.md)).
 
-Songless is not affiliated with YouTube, Google, Spotify or SoundCloud. Use it with your own accounts and within each
-service's terms.
+Songless is not affiliated with YouTube, Google, Spotify, SoundCloud or Discord. Use it with your own accounts and
+within each service's terms.

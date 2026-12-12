@@ -1,5 +1,5 @@
 // What people listen to and search for reaches the server only sealed under the account's vault key (see
-// docs/sync-design.md, "What the server can see"). The server stores and relays these blobs and checks their shape,
+// docs/upstream/sync-design.md, "What the server can see"). The server stores and relays these blobs and checks their shape,
 // size and key fingerprint; it can never read them. Devices seal and open them (Swift `ContentSealing`, C#
 // `ContentSealing`), with AAD that binds the library, the writing device, the kind and the vault key, so a blob
 // can't be moved between devices, kinds or settings keys.

@@ -7,7 +7,8 @@ playback across devices, like Spotify Connect's "play on this device":
 - what each one is playing (track, position, volume, queue), live on the others;
 - remote control of any device: play, pause, next, previous, seek, volume, play a track or queue;
 - **transfer**: move what one device plays to another, at the same position; the first one pauses;
-- which device is the active one.
+- which device is the active one;
+- if a device shares them: the same Songless playlists, plays and Flow transitions on every device.
 
 No accounts, no cloud, no telemetry, no third-party services. It replaces the hosted Convex + Clerk sync of OpenMusic
 for presence and remote control. Devices pair with a one-time code; everything else is in [PROTOCOL.md](PROTOCOL.md).
@@ -184,6 +185,7 @@ walks through state, commands, transfer, mDNS discovery, `devices` and `remove`.
 | --- | --- |
 | `hub.secret` | 32 random bytes made on first run. Keys the token hashes, the admin key and the certificate file's password. |
 | `hub.json` | Hub id and name; per device: id, name, kind, model, app version, paired and last-seen times, `HMAC-SHA256(secret, token)` |
+| `library.json` | What devices that share it have in common: Songless playlists, plays and Flow transitions (names of songs, never a sign-in) |
 | `tls.pfx` | The self-signed certificate and its key (self-signed mode only) |
 | `runtime.json` | Port and TLS of the running hub, for the admin commands; deleted on shutdown |
 

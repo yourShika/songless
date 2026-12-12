@@ -1,10 +1,10 @@
 # History
 
-How OpenMusic got to its current design: migrations, removed features, and dated verification runs. Nothing here describes how the code works today; the [design documents](README.md#design) do. Kept because it explains choices that still show in the code, and because a server set up from an older version may need the [upgrade steps](self-hosting.md#upgrading-from-older-servers).
+How OpenMusic got to its current design: migrations, removed features, and dated verification runs. Nothing here describes how the code works today; the [design documents](README.md) do. Kept because it explains choices that still show in the code, and because a server set up from an older version may need the [upgrade steps](self-hosting.md#upgrading-from-older-servers).
 
 ## The name
 
-OpenMusic was called Medley until its first public release. The rename changed module, namespace, bundle and setting names; strings that existing installs, saved sign-ins or sync between versions depend on kept the old name, and the old `MEDLEY_*` environment variables and `-Medley*` launch arguments still work ([AGENTS.md](../AGENTS.md#names)). A self-hosted server set up before the rename keeps working after the steps in [self-hosting](self-hosting.md#upgrading-from-older-servers). On the hosted service, sign-ins made against the Clerk instance and Convex deployments from before the rename were not migrated: those devices signed in again. The old Convex project was left as it was.
+OpenMusic was called Medley until its first public release. The rename changed module, namespace, bundle and setting names; strings that existing installs, saved sign-ins or sync between versions depend on kept the old name, and the old `MEDLEY_*` environment variables and `-Medley*` launch arguments still work ([AGENTS.md](../../AGENTS.md#names)). A self-hosted server set up before the rename keeps working after the steps in [self-hosting](self-hosting.md#upgrading-from-older-servers). On the hosted service, sign-ins made against the Clerk instance and Convex deployments from before the rename were not migrated: those devices signed in again. The old Convex project was left as it was.
 
 ## Accounts
 

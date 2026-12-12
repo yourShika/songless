@@ -1,5 +1,5 @@
 // Shared validators and limits for the OpenMusic sync backend. The wire shapes mirror the Swift `Codable`
-// types in Sources/OpenMusicSync/Wire.swift; docs/sync-design.md is the contract between them.
+// types in Sources/OpenMusicSync/Wire.swift; docs/upstream/sync-design.md is the contract between them.
 import { v, type Infer } from "convex/values";
 
 export const LIMITS = {
@@ -77,7 +77,7 @@ export type Platform = Infer<typeof platformV>;
 
 /**
  * One run of the verification exchange between a device that asks for the vault key and a holder (see
- * docs/accounts-design.md, "Approving a device"). Every field is public: commitments, nonces and public keys. The
+ * docs/upstream/accounts-design.md, "Approving a device"). Every field is public: commitments, nonces and public keys. The
  * asking device commits to its nonce first, a holder answers with its own nonce, and only then does the asking
  * device reveal its nonce, so neither side (nor the server between them) can steer the code both devices show.
  */
@@ -117,7 +117,7 @@ export const rekeyV = v.object({
 
 /**
  * Whether a device holds the account's vault key (the AES key the YouTube Music and Spotify sign-ins are sealed
- * with). See docs/accounts-design.md, "Sign-in vault key".
+ * with). See docs/upstream/accounts-design.md, "Sign-in vault key".
  */
 export const keyStateV = v.union(
   /** Has the key: made it, or accepted a grant. `rekey` carries a rotated key it hasn't taken yet. */
@@ -157,7 +157,7 @@ export const providerV = v.union(v.literal("youtubeMusic"), v.literal("spotify")
 /**
  * One sealed field: `{ v: 1, keyId, sealed }`, `sealed` being base64 of AES-GCM nonce ‖ ciphertext ‖ tag under a key
  * derived from the account's vault key. What it holds (a track, a queue, a setting) is never readable here: see
- * content.ts and docs/sync-design.md, "What the server can see".
+ * content.ts and docs/upstream/sync-design.md, "What the server can see".
  */
 export const sealedV = v.object({ v: v.literal(1), keyId: v.string(), sealed: v.string() });
 export type Sealed = Infer<typeof sealedV>;

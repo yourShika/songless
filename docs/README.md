@@ -1,26 +1,27 @@
-# OpenMusic documentation
+# Songless documentation
 
-Start with the [README](../README.md) for what OpenMusic is and how to get it.
+Start with the [README](../README.md) for what Songless is and how to get it.
 
-## Using OpenMusic
+## Using Songless
 
-- [Troubleshooting](troubleshooting.md): sign-in problems, Spotify messages, playback failures, device approval, logs, updating and uninstalling.
-- [Spotify](spotify.md): how Spotify sign-in works, switching to your own Client ID, and how Spotify playback works.
-- [Privacy](privacy.md): what the hosted sync beta stores, who runs it, how long it keeps data, and how to delete it.
-- [Running your own sync server](self-hosting.md) (macOS app only): self-hosting the sync backend with Docker or Podman, backups, restore and upgrades.
+- [Troubleshooting](troubleshooting.md): playback, sign-in, Spotify, devices and the hub, installing, logs, updating and uninstalling.
+- [Spotify](spotify.md): making your own Client ID, signing in on each app, and how Spotify songs play.
+- [Songless Hub](../hub/README.md): running the relay that connects your devices, and which TLS setup to use.
+- [Privacy](privacy.md): what stays on your devices and whom the apps talk to.
+- [YouTube playback and your account](youtube-playback.md): why songs play without your Google account, and what the bot check is.
+- [Windows screenshots](windows-screenshots).
 
-## Contributing
+## Working on it
 
-- [CONTRIBUTING.md](../CONTRIBUTING.md): the repository map, building and testing each platform from a fresh clone, and what to check before a pull request.
-- [iPhone app](../iOS/README.md) and [Windows app](../windows/README.md): platform specifics.
-- [AGENTS.md](../AGENTS.md): architecture, invariants and rules, written for coding agents.
-- [Maintainer tooling](maintainers.md): optional scripts for remote build machines, deployments and screenshots.
+- [CONTRIBUTING.md](../CONTRIBUTING.md): the repository map, building and testing each part, and what to check before a pull request.
+- [AGENTS.md](../AGENTS.md): architecture, invariants and rules, written for coding agents; [windows/AGENTS.md](../windows/AGENTS.md) for the Windows app.
+- [iPhone app](../iOS/README.md) and [Windows app](../windows/README.md): building, launch options, layout.
+- [Maintainer notes](maintainers.md): releases, the IPA on Linux, the MSI, keeping private text out, screenshots.
+- [Hub protocol](../hub/PROTOCOL.md): the wire format between the hub and the apps.
+- [Backup file](backup.md): the format both apps write and read, and the settings it carries.
+- [First run](onboarding.md): the steps a new install shows.
 - [SECURITY.md](../SECURITY.md) and the [Code of Conduct](../CODE_OF_CONDUCT.md).
 
-## Design
+## Upstream
 
-- [Sync design](sync-design.md): the sync contract between the backend, the clients and the apps; what the server can see; tables, functions and client internals.
-- [Accounts design](accounts-design.md): accounts, device registration, the sign-in key and its six-digit verification exchange, rotation, and the threat model.
-- [First run](onboarding.md): the first-run flow every app shows.
-- [Backup file](backup.md): the backup both apps write and read, and the settings it carries.
-- [History](history.md): migrations, removed features and dated verification runs.
+- [The macOS app and the hosted sync](upstream/README.md): code and documents from the fork that Songless doesn't release.

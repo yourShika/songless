@@ -135,7 +135,7 @@ extension DeviceKeyPair: CustomStringConvertible, CustomDebugStringConvertible {
     public var debugDescription: String { description }
 }
 
-/// The verification exchange that moves the vault key to a new device (docs/accounts-design.md, "Approving a
+/// The verification exchange that moves the vault key to a new device (docs/upstream/accounts-design.md, "Approving a
 /// device"). The sync server relays it and is not trusted: nothing here relies on what it says.
 ///
 /// 1. The asking device B makes a secret 32-byte nonce `nB` and publishes `commitment = SHA-256(commit domain ‖

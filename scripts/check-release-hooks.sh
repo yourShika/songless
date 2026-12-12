@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks that a Release build of the Mac app carries no test hooks: no OPENMUSIC_SELFTEST self-test types except the
-# sidebar benchmarks `sidebar` and `sidebarscroll` (which Release builds keep on purpose, see AGENTS.md "Mac app: frame timing"), no sync self-test,
+# sidebar benchmarks `sidebar` and `sidebarscroll` (which Release builds keep on purpose, see docs/upstream/mac-app.md "Mac app: frame timing"), no sync self-test,
 # no fake test sign-ins and no snapshot runner (`OPENMUSIC_SNAPSHOT_DIR` walks the app, runs interaction and live checks,
 # writes files and quits; snapshot scripts build Debug). Runs on macOS after `scripts/bundle.sh` (release).
 #   scripts/check-release-hooks.sh [path to the OpenMusic binary]
