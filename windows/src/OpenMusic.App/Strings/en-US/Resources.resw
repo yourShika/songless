@@ -704,6 +704,10 @@
     <value>Songless on this iPhone doesn't have {0}.</value>
     <comment>Songless on this iPhone doesn't have {0}.</comment>
   </data>
+  <data name="T_196BBDB1" xml:space="preserve">
+    <value>Unblock {0}</value>
+    <comment>Unblock {0}</comment>
+  </data>
   <data name="T_19A44A4B" xml:space="preserve">
     <value>Your other devices see this name.</value>
     <comment>Your other devices see this name.</comment>
@@ -1211,6 +1215,10 @@
   <data name="T_2C96CCF4" xml:space="preserve">
     <value>Wave</value>
     <comment>Wave</comment>
+  </data>
+  <data name="T_2CCFA4F8" xml:space="preserve">
+    <value>Block {0}</value>
+    <comment>Block {0}</comment>
   </data>
   <data name="T_2CD7856A" xml:space="preserve">
     <value>Paired with {0}</value>
@@ -3256,6 +3264,10 @@
     <value>Stats &amp; Recap</value>
     <comment>Stats &amp; Recap</comment>
   </data>
+  <data name="T_819BB916" xml:space="preserve">
+    <value>Guests point their phone's camera at the code. They have to be in the same Wi-Fi as your hub.</value>
+    <comment>Guests point their phone's camera at the code. They have to be in the same Wi-Fi as your hub.</comment>
+  </data>
   <data name="T_81A8FDE1" xml:space="preserve">
     <value>Previous song</value>
     <comment>Previous song</comment>
@@ -3339,6 +3351,10 @@
   <data name="T_863F19EE" xml:space="preserve">
     <value>Stopped</value>
     <comment>Stopped</comment>
+  </data>
+  <data name="T_8682004D" xml:space="preserve">
+    <value>Share the Link</value>
+    <comment>Share the Link</comment>
   </data>
   <data name="T_86930A41" xml:space="preserve">
     <value>While it's on, songs you play don't go to History, Stats or your Discord status.</value>
@@ -4392,6 +4408,10 @@
     <value>Songs, one per line</value>
     <comment>Songs, one per line</comment>
   </data>
+  <data name="T_B3276D8C" xml:space="preserve">
+    <value>Accept “{0}”</value>
+    <comment>Accept “{0}”</comment>
+  </data>
   <data name="T_B336F6FA" xml:space="preserve">
     <value>No Results for “{0}”</value>
     <comment>No Results for “{0}”</comment>
@@ -4844,6 +4864,10 @@
     <value>Saved as {0}</value>
     <comment>Saved as {0}</comment>
   </data>
+  <data name="T_C5477407" xml:space="preserve">
+    <value>The hub can't show the page right now: it isn't in a home network, or other programs use its ports.</value>
+    <comment>The hub can't show the page right now: it isn't in a home network, or other programs use its ports.</comment>
+  </data>
   <data name="T_C57AA590" xml:space="preserve">
     <value>Search and play the best match</value>
     <comment>Search and play the best match</comment>
@@ -4895,6 +4919,10 @@
   <data name="T_C839636F" xml:space="preserve">
     <value>Discord</value>
     <comment>Discord</comment>
+  </data>
+  <data name="T_C8BE78F8" xml:space="preserve">
+    <value>Remove “{0}”</value>
+    <comment>Remove “{0}”</comment>
   </data>
   <data name="T_C91EB13E" xml:space="preserve">
     <value>Preset</value>
@@ -5572,6 +5600,10 @@
     <value>That song isn't in the queue on {0} any more.</value>
     <comment>That song isn't in the queue on {0} any more.</comment>
   </data>
+  <data name="T_E56EB9D1" xml:space="preserve">
+    <value>Another device already has a party on this hub.</value>
+    <comment>Another device already has a party on this hub.</comment>
+  </data>
   <data name="T_E582B2A5" xml:space="preserve">
     <value>Hard In, Fade Out</value>
     <comment>Hard In, Fade Out</comment>
@@ -6040,6 +6072,10 @@
     <value>Added “{0}”</value>
     <comment>Added “{0}”</comment>
   </data>
+  <data name="T_FB46259C" xml:space="preserve">
+    <value>Decline “{0}”</value>
+    <comment>Decline “{0}”</comment>
+  </data>
   <data name="T_FB8B0AE1" xml:space="preserve">
     <value>Network error: {0}</value>
     <comment>Network error: {0}</comment>
@@ -6075,6 +6111,10 @@
   <data name="T_FC46C909" xml:space="preserve">
     <value>Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add “Open URLs” with this link: the music stops after half an hour.</value>
     <comment>Automation, +, Sleep Focus, “When Turning On” and “Run Immediately”. Add “Open URLs” with this link: the music stops after half an hour.</comment>
+  </data>
+  <data name="T_FCC6753A" xml:space="preserve">
+    <value>Guests see what plays and the next songs, nothing else of yours. Names, wishes and votes are only kept while the party runs. Ending it closes the page for everyone. While this iPhone is asleep with the music paused, guests can't search.</value>
+    <comment>Guests see what plays and the next songs, nothing else of yours. Names, wishes and votes are only kept while the party runs. Ending it closes the page for everyone. While this iPhone is asleep with the music paused, guests can't search.</comment>
   </data>
   <data name="T_FCCC59E0" xml:space="preserve">
     <value>Linear</value>

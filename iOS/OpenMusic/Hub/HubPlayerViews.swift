@@ -63,6 +63,7 @@ struct HubDevicesSheet: View {
                             }
                             .foregroundStyle(.secondaryText)
                         }
+                        TogetherSection()
                     }
                     .buttonStyle(.plain)
                 } else {

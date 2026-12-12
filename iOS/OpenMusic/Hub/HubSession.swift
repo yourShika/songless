@@ -63,6 +63,9 @@ final class HubSession {
         let track: HubTrack
     }
 
+    /// Guests wish for songs (PartySession.swift).
+    let party = PartySession()
+
     @ObservationIgnored private(set) weak var model: AppModel?
     @ObservationIgnored private var changeHandler: UUID?
     @ObservationIgnored private var publishTask: Task<Void, Never>?
@@ -166,6 +169,7 @@ final class HubSession {
         client.onWelcome = { [weak self, weak client] _ in
             self?.publishNow()
             if let client { library?.connected(client) }
+            self?.party.connected()
         }
         client.onLibraryChanged = { [weak client] change in
             if let client { library?.changed(change, client) }
@@ -185,6 +189,7 @@ final class HubSession {
             try? Keychain.storeCodable(credentials, for: Self.credentialsKey)
         }
         self.client = client
+        if let model { party.attach(client, model: model) }
         endedReason = nil
         publishNow()
         updateConnection()
@@ -226,6 +231,7 @@ final class HubSession {
         }
         client?.stop()
         client = nil
+        party.detach()
         selectedRemote = nil
         Keychain.set(nil, for: Self.credentialsKey)
     }
@@ -233,6 +239,7 @@ final class HubSession {
     private func revoked(_ reason: String) {
         let name = client?.credentials.hubName ?? ""
         client = nil
+        party.detach()
         selectedRemote = nil
         Keychain.set(nil, for: Self.credentialsKey)
         endedReason = String(localized: "\(name) removed this iPhone. Pair again to use it.", bundle: .app)
@@ -408,6 +415,7 @@ final class HubSession {
             wasPlaying = playing
             updateConnection()
         }
+        party.playerChanged(change)
         schedulePublish()
     }
 

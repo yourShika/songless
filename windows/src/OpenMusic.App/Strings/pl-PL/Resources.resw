@@ -1024,6 +1024,10 @@
     <value>Songless na tym iPhonie nie ma {0}.</value>
     <comment>Songless on this iPhone doesn't have {0}.</comment>
   </data>
+  <data name="T_196BBDB1" xml:space="preserve">
+    <value>Odblokuj: {0}</value>
+    <comment>Unblock {0}</comment>
+  </data>
   <data name="T_19883103" xml:space="preserve">
     <value>Żaden inny program nie używa głośników</value>
     <comment>No other program is using the speakers</comment>
@@ -1767,6 +1771,10 @@
   <data name="T_2C96CCF4" xml:space="preserve">
     <value>Fala</value>
     <comment>Wave</comment>
+  </data>
+  <data name="T_2CCFA4F8" xml:space="preserve">
+    <value>Zablokuj: {0}</value>
+    <comment>Block {0}</comment>
   </data>
   <data name="T_2CD3DF7D" xml:space="preserve">
     <value>Losowo: wł.</value>
@@ -4988,6 +4996,10 @@
     <value>Statystyki i podsumowanie</value>
     <comment>Stats &amp; Recap</comment>
   </data>
+  <data name="T_819BB916" xml:space="preserve">
+    <value>Goście kierują aparat telefonu na kod. Muszą być w tej samej sieci Wi-Fi co twój hub.</value>
+    <comment>Guests point their phone's camera at the code. They have to be in the same Wi-Fi as your hub.</comment>
+  </data>
   <data name="T_81A8FDE1" xml:space="preserve">
     <value>Poprzedni utwór</value>
     <comment>Previous song</comment>
@@ -5107,6 +5119,10 @@
   <data name="T_8650E9F5" xml:space="preserve">
     <value>Nie udało się zmienić serwera</value>
     <comment>Couldn't switch servers</comment>
+  </data>
+  <data name="T_8682004D" xml:space="preserve">
+    <value>Udostępnij link</value>
+    <comment>Share the Link</comment>
   </data>
   <data name="T_86930A41" xml:space="preserve">
     <value>Gdy jest włączona, odtwarzane utwory nie trafiają do historii, statystyk ani statusu Discord.</value>
@@ -6792,6 +6808,10 @@
     <value>Otwórz ponownie</value>
     <comment>Open Again</comment>
   </data>
+  <data name="T_B3276D8C" xml:space="preserve">
+    <value>Przyjmij „{0}”</value>
+    <comment>Accept “{0}”</comment>
+  </data>
   <data name="T_B336F6FA" xml:space="preserve">
     <value>Brak wyników dla „{0}”</value>
     <comment>No Results for “{0}”</comment>
@@ -7480,6 +7500,10 @@
     <value>Zapisano jako „{0}”</value>
     <comment>Saved as {0}</comment>
   </data>
+  <data name="T_C5477407" xml:space="preserve">
+    <value>Hub nie może teraz pokazać strony: nie jest w sieci domowej albo jego portów używają inne programy.</value>
+    <comment>The hub can't show the page right now: it isn't in a home network, or other programs use its ports.</comment>
+  </data>
   <data name="T_C5722234" xml:space="preserve">
     <value>Zmiana tempa: następny utwór gra w {0} % ({1} %), żeby pasować, a potem wraca do własnego tempa.</value>
     <comment>Tempo bend: the next song plays at {0} % ({1} %) to match, then goes back to its own tempo.</comment>
@@ -7563,6 +7587,10 @@
   <data name="T_C892A134" xml:space="preserve">
     <value>Dokończ logowanie przez {0} w przeglądarce</value>
     <comment>Finish signing in with {0} in your browser</comment>
+  </data>
+  <data name="T_C8BE78F8" xml:space="preserve">
+    <value>Usuń „{0}”</value>
+    <comment>Remove “{0}”</comment>
   </data>
   <data name="T_C8C0C44E" xml:space="preserve">
     <value>Ten komputer</value>
@@ -8648,6 +8676,10 @@
     <value>Tego utworu nie ma już w kolejce na {0}.</value>
     <comment>That song isn't in the queue on {0} any more.</comment>
   </data>
+  <data name="T_E56EB9D1" xml:space="preserve">
+    <value>Inne urządzenie ma już imprezę na tym hubie.</value>
+    <comment>Another device already has a party on this hub.</comment>
+  </data>
   <data name="T_E582B2A5" xml:space="preserve">
     <value>Ostre wejście, płynne wyjście</value>
     <comment>Hard In, Fade Out</comment>
@@ -9396,6 +9428,10 @@
     <value>Dodano „{0}”</value>
     <comment>Added “{0}”</comment>
   </data>
+  <data name="T_FB46259C" xml:space="preserve">
+    <value>Odrzuć „{0}”</value>
+    <comment>Decline “{0}”</comment>
+  </data>
   <data name="T_FB8B0AE1" xml:space="preserve">
     <value>Błąd sieci: {0}</value>
     <comment>Network error: {0}</comment>
@@ -9443,6 +9479,10 @@
   <data name="T_FC49B4AC" xml:space="preserve">
     <value>Pokazuje programy, które mogą teraz odtwarzać dźwięk na tym komputerze. Jeśli brakuje Twojego, najpierw je uruchom.</value>
     <comment>Lists the programs that can be heard on this PC right now. Start yours first if it's missing.</comment>
+  </data>
+  <data name="T_FCC6753A" xml:space="preserve">
+    <value>Goście widzą, co gra i co będzie następne, nic więcej od ciebie. Imiona, życzenia i głosy istnieją tylko podczas imprezy. Gdy ją zakończysz, strona zamknie się dla wszystkich. Gdy ten iPhone śpi, a muzyka jest wstrzymana, goście nie mogą wyszukiwać.</value>
+    <comment>Guests see what plays and the next songs, nothing else of yours. Names, wishes and votes are only kept while the party runs. Ending it closes the page for everyone. While this iPhone is asleep with the music paused, guests can't search.</comment>
   </data>
   <data name="T_FCCC59E0" xml:space="preserve">
     <value>Liniowe</value>

@@ -39,6 +39,11 @@ public enum HubMessageType {
     public static let pairingCreate = "pairing.create"
     public static let librarySync = "library.sync"
     public static let libraryPut = "library.put"
+    public static let partyOpen = "party.open"
+    public static let partyUpdate = "party.update"
+    public static let partyAct = "party.act"
+    public static let partyResult = "party.result"
+    public static let partyClose = "party.close"
     // Hub to client
     public static let welcome = "welcome"
     public static let ok = "ok"
@@ -50,12 +55,17 @@ public enum HubMessageType {
     public static let command = "command"
     public static let revoked = "revoked"
     public static let libraryChanged = "library.changed"
+    public static let partyChanged = "party.changed"
+    public static let partySearch = "party.search"
+    public static let partyEnded = "party.ended"
 }
 
 /// What a hub can do beyond protocol 1's core (`welcome.features`).
 public enum HubFeature {
     /// Shared records (section 7a): `library.sync`, `library.put`, `library.changed`.
     public static let library = "library"
+    /// A party (section 7b): the hub serves a page where guests in the same Wi-Fi wish for songs.
+    public static let party = "party"
 }
 
 /// Error codes in `error` messages and HTTP error bodies. Unknown codes may appear.
@@ -74,6 +84,12 @@ public enum HubErrorCode {
     public static let rateLimited = "rateLimited"
     public static let invalidCode = "invalidCode"
     public static let tooManyDevices = "tooManyDevices"
+    /// Another device has a party on this hub.
+    public static let partyBusy = "partyBusy"
+    /// This device has no party (any more).
+    public static let noParty = "noParty"
+    /// No home network or no free port for the page.
+    public static let partyUnavailable = "partyUnavailable"
     public static let `internal` = "internal"
     /// Not from the hub: the connection isn't up, or closed while a request waited.
     public static let disconnected = "disconnected"

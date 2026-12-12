@@ -1734,3 +1734,13 @@
 "Waiting for your OK: %lld" = "Warten auf dein OK: %lld";
 "Guests in your Wi-Fi scan a code, wish for songs and vote." = "Gäste in deinem WLAN scannen einen Code, wünschen sich Songs und stimmen ab.";
 "The party is over: its time was up." = "Die Party ist vorbei: Ihre Zeit war um.";
+"Another device already has a party on this hub." = "Ein anderes Gerät hat auf diesem Hub schon eine Party.";
+"The hub can't show the page right now: it isn't in a home network, or other programs use its ports." = "Der Hub kann die Seite gerade nicht zeigen: Er ist in keinem Heimnetz, oder andere Programme benutzen seine Ports.";
+"Guests point their phone's camera at the code. They have to be in the same Wi-Fi as your hub." = "Gäste richten die Kamera ihres Handys auf den Code. Sie müssen im selben WLAN sein wie dein Hub.";
+"Share the Link" = "Link teilen";
+"Accept “%@”" = "„%@“ annehmen";
+"Decline “%@”" = "„%@“ ablehnen";
+"Remove “%@”" = "„%@“ entfernen";
+"Block %@" = "%@ sperren";
+"Unblock %@" = "%@ entsperren";
+"Guests see what plays and the next songs, nothing else of yours. Names, wishes and votes are only kept while the party runs. Ending it closes the page for everyone. While this iPhone is asleep with the music paused, guests can't search." = "Gäste sehen, was läuft und was als Nächstes kommt, sonst nichts von dir. Namen, Wünsche und Stimmen gibt es nur, solange die Party läuft. Beendest du sie, schließt sich die Seite für alle. Schläft dieses iPhone, während die Musik pausiert, können Gäste nicht suchen.";
