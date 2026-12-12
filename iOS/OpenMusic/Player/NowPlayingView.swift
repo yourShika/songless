@@ -803,21 +803,27 @@ private struct TitleRow: View {
         HStack(alignment: .center, spacing: 4) {
             VStack(alignment: .leading, spacing: 2) {
                 MarqueeText(text: track.displayTitle, font: large ? .title2.weight(.heavy) : .headline)
-                // The service it plays from leads the artist line, in the same quiet white.
-                HStack(alignment: .firstTextBaseline, spacing: large ? 7 : 5) {
-                    PlayingServiceMark(track: track, showsName: large)
-                        .font(large ? .footnote.weight(.semibold) : .caption.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.5))
-                    if let entry = model.player.currentEntry, entry.isDiscovery, entry.track.id == track.id {
-                        DiscoveryBadge().foregroundStyle(.white.opacity(0.85))
+                if model.player.isWaitingForConnection {
+                    WaitingForConnection()
+                        .font(large ? .body.weight(.medium) : .subheadline)
+                        .foregroundStyle(.white.opacity(0.65))
+                } else {
+                    // The service it plays from leads the artist line, in the same quiet white.
+                    HStack(alignment: .firstTextBaseline, spacing: large ? 7 : 5) {
+                        PlayingServiceMark(track: track, showsName: large)
+                            .font(large ? .footnote.weight(.semibold) : .caption.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.5))
+                        if let entry = model.player.currentEntry, entry.isDiscovery, entry.track.id == track.id {
+                            DiscoveryBadge().foregroundStyle(.white.opacity(0.85))
+                        }
+                        Button { model.goToArtist(track) } label: {
+                            Text(track.artistLine)
+                                .font(large ? .body.weight(.medium) : .subheadline)
+                                .foregroundStyle(.white.opacity(0.65))
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    Button { model.goToArtist(track) } label: {
-                        Text(track.artistLine)
-                            .font(large ? .body.weight(.medium) : .subheadline)
-                            .foregroundStyle(.white.opacity(0.65))
-                            .lineLimit(1)
-                    }
-                    .buttonStyle(.plain)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

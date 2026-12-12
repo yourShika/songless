@@ -157,9 +157,9 @@ struct DownloadsPage: View {
                     tint: PageTint(palette: nil, scheme: scheme),
                     isCurrentPlaying: model.player.currentContext == context && model.player.isPlaying,
                     play: {
-                        if model.player.currentContext == context { model.player.togglePlayPause() } else { play(songs, from: 0) }
+                        if model.player.currentContext == context { model.player.togglePlayPause() } else { play(songs) }
                     },
-                    shuffle: { play(songs, from: 0, shuffled: true) }
+                    shuffle: { play(songs, shuffled: true) }
                 )
             }
         }
@@ -169,7 +169,7 @@ struct DownloadsPage: View {
         PlaybackContext(kind: .library, id: "downloads", title: String(localized: "Downloads", bundle: .app))
     }
 
-    private func play(_ songs: [DownloadedSong], from index: Int, shuffled: Bool = false) {
+    private func play(_ songs: [DownloadedSong], from index: Int? = nil, shuffled: Bool? = nil) {
         model.play(songs.map(\.track), startAt: index, shuffled: shuffled, from: Self.context)
     }
 }

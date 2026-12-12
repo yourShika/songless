@@ -291,6 +291,7 @@ actor InnerTubeClient {
         do {
             (data, response) = try await session.data(for: request)
         } catch {
+            ConnectionErrors.note(error)
             throw ProviderError.network(error.localizedDescription)
         }
         guard let http = response as? HTTPURLResponse else { return data }

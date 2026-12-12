@@ -496,9 +496,21 @@ final class HubSession {
         selectedRemote = nil
         player.load(entries, at: index, position: Double(client.startPositionMs(command)) / 1000, shuffle: false,
                     repeatMode: player.repeatMode, autoplay: play)
+        let asked = entries[index].uid, moves = player.moveCount
         let started = Date()
         while Date().timeIntervalSince(started) < 15 {
             try? await Task.sleep(for: .milliseconds(100))
+            // Only the song that was sent counts (a copy of it from another service is the same entry): another one is
+            // neither what the other device asked for, nor may it be moved to that song's position.
+            guard player.currentEntry?.uid == asked else {
+                if player.moveCount != moves {
+                    return .failure(HubCommandFailure.failed, String(localized: "Another song was picked on this iPhone.", bundle: .app))
+                }
+                // It couldn't play and the next one took its turn. The other device plays on, so this one stays quiet.
+                player.pause()
+                publishNow(force: true)
+                return .failure(HubCommandFailure.playbackFailed, String(localized: "The song can't play on this iPhone right now.", bundle: .app))
+            }
             switch player.state {
             case .playing:
                 // Loading took a moment: catch up to where the song is now.
@@ -514,6 +526,11 @@ final class HubSession {
             default:
                 continue
             }
+        }
+        if player.isWaitingForConnection {
+            player.pause()
+            publishNow(force: true)
+            return .failure(HubCommandFailure.playbackFailed, String(localized: "The song can't play on this iPhone right now.", bundle: .app))
         }
         // Still loading: it will most likely play; don't leave the other device waiting longer.
         return .success

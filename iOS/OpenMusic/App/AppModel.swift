@@ -224,6 +224,8 @@ final class AppModel {
         var symbol: String = "checkmark.circle.fill"
         /// Undo beside the text: puts back what the action changed, then the toast goes.
         var undo: (@MainActor () -> Void)? = nil
+        /// The button's title when it does something other than undo.
+        var action: String? = nil
 
         static func == (a: Toast, b: Toast) -> Bool { a.id == b.id && a.text == b.text && a.symbol == b.symbol }
     }
@@ -444,14 +446,21 @@ final class AppModel {
     /// A shared Spotify, YouTube or SoundCloud link (pasted in Search, or songless://open?url=…): a song plays, an
     /// album, playlist or artist opens.
     func open(link: ServiceLink) {
+        // A link that plays a song counts as the tap it is: not if something else was chosen while it loaded.
+        let ticket: PlayTickets.Ticket? = switch link {
+        case .track, .soundcloud, .short: takePlayTicket()
+        default: nil
+        }
         Task {
             var link = link
             if case .short(let url) = link {
                 // Follow the short link to the page it stands for.
                 var request = URLRequest(url: url, timeoutInterval: 15)
                 request.httpMethod = "HEAD"
-                guard let final = try? await URLSession.shared.data(for: request).1.url, let parsed = ServiceLink.parse(final),
-                      parsed != link else {
+                let answer = await withLoadingHint(ticket) { try? await URLSession.shared.data(for: request).1.url }
+                guard let final = answer, let parsed = ServiceLink.parse(final), parsed != link else {
+                    // Something else was chosen meanwhile: the failed link isn't worth a word.
+                    guard isCurrent(ticket) else { return }
                     return show(Toast(text: String(localized: "This link doesn't lead to music Songless can open.", bundle: .app), symbol: "link"))
                 }
                 link = parsed
@@ -462,7 +471,8 @@ final class AppModel {
             do {
                 switch link {
                 case .track(_, let id):
-                    let track = try await provider.track(id: id)
+                    let track = try await withLoadingHint(ticket) { try await provider.track(id: id) }
+                    guard isCurrent(ticket) else { return }
                     play([track], from: nil)
                     show(Toast(text: String(localized: "Playing \(track.displayTitle)", bundle: .app), symbol: "play.fill"))
                 case .album(let service, let id):
@@ -473,8 +483,9 @@ final class AppModel {
                     open(.artist(Artist(providerID: id, provider: service, name: "")))
                 case .soundcloud(let url):
                     guard let soundcloud = provider as? SoundCloudProvider else { return }
-                    let item = try await soundcloud.resolve(link: url)
+                    let item = try await withLoadingHint(ticket) { try await soundcloud.resolve(link: url) }
                     if case .track(let track) = item {
+                        guard isCurrent(ticket) else { return }
                         play([track], from: nil)
                         show(Toast(text: String(localized: "Playing \(track.displayTitle)", bundle: .app), symbol: "play.fill"))
                     } else {
@@ -484,7 +495,7 @@ final class AppModel {
                     break
                 }
             } catch {
-                report(error)
+                if isCurrent(ticket) { report(error) }
             }
         }
     }
@@ -570,10 +581,54 @@ final class AppModel {
 
     // MARK: Playback
 
-    func play(_ tracks: [Track], startAt index: Int = 0, shuffled: Bool = false, from context: PlaybackContext?) {
+    /// Plays `tracks`: from the song tapped (`index`), shuffled, or (a Play button) in order from the top. A tapped song
+    /// keeps Shuffle and Shuffle & Discover on: it plays first, the rest is shuffled (`PlayStart`).
+    func play(_ tracks: [Track], startAt index: Int? = nil, shuffled: Bool? = nil, from context: PlaybackContext?) {
         guard !tracks.isEmpty else { return }
         playGeneration += 1
-        player.play(tracks, startAt: index, shuffled: shuffled, from: context)
+        hideLoadingHint()
+        player.play(tracks, startAt: index, shuffled: PlayStart.shuffle(asked: shuffled, index: index, count: tracks.count), from: context)
+    }
+
+    @ObservationIgnored private var playTickets = PlayTickets()
+    /// The "Loading" note of a tap whose songs take a moment (`withLoadingHint`).
+    @ObservationIgnored private var loadingHint: Toast?
+
+    /// Taken at the tap by everything that has to load something before it plays. `isCurrent` says afterwards whether it
+    /// is still the newest choice.
+    func takePlayTicket() -> PlayTickets.Ticket {
+        hideLoadingHint()
+        return playTickets.take(picks: player.pickCount)
+    }
+
+    func isCurrent(_ ticket: PlayTickets.Ticket?) -> Bool {
+        ticket.map { playTickets.isCurrent($0, picks: player.pickCount) } ?? true
+    }
+
+    /// Runs `load` for a tap; after half a second a small note says that it is loading, until it is done or something
+    /// else was chosen.
+    func withLoadingHint<T>(_ ticket: PlayTickets.Ticket?, _ load: @MainActor () async throws -> T) async rethrows -> T {
+        let hint = Toast(text: String(localized: "Loading", bundle: .app), symbol: "hourglass")
+        let waiting = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, ticket != nil, isCurrent(ticket) else { return }
+            loadingHint = hint
+            show(hint, seconds: 60)
+            while !Task.isCancelled, loadingHint?.id == hint.id {
+                guard isCurrent(ticket) else { return hideLoadingHint() }
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+        }
+        defer {
+            waiting.cancel()
+            if loadingHint?.id == hint.id { hideLoadingHint() }
+        }
+        return try await load()
+    }
+
+    private func hideLoadingHint() {
+        if let loadingHint, toast?.id == loadingHint.id { toast = nil }
+        loadingHint = nil
     }
 
     /// Bumped by every play choice: a list that appends its later pages stops once another choice came.
@@ -582,39 +637,51 @@ final class AppModel {
 
     /// Plays everything behind an album, playlist or artist.
     func play(_ item: MediaItem, shuffled: Bool = false) {
+        let ticket = takePlayTicket()
         Task {
             if case .playlist(let p) = item, let provider = provider(p.provider) {
                 do {
-                    let detail: PlaylistDetail = try await cached("playlist:\(p.id)") { try await provider.playlist(id: p.providerID) }
-                    await playPlaylist(detail.tracks, continuation: detail.continuation, playlist: p, shuffled: shuffled)
-                } catch { report(error) }
+                    let detail: PlaylistDetail = try await withLoadingHint(ticket) {
+                        try await cached("playlist:\(p.id)") { try await provider.playlist(id: p.providerID) }
+                    }
+                    guard isCurrent(ticket) else { return }
+                    await playPlaylist(detail.tracks, continuation: detail.continuation, playlist: p, shuffled: shuffled ? true : nil, ticket: ticket)
+                } catch {
+                    if isCurrent(ticket) { report(error) }
+                }
                 return
             }
-            guard let (tracks, context) = await tracks(for: item) else { return }
-            play(tracks, shuffled: shuffled, from: context)
+            let found = await withLoadingHint(ticket) { await tracks(for: item) }
+            guard let (tracks, context) = found, isCurrent(ticket) else { return }
+            play(tracks, shuffled: shuffled ? true : nil, from: context)
         }
     }
 
     /// Starts the loaded part of a playlist at once and appends the rest as it arrives (shuffle loads it all first).
-    func playPlaylist(_ loaded: [Track], continuation: String?, playlist: Playlist, startAt index: Int = 0, shuffled: Bool = false) async {
+    func playPlaylist(_ loaded: [Track], continuation: String?, playlist: Playlist, startAt index: Int? = nil, shuffled: Bool? = nil,
+                      ticket: PlayTickets.Ticket? = nil) async {
         let context = PlaybackContext.playlist(playlist)
         guard let continuation, let provider = provider(playlist.provider) else {
             return play(loaded, startAt: index, shuffled: shuffled, from: context)
         }
-        if shuffled {
-            let rest = await remainingPlaylistTracks(after: loaded, continuation: continuation, provider: provider)
+        if shuffled == true {
+            let ticket = ticket ?? takePlayTicket()
+            let rest = await withLoadingHint(ticket) {
+                await remainingPlaylistTracks(after: loaded, continuation: continuation, provider: provider)
+            }
+            guard isCurrent(ticket) else { return }
             return play(loaded + rest, shuffled: true, from: context)
         }
-        play(loaded, startAt: index, from: context)
-        let generation = playGeneration
+        play(loaded, startAt: index, shuffled: shuffled, from: context)
+        let generation = playGeneration, queue = player.queueGeneration
         var seen = Set(loaded.map(\.id))
         var token: String? = continuation
         var pages = 0
         while let t = token, pages < Self.maxPlaylistPages {
             guard let page = try? await provider.playlistTracks(continuation: t) else { return }
-            guard generation == playGeneration, player.currentIndex != nil else { return }
+            guard generation == playGeneration, queue == player.queueGeneration, player.currentIndex != nil else { return }
             let fresh = page.items.filter { seen.insert($0.id).inserted }
-            if !fresh.isEmpty { player.addToQueue(fresh, from: context) }
+            if !fresh.isEmpty { player.appendToContext(fresh, from: context) }
             token = page.continuation
             pages += 1
         }
@@ -625,10 +692,10 @@ final class AppModel {
     /// state), so it ends even when the page is gone: at the last page, a token handed out twice, or `maxPages`. A
     /// service whose page fails is left there and the next one goes on. `pagesDone` is how many pages each service has
     /// loaded already (1 when missing); `only` keeps to the one service the list shows.
-    func playLibrary(_ loaded: [Track], startAt index: Int = 0, kind: LibraryKind, context: PlaybackContext,
+    func playLibrary(_ loaded: [Track], startAt index: Int? = nil, kind: LibraryKind, context: PlaybackContext,
                      continuations: [ProviderID: String], pagesDone: [ProviderID: Int], only: ProviderID?, maxPages: Int) async {
         play(loaded, startAt: index, from: context)
-        let generation = playGeneration
+        let generation = playGeneration, queue = player.queueGeneration
         var seen = Set(loaded.map(\.id))
         let order = ProviderID.allCases.filter { id in continuations[id] != nil && (only == nil || only == id) }
         for id in order {
@@ -643,12 +710,12 @@ final class AppModel {
                     if !(error is CancellationError) { diag("library", "\(kind) page of \(id.displayName) for the queue: \(error.localizedDescription)") }
                     break
                 }
-                guard generation == playGeneration, player.currentIndex != nil else { return }
+                guard generation == playGeneration, queue == player.queueGeneration, player.currentIndex != nil else { return }
                 let fresh = page.items.compactMap { item -> Track? in
                     guard case .track(let track) = item else { return nil }
                     return seen.insert(track.id).inserted ? track : nil
                 }
-                if !fresh.isEmpty { player.addToQueue(fresh, from: context) }
+                if !fresh.isEmpty { player.appendToContext(fresh, from: context) }
                 // A token handed out twice ends this service's list.
                 token = page.continuation == t ? nil : page.continuation
                 pages += 1
@@ -698,32 +765,41 @@ final class AppModel {
 
     func startRadio(_ track: Track) {
         guard let provider = provider(track.provider) else { return }
+        let ticket = takePlayTicket()
         Task {
             do {
-                let tracks = try await provider.radio(seed: track)
+                let tracks = try await withLoadingHint(ticket) { try await provider.radio(seed: track) }
+                guard isCurrent(ticket) else { return }
                 play([track] + tracks.filter { $0.id != track.id },
                      from: .radio(title: track.title, seedID: track.providerID, provider: track.provider))
-            } catch { report(error) }
+            } catch {
+                if isCurrent(ticket) { report(error) }
+            }
         }
     }
 
     func startRadio(seedID: String, title: String, provider id: ProviderID) {
         guard let provider = provider(id) else { return }
+        let ticket = takePlayTicket()
         Task {
             do {
-                play(try await provider.radio(seedID: seedID), from: .radio(title: title, seedID: seedID, provider: id))
-            } catch { report(error) }
+                let tracks = try await withLoadingHint(ticket) { try await provider.radio(seedID: seedID) }
+                guard isCurrent(ticket) else { return }
+                play(tracks, from: .radio(title: title, seedID: seedID, provider: id))
+            } catch {
+                if isCurrent(ticket) { report(error) }
+            }
         }
     }
 
     // MARK: Own playlists
 
     /// Plays one of the listener's own playlists. Each song plays through its own service.
-    func play(_ mix: Mix, startAt index: Int = 0, shuffled: Bool = false) {
+    func play(_ mix: Mix, startAt index: Int? = nil, shuffled: Bool? = nil) {
         donate(mix)
         let playable = mix.tracks.filter(\.isPlayable)
         guard !playable.isEmpty else { return show(Toast(text: String(localized: "This playlist is empty", bundle: .app), symbol: "music.note.list")) }
-        let start = index < mix.tracks.count ? playable.firstIndex { $0.id == mix.tracks[index].id } ?? 0 : 0
+        let start = index.map { i in i < mix.tracks.count ? playable.firstIndex { $0.id == mix.tracks[i].id } ?? 0 : 0 }
         play(playable, startAt: start, shuffled: shuffled, from: mix.context)
     }
 

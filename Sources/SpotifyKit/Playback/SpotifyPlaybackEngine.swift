@@ -69,6 +69,8 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
     @ObservationIgnored private var detector: EndOfTrackDetector?
     /// True until Spotify has been told to play the current track (load without autoplay, or after a replace).
     @ObservationIgnored private var needsStart = false
+    /// A seek asked for while Spotify is being started: the song starts there, or moves there once it has.
+    @ObservationIgnored private var seekDuringStart: TimeInterval?
     /// Whether the listener wants sound: true from the moment they press play (or load with autoplay), even while
     /// Spotify is still starting, and false as soon as they pause or stop.
     @ObservationIgnored private var isPlaying = false
@@ -188,6 +190,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         self.failures = 0
         self.lastError = nil
         self.needsStart = true
+        self.seekDuringStart = nil
         // Autoplay means the listener wants sound from now on, so a Pause pressed while Spotify starts counts.
         self.isPlaying = autoplay
 
@@ -214,6 +217,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         let intent = self.intent
         let position = currentTime
         let fresh = needsStart
+        seekDuringStart = nil
         isPlaying = true
         onEvent?(.state(.loading))
         Task { [weak self] in
@@ -267,6 +271,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         anchorPosition = target
         anchorTime = now()
         onEvent?(.time(current: target, duration: duration))
+        if needsStart, isPlaying { seekDuringStart = target }
         guard let route, !needsStart else { return }
         enqueue { [weak self] in
             do { try await route.seek(to: target) } catch { self?.lastError = error.localizedDescription }
@@ -289,9 +294,12 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         at position: TimeInterval, route: any SpotifyPlaybackRoute, track: Track, fresh: Bool, generation: Int, intent: Int
     ) async throws {
         let uri = SpotifyMapping.uri(track)
-        let started = try await enqueue { [weak self] () -> Bool in
-            guard let self, self.wants(generation, intent) else { return false }
+        let started = try await enqueue { [weak self] () -> TimeInterval? in
+            guard let self, self.wants(generation, intent) else { return nil }
+            var position = position
             if fresh {
+                if let asked = self.seekDuringStart { position = asked }
+                self.seekDuringStart = nil
                 try await route.start(uri: uri, at: position)
             } else {
                 try await route.resume()
@@ -299,18 +307,22 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
             if !self.wants(generation, intent) {
                 // Obsolete, but Spotify already heard it: make it quiet again before the next command runs.
                 try? await route.pause()
-                return false
+                return nil
             }
-            return true
+            return position
         }.value
-        guard started, wants(generation, intent) else { return }
+        guard let started, wants(generation, intent) else { return }
         if fresh {
             needsStart = false
             detector = EndOfTrackDetector(expectedURI: uri, expectedDuration: track.duration)
             startedAt = now()
             scheduleVolume(immediately: true)
         }
-        beginPlaying(at: position)
+        beginPlaying(at: started)
+        if let asked = seekDuringStart {
+            seekDuringStart = nil
+            seek(to: asked)
+        }
     }
 
     /// Queues a remote command behind every earlier one and returns its task.

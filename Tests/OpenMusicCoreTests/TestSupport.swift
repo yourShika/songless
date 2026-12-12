@@ -59,7 +59,10 @@ final class FakeEngine: PlaybackEngine, DurationReportingEngine {
     private(set) var pauses = 0
     private(set) var stops = 0
     private(set) var seeks: [TimeInterval] = []
+    private(set) var failedForConnection = false
     var failingIDs: Set<String> = []
+    /// What a load of these songs fails with instead.
+    var failures: [String: any Error] = [:]
     var holdLoads = false
     private var held: [(id: String, continuation: CheckedContinuation<Void, Never>)] = []
 
@@ -72,6 +75,7 @@ final class FakeEngine: PlaybackEngine, DurationReportingEngine {
         if holdLoads {
             await withCheckedContinuation { held.append((track.id, $0)) }
         }
+        if let failure = failures[track.id] { throw failure }
         if failingIDs.contains(track.id) { throw ProviderError.unplayable("fake failure for \(track.id)") }
         duration = track.duration
         currentTime = startAt
@@ -102,8 +106,31 @@ final class FakeEngine: PlaybackEngine, DurationReportingEngine {
         while now < t { now = min(t, now + 1); tick(now) }
     }
     func finish() { onEvent?(.state(.ended)); onEvent?(.finished) }
-    func failMidTrack(_ message: String = "stream died") { onEvent?(.state(.failed)); onEvent?(.failed(message)) }
+    func failMidTrack(_ message: String = "stream died", connection: Bool = false) {
+        failedForConnection = connection
+        onEvent?(.state(.failed))
+        onEvent?(.failed(message))
+    }
     func emit(_ event: PlaybackEvent) { onEvent?(event) }
+}
+
+/// Starts songs over itself, two seconds in (a cut intro).
+@MainActor
+final class FakeRestartingEngine: RestartingEngine {
+    var onEvent: (@MainActor (PlaybackEvent) -> Void)?
+    var volume: Float = 1
+    var currentTime: TimeInterval = 0
+    var duration: TimeInterval?
+    private(set) var restarts = 0
+    private(set) var seeks: [TimeInterval] = []
+
+    func load(_ track: Track, startAt: TimeInterval, autoplay: Bool) async throws { onEvent?(.state(.playing)) }
+    func play() { onEvent?(.state(.playing)) }
+    func pause() { onEvent?(.state(.paused)) }
+    func stop() { onEvent?(.state(.idle)) }
+    func seek(to seconds: TimeInterval) { seeks.append(seconds) }
+    func prepareNext(_ track: Track?) {}
+    func restart() -> TimeInterval { restarts += 1; return 2 }
 }
 
 // MARK: - Provider
@@ -117,6 +144,7 @@ final class FakeProvider: MusicProvider {
     var playbackEngine: any PlaybackEngine { engine }
 
     var radioResult: [Track] = []
+    var radioError: (any Error)?
     private(set) var radioCalls: [String] = []
     var holdRadio = false
     private var heldRadio: [CheckedContinuation<Void, Never>] = []
@@ -153,6 +181,7 @@ final class FakeProvider: MusicProvider {
     func radio(seed: Track) async throws -> [Track] {
         radioCalls.append(seed.id)
         if holdRadio { await withCheckedContinuation { heldRadio.append($0) } }
+        if let radioError { throw radioError }
         return radioResult
     }
 

@@ -1367,3 +1367,7 @@
 "Check for Updates" = "Sprawdź aktualizacje";
 "Couldn't check for updates" = "Nie udało się sprawdzić aktualizacji";
 "Your sign-in stays saved." = "Twoje logowanie pozostaje zapisane.";
+"Waiting for connection" = "Oczekiwanie na połączenie";
+"Autoplay couldn't load more songs." = "Autoodtwarzanie nie wczytało kolejnych utworów.";
+"Another song was picked on this iPhone." = "Na tym iPhonie wybrano inny utwór.";
+"The song can't play on this iPhone right now." = "Nie można teraz odtworzyć tego utworu na tym iPhonie.";

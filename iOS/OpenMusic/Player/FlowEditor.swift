@@ -12,6 +12,15 @@ final class FlowLab {
     private(set) var measuring: Set<String> = []
     private(set) var unmeasurable: Set<String> = []
     let preview = FlowPreview()
+    /// The preview's two songs are being fetched; it plays right after.
+    private(set) var isLoadingPreview = false
+    /// A preview plays or is about to.
+    var isPreviewing: Bool { isLoadingPreview || preview.isPlaying }
+    @ObservationIgnored private var previewTask: Task<Void, Never>?
+    /// When a song's audio last couldn't be had while there was a network (a song without a match on YouTube Music, say):
+    /// asked again no sooner than `askAgain` later.
+    @ObservationIgnored private var notLoaded: [String: Date] = [:]
+    private static let askAgain: TimeInterval = 2 * 60
     @ObservationIgnored private var queue: [Track] = []
     @ObservationIgnored private var running = 0
     @ObservationIgnored private var resumeAfterPreview = false
@@ -31,7 +40,8 @@ final class FlowLab {
 
     func request(_ track: Track, model: AppModel) {
         guard info(track) == nil, !measuring.contains(track.id), !unmeasurable.contains(track.id),
-              !queue.contains(where: { $0.id == track.id }) else { return }
+              !queue.contains(where: { $0.id == track.id }),
+              notLoaded[track.id].map({ Date().timeIntervalSince($0) >= Self.askAgain }) ?? true else { return }
         queue.append(track)
         pump(model)
     }
@@ -49,21 +59,42 @@ final class FlowLab {
             running += 1
             measuring.insert(track.id)
             Task {
-                let info = await measure(track, model: model)
+                let result = await tryMeasuring(track, model: model)
                 measuring.remove(track.id)
-                // Not measured because of YouTube's bot-check pause: no verdict, the row asks again when it shows up.
-                if let info { infos[track.id] = info } else if !YouTubeBotCheck.isPaused { unmeasurable.insert(track.id) }
+                switch result {
+                case .measured(let info): infos[track.id] = info
+                case .unmeasurable: unmeasurable.insert(track.id)
+                // No verdict: the row asks again when it shows up, or the network is back.
+                case .notLoaded: notLoaded[track.id] = model.downloads.isOffline || YouTubeBotCheck.isPaused ? nil : Date()
+                }
                 running -= 1
                 pump(model)
             }
         }
     }
 
+    private enum Measurement {
+        case measured(FlowInfo)
+        /// Its audio is there but can't be measured (it only streams as HLS, or couldn't be decoded).
+        case unmeasurable
+        /// Its audio wasn't there (offline, the service didn't answer, YouTube's bot-check pause).
+        case notLoaded
+    }
+
+    private func tryMeasuring(_ track: Track, model: AppModel) async -> Measurement {
+        if let known = info(track) { return .measured(known) }
+        guard let found = await model.flowPlayable(track), let stream = await Self.backgroundStream(found) else { return .notLoaded }
+        if FlowAnalyzer.canMeasure(stream) {
+            if let info = await FlowAnalyzer.shared.info(for: found.track, stream: stream) { return .measured(info) }
+            if FlowAnalyzer.shared.wasUnreached(found.track) { return .notLoaded }
+        }
+        // During the pause YouTube hands out no file to measure, which says nothing about the song.
+        return YouTubeBotCheck.isPaused ? .notLoaded : .unmeasurable
+    }
+
     func measure(_ track: Track, model: AppModel) async -> FlowInfo? {
-        if let known = info(track) { return known }
-        guard let found = await model.flowPlayable(track),
-              let stream = await Self.backgroundStream(found), FlowAnalyzer.canMeasure(stream) else { return nil }
-        return await FlowAnalyzer.shared.info(for: found.track, stream: stream)
+        if case .measured(let info) = await tryMeasuring(track, model: model) { return info }
+        return nil
     }
 
     /// The waveforms of the song's start and end, for the editor.
@@ -79,23 +110,43 @@ final class FlowLab {
         try? await YouTubeBotCheck.$background.withValue(true) { try await found.engine.flowStream(for: found.track) }
     }
 
-    /// Plays the transition from `a` into `b` as `plan` lays it out; the normal player pauses meanwhile.
-    func startPreview(_ plan: FlowPlan, a: Track, b: Track, model: AppModel) async -> Bool {
+    /// Plays the transition from `a` into `b` as `plan` lays it out; the normal player pauses once it starts. One at a
+    /// time: a new one replaces it, `stopPreview` ends it also while its songs are still being fetched.
+    func startPreview(_ plan: FlowPlan, a: Track, b: Track, model: AppModel, failed: @escaping @MainActor () -> Void) {
+        previewTask?.cancel()
         preview.stop()
-        guard let fa = await model.flowPlayable(a), let fb = await model.flowPlayable(b),
-              let sa = try? await fa.engine.flowStream(for: fa.track),
-              let sb = try? await fb.engine.flowStream(for: fb.track) else { return false }
-        if model.player.isPlaying {
-            resumeAfterPreview = true
-            model.player.pause()
+        isLoadingPreview = true
+        previewTask = Task {
+            let streams = await previewStreams(a, b, model: model)
+            // Stopped or closed meanwhile: whoever did that tidied up, and the music plays on.
+            guard !Task.isCancelled else { return }
+            isLoadingPreview = false
+            guard let streams else {
+                // An earlier preview may have paused the music.
+                stopPreview(model: model)
+                return failed()
+            }
+            if model.player.isPlaying {
+                resumeAfterPreview = true
+                model.player.pause()
+            }
+            // Only what the deck shows: from where the first song comes into view to where the next one leaves it.
+            let shown = TransitionDeck.margin(plan)
+            preview.play(plan, a: streams.a, b: streams.b, before: shown, after: shown)
         }
-        // Only what the deck shows: from where the first song comes into view to where the next one leaves it.
-        let shown = TransitionDeck.margin(plan)
-        preview.play(plan, a: sa, b: sb, before: shown, after: shown)
-        return true
+    }
+
+    private func previewStreams(_ a: Track, _ b: Track, model: AppModel) async -> (a: PlayableStream, b: PlayableStream)? {
+        guard let fa = await model.flowPlayable(a), !Task.isCancelled, let fb = await model.flowPlayable(b), !Task.isCancelled,
+              let sa = try? await fa.engine.flowStream(for: fa.track), !Task.isCancelled,
+              let sb = try? await fb.engine.flowStream(for: fb.track) else { return nil }
+        return (sa, sb)
     }
 
     func stopPreview(model: AppModel) {
+        previewTask?.cancel()
+        previewTask = nil
+        isLoadingPreview = false
         preview.stop()
         if resumeAfterPreview {
             resumeAfterPreview = false
@@ -147,7 +198,8 @@ struct FlowSongLine: View {
                     Text("\(Int(bpm.rounded())) BPM").monospacedDigit()
                 } else if lab.measuring.contains(track.id) {
                     ProgressView().controlSize(.mini)
-                } else if lab.unmeasurable.contains(track.id) || lab.info(track) != nil {
+                } else if lab.info(track) != nil {
+                    // Measured, and there is none. A song that couldn't be loaded or measured keeps the dash.
                     Text("No steady beat")
                 } else {
                     Text("– BPM")
@@ -174,6 +226,9 @@ struct FlowSongLine: View {
         .lineLimit(1)
         .onAppear { lab.request(track, model: model) }
         .onDisappear { lab.cancel(track) }
+        .onChange(of: model.downloads.isOffline) { _, offline in
+            if !offline { lab.request(track, model: model) }
+        }
         .sheet(isPresented: $editing) {
             if let next { TransitionEditor(a: track, b: next) }
         }
@@ -243,7 +298,10 @@ struct TransitionEditor: View {
         .background(Color(white: 0.07).ignoresSafeArea())
         .preferredColorScheme(.dark)
         .task { await load() }
-        .onDisappear { FlowLab.shared.stopPreview(model: model) }
+        .onDisappear {
+            restart?.cancel()
+            FlowLab.shared.stopPreview(model: model)
+        }
         // A changed transition plays again from its start, as it now is.
         .onChange(of: choice) { restartPreview() }
     }
@@ -261,17 +319,22 @@ struct TransitionEditor: View {
             .accessibilityLabel(Text("Cancel"))
             Spacer()
             if let plan = currentPlan {
-                let playing = FlowLab.shared.preview.isPlaying
+                let playing = FlowLab.shared.isPreviewing
+                // Until the first sound: fetching the songs, then getting both players ready.
+                let starting = FlowLab.shared.isLoadingPreview || FlowLab.shared.preview.isStarting
                 Button { togglePreview(plan) } label: {
                     Image(systemName: playing ? "stop.fill" : "play.fill")
                         .font(.system(size: 16, weight: .bold))
                         .contentTransition(.symbolEffect(.replace))
+                        .opacity(starting ? 0 : 1)
+                        .overlay { if starting { ProgressView().tint(.black) } }
                         .frame(width: 44, height: 44)
                         .foregroundStyle(playing ? Color.black : .white)
                         .background(playing ? Color.songless : Color.white.opacity(0.08), in: .circle)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(playing ? Text("Stop Preview") : Text("Preview Transition"))
+                .accessibilityValue(starting ? String(localized: "Loading", bundle: .app) : "")
             }
             Menu {
                 Button("Reset Positions", systemImage: "arrow.uturn.backward") {
@@ -539,20 +602,21 @@ struct TransitionEditor: View {
     private func togglePreview(_ plan: FlowPlan) {
         let lab = FlowLab.shared
         restart?.cancel()
-        if lab.preview.isPlaying { lab.stopPreview(model: model); return }
+        if lab.isPreviewing { lab.stopPreview(model: model); return }
         previewFailed = false
-        Task { previewFailed = await !lab.startPreview(plan, a: a, b: b, model: model) }
+        lab.startPreview(plan, a: a, b: b, model: model) { previewFailed = true }
     }
 
     /// While the preview plays, a change starts it over (once the change has settled, so dragging a point doesn't
     /// restart it at every step).
     private func restartPreview() {
-        guard FlowLab.shared.preview.isPlaying else { return }
+        guard FlowLab.shared.isPreviewing else { return }
         restart?.cancel()
         restart = Task {
             try? await Task.sleep(for: .milliseconds(350))
-            guard !Task.isCancelled, FlowLab.shared.preview.isPlaying, let plan = currentPlan else { return }
-            previewFailed = await !FlowLab.shared.startPreview(plan, a: a, b: b, model: model)
+            guard !Task.isCancelled, FlowLab.shared.isPreviewing, let plan = currentPlan else { return }
+            previewFailed = false
+            FlowLab.shared.startPreview(plan, a: a, b: b, model: model) { previewFailed = true }
         }
     }
 }

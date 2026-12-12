@@ -79,13 +79,14 @@ enum VocalTap {
     static func setAmount(_ value: Float) { amountBits.store(value.bitPattern, ordering: .relaxed) }
     static var amount: Float { Float(bitPattern: amountBits.load(ordering: .relaxed)) }
 
-    /// An audio mix whose tap filters `track`, or nil if the tap couldn't be made.
-    static func audioMix(for track: AVAssetTrack) -> AVAudioMix? {
+    /// An audio mix whose tap filters `track` and turns it up by `gain`, or nil if the tap couldn't be made.
+    static func audioMix(for track: AVAssetTrack, gain: TapGain) -> AVAudioMix? {
         var callbacks = MTAudioProcessingTapCallbacks(
             version: kMTAudioProcessingTapCallbacksVersion_0,
-            clientInfo: nil,
-            init: { _, _, storageOut in
-                storageOut.pointee = Unmanaged.passRetained(VocalTapState()).toOpaque()
+            clientInfo: Unmanaged.passRetained(gain).toOpaque(),
+            init: { _, clientInfo, storageOut in
+                let gain = Unmanaged<TapGain>.fromOpaque(clientInfo!).takeRetainedValue()
+                storageOut.pointee = Unmanaged.passRetained(VocalTapState(turnUp: gain)).toOpaque()
             },
             finalize: { tap in
                 Unmanaged<VocalTapState>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).release()
@@ -107,6 +108,50 @@ enum VocalTap {
         let mix = AVMutableAudioMix()
         mix.inputParameters = [parameters]
         return mix
+    }
+}
+
+/// What a song's tap turns it up by: Sound Check's share above AVPlayer's full volume (1...2). Written on the main
+/// thread, read by the audio thread.
+final class TapGain: Sendable {
+    private let bits = Atomic<UInt32>(Float(1).bitPattern)
+
+    var value: Float {
+        get { Float(bitPattern: bits.load(ordering: .relaxed)) }
+        set { bits.store(newValue.bitPattern, ordering: .relaxed) }
+    }
+}
+
+/// The tap's last step: the song turned up, its peaks held below clipping (`PeakLimiter`). Mono and stereo; anything
+/// else passes through.
+struct TapBooster {
+    private var limiter = PeakLimiter()
+
+    mutating func prepare(sampleRate: Double, gain: Float) {
+        limiter = PeakLimiter(sampleRate: sampleRate, gain: Double(gain))
+    }
+
+    mutating func run(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int, interleaved: Bool, channels: Int, gain: Float) {
+        guard limiter.begin(gain: Double(gain), frames: frames) else { return }
+        let left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>?, stride: Int
+        guard channels == 1 || channels == 2, buffers.count >= 1, let data = buffers[0].mData else { return }
+        left = data.assumingMemoryBound(to: Float.self)
+        if channels == 1 {
+            (right, stride) = (nil, 1)
+        } else if interleaved {
+            (right, stride) = (left + 1, 2)
+        } else {
+            guard buffers.count >= 2, let second = buffers[1].mData else { return }
+            (right, stride) = (second.assumingMemoryBound(to: Float.self), 1)
+        }
+        var x = limiter
+        for i in 0..<frames {
+            let l = Double(left[i * stride]), r = right.map { Double($0[i * stride]) } ?? 0
+            let m = x.next(peak: max(abs(l), abs(r)))
+            left[i * stride] = Float(l * m)
+            if let right { right[i * stride] = Float(r * m) }
+        }
+        limiter = x
     }
 }
 
@@ -158,6 +203,10 @@ final class VocalTapState {
     /// Float32, two channels, interleaved or not; anything else passes through.
     private var usable = false
     private var interleaved = false
+    private let turnUp: TapGain
+    private var booster = TapBooster()
+
+    init(turnUp: TapGain = TapGain()) { self.turnUp = turnUp }
 
     func prepare(_ format: AudioStreamBasicDescription) {
         let isFloat = format.mFormatFlags & kAudioFormatFlagIsFloat != 0 && format.mBitsPerChannel == 32
@@ -165,6 +214,7 @@ final class VocalTapState {
         interleaved = format.mFormatFlags & kAudioFormatFlagIsNonInterleaved == 0
         crossover = VocalCrossover(sampleRate: format.mSampleRate > 0 ? format.mSampleRate : 44100)
         eq.prepare(sampleRate: format.mSampleRate, channels: 2)
+        booster.prepare(sampleRate: format.mSampleRate, gain: turnUp.value)
         gain = Double(Self.gain(VocalTap.amount))
     }
 
@@ -176,6 +226,11 @@ final class VocalTapState {
 
     func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int) {
         guard usable, frames > 0 else { return }
+        filter(buffers, frames: frames)
+        booster.run(buffers, frames: frames, interleaved: interleaved, channels: 2, gain: turnUp.value)
+    }
+
+    private func filter(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int) {
         let left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>, stride: Int
         if interleaved {
             guard buffers.count >= 1, let data = buffers[0].mData else { return }

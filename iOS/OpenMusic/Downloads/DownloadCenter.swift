@@ -151,6 +151,8 @@ final class DownloadCenter {
     @ObservationIgnored private var partProgress: [String: [Int: Double]] = [:]
     @ObservationIgnored private var session: URLSession?
     @ObservationIgnored private let monitor = NWPathMonitor()
+    /// Told whether there is a network at all, when that changes (a song waiting for the connection goes on).
+    @ObservationIgnored var onPathChange: ((_ online: Bool) -> Void)?
     @ObservationIgnored private var likedSync: Task<Void, Never>?
     @ObservationIgnored private var restored = false
     @ObservationIgnored private var finishing: Set<String> = []
@@ -578,6 +580,7 @@ final class DownloadCenter {
         let cameOnline = online && !isOnline
         isOnline = online
         isExpensive = expensive
+        onPathChange?(online)
         pump()
         if cameOnline { syncKept() }
     }

@@ -84,6 +84,7 @@ public final class NowPlayingCenter {
             queueIndex: player.currentIndex,
             queueCount: player.queue.count
         )
+        if player.isWaitingForConnection { info[MPMediaItemPropertyArtist] = String(localized: "Waiting for connection", bundle: .app) }
         if let url = track.artwork?.url(minPixels: 600) {
             if let cached = artworkCache[url] {
                 info[MPMediaItemPropertyArtwork] = cached

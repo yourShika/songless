@@ -1367,3 +1367,7 @@
 "Check for Updates" = "Check for Updates";
 "Couldn't check for updates" = "Couldn't check for updates";
 "Your sign-in stays saved." = "Your sign-in stays saved.";
+"Waiting for connection" = "Waiting for connection";
+"Autoplay couldn't load more songs." = "Autoplay couldn't load more songs.";
+"Another song was picked on this iPhone." = "Another song was picked on this iPhone.";
+"The song can't play on this iPhone right now." = "The song can't play on this iPhone right now.";

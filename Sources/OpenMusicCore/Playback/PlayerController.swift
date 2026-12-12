@@ -21,6 +21,18 @@ public final class PlayerController {
     public private(set) var currentTime: TimeInterval = 0
     public private(set) var duration: TimeInterval?
     public private(set) var lastError: String?
+    /// The current song can't be reached without a connection and nothing after it is on the device: it stays where it
+    /// is and goes on by itself once the network is back. Also while the queue ran out and Autoplay's songs can't be
+    /// fetched. Never set while paused.
+    public private(set) var isWaitingForConnection = false
+    /// The last song is over and the player goes on as soon as Autoplay's songs are there. `state` may still be the
+    /// song's, but nothing is heard.
+    public var isWaitingForAutoplay: Bool { currentFinished && pendingRadioAdvance == true }
+    /// Counts the songs and lists chosen to play (`play`, `playNow`, `jump`, `load`), so an answer that comes later can
+    /// tell whether something else was picked meanwhile.
+    @ObservationIgnored public private(set) var pickCount = 0
+    /// Counts every time the listener moved to another song: the picks, Next, Previous, removing the current one.
+    @ObservationIgnored public private(set) var moveCount = 0
     /// Tracks the listener heard for 30 s (or half their length), newest first, one entry per track.
     /// Includes the current song once it counts; `listeningHistory` is the list to show.
     public private(set) var recentlyPlayed: [PlayedTrack] = []
@@ -45,9 +57,13 @@ public final class PlayerController {
     @ObservationIgnored public var substitute: (@MainActor (Track, any Error) async -> Track?)?
     /// Told about every track that failed for good, just before it's skipped (the app shows why).
     @ObservationIgnored public var onLoadFailure: (@MainActor (Track, String) -> Void)?
+    /// Told when the queue ran out and Autoplay's songs couldn't be fetched, a few seconds later neither: playback
+    /// stopped there. `retryAutoplay()` asks again.
+    @ObservationIgnored public var onAutoplayFailure: (@MainActor () -> Void)?
     /// Asked before a track loads. `.play` with another track plays that one in its place (a downloaded copy of a
-    /// Spotify song while offline); `.unavailable` skips it at once without asking the service (offline, not
-    /// downloaded). Nil, or `.play` with the same track: loads as usual.
+    /// Spotify song while offline); `.unavailable` doesn't ask the service (offline, not downloaded): the next song
+    /// that plays comes instead, and when none does the player waits for the connection. Nil, or `.play` with the same
+    /// track: loads as usual.
     @ObservationIgnored public var beforeLoad: (@MainActor (Track) -> LoadDecision)?
     /// Asked for the next song when it belongs to another engine than the one playing: the copy it will play from (a
     /// Spotify song played from YouTube Music, as the current one is), or nil. Given the next song and the current one.
@@ -156,17 +172,43 @@ public final class PlayerController {
 
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var loadToken = 0
+    /// The position and play/pause the engine will be asked for, until it is asked: a seek or pause right after a song
+    /// was chosen still counts. Nil once the engine has the song.
+    @ObservationIgnored private var pendingLoad: (position: TimeInterval, autoplay: Bool)?
+    /// The load (`loadToken`) a stand-in is being looked for. The engine has nothing to play meanwhile, so pause, play
+    /// and seek only change how the stand-in starts.
+    @ObservationIgnored private var standInSearch: Int?
     private var loadAutoplays = true
     /// True after `restore` (or `stop`) until the current entry is loaded into an engine.
     @ObservationIgnored private var needsLoad = false
     @ObservationIgnored private var consecutiveFailures = 0
 
+    /// Whether there is a network at all (`connectionChanged`).
+    @ObservationIgnored private var online = true
+    /// The next try, or the end of the wait, while waiting for the connection.
+    @ObservationIgnored private var connectionAction: ScheduledAction?
+    /// How often the song was tried again because the connection failed, since one last played.
+    @ObservationIgnored private var connectionTries = 0
+    /// The first of the songs that failed in a row because of the connection, and where it stood: the player returns
+    /// there when it gives up. Nil when there was another reason among them.
+    @ObservationIgnored private var connectionFailedAt: (uid: UUID, position: TimeInterval)?
+    /// Songs on the device that failed all the same while offline: not tried again until one plays.
+    @ObservationIgnored private var offlineFailed: Set<UUID> = []
+    /// Where the current song failed because of the connection (or starts, after such a song was skipped). Until one
+    /// plays clearly past it (`ConnectionWait.proof`) the tries above count on, also when a moment of it is heard.
+    @ObservationIgnored private var connectionTrouble: TimeInterval?
+
     @ObservationIgnored private var radioTask: Task<Void, Never>?
     /// Set while the queue ran out and the player waits on a radio fetch to move on: whether the next
     /// track should play (true) or be cued paused (false). nil when no advance is pending.
     @ObservationIgnored private var pendingRadioAdvance: Bool?
+    /// The current song played to its end (and the player may be waiting on that radio).
+    @ObservationIgnored private var currentFinished = false
+    /// How often the radio was asked again since it failed, and the next try.
+    @ObservationIgnored private var radioTries = 0
+    @ObservationIgnored private var radioRetry: ScheduledAction?
     /// Bumped whenever the queue is replaced, so a radio fetch for an old queue is discarded.
-    @ObservationIgnored private var queueGeneration = 0
+    @ObservationIgnored public private(set) var queueGeneration = 0
     @ObservationIgnored private var exhaustedRadioSeed: String?
 
     @ObservationIgnored private var sleepAction: ScheduledAction?
@@ -248,6 +290,7 @@ public final class PlayerController {
         }
 
         resetQueueState()
+        countPick()
         shuffleEnabled = useShuffle
         if !useShuffle { discovers = false }
         if useShuffle {
@@ -271,6 +314,7 @@ public final class PlayerController {
         guard entries.indices.contains(index) else { return }
         learnCatalogDurations(entries.map(\.track))
         resetQueueState()
+        countPick()
         shuffleEnabled = shuffle
         if !shuffle { discovers = false }
         self.repeatMode = repeatMode
@@ -314,9 +358,7 @@ public final class PlayerController {
     public func playNow(_ track: Track, from context: PlaybackContext? = nil) {
         guard track.isPlayable else { return }
         guard currentIndex != nil else { return play([track], from: context) }
-        // A radio fetch still running at the end of the queue would otherwise advance past this song when it
-        // lands. It still fills Up Next.
-        if pendingRadioAdvance != nil { pendingRadioAdvance = nil }
+        countPick()
         let at = upNextStartIndex
         insertUserEntries([track], at: at, context: context)
         startEntry(at: at)
@@ -336,6 +378,25 @@ public final class PlayerController {
         guard currentIndex != nil else { play(tracks, from: context); return [] }
         let firstAuto = queue.indices.dropFirst(upNextStartIndex).first { queue[$0].isAutoplay } ?? queue.count
         return insertUserEntries(tracks, at: firstAuto, context: context)
+    }
+
+    /// The next page of the album or playlist that plays, loaded after its first songs started: they join the list's own,
+    /// as if they had been there from the start (not as added by the listener). While shuffling they are mixed in among
+    /// the songs still waiting. The song that comes next stays next.
+    public func appendToContext(_ tracks: [Track], from context: PlaybackContext? = nil) {
+        guard currentIndex != nil else { return }
+        learnCatalogDurations(tracks)
+        let entries = tracks.filter(\.isPlayable).map { QueueEntry(track: withKnownDuration($0), context: context) }
+        guard !entries.isEmpty else { return }
+        if let ranks = originalRank {
+            let first = (ranks.values.max() ?? -1) + 1
+            for (i, entry) in entries.enumerated() { originalRank?[entry.uid] = first + i }
+        }
+        var random = SystemRandomNumberGenerator()
+        let order = QueueOrder.adding(entries.map(\.uid), to: upNext.map(Self.orderItem), shuffled: shuffleEnabled, using: &random)
+        queue = Array(queue[..<upNextStartIndex]) + Self.entries(Array(upNext) + entries, in: order)
+        queueDidChange()
+        addDiscoveries()
     }
 
     /// Undo for Play Next / Add to Queue: takes those entries out again if they are still waiting (one that
@@ -371,6 +432,7 @@ public final class PlayerController {
         if removingCurrent, let c = currentIndex {
             // The new current is the first surviving entry after the old one.
             let autoplay = shouldAutoplayOnSkip
+            moveCount += 1
             let nextUID = queue[(c + 1)...].first { !doomed.contains($0.uid) }?.uid
             queue.removeAll { doomed.contains($0.uid) }
             originalRank = originalRank?.filter { !doomed.contains($0.key) }
@@ -582,6 +644,7 @@ public final class PlayerController {
 
     public func jump(to uid: UUID) {
         guard let i = queue.firstIndex(where: { $0.uid == uid }) else { return }
+        countPick()
         startEntry(at: i)
     }
 
@@ -592,11 +655,26 @@ public final class PlayerController {
     }
 
     public func pause() {
+        if isWaitingForConnection {
+            // Paused: the song stays where it is, also once the network is back.
+            endConnectionWait()
+            loadAutoplays = false
+            if pendingRadioAdvance != nil { pendingRadioAdvance = false }
+            if !needsLoad { activeEngine?.pause() }
+            setState(.paused)
+            return
+        }
         guard !needsLoad else { return }
         if state == .loading { loadAutoplays = false }
         // Waiting on radio after the last track: cue the next one paused when it arrives.
         if pendingRadioAdvance != nil { pendingRadioAdvance = false }
         activeEngine?.pause()
+        // The engine has nothing to say yet about the song that is being prepared (or looked for), nor about one that is over.
+        if pendingLoad != nil || searchesStandIn || (pendingRadioAdvance != nil && (state == .loading || currentFinished)) {
+            pendingLoad?.autoplay = false
+            loadAutoplays = false
+            setState(.paused)
+        }
     }
 
     /// Play from the current position. Loads the current entry first if needed (after restore, stop, end or failure).
@@ -608,6 +686,16 @@ public final class PlayerController {
         if pendingRadioAdvance != nil {
             // The listener already moved past this track; play the next one once radio delivers it.
             pendingRadioAdvance = true
+            if currentFinished { waitForRadio() }
+            // Nobody asks any more (it was paused while there was no connection): ask now.
+            if radioTask == nil, radioRetry == nil { requestRadio() }
+            return
+        }
+        if pendingLoad != nil || searchesStandIn {
+            // The engine has nothing to play yet: it starts once the song is there.
+            pendingLoad?.autoplay = true
+            loadAutoplays = true
+            setState(.loading)
             return
         }
         switch state {
@@ -628,9 +716,9 @@ public final class PlayerController {
     /// Stop playback but keep the queue. Play resumes the current entry from the start.
     public func stop() {
         activeEngine?.stop()
-        loadTask?.cancel()
-        loadToken += 1
-        pendingRadioAdvance = nil
+        cancelLoad()
+        endConnectionWait()
+        clearRadioAdvance()
         needsLoad = true
         currentTime = 0
         state = .paused
@@ -639,6 +727,7 @@ public final class PlayerController {
     }
 
     public func next() {
+        moveCount += 1
         advance(autoplay: shouldAutoplayOnSkip)
     }
 
@@ -648,6 +737,7 @@ public final class PlayerController {
         if currentTime > 3 || i == 0 {
             seek(to: 0)
         } else {
+            moveCount += 1
             go(to: i - 1, autoplay: shouldAutoplayOnSkip)
         }
     }
@@ -656,12 +746,22 @@ public final class PlayerController {
     /// previous song as a card, so it goes there instead of restarting this one like `previous()`.
     public func backOneEntry() {
         guard let i = currentIndex, i > 0 else { return }
+        moveCount += 1
         go(to: i - 1, autoplay: shouldAutoplayOnSkip)
     }
 
     public func seek(to seconds: TimeInterval) {
         let target = max(0, min(seconds, duration ?? .greatestFiniteMagnitude))
-        if !needsLoad { activeEngine?.seek(to: target) }
+        // Back into the song after Next at the end of the queue (or after its end): it plays on, and the radio still
+        // being fetched only fills Up Next.
+        let playsOn = pendingRadioAdvance == true
+        clearRadioAdvance()
+        if pendingLoad != nil {
+            pendingLoad?.position = target
+        } else if !needsLoad, !searchesStandIn {
+            activeEngine?.seek(to: target)
+            if playsOn { activeEngine?.play() }
+        }
         currentTime = target
         lastTickTime = target
         notify(.timing)
@@ -757,10 +857,26 @@ public final class PlayerController {
 
     // MARK: Internals: loading
 
-    private func startEntry(at index: Int, startAt: TimeInterval = 0, autoplay: Bool = true) {
+    /// Why a song loads, which decides what is kept from before.
+    private enum LoadReason {
+        /// Chosen, or its turn.
+        case turn
+        /// The one before it couldn't play.
+        case skip
+        /// The same song again where it stood: still the same play.
+        case again
+    }
+
+    private func startEntry(at index: Int, startAt: TimeInterval = 0, autoplay: Bool = true, reason: LoadReason = .turn) {
         guard queue.indices.contains(index) else { return }
+        endConnectionWait()
+        clearRadioAdvance()
+        switch reason {
+        case .turn: forgetConnectionFailures()
+        case .skip: if connectionTrouble != nil { connectionTrouble = startAt }
+        case .again: break
+        }
         var track = queue[index].track
-        var unavailable: String?
         switch beforeLoad?(track) {
         case .play(let other)? where other != track:
             diag("player", "playing \(other.provider.displayName) copy of \(track.title)")
@@ -768,32 +884,18 @@ public final class PlayerController {
             track = other
             notify(.queue)
         case .unavailable(let message)?:
-            unavailable = message
+            return playOffline(from: index, position: startAt, autoplay: autoplay, message: message, reason: reason)
         default:
             break
         }
         diag("player", "load \(track.provider.displayName): \(track.title) – \(track.artistLine)")
-        currentIndex = index
-        currentTime = startAt
-        lastTickTime = startAt
-        lastTickWall = nil
-        duration = track.duration
-        lastError = nil
-        listenedSeconds = 0
-        playRecorded = false
+        makeCurrent(index, position: startAt, reason: reason)
         needsLoad = false
         discoveryTries = 0
         loadAutoplays = autoplay
-        loadToken += 1
+        cancelLoad()
         let token = loadToken
-        loadTask?.cancel()
 
-        if let unavailable {
-            notify(.track)
-            // Fails at once, so the player may look through the whole queue for one that plays.
-            handleLoadFailure(unavailable, token: token, quick: true)
-            return
-        }
         guard let provider = providers[track.provider] else {
             notify(.track)
             handleLoadFailure(String(localized: "\(track.provider.displayName) isn't available.", bundle: .app), token: token)
@@ -810,15 +912,16 @@ public final class PlayerController {
         engine.volume = volume
         applyAudioSettings(to: engine)
         state = .loading
+        pendingLoad = (startAt, autoplay)
         notify(.track)
         notify(.state)
 
         loadTask = Task { [weak self] in
             // A newer command may have replaced this load before the task got to run (and already stopped
             // this engine if it switched providers). Starting it now would play over the new track.
-            guard !Task.isCancelled, token == self?.loadToken else { return }
+            guard !Task.isCancelled, let start = self?.takePendingLoad(token) else { return }
             do {
-                try await engine.load(track, startAt: startAt, autoplay: autoplay)
+                try await engine.load(track, startAt: start.position, autoplay: start.autoplay)
                 guard let self, token == self.loadToken else { return }
                 self.updatePrepareNext()
                 self.extendWithRadioIfNeeded()
@@ -830,10 +933,65 @@ public final class PlayerController {
         }
     }
 
+    /// How load `token` starts, now that the engine is asked for it. Nil when another load replaced it.
+    private func takePendingLoad(_ token: Int) -> (position: TimeInterval, autoplay: Bool)? {
+        guard token == loadToken, let start = pendingLoad else { return nil }
+        pendingLoad = nil
+        return start
+    }
+
+    private func makeCurrent(_ index: Int, position: TimeInterval, reason: LoadReason) {
+        currentIndex = index
+        currentTime = position
+        lastTickTime = position
+        lastTickWall = nil
+        duration = queue[index].track.duration
+        lastError = nil
+        if reason != .again {
+            listenedSeconds = 0
+            playRecorded = false
+        }
+    }
+
+    /// Whatever is loading or being looked for doesn't count any more.
+    private func cancelLoad() {
+        loadTask?.cancel()
+        loadToken += 1
+        pendingLoad = nil
+        standInSearch = nil
+    }
+
+    private var searchesStandIn: Bool { standInSearch == loadToken }
+
+    private func countPick() {
+        pickCount += 1
+        moveCount += 1
+    }
+
+    /// For the states the engine doesn't report.
+    private func setState(_ new: PlaybackState) {
+        guard new != state else { return }
+        state = new
+        notify(.state)
+    }
+
     /// Skips forward after a failed track, giving up after a few in a row (or once every entry failed),
-    /// so a dead network or a queue of unplayable tracks can't loop forever.
-    private func handleLoadFailure(_ message: String, token: Int, quick: Bool = false) {
+    /// so a dead network or a queue of unplayable tracks can't loop forever. A song that only failed because of the
+    /// connection (`lost`) is tried again a few times first.
+    private func handleLoadFailure(_ message: String, token: Int, lost: Bool = false) {
         guard token == loadToken else { return }
+        if lost, let i = currentIndex {
+            connectionTrouble = currentTime
+            if connectionTries < ConnectionWait.retries.count {
+                let delay = ConnectionWait.retries[connectionTries]
+                connectionTries += 1
+                diag("player", "no connection for \(queue[i].track.title): \(message); again in \(Int(delay)) s")
+                return waitForConnection(at: i, position: currentTime, autoplay: loadAutoplays, message: message, reason: .again, retryAfter: delay)
+            }
+            if consecutiveFailures == 0 { connectionFailedAt = (queue[i].uid, currentTime) }
+        } else {
+            connectionFailedAt = nil
+        }
         lastError = message
         diag("player", "skipped \(currentEntry?.track.title ?? "?"): \(message)")
         if let track = currentEntry?.track { onLoadFailure?(track, message) }
@@ -843,26 +1001,146 @@ public final class PlayerController {
         // play in YouTube's place (`skipsPlayer`), YouTube isn't asked at all, so the usual limit applies; a stand-in
         // that plays counts as a success like any song.
         let botCheck = message.localizedCaseInsensitiveContains("not a bot") && !YouTubeBotCheck.skipsPlayer
-        let limit = botCheck ? 2 : quick ? queue.count : min(Self.maxConsecutiveFailures, queue.count)
+        // A song that got no further after its tries, and the next ones neither: it is the connection.
+        let limit = botCheck ? 2 : min(lost ? ConnectionWait.maxSongs : Self.maxConsecutiveFailures, queue.count)
         if consecutiveFailures < limit, let next = nextIndex(wrapping: repeatMode == .all) {
-            startEntry(at: next, autoplay: loadAutoplays)
+            startEntry(at: next, autoplay: loadAutoplays, reason: .skip)
             return
         }
         activeEngine?.stop()
         consecutiveFailures = 0
         needsLoad = true
+        // It was the connection all along: back to the song it first failed at, so Play goes on there.
+        if let failed = connectionFailedAt, let i = queue.firstIndex(where: { $0.uid == failed.uid }) {
+            connectionFailedAt = nil
+            makeCurrent(i, position: failed.position, reason: .again)
+            lastError = message
+            notify(.track)
+            notify(.timing)
+        }
         state = .failed
         notify(.state)
     }
 
+    // MARK: Internals: no connection
+
+    /// Tells the player whether there is a network at all. When it is back after a wait, the song goes on where it
+    /// stopped.
+    public func connectionChanged(online now: Bool) {
+        guard now != online else { return }
+        online = now
+        guard isWaitingForConnection else { return }
+        if now {
+            connectionTries = 0
+            scheduleConnection(after: ConnectionWait.settle) { $0.tryAgain() }
+        } else if pendingRadioAdvance != nil {
+            waitForRadioConnection()
+        } else if let i = currentIndex {
+            // It looked like a weak network; now there is none. A song on the device can play meanwhile.
+            playOffline(from: i, position: currentTime, autoplay: true, message: lastError ?? "", reason: .again)
+        }
+    }
+
+    private func tryAgain() {
+        guard isWaitingForConnection else { return }
+        if pendingRadioAdvance != nil {
+            endConnectionWait()
+            radioTries = 0
+            requestRadio()
+        } else if let i = currentIndex {
+            startEntry(at: i, startAt: currentTime, reason: .again)
+        }
+    }
+
+    /// Offline, and the song at `index` isn't on the device (or stopped): the next one that is plays, else the player
+    /// stays on this song until the network is back.
+    private func playOffline(from index: Int, position: TimeInterval, autoplay: Bool, message: String, reason: LoadReason) {
+        let next = ConnectionWait.next(after: index, count: queue.count, wrapping: repeatMode == .all) { i in
+            if offlineFailed.contains(queue[i].uid) { return false }
+            if case .unavailable? = beforeLoad?(queue[i].track) { return false }
+            return true
+        }
+        if reason != .again || next != nil { onLoadFailure?(queue[index].track, message) }
+        if let next {
+            diag("player", "offline: \(queue[index].track.title) can't play, \(queue[next].track.title) can")
+            startEntry(at: next, autoplay: autoplay, reason: .skip)
+        } else {
+            waitForConnection(at: index, position: position, autoplay: autoplay, message: message, reason: reason)
+        }
+    }
+
+    /// The song is current at `position` and nothing plays. Unless paused, it is tried again after `retryAfter` seconds,
+    /// or (without a network) when that is back.
+    private func waitForConnection(at index: Int, position: TimeInterval, autoplay: Bool, message: String, reason: LoadReason,
+                                   retryAfter: TimeInterval? = nil) {
+        cancelLoad()
+        clearRadioAdvance()
+        // False until the engine stopped: its "idle" isn't the player's.
+        needsLoad = false
+        activeEngine?.prepareNext(nil)
+        activeEngine?.stop()
+        makeCurrent(index, position: position, reason: reason)
+        lastError = message
+        needsLoad = true
+        loadAutoplays = autoplay
+        isWaitingForConnection = autoplay
+        state = autoplay ? .loading : .paused
+        if autoplay {
+            if let retryAfter {
+                scheduleConnection(after: retryAfter) { $0.tryAgain() }
+            } else {
+                diag("player", "waiting for the network: \(queue[index].track.title) at \(Int(position)) s")
+                scheduleConnection(after: ConnectionWait.limit) { $0.pause() }
+            }
+        }
+        if reason != .again { notify(.track) }
+        notify(.state)
+        notify(.timing)
+    }
+
+    private func scheduleConnection(after delay: TimeInterval, _ action: @escaping @MainActor @Sendable (PlayerController) -> Void) {
+        connectionAction?.cancel()
+        connectionAction = scheduler.schedule(after: delay) { [weak self] in
+            guard let self else { return }
+            self.connectionAction = nil
+            action(self)
+        }
+    }
+
+    private func endConnectionWait() {
+        connectionAction?.cancel()
+        connectionAction = nil
+        if isWaitingForConnection { isWaitingForConnection = false }
+    }
+
+    private func forgetConnectionFailures() {
+        connectionTries = 0
+        connectionFailedAt = nil
+        offlineFailed.removeAll()
+        connectionTrouble = nil
+    }
+
+    /// The music goes on: failures from before don't count any more.
+    private func songPlays() {
+        consecutiveFailures = 0
+        forgetConnectionFailures()
+    }
+
     private func handle(_ event: PlaybackEvent) {
+        // Until the engine is asked for the new song its events are about the old one, and while a stand-in is looked
+        // for or the player waits for the connection there is nothing it could tell.
+        if pendingLoad != nil || searchesStandIn || (isWaitingForConnection && needsLoad) { return }
         switch event {
         case .state(let s):
             // `.ended` is decided by the controller (repeat, autoplay, sleep timer), not the engine.
             guard s != .ended, s != state else { return }
             if s == .idle && currentEntry != nil && !needsLoad { return }
             state = s
-            if s == .playing { consecutiveFailures = 0; loadAutoplays = true }
+            if s == .playing {
+                loadAutoplays = true
+                // After a connection failure a moment of sound proves nothing yet (`.time` below).
+                if connectionTrouble == nil { songPlays() }
+            }
             if s == .paused { loadAutoplays = false }
             notify(.state)
         case .time(let current, let total):
@@ -871,6 +1149,7 @@ public final class PlayerController {
             lastTickTime = current
             lastTickWall = scheduler.now
             currentTime = current
+            if let trouble = connectionTrouble, state == .playing, current >= trouble + ConnectionWait.proof { songPlays() }
             if let total, let entry = currentEntry {
                 // A no-op once known (one lookup), so rows learn it even when the entry already agrees.
                 knownLengths.learn(total, for: entry.track.id)
@@ -897,29 +1176,46 @@ public final class PlayerController {
     /// can't play), asked once per entry; else skip as usual.
     private func substituteOrSkip(_ message: String, error: (any Error)?, token: Int) {
         guard token == loadToken else { return }
-        guard let substitute, let i = currentIndex, queue.indices.contains(i), queue[i].track.extra["substituteFor"] == nil else {
-            return handleLoadFailure(message, token: token)
+        if !online, let i = currentIndex {
+            connectionTrouble = currentTime
+            // The song's copy on the device plays on from here (tried once), else the next one there is.
+            if offlineFailed.insert(queue[i].uid).inserted, case .play? = beforeLoad?(queue[i].track) {
+                return startEntry(at: i, startAt: currentTime, autoplay: loadAutoplays, reason: .again)
+            }
+            return playOffline(from: i, position: currentTime, autoplay: loadAutoplays, message: message, reason: .again)
+        }
+        let lost = error.map(ConnectionErrors.isConnection) == true || ConnectionErrors.explains(message)
+            || (error == nil && activeEngine?.failedForConnection == true)
+        guard let substitute, let i = currentIndex, queue.indices.contains(i), queue[i].track.extra["substituteFor"] == nil,
+              !lost || connectionTries == 0 else {
+            return handleLoadFailure(message, token: token, lost: lost)
         }
         let entry = queue[i]
         diag("player", "\(entry.track.provider.displayName) failed for \(entry.track.title): \(message); asking for a stand-in")
-        let position = currentTime
-        let autoplay = loadAutoplays
-        state = .loading
+        standInSearch = token
+        state = loadAutoplays ? .loading : .paused
         notify(.state)
         Task { [weak self] in
             let stand = await substitute(entry.track, error ?? ProviderError.unplayable(message))
             guard let self, token == self.loadToken else { return }
+            self.standInSearch = nil
+            // Read now: the listener may have paused, gone on or moved in the song meanwhile.
+            let position = self.currentTime
+            let autoplay = self.loadAutoplays
             if let stand, let at = self.queue.firstIndex(where: { $0.uid == entry.uid }), self.providers[stand.provider] != nil {
                 self.queue[at].track = stand
                 self.notify(.queue)
                 self.startEntry(at: at, startAt: position, autoplay: autoplay)
             } else {
-                self.handleLoadFailure(message, token: token)
+                // Without a network by now: as any song offline.
+                if !self.online { return self.substituteOrSkip(message, error: error, token: token) }
+                self.handleLoadFailure(message, token: token, lost: lost)
             }
         }
     }
 
     private func trackFinished() {
+        songPlays()
         if sleepTimer == .endOfTrack {
             sleepTimer = .off
             if let next = nextIndex(wrapping: repeatMode == .all) {
@@ -932,26 +1228,35 @@ public final class PlayerController {
         if repeatMode == .one {
             listenedSeconds = 0
             playRecorded = false
-            lastTickTime = 0
             lastTickWall = nil
-            activeEngine?.seek(to: 0)
-            activeEngine?.play()
-            currentTime = 0
+            if let engine = activeEngine as? any RestartingEngine {
+                currentTime = engine.restart()
+            } else {
+                activeEngine?.seek(to: 0)
+                activeEngine?.play()
+                currentTime = 0
+            }
+            lastTickTime = currentTime
             notify(.timing)
             return
         }
+        currentFinished = true
         advance(autoplay: true)
     }
 
     /// Skips keep the current play/pause intent: paused (or restored) stays paused, everything else plays.
     /// After the player gave up on failures, a skip tries the next track.
-    private var shouldAutoplayOnSkip: Bool { state != .paused && !(needsLoad && state != .failed) }
+    private var shouldAutoplayOnSkip: Bool {
+        if state == .loading { return loadAutoplays }
+        return state != .paused && !(needsLoad && state != .failed)
+    }
 
     /// Make `index` current. When nothing is loaded (after restore/stop) and it shouldn't play, only the
     /// cursor moves and Play loads it later.
     private func go(to index: Int, autoplay: Bool) {
         guard queue.indices.contains(index) else { return }
         if needsLoad && !autoplay {
+            clearRadioAdvance()
             currentIndex = index
             currentTime = 0
             lastTickTime = 0
@@ -972,7 +1277,10 @@ public final class PlayerController {
             return
         } else if autoplay {
             pendingRadioAdvance = shouldPlay
-            requestRadio()
+            // Nothing is heard from here on (`isWaitingForAutoplay`).
+            if currentFinished { notify(.state) }
+            // Already waiting to ask again: nothing more to do than to show it, once the song is over.
+            if radioRetry == nil { requestRadio() } else if currentFinished { waitForRadio() }
         } else {
             endQueue()
         }
@@ -988,7 +1296,8 @@ public final class PlayerController {
     private func endQueue() {
         activeEngine?.prepareNext(nil)
         activeEngine?.stop()
-        loadToken += 1
+        cancelLoad()
+        endConnectionWait()
         state = .ended
         currentTime = 0
         notify(.state)
@@ -1046,8 +1355,9 @@ public final class PlayerController {
     private func resetQueueState() {
         standInAsked.removeAll()
         standInRetried.removeAll()
-        loadTask?.cancel()
-        loadToken += 1
+        cancelLoad()
+        endConnectionWait()
+        forgetConnectionFailures()
         queueGeneration += 1
         cancelRadio()
         resetDiscovery()
@@ -1118,21 +1428,24 @@ public final class PlayerController {
             originalRank = Self.rankMap(queue)
             queue = head + pinned + body.shuffled() + (onlyAutoplay ? autoEntries.shuffled() : autoEntries)
         } else {
-            let rank = originalRank ?? [:]
-            let position = Self.rankMap(Array(rest))
-            // Entries from before the shuffle return to their old order; ones added since keep theirs, after them.
-            let before: (QueueEntry, QueueEntry) -> Bool = { a, b in
-                switch (rank[a.uid], rank[b.uid]) {
-                case let (ra?, rb?): ra < rb
-                case (.some, nil): true
-                case (nil, .some): false
-                case (nil, nil): position[a.uid, default: 0] < position[b.uid, default: 0]
-                }
+            // The whole list goes back to its order from before and continues after the current song.
+            if let index = currentIndex, queue.indices.contains(index) {
+                let restored = QueueOrder.unshuffled(queue.map(Self.orderItem), current: index, ranks: originalRank ?? [:])
+                queue = Self.entries(queue, in: restored.order)
+                currentIndex = restored.current
             }
-            queue = head + pinned + body.sorted(by: before) + autoEntries.sorted(by: before)
             originalRank = nil
         }
         queueDidChange()
+    }
+
+    private static func orderItem(_ entry: QueueEntry) -> QueueOrder.Item<UUID> {
+        .init(id: entry.uid, kind: entry.isAutoplay ? .autoplay : entry.isDiscovery ? .discovery : entry.isUserQueued ? .queued : .own)
+    }
+
+    private static func entries(_ entries: [QueueEntry], in order: [UUID]) -> [QueueEntry] {
+        let byUID = Dictionary(entries.map { ($0.uid, $0) }, uniquingKeysWith: { a, _ in a })
+        return order.compactMap { byUID[$0] }
     }
 
     // MARK: Internals: Shuffle & Discover
@@ -1217,16 +1530,103 @@ public final class PlayerController {
         guard radioTask == nil else { return } // a fetch is already running; it will honor pendingRadioAdvance
         guard autoplay, let seed = queue.last?.track, seed.id != exhaustedRadioSeed,
               let provider = providers[seed.provider], provider.capabilities.contains(.radio) else {
-            if pendingRadioAdvance != nil { pendingRadioAdvance = nil; endQueue() }
+            if pendingRadioAdvance != nil { clearRadioAdvance(); endQueue() }
             return
         }
+        if !online, pendingRadioAdvance != nil { return waitForRadioConnection() }
+        radioRetry?.cancel()
+        radioRetry = nil
         let generation = queueGeneration
         radioTask = Task { [weak self] in
-            let tracks = (try? await provider.radio(seed: seed)) ?? []
+            var tracks: [Track] = []
+            var failure: (any Error)?
+            do { tracks = try await provider.radio(seed: seed) } catch { failure = error }
             guard let self, !Task.isCancelled, generation == self.queueGeneration else { return }
             self.radioTask = nil
-            self.appendRadio(tracks, seed: seed)
+            if let failure, !Self.meansNoRadio(failure) {
+                self.radioFailed(failure, seed: seed)
+            } else {
+                self.appendRadio(tracks, seed: seed)
+            }
         }
+    }
+
+    /// The service has no radio for the song, so asking again gets the same answer.
+    private static func meansNoRadio(_ error: any Error) -> Bool {
+        switch error as? ProviderError {
+        case .notFound?, .notSupported?: true
+        default: false
+        }
+    }
+
+    /// The radio couldn't be fetched. It is asked again when the next song starts, and at the end of the queue: there
+    /// after a few seconds, twice, then playback stops (`onAutoplayFailure`).
+    private func radioFailed(_ error: any Error, seed: Track) {
+        diag("player", "autoplay: no answer for \(seed.title): \(error.localizedDescription)")
+        guard pendingRadioAdvance != nil else { return }
+        if !online { return waitForRadioConnection() }
+        guard radioTries < ConnectionWait.autoplayRetries.count else {
+            clearRadioAdvance()
+            endQueue()
+            onAutoplayFailure?()
+            return
+        }
+        if currentFinished { waitForRadio() }
+        radioRetry = scheduler.schedule(after: ConnectionWait.autoplayRetries[radioTries]) { [weak self] in
+            self?.radioRetry = nil
+            self?.requestRadio()
+        }
+        radioTries += 1
+    }
+
+    /// The last song is over and the next one isn't known yet: the player shows that it is loading.
+    private func waitForRadio() {
+        guard let plays = pendingRadioAdvance else { return }
+        loadAutoplays = plays
+        setState(plays ? .loading : .paused)
+    }
+
+    /// The queue ran out and there is no network to fetch more: asked again once it is back, unless paused. Not for long:
+    /// music shouldn't start by itself long after it ended.
+    private func waitForRadioConnection() {
+        guard let plays = pendingRadioAdvance else { return }
+        radioRetry?.cancel()
+        radioRetry = nil
+        if currentFinished { waitForRadio() }
+        guard plays else { return }
+        isWaitingForConnection = true
+        scheduleConnection(after: ConnectionWait.autoplayLimit) { player in
+            let finished = player.currentFinished
+            player.clearRadioAdvance()
+            if finished {
+                player.endQueue()
+                player.onAutoplayFailure?()
+            } else {
+                // Next was pressed in the last song, which still plays: it plays on.
+                player.notify(.state)
+            }
+        }
+        notify(.state)
+    }
+
+    /// Asks for Autoplay's songs once more after `onAutoplayFailure`, and plays on with them.
+    public func retryAutoplay() {
+        guard state == .ended, autoplay, currentIndex != nil, upNext.isEmpty, pendingRadioAdvance == nil else { return }
+        pendingRadioAdvance = true
+        currentFinished = true
+        waitForRadio()
+        requestRadio()
+    }
+
+    /// The player doesn't wait on the radio to move on any more. One still being fetched fills Up Next as usual.
+    private func clearRadioAdvance() {
+        radioRetry?.cancel()
+        radioRetry = nil
+        radioTries = 0
+        currentFinished = false
+        guard pendingRadioAdvance != nil else { return }
+        pendingRadioAdvance = nil
+        endConnectionWait()
     }
 
     private func appendRadio(_ tracks: [Track], seed: Track) {
@@ -1243,7 +1643,7 @@ public final class PlayerController {
             addDiscoveries()
         }
         if let shouldPlay = pendingRadioAdvance {
-            pendingRadioAdvance = nil
+            clearRadioAdvance()
             if let i = currentIndex, i + 1 < queue.count { startEntry(at: i + 1, autoplay: shouldPlay) } else { endQueue() }
         }
     }
@@ -1251,7 +1651,7 @@ public final class PlayerController {
     private func cancelRadio() {
         radioTask?.cancel()
         radioTask = nil
-        pendingRadioAdvance = nil
+        clearRadioAdvance()
     }
 
     // MARK: Durations

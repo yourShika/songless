@@ -109,6 +109,10 @@ public final class AudioSessionController {
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     /// Plays silence, mixed with other apps, while a Spotify song plays for Songless (see `updateKeepAlive`).
     private var keepAlive: AVAudioPlayer?
+    /// Plays silence while the next sound is still to come (see `updateWaiting`).
+    private var waiting: AVAudioPlayer?
+    /// Starts it when a song takes long to load (`SilentGap.patience`).
+    private var waitingSoon: Task<Void, Never>?
 
     public private(set) var isActive = false
     /// True while an interruption that paused playback may still resume it.
@@ -171,6 +175,7 @@ public final class AudioSessionController {
         for engine in hookedEngines.values { engine.onTransportCommand = nil }
         hookedEngines = [:]
         cancelDeactivation()
+        stopWaiting()
     }
 
     private func configure() {
@@ -252,7 +257,8 @@ public final class AudioSessionController {
 
     private func update() {
         guard let player else { return }
-        if updateKeepAlive() { return }
+        if updateKeepAlive() { return stopWaiting() }
+        updateWaiting()
         switch policy.sessionAction(isPlaying: player.isPlaying, isLocal: isLocal, isActive: isActive, inBackground: inBackground) {
         case .activate: activate()
         case .deactivate: deactivate()
@@ -356,6 +362,49 @@ public final class AudioSessionController {
     private func dropKeepAlive() {
         keepAlive?.stop()
         keepAlive = nil
+        stopWaiting()
+    }
+
+    /// iOS suspends an app in the background that makes no sound: a song waiting for the connection would never go on when
+    /// the network is back, nor would one that still loads, or Autoplay's songs after the last one. So silence plays in
+    /// Songless's usual session until the song is heard or the player gives up (`SilentGap`).
+    private func updateWaiting() {
+        guard let player else { return }
+        let waits = player.isWaitingForConnection || player.isWaitingForAutoplay
+        switch SilentGap.silence(wantsSound: player.isPlaying && isLocal && !policy.isInterrupted,
+                                 soundPlays: player.state == .playing && !player.isWaitingForAutoplay,
+                                 waits: waits, inBackground: inBackground, running: waiting != nil) {
+        case .off:
+            stopWaiting()
+        case .now:
+            startWaiting()
+        case .soon:
+            guard waitingSoon == nil else { return }
+            waitingSoon = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(SilentGap.patience))
+                guard !Task.isCancelled else { return }
+                // Still quiet: anything else would have ended this task.
+                self?.startWaiting()
+            }
+        }
+    }
+
+    private func stopWaiting() {
+        waitingSoon?.cancel()
+        waitingSoon = nil
+        waiting?.stop()
+        waiting = nil
+    }
+
+    private func startWaiting() {
+        waitingSoon?.cancel()
+        waitingSoon = nil
+        guard waiting == nil else { return }
+        activate()
+        guard let silence = try? AVAudioPlayer(data: Self.silentWAV) else { return }
+        silence.numberOfLoops = -1
+        silence.volume = 0
+        if silence.play() { waiting = silence }
     }
 
     /// One second of 16-bit mono silence at 8 kHz as a WAV file.
@@ -382,6 +431,7 @@ public final class AudioSessionController {
             // The system deactivated the session.
             isActive = false
             cancelDeactivation()
+            stopWaiting()
             if keepAlive != nil {
                 dropKeepAlive()
                 configure()
