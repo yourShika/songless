@@ -31,7 +31,8 @@ public enum QueueOrder {
     ///
     /// - Songs added since and already heard (queued ones, discoveries) go right before the current song; none of them
     ///   plays twice.
-    /// - Songs the listener put next (the queued ones right after the current song) still come first.
+    /// - Songs the listener put next (the queued ones right after the current song) still come first; after them queued
+    ///   ones further down that still wait and whose place in the list has passed.
     /// - Songs added since that still wait go after the list's own, Autoplay's after everything.
     /// - The current song wasn't in the list itself (queued, a discovery): the list goes on after the last of its songs
     ///   heard before it.
@@ -69,11 +70,18 @@ public enum QueueOrder {
         }
         let ahead = items[(current + 1)...]
         let next = ahead.prefix { $0.kind == .queued }
+        var passed: [ID] = []
         var since: [ID] = []
         var autoplaySince: [ID] = []
         for item in ahead.dropFirst(next.count) {
             if let place = place(item) {
-                if place <= here { listBefore.append((place, item.id)) } else { listAfter.append((place, item.id)) }
+                if place > here {
+                    listAfter.append((place, item.id))
+                } else if item.kind == .queued {
+                    passed.append(item.id)
+                } else {
+                    listBefore.append((place, item.id))
+                }
             } else if item.kind == .autoplay {
                 autoplaySince.append(item.id)
             } else {
@@ -86,7 +94,7 @@ public enum QueueOrder {
         let before = listBefore.map(\.id) + heard
         let own = listAfter.filter { $0.place.group == 0 }.map(\.id)
         let autoplay = listAfter.filter { $0.place.group == 1 }.map(\.id)
-        return (before + [now.id] + next.map(\.id) + own + since + autoplay + autoplaySince, before.count)
+        return (before + [now.id] + next.map(\.id) + passed + own + since + autoplay + autoplaySince, before.count)
     }
 
     private struct Place: Comparable {
