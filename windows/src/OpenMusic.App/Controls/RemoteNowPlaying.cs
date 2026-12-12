@@ -27,6 +27,15 @@ internal sealed partial class RemoteNowPlaying : Grid
     private readonly TextBlock _position = new() { FontSize = 13, Foreground = White(0xB3) };
     private readonly TextBlock _remaining = new() { FontSize = 13, Foreground = White(0xB3), HorizontalAlignment = HorizontalAlignment.Right };
     private readonly FontIcon _playGlyph = new() { FontSize = 22, Foreground = new SolidColorBrush(Microsoft.UI.Colors.Black) };
+    private readonly Button _play = new()
+    {
+        Width = 64,
+        Height = 64,
+        CornerRadius = new CornerRadius(32),
+        Padding = new Thickness(0),
+        Background = White(0xFF),
+        BorderThickness = new Thickness(0),
+    };
     private readonly StackPanel _column = new() { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 4 };
     private readonly Button _here = new();
     private readonly DispatcherQueueTimer _tick;
@@ -74,24 +83,15 @@ internal sealed partial class RemoteNowPlaying : Grid
 
         var transport = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
         transport.Children.Add(Command("\uE892", Strings.T("Previous"), H.CommandKinds.Previous));
-        var play = new Button
-        {
-            Width = 64,
-            Height = 64,
-            CornerRadius = new CornerRadius(32),
-            Padding = new Thickness(0),
-            Background = White(0xFF),
-            BorderThickness = new Thickness(0),
-            Content = _playGlyph,
-        };
-        AutomationProperties.SetAutomationId(play, "RemoteNowPlayingPlay");
-        play.Click += async (_, _) =>
+        _play.Content = _playGlyph;
+        AutomationProperties.SetAutomationId(_play, "RemoteNowPlayingPlay");
+        _play.Click += async (_, _) =>
         {
             if (Device() is not { } d) return;
             var playing = App.Services.Hub.StateOf(d.Id)?.IsPlaying == true;
             await App.Services.Hub.RemoteAsync(d.Id, playing ? H.CommandKinds.Pause : H.CommandKinds.Play);
         };
-        transport.Children.Add(play);
+        transport.Children.Add(_play);
         transport.Children.Add(Command("\uE893", Strings.T("Next"), H.CommandKinds.Next));
         _column.Children.Add(transport);
 
@@ -121,6 +121,8 @@ internal sealed partial class RemoteNowPlaying : Grid
             Margin = new Thickness(0, 12, 16, 0),
         };
         AutomationProperties.SetName(close, Strings.T("Close Now Playing"));
+        AutomationProperties.SetAutomationId(close, "RemoteNowPlayingClose");
+        ToolTipService.SetToolTip(close, Strings.T("Close Now Playing"));
         close.Click += (_, _) => ShellPage.Current.ShowRemoteNowPlaying(false);
         Children.Add(close);
 
@@ -162,6 +164,9 @@ internal sealed partial class RemoteNowPlaying : Grid
         _artist.Text = string.Join(", ", track.Artists.Select(a => a.Name));
         _where.Text = (state.IsPlaying ? Strings.F("Playing on {0}", device.Name) : Strings.F("Paused on {0}", device.Name));
         _playGlyph.Glyph = state.IsPlaying ? "\uE769" : "\uE768";
+        var label = Strings.T(state.IsPlaying ? "Pause" : "Play");
+        AutomationProperties.SetName(_play, label);
+        ToolTipService.SetToolTip(_play, label);
         Tick();
         if (track.ArtworkUrl == _art) return;
         _art = track.ArtworkUrl;

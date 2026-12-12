@@ -137,11 +137,32 @@ public sealed class HubService
         RaiseChanged();
     }
 
+#if DEBUG
+    private (H.DeviceView Device, H.PlaybackState State)? _testRemote;
+
+    /// <summary>Debug self-test: pretends another device is the active one; commands to it change only this state.</summary>
+    internal (H.DeviceView Device, H.PlaybackState State)? TestRemote
+    {
+        get => _testRemote;
+        set
+        {
+            _testRemote = value;
+            RaiseChanged();
+        }
+    }
+#endif
+
     public H.PlaybackState? StateOf(string deviceId) =>
+#if DEBUG
+        _testRemote is { } test && test.Device.Id == deviceId ? test.State :
+#endif
         _client is { } c && c.States.TryGetValue(deviceId, out var s) ? s : null;
 
     /// <summary>Another device is the active one and has a song: the bottom bar controls it.</summary>
     public H.DeviceView? ActiveRemote =>
+#if DEBUG
+        _testRemote is { } test ? test.Device :
+#endif
         ActiveDeviceId is { } id && id != DeviceId && Devices.FirstOrDefault(d => d.Id == id) is { Online: true } d && StateOf(id)?.Track is not null ? d : null;
 
     public double LivePosition(H.PlaybackState state) => (_client?.LivePositionMs(state) ?? state.PositionMs) / 1000.0;
@@ -842,8 +863,19 @@ public sealed class HubService
     // ---------------------------------------------------------------------------------------------------------
     // Controlling other devices
 
-    public Task<bool> RemoteAsync(string deviceId, string kind, long? positionMs = null, double? volume = null) =>
-        Try(() => _client!.SendCommandAsync(deviceId, new H.HubCommand { Kind = kind, PositionMs = positionMs, Volume = volume }), kind);
+    public Task<bool> RemoteAsync(string deviceId, string kind, long? positionMs = null, double? volume = null)
+    {
+#if DEBUG
+        if (_testRemote is { } test)
+        {
+            Log.Info($"selftest: remote got {kind} {positionMs}{volume:F2}");
+            var playing = kind == H.CommandKinds.Play || (kind != H.CommandKinds.Pause && test.State.IsPlaying);
+            TestRemote = (test.Device, test.State with { IsPlaying = playing, Volume = volume ?? test.State.Volume, PositionMs = positionMs ?? test.State.PositionMs });
+            return Task.FromResult(true);
+        }
+#endif
+        return Try(() => _client!.SendCommandAsync(deviceId, new H.HubCommand { Kind = kind, PositionMs = positionMs, Volume = volume }), kind);
+    }
 
     /// <summary>Moves playback from one device to another at the live position; the first pauses.</summary>
     public async Task<bool> TransferAsync(string from, string to)

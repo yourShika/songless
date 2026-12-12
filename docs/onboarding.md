@@ -33,13 +33,16 @@ Later, everything is in Settings: the services (YouTube Music, Spotify, SoundClo
   version bump doesn't clear it), not for an install that answered the older welcome sheets (`didShowAccountWelcome`,
   `didOnboard`), and not when a service sign-in was restored (an iPhone reinstall keeps its Keychain; such an install
   is marked finished). These are the keys earlier builds used, so nobody who saw the old flow sees the new one.
-- **Windows:** `ShellPage.ShowsOnboardingAtLaunch` (`windows/src/OpenMusic.App/ShellPage.xaml.cs`, the decision in
+- **Windows:** `ShellPage.FirstRunAtLaunch` (`windows/src/OpenMusic.App/ShellPage.xaml.cs`, the decision in
   `OpenMusic.Core.Support.FirstRunGate`): shown while `WelcomeDone` isn't set, with no service signed in and no saved
   secrets, on a new install (`AppSettings.IsNew`: no `settings.json` and nothing else in the data folder besides
   `logs`) or one where it was shown before and not finished (`firstRunPending`, written to `settings.json` as soon as
   it shows, so closing the app during the setup brings it back next time, as on the iPhone). Finishing or skipping
   sets `WelcomeDone` and clears the marker. An existing install without either, or one with a sign-in, is marked done
-  at that launch without seeing it. `--onboarding` shows it anyway; demo and snapshot runs never show it unasked.
+  at that launch without seeing it. **Set Up in Settings** (Spotify) leaves the setup without finishing it: a "The
+  setup isn't finished" bar with **Continue Setup** stays over the pages, and `setupPaused` brings that bar (not the
+  whole setup) back at the next launch, also with a sign-in, until the setup is finished or the bar is closed.
+  `--onboarding` shows the setup anyway; demo and snapshot runs never show it unasked.
 
 ## iPhone and Windows
 

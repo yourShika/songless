@@ -6,7 +6,8 @@ namespace OpenMusic.App.Services;
 /// <summary>
 /// Play, pause, skip, seek and volume for whatever the bottom bar shows: this PC, or (remote mode) another device on the
 /// Songless Hub that is the active one while this PC isn't playing. Space, the shortcuts, the media keys and the taskbar
-/// buttons all go through here, so they always control the same thing as the bar.
+/// buttons all go through here, so they always control the same thing as the bar. Full screen shows this PC's song: its
+/// controls, and the keys while it is open, use the "Here" members, which never go to another device.
 /// </summary>
 public static class Transport
 {
@@ -58,11 +59,14 @@ public static class Transport
             var target = Math.Clamp(Hub.LivePosition(r.State) + seconds, 0, length);
             _ = Hub.RemoteAsync(r.Device.Id, H.CommandKinds.Seek, positionMs: (long)(target * 1000));
         }
-        else if (Player.Current is not null)
-        {
-            var length = Player.Duration ?? Player.Current.Duration ?? double.MaxValue;
-            Player.Seek(Math.Clamp(Player.CurrentTime + seconds, 0, Math.Max(0, length - 1)));
-        }
+        else SeekByHere(seconds);
+    }
+
+    public static void SeekByHere(double seconds)
+    {
+        if (Player.Current is null) return;
+        var length = Player.Duration ?? Player.Current.Duration ?? double.MaxValue;
+        Player.Seek(Math.Clamp(Player.CurrentTime + seconds, 0, Math.Max(0, length - 1)));
     }
 
     /// <summary>The volume, 0…1, of what the bar controls.</summary>
@@ -86,15 +90,35 @@ public static class Transport
     /// <summary>Mutes, or brings the volume back to where it was before.</summary>
     public static void ToggleMute()
     {
-        var remote = IsRemote;
-        if (IsMuted)
+        if (!IsRemote)
         {
-            SetVolume(remote ? _remoteUnmuted : _unmuted);
+            ToggleMuteHere();
             return;
         }
-        if (remote) _remoteUnmuted = Volume;
-        else _unmuted = Volume;
+        if (IsMuted)
+        {
+            SetVolume(_remoteUnmuted);
+            return;
+        }
+        _remoteUnmuted = Volume;
         SetVolume(0);
+    }
+
+    /// <summary>This PC's own volume, whatever the bar controls: for full screen, which shows this PC's song.</summary>
+    public static double VolumeHere
+    {
+        get => Player.Volume;
+        set => Player.Volume = (float)Math.Clamp(value, 0, 1);
+    }
+
+    public static void ToggleMuteHere()
+    {
+        if (VolumeHere > 0.001)
+        {
+            _unmuted = VolumeHere;
+            VolumeHere = 0;
+        }
+        else VolumeHere = _unmuted;
     }
 
     private static void Send(H.DeviceView device, string kind) => _ = Hub.RemoteAsync(device.Id, kind);

@@ -38,6 +38,14 @@ internal static class SelfTestLyrics
                 view.LyricsStatus = Strings.T("No lyrics for this song");
                 view.NoLyrics = true;
                 return true;
+            case "lyrics-failed":
+                // As when the lyrics couldn't be asked for: the demo never fails.
+                var failed = App.Services.PlayerViewModel;
+                failed.LyricLines.Clear();
+                failed.HasLyrics = failed.NoLyrics = false;
+                failed.LyricsStatus = Strings.T("Lyrics couldn't be loaded");
+                failed.LyricsFailed = true;
+                return true;
             case "lyrics-state":
                 Log.Info($"selftest: karaoke {(Karaoke.IsOn ? "on" : "off")}, vocals {VocalReduction.Amount:0.00}, style {Karaoke.Style}");
                 return true;

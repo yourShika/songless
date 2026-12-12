@@ -9,7 +9,8 @@ namespace OpenMusic.App.Services;
 /// <summary>
 /// Every keyboard shortcut, in one list: the shell (and the mini player, for the playback ones) registers them as
 /// KeyboardAccelerators, Help › Keyboard Shortcuts shows the same list, and tooltips name them from here, so none of
-/// them can disagree. Playback goes through <see cref="Transport"/>, so the keys control what the bar shows.
+/// them can disagree. Playback goes through <see cref="Transport"/>, so the keys control what the bar shows, or this PC
+/// while full screen shows its song.
 /// </summary>
 public static class Shortcuts
 {
@@ -25,14 +26,14 @@ public static class Shortcuts
         const VirtualKeyModifiers None = VirtualKeyModifiers.None;
         return
         [
-            new("playpause", "Playback", "Play or Pause", VirtualKey.Space, None, "Space", Transport.TogglePlayPause),
-            new("next", "Playback", "Next Song", VirtualKey.Right, Ctrl, "Ctrl+Right", Transport.Next),
-            new("previous", "Playback", "Previous Song", VirtualKey.Left, Ctrl, "Ctrl+Left", Transport.Previous),
-            new("forward", "Playback", "Forward 10 Seconds", VirtualKey.Right, Shift, "Shift+Right", () => Transport.SeekBy(10)),
-            new("back", "Playback", "Back 10 Seconds", VirtualKey.Left, Shift, "Shift+Left", () => Transport.SeekBy(-10)),
-            new("volumeup", "Playback", "Volume Up", VirtualKey.Up, Ctrl, "Ctrl+Up", () => Transport.VolumeBy(0.05)),
-            new("volumedown", "Playback", "Volume Down", VirtualKey.Down, Ctrl, "Ctrl+Down", () => Transport.VolumeBy(-0.05)),
-            new("mute", "Playback", "Mute or Unmute", VirtualKey.M, None, "M", Transport.ToggleMute),
+            new("playpause", "Playback", "Play or Pause", VirtualKey.Space, None, "Space", PlayPause),
+            new("next", "Playback", "Next Song", VirtualKey.Right, Ctrl, "Ctrl+Right", () => OnScreen(Transport.Next, App.Services.Player.Next)),
+            new("previous", "Playback", "Previous Song", VirtualKey.Left, Ctrl, "Ctrl+Left", () => OnScreen(Transport.Previous, App.Services.Player.Previous)),
+            new("forward", "Playback", "Forward 10 Seconds", VirtualKey.Right, Shift, "Shift+Right", () => OnScreen(() => Transport.SeekBy(10), () => Transport.SeekByHere(10))),
+            new("back", "Playback", "Back 10 Seconds", VirtualKey.Left, Shift, "Shift+Left", () => OnScreen(() => Transport.SeekBy(-10), () => Transport.SeekByHere(-10))),
+            new("volumeup", "Playback", "Volume Up", VirtualKey.Up, Ctrl, "Ctrl+Up", () => OnScreen(() => Transport.VolumeBy(0.05), () => Transport.VolumeHere += 0.05)),
+            new("volumedown", "Playback", "Volume Down", VirtualKey.Down, Ctrl, "Ctrl+Down", () => OnScreen(() => Transport.VolumeBy(-0.05), () => Transport.VolumeHere -= 0.05)),
+            new("mute", "Playback", "Mute or Unmute", VirtualKey.M, None, "M", () => OnScreen(Transport.ToggleMute, Transport.ToggleMuteHere)),
             new("like", "Playback", "Like or Unlike", VirtualKey.L, Ctrl | Shift, "Ctrl+Shift+L", () => _ = App.Services.PlayerViewModel.ToggleLike()),
             new("shuffle", "Playback", "Shuffle On or Off", VirtualKey.S, Ctrl, "Ctrl+S", () => App.Services.Player.Shuffle = !App.Services.Player.Shuffle),
             new("repeat", "Playback", "Repeat: Off, All, One", VirtualKey.R, Ctrl, "Ctrl+R", () => App.Services.PlayerViewModel.CycleRepeat()),
@@ -59,16 +60,35 @@ public static class Shortcuts
         ];
     }
 
+    private static void PlayPause() => OnScreen(Transport.TogglePlayPause, App.Services.Player.TogglePlayPause);
+
+    /// <summary>A playback key controls what is on screen: what the bar controls or, in full screen, this PC, as the
+    /// buttons there do.</summary>
+    private static void OnScreen(Action bar, Action fullscreen) => (ShellPage.Current.IsFullscreenLyricsOpen ? fullscreen : bar)();
+
     /// <summary>The keys of shortcut <paramref name="id"/> as people read them in this language ("Strg+L").</summary>
     public static string KeysFor(string id) => All.FirstOrDefault(s => s.Id == id) is { } s ? KeysText(s.Keys) : "";
 
     /// <summary>A tooltip naming the shortcut: "Lyrics (Ctrl+L)", with the label already translated.</summary>
     public static string Tip(string label, string id) => KeysFor(id) is { Length: > 0 } keys ? $"{label} ({keys})" : label;
 
-    /// <summary>Key names in the language in use (German keyboards say Strg and Umschalt).</summary>
+    /// <summary>Key names in the language in use (German keyboards say Strg and Umschalt). Words that mean something else
+    /// elsewhere in the app ("Left" is an alignment, "Home" a page) have names of their own here.</summary>
     public static string KeysText(string keys) => string.Join("+", keys.Split('+').Select(k => k switch
     {
-        "Ctrl" or "Shift" or "Alt" or "Space" or "Left" or "Right" or "Up" or "Down" => Strings.T(k),
+        "Ctrl" => Strings.T("Ctrl"),
+        "Shift" => Strings.T("Shift"),
+        "Space" => Strings.T("Space"),
+        "Left" => Strings.T("Left Arrow"),
+        "Right" => Strings.T("Right Arrow"),
+        "Up" => Strings.T("Up Arrow"),
+        "Down" => Strings.T("Down Arrow"),
+        "PageUp" => Strings.T("Page Up"),
+        "PageDown" => Strings.T("Page Down"),
+        "Home" => Strings.T("Home Key"),
+        "End" => Strings.T("End Key"),
+        "Insert" => Strings.T("Insert Key"),
+        "Delete" => Strings.T("Delete Key"),
         _ => k,
     }));
 
@@ -105,7 +125,7 @@ public static class Shortcuts
         var focused = FocusManager.GetFocusedElement(root);
         if (IsTyping(focused)) return;
         if (focused is Control { FocusState: FocusState.Keyboard } control && TakesSpace(control)) return;
-        Transport.TogglePlayPause();
+        PlayPause();
         e.Handled = true;
     }
 
@@ -117,7 +137,8 @@ public static class Shortcuts
     /// <summary>Help › Keyboard Shortcuts.</summary>
     public static async Task ShowDialogAsync()
     {
-        var list = new StackPanel { Spacing = 4, MinWidth = 420 };
+        // In a narrow window the dialog is narrower than its usual width: the texts wrap then instead of being cut off.
+        var list = new StackPanel { Spacing = 4, MinWidth = ShellPage.Current.ActualWidth < 600 ? 0 : 420 };
         foreach (var group in All.GroupBy(s => s.Group))
         {
             list.Children.Add(new TextBlock
@@ -131,7 +152,7 @@ public static class Shortcuts
                 var row = new Grid { ColumnSpacing = 24, Padding = new Thickness(0, 3, 0, 3) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                row.Children.Add(new TextBlock { Text = Strings.T(byAction.Key), VerticalAlignment = VerticalAlignment.Center });
+                row.Children.Add(new TextBlock { Text = Strings.T(byAction.Key), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
                 var keys = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
                 foreach (var s in byAction) keys.Children.Add(KeyCap(KeysText(s.Keys)));
                 Grid.SetColumn(keys, 1);
@@ -143,7 +164,7 @@ public static class Shortcuts
         var mouse = new Grid { ColumnSpacing = 24, Padding = new Thickness(0, 3, 0, 3) };
         mouse.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         mouse.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        mouse.Children.Add(new TextBlock { Text = Strings.T("Back and Forward"), VerticalAlignment = VerticalAlignment.Center });
+        mouse.Children.Add(new TextBlock { Text = Strings.T("Back and Forward"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
         var buttons = KeyCap(Strings.T("Mouse Side Buttons"));
         Grid.SetColumn(buttons, 1);
         mouse.Children.Add(buttons);

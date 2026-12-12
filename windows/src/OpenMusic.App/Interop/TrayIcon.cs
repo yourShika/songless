@@ -9,7 +9,8 @@ namespace OpenMusic.App.Interop;
 /// </summary>
 internal sealed partial class TrayIcon : IDisposable
 {
-    public sealed record MenuEntry(string Text, Action Run, bool Enabled = true, bool Separator = false)
+    /// <param name="Children">A submenu instead of a command.</param>
+    public sealed record MenuEntry(string Text, Action Run, bool Enabled = true, bool Separator = false, IReadOnlyList<MenuEntry>? Children = null)
     {
         public static MenuEntry Line { get; } = new("", () => { }, Separator: true);
     }
@@ -20,7 +21,7 @@ internal sealed partial class TrayIcon : IDisposable
     private const uint NIF_MESSAGE = 0x1, NIF_ICON = 0x2, NIF_TIP = 0x4, NIF_SHOWTIP = 0x80;
     private const uint NOTIFYICON_VERSION_4 = 4;
     private const uint NIN_SELECT = 0x400, NIN_KEYSELECT = 0x401, WM_CONTEXTMENU = 0x7B, WM_LBUTTONDBLCLK = 0x203;
-    private const uint MF_STRING = 0, MF_GRAYED = 1, MF_SEPARATOR = 0x800;
+    private const uint MF_STRING = 0, MF_GRAYED = 1, MF_POPUP = 0x10, MF_SEPARATOR = 0x800;
     private const uint TPM_RIGHTBUTTON = 0x2, TPM_RETURNCMD = 0x100, TPM_NONOTIFY = 0x80, TPM_BOTTOMALIGN = 0x20;
 
     private readonly IntPtr _hwnd;
@@ -131,21 +132,38 @@ internal sealed partial class TrayIcon : IDisposable
         if (menu == IntPtr.Zero) return;
         try
         {
-            for (var i = 0; i < entries.Count; i++)
-            {
-                var e = entries[i];
-                if (e.Separator) AppendMenuW(menu, MF_SEPARATOR, UIntPtr.Zero, null);
-                else AppendMenuW(menu, MF_STRING | (e.Enabled ? 0 : MF_GRAYED), (UIntPtr)(uint)(i + 1), e.Text);
-            }
+            var commands = new List<MenuEntry>();
+            Fill(menu, entries, commands);
             // The menu closes when it loses focus only if the window it belongs to is in front.
             Native.SetForegroundWindow(_hwnd);
             var chosen = TrackPopupMenuEx(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY | TPM_BOTTOMALIGN, x, y, _hwnd, IntPtr.Zero);
             PostMessageW(_hwnd, 0, IntPtr.Zero, IntPtr.Zero);
-            if (chosen > 0 && chosen <= entries.Count && entries[chosen - 1] is { Separator: false, Enabled: true } pick) pick.Run();
+            if (chosen > 0 && chosen <= commands.Count && commands[chosen - 1].Enabled) commands[chosen - 1].Run();
         }
         finally
         {
             DestroyMenu(menu);
+        }
+    }
+
+    /// <summary>Adds the entries, submenus too; a command's id is its place in <paramref name="commands"/>, from 1.</summary>
+    private static void Fill(IntPtr menu, IReadOnlyList<MenuEntry> entries, List<MenuEntry> commands)
+    {
+        foreach (var e in entries)
+        {
+            var flags = e.Enabled ? MF_STRING : MF_GRAYED;
+            if (e.Separator) AppendMenuW(menu, MF_SEPARATOR, UIntPtr.Zero, null);
+            else if (e.Children is { } children && CreatePopupMenu() is var sub && sub != IntPtr.Zero)
+            {
+                Fill(sub, children, commands);
+                // Closed with the menu it hangs in.
+                AppendMenuW(menu, flags | MF_POPUP, (UIntPtr)(nuint)sub, e.Text);
+            }
+            else
+            {
+                commands.Add(e);
+                AppendMenuW(menu, flags, (UIntPtr)(uint)commands.Count, e.Text);
+            }
         }
     }
 

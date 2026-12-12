@@ -21,7 +21,7 @@ namespace OpenMusic.App;
 public sealed partial class ShellPage : Page
 {
     private readonly MainWindow _window;
-    private readonly Dictionary<string, NavigationViewItem> _playlistItems = [];
+    private readonly Dictionary<string, PlaylistRow> _playlistItems = [];
     private bool _syncingSelection;
     private int _suggestionGeneration;
     private Func<Task>? _pageErrorAction;
@@ -52,6 +52,7 @@ public sealed partial class ShellPage : Page
             if (IsNowPlayingOpen) ShowNowPlaying(false);
         }
         else _remoteNowPlaying.Close();
+        UpdateBackButton();
         LayoutForWidth(ActualWidth);
     }
 
@@ -125,16 +126,21 @@ public sealed partial class ShellPage : Page
         UpdateAccount();
         services.SessionChanged += OnSessionChanged;
         OpenMusic.Core.Support.TitleNoise.EnabledChanged += OnTitleNoiseChanged;
-        services.Provider.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName != nameof(IMusicProvider.AuthStatus)) return;
-            DispatcherQueue.TryEnqueue(UpdateAccount);
-            DispatcherQueue.TryEnqueue(NoteSignInCheck);
-        };
+        foreach (var provider in services.Providers)
+            provider.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName != nameof(IMusicProvider.AuthStatus)) return;
+                DispatcherQueue.TryEnqueue(UpdateAccount);
+                if (ReferenceEquals(provider, services.Provider)) DispatcherQueue.TryEnqueue(NoteSignInCheck);
+            };
         NoteSignInCheck();
         _ = LoadPlaylistsAsync();
         // The first run covers the window from the start (Home loads behind it), so nothing flashes before it.
-        if (ShowsOnboardingAtLaunch()) ShowOnboarding();
+        switch (FirstRunAtLaunch())
+        {
+            case OpenMusic.Core.Support.FirstRunGate.Decision.Show: ShowOnboarding(); break;
+            case OpenMusic.Core.Support.FirstRunGate.Decision.Resume: OfferToContinueSetup(); break;
+        }
         var screen = services.Options.Screen ?? "home";
         await OpenScreenAsync(screen);
         if (services.Options.Pane == "lyrics") ShowPane(SidePaneTab.Lyrics);
@@ -195,14 +201,6 @@ public sealed partial class ShellPage : Page
 
     // MARK: Account
 
-    private void UpdateAccount()
-    {
-        var account = App.Services.Provider.AuthStatus.Account;
-        AccountPicture.DisplayName = account?.Name ?? "";
-        AccountPicture.ProfilePicture = account?.Avatar is { } avatar ? new BitmapImage(avatar) { DecodePixelWidth = 56 } : null;
-        ToolTipService.SetToolTip(AccountButton, account is null ? Strings.T("Sign in") : $"{account.Name}{(account.Detail is { } d ? " · " + d : "")}");
-    }
-
     private void OnSessionChanged()
     {
         UpdateAccount();
@@ -252,27 +250,7 @@ public sealed partial class ShellPage : Page
     {
         var menu = AccountMenu;
         menu.Items.Clear();
-        var services = App.Services;
-        var status = services.Provider.AuthStatus;
-        var header = new MenuFlyoutItem
-        {
-            Text = status.Account is { } account ? Strings.F("YouTube Music: {0}", account.Name) : Strings.T("YouTube Music: not signed in"),
-            IsEnabled = false,
-            Icon = new FontIcon { Glyph = "\uE8D6" },
-        };
-        menu.Items.Add(header);
-        if (services.YouTube is not null)
-        {
-            if (status.IsSignedIn)
-            {
-                menu.Items.Add(Item("Switch Account…", "\uE8AB", () => _ = SwitchYouTubeAccountAsync(), "MenuSwitchYouTube"));
-                menu.Items.Add(Item("Sign Out of YouTube Music…", "\uF3B1", () => _ = SignOutOfYouTubeAsync(), "MenuSignOutYouTube"));
-            }
-            else
-            {
-                menu.Items.Add(Item("Sign In to YouTube Music…", "\uE77B", SignInToYouTube, "MenuSignInYouTube"));
-            }
-        }
+        AddAccountItems(menu);
         AddPrivateSessionItems(menu);
         menu.Items.Add(new MenuFlyoutSeparator());
         AddShellMenuItems(menu);
@@ -280,7 +258,7 @@ public sealed partial class ShellPage : Page
         var help = new MenuFlyoutSubItem { Text = Strings.T("Help"), Icon = new FontIcon { Glyph = "\uE897" } };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(help, "MenuHelp");
         var keys = Item(Strings.T("Keyboard Shortcuts"), "\uE765", () => _ = Shortcuts.ShowDialogAsync(), "MenuShortcuts");
-        keys.KeyboardAcceleratorTextOverride = "Ctrl+/";
+        keys.KeyboardAcceleratorTextOverride = Shortcuts.KeysFor("help");
         help.Items.Add(keys);
         help.Items.Add(Item(Strings.F("About {0}", ProductInfo.Name), "\uE946", () => Navigate("settings", "about"), "MenuAbout"));
         menu.Items.Add(help);
@@ -366,18 +344,20 @@ public sealed partial class ShellPage : Page
     /// settings file yet), and again at later launches until it is finished or skipped (<c>firstRunPending</c>, set when
     /// it first shows, so closing the app during it doesn't lose it), never with a saved sign-in. An install that was in
     /// use before the setup existed, or that has a sign-in, is marked done without seeing it (the iPhone does the same,
-    /// <c>FirstRun.showAtLaunch</c>). Demo and snapshot runs don't show it.</summary>
-    private static bool ShowsOnboardingAtLaunch()
+    /// <c>FirstRun.showAtLaunch</c>). A setup left for Spotify's steps (<c>setupPaused</c>) comes back as the Continue Setup
+    /// bar, also with a sign-in. Demo and snapshot runs don't show it.</summary>
+    private static OpenMusic.Core.Support.FirstRunGate.Decision FirstRunAtLaunch()
     {
         var services = App.Services;
-        if (services.Options.Onboarding) return true;
-        if (services.IsDemo || services.Options.IsSnapshot) return false;
+        if (services.Options.Onboarding) return OpenMusic.Core.Support.FirstRunGate.Decision.Show;
+        if (services.IsDemo || services.Options.IsSnapshot) return OpenMusic.Core.Support.FirstRunGate.Decision.Hidden;
         var settings = services.Settings;
-        if (settings.Values.WelcomeDone) return false;
+        if (settings.Values.WelcomeDone) return OpenMusic.Core.Support.FirstRunGate.Decision.Hidden;
         var secrets = Dpapi.SecretsDirectory;
         var signedIn = services.Providers.Any(p => p.AuthStatus.IsSignedIn)
                        || (Directory.Exists(secrets) && Directory.EnumerateFiles(secrets).Any());
-        switch (OpenMusic.Core.Support.FirstRunGate.Decide(settings.Values.WelcomeDone, settings.Values.FirstRunPending, settings.IsNew, signedIn))
+        var decision = OpenMusic.Core.Support.FirstRunGate.Decide(settings.Values.WelcomeDone, settings.Values.FirstRunPending, settings.IsNew, signedIn, settings.Values.SetupPaused);
+        switch (decision)
         {
             case OpenMusic.Core.Support.FirstRunGate.Decision.Show:
                 if (!settings.Values.FirstRunPending)
@@ -386,16 +366,15 @@ public sealed partial class ShellPage : Page
                     settings.Values.FirstRunPending = true;
                     settings.SaveNow();
                 }
-                return true;
+                break;
             case OpenMusic.Core.Support.FirstRunGate.Decision.MarkDone:
                 settings.Values.WelcomeDone = true;
                 settings.Values.FirstRunPending = false;
                 settings.Save();
                 Log.Info($"onboarding: not shown, marked done ({(signedIn ? "signed in" : "existing install")})");
-                return false;
-            default:
-                return false;
+                break;
         }
+        return decision;
     }
 
     /// <summary>Shows the first run over the window: the shell's own controls hide (and leave the tab order) until it's done.</summary>
@@ -426,7 +405,7 @@ public sealed partial class ShellPage : Page
         SearchBox.Visibility = Visibility.Visible;
         AccountButton.Visibility = Visibility.Visible;
         AppTitleBar.IsPaneToggleButtonVisible = true;
-        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
+        UpdateBackButton();
         if (ContentFrame.Content?.GetType() != typeof(ShelvesPage)) Navigate("home");
         UpdateAccount();
         // Focus the page quietly, not the first control XAML finds.
@@ -450,6 +429,8 @@ public sealed partial class ShellPage : Page
             ShowToast(Shown(text), severity, action, run);
             return;
         }
+        // Full screen covers the InfoBars: say it there too (the bar is still there afterwards).
+        if (IsFullscreenLyricsOpen) ShowToast(Shown(text), severity, action, run);
         NoticeBar.Title = "";
         NoticeBar.Message = Shown(text);
         NoticeBar.Severity = severity;
@@ -461,9 +442,15 @@ public sealed partial class ShellPage : Page
     private void ShowToast(string text, InfoBarSeverity severity, string? action, Action? run)
     {
         ToastText.Text = text;
-        ToastIcon.Glyph = severity == InfoBarSeverity.Success ? "\uE73E" : "\uE946";
-        ToastIcon.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
-            severity == InfoBarSeverity.Success ? "SystemFillColorSuccessBrush" : "AccentTextFillColorPrimaryBrush"];
+        var (glyph, brush) = severity switch
+        {
+            InfoBarSeverity.Success => ("\uE73E", "SystemFillColorSuccessBrush"),
+            InfoBarSeverity.Warning => ("\uE7BA", "SystemFillColorCautionBrush"),
+            InfoBarSeverity.Error => ("\uE783", "SystemFillColorCriticalBrush"),
+            _ => ("\uE946", "AccentTextFillColorPrimaryBrush"),
+        };
+        ToastIcon.Glyph = glyph;
+        ToastIcon.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[brush];
         _toastAction = run;
         ToastAction.Content = action;
         ToastAction.Visibility = run is null ? Visibility.Collapsed : Visibility.Visible;
@@ -472,8 +459,9 @@ public sealed partial class ShellPage : Page
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ToastClose, Strings.T("Close"));
         Toast.Visibility = Visibility.Visible;
         _noticeTimer?.Cancel();
-        // With an action, long enough to reach it.
-        _noticeTimer = DispatcherTimerLite.After(TimeSpan.FromSeconds(run is null ? 4 : 8), HideToast);
+        // With an action, long enough to reach it; a problem, long enough to read it.
+        var problem = severity is InfoBarSeverity.Warning or InfoBarSeverity.Error;
+        _noticeTimer = DispatcherTimerLite.After(TimeSpan.FromSeconds(run is null && !problem ? 4 : 8), HideToast);
     }
 
     private void HideToast()
@@ -538,22 +526,26 @@ public sealed partial class ShellPage : Page
 
     private void UpdateInfoBars() =>
         InfoBars.Visibility = PageErrorBar.IsOpen || NoticeBar.IsOpen || UpdateBar.IsOpen || _offlineBar?.IsOpen == true
-            || _fileProblemBar?.IsOpen == true ? Visibility.Visible : Visibility.Collapsed;
+            || _fileProblemBar?.IsOpen == true || _setupBar?.IsOpen == true ? Visibility.Visible : Visibility.Collapsed;
 
     // MARK: Playlists in the pane
 
+    /// <summary>A playlist in the pane: its row, its twin under More Playlists (or the compact pane's flyout), and what
+    /// songs dropped on either do.</summary>
+    private sealed class PlaylistRow
+    {
+        public NavigationViewItem Item { get; } = new();
+        public NavigationViewItem Child { get; } = new();
+        public Action<IReadOnlyList<Track>>? Add { get; set; }
+        /// <summary>What its icon shows, or is loading; null when the cover couldn't be loaded, so the next update asks again.</summary>
+        public string? Icon { get; set; }
+    }
+
+    /// <summary>Lists the playlists, changing only what changed: rows that stay keep their cover, and the open playlist
+    /// stays marked.</summary>
     private async Task LoadPlaylistsAsync()
     {
         var generation = ++_playlistsGeneration;
-        foreach (var item in _playlistItems.Values) Nav.MenuItems.Remove(item);
-        _playlistItems.Clear();
-        _playlistOrder.Clear();
-        _groupChildren.Clear();
-        PlaylistsGroup.MenuItems.Clear();
-        PlaylistsGroup.Visibility = Visibility.Collapsed;
-        // New items: fit them afresh (the last fit was for the old list).
-        _shownPlaylists = -1;
-        _shownCompact = null;
         var services = App.Services;
         PlaylistsHeader.Visibility = Visibility.Visible;
         // The same playlists as Library: Songless's, then each signed-in service's.
@@ -571,59 +563,92 @@ public sealed partial class ShellPage : Page
             }
             if (generation != _playlistsGeneration) return;
         }
-        if (generation != _playlistsGeneration) return;
         // Songless's own playlists first (newest first), then the service's; the group item after them.
-        Nav.MenuItems.Remove(PlaylistsGroup);
-        var index = Nav.MenuItems.IndexOf(NewMixItem) + 1;
+        var keep = new HashSet<string>();
+        var rows = new List<PlaylistRow>();
         foreach (var mix in services.Mixes.Sorted)
         {
             var key = "mix:" + mix.Id;
-            var nav = new NavigationViewItem { Content = mix.Title, Tag = key, Icon = new FontIcon { Glyph = "" } };
-            ToolTipService.SetToolTip(nav, $"{mix.Title}\n{Strings.T("Songless Playlist")}");
-            AcceptSongs(nav, tracks =>
+            if (!keep.Add(key)) continue;
+            rows.Add(UpdateRow(key, mix.Title, Strings.T("Songless Playlist"), "\uE8D6", () => MediaMenus.ForMix(mix), tracks =>
             {
                 var added = App.Services.Mixes.Add(tracks, mix.Id);
                 ShowNotice(added == 0 ? Strings.F("Already in {0}", mix.Title) : Strings.F("Added to {0}", mix.Title), InfoBarSeverity.Success);
-            });
-            nav.ContextFlyout = MediaMenus.ForMix(mix);
-            if (Controls.MixCoverImage.For(mix, 64) is { } photo) nav.Icon = new ImageIcon { Source = photo, Width = 20, Height = 20 }; // win-n-data
-            else if (mix.Covers(120).FirstOrDefault() is { } art) _ = SetPlaylistIconAsync(nav, art);
-            _playlistItems[key] = nav;
-            _playlistOrder.Add(nav);
-            Nav.MenuItems.Insert(index++, nav);
-            var child = new NavigationViewItem { Content = mix.Title, Tag = key, Icon = new FontIcon { Glyph = "" } };
-            ToolTipService.SetToolTip(child, ToolTipService.GetToolTip(nav));
-            _groupChildren.Add(child);
+            }, Controls.MixCoverImage.For(mix, 64), mix.Covers(120).FirstOrDefault())); // win-n-data: the photo
         }
         foreach (var item in items)
         {
-            var pageId = AppServices.PageId(item.Playlist.Provider, item.Playlist.ProviderID);
-            if (_playlistItems.ContainsKey(pageId)) continue;
-            var nav = new NavigationViewItem
-            {
-                Content = item.Playlist.Title,
-                Tag = "playlist:" + pageId,
-                Icon = new FontIcon { Glyph = MediaMenus.PlaylistGlyph },
-            };
-            // Which service it's on, as the Library card's mark says.
-            ToolTipService.SetToolTip(nav, $"{item.Playlist.Title}\n{Strings.F("On {0}", item.Playlist.Provider.DisplayName())}");
+            var key = "playlist:" + AppServices.PageId(item.Playlist.Provider, item.Playlist.ProviderID);
+            if (!keep.Add(key)) continue;
+            Action<IReadOnlyList<Track>>? add = null;
             if (item.Playlist.IsEditable && LibraryPlaylists.Services.FirstOrDefault(p => p.Id == item.Playlist.Provider) is { } owner
                 && owner.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing))
-                AcceptSongs(nav, tracks => _ = AddToServicePlaylistAsync(owner, item.Playlist, tracks));
-            nav.ContextFlyout = MediaMenus.For(item);
-            if (item.Playlist.Artwork?.Url(120) is { } art) _ = SetPlaylistIconAsync(nav, art);
-            _playlistItems[pageId] = nav;
-            _playlistOrder.Add(nav);
-            Nav.MenuItems.Insert(index++, nav);
-            var child = new NavigationViewItem { Content = item.Playlist.Title, Tag = nav.Tag, Icon = new FontIcon { Glyph = MediaMenus.PlaylistGlyph } };
-            ToolTipService.SetToolTip(child, ToolTipService.GetToolTip(nav));
-            if (item.Playlist.Artwork?.Url(120) is { } childArt) _ = SetPlaylistIconAsync(child, childArt);
-            _groupChildren.Add(child);
+                add = tracks => _ = AddToServicePlaylistAsync(owner, item.Playlist, tracks);
+            // Which service it's on, as the Library card's mark says.
+            rows.Add(UpdateRow(key, item.Playlist.Title, Strings.F("On {0}", item.Playlist.Provider.DisplayName()), MediaMenus.PlaylistGlyph,
+                () => MediaMenus.For(item), add, null, item.Playlist.Artwork?.Url(120)));
         }
-        Nav.MenuItems.Insert(index, PlaylistsGroup);
+        _syncingSelection = true;
+        foreach (var (key, row) in _playlistItems.Where(p => !keep.Contains(p.Key)).ToList())
+        {
+            Nav.MenuItems.Remove(row.Item);
+            _playlistItems.Remove(key);
+        }
+        var index = Nav.MenuItems.IndexOf(NewMixItem) + 1;
+        foreach (var row in rows)
+        {
+            if (index >= Nav.MenuItems.Count || !ReferenceEquals(Nav.MenuItems[index], row.Item))
+            {
+                Nav.MenuItems.Remove(row.Item);
+                Nav.MenuItems.Insert(index, row.Item);
+            }
+            index++;
+        }
+        _syncingSelection = false;
+        _playlistOrder.Clear();
+        _playlistOrder.AddRange(rows.Select(r => r.Item));
+        _groupChildren.Clear();
+        _groupChildren.AddRange(rows.Select(r => r.Child));
+        // Fit them afresh (the last fit was for the old list).
+        _shownPlaylists = -1;
+        _shownCompact = null;
         UpdatePlaylistsForPane();
         // Once laid out, the pane knows how many rows fit above its footer.
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, UpdatePlaylistsForPane);
+    }
+
+    /// <summary>The row of a playlist, made or brought up to date: both its entries get the same name, menu, cover and
+    /// song drop.</summary>
+    private PlaylistRow UpdateRow(string key, string title, string where, string glyph, Func<MenuFlyout> menu,
+        Action<IReadOnlyList<Track>>? add, BitmapImage? photo, Uri? art)
+    {
+        if (!_playlistItems.TryGetValue(key, out var row))
+        {
+            _playlistItems[key] = row = new PlaylistRow();
+            AcceptSongs(row.Item, row);
+            AcceptSongs(row.Child, row);
+        }
+        row.Add = add;
+        var icon = photo is not null ? $"photo:{photo.GetHashCode()}" : art?.ToString() ?? glyph;
+        var newIcon = row.Icon != icon;
+        row.Icon = icon;
+        foreach (var nav in new[] { row.Item, row.Child })
+        {
+            nav.Content = title;
+            nav.Tag = key;
+            nav.AllowDrop = add is not null;
+            nav.ContextFlyout = menu();
+            ToolTipService.SetToolTip(nav, $"{title}\n{where}");
+            if (!newIcon) continue;
+            if (photo is not null)
+            {
+                nav.Icon = new ImageIcon { Source = photo, Width = 20, Height = 20 };
+                continue;
+            }
+            nav.Icon = new FontIcon { Glyph = glyph };
+            if (art is not null) _ = SetPlaylistIconAsync(row, nav, art, icon);
+        }
+        return row;
     }
 
     private readonly List<NavigationViewItem> _playlistOrder = [];
@@ -654,21 +679,25 @@ public sealed partial class ShellPage : Page
         _shownPlaylists = shown;
         _shownCompact = compact;
         for (var i = 0; i < count; i++) _playlistOrder[i].Visibility = i < shown ? Visibility.Visible : Visibility.Collapsed;
+        _syncingSelection = true;
         PlaylistsGroup.MenuItems.Clear();
         foreach (var child in _groupChildren.Skip(shown)) PlaylistsGroup.MenuItems.Add(child);
+        _syncingSelection = false;
         PlaylistsGroup.Content = compact ? Strings.T("Playlists") : Strings.T("More Playlists");
         ToolTipService.SetToolTip(PlaylistsGroup, PlaylistsGroup.Content);
         PlaylistsGroup.Visibility = count > shown ? Visibility.Visible : Visibility.Collapsed;
         if (count > 0) PlaylistsHeader.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        // The open playlist may have moved in or out of the group.
+        SelectCurrentPage();
     }
 
-    /// <summary>How many playlist rows fit between the Playlists header and the pane's footer, leaving one for More
+    /// <summary>How many playlist rows fit between New Playlist and the pane's footer, leaving one for More
     /// Playlists when they don't all fit. Unknown before layout: all of them.</summary>
     private int PlaylistRowsThatFit(int count)
     {
-        if (Nav.ContainerFromMenuItem(PlaylistsHeader) is not FrameworkElement header || Nav.FooterMenuItems.FirstOrDefault() is not { } first
-            || Nav.ContainerFromMenuItem(first) is not FrameworkElement footer || header.ActualHeight <= 0) return count;
-        var top = header.TransformToVisual(Nav).TransformPoint(new Windows.Foundation.Point(0, header.ActualHeight)).Y;
+        if (Nav.ContainerFromMenuItem(NewMixItem) is not FrameworkElement above || Nav.FooterMenuItems.FirstOrDefault() is not { } first
+            || Nav.ContainerFromMenuItem(first) is not FrameworkElement footer || above.ActualHeight <= 0) return count;
+        var top = above.TransformToVisual(Nav).TransformPoint(new Windows.Foundation.Point(0, above.ActualHeight)).Y;
         var bottom = footer.TransformToVisual(Nav).TransformPoint(default).Y - 12; // the footer's divider and spacing
         const double row = 40;
         var rows = (int)Math.Floor((bottom - top) / row);
@@ -679,12 +708,15 @@ public sealed partial class ShellPage : Page
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, UpdatePlaylistsForPane);
 
     /// <summary>A playlist's cover as its navigation icon, so playlists stay told apart when the pane is compact (the
-    /// glyph stays until the cover arrives, or when there is none).</summary>
-    private async Task SetPlaylistIconAsync(NavigationViewItem nav, Uri art)
+    /// glyph stays until the cover arrives, or when there is none). A cover that arrives after the row got another one
+    /// (<paramref name="icon"/> is no longer the row's) is dropped.</summary>
+    private async Task SetPlaylistIconAsync(PlaylistRow row, NavigationViewItem nav, Uri art, string icon)
     {
         var scale = XamlRoot?.RasterizationScale ?? 1.0;
-        if (await ArtworkLoader.Shared.LoadAsync(art, Art.Bucket(20 * scale)) is { } source)
-            nav.Icon = new ImageIcon { Source = source, Width = 20, Height = 20 };
+        var source = await ArtworkLoader.Shared.LoadAsync(art, Art.Bucket(20 * scale));
+        if (row.Icon != icon) return;
+        if (source is null) row.Icon = null;
+        else nav.Icon = new ImageIcon { Source = source, Width = 20, Height = 20 };
     }
 
     private async void NewMixItem_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e) => await NewMixAsync();
@@ -718,18 +750,17 @@ public sealed partial class ShellPage : Page
     }
 
     /// <summary>Songs dragged from a list (<see cref="TrackList"/>) onto <paramref name="nav"/> go into its playlist.</summary>
-    private static void AcceptSongs(NavigationViewItem nav, Action<IReadOnlyList<Track>> add)
+    private static void AcceptSongs(NavigationViewItem nav, PlaylistRow row)
     {
-        nav.AllowDrop = true;
         nav.DragOver += (_, e) =>
         {
-            if (TrackList.Dragged is null) return;
+            if (TrackList.Dragged is null || row.Add is null) return;
             e.AcceptedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
             e.DragUIOverride.Caption = Strings.F("Add to {0}", nav.Content as string ?? "");
         };
         nav.Drop += (_, _) =>
         {
-            if (TrackList.Dragged is { Count: > 0 } tracks) add(tracks);
+            if (TrackList.Dragged is { Count: > 0 } tracks) row.Add?.Invoke(tracks);
         };
     }
 
@@ -760,6 +791,8 @@ public sealed partial class ShellPage : Page
     {
         ShowNowPlaying(false);
         ShowRemoteNowPlaying(false);
+        // After Now Playing: leaving full screen would otherwise open Playing Next beside it.
+        ShowFullscreenLyrics(false);
         var (type, arg) = tag switch
         {
             "home" => (typeof(ShelvesPage), (object?)ShelvesPage.Home),
@@ -815,58 +848,91 @@ public sealed partial class ShellPage : Page
         if (args.SelectedItemContainer?.Tag is string tag) Navigate(tag);
     }
 
-    /// <summary>The page under Now Playing picked again in the navigation: the selection doesn't change, but the page
-    /// should show.</summary>
+    /// <summary>The selected item picked again: the selection doesn't change, but the page under Now Playing should show,
+    /// and a page below the item's own (Library › Albums, search results, a Settings page) goes back to it.</summary>
     private void Nav_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
-        if (args.InvokedItemContainer is not NavigationViewItem { Tag: string, SelectsOnInvoked: true }) return;
+        if (args.InvokedItemContainer is NavigationViewItem { Tag: string tag, SelectsOnInvoked: true }) OpenItemAgain(tag);
+    }
+
+    /// <summary>For the self-test: More Playlists opened or closed.</summary>
+    internal void ExpandPlaylists(bool open) => PlaylistsGroup.IsExpanded = open;
+
+    internal void OpenItemAgain(string tag)
+    {
+        var covered = IsNowPlayingOpen || IsRemoteNowPlayingOpen;
         ShowNowPlaying(false);
         ShowRemoteNowPlaying(false);
+        // Does nothing when the item's own page shows already (a new selection navigated, or is about to).
+        if (!covered) Navigate(tag);
     }
 
     private void ContentFrame_Navigated(object sender, NavigationEventArgs e)
     {
         // Back and Forward change the page without Navigate: keep the "already showing this" check honest.
         ContentFrame.Tag = e.Parameter;
-        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack || IsNowPlayingOpen;
+        UpdateBackButton();
         // A new page: the last one's load error isn't about it.
         PageErrorBar.IsOpen = false;
-        var tag = e.SourcePageType.Name switch
+        SelectCurrentPage();
+        ShowSearchedText(e.SourcePageType, e.Parameter);
+        UpdateGlowStrength();
+    }
+
+    /// <summary>Marks the navigation item of the page on screen.</summary>
+    private void SelectCurrentPage()
+    {
+        if (ContentFrame.Content is not Page page) return;
+        var parameter = ContentFrame.Tag;
+        var tag = page.GetType().Name switch
         {
-            nameof(ShelvesPage) => e.Parameter as string switch { ShelvesPage.New or ShelvesPage.Browse => "search", _ => "home" },
+            nameof(ShelvesPage) => parameter as string switch { ShelvesPage.New or ShelvesPage.Browse => "search", _ => "home" },
             // Library's own pages; an album or artist can be opened from anywhere, so they mark no item.
             nameof(LibraryPage) or nameof(LibraryGridPage) or nameof(SongsPage) => "library",
-            nameof(HistoryPage) or nameof(StatsPage) => "history",
-            nameof(MixPage) => "mix:" + e.Parameter,
+            nameof(HistoryPage) => "history",
+            nameof(StatsPage) => "stats",
+            nameof(MixPage) => "mix:" + parameter,
             nameof(SearchPage) => "search",
             nameof(RadioPage) => "search",
-            nameof(PlaylistPage) => "playlist:" + e.Parameter,
+            nameof(PlaylistPage) => "playlist:" + parameter,
             nameof(DevicesPage) => "devices",
             nameof(SettingsPage) => "settings",
             nameof(DownloadsPage) => "downloads",
             _ => null,
         };
         _syncingSelection = true;
-        Nav.SelectedItem = tag is null ? null : FindItem(tag);
+        var item = tag is null ? null : FindItem(tag);
+        // Under the closed group the group is marked: the pane can't mark an entry that isn't on screen. It refuses to
+        // select an item that doesn't select when pressed, so the group does for a moment.
+        if (item is not null && !PlaylistsGroup.IsExpanded && PlaylistsGroup.MenuItems.Contains(item)) item = PlaylistsGroup;
+        PlaylistsGroup.SelectsOnInvoked = item == PlaylistsGroup;
+        Nav.SelectedItem = item;
+        PlaylistsGroup.SelectsOnInvoked = false;
         _syncingSelection = false;
-        UpdateGlowStrength();
     }
 
+    /// <summary>The item on show for <paramref name="tag"/>: a playlist without a row of its own is under More Playlists.</summary>
     private NavigationViewItem? FindItem(string tag) =>
-        Nav.MenuItems.Concat(Nav.FooterMenuItems).OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag as string == tag);
+        Nav.MenuItems.Concat(Nav.FooterMenuItems).Concat(PlaylistsGroup.MenuItems).OfType<NavigationViewItem>()
+            .FirstOrDefault(i => i.Tag as string == tag && i.Visibility == Visibility.Visible);
+
+    private void UpdateBackButton() =>
+        AppTitleBar.IsBackButtonEnabled = IsOnboarding ? Onboarding.CanGoBack : ContentFrame.CanGoBack || IsNowPlayingOpen || IsRemoteNowPlayingOpen;
 
     private void TitleBar_BackRequested(TitleBar sender, object args) => GoBack();
 
     public void GoBack()
     {
         if (IsOnboarding) Onboarding.GoBack();
+        else if (IsFullscreenLyricsOpen) ShowFullscreenLyrics(false);
         else if (IsNowPlayingOpen) ShowNowPlaying(false);
+        else if (IsRemoteNowPlayingOpen) ShowRemoteNowPlaying(false);
         else if (ContentFrame.CanGoBack) ContentFrame.GoBack();
     }
 
     public void GoForward()
     {
-        if (IsOnboarding || IsNowPlayingOpen) return;
+        if (IsOnboarding || IsFullscreenLyricsOpen || IsNowPlayingOpen || IsRemoteNowPlayingOpen) return;
         if (ContentFrame.CanGoForward) ContentFrame.GoForward();
     }
 
@@ -880,12 +946,13 @@ public sealed partial class ShellPage : Page
     }
 
     /// <summary>Esc has something to close: Now Playing, else the right pane.</summary>
-    public bool CanCloseTopmost => IsFullscreenLyricsOpen || IsNowPlayingOpen || OpenPane is not null;
+    public bool CanCloseTopmost => IsFullscreenLyricsOpen || IsNowPlayingOpen || IsRemoteNowPlayingOpen || OpenPane is not null;
 
     public void CloseTopmost()
     {
         if (IsFullscreenLyricsOpen) ShowFullscreenLyrics(false);
         else if (IsNowPlayingOpen) ShowNowPlaying(false);
+        else if (IsRemoteNowPlayingOpen) ShowRemoteNowPlaying(false);
         else if (OpenPane is not null) ShowPane(null);
     }
 
@@ -920,6 +987,9 @@ public sealed partial class ShellPage : Page
         }
         NowPlaying.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         SidePane.QueueOnly = show;
+        // Playing Next came along from full screen only: it goes with Now Playing.
+        if (!show && _queueFromFullscreen && OpenPane == SidePaneTab.UpNext) SidePane.Visibility = Visibility.Collapsed;
+        _queueFromFullscreen = false;
         if (!show && _lyricsFromPane && NowPlaying.ShowsLyrics && OpenPane is null)
         {
             SidePane.Tab = SidePaneTab.Lyrics;
@@ -931,7 +1001,7 @@ public sealed partial class ShellPage : Page
         if (show) NowPlaying.OnShown();
         else NowPlaying.OnHidden();
         Bar.SetNowPlayingOpen(show);
-        AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack || show;
+        UpdateBackButton();
         ScreenKeeper.Update();
     }
 
@@ -939,6 +1009,9 @@ public sealed partial class ShellPage : Page
 
     /// <summary>The lyrics came from the right pane when Now Playing opened: closing it puts them back there.</summary>
     private bool _lyricsFromPane;
+
+    /// <summary>Leaving full screen opened Playing Next beside Now Playing, not the listener.</summary>
+    private bool _queueFromFullscreen;
 
     /// <summary>Lyrics on or off: in the middle of Now Playing while it's open (instead of the cover), else in the right
     /// pane.</summary>
@@ -965,6 +1038,7 @@ public sealed partial class ShellPage : Page
             ShowLyrics(true);
             return;
         }
+        _queueFromFullscreen = false;
         if (tab is { } t)
         {
             SidePane.Tab = t;
@@ -1029,15 +1103,44 @@ public sealed partial class ShellPage : Page
         MakeRoomForPlayer(keepNavigation: false);
         // The search box (and its suggestions, which take its width) is as wide as the title bar allows.
         SearchBox.Width = width >= 1200 ? 440 : width >= 960 ? 360 : 280;
+        FitSearchPlaceholder();
         Bar.LayoutForWidth(width);
     }
 
     // MARK: Search
 
+    /// <summary>The search box's hint in full, or just "Search" where a language's wording doesn't fit the narrow box.</summary>
+    private void FitSearchPlaceholder()
+    {
+        var full = Strings.T("Search songs, albums, artists");
+        var probe = new TextBlock { Text = full };
+        probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        // The box's padding and its magnifier take the rest.
+        SearchBox.PlaceholderText = probe.DesiredSize.Width <= SearchBox.Width - 56 ? full : Strings.T("Search");
+    }
+
+    /// <summary>What the box said when it was last used: the search on screen, or the words a song was picked with. The box
+    /// keeps the focus after Enter, so focus alone doesn't mean someone is typing.</summary>
+    private string? _usedSearch;
+
+    /// <summary>The box says what the results on screen are for; other pages leave it empty. Words being typed stay.</summary>
+    private void ShowSearchedText(Type page, object? parameter)
+    {
+        if (page == typeof(SearchPage) && parameter is string query && !query.StartsWith("shelf:", StringComparison.Ordinal))
+        {
+            if (SearchBox.Text != query) SearchBox.Text = query;
+            _usedSearch = query;
+            return;
+        }
+        var typing = SearchBox.Text != _usedSearch && XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused && ListHelpers.IsInside(focused, SearchBox);
+        if (!typing && SearchBox.Text.Length > 0) ClearSearch();
+    }
+
     public void ClearSearch()
     {
         SearchBox.Text = "";
         SearchBox.ItemsSource = null;
+        _usedSearch = null;
     }
 
     public void FocusSearch() => SearchBox.Focus(FocusState.Keyboard);
@@ -1051,6 +1154,17 @@ public sealed partial class ShellPage : Page
         await UpdateSuggestionsAsync(SearchBox, text);
         SearchBox.IsSuggestionListOpen = true;
     }
+
+    /// <summary>Debug self-test: words in the focused search box, submitted as Enter does or still being typed.</summary>
+    public void TypeSearch(string text, bool submit)
+    {
+        SearchBox.Focus(FocusState.Keyboard);
+        SearchBox.Text = text;
+        if (submit) Search(text);
+    }
+
+    /// <summary>Debug self-test: the search box's words, and whether it has the focus.</summary>
+    public string SearchState => $"\"{SearchBox.Text}\", focus {FocusManager.GetFocusedElement(XamlRoot) is DependencyObject f && ListHelpers.IsInside(f, SearchBox)}";
 
     public void CloseSuggestions()
     {
@@ -1112,10 +1226,18 @@ public sealed partial class ShellPage : Page
         if (args.ChosenSuggestion is SearchSuggestion { Item: { } item })
         {
             Open(item);
+            // It opened a page: the words in the box were for finding it.
+            if (item is not MediaItem.TrackItem) ClearSearch();
+            else _usedSearch = sender.Text;
             return;
         }
         var query = (args.ChosenSuggestion as SearchSuggestion)?.Text ?? args.QueryText;
         if (string.IsNullOrWhiteSpace(query) || OpenPastedLink(sender, query)) return;
+        Search(query);
+    }
+
+    private void Search(string query)
+    {
         App.Services.Settings.AddRecentSearch(query);
         Navigate("search", query.Trim());
     }

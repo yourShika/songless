@@ -26,6 +26,11 @@ public sealed partial class MainWindow
         var services = App.Services;
         // Downloaded songs play from disk (every run: a demo's downloads stay in its own folder).
         DownloadCenter.Start(services);
+        // Lyrics that couldn't be loaded offline come by themselves once the connection is back.
+        DownloadCenter.Shared.OnlineChanged += () =>
+        {
+            if (DownloadCenter.Shared.IsOnline) services.PlayerViewModel.RetryLyrics();
+        };
         if (services.Options.IsSnapshot) return;
         _tray = new TrayIcon(Hwnd, _hook, Path.Combine(AppContext.BaseDirectory, "Assets", "Songless.ico"))
         {
@@ -47,6 +52,8 @@ public sealed partial class MainWindow
         };
         AppWindow.Changed += (_, e) =>
         {
+            if (!e.DidPresenterChange && !e.DidVisibilityChange && !e.DidSizeChange) return;
+            Controls.CanvasLayer.InBackground = IsInBackground();
             if (!e.DidPresenterChange && !e.DidVisibilityChange) return;
             if (services.Settings.Values.MinimizeToTray && AppWindow.IsVisible
                 && AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized })
@@ -99,6 +106,7 @@ public sealed partial class MainWindow
             new(playing ? Strings.T("Pause") : Strings.T("Play"), Transport.TogglePlayPause, hasTrack),
             new(Strings.T("Next"), Transport.Next, hasTrack),
             new(Strings.T("Previous"), Transport.Previous, hasTrack),
+            SleepTimerMenu.TrayEntry(),
             TrayIcon.MenuEntry.Line,
             new(Strings.F("Show {0}", ProductInfo.Name), BringToFront),
             new(Strings.F("Quit {0}", ProductInfo.Name), Quit),

@@ -258,7 +258,7 @@ public sealed partial class YouTubeMusicProvider
             if (format.InitRange is not { } init || format.IndexRange is not { } sidx) throw new InvalidDataException("no segment index");
             Directory.CreateDirectory(folder);
             // Not tied to Now Playing: skipping on while it cuts still leaves the clip saved for later.
-            await Task.Run(async () =>
+            var failure = await CanvasCut.RunAsync(async () =>
             {
                 for (var attempt = 1; ; attempt++)
                 {
@@ -283,7 +283,12 @@ public sealed partial class YouTubeMusicProvider
                 }
                 Trim(folder);
                 index.Remember(videoId, key);
-            }, CancellationToken.None).WaitAsync(ct).ConfigureAwait(false);
+            }, partial, e => Diag($"{track.Title}: cutting {videoId} failed after the skip ({e.Message})"), ct).ConfigureAwait(false);
+            if (failure is not null)
+            {
+                Diag($"{track.Title}: cutting {videoId} failed ({failure.Message}), streaming instead");
+                return (new CanvasClip.Stream(url, start, CanvasLength), NoClip.None);
+            }
             Diag($"{track.Title}: cut {videoId} itag {format.Itag} from {(int)start} s");
             if (await TurnedDownAsync(videoId, official, file, track, checkedText, ct).ConfigureAwait(false))
             {
@@ -295,7 +300,6 @@ public sealed partial class YouTubeMusicProvider
         catch (Exception e) when (!ct.IsCancellationRequested && e is (HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException or TaskCanceledException))
         {
             Diag($"{track.Title}: cutting {videoId} failed ({e.Message}), streaming instead");
-            try { System.IO.File.Delete(partial); } catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }
             return (new CanvasClip.Stream(url, start, CanvasLength), NoClip.None);
         }
     }
@@ -338,6 +342,30 @@ public sealed partial class YouTubeMusicProvider
     public Action<string>? CanvasLog { get; set; }
 
     private void Diag(string text) => CanvasLog?.Invoke("canvas: " + text);
+}
+
+/// <summary>A cut that goes on when its song is skipped. Nobody waits for it then, so it deals with its own failure: an
+/// exception nobody looks at would end up in the log as an error of the app.</summary>
+internal static class CanvasCut
+{
+    /// <summary>The cut's failure, or null when it's done. Throws only when <paramref name="ct"/> stops the waiting; the
+    /// cut then finishes by itself, and <paramref name="abandoned"/> hears of a failure.</summary>
+    /// <param name="partial">The unfinished file, deleted after a failure.</param>
+    public static Task<Exception?> RunAsync(Func<Task> cut, string partial, Action<Exception> abandoned, CancellationToken ct) =>
+        Task.Run<Exception?>(async () =>
+        {
+            try
+            {
+                await cut().ConfigureAwait(false);
+                return null;
+            }
+            catch (Exception e)
+            {
+                try { System.IO.File.Delete(partial); } catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }
+                if (ct.IsCancellationRequested) abandoned(e);
+                return e;
+            }
+        }, CancellationToken.None).WaitAsync(ct);
 }
 
 /// <summary>Which music video's clip belongs to which song, kept across launches (Swift: <c>CanvasIndex</c>).</summary>

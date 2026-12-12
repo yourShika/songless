@@ -13,13 +13,16 @@ public sealed partial class ShellPage
     private FullscreenLyrics? _fullscreenLyrics;
     private AppWindowPresenter? _presenterBeforeFullscreen;
 
-    /// <summary>Downloads, below History in the sidebar.</summary>
+    /// <summary>Stats and Downloads, below History in the sidebar.</summary>
     private void AddShellNavItems()
     {
         var downloads = new NavigationViewItem { Content = Strings.T("Downloads"), Tag = "downloads", Icon = new FontIcon { Glyph = "\uE896" } };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(downloads, "NavDownloads");
         var at = Nav.MenuItems.IndexOf(NavHistory);
         Nav.MenuItems.Insert(at >= 0 ? at + 1 : Nav.MenuItems.Count, downloads);
+        var stats = new NavigationViewItem { Content = Strings.T("Stats"), Tag = "stats", Icon = new FontIcon { Glyph = "\uE9D2" } };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(stats, "NavStats");
+        Nav.MenuItems.Insert(at >= 0 ? at + 1 : Nav.MenuItems.Count, stats);
     }
 
     /// <summary>The account menu's Windows extras, above Settings.</summary>
@@ -45,6 +48,8 @@ public sealed partial class ShellPage
     public void ToggleFullscreenLyrics() => ShowFullscreenLyrics(!IsFullscreenLyricsOpen);
 
     /// <summary>Full-screen lyrics over everything, with the window in full screen (snapshots leave the window as it is).</summary>
+    internal Controls.CanvasLayer NowPlayingCanvas => NowPlaying.Canvas;
+
     public void ShowFullscreenLyrics(bool show)
     {
         if (show == IsFullscreenLyricsOpen) return;
@@ -63,6 +68,10 @@ public sealed partial class ShellPage
                 _fullscreenLyrics.CloseRequested += () => ShowFullscreenLyrics(false);
                 Root.Children.Add(_fullscreenLyrics);
             }
+            // Confirmations (and their Undo) show over full screen too.
+            Canvas.SetZIndex(Toast, 1);
+            // Its own Canvas plays: the one in Now Playing waits underneath.
+            NowPlaying.Canvas.SetCovered(true);
             _fullscreenLyrics.Open();
             if (!App.Services.Options.IsSnapshot && _window.AppWindow.Presenter.Kind != AppWindowPresenterKind.FullScreen)
             {
@@ -75,11 +84,19 @@ public sealed partial class ShellPage
         {
             var (lyrics, queue) = (_fullscreenLyrics?.ShowsLyrics == true, _fullscreenLyrics?.ShowsQueue == true);
             _fullscreenLyrics?.Close();
+            NowPlaying.Canvas.SetCovered(false);
+            Canvas.SetZIndex(Toast, 0);
+            // A problem said over full screen has its InfoBar now.
+            if (NoticeBar.IsOpen && ToastText.Text == NoticeBar.Message) HideToast();
             // What was on screen stays there: Now Playing goes on with the lyrics and Playing Next.
             if (IsNowPlayingOpen)
             {
                 if (lyrics) ShowLyrics(true);
-                if (queue) ShowPane(SidePaneTab.UpNext);
+                if (queue && OpenPane != SidePaneTab.UpNext)
+                {
+                    ShowPane(SidePaneTab.UpNext);
+                    _queueFromFullscreen = true;
+                }
             }
             if (_presenterBeforeFullscreen is { } before)
             {

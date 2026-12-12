@@ -260,6 +260,10 @@
     <value>Follows your iPhone's language.</value>
     <comment>Follows your iPhone's language.</comment>
   </data>
+  <data name="T_0CBB10A6" xml:space="preserve">
+    <value>Check for Updates</value>
+    <comment>Check for Updates</comment>
+  </data>
   <data name="T_0CCB8AB7" xml:space="preserve">
     <value>That's {0} days of music.</value>
     <comment>That's {0} days of music.</comment>
@@ -479,6 +483,10 @@
   <data name="T_16080CC5" xml:space="preserve">
     <value>Check the spelling or try a new search.</value>
     <comment>Check the spelling or try a new search.</comment>
+  </data>
+  <data name="T_16956CF1" xml:space="preserve">
+    <value>YouTube changed something. Songless needs an update.</value>
+    <comment>YouTube changed something. Songless needs an update.</comment>
   </data>
   <data name="T_169C4980" xml:space="preserve">
     <value>The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play.</value>
@@ -856,6 +864,10 @@
     <value>Sign Out</value>
     <comment>Sign Out</comment>
   </data>
+  <data name="T_28E349B4" xml:space="preserve">
+    <value>Couldn't load the list of changes.</value>
+    <comment>Couldn't load the list of changes.</comment>
+  </data>
   <data name="T_29122C35" xml:space="preserve">
     <value>Your Own Server</value>
     <comment>Your Own Server</comment>
@@ -1039,6 +1051,10 @@
   <data name="T_3094D354" xml:space="preserve">
     <value>Restore this backup?</value>
     <comment>Restore this backup?</comment>
+  </data>
+  <data name="T_30A2EBED" xml:space="preserve">
+    <value>YouTube didn't confirm this sign-in. It stays saved. Check again, or sign in again if your library doesn't load.</value>
+    <comment>YouTube didn't confirm this sign-in. It stays saved. Check again, or sign in again if your library doesn't load.</comment>
   </data>
   <data name="T_30ADF4E2" xml:space="preserve">
     <value>Couldn't Read Saved Data</value>
@@ -1455,6 +1471,10 @@
   <data name="T_492F6231" xml:space="preserve">
     <value>{0} is signed out of {1} and stops syncing. It can sign in again.</value>
     <comment>{0} is signed out of {1} and stops syncing. It can sign in again.</comment>
+  </data>
+  <data name="T_49391D1F" xml:space="preserve">
+    <value>Songless is up to date.</value>
+    <comment>Songless is up to date.</comment>
   </data>
   <data name="T_4976CB0C" xml:space="preserve">
     <value>Nothing is playing there.</value>
@@ -2748,6 +2768,10 @@
     <value>Playing on {0}</value>
     <comment>Playing on {0}</comment>
   </data>
+  <data name="T_8CADC296" xml:space="preserve">
+    <value>Last checked {0}</value>
+    <comment>Last checked {0}</comment>
+  </data>
   <data name="T_8CF1302E" xml:space="preserve">
     <value>Enter the server's https:// address, for example https://happy-otter-123.convex.cloud.</value>
     <comment>Enter the server's https:// address, for example https://happy-otter-123.convex.cloud.</comment>
@@ -2904,6 +2928,10 @@
     <value>This iPhone</value>
     <comment>This iPhone</comment>
   </data>
+  <data name="T_95BCB066" xml:space="preserve">
+    <value>Your sign-in stays saved.</value>
+    <comment>Your sign-in stays saved.</comment>
+  </data>
   <data name="T_963EB4EE" xml:space="preserve">
     <value>Delete Now</value>
     <comment>Delete Now</comment>
@@ -2919,6 +2947,10 @@
   <data name="T_96A90EB4" xml:space="preserve">
     <value>Signed in</value>
     <comment>Signed in</comment>
+  </data>
+  <data name="T_96E57A3B" xml:space="preserve">
+    <value>Check your YouTube Music sign-in</value>
+    <comment>Check your YouTube Music sign-in</comment>
   </data>
   <data name="T_97C0416E" xml:space="preserve">
     <value>Your YouTube Music and Spotify sign-ins arrive in a moment.</value>
@@ -3179,6 +3211,10 @@
   <data name="T_A662E22F" xml:space="preserve">
     <value>Delete all of these playlists for good?</value>
     <comment>Delete all of these playlists for good?</comment>
+  </data>
+  <data name="T_A6929293" xml:space="preserve">
+    <value>What's New</value>
+    <comment>What's New</comment>
   </data>
   <data name="T_A6A045FC" xml:space="preserve">
     <value>Copy Link</value>
@@ -3616,6 +3652,10 @@
     <value>Radio from playlists you don't own</value>
     <comment>Radio from playlists you don't own</comment>
   </data>
+  <data name="T_BD6F18CB" xml:space="preserve">
+    <value>Sign In Again</value>
+    <comment>Sign In Again</comment>
+  </data>
   <data name="T_BD785790" xml:space="preserve">
     <value>Added to {0}</value>
     <comment>Added to {0}</comment>
@@ -3715,6 +3755,10 @@
   <data name="T_C2C76CB1" xml:space="preserve">
     <value>Edit</value>
     <comment>Edit</comment>
+  </data>
+  <data name="T_C41DAE92" xml:space="preserve">
+    <value>Show All Changes</value>
+    <comment>Show All Changes</comment>
   </data>
   <data name="T_C47C37C8" xml:space="preserve">
     <value>Offline</value>
@@ -4184,6 +4228,10 @@
     <value>{0} subscribers</value>
     <comment>{0} subscribers</comment>
   </data>
+  <data name="T_E18114FD" xml:space="preserve">
+    <value>Check your sign-in</value>
+    <comment>Check your sign-in</comment>
+  </data>
   <data name="T_E1988592" xml:space="preserve">
     <value>{0} couldn't open what this device sent. Try again in a moment.</value>
     <comment>{0} couldn't open what this device sent. Try again in a moment.</comment>
@@ -4520,6 +4568,10 @@
     <value>Liked Songs</value>
     <comment>Liked Songs</comment>
   </data>
+  <data name="T_F71E6E6F" xml:space="preserve">
+    <value>Check Again</value>
+    <comment>Check Again</comment>
+  </data>
   <data name="T_F729271F" xml:space="preserve">
     <value>These two songs can't be measured right now (offline, or the service didn't give the audio).</value>
     <comment>These two songs can't be measured right now (offline, or the service didn't give the audio).</comment>
@@ -4551,6 +4603,10 @@
   <data name="T_FA21D814" xml:space="preserve">
     <value>Open on {0}</value>
     <comment>Open on {0}</comment>
+  </data>
+  <data name="T_FA5CF7BA" xml:space="preserve">
+    <value>Couldn't check for updates</value>
+    <comment>Couldn't check for updates</comment>
   </data>
   <data name="T_FA6946EA" xml:space="preserve">
     <value>No videos found</value>

@@ -67,12 +67,13 @@ internal sealed class CanvasLayer
         // Any setting saved (the volume too): only the Canvas switch matters, and Refresh sees whether it changed.
         App.Services.Settings.Changed += () => host.DispatcherQueue.TryEnqueue(() =>
         {
-            if (_visible) Refresh(force: false);
+            if (OnScreen) Refresh(force: false);
         });
+        BackgroundChanged += Resume;
         CanvasVideos.ChoicesChanged += () => host.DispatcherQueue.TryEnqueue(() =>
         {
             _trackId = null;
-            if (_visible) Refresh(force: true);
+            if (OnScreen) Refresh(force: true);
         });
         // The zoomed picture stays inside the view.
         ElementCompositionPreview.GetElementVisual(host).Clip = ElementCompositionPreview.GetElementVisual(host).Compositor.CreateInsetClip();
@@ -91,6 +92,43 @@ internal sealed class CanvasLayer
     }
 
     public bool IsVisible => _visible;
+
+    private bool _covered;
+
+    /// <summary>Something else shows the Canvas over this one (full screen over Now Playing): the clip waits underneath.</summary>
+    public void SetCovered(bool covered)
+    {
+        if (_covered == covered) return;
+        _covered = covered;
+        Resume();
+    }
+
+    private static event Action? BackgroundChanged;
+
+    /// <summary>The window is minimized or hidden in the tray: nobody sees a clip, so none runs (or is looked up) until
+    /// it's back.</summary>
+    public static bool InBackground
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            BackgroundChanged?.Invoke();
+        }
+    }
+
+    /// <summary>For the self-test: whether a clip is there, and whether it moves.</summary>
+    internal string DebugState => $"clip {(_media is null ? "none" : "ready")}, watch {(_watch.IsEnabled ? "running" : "off")}, {_media?.PlaybackSession.PlaybackState}";
+
+    private bool OnScreen => _visible && !_covered && !InBackground;
+
+    /// <summary>Shown or hidden another way: a song that changed meanwhile gets its clip, and the clip runs or waits.</summary>
+    private void Resume()
+    {
+        if (OnScreen) Refresh(force: false);
+        UpdatePlayback();
+    }
 
     /// <summary>The Canvas takes the cover's place: its picture is on screen, or the song just changed (or a stalled loop
     /// loads again) and the next picture is on its way. Then the cover waits a moment for the lookup, and a little longer
@@ -131,8 +169,7 @@ internal sealed class CanvasLayer
     public void SetVisible(bool visible)
     {
         _visible = visible;
-        if (visible) Refresh(force: false);
-        UpdatePlayback();
+        Resume();
     }
 
     private void Player_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -140,7 +177,7 @@ internal sealed class CanvasLayer
         switch (e.PropertyName)
         {
             case nameof(PlayerViewModel.Title) or nameof(PlayerViewModel.Service) or nameof(PlayerViewModel.HasTrack):
-                if (_visible) Refresh(force: false);
+                if (OnScreen) Refresh(force: false);
                 break;
             case nameof(PlayerViewModel.IsPlaying):
                 UpdatePlayback();
@@ -352,7 +389,7 @@ internal sealed class CanvasLayer
             _watch.Stop();
             return;
         }
-        if (_visible && _player.IsPlaying)
+        if (OnScreen && _player.IsPlaying)
         {
             media.Play();
             _still = 0;
@@ -368,7 +405,7 @@ internal sealed class CanvasLayer
 
     private void Watch_Tick(object? sender, object e)
     {
-        if (_media is not { } media || !_visible || !_player.IsPlaying)
+        if (_media is not { } media || !OnScreen || !_player.IsPlaying)
         {
             _watch.Stop();
             return;

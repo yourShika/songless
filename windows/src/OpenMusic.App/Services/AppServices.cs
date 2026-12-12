@@ -507,23 +507,23 @@ public sealed partial class AppServices
         };
     }
 
-    /// <summary>State changes, errors and (while playing) the position every 5 s go to the log, so playback can be
-    /// checked over SSH where nobody can listen.</summary>
+    /// <summary>State changes, errors and (while playing) the position after a start or a seek and once a minute go to the
+    /// log, so playback can be checked over SSH where nobody can listen.</summary>
     private void LogPlayback()
     {
-        var lastLogged = DateTime.MinValue;
+        var positions = new PositionLog();
         Player.PropertyChanged += (_, e) =>
         {
             switch (e.PropertyName)
             {
                 case nameof(PlayerController.State):
+                    if (!Player.IsPlaying) positions.Reset();
                     Log.Info($"player: {Player.State} {Player.Current?.Title} at {Player.CurrentTime:0.0}s");
                     break;
                 case nameof(PlayerController.LastError) when Player.LastError is { } error:
                     Log.Error($"player: {error}");
                     break;
-                case nameof(PlayerController.CurrentTime) when Player.IsPlaying && DateTime.UtcNow - lastLogged > TimeSpan.FromSeconds(5):
-                    lastLogged = DateTime.UtcNow;
+                case nameof(PlayerController.CurrentTime) when Player.IsPlaying && positions.IsDue(Player.CurrentTime, DateTime.UtcNow):
                     Log.Info($"player: position {Player.CurrentTime:0.00}s engine {Engine.ActivePlayer.PlaybackSession.Position.TotalSeconds:0.00}s of {Player.Duration:0}s ({Player.Current?.Title})");
                     break;
             }
@@ -609,6 +609,10 @@ public sealed partial class AppServices
 public sealed class LyricsService(PlayerController player)
 {
     private readonly Dictionary<string, Lyrics?> _cache = [];
+    private string? _failed;
+
+    /// <summary>The last request for this song's lyrics failed (no "no lyrics" then).</summary>
+    public bool Failed(Track track) => _failed == track.Id;
 
     public Lyrics? Cached(Track track) => _cache.GetValueOrDefault(track.Id);
 
@@ -629,6 +633,8 @@ public sealed class LyricsService(PlayerController player)
         }
         // A failure (offline) isn't remembered, so coming back to the song asks again.
         if (!failed) _cache[track.Id] = lyrics;
+        if (failed) _failed = track.Id;
+        else if (_failed == track.Id) _failed = null;
         return lyrics;
     }
 }

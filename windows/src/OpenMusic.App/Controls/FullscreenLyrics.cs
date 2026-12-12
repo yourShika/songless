@@ -2,18 +2,24 @@ using System.ComponentModel;
 using System.Numerics;
 using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace OpenMusic.App.Controls;
 
 /// <summary>
 /// Full-screen lyrics (F11, or the button in Now Playing): the cover, the song and its progress and controls on the
 /// left, the synced lyrics in big type on the right, over the song's colors and, when it has one, its Canvas clip. The
-/// cover stays on the left for a song without lyrics too.
+/// cover stays on the left for a song without lyrics too. While a song plays, the buttons and the mouse pointer fade after
+/// a few seconds without a movement or a key, and come back with the next one.
 /// Esc or F11 leaves. The shell puts it over everything and switches the window to full screen while it shows.
 /// </summary>
 internal sealed partial class FullscreenLyrics : Grid
@@ -27,8 +33,11 @@ internal sealed partial class FullscreenLyrics : Grid
     private readonly ImageBrush _cover = new() { Stretch = Stretch.UniformToFill };
     private readonly Grid _layout = new() { Padding = new Thickness(88, 64, 72, 48), ColumnSpacing = 150 };
     private readonly Grid _coverBox = new() { CornerRadius = new CornerRadius(14), Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)) };
-    private readonly Border _progressFill = new() { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Microsoft.UI.Colors.White) };
-    private readonly Grid _progressTrack = new() { Height = 4, CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)) };
+    /// <summary>The progress line, which seeks: 32 px to hit, with the line itself in the middle; its thumb shows under
+    /// the pointer and the keyboard.</summary>
+    private readonly Slider _seek = new() { Minimum = 0, StepFrequency = 1, SmallChange = 5, LargeChange = 15, Margin = new Thickness(0, 12, 0, -14) };
+    private readonly SolidColorBrush _thumb = new(Microsoft.UI.Colors.White) { Opacity = 0 };
+    private bool _seeking, _settingSeek;
     private readonly TextBlock _position = new() { FontSize = 13, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF)) };
     private readonly TextBlock _remaining = new() { FontSize = 13, Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xB3, 0xFF, 0xFF, 0xFF)), HorizontalAlignment = HorizontalAlignment.Right };
     private readonly FontIcon _playGlyph = new() { FontSize = 22, Foreground = new SolidColorBrush(Microsoft.UI.Colors.Black) };
@@ -88,14 +97,12 @@ internal sealed partial class FullscreenLyrics : Grid
         _side.Children.Add(_album);
         _side.Children.Add(_discovery);
 
-        _progressTrack.Children.Add(_progressFill);
-        _progressTrack.Margin = new Thickness(0, 26, 0, 0);
-        _side.Children.Add(_progressTrack);
-        var times = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+        InitSeek();
+        _side.Children.Add(_seek);
+        var times = new Grid { Margin = new Thickness(0, 6, 0, 0), IsHitTestVisible = false };
         times.Children.Add(_position);
         times.Children.Add(_remaining);
         _side.Children.Add(times);
-        _progressTrack.SizeChanged += (_, _) => UpdateProgress();
 
         var transport = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
         _shuffle.Click += (_, _) => _player.CycleShuffle();
@@ -128,15 +135,16 @@ internal sealed partial class FullscreenLyrics : Grid
         AutomationProperties.SetName(_volume, Strings.T("Volume"));
         _mute.Click += (_, _) =>
         {
-            Services.Transport.ToggleMute();
+            Services.Transport.ToggleMuteHere();
             ShowVolume();
         };
         _volume.ValueChanged += (_, e) =>
         {
             if (_settingVolume) return;
-            Services.Transport.SetVolume(e.NewValue / 100);
+            Services.Transport.VolumeHere = e.NewValue / 100;
             ShowVolume();
         };
+        foreach (var part in new UIElement[] { _mute, _volume }) VolumeWheel.Attach(part, by => Services.Transport.VolumeHere += by);
         _side.Children.Add(volume);
         layout.Children.Add(_side);
 
@@ -181,6 +189,24 @@ internal sealed partial class FullscreenLyrics : Grid
         corner.Children.Add(close);
         Children.Add(corner);
 
+        // What fades while nobody moves: the buttons, not the cover, the song, its progress or the lyrics.
+        _fading = [transport, volume, corner, _lyrics.ToolButtons];
+        _idle = DispatcherQueue.CreateTimer();
+        _idle.Interval = TimeSpan.FromSeconds(3);
+        _idle.IsRepeating = false;
+        _idle.Tick += (_, _) => Idle();
+        AddHandler(PointerMovedEvent, new PointerEventHandler((_, e) =>
+        {
+            // Windows also reports a move when only what's under the pointer changed.
+            var at = e.GetCurrentPoint(this).Position;
+            if (Math.Abs(at.X - _pointer.X) < 2 && Math.Abs(at.Y - _pointer.Y) < 2) return;
+            _pointer = at;
+            Wake();
+        }), true);
+        AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => Wake()), true);
+        AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, _) => Wake()), true);
+        AddHandler(PreviewKeyDownEvent, new KeyEventHandler((_, _) => Wake()), true);
+
         _player.PaletteChanged += p => _backdrop.Show(p, animate: true);
         _player.PropertyChanged += Player_PropertyChanged;
         UpdateTitle();
@@ -199,6 +225,7 @@ internal sealed partial class FullscreenLyrics : Grid
         ShowModes();
         ShowVolume();
         _canvas.SetVisible(true);
+        Wake();
         DispatcherQueue.TryEnqueue(() => _lyrics.ScrollTo(_player.CurrentLyricIndex, animate: false));
     }
 
@@ -213,6 +240,117 @@ internal sealed partial class FullscreenLyrics : Grid
     {
         Visibility = Visibility.Collapsed;
         _canvas.SetVisible(false);
+        Wake();
+    }
+
+    // MARK: Seeking
+
+    private void InitSeek()
+    {
+        var line = new SolidColorBrush(Windows.UI.Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF));
+        var played = new SolidColorBrush(Microsoft.UI.Colors.White);
+        foreach (var state in new[] { "", "PointerOver", "Pressed", "Disabled" })
+        {
+            _seek.Resources["SliderTrackFill" + state] = line;
+            _seek.Resources["SliderTrackValueFill" + state] = played;
+            _seek.Resources["SliderThumbBackground" + state] = _thumb;
+        }
+        _seek.Resources["SliderOuterThumbBackground"] = _thumb;
+        _seek.Resources["SliderThumbBorderBrush"] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        _seek.ThumbToolTipValueConverter = (IValueConverter)Application.Current.Resources["Duration"];
+        AutomationProperties.SetAutomationId(_seek, "FullscreenSeek");
+        AutomationProperties.SetName(_seek, Strings.T("Position"));
+        _seek.PointerEntered += (_, _) => _thumb.Opacity = 1;
+        _seek.PointerExited += (_, _) => _thumb.Opacity = 0;
+        _seek.GotFocus += (_, _) => _thumb.Opacity = 1;
+        _seek.LostFocus += (_, _) => _thumb.Opacity = 0;
+        // The slider handles the pointer itself; a drag seeks once, when it ends (as in the bar).
+        _seek.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => _seeking = true), true);
+        _seek.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => EndSeek()), true);
+        _seek.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => EndSeek()), true);
+        _seek.ValueChanged += (_, e) =>
+        {
+            if (_settingSeek) return;
+            if (_seeking) _position.Text = Format.Time(e.NewValue);
+            else _player.Seek(e.NewValue);
+        };
+    }
+
+    private void EndSeek()
+    {
+        if (!_seeking) return;
+        _seeking = false;
+        _player.Seek(_seek.Value);
+    }
+
+    // MARK: Controls that step back
+
+    private readonly FrameworkElement[] _fading;
+    private readonly DispatcherQueueTimer _idle;
+    private Windows.Foundation.Point _pointer;
+    private bool _faded;
+
+    /// <summary>A movement or a key: the controls and the pointer are there, and the wait starts again.</summary>
+    private void Wake()
+    {
+        _idle.Stop();
+        if (_faded) Fade(false);
+        // Paused, they stay: there is something to press.
+        if (IsOpen && _player.IsPlaying) _idle.Start();
+    }
+
+    private void Idle()
+    {
+        if (!IsOpen || !_player.IsPlaying || _faded) return;
+        // Not under an open menu, and not while the keyboard is on one of them.
+        var keyboard = FocusManager.GetFocusedElement(XamlRoot) is Control { FocusState: FocusState.Keyboard };
+        if (keyboard || _seeking || VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).Count > 0)
+        {
+            _idle.Start();
+            return;
+        }
+        Fade(true);
+    }
+
+    private void Fade(bool away)
+    {
+        _faded = away;
+        ShowPointer(!away);
+        var to = away ? 0.0 : 1.0;
+        Storyboard? story = null;
+        foreach (var part in _fading)
+        {
+            // A tap where a button was brings the controls back, it doesn't press it.
+            part.IsHitTestVisible = !away;
+            var from = part.Opacity;
+            part.Opacity = to;
+            if (!Motion.Enabled || !IsOpen || from == to) continue;
+            var fade = new DoubleAnimation { From = from, To = to, Duration = TimeSpan.FromMilliseconds(away ? 500 : 150), FillBehavior = FillBehavior.Stop };
+            Storyboard.SetTarget(fade, part);
+            Storyboard.SetTargetProperty(fade, "Opacity");
+            (story ??= new Storyboard()).Children.Add(fade);
+        }
+        story?.Begin();
+    }
+
+    /// <summary>Hides the mouse pointer over full screen: a cursor that is closed draws nothing.</summary>
+    private void ShowPointer(bool show)
+    {
+        try
+        {
+            if (show)
+            {
+                ProtectedCursor = null;
+                return;
+            }
+            var none = InputSystemCursor.Create(InputSystemCursorShape.Arrow);
+            ProtectedCursor = none;
+            none.Dispose();
+        }
+        catch (Exception e)
+        {
+            Log.Info($"full screen: pointer: {e.GetType().Name}");
+        }
     }
 
     /// <summary>The song's lyrics are on screen (not for a song without any).</summary>
@@ -245,14 +383,14 @@ internal sealed partial class FullscreenLyrics : Grid
         }
     }
 
-    /// <summary>The volume of what the player controls (this PC, or the remote device).</summary>
+    /// <summary>This PC's volume: full screen shows its song, also while the bar controls another device.</summary>
     private void ShowVolume()
     {
         _settingVolume = true;
-        _volume.Value = Math.Round(Services.Transport.Volume * 100);
+        _volume.Value = Math.Round(Services.Transport.VolumeHere * 100);
         _settingVolume = false;
-        _mute.Content = NowPlayingBar.VolumeGlyph(Services.Transport.Volume);
-        var label = Strings.T(Services.Transport.IsMuted ? "Unmute" : "Mute");
+        _mute.Content = NowPlayingBar.VolumeGlyph(Services.Transport.VolumeHere);
+        var label = Strings.T(Services.Transport.VolumeHere <= 0.001 ? "Unmute" : "Mute");
         AutomationProperties.SetName(_mute, label);
         ToolTipService.SetToolTip(_mute, Shortcuts.Tip(label, "mute"));
     }
@@ -280,7 +418,7 @@ internal sealed partial class FullscreenLyrics : Grid
     private void LyricsChanged()
     {
         var alone = !_player.HasLyrics && (_player.NoLyrics || !_player.HasTrack);
-        if (alone == _alone || (!alone && !_player.HasLyrics)) return;
+        if (alone == _alone || (!alone && !_player.HasLyrics && !_player.LyricsFailed)) return;
         _alone = alone;
         if (!IsOpen) return;
         var shown = _side.Visibility == Visibility.Visible;
@@ -304,10 +442,20 @@ internal sealed partial class FullscreenLyrics : Grid
     {
         if (e.PropertyName is nameof(PlayerViewModel.ShuffleMode) or nameof(PlayerViewModel.RepeatLabel) or nameof(PlayerViewModel.HasTrack)) ShowModes();
         if (e.PropertyName is nameof(PlayerViewModel.Volume)) ShowVolume();
-        if (e.PropertyName is nameof(PlayerViewModel.HasLyrics) or nameof(PlayerViewModel.NoLyrics) or nameof(PlayerViewModel.HasTrack)) LyricsChanged();
+        if (e.PropertyName is nameof(PlayerViewModel.HasLyrics) or nameof(PlayerViewModel.NoLyrics) or nameof(PlayerViewModel.LyricsFailed) or nameof(PlayerViewModel.HasTrack)) LyricsChanged();
+        if (e.PropertyName is nameof(PlayerViewModel.IsPlaying) && IsOpen) Wake();
         if (e.PropertyName is nameof(PlayerViewModel.Title) or nameof(PlayerViewModel.Artist) or nameof(PlayerViewModel.AlbumTitle) or nameof(PlayerViewModel.Artwork) or nameof(PlayerViewModel.IsDiscovery)) UpdateTitle();
         else if (e.PropertyName is nameof(PlayerViewModel.Position) or nameof(PlayerViewModel.DurationSeconds)) UpdateProgress();
-        else if (e.PropertyName is nameof(PlayerViewModel.PlayPauseGlyphText)) _playGlyph.Glyph = _player.PlayPauseGlyphText;
+        else if (e.PropertyName is nameof(PlayerViewModel.PlayPauseGlyphText) or nameof(PlayerViewModel.PlayPauseLabel)) ShowPlay();
+    }
+
+    /// <summary>Play or Pause, as the bar's button says it.</summary>
+    private void ShowPlay()
+    {
+        _playGlyph.Glyph = _player.PlayPauseGlyphText;
+        if (_play is null) return;
+        AutomationProperties.SetName(_play, _player.PlayPauseLabel);
+        ToolTipService.SetToolTip(_play, _player.PlayPauseLabel);
     }
 
     private void UpdateTitle()
@@ -317,7 +465,7 @@ internal sealed partial class FullscreenLyrics : Grid
         _album.Text = _player.AlbumTitle;
         _album.Visibility = _player.AlbumTitle.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         _discovery.Visibility = _player.IsDiscovery ? Visibility.Visible : Visibility.Collapsed;
-        _playGlyph.Glyph = _player.PlayPauseGlyphText;
+        ShowPlay();
         if (_player.Artwork != _coverUrl)
         {
             _coverUrl = _player.Artwork;
@@ -328,10 +476,12 @@ internal sealed partial class FullscreenLyrics : Grid
 
     private void UpdateProgress()
     {
-        if (!IsOpen) return;
-        var duration = Math.Max(1, _player.DurationSeconds);
-        var position = Math.Clamp(_player.Position, 0, duration);
-        _progressFill.Width = _progressTrack.ActualWidth * position / duration;
+        if (!IsOpen || _seeking) return;
+        _settingSeek = true;
+        _seek.Maximum = Math.Max(1, _player.DurationSeconds);
+        _seek.Value = Math.Clamp(_player.Position, 0, _seek.Maximum);
+        _seek.IsEnabled = _player.HasTrack;
+        _settingSeek = false;
         _position.Text = _player.PositionText;
         _remaining.Text = _player.DurationText;
     }

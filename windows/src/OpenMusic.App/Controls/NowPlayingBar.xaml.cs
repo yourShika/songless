@@ -46,7 +46,10 @@ public sealed partial class NowPlayingBar : UserControl
         ShowModes();
         AccentColor.Changed += () => UpdateTint(animate: true);
         VolumeButton.ContextFlyout = CreateVolumeFlyout();
+        VolumeWheel.Attach(VolumeSlider, ChangeVolume);
+        VolumeWheel.Attach(VolumeButton, ChangeVolume);
         SyncVolume();
+        InitSleepTimer();
         InitRemote();
     }
 
@@ -64,6 +67,8 @@ public sealed partial class NowPlayingBar : UserControl
         Label(QueueButton, Strings.T("Playing Next"), "queue");
         Label(DevicesButton, Strings.T("Devices"), "devices");
         Label(MiniButton, Strings.T("Mini Player"), "mini");
+        Label(MoreButton, Strings.T("More"));
+        ToolTipService.SetToolTip(ArtistLink, Strings.T("Go to Artist"));
         AutomationProperties.SetName(Scrubber, Strings.T("Position"));
         AutomationProperties.SetName(VolumeSlider, Strings.T("Volume"));
         SetNowPlayingOpen(false);
@@ -121,6 +126,7 @@ public sealed partial class NowPlayingBar : UserControl
             SetScrubber(ViewModel.Position);
         if (e.PropertyName is nameof(PlayerViewModel.Service) or nameof(PlayerViewModel.ServiceName)) UpdateServiceMark();
         if (e.PropertyName is nameof(PlayerViewModel.ShuffleMode) or nameof(PlayerViewModel.RepeatLabel)) ShowModes();
+        if (e.PropertyName is nameof(PlayerViewModel.HasTrack)) LayoutSides();
         if (e.PropertyName is nameof(PlayerViewModel.Volume) && RemoteDevice is null) SyncVolume();
     }
 
@@ -151,6 +157,29 @@ public sealed partial class NowPlayingBar : UserControl
     }
 
     private void TrackButton_Click(object sender, RoutedEventArgs e) => NowPlayingRequested?.Invoke();
+
+    public static Visibility HasText(string text) => text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    private void ArtistLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Services.Player.Current is { } track) _ = MediaMenus.GoToArtistAsync(track);
+    }
+
+    private void MoreButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Services.Player.Current is { } track)
+            MediaMenus.ForTrack(track).ShowAt(MoreButton, new FlyoutShowOptions { Placement = FlyoutPlacementMode.Top });
+    }
+
+    /// <summary>A right click (or the menu key) on the song: its menu, as everywhere else.</summary>
+    private void SongSide_ContextRequested(UIElement sender, ContextRequestedEventArgs e)
+    {
+        if (App.Services.Player.Current is not { } track) return;
+        var menu = MediaMenus.ForTrack(track);
+        if (e.TryGetPosition(TrackButton, out var point)) menu.ShowAt(TrackButton, new FlyoutShowOptions { Position = point });
+        else menu.ShowAt(TrackButton, new FlyoutShowOptions { Placement = FlyoutPlacementMode.Top });
+        e.Handled = true;
+    }
 
     private void RepeatButton_Click(object sender, RoutedEventArgs e) => ViewModel.CycleRepeat();
 
@@ -216,9 +245,79 @@ public sealed partial class NowPlayingBar : UserControl
         SyncVolume();
         DevicesButton.Visibility = width >= 900 ? Visibility.Visible : Visibility.Collapsed;
         Center.Width = width switch { >= 1280 => 560, >= 1000 => 440, >= 880 => 360, _ => 300 };
-        // The song's title trims before the heart beside it would be pushed under the transport.
-        TrackButton.MaxWidth = Math.Max(140, (width - Center.Width - 28 - 24) / 2 - 44);
+        _side = (width - Center.Width - 28 - 24) / 2;
+        LayoutSides();
+    }
+
+    /// <summary>The room on either side of the transport.</summary>
+    private double _side;
+
+    private void LayoutSides()
+    {
+        var more = ViewModel.HasTrack && _side >= 300;
+        MoreButton.Visibility = more ? Visibility.Visible : Visibility.Collapsed;
+        // The song's title trims before the heart (and the menu) beside it would be pushed under the transport.
+        TrackButton.MaxWidth = Math.Max(140, _side - (more ? 82 : 44));
         Discovery.Short = TrackButton.MaxWidth < 260;
+        ShowSleepTimer();
+    }
+
+    // MARK: Sleep timer
+
+    private DispatcherQueueTimer? _sleepTick;
+
+    private void InitSleepTimer()
+    {
+        SleepButton.Flyout = SleepTimerMenu.Build();
+        App.Services.Player.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(OpenMusic.Core.PlayerController.SleepTimer)) ShowSleepTimer();
+        };
+        ShowSleepTimer();
+    }
+
+    /// <summary>The moon, with the time left beside it where the right side has room (the volume slider gives up a little).
+    /// The tooltip says it at any width.</summary>
+    private void ShowSleepTimer()
+    {
+        var on = SleepTimerMenu.IsOn;
+        SleepOnIcon.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        SleepOffIcon.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        var label = Strings.T("Sleep Timer");
+        var name = SleepTimerMenu.Status() is { } status ? $"{label}: {status}" : label;
+        AutomationProperties.SetName(SleepButton, name);
+        ToolTipService.SetToolTip(SleepButton, name);
+
+        SleepText.Text = SleepTimerMenu.Remaining();
+        SleepText.Visibility = HasText(SleepText.Text);
+        double width = 34, slider = 96;
+        if (SleepText.Text.Length > 0)
+        {
+            SleepText.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            var others = (DevicesButton.Visibility == Visibility.Visible ? 5 : 4) * 36 + (_wide ? 106 : 0);
+            // The moon, the gap, the text and the button's own edges.
+            width = 15 + 6 + Math.Ceiling(SleepText.DesiredSize.Width) + 16;
+            if (others + width > _side && _wide) slider = 60;
+            if (others + width - (96 - slider) > _side)
+            {
+                SleepText.Visibility = Visibility.Collapsed;
+                (width, slider) = (34, 96);
+            }
+        }
+        SleepButton.Width = width;
+        VolumeSlider.Width = slider;
+
+        _sleepTick?.Stop();
+        if (App.Services.Player.SleepTimerRemaining is not { } left) return;
+        if (_sleepTick is null)
+        {
+            _sleepTick = DispatcherQueue.CreateTimer();
+            _sleepTick.IsRepeating = false;
+            _sleepTick.Tick += (_, _) => ShowSleepTimer();
+        }
+        // Once a minute, and every second only in the last one.
+        _sleepTick.Interval = TimeSpan.FromSeconds(OpenMusic.Core.Support.SleepCountdown.UntilChange(left) + 0.02);
+        _sleepTick.Start();
     }
 
     // MARK: Volume
@@ -273,6 +372,25 @@ public sealed partial class NowPlayingBar : UserControl
 
     private void VolumeSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e) => SetVolumeFromSlider(e.NewValue);
 
+    /// <summary>The mouse wheel over the speaker or its slider.</summary>
+    private void ChangeVolume(double by)
+    {
+        if (RemoteDevice is null)
+        {
+            Transport.VolumeBy(by);
+            SyncVolume();
+            return;
+        }
+        // Several notches in a row add up before the device has answered the first.
+        var from = _remoteVolumeSend is { IsRunning: true } ? _pendingVolume : Transport.Volume;
+        var to = Math.Round(Math.Clamp(from + by, 0, 1) * 100);
+        _settingVolume = true;
+        VolumeSlider.Value = to;
+        if (_flyoutSlider is not null) _flyoutSlider.Value = to;
+        _settingVolume = false;
+        SetVolumeFromSlider(to);
+    }
+
     private void SetVolumeFromSlider(double value)
     {
         if (_settingVolume) return;
@@ -312,6 +430,7 @@ public sealed partial class NowPlayingBar : UserControl
         _flyoutSlider = new Slider { Minimum = 0, Maximum = 100, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(_flyoutSlider, Strings.T("Volume"));
         _flyoutSlider.ValueChanged += (_, e) => SetVolumeFromSlider(e.NewValue);
+        VolumeWheel.Attach(row, ChangeVolume);
         Grid.SetColumn(_flyoutSlider, 1);
         row.Children.Add(_flyoutMute);
         row.Children.Add(_flyoutSlider);

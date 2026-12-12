@@ -297,7 +297,7 @@ public sealed partial class MediaPlaybackEngine
             if (token.IsCancellationRequested || !ReferenceEquals(_flowRun, run)) return;
             run.Started = true;
             run.Clock.Start();
-            Log.Info(FormattableString.Invariant($"flow: next song started {runUp:F2} s early at {bFrom:F2} s (×{plan.Rate:F3}), start latency guess {_startLatency * 1000:F0} ms"));
+            Log.Info(FormattableString.Invariant($"flow: next song running silently {runUp:F2} s ahead of the mix, as planned, at {bFrom:F2} s (×{plan.Rate:F3}), start latency guess {_startLatency * 1000:F0} ms"));
             _flowTimer.Start();
             FlowStep();
         }

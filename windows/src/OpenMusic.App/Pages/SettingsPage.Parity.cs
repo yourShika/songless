@@ -309,7 +309,7 @@ public sealed partial class SettingsPage
         Body.Children.Add(Card("\uE77B", T("Made by yourShika"), "github.com/yourShika",
             Plain(T("Open"), "AboutMadeBy", async () => await Windows.System.Launcher.LaunchUriAsync(new Uri("https://github.com/yourShika")))));
         Body.Children.Add(Card("\uE943", T("Source Code"),
-            T("Open source under the MIT License. Songless began as a fork of OpenMusic (© 2026 The OpenMusic Authors, MIT). Lyrics come from the services or LRCLIB."),
+            $"{T("Open source under the MIT License. Songless began as a fork of OpenMusic (© 2026 The OpenMusic Authors, MIT). Lyrics come from the services or LRCLIB.")} {T("Not affiliated with YouTube, Google, Spotify or SoundCloud.")}",
             Plain(T("Open"), "AboutSourceCode", async () => await Windows.System.Launcher.LaunchUriAsync(new Uri("https://github.com/yourShika/songless")))));
     }
 }

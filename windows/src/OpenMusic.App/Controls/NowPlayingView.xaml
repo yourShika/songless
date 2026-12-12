@@ -58,6 +58,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel x:Name="TitlePanel" Spacing="2">
                         <StackPanel.RenderTransform>
@@ -77,20 +78,30 @@
                             ToolTipService.ToolTip="{x:Bind Player.LikeLabel, Mode=OneWay}">
                         <FontIcon Glyph="{x:Bind Player.LikeGlyph, Mode=OneWay}" FontSize="20" />
                     </Button>
+                    <!-- The song's menu, which a right click on the cover opens too. -->
+                    <Button x:Name="MoreButton" Grid.Column="2" VerticalAlignment="Top" Margin="-8,4,0,0" Style="{StaticResource BarIconButtonStyle}" Foreground="{ThemeResource NowPlayingTextBrush}"
+                            Click="More_Click" AutomationProperties.AutomationId="NowPlayingMore">
+                        <FontIcon Glyph="&#xE712;" FontSize="20" />
+                    </Button>
                 </Grid>
                 <!-- Which service plays it, and from where. -->
-                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
                     <!-- The chip names the service; its tooltip says more (a stand-in: "instead of Spotify"). -->
-                    <Border x:Name="ServiceChip" Padding="8,3" CornerRadius="10" Background="{ThemeResource NowPlayingChipBrush}" VerticalAlignment="Center"
+                    <Border x:Name="ServiceChip" Margin="0,0,8,0" Padding="8,3" CornerRadius="10" Background="{ThemeResource NowPlayingChipBrush}" VerticalAlignment="Center"
                             BorderBrush="{ThemeResource NowPlayingCardBorderBrush}" BorderThickness="1">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <ContentPresenter x:Name="ServiceMark" Width="12" Height="12" VerticalAlignment="Center" />
                             <TextBlock Text="{x:Bind Player.ServiceShortName, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource NowPlayingTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Border>
-                    <local:DiscoveryBadge OnCover="True" Visibility="{x:Bind Player.IsDiscovery, Mode=OneWay}" />
-                    <TextBlock Text="{x:Bind Player.SourceLabel, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NowPlayingTertiaryTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
+                    <local:DiscoveryBadge Grid.Column="1" Margin="0,0,8,0" OnCover="True" Visibility="{x:Bind Player.IsDiscovery, Mode=OneWay}" />
+                    <TextBlock x:Name="SourceText" Grid.Column="2" Text="{x:Bind Player.SourceLabel, Mode=OneWay}" TextWrapping="NoWrap" AutomationProperties.AutomationId="NowPlayingSource" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NowPlayingTertiaryTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </Grid>
                 <!-- Lyrics are on, but this song has none: the cover stays, and this says why. -->
                 <TextBlock x:Name="LyricsNote" Text="{x:Bind Player.LyricsStatus, Mode=OneWay}" Visibility="Collapsed" Margin="0,10,0,0" TextWrapping="Wrap"
                            Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" AutomationProperties.AutomationId="NowPlayingLyricsNote" />

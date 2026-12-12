@@ -174,13 +174,14 @@ public sealed partial class NowPlayingBar
         BarRoot.Children.Add(_remoteCenter);
     }
 
-    /// <summary>Lyrics, Playing Next, the mini player and the heart are about this PC's song: hidden while the bar is a
-    /// remote. Volume and Devices stay (they control the remote device, or pick another).</summary>
+    /// <summary>Lyrics, Playing Next, the sleep timer, the mini player and the heart are about this PC's song: hidden while
+    /// the bar is a remote. Volume and Devices stay (they control the remote device, or pick another).</summary>
     private void ShowLocalOnly(bool show)
     {
         var visibility = show ? Visibility.Visible : Visibility.Collapsed;
         LyricsButton.Visibility = visibility;
         QueueButton.Visibility = visibility;
+        SleepButton.Visibility = visibility;
         MiniButton.Visibility = visibility;
     }
 

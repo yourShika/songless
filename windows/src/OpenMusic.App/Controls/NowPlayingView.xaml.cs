@@ -114,6 +114,10 @@ public sealed partial class NowPlayingView : UserControl
         var fullscreen = Strings.T("Full-Screen Lyrics");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FullscreenButton, fullscreen);
         ToolTipService.SetToolTip(FullscreenButton, Shortcuts.Tip(fullscreen, "fullscreenlyrics"));
+        var more = Strings.T("More");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(MoreButton, more);
+        ToolTipService.SetToolTip(MoreButton, more);
+        ShowSourceTip();
         ToolTipService.SetToolTip(TitleLink, Strings.T("Go to Album"));
         ToolTipService.SetToolTip(ArtistLink, Strings.T("Go to Artist"));
     }
@@ -129,6 +133,18 @@ public sealed partial class NowPlayingView : UserControl
     {
         if (App.Services.Player.Current is { } track) _ = MediaMenus.GoToArtistAsync(track);
     }
+
+    private void More_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Services.Player.Current is { } track) MediaMenus.ForTrack(track).ShowAt(MoreButton);
+    }
+
+    /// <summary>In a small window the title needs the width more than the menu, which a right click opens there too.</summary>
+    private void ShowMore() =>
+        MoreButton.Visibility = Player.HasTrack && (_canvasLayout ? ArtPanel.Width : _side) >= 320 ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>Where the song plays from, in full: the line itself may be cut off.</summary>
+    private void ShowSourceTip() => ToolTipService.SetToolTip(SourceText, Player.SourceLabel.Length > 0 ? Player.SourceLabel : null);
 
     private void Layout_ContextRequested(UIElement sender, Microsoft.UI.Xaml.Input.ContextRequestedEventArgs e)
     {
@@ -166,8 +182,12 @@ public sealed partial class NowPlayingView : UserControl
             case nameof(PlayerViewModel.Service) or nameof(PlayerViewModel.ServiceName):
                 UpdateServiceMark();
                 break;
+            case nameof(PlayerViewModel.SourceLabel):
+                ShowSourceTip();
+                break;
             case nameof(PlayerViewModel.NoLyrics) or nameof(PlayerViewModel.HasTrack):
                 UpdateMiddle(animate: true);
+                ShowMore();
                 break;
             case nameof(PlayerViewModel.IsPlaying):
                 // Playing, the cover sits full size; paused, it settles back a little (as on the iPhone).
@@ -397,6 +417,7 @@ public sealed partial class NowPlayingView : UserControl
         CoverHost.Height = _side;
         ArtPanel.Width = !_canvasLayout ? double.NaN : beside ? _side : Math.Min(room, 520);
         ArtPanel.MaxWidth = _canvasLayout ? double.PositiveInfinity : _side;
+        ShowMore();
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
