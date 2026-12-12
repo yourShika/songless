@@ -88,6 +88,7 @@
                             <TextBlock Text="{x:Bind Player.ServiceShortName, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource NowPlayingTextBrush}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Border>
+                    <local:DiscoveryBadge OnCover="True" Visibility="{x:Bind Player.IsDiscovery, Mode=OneWay}" />
                     <TextBlock Text="{x:Bind Player.SourceLabel, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NowPlayingTertiaryTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <!-- Lyrics are on, but this song has none: the cover stays, and this says why. -->
@@ -106,7 +107,14 @@
                 <!-- The song, when its cover and title aren't beside the lyrics. -->
                 <StackPanel x:Name="LyricsTitle" Margin="12,0,12,8" Spacing="1">
                     <TextBlock Text="{x:Bind Player.Title, Mode=OneWay}" FontSize="18" FontWeight="Bold" Foreground="{ThemeResource NowPlayingTextBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                    <TextBlock Text="{x:Bind Player.Artist, Mode=OneWay}" FontSize="14" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <local:DiscoveryBadge Margin="0,0,8,0" OnCover="True" Visibility="{x:Bind Player.IsDiscovery, Mode=OneWay}" />
+                        <TextBlock Grid.Column="1" Text="{x:Bind Player.Artist, Mode=OneWay}" FontSize="14" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" VerticalAlignment="Center" />
+                    </Grid>
                 </StackPanel>
                 <local:LyricsView x:Name="Lyrics" Grid.Row="1" Anchor="0.4" FadesEdges="True" IdPrefix="NowPlaying" />
             </Grid>

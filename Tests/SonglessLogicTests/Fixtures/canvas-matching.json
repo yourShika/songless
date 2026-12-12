@@ -1,0 +1,317 @@
+[
+ {
+  "name": "official video of a song with guests in its title",
+  "song": {
+   "id": "s1",
+   "title": "Młody Manson (feat. Lucassi)",
+   "artists": [
+    "Young Multi",
+    "Szpaku",
+    "Kubi Producent"
+   ],
+   "duration": 174,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Młody Manson Young Multi",
+   "Young Multi Młody Manson (feat. Lucassi)"
+  ],
+  "videos": [
+   {
+    "id": "full",
+    "title": "YOUNG MULTI - LOST MEDIA (FULL ALBUM)",
+    "artists": [
+     "Adeos"
+    ],
+    "duration": 3265,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "night",
+    "title": "YOUNG MULTI ft. Szpaku, Kubi Producent, Lucassi - Młody Manson [NIGHTCORE]",
+    "artists": [
+     "FameVillain"
+    ],
+    "duration": 141,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "omv",
+    "title": "Młody Manson (feat. Lucassi)",
+    "artists": [
+     "Young Multi",
+     "Szpaku",
+     "Kubi Producent"
+    ],
+    "duration": 174,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "cenz",
+    "title": "YOUNG MULTI ft. Szpaku, Kubi Producent.  Młody Manson ,,Cenzura''#music",
+    "artists": [
+     "najlepsze speed up"
+    ],
+    "duration": 174,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "sped",
+    "title": "young multi ft. szpaku kubi producent lucassi - młody manson (speed up)",
+    "artists": [
+     "kaczka"
+    ],
+    "duration": 145,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   }
+  ],
+  "picks": [
+   "omv",
+   "cenz"
+  ]
+ },
+ {
+  "name": "an upload: Polish FIT. and producers aren't needed in the video's title",
+  "song": {
+   "id": "s2",
+   "title": "TYMEK - RAINMAN FIT. TRILL PEM, TEDE (PROD BY MICHAŁ GRACZYK & 2K)",
+   "artists": [
+    "FIT TYMEK"
+   ],
+   "duration": 180,
+   "provider": "soundcloud"
+  },
+  "queries": [
+   "TYMEK RAINMAN",
+   "FIT TYMEK TYMEK - RAINMAN FIT. TRILL PEM, TEDE (PROD BY MICHAŁ GRACZYK & 2K)"
+  ],
+  "videos": [
+   {
+    "id": "a",
+    "title": "Tymek - Rainman (feat. Trill Pem, Tede)",
+    "artists": [
+     "Tymek"
+    ],
+    "duration": 191,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "b",
+    "title": "TYMEK - ANIOŁY I DEMONY FIT. BIG SCYTHE, DEYS",
+    "artists": [
+     "FIT TYMEK"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "a"
+  ]
+ },
+ {
+  "name": "slowed song: the original's official video, never another upload",
+  "song": {
+   "id": "s3",
+   "title": "just dance (slowed)",
+   "artists": [
+    "aura club"
+   ],
+   "duration": 210,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "just dance slowed aura club",
+   "just dance aura club"
+  ],
+  "videos": [
+   {
+    "id": "orig",
+    "title": "just dance",
+    "artists": [
+     "aura club"
+    ],
+    "duration": 160,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "fan",
+    "title": "aura club - just dance",
+    "artists": [
+     "someone"
+    ],
+    "duration": 160,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "gaga",
+    "title": "Just Dance",
+    "artists": [
+     "Lady Gaga"
+    ],
+    "duration": 242,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "orig"
+  ]
+ },
+ {
+  "name": "a remix keeps needing the remix",
+  "song": {
+   "id": "s4",
+   "title": "Trill Pem - Vanilla (Krystek Remix)",
+   "artists": [
+    "Krystek"
+   ],
+   "duration": 150,
+   "provider": "soundcloud"
+  },
+  "queries": [
+   "Trill Pem Vanilla Krystek Remix",
+   "Krystek Trill Pem - Vanilla (Krystek Remix)"
+  ],
+  "videos": [
+   {
+    "id": "o",
+    "title": "Trill Pem - Vanilla",
+    "artists": [
+     "Trill Pem"
+    ],
+    "duration": 150,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "r",
+    "title": "Trill Pem - Vanilla (Krystek Remix)",
+    "artists": [
+     "Krystek"
+    ],
+    "duration": 151,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   }
+  ],
+  "picks": [
+   "r"
+  ]
+ },
+ {
+  "name": "no lyric video, no audio upload, nobody else's song; accents don't matter",
+  "song": {
+   "id": "s5",
+   "title": "kolońska i szlugi",
+   "artists": [
+    "sanah"
+   ],
+   "duration": 200,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "kolońska i szlugi sanah",
+   "sanah kolońska i szlugi"
+  ],
+  "videos": [
+   {
+    "id": "ly",
+    "title": "sanah - kolońska i szlugi (tekst)",
+    "artists": [
+     "Teksty"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "au",
+    "title": "sanah - kolońska i szlugi (audio)",
+    "artists": [
+     "sanah"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   },
+   {
+    "id": "co",
+    "title": "kolońska i szlugi",
+    "artists": [
+     "Ktoś Inny"
+    ],
+    "duration": 200,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "ok",
+    "title": "sanah - Kolonska i szlugi",
+    "artists": [
+     "sanahVEVO"
+    ],
+    "duration": 231,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_UGC"
+   }
+  ],
+  "picks": [
+   "ok"
+  ]
+ },
+ {
+  "name": "a word that only begins like feat. stays",
+  "song": {
+   "id": "s6",
+   "title": "Best Feature prod. Shyy",
+   "artists": [
+    "Nova"
+   ],
+   "duration": 180,
+   "provider": "youtubeMusic",
+   "kind": "MUSIC_VIDEO_TYPE_ATV"
+  },
+  "queries": [
+   "Best Feature Nova",
+   "Nova Best Feature prod. Shyy"
+  ],
+  "videos": [
+   {
+    "id": "x",
+    "title": "Nova - Best Feature",
+    "artists": [
+     "Nova"
+    ],
+    "duration": 180,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   },
+   {
+    "id": "y",
+    "title": "Nova - Best",
+    "artists": [
+     "Nova"
+    ],
+    "duration": 180,
+    "provider": "youtubeMusic",
+    "kind": "MUSIC_VIDEO_TYPE_OMV"
+   }
+  ],
+  "picks": [
+   "x"
+  ]
+ }
+]

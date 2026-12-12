@@ -193,6 +193,19 @@ public sealed partial class SidePane : UserControl
         }
     }
 
+    /// <summary>In full screen: straight on the song's colors, without a background, an edge or
+    /// a title of its own (full screen has the button that shows and hides it).</summary>
+    public bool IsFlat
+    {
+        set
+        {
+            if (!value) return;
+            PaneRoot.Background = null;
+            PaneRoot.BorderThickness = default;
+            QueueTitle.Visibility = CloseButton.Visibility = Visibility.Collapsed;
+        }
+    }
+
     /// <summary>Over the content (narrow windows): opaque, with a shadow.</summary>
     public bool IsOverlay
     {

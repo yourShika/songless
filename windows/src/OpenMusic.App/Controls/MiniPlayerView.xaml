@@ -39,7 +39,14 @@
 
         <StackPanel VerticalAlignment="Bottom" Padding="16,0,16,10" Spacing="2">
             <TextBlock Text="{x:Bind Player.Title, Mode=OneWay}" Foreground="{ThemeResource NowPlayingTextBrush}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
-            <TextBlock Text="{x:Bind Player.Artist, Mode=OneWay}" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <controls:DiscoveryBadge Margin="0,0,6,0" OnCover="True" Visibility="{x:Bind Player.IsDiscovery, Mode=OneWay}" />
+                <TextBlock Grid.Column="1" Text="{x:Bind Player.Artist, Mode=OneWay}" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" Style="{StaticResource CaptionTextBlockStyle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            </Grid>
             <Slider
                 x:Name="Scrubber"
                 Margin="0,2,0,-6"

@@ -82,6 +82,7 @@ struct MiniPlayer: View {
                     // A tiny mark of the service it plays from, then the artist.
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         PlayingServiceMark(track: track).font(.caption2.weight(.semibold))
+                        if player.currentEntry?.isDiscovery == true { DiscoveryBadge() }
                         Text(track.artistLine).font(.caption).lineLimit(1)
                     }
                     .foregroundStyle(.secondaryText)

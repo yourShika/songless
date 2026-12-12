@@ -1598,5 +1598,21 @@
   "kind": "fix",
   "commit": "",
   "text": "Flow: when two tempos don't fit, the song leaves through a filter instead of repeating its last beat"
+ },
+ {
+  "app": "ios",
+  "version": "1.73.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Shuffle + at discovered songs, also in the queue; a Canvas found for more songs; lyrics back to the top"
+ },
+ {
+  "app": "windows",
+  "version": "1.46.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Shuffle + at discovered songs, also in the queue; a Canvas found for more songs; volume, repeat and the queue in full screen, the cover always on its left; lyrics back to the top"
  }
 ]

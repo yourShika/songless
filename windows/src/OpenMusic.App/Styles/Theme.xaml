@@ -207,6 +207,36 @@
     <Style x:Key="ModeMarkStyle" TargetType="Shape">
         <Setter Property="Fill" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
     </Style>
+    <!-- "Shuffle +" at the playing song (Controls/DiscoveryBadge): in the bar, and over the song's colors. -->
+    <Style x:Key="DiscoveryBadgeStyle" TargetType="Grid">
+        <Setter Property="Padding" Value="6,1,7,2" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Background" Value="{ThemeResource ControlFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+    </Style>
+    <Style x:Key="DiscoveryBadgeTextStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+    </Style>
+    <Style x:Key="DiscoveryBadgeGlyphStyle" TargetType="FontIcon">
+        <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+    </Style>
+    <Style x:Key="DiscoveryBadgeOnCoverStyle" TargetType="Grid">
+        <Setter Property="Padding" Value="8,3" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Background" Value="{ThemeResource NowPlayingChipBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource NowPlayingCardBorderBrush}" />
+    </Style>
+    <Style x:Key="DiscoveryBadgeOnCoverTextStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{ThemeResource NowPlayingTextBrush}" />
+    </Style>
+    <Style x:Key="DiscoveryBadgeOnCoverGlyphStyle" TargetType="FontIcon">
+        <Setter Property="Foreground" Value="{ThemeResource NowPlayingTextBrush}" />
+    </Style>
     <Style x:Key="PlayPauseButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
         <Setter Property="Width" Value="40" />
         <Setter Property="Height" Value="40" />

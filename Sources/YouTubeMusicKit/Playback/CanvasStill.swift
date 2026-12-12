@@ -184,7 +184,8 @@ enum CanvasStills {
 
 /// Songs for which no usable video was found: not searched again for three days.
 enum CanvasMisses {
-    private static let key = "canvas.misses"
+    /// ("2" since the rules got wider: what was missed before is looked for again.)
+    private static let key = "canvas.misses.2"
     static let rest: TimeInterval = 3 * 86_400
     private static let lock = NSLock()
 

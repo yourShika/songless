@@ -808,6 +808,9 @@ private struct TitleRow: View {
                     PlayingServiceMark(track: track, showsName: large)
                         .font(large ? .footnote.weight(.semibold) : .caption.weight(.semibold))
                         .foregroundStyle(.white.opacity(0.5))
+                    if let entry = model.player.currentEntry, entry.isDiscovery, entry.track.id == track.id {
+                        DiscoveryBadge().foregroundStyle(.white.opacity(0.85))
+                    }
                     Button { model.goToArtist(track) } label: {
                         Text(track.artistLine)
                             .font(large ? .body.weight(.medium) : .subheadline)

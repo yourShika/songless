@@ -146,37 +146,43 @@ extension YouTubeMusicProvider {
         }
         // An official video of its own needs no search.
         if !picks.isEmpty, track.extra["musicVideoType"] == "MUSIC_VIDEO_TYPE_OMV" { return picks }
-        let query = CanvasMatching.query(for: track)
-        let found: [Track]
-        do {
-            found = try await client.searchVideos(query)
-        } catch {
-            YouTubeBotCheck.note(error.localizedDescription)
-            diag("canvas", "\(track.title): video search failed (\(error.localizedDescription))")
-            return picks.isEmpty ? nil : picks
+        for query in CanvasMatching.queries(for: track) {
+            let found: [Track]
+            do {
+                found = try await client.searchVideos(query)
+            } catch {
+                YouTubeBotCheck.note(error.localizedDescription)
+                diag("canvas", "\(track.title): video search failed (\(error.localizedDescription))")
+                return picks.isEmpty ? nil : picks
+            }
+            let (ranked, rejected) = CanvasMatching.rank(found.filter(\.isPlayable), for: track)
+            var counts: [String: Int] = [:]
+            for r in rejected { counts[r.why.components(separatedBy: " (").first ?? r.why, default: 0] += 1 }
+            let summary = counts.sorted { $0.value > $1.value }.map { "\($0.value) \($0.key)" }.joined(separator: ", ")
+            diag("canvas", "\(track.title): \"\(query)\" gave \(found.count) videos, \(ranked.count) usable\(summary.isEmpty ? "" : "; turned down: \(summary)")")
+            for pick in ranked.prefix(3) {
+                diag("canvas", "  candidate \(pick.video.providerID) \(pick.video.extra["musicVideoType"]?.replacingOccurrences(of: "MUSIC_VIDEO_TYPE_", with: "") ?? "?") \(pick.video.title) – \(pick.video.artistLine) (\(pick.why))")
+            }
+            for r in rejected.prefix(3) where !r.why.hasPrefix("title differs") && !r.why.hasPrefix("artist missing") {
+                diag("canvas", "  not \(r.video.providerID) \(r.video.title): \(r.why)")
+            }
+            // The next search only when this one found nothing.
+            if !ranked.isEmpty { return picks + ranked }
         }
-        let (ranked, rejected) = CanvasMatching.rank(found.filter(\.isPlayable), for: track)
-        var counts: [String: Int] = [:]
-        for r in rejected { counts[r.why.components(separatedBy: " (").first ?? r.why, default: 0] += 1 }
-        let summary = counts.sorted { $0.value > $1.value }.map { "\($0.value) \($0.key)" }.joined(separator: ", ")
-        diag("canvas", "\(track.title): \"\(query)\" gave \(found.count) videos, \(ranked.count) usable\(summary.isEmpty ? "" : "; turned down: \(summary)")")
-        for pick in ranked.prefix(3) {
-            diag("canvas", "  candidate \(pick.video.providerID) \(pick.video.extra["musicVideoType"]?.replacingOccurrences(of: "MUSIC_VIDEO_TYPE_", with: "") ?? "?") \(pick.video.title) – \(pick.video.artistLine) (\(pick.why))")
-        }
-        for r in rejected.prefix(3) where !r.why.hasPrefix("title differs") && !r.why.hasPrefix("artist missing") {
-            diag("canvas", "  not \(r.video.providerID) \(r.video.title): \(r.why)")
-        }
-        return picks + ranked
+        return picks
     }
 
     /// Set by the app while the network is expensive (cellular, Low Data Mode): Canvas clips are cut from 720p instead
     /// of 1080p, about half the bytes.
     nonisolated(unsafe) public static var canvasOnExpensiveNetwork = false
 
-    /// A short loop from the song's video, or nil when it has none worth showing. Asks YouTube's player at most once per
-    /// lookup: it tries the best candidate not turned down before; one whose picture doesn't move (a still with the song
-    /// under it), is black, or that YouTube won't give (age gate, removed) is remembered, and the next candidate is tried
-    /// on a later play. A song without any (or whose video had nothing to cut) is not looked up again for three days;
+    /// How many candidates one lookup tries: each is a player request.
+    private static let canvasTries = 2
+
+    /// A short loop from the song's video, or nil when it has none worth showing. Asks YouTube's player at most twice per
+    /// lookup: it tries the best candidates not turned down before; one whose picture doesn't move (a still with the song
+    /// under it), is black, or that YouTube won't give (age gate, removed) is remembered, and the next candidate is tried,
+    /// at the latest on a later play. A song without any (or whose video had nothing to cut) is not looked up again for three days;
     /// only a network failure or the bot check is tried again sooner. Cut clips are kept by video id.
     public func canvasClip(for track: Track) async -> CanvasClip? {
         let folder = Self.canvasFolder
@@ -274,39 +280,38 @@ extension YouTubeMusicProvider {
         }
         guard let candidates = await canvasCandidates(for: track) else { return nil }
         try? FileManager.default.removeItem(at: Self.cachesFolder.appendingPathComponent("Canvas", isDirectory: true)) // the old 480p clips
-        // One candidate per lookup (one player request): the best one not turned down before.
+        // The best ones not turned down before, two per lookup (two player requests).
         let untried = candidates.filter { !CanvasStills.contains($0.video.providerID) }
         if untried.count < candidates.count {
             diag("canvas", "\(track.title): \(candidates.count - untried.count) candidate(s) turned down before, skipped")
         }
-        guard let pick = untried.first else {
-            CanvasMisses.remember(key)
-            diag("canvas", "no music video for \(track.title) (\(candidates.count) candidates); not looking again for 3 days")
-            return nil
-        }
-        let id = pick.video.providerID
-        switch await cutCanvas(id, for: track, checkStill: true) {
-        case .clip(let clip):
-            diag("canvas", "\(track.title): Canvas from \(id) \(pick.video.title) (\(pick.why))")
-            return clip
-        case .still(let why), .refused(let why):
-            // Turned down for good (also a video YouTube won't give: age gate, removed, blocked here).
-            CanvasStills.remember(id)
-            if untried.count > 1 {
-                diag("canvas", "\(track.title): \(id) \(why); the next candidate is tried on a later play")
-            } else {
-                CanvasMisses.remember(key)
-                diag("canvas", "\(track.title): \(id) \(why); no other candidate, not looking again for 3 days")
+        // More than that are left: the next play goes on with them.
+        var rests = untried.count <= Self.canvasTries
+        for pick in untried.prefix(Self.canvasTries) {
+            if Task.isCancelled { return nil }
+            let id = pick.video.providerID
+            switch await cutCanvas(id, for: track, checkStill: true) {
+            case .clip(let clip):
+                diag("canvas", "\(track.title): Canvas from \(id) \(pick.video.title) (\(pick.why))")
+                return clip
+            case .still(let why), .refused(let why):
+                // Turned down for good (also a video YouTube won't give: age gate, removed, blocked here).
+                CanvasStills.remember(id)
+                diag("canvas", "\(track.title): \(id) \(why)")
+            case .noVideo(let why):
+                // Nothing to cut in this answer, which depends on YouTube's answer more than the video: not turned down,
+                // but the song rests.
+                rests = true
+                diag("canvas", "\(track.title): \(id) \(why)")
+            case .failed(let why):
+                // A network failure or the bot check: the same candidate is tried again on a later play.
+                diag("canvas", "\(track.title): \(id) failed (\(why))")
+                return nil
             }
-        case .noVideo(let why):
-            // Nothing to cut in this answer, which depends on YouTube's answer more than the video: the video isn't
-            // turned down, the song rests.
-            CanvasMisses.remember(key)
-            diag("canvas", "\(track.title): \(id) \(why); not looking again for 3 days")
-        case .failed(let why):
-            // A network failure or the bot check: the same candidate is tried again on a later play.
-            diag("canvas", "\(track.title): \(id) failed (\(why))")
         }
+        guard rests else { return nil }
+        CanvasMisses.remember(key)
+        diag("canvas", "no music video for \(track.title) (\(candidates.count) candidates); not looking again for 3 days")
         return nil
     }
 

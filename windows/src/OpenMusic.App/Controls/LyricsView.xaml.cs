@@ -248,9 +248,17 @@ public sealed partial class LyricsView : UserControl
     /// <summary>Scrolls so line <paramref name="index"/> sits at <see cref="Anchor"/> of the view.</summary>
     public void ScrollTo(int index, bool animate)
     {
-        if (index < 0 || index >= ViewModel.LyricLines.Count) return;
+        if (index >= ViewModel.LyricLines.Count) return;
+        // Before the first line (the song starts over, or was wound back into its intro): the top. Lyrics without times
+        // never have a line, and stay where they were scrolled to.
+        if (index < 0 && ViewModel.CurrentLyrics is not { IsSynced: true }) return;
         FindLines();
         if (_scroller is null || _scroller.ViewportHeight <= 0) return;
+        if (index < 0)
+        {
+            MoveTo(0, animate);
+            return;
+        }
         if (Lines.ContainerFromIndex(index) is not UIElement container)
         {
             Lines.ScrollIntoView(ViewModel.LyricLines[index], ScrollIntoViewAlignment.Leading);
@@ -260,12 +268,16 @@ public sealed partial class LyricsView : UserControl
         }
         var top = container.TransformToVisual((UIElement)_scroller.Content).TransformPoint(default).Y;
         var target = Math.Max(0, top - _scroller.ViewportHeight * Anchor);
-        target = Math.Min(target, _scroller.ScrollableHeight);
+        MoveTo(Math.Min(target, _scroller.ScrollableHeight), animate);
+    }
+
+    private void MoveTo(double target, bool animate)
+    {
         if (animate && Motion.Enabled) Glide(target);
         else
         {
             StopGlide();
-            _scroller.ChangeView(null, target, null, true);
+            _scroller!.ChangeView(null, target, null, true);
         }
         FadeEdges();
     }

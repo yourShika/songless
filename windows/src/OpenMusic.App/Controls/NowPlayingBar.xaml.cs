@@ -218,6 +218,7 @@ public sealed partial class NowPlayingBar : UserControl
         Center.Width = width switch { >= 1280 => 560, >= 1000 => 440, >= 880 => 360, _ => 300 };
         // The song's title trims before the heart beside it would be pushed under the transport.
         TrackButton.MaxWidth = Math.Max(140, (width - Center.Width - 28 - 24) / 2 - 44);
+        Discovery.Short = TrackButton.MaxWidth < 260;
     }
 
     // MARK: Volume

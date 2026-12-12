@@ -148,10 +148,10 @@ private struct SyncedLyrics: View {
             }
             .onChange(of: active) { _, index in
                 if placedInstantly { placedInstantly = false; return }
-                guard let index else { return }
                 if let manualScrollAt, Date().timeIntervalSince(manualScrollAt) < 4 { return }
                 manualScrollAt = nil
-                withAnimation(.smooth(duration: 0.6)) { proxy.scrollTo(index, anchor: Self.anchor) }
+                // No line yet (the song starts over, or was wound back into its intro): the top.
+                withAnimation(.smooth(duration: 0.6)) { proxy.scrollTo(index ?? 0, anchor: Self.anchor) }
             }
         }
     }
@@ -699,12 +699,13 @@ private struct QueueRow<Handle: Gesture>: View {
                 .clipShape(.rect(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 1) {
                 Text(entry.track.displayTitle).foregroundStyle(.white).lineLimit(1)
-                Text(entry.track.artistLine).font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    // Shuffle & Discover put this song in, it isn't from the playlist.
+                    if entry.isDiscovery { DiscoveryBadge().foregroundStyle(.white.opacity(0.85)) }
+                    Text(entry.track.artistLine).font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
-            if entry.isDiscovery {
-                Image(systemName: "sparkle").font(.caption).foregroundStyle(.white.opacity(0.75)).accessibilityLabel("Discovered for you")
-            }
             if entry.isAutoplay {
                 Image(systemName: "dot.radiowaves.left.and.right").font(.caption).foregroundStyle(.white.opacity(0.5)).accessibilityLabel("Autoplay")
             }
