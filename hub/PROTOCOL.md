@@ -530,6 +530,61 @@ Refusals are `{ error }`: `ended` (410), `link`, `join` (401), `blocked` (403), 
 - A blocked guest can't come back under another name from the same address. Names, wishes and votes live in memory only
   and are gone with the end: by the host, after the chosen hours, or when the hub stops.
 
+## 7c. Playing in sync
+
+Paired devices can play the same song at the same time. A hub that can do it says so with `"sync"` in
+`welcome.features`; with an older one, show nothing of it. The hub keeps the queue, the song, the place and the moment;
+every device loads the songs itself with its own account. No sound passes through the hub. One group at a time, with up
+to 16 devices; it starts only when somebody asks for it.
+
+| Type | `data` | Reply `ok` data | Errors |
+| --- | --- | --- | --- |
+| `sync.start` | `{ queue, index, positionMs, isPlaying, repeat?, delayMs }` | `{ sync: SyncState }` | `syncBusy` (others play together: join them), `badRequest` |
+| `sync.join` | `{ delayMs }` | `{ sync: SyncState }` with the queue. A member may ask again | `noSync` |
+| `sync.leave` | none | none | |
+| `sync.set` | `{ baseRev?, queue?, index?, positionMs?, isPlaying?, repeat? }`: another song or place, play or pause, for everyone; what isn't there stays | none | `noSync`, `syncStale`, `badRequest` |
+| `sync.queue` | `{ baseRev, queue, index, repeat? }`: the queue around the song changed, it plays on. `baseRev`: the `queueRev` it was made from | none | `noSync`, `syncStale`, `badRequest` |
+| `sync.report` | `{ rev, status: loading \| ready \| cannot, reason?, delayMs }`: how this device gets on with cue `rev` | none | `noSync` |
+
+The hub sends `sync.changed` `{ sync: SyncState | null }` to **every** device at each change, and after the `welcome`
+when a group is open. `null`: nobody plays together any more.
+
+`SyncState`: `{ id, seq, rev, phase, index, positionMs, at?, repeat, queueRev, queue?, track?, lead, members }`.
+
+- `seq` grows with every state sent: drop one that isn't newer than the last one read. `rev` grows with every cue (another
+  song or place, play, pause); reports and a `baseRev` that belong to an older one don't count.
+- `queue` comes only to members, and only when they don't have this `queueRev` yet (at most 500 songs).
+- `members`: `[{ deviceId, status, reason?, delayMs }]`; `status` is `loading`, `ready`, `cannot` (`reason`: `service`,
+  `notTimed`, `otherVersion`, `failed`; it waits for the next song) or `away` (not connected; back in when it returns
+  within 5 minutes).
+- `lead` is the member that fills the queue up (Autoplay). The others don't, or the songs would come twice.
+
+One cue:
+
+1. `phase: cueing`: the song at `index` is to play from `positionMs`. Every member loads it, stands at that place without
+   a sound and reports `ready` (or `cannot`).
+2. When all of them have answered, or 6 s after the first `ready`, the hub sends `phase: playing` with `at`, 400 ms ahead
+   and in hub time: `positionMs` is **heard** at `at`. A device that gets ready later comes in at
+   `positionMs + (hubNow − at)`.
+3. `phase: paused`: everyone stands still at `positionMs`.
+
+At the end of a song, every device sends `sync.set` with the next `index` and `baseRev`; the first one counts, the others
+get `syncStale` and follow the next `sync.changed`. When nobody reports anything the hub itself goes on 8 s after the
+song's length. A song nobody can play is skipped.
+
+**The clocks.** `ping`s give the offset: `serverTime − (sent + received) / 2` on a clock of the device's own that never
+jumps. Take several, keep the faster half and use their median (`SyncClock`): about five before the start, then one every
+5 s. `delayMs` (the listener's setting for a speaker that sounds late) makes the device play that much ahead; the others
+only see it.
+
+**Staying together.** Four times a second compare the place with `positionMs + hubNow − at + delayMs` (`SyncCorrector`).
+Under 40 ms: nothing. More: play at most 2 % faster or slower until it fits, or hop when the player can't change its
+speed without a gap (Windows). Over 800 ms (Windows: 400): jump. What would move the songs' lengths apart rests meanwhile
+on every device: crossfades, Flow, Skip Silence, a song's own tempo and its own start and end.
+
+Two more commands (section 8) are for the group: `syncJoin` asks a device to play along, `syncLeave` to stop. Both
+clients test the same cases in `Tests/SonglessLogicTests/Fixtures/sync.json`.
+
 ## 8. Commands
 
 | `kind` | Fields | The target should |
@@ -554,6 +609,8 @@ show a button for it. The hub refuses one with `commandFailed` and reason `unsup
 | `queueAdd` | `tracks` (1–500) | Put the songs where its own "Add to Queue" puts them |
 | `playIndex` | `index` ≥ 0, `track` | Play that entry of its queue |
 | `queueRemove` | `index` ≥ 0, `track` | Take that entry out of its queue, never the current one |
+| `syncJoin` | | Play along with the group (section 7c). The result says only that it was told |
+| `syncLeave` | | Stop playing along |
 
 `index` is the entry's place in the device's **whole** queue (`queue.start + i`) and `track` the song the sender saw there.
 The queue may have moved on since: the target takes the entry at `index` when it is that song, else the same song nearest
@@ -657,6 +714,7 @@ the truth.
 | `invalidCode` | pairing | Wrong, used or expired code |
 | `tooManyDevices` | pairing | |
 | `partyBusy`, `noParty`, `partyUnavailable` | party | Another device has a party here / this device has none / none can open |
+| `syncBusy`, `noSync`, `syncStale` | sync | Others already play together / nobody does, or not this device / the group has moved on |
 | `internal` | any | A bug in the hub |
 
 ## 13. Limits
