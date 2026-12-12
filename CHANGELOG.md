@@ -145,6 +145,7 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.46.02** · 2026-12-12 · Fix: Leaving full screen keeps the lyrics and Playing Next on screen in Now Playing
 - **1.46.01** · 2026-12-12 · Fix: Shuffle & Discover also puts songs between Autoplay's, shuffle reorders a queue that is only Autoplay, Clear empties it, and the queue no longer blinks on every change
 - **1.46.00** · 2026-12-12 · New: Shuffle + at discovered songs, also in the queue; a Canvas found for more songs; volume, repeat and the queue in full screen, the cover always on its left; lyrics back to the top
 - **1.45.02** · 2026-12-12 · Fix: Flow: when two tempos don't fit, the song leaves through a filter instead of repeating its last beat

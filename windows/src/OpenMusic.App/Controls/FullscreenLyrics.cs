@@ -215,6 +215,12 @@ internal sealed partial class FullscreenLyrics : Grid
         _canvas.SetVisible(false);
     }
 
+    /// <summary>The song's lyrics are on screen (not for a song without any).</summary>
+    public bool ShowsLyrics => IsOpen && !_alone;
+
+    /// <summary>Playing Next is on screen, on the right.</summary>
+    public bool ShowsQueue => IsOpen && _queue.Visibility == Visibility.Visible;
+
     private bool HasRoomForQueue => ActualWidth is 0 or >= 1200;
 
     private void ShowQueue(bool show)
