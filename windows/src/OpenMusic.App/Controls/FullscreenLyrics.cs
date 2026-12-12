@@ -52,6 +52,7 @@ internal sealed partial class FullscreenLyrics : Grid
     private bool _alone;
     private Button? _play;
     private readonly CanvasLayer _canvas;
+    private readonly TracklistRow _set = new("Fullscreen") { Margin = new Thickness(0, 12, 0, 0) };
     private readonly PlayerViewModel _player = App.Services.PlayerViewModel;
 
     public event Action? CloseRequested;
@@ -104,6 +105,9 @@ internal sealed partial class FullscreenLyrics : Grid
         times.Children.Add(_position);
         times.Children.Add(_remaining);
         _side.Children.Add(times);
+        TracklistMarks.Attach(_seek);
+        _set.Toggled += SizeCover;
+        _side.Children.Add(_set);
 
         var transport = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
         _shuffle.Click += (_, _) => _player.CycleShuffle();
@@ -492,7 +496,7 @@ internal sealed partial class FullscreenLyrics : Grid
     {
         var queue = _queue.Visibility == Visibility.Visible;
         // Below it: the title, the progress, the transport and the volume.
-        var size = Math.Clamp(Math.Min(ActualWidth * (queue ? 0.25 : 0.3), Math.Min(ActualHeight * 0.48, ActualHeight - 480)), 180, 600);
+        var size = Math.Clamp(Math.Min(ActualWidth * (queue ? 0.25 : 0.3), Math.Min(ActualHeight * 0.48, ActualHeight - 480 - (_set.IsShown ? 58 : 0))), 180, 600);
         _coverBox.Width = _coverBox.Height = size;
         _side.MaxWidth = Math.Max(size, 360);
     }

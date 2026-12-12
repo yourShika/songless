@@ -96,7 +96,7 @@ struct TracklistSheet: View {
             Group {
                 if let list = model.currentTracklist {
                     let words = YourMusicResults.words(query)
-                    let shown = list.entries.indices.filter { YourMusicResults.matches(words, list.entries[$0].text) }
+                    let shown = list.entries.indices.filter { words.isEmpty || YourMusicResults.matches(words, list.entries[$0].text) }
                     let current = list.index(at: player.currentTime)
                     ScrollViewReader { proxy in
                         List(shown, id: \.self) { i in row(list.entries[i], number: i + 1, isCurrent: i == current) }

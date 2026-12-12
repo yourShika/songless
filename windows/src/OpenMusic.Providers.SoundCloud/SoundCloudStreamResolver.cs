@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using OpenMusic.Core;
+using OpenMusic.Core.Support;
 
 namespace OpenMusic.Providers.SoundCloud;
 
@@ -25,6 +26,8 @@ public sealed class SoundCloudStreamResolver : IStreamResolver
         if (!forceRefresh && _cache.TryGetValue(id, out var hit) && hit.ExpiresAt is { } expiry && expiry - DateTimeOffset.UtcNow > TimeSpan.FromMinutes(1)) return hit;
         // The track itself, fresh: its authorization expires, and signed in with Go+ it lists the full song.
         var full = await _client.TrackAsync(id, ct).ConfigureAwait(false);
+        // A long set lists its songs there: nothing more is asked for.
+        TracklistStore.Note(full.Description, full.Duration / 1000.0, $"{ProviderId.SoundCloud.RawValue()}:{id}");
         if (Pick(full.Transcodings) is not { } pick)
         {
             _log?.Invoke($"soundcloud: no playable stream for {id}: {string.Join(", ", full.Transcodings.Select(t => $"{t.Protocol} {t.MimeType}"))}");

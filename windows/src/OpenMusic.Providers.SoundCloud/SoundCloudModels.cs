@@ -100,6 +100,8 @@ internal sealed record SCTrack(string Id)
     public bool? PublisherExplicit { get; init; }
     public IReadOnlyList<SCTranscoding> Transcodings { get; init; } = [];
     public string? TrackAuthorization { get; init; }
+    /// <summary>What the uploader wrote, where long sets list their songs (<c>Tracklist</c>).</summary>
+    public string? Description { get; init; }
 
     public bool IsStub => Title is null;
 
@@ -114,7 +116,7 @@ internal sealed record SCTrack(string Id)
             User = e.Prop("user") is { } u ? SCUser.From(u) : null,
             PublisherArtist = publisher?.Str("artist"), PublisherAlbum = publisher?.Str("album_title"), PublisherExplicit = publisher?.Bool("explicit"),
             Transcodings = e.Prop("media")?.Prop("transcodings").Lossy(SCTranscoding.From) ?? [],
-            TrackAuthorization = e.Str("track_authorization"),
+            TrackAuthorization = e.Str("track_authorization"), Description = e.Str("description"),
         };
     }
 }

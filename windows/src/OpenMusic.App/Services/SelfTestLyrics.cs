@@ -70,6 +70,12 @@ internal static class SelfTestLyrics
             case "lights-state":
                 foreach (var lights in All<SoundPictureView>(ShellPage.Current.XamlRoot.Content)) Log.Info($"selftest: lights {lights.DebugState}");
                 return true;
+            case "tracklist":
+                // As if the song playing were a set whose uploader listed its songs.
+                var length = App.Services.Player.Duration ?? App.Services.Player.Current!.Duration ?? 240;
+                var names = new (string Title, string? Artist)[] { ("Intro", null), ("First Test Song", "Sample Artist"), ("Second Test Song (Sample Remix)", "Another Artist"), ("ID", "ID"), ("Golden", null), ("A Test Song With a Rather Long Name to See Where It Ends", "Sample Artist"), ("Last Test Song", "Third Artist") };
+                OpenMusic.Core.Support.TracklistStore.Shared.Put(new([.. names.Select((s, i) => new OpenMusic.Core.Support.TracklistEntry(Math.Round(i * length / names.Length), s.Title, s.Artist))]), App.Services.Player.Current!.Id);
+                return true;
             case "lyrics-search":
                 // "lyrics-search <words>": keeps neutral lines for two songs, then searches for the words.
                 foreach (var song in App.Services.Player.Queue.Select(q => q.Track).DistinctBy(t => t.Id).Take(2))

@@ -270,8 +270,10 @@ public sealed partial class AppServices
         // Private Session (iOS AppModel: player.isPrivate, discord.privacyChanged), and its end on time.
         Player.IsPrivate = Private.IsOn;
         Overtone.IsPrivate = () => Private.IsOn;
+        TracklistStore.Shared = new TracklistStore(options.IsDemo ? null : Path.Combine(DataDirectory, "tracklists.json")) { IsPrivate = () => Private.IsOn };
         Private.Changed += () =>
         {
+            if (!Private.IsOn) TracklistStore.Shared.DropPrivate();
             Player.IsPrivate = Private.IsOn;
             Overtone.PrivacyChanged();
             SchedulePrivateEnd();
