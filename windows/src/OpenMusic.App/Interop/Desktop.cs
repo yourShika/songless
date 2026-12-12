@@ -58,7 +58,7 @@ internal static class Desktop
         return rect;
     }
 
-    private static bool IsCloaked(IntPtr hwnd) => DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0;
+    public static bool IsCloaked(IntPtr hwnd) => DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0;
 
     // MARK: Screens
 
@@ -93,13 +93,25 @@ internal static class Desktop
     public static void MakeUntouchable(IntPtr hwnd)
     {
         var extra = GetWindowLong(hwnd, GWL_EXSTYLE);
-        SetWindowLong(hwnd, GWL_EXSTYLE, (extra | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST) & ~(WS_EX_APPWINDOW | WS_EX_EDGES));
-        // No frame of any kind.
-        SetWindowLong(hwnd, GWL_STYLE, (GetWindowLong(hwnd, GWL_STYLE) & ~(WS_CAPTION | WS_THICKFRAME)) | WS_POPUP);
+        SetWindowLong(hwnd, GWL_EXSTYLE, (extra | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST) & ~WS_EX_APPWINDOW);
+        DropFrame(hwnd);
         SetOpacity(hwnd, 0);
         var round = 2; // DWMWCP_ROUND
         DwmSetWindowAttribute(hwnd, 33, ref round, sizeof(int));
     }
+
+    /// <summary>No frame of any kind. A window without border and title bar keeps a thin one, and the Windows App SDK puts
+    /// its style back whenever it's taken away; so the window says its content goes to the edge and draws no frame.</summary>
+    private static void DropFrame(IntPtr hwnd) => Native.SetWindowSubclass(hwnd, Frameless, 1, 0);
+
+    private static readonly Native.SubclassProc Frameless = (hwnd, msg, wParam, lParam, _, _) => msg switch
+    {
+        WM_NCCALCSIZE when wParam != IntPtr.Zero => IntPtr.Zero,
+        WM_NCPAINT => IntPtr.Zero,
+        WM_NCACTIVATE => 1,
+        _ => Native.DefSubclassProc(hwnd, msg, wParam, lParam),
+    };
+    private const uint WM_NCCALCSIZE = 0x83, WM_NCPAINT = 0x85, WM_NCACTIVATE = 0x86;
 
     public static bool IsUntouchable(IntPtr hwnd)
     {
@@ -141,9 +153,8 @@ internal static class Desktop
         }
     }
 
-    private const int GWL_STYLE = -16, GWL_EXSTYLE = -20, WS_CAPTION = 0xC00000, WS_THICKFRAME = 0x40000, WS_POPUP = unchecked((int)0x80000000);
+    private const int GWL_STYLE = -16, GWL_EXSTYLE = -20, WS_CAPTION = 0xC00000;
     /// <summary>WS_EX_DLGMODALFRAME, WINDOWEDGE, CLIENTEDGE and STATICEDGE.</summary>
-    private const int WS_EX_EDGES = 0x1 | 0x100 | 0x200 | 0x20000;
     private const int WS_EX_TOPMOST = 0x8, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_APPWINDOW = 0x40000, WS_EX_LAYERED = 0x80000,
         WS_EX_NOREDIRECTIONBITMAP = 0x200000, WS_EX_NOACTIVATE = 0x8000000;
     private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, DWMWA_CLOAKED = 14;

@@ -49,8 +49,8 @@ public sealed partial class SongOverlayWindow : Window
         presenter.IsResizable = presenter.IsMaximizable = presenter.IsMinimizable = false;
         presenter.IsAlwaysOnTop = true;
         AppWindow.SetPresenter(presenter);
-        AppWindow.IsShownInSwitchers = false;
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        // Also keeps it out of the taskbar and Alt+Tab (AppWindow.IsShownInSwitchers asks Explorer, which can refuse).
         Desktop.MakeUntouchable(_hwnd);
         _hide.Tick += (_, _) =>
         {

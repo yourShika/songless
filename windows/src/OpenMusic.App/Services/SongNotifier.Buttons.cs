@@ -62,8 +62,11 @@ internal sealed partial class SongNotifier
     /// <summary>Debug self-test: a button on the notification about the song playing now (demo runs show none).</summary>
     internal void TestClick(NotificationAction action)
     {
+        // What Windows would get; built here, shown nowhere.
+        var builder = new AppNotificationBuilder().AddText("Test");
+        AddButtons(builder, _player.Current!);
+        Log.Info($"selftest: notification {builder.BuildNotification().Payload}");
         _shownTrack = _player.Current!;
-        // As the click arrives: through the text Windows keeps.
         Run(action, SongId(_shownTrack));
     }
 #endif

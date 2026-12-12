@@ -96,7 +96,7 @@ internal static class SelfTestLyrics
         }
     }
 
-    private static async Task GrabAsync(IntPtr hwnd, string path)
+    internal static async Task GrabAsync(IntPtr hwnd, string path)
     {
         GetClientRect(hwnd, out var rect);
         int w = rect.Right - rect.Left, h = rect.Bottom - rect.Top;
