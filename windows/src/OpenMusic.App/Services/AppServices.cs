@@ -254,6 +254,7 @@ public sealed partial class AppServices
             Transitions);
         NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
+        if (!options.IsSnapshot) _ = new SpeechDucker(Player, Engine, Settings, dispatcher);
         Overtone = new OvertoneClient(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo || options.Overtone);
         Updater = new AppUpdater(Settings, options);
         // Private Session (iOS AppModel: player.isPrivate, discord.privacyChanged), and its end on time.

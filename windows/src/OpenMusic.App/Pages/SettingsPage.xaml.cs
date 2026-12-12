@@ -213,6 +213,7 @@ public sealed partial class SettingsPage : Page
         Body.Children.Add(Card("", T("SoundCloud Previews"), T("When SoundCloud only plays a preview (Go+), play the full song from YouTube Music."),
             Toggle(values.SoundCloudPreviewFallback ?? values.SpotifyFallback, on => { values.SoundCloudPreviewFallback = on; S.Settings.Save(); }, "SoundCloudFallbackSwitch")));
         Body.Children.Add(SoundCloudStandInCard());
+        BuildDucking(values);
     }
 
     /// <summary>The speakers or headphones Songless plays on (the volume panel has the same list).</summary>

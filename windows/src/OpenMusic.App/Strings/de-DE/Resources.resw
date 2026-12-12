@@ -568,6 +568,10 @@
     <value>Strg+/ zeigt sie jederzeit</value>
     <comment>Ctrl+/ shows them any time</comment>
   </data>
+  <data name="T_116669F2" xml:space="preserve">
+    <value>Musik leiser machen</value>
+    <comment>Lower the Music</comment>
+  </data>
   <data name="T_11743F05" xml:space="preserve">
     <value>{0} Künstler</value>
     <comment>{0} artists</comment>
@@ -851,6 +855,10 @@
   <data name="T_193DC9F3" xml:space="preserve">
     <value>Songless auf diesem iPhone hat kein {0}.</value>
     <comment>Songless on this iPhone doesn't have {0}.</comment>
+  </data>
+  <data name="T_19883103" xml:space="preserve">
+    <value>Kein anderes Programm nutzt gerade die Lautsprecher</value>
+    <comment>No other program is using the speakers</comment>
   </data>
   <data name="T_19A44A4B" xml:space="preserve">
     <value>Deine anderen Geräte sehen diesen Namen.</value>
@@ -1600,6 +1608,10 @@
     <value>Neue Songs automatisch laden</value>
     <comment>Keep Downloaded</comment>
   </data>
+  <data name="T_2FFA0089" xml:space="preserve">
+    <value>Von der eingestellten Lautstärke. Songs, die die Spotify-App selbst spielt, bleiben, wie sie sind.</value>
+    <comment>Of the volume you set. Songs the Spotify app plays itself stay as they are.</comment>
+  </data>
   <data name="T_3041BE23" xml:space="preserve">
     <value>Deine Sender</value>
     <comment>Your Stations</comment>
@@ -2187,6 +2199,10 @@
   <data name="T_423B1AD0" xml:space="preserve">
     <value>Dieses Gerät wurde aus deinen Geräten entfernt. Melde dich erneut an, um zu synchronisieren.</value>
     <comment>This device was removed from your devices. Sign in again to sync.</comment>
+  </data>
+  <data name="T_42443554" xml:space="preserve">
+    <value>Wenn jemand spricht</value>
+    <comment>When Someone Speaks</comment>
   </data>
   <data name="T_426944A4" xml:space="preserve">
     <value>Playlist löschen …</value>
@@ -2904,6 +2920,10 @@
     <value>Info</value>
     <comment>About</comment>
   </data>
+  <data name="T_58F26A23" xml:space="preserve">
+    <value>{0} entfernen</value>
+    <comment>Remove {0}</comment>
+  </data>
   <data name="T_58F3AF20" xml:space="preserve">
     <value>Neu &amp; Charts</value>
     <comment>New &amp; Charts</comment>
@@ -3463,6 +3483,10 @@
   <data name="T_6A69E077" xml:space="preserve">
     <value>Zeigt ein paar Sekunden aus dem Musikvideo des Titels als Schleife hinter „Jetzt läuft“. Jeder Clip bleibt auf dem iPhone gespeichert und erscheint beim nächsten Mal sofort.</value>
     <comment>Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time.</comment>
+  </data>
+  <data name="T_6A76A5B4" xml:space="preserve">
+    <value>{0} %</value>
+    <comment>{0}%</comment>
   </data>
   <data name="T_6A8B4C6D" xml:space="preserve">
     <value>Songtexte stammen von LRCLIB (lrclib.net).</value>
@@ -4476,6 +4500,10 @@
     <value>Wird geladen</value>
     <comment>Downloading</comment>
   </data>
+  <data name="T_8D4134F9" xml:space="preserve">
+    <value>Lautstärke, während jemand spricht</value>
+    <comment>Volume While Someone Speaks</comment>
+  </data>
   <data name="T_8D8FEB37" xml:space="preserve">
     <value>Die ganze Liste wird geladen …</value>
     <comment>Loading the whole list…</comment>
@@ -4639,6 +4667,10 @@
   <data name="T_92938574" xml:space="preserve">
     <value>Kompilation</value>
     <comment>Compilation</comment>
+  </data>
+  <data name="T_929C29C6" xml:space="preserve">
+    <value>Solange jemand in Discord, TeamSpeak oder einem anderen gewählten Programm spricht, wird deine Musik leiser und kommt danach zurück. Songless schaut nur, wie laut diese Programme sind, und hört nicht mit.</value>
+    <comment>While someone speaks in Discord, TeamSpeak or another program you choose, your music gets quieter and comes back afterwards. Songless only looks at how loud these programs are; it doesn't listen in.</comment>
   </data>
   <data name="T_92C21D30" xml:space="preserve">
     <value>Zu „{0}“ hinzufügen</value>
@@ -4932,6 +4964,10 @@
     <value>Suchen und abspielen ohne Konto. Melde dich an für deine Likes, Playlists und die Künstler, denen du folgst.</value>
     <comment>Search and play without an account. Sign in for your likes, playlists and the artists you follow.</comment>
   </data>
+  <data name="T_9D3B29D8" xml:space="preserve">
+    <value>Anderes Programm</value>
+    <comment>Another Program</comment>
+  </data>
   <data name="T_9DE04614" xml:space="preserve">
     <value>{0} hat nicht geantwortet. Prüfe die Adresse oder versuche es noch einmal, sobald der Server läuft.</value>
     <comment>{0} didn't answer. Check the address, or try again once the server is running.</comment>
@@ -5183,6 +5219,10 @@
   <data name="T_A52A7736" xml:space="preserve">
     <value>Innerhalb von Alben nicht überblenden</value>
     <comment>Don't Crossfade Within Albums</comment>
+  </data>
+  <data name="T_A544F8E4" xml:space="preserve">
+    <value>Programm hinzufügen…</value>
+    <comment>Add Program…</comment>
   </data>
   <data name="T_A56038B5" xml:space="preserve">
     <value>Prüfe die Songs, bei denen Songless unsicher ist, bevor die Playlist erstellt wird.</value>
@@ -7723,6 +7763,10 @@
   <data name="T_FC321421" xml:space="preserve">
     <value>Mitternacht</value>
     <comment>Midnight</comment>
+  </data>
+  <data name="T_FC49B4AC" xml:space="preserve">
+    <value>Zeigt die Programme, die auf diesem PC gerade Ton ausgeben können. Fehlt deins, starte es zuerst.</value>
+    <comment>Lists the programs that can be heard on this PC right now. Start yours first if it's missing.</comment>
   </data>
   <data name="T_FCCC59E0" xml:space="preserve">
     <value>Linear</value>

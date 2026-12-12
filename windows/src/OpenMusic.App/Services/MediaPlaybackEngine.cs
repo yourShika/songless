@@ -143,8 +143,9 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         if (_fade is null && _flowRun is not { Started: true }) Active.Volume = Level(_active);
     }
 
-    /// <summary>A player's volume: the listener's, its song's loudness (Sound Check) and the fade it is in.</summary>
-    private double Level(int slot, double fade = 1) => Loudness.PlayerVolume(_volume, _loudness[slot], _normalizationEnabled, fade);
+    /// <summary>A player's volume: the listener's, its song's loudness (Sound Check), the fade it is in, and lower while
+    /// someone speaks (<see cref="DuckGain"/>).</summary>
+    private double Level(int slot, double fade = 1) => Loudness.PlayerVolume(_volume, _loudness[slot], _normalizationEnabled, fade) * _duck;
 
     /// <summary>For the self-test: both players' volumes, the playing one first.</summary>
     internal string Levels => FormattableString.Invariant($"{Active.Volume:F3} {Other.Volume:F3} at {Active.PlaybackSession.Position.TotalSeconds:F2}s");
