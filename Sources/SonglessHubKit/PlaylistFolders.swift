@@ -197,10 +197,10 @@ public final class PlaylistFolders {
     /// title).
     public func playlists(in folder: String) -> [PlaylistRef] {
         guard folderRecords.contains(folder) else { return [] }
-        return places.all.filter { $0.value.folder == folder }
-            .map { (ref: PlaylistRef(id: $0.key), title: ($0.value.title ?? "").lowercased()) }
-            .sorted { $0.title != $1.title ? $0.title < $1.title : $0.ref.id < $1.ref.id }
-            .map(\.ref)
+        var found: [(id: String, title: String)] = []
+        for (id, place) in places.all where place.folder == folder { found.append((id, (place.title ?? "").lowercased())) }
+        found.sort { ($0.title, $0.id) < ($1.title, $1.id) }
+        return found.map { PlaylistRef(id: $0.id) }
     }
 
     /// Puts playlists into a folder, or takes them out of theirs (nil). A playlist is in one folder at a time.
@@ -221,10 +221,12 @@ public final class PlaylistFolders {
 
     /// A service's playlists that are pinned, in the order they were pinned. (Songless playlists: `Mix.pinned`.)
     public var pinned: [PlaylistRef] {
-        places.all.compactMap { id, place in place.pinned.map { (ref: PlaylistRef(id: id), at: $0) } }
-            .filter { $0.ref.mixID == nil }
-            .sorted { $0.at != $1.at ? $0.at < $1.at : $0.ref.id < $1.ref.id }
-            .map(\.ref)
+        var found: [(id: String, at: Int64)] = []
+        for (id, place) in places.all {
+            if let at = place.pinned, PlaylistRef(id: id).mixID == nil { found.append((id, at)) }
+        }
+        found.sort { ($0.at, $0.id) < ($1.at, $1.id) }
+        return found.map { PlaylistRef(id: $0.id) }
     }
 
     /// When a service's playlist was pinned (unix ms), to sort it among the pinned Songless playlists. Nil: it isn't.
