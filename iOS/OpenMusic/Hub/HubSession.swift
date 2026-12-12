@@ -95,6 +95,7 @@ final class HubSession {
         transitions.onLocalChange = { [weak self] in self?.library?.localChange(self?.client) }
         transitions.start()
         self.transitions = transitions
+        model.sharedRecords.onLocalChange = { [weak self] in self?.library?.localChange(self?.client) }
         if let credentials = Keychain.codable(HubCredentials.self, for: Self.credentialsKey) {
             attach(credentials)
         }

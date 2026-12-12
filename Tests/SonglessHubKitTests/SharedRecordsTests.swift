@@ -91,7 +91,7 @@ import Testing
         var seen: [String: Int64] = [:]
         var kept: [String: Int64] = [:]
         private(set) var store: SharedRecordStore!
-        var saved: [String: [String: HubJSON]] = [:]
+        var saved: HubJSON?
 
         init(_ name: String, _ world: World) {
             self.name = name

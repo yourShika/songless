@@ -76,19 +76,25 @@ public final class SharedRecordStore {
     // MARK: Backup
 
     /// The collections that go into a backup and have records: data by id, by collection.
-    public func backup() -> [String: [String: HubJSON]] {
-        var all: [String: [String: HubJSON]] = [:]
+    public func backup() -> HubJSON? {
+        var all: [String: HubJSON] = [:]
         for collection in collections where collection.isInBackup {
             let records = collection.backup()
-            if !records.isEmpty { all[collection.name] = records }
+            if !records.isEmpty { all[collection.name] = .object(records) }
         }
-        return all
+        return all.isEmpty ? nil : .object(all)
     }
 
     /// A backup's records join the ones here, the backup's wins for the same id. Returns how many changed.
     @discardableResult
-    public func restore(_ backup: [String: [String: HubJSON]]) -> Int {
-        backup.reduce(0) { sum, entry in sum + (byName[entry.key].map { $0.isInBackup ? $0.restore(entry.value) : 0 } ?? 0) }
+    public func restore(_ backup: HubJSON?) -> Int {
+        guard case .object(let all)? = backup else { return 0 }
+        var count = 0
+        for (name, records) in all {
+            guard let collection = byName[name], collection.isInBackup, case .object(let records) = records else { continue }
+            count += collection.restore(records)
+        }
+        return count
     }
 
     // MARK: The hub

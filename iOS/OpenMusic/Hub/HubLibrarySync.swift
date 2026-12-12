@@ -14,7 +14,9 @@ import SonglessHubKit
 final class HubLibrarySync {
     private weak var model: AppModel?
     private let transitions: HubTransitions?
-    private let hubID: String
+    /// Every other collection (`HubLibrarySync+Shared.swift`).
+    let shared: SharedRecordStore
+    let hubID: String
     private var pushTask: Task<Void, Never>?
     private var catchingUp = false
     /// A new welcome came while the last catch-up still ran (a quick reconnect): once more after it.
@@ -39,6 +41,7 @@ final class HubLibrarySync {
         self.model = model
         self.transitions = transitions
         self.hubID = hubID
+        shared = model.sharedRecords
         // mixes.json or play-log.json was damaged at launch: forget what the hub was known to have, so the catch-up
         // fetches everything again and the hub fills in what this iPhone lost (the newest version still wins). Once.
         if model.libraryStartOver {
@@ -85,11 +88,20 @@ final class HubLibrarySync {
         UserDefaults.standard.set(on, forKey: "hub.library.\(hubID).share")
     }
 
-    /// The hub revision this iPhone has seen.
+    /// The hub revision this iPhone has seen. Kept once the shared records that came with it are on disk, so closing
+    /// Songless in between loses nothing: they are fetched again.
     private var revision: Int64 {
-        get { (UserDefaults.standard.object(forKey: defaultsPrefix + "revision") as? NSNumber)?.int64Value ?? 0 }
-        set { UserDefaults.standard.set(NSNumber(value: newValue), forKey: defaultsPrefix + "revision") }
+        get { seen ?? (UserDefaults.standard.object(forKey: defaultsPrefix + "revision") as? NSNumber)?.int64Value ?? 0 }
+        set {
+            seen = newValue
+            shared.whenSaved { [weak self] in
+                guard let self else { return }
+                UserDefaults.standard.set(NSNumber(value: newValue), forKey: self.defaultsPrefix + "revision")
+            }
+        }
     }
+    /// `revision` as this run knows it.
+    private var seen: Int64?
 
     /// The version (seconds) of each playlist the hub has from here or sent here: a playlist newer than that is sent.
     private var known: [String: Int64] {
@@ -115,9 +127,11 @@ final class HubLibrarySync {
         catchingUp = true
         Task {
             do {
+                try await catchUpShared(client, seen: revision)
                 var since = revision, everything = false
                 while true {
                     let page = try await client.librarySync(since: since)
+                    if page.revision < since { shared.hubStartedOver() }
                     apply(page.records, me: client.deviceId)
                     since = page.revision
                     // While everything is fetched once more, what was seen before stays seen.
@@ -208,9 +222,10 @@ final class HubLibrarySync {
                 transitionRecords.append(record)
                 knownTransitions[record.id] = max(knownTransitions[record.id] ?? 0, record.updatedAt)
             default:
-                continue  // a kind this version doesn't know
+                continue  // in `shared`, or a kind this version doesn't know
             }
         }
+        shared.apply(records)
         saveMemory(since: before)
         if !removedPlays.isEmpty || clearedBefore != nil { model.playLog.applyRemote(removed: removedPlays, clearedBefore: clearedBefore) }
         if !plays.isEmpty { model.playLog.mergeRemote(plays) }
@@ -279,6 +294,7 @@ final class HubLibrarySync {
             do { try await pushMixes(client) } catch { failure = error }
             do { try await pushPlays(client) } catch { failure = failure ?? error }
             do { try await pushTransitions(client) } catch { failure = failure ?? error }
+            do { try await pushShared(client) } catch { failure = failure ?? error }
             if let failure { throw failure }
         } while pushAgain
     }
