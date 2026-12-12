@@ -65,6 +65,15 @@ public struct Mix: Identifiable, Hashable, Codable, Sendable {
         return tracks
     }
 
+    /// `tracks` with removed songs back at the offsets they had (Undo). One that is there again stays where it is.
+    public static func puttingBack(_ removed: [(offset: Int, track: Track)], into tracks: [Track]) -> [Track] {
+        var tracks = tracks
+        for (offset, track) in removed.sorted(by: { $0.offset < $1.offset }) where !tracks.contains(where: { $0.id == track.id }) {
+            tracks.insert(track, at: max(0, min(tracks.count, offset)))
+        }
+        return tracks
+    }
+
     // MARK: Between devices
 
     /// Whether another device's version replaces `local` (nil: not here): only when it is newer than the version here

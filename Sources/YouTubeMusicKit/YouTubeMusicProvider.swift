@@ -63,16 +63,36 @@ public final class YouTubeMusicProvider: MusicProvider {
 
     // MARK: Account
 
+    /// The saved credentials are in the client already (`resumeSavedSession`), with the account they belong to.
+    @ObservationIgnored private var resumed: AccountInfo?
+
+    public func resumeSavedSession() async {
+        guard authStatus == .signedOut, resumed == nil, let creds = YTMCredentials.load(),
+              let saved = Keychain.codable(AccountInfo.self, for: YTMCredentials.accountKey) else { return }
+        guard (try? await swapCredentials(creds, persist: true, store: false)) == true else { return }
+        let account = Self.identified(saved, creds)
+        resumed = account
+        authStatus = .signedIn(account)
+    }
+
     public func restoreSession() async {
         guard let creds = YTMCredentials.load() else { return }
-        _ = try? await swapCredentials(creds, persist: true, store: false)
-        let cached = Keychain.codable(AccountInfo.self, for: YTMCredentials.accountKey).map { Self.identified($0, creds) }
-        if let cached { authStatus = .signedIn(cached) }
+        var cached = resumed
+        resumed = nil
+        if cached == nil {
+            _ = try? await swapCredentials(creds, persist: true, store: false)
+            cached = Keychain.codable(AccountInfo.self, for: YTMCredentials.accountKey).map { Self.identified($0, creds) }
+            if let cached { authStatus = .signedIn(cached) }
+        }
+        let epoch = swapEpoch
         do {
             let info = Self.identified(try await client.account(), creds)
+            // Signed out or in as someone else while the answer was out.
+            guard epoch == swapEpoch else { return }
             Keychain.setCodable(info, for: YTMCredentials.accountKey)
             authStatus = .signedIn(info)
         } catch ProviderError.notSignedIn {
+            guard epoch == swapEpoch else { return }
             // Cookies expired or were revoked. Deleting them is best effort: if it fails, the next launch finds
             // them revoked again.
             _ = try? await swapCredentials(nil, persist: true, store: false)

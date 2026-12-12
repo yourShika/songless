@@ -61,6 +61,8 @@ public final class SpotifyProvider: MusicProvider {
     @ObservationIgnored var authorize: @MainActor (SpotifyRedirectTarget, @MainActor (String) -> URL) async throws -> SpotifyAuthorization
     /// Where the signed-in account summary is kept between launches. A seam for tests.
     @ObservationIgnored var saveAccount: @MainActor (AccountInfo?) -> Void = { Keychain.setCodable($0, for: Keys.account) }
+    /// The account saved at the last sign-in. A seam for tests.
+    @ObservationIgnored var savedAccount: @MainActor () -> AccountInfo? = { Keychain.codable(AccountInfo.self, for: Keys.account) }
 
     /// Who requests go out as: changes only around a swap of the API's token (`swapToken`) and when launch or a
     /// refresh learns what the saved token is, so it is right even while `authStatus` says `.signingIn`.
@@ -182,17 +184,28 @@ public final class SpotifyProvider: MusicProvider {
 
     // MARK: Account
 
+    public func resumeSavedSession() async {
+        guard authStatus == .signedOut, let saved = savedAccount(), await service.api.hasToken,
+              authStatus == .signedOut else { return }
+        settleSession(.account(id: saved.id))
+        authStatus = .signedIn(saved)
+    }
+
     public func restoreSession() async {
         guard await service.api.hasToken else {
             settleSession(.signedOut)
             return
         }
+        let epoch = swapEpoch
         do {
             let account = try await service.me()
+            // Signed out or in as someone else while the answer was out.
+            guard epoch == swapEpoch else { return }
             settleSession(.account(id: account.id))
             saveAccount(account)
             authStatus = .signedIn(account)
         } catch ProviderError.notSignedIn {
+            guard epoch == swapEpoch else { return }
             // Revoked. Deleting the saved token is best effort: if it fails, the next launch finds it revoked again.
             _ = try? await swapToken(nil, userID: nil, accountID: nil)
             saveAccount(nil)
@@ -201,7 +214,8 @@ public final class SpotifyProvider: MusicProvider {
         } catch {
             // Offline or Spotify hiccup: stay signed in with what we knew; requests refresh the token when they can.
             // Without a saved account there is no id, and nothing is cached on disk for this session.
-            let cached = Keychain.codable(AccountInfo.self, for: Keys.account) ?? AccountInfo(name: "Spotify")
+            guard epoch == swapEpoch else { return }
+            let cached = savedAccount() ?? AccountInfo(name: "Spotify")
             settleSession(.account(id: cached.id))
             authStatus = .signedIn(cached)
         }

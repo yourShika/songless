@@ -132,6 +132,15 @@ private struct Offline: Error {}
         #expect(fresh.keepingOrder(of: shown).map(\.id) == ["s", "p"])
     }
 
+    @Test func removedSongsGoBackWhereTheyWere() {
+        let all = ["A", "B", "C", "D", "E"].map { song($0, "X", id: $0) }
+        let removed = [(offset: 3, track: all[3]), (offset: 1, track: all[1])]
+        let left = [all[0], all[2], all[4]]
+        #expect(Mix.puttingBack(removed, into: left) == all)
+        #expect(Mix.puttingBack([(offset: 9, track: all[1])], into: left).last == all[1], "the list got shorter meanwhile")
+        #expect(Mix.puttingBack([(offset: 0, track: all[2])], into: left) == left, "added again meanwhile")
+    }
+
     @Test func libraryEdits() {
         let a = MediaItem.track(song("A", "X", provider: .youtubeMusic)), b = MediaItem.track(song("B", "X", provider: .spotify))
         let new = MediaItem.track(song("N", "X", provider: .spotify))
