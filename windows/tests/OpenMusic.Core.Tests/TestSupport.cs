@@ -69,6 +69,7 @@ internal sealed class FakeEngine : IDurationReportingEngine
     public float Volume { get; set; } = 1;
     public double CurrentTime { get; set; }
     public double? Duration { get; set; }
+    public double StartPosition { get; set; }
 
     public sealed record LoadCall(string TrackId, double StartAt, bool Autoplay);
 
@@ -80,6 +81,8 @@ internal sealed class FakeEngine : IDurationReportingEngine
     public int Stops { get; private set; }
     public List<double> Seeks { get; } = [];
     public HashSet<string> FailingIds { get; set; } = [];
+    /// <summary>What <see cref="FailingIds"/> fail with; null: an unplayable song.</summary>
+    public Exception? FailWith { get; set; }
     public bool HoldLoads { get; set; }
     private readonly List<(string Id, TaskCompletionSource Gate)> _held = [];
 
@@ -97,7 +100,7 @@ internal sealed class FakeEngine : IDurationReportingEngine
             _held.Add((track.Id, gate));
             await gate.Task;
         }
-        if (FailingIds.Contains(track.Id)) throw ProviderException.Unplayable($"fake failure for {track.Id}");
+        if (FailingIds.Contains(track.Id)) throw FailWith ?? ProviderException.Unplayable($"fake failure for {track.Id}");
         Duration = track.Duration;
         CurrentTime = startAt;
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(autoplay ? PlaybackState.Playing : PlaybackState.Paused));
@@ -166,10 +169,10 @@ internal sealed class FakeEngine : IDurationReportingEngine
         OnEvent?.Invoke(PlaybackEvent.Finished.Instance);
     }
 
-    public void FailMidTrack(string message = "stream died")
+    public void FailMidTrack(string message = "stream died", bool network = false)
     {
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Failed));
-        OnEvent?.Invoke(new PlaybackEvent.Failed(message));
+        OnEvent?.Invoke(new PlaybackEvent.Failed(message, network));
     }
 
     public void Emit(PlaybackEvent ev) => OnEvent?.Invoke(ev);
@@ -186,6 +189,8 @@ internal sealed class FakeProvider(ProviderId id = ProviderId.YouTubeMusic) : IM
     public List<Track> RadioResult { get; set; } = [];
     public List<string> RadioCalls { get; } = [];
     public bool HoldRadio { get; set; }
+    /// <summary>What radio requests fail with, null when they work.</summary>
+    public Exception? RadioError { get; set; }
     private readonly List<TaskCompletionSource> _heldRadio = [];
 
     public event PropertyChangedEventHandler? PropertyChanged { add { } remove { } }
@@ -235,13 +240,21 @@ internal sealed class FakeProvider(ProviderId id = ProviderId.YouTubeMusic) : IM
             _heldRadio.Add(gate);
             await gate.Task;
         }
+        if (RadioError is { } error) throw error;
         return RadioResult.ToList();
     }
 
-    public Task<IReadOnlyList<Track>> RadioAsync(string seedId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<Track>> RadioAsync(string seedId, CancellationToken ct = default)
     {
         RadioCalls.Add(seedId);
-        return Task.FromResult<IReadOnlyList<Track>>(RadioResult.ToList());
+        if (HoldRadio)
+        {
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _heldRadio.Add(gate);
+            await gate.Task;
+        }
+        if (RadioError is { } error) throw error;
+        return RadioResult.ToList();
     }
 
     public Task<Lyrics?> LyricsAsync(Track track, CancellationToken ct = default) => Task.FromResult<Lyrics?>(null);

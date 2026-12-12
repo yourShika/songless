@@ -110,7 +110,7 @@ public class StandInTests
         spotify.Engine.FailingIds = [tracks[0].Id];
         var failed = new List<string>();
         player.Substitute = (_, _) => Task.FromResult<Track?>(null);
-        player.OnLoadFailure = (track, _) => failed.Add(track.Id);
+        player.OnLoadFailure = f => failed.Add(f.Track.Id);
         player.Play(tracks);
         Assert.True(await WaitUntil(() => player.Current?.Id == tracks[1].Id && player.State == PlaybackState.Playing));
         Assert.Equal([tracks[0].Id], failed);

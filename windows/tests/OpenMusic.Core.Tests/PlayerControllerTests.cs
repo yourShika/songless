@@ -627,23 +627,18 @@ public class PlayerControllerTests
     });
 
     [Fact]
-    public void UnshuffleAfterSkippingKeepsWhatWasHeard() => OnMain(() =>
+    public void UnshuffleAfterSkippingContinuesInAlbumOrder() => OnMain(() =>
     {
         var (player, _) = Make();
         var tracks = MakeTracks(10);
         player.Play(tracks, shuffled: true);
-        var start = player.Current!;
         player.Next();
         player.Next();
-        var heard = player.Queue.Take(player.CurrentIndex!.Value + 1).Select(e => e.Uid).ToList();
+        var current = player.CurrentEntry!;
         player.Shuffle = false;
-        // History (what was actually played) and the current entry stay put.
-        var through = player.Queue.Take(player.CurrentIndex!.Value + 1).ToList();
-        Assert.Equal(heard, through.Select(e => e.Uid));
-        // Up Next is the rest, back in album order.
-        var rest = tracks.Where(t => !through.Any(e => e.Track.Id == t.Id)).Select(t => t.Id);
-        Assert.Equal(rest, player.UpNext.Select(e => e.Track.Id));
-        Assert.Equal(start.Id, player.Queue[0].Track.Id);
+        // The current song plays on, at its place in the album: what follows there comes next.
+        Assert.Equal(current.Uid, player.CurrentEntry?.Uid);
+        Assert.Equal(tracks.Select(t => t.Id), player.Queue.Select(e => e.Track.Id));
         return Task.CompletedTask;
     });
 

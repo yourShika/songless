@@ -1,0 +1,194 @@
+using System.Globalization;
+using System.Net;
+using OpenMusic.Providers.Spotify;
+
+namespace OpenMusic.Core.Tests;
+
+/// <summary>The Connect engine against a pretend Spotify device: what it sends when our song ends, when the listener picks
+/// another song in Spotify, and when ours starts again after that.</summary>
+public class SpotifyConnectTests
+{
+    private sealed class Store : ISpotifyTokenStore
+    {
+        public SpotifyToken? Load() => new("access-1", "refresh-1", DateTimeOffset.UtcNow.AddHours(1), "scope", "0123456789abcdef0123456789abcdef");
+        public bool Save(SpotifyToken? token) => true;
+        public AccountInfo? LoadAccount() => new AccountInfo("Listener");
+        public void SaveAccount(AccountInfo? account) { }
+    }
+
+    /// <summary>The device: the song it has, where, and whether it plays.</summary>
+    private sealed class Device
+    {
+        private readonly Lock _lock = new();
+        private string _uri = "spotify:track:own";
+        private double _at;
+        private double _duration = 200;
+        private bool _playing;
+
+        public void Set(string uri, double at, double duration, bool playing = true)
+        {
+            lock (_lock) (_uri, _at, _duration, _playing) = (uri, at, duration, playing);
+        }
+
+        public HttpResponseMessage Answer(FakeHttp.Sent r)
+        {
+            lock (_lock)
+            {
+                switch (r.Method.Method, r.Path)
+                {
+                    case ("GET", "/v1/me"):
+                        return FakeHttp.Json("""{"id":"me","display_name":"Listener"}""");
+                    case ("GET", "/v1/me/player/devices"):
+                        return FakeHttp.Json("""{"devices":[{"id":"d1","name":"Speaker","type":"Speaker","is_active":true}]}""");
+                    case ("GET", "/v1/me/player"):
+                        return FakeHttp.Json(string.Create(CultureInfo.InvariantCulture,
+                            $$"""{"is_playing":{{(_playing ? "true" : "false")}},"progress_ms":{{(int)(_at * 1000)}},"item":{"duration_ms":{{(int)(_duration * 1000)}},"uri":"{{_uri}}"} }"""));
+                    case ("PUT", "/v1/me/player/pause"):
+                        _playing = false;
+                        break;
+                }
+                return FakeHttp.Status(HttpStatusCode.NoContent);
+            }
+        }
+    }
+
+    private static readonly Track Own = new() { ProviderID = "own", Provider = ProviderId.Spotify, Title = "Own", Artists = [], Duration = 200 };
+
+    private static async Task<(SpotifyConnectEngine, FakeHttp, Device, System.Collections.Concurrent.ConcurrentQueue<PlaybackEvent>)> Playing(double at)
+    {
+        var http = new FakeHttp();
+        var device = new Device();
+        http.Respond = device.Answer;
+        var provider = new SpotifyProvider(new SpotifyProviderOptions { Store = new Store(), Handler = http });
+        await provider.RestoreSessionAsync();
+        var engine = provider.Engine;
+        engine.PollInterval = 0.03;
+        var events = new System.Collections.Concurrent.ConcurrentQueue<PlaybackEvent>();
+        engine.OnEvent = events.Enqueue;
+        device.Set("spotify:track:own", at, 200);
+        await engine.LoadAsync(Own, at, autoplay: true, CancellationToken.None);
+        Assert.True(await Until(() => http.Requests.Count(r => r.Method == HttpMethod.Get && r.Path == "/v1/me/player") >= 2));
+        return (engine, http, device, events);
+    }
+
+    private static async Task<bool> Until(Func<bool> done)
+    {
+        for (var i = 0; i < 300; i++)
+        {
+            if (done()) return true;
+            await Task.Delay(10);
+        }
+        return done();
+    }
+
+    private static List<string> Commands(FakeHttp http) =>
+        [.. http.Requests.Where(r => r.Method == HttpMethod.Put).Select(r => r.Path["/v1/me/player/".Length..] + (r.Body is { Length: > 0 } body ? " " + body : ""))];
+
+    [Fact]
+    public async Task SpotifyIsPausedWhenOurSongEnds()
+    {
+        var (engine, http, device, events) = await Playing(at: 198.5);
+        var before = Commands(http).Count;
+        device.Set("spotify:track:next", 0.2, 120);
+        Assert.True(await Until(() => events.Contains(PlaybackEvent.Finished.Instance)));
+        Assert.Equal(["pause"], Commands(http).Skip(before));
+        Assert.Equal(200, engine.Duration);
+
+        // Repeat One: our song again, not the one Spotify went on to.
+        engine.Seek(0);
+        engine.Play();
+        Assert.True(await Until(() => events.Last() is PlaybackEvent.StateChanged { State: PlaybackState.Playing }));
+        Assert.Equal("""play {"uris":["spotify:track:own"],"position_ms":0}""", Commands(http)[before + 1]);
+        engine.Stop();
+    }
+
+    [Fact]
+    public async Task ASongThatStoppedByItselfNeedsNoPause()
+    {
+        var (_, http, device, events) = await Playing(at: 198.5);
+        var before = Commands(http).Count;
+        device.Set("spotify:track:own", 0, 200, playing: false);
+        Assert.True(await Until(() => events.Contains(PlaybackEvent.Finished.Instance)));
+        Assert.Equal(before, Commands(http).Count);
+    }
+
+    [Fact]
+    public async Task AfterASongPickedInSpotifyPlayStartsOursWhereItWas()
+    {
+        var (engine, http, device, events) = await Playing(at: 40);
+        device.Set("spotify:track:other", 3, 90);
+        Assert.True(await Until(() => events.LastOrDefault() is PlaybackEvent.StateChanged { State: PlaybackState.Paused }));
+        // The bar stands where our song was, with our song's length.
+        var at = engine.CurrentTime;
+        Assert.InRange(at, 40, 42);
+        await Task.Delay(60);
+        Assert.Equal(at, engine.CurrentTime);
+        Assert.Equal(200, engine.Duration);
+
+        // The other song is left alone.
+        var before = Commands(http).Count;
+        engine.Pause();
+        engine.Volume = 0.3f;
+        engine.Seek(60);
+        await Task.Delay(50);
+        Assert.Equal(before, Commands(http).Count);
+        Assert.Equal(60, engine.CurrentTime);
+
+        device.Set("spotify:track:own", 60, 200);
+        engine.Play();
+        Assert.True(await Until(() => events.Last() is PlaybackEvent.StateChanged { State: PlaybackState.Playing } or PlaybackEvent.Time));
+        Assert.True(await Until(() => Commands(http).Count >= before + 2));
+        Assert.Equal("""play {"uris":["spotify:track:own"],"position_ms":60000}""", Commands(http)[before]);
+
+        // Watched again: the next song picked there shows up too.
+        var polls = http.Requests.Count;
+        Assert.True(await Until(() => http.Requests.Count > polls + 2));
+        device.Set("spotify:track:other", 3, 90);
+        Assert.True(await Until(() => events.Last() is PlaybackEvent.StateChanged { State: PlaybackState.Paused }));
+        engine.Stop();
+    }
+
+    /// <summary>Play after a song picked in Spotify, and another service's song right after it: what Spotify still starts
+    /// goes quiet again. Another Spotify song isn't paused.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASongStartedAfterStopIsPaused(bool anotherSpotifySong)
+    {
+        var (engine, http, device, events) = await Playing(at: 40);
+        device.Set("spotify:track:other", 3, 90);
+        Assert.True(await Until(() => events.LastOrDefault() is PlaybackEvent.StateChanged { State: PlaybackState.Paused }));
+        using var asked = new ManualResetEventSlim();
+        using var answer = new ManualResetEventSlim();
+        http.Respond = r =>
+        {
+            if (r.Path == "/v1/me/player/play" && r.Body?.Contains("own", StringComparison.Ordinal) == true)
+            {
+                asked.Set();
+                answer.Wait(5000);
+            }
+            return device.Answer(r);
+        };
+        var before = Commands(http).Count;
+        var play = Task.Run(engine.Play);
+        Assert.True(asked.Wait(5000));
+        engine.Stop();
+        if (anotherSpotifySong) await engine.LoadAsync(Own with { ProviderID = "new" }, 0, autoplay: true, CancellationToken.None);
+        answer.Set();
+        await play;
+        await Task.Delay(50);
+        var sent = Commands(http).Skip(before).ToList();
+        Assert.StartsWith("play", sent[0]);
+        Assert.Equal(anotherSpotifySong ? 0 : 1, sent.Count(c => c == "pause"));
+        engine.Stop();
+    }
+
+    [Fact]
+    public async Task AFailedPauseStillEndsTheSong()
+    {
+        var (_, http, device, events) = await Playing(at: 198.5);
+        http.Respond = r => r.Path == "/v1/me/player/pause" ? FakeHttp.Status(HttpStatusCode.Forbidden) : device.Answer(r);
+        device.Set("spotify:track:next", 0.2, 120);
+        Assert.True(await Until(() => events.Contains(PlaybackEvent.Finished.Instance)));
+    }
+}

@@ -255,6 +255,9 @@ public sealed partial class PlayerViewModel : ObservableObject
             case nameof(PlayerController.IsPlaying):
                 SyncState();
                 break;
+            case nameof(PlayerController.IsWaitingForConnection):
+                SyncArtist();
+                break;
             case nameof(PlayerController.Current):
                 SyncTrack();
                 break;
@@ -291,7 +294,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         var track = _player.Current;
         HasTrack = track is not null;
         Title = track?.DisplayTitle ?? Strings.T("Not Playing");
-        Artist = track?.ArtistLine ?? "";
+        SyncArtist();
         AlbumTitle = track?.Album?.Title ?? "";
         Artwork = track?.Artwork?.Url(600);
         if (track is { Artwork: null }) _ = FillArtworkAsync(track);
@@ -319,6 +322,9 @@ public sealed partial class PlayerViewModel : ObservableObject
             _ = LoadLikedAsync(track);
         }
     }
+
+    /// <summary>The line below the title: the artists, or that the player waits for the connection.</summary>
+    private void SyncArtist() => Artist = _player.IsWaitingForConnection ? Strings.T("Waiting for connection") : _player.Current?.ArtistLine ?? "";
 
     private void SyncState()
     {

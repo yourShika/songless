@@ -17,7 +17,8 @@ public abstract record PlaybackEvent
     {
         public static Finished Instance { get; } = new();
     }
-    public sealed record Failed(string Message) : PlaybackEvent;
+    /// <summary>The song that played stopped with an error; <paramref name="IsNetwork"/>: for want of a connection.</summary>
+    public sealed record Failed(string Message, bool IsNetwork = false) : PlaybackEvent;
 }
 
 /// <summary>
@@ -41,6 +42,8 @@ public interface IPlaybackEngine
     float Volume { get; set; }
     double CurrentTime { get; }
     double? Duration { get; }
+    /// <summary>Where the current song begins when it starts over (Repeat One): its first sound with Skip Silence, else 0.</summary>
+    double StartPosition => 0;
     /// <summary>Hint for gapless playback and preloading. Engines may ignore it.</summary>
     void PrepareNext(Track? track);
 }

@@ -300,4 +300,17 @@ public class ParityTests
         Assert.Null(plain.CanvasFile);
         Assert.DoesNotContain("canvasFile", DownloadStore.Encode([song with { CanvasFile = null }]));
     }
+
+    /// <summary>Sound Check works with the file too; older downloads have no loudness and stay as they are.</summary>
+    [Fact]
+    public void DownloadsKeepTheirLoudness()
+    {
+        var song = new DownloadedSong { Track = Song("Loud", "Artist", id: "l1"), File = "youtubeMusic_l1.m4a", Bytes = 5, Date = DateTimeOffset.UnixEpoch, LoudnessDb = 6.25 };
+        var json = DownloadStore.Encode([song]);
+        Assert.Contains("\"loudnessDB\": 6.25", json);
+        Assert.Equal(6.25, DownloadStore.Decode(json).Single().LoudnessDb);
+        var old = DownloadStore.Encode([song with { LoudnessDb = null }]);
+        Assert.DoesNotContain("loudnessDB", old);
+        Assert.Null(DownloadStore.Decode(old).Single().LoudnessDb);
+    }
 }

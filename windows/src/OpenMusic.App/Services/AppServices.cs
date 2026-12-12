@@ -202,7 +202,7 @@ public sealed partial class AppServices
         foreach (var service in _providers) Player.Register(service);
         Player.Substitute = StandInAsync;
         Player.StandInAhead = StandInAheadAsync;
-        Player.OnLoadFailure = (track, why) => Log.Info($"couldn't play {track.Provider.RawValue()} song: {why}");
+        ReportPlaybackProblems();
         Player.Autoplay = Settings.Values.Autoplay;
         Player.NormalizationEnabled = Settings.Values.Normalize;
         Player.Volume = (float)Math.Clamp(Settings.Values.Volume, 0, 1);
@@ -438,7 +438,7 @@ public sealed partial class AppServices
         if (!allowed) return null;
         if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
         Track? stand;
-        if (YouTube is { } youtube) stand = await youtube.MatchSongAsync(track);
+        if (YouTube is { } youtube) stand = await youtube.MatchSongAsync(track, throwOffline: true);
         else
         {
             // The demo: the mock catalog's best match, the same way.
