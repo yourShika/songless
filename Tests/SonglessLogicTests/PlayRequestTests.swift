@@ -32,24 +32,24 @@ import Testing
 
     @Test func waitsUntilItSounds() {
         var wait = SoundWait()
-        #expect(!wait.isOver(.loads, after: 0))
-        #expect(!wait.isOver(.loads, after: 8))
-        #expect(wait.isOver(.plays, after: 8.2))
+        #expect(wait.isOver(.loads, after: 0) == false)
+        #expect(wait.isOver(.loads, after: 8) == false)
+        #expect(wait.isOver(.plays, after: 8.2) == true)
     }
 
     @Test func aPausedPlayerIsNotDone() {
         // The song from before is still paused when the action looks for the first time.
         var wait = SoundWait()
-        #expect(!wait.isOver(.quiet, after: 0))
-        #expect(!wait.isOver(.loads, after: 0.2))
+        #expect(wait.isOver(.quiet, after: 0) == false)
+        #expect(wait.isOver(.loads, after: 0.2) == false)
         // It loaded and is quiet again: it was paused, or it failed.
-        #expect(wait.isOver(.quiet, after: 1))
+        #expect(wait.isOver(.quiet, after: 1) == true)
     }
 
     @Test func givesUp() {
         var quiet = SoundWait()
-        #expect(quiet.isOver(.quiet, after: SoundWait.grace))
+        #expect(quiet.isOver(.quiet, after: SoundWait.grace) == true)
         var loading = SoundWait()
-        #expect(loading.isOver(.loads, after: SoundWait.limit))
+        #expect(loading.isOver(.loads, after: SoundWait.limit) == true)
     }
 }
