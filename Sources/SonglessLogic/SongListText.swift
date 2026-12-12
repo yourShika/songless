@@ -245,11 +245,17 @@ public enum SongListText {
         }
         guard !texts.isEmpty else { return Found() }
         // The left edge most lines share: titles and artists. Albums and lengths stand further right, numbers left of it.
-        let edge = texts.map { line in (line.x, texts.filter { abs($0.x - line.x) <= 0.025 }.count) }
-            .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }[0].0
+        var edge = 0.0, most = 0
+        for x in texts.map(\.x).sorted() {
+            let count = texts.filter { abs($0.x - x) <= 0.025 }.count
+            if count > most { (edge, most) = (x, count) }
+        }
         // An explicit mark before the artist moves the name a little to the right.
         let column = texts.filter { $0.x >= edge - 0.03 && $0.x <= edge + 0.09 }.sorted { $0.middle < $1.middle }
-        let times = lines.compactMap { line in match(Pattern.onlyTime, line.text).flatMap { PlaylistFiles.parseDuration($0[1]) }.map { (line.middle, $0) } }
+        let times: [(y: Double, time: TimeInterval)] = lines.compactMap { line in
+            guard let found = match(Pattern.onlyTime, line.text), let time = PlaylistFiles.parseDuration(found[1]) else { return nil }
+            return (line.middle, time)
+        }
         let limit = rowGap(column)
         var groups: [[SeenLine]] = []
         for line in column {
@@ -258,14 +264,12 @@ public enum SongListText {
         let heights = groups.map { $0[0].height }.sorted()
         let usual = heights[heights.count / 2]
         var found = Found()
+        var top = 1.0
         for group in groups {
             let words = group.filter { !isNoise($0.text) || match(Pattern.numberTitle, $0.text) != nil }
             guard let first = words.first else { continue }
-            if first.height > usual * 1.5 {
-                // Much larger than the songs: the playlist's name.
-                if found.songs.isEmpty, found.name == nil { found.name = first.text }
-                continue
-            }
+            // Much larger than the songs: the playlist's name.
+            if first.height > usual * 1.5 { continue }
             let row = (group[0].y - group[0].height * 0.5)...(group[group.count - 1].y + group[group.count - 1].height * 1.5)
             var song: PlaylistFileEntry
             if limit > 0 {
@@ -282,9 +286,11 @@ public enum SongListText {
                     continue
                 }
             }
-            if song.duration == nil { song.duration = times.first { row.contains($0.0) }?.1 }
+            if song.duration == nil { song.duration = times.first { row.contains($0.y) }?.time }
             found.songs.append(song)
+            top = min(top, first.y)
         }
+        found.name = texts.filter { $0.y < top && $0.height > usual * 1.5 && !isNoise($0.text) }.max { $0.height < $1.height }?.text
         found.songs = Array(found.songs.prefix(maxSongs))
         return found
     }
@@ -363,7 +369,7 @@ public enum SongListText {
         /// "1979": in a picture a title, in a text the place in the list.
         static let numberTitle = regex(#"^\d{2,4}$"#)
         static let count = regex(#"^(?:ca\. |about )?\d[\d.,\s]*\s*(?:songs?|titel|titles?|tracks?|utwor\w*|utwór|piosen\w*|lieder|min\b|std\b|godz\b|hrs?\b|h\b|likes?|saves?|followers?|gefällt).*$"#)
-        static let views = regex(#"^.*\d[\d.,\s]*\s*(?:[KMB]|Tsd\.|Mio\.|Mrd\.|tys\.|mln|mld)?\s*(?:views?|aufrufe|wyświetle\w*)\b.*$"#)
+        static let views = regex(#"^(?:\d[\d.,\s]*\s*(?:[KMB]|Tsd\.|Mio\.|Mrd\.|tys\.|mln|mld)?\s*(?:views?|aufrufe|wyświetle\w*)\b.*|vor \d+ \S+|\d+ \S+ (?:ago|temu))$"#)
     }
 
     struct Expression: @unchecked Sendable { let expression: NSRegularExpression }

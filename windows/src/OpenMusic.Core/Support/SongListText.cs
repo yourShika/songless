@@ -232,7 +232,12 @@ public static class SongListText
         var texts = lines.Where(l => l.Text.Length > 1 && !Count.IsMatch(l.Text) && (!Symbols.IsMatch(l.Text) || NumberTitle.IsMatch(l.Text))).ToList();
         if (texts.Count == 0) return new Found(null, []);
         // The left edge most lines share: titles and artists. Albums and lengths stand further right, numbers left of it.
-        var edge = texts.Select(l => (l.X, Count: texts.Count(o => Math.Abs(o.X - l.X) <= 0.025))).OrderByDescending(c => c.Count).ThenBy(c => c.X).First().X;
+        var (edge, most) = (0.0, 0);
+        foreach (var x in texts.Select(l => l.X).Order())
+        {
+            var count = texts.Count(l => Math.Abs(l.X - x) <= 0.025);
+            if (count > most) (edge, most) = (x, count);
+        }
         // An explicit mark before the artist moves the name a little to the right.
         var column = texts.Where(l => l.X >= edge - 0.03 && l.X <= edge + 0.09).OrderBy(l => l.Middle).ToList();
         var times = lines.Select(l => (l.Middle, Time: OnlyTime.Match(l.Text) is { Success: true } m ? PlaylistFiles.ParseDuration(m.Groups[1].Value) : null)).Where(t => t.Time is not null).ToList();
@@ -244,19 +249,15 @@ public static class SongListText
             else groups.Add([line]);
         }
         var usual = groups.Select(g => g[0].Height).Order().ElementAt(groups.Count / 2);
-        string? name = null;
+        var start = 1.0;
         var songs = new List<PlaylistFileEntry>();
         foreach (var group in groups)
         {
             var words = group.Where(l => !IsNoise(l.Text) || NumberTitle.IsMatch(l.Text)).ToList();
             if (words.Count == 0) continue;
             var first = words[0];
-            if (first.Height > usual * 1.5)
-            {
-                // Much larger than the songs: the playlist's name.
-                if (songs.Count == 0) name ??= first.Text;
-                continue;
-            }
+            // Much larger than the songs: the playlist's name.
+            if (first.Height > usual * 1.5) continue;
             var (top, bottom) = (group[0].Y - group[0].Height * 0.5, group[^1].Y + group[^1].Height * 1.5);
             PlaylistFileEntry song;
             if (limit > 0)
@@ -274,7 +275,9 @@ public static class SongListText
             }
             if (song.Duration is null && times.FindIndex(t => t.Middle >= top && t.Middle <= bottom) is >= 0 and var at) song = song with { Duration = times[at].Time };
             songs.Add(song);
+            start = Math.Min(start, first.Y);
         }
+        var name = texts.Where(l => l.Y < start && l.Height > usual * 1.5 && !IsNoise(l.Text)).MaxBy(l => l.Height)?.Text;
         return new Found(name, [.. songs.Take(MaxSongs)]);
     }
 
@@ -362,5 +365,5 @@ public static class SongListText
     /// <summary>"1979": in a picture a title, in a text the place in the list.</summary>
     private static readonly Regex NumberTitle = R(@"^\d{2,4}$");
     private static readonly Regex Count = R(@"^(?:ca\. |about )?\d[\d.,\s]*\s*(?:songs?|titel|titles?|tracks?|utwor\w*|utwór|piosen\w*|lieder|min\b|std\b|godz\b|hrs?\b|h\b|likes?|saves?|followers?|gefällt).*$");
-    private static readonly Regex Views = R(@"^.*\d[\d.,\s]*\s*(?:[KMB]|Tsd\.|Mio\.|Mrd\.|tys\.|mln|mld)?\s*(?:views?|aufrufe|wyświetle\w*)\b.*$");
+    private static readonly Regex Views = R(@"^(?:\d[\d.,\s]*\s*(?:[KMB]|Tsd\.|Mio\.|Mrd\.|tys\.|mln|mld)?\s*(?:views?|aufrufe|wyświetle\w*)\b.*|vor \d+ \S+|\d+ \S+ (?:ago|temu))$");
 }
