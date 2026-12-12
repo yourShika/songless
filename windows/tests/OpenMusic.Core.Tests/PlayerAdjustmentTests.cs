@@ -182,6 +182,10 @@ public class PlayerAdjustmentTests
         // Back to the start means its own.
         player.Previous();
         Assert.Equal(12.5, engine.Seeks[^1]);
+        // Or at the second the menu opened on.
+        player.StartHere(20);
+        player.EndHere(100);
+        Assert.Equal(new SongTrim(20_000, 100_000), player.CurrentTrim);
         player.SetTrim(player.Current!, SongTrim.None);
         Assert.True(player.CurrentTrim.IsEmpty);
         Assert.Contains("youtubeMusic:t0", saved!.Removed);
