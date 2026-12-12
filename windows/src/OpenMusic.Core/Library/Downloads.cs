@@ -1,0 +1,387 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using OpenMusic.Core.Support;
+
+namespace OpenMusic.Core.Library;
+
+/// <summary>A song saved for offline listening (the iPhone's <c>DownloadedSong</c>).</summary>
+public sealed record DownloadedSong
+{
+    /// <summary>The song as the listener chose it (a Spotify, YouTube Music or SoundCloud track).</summary>
+    public required Track Track { get; init; }
+    /// <summary>The YouTube Music copy whose audio was saved, when the song's own service can't be saved (Spotify) or only
+    /// previews it (SoundCloud Go+). Null when the audio is the song's own.</summary>
+    public Track? Source { get; init; }
+    /// <summary>File name in the Downloads folder.</summary>
+    public required string File { get; init; }
+    public long Bytes { get; init; }
+    public DateTimeOffset Date { get; init; }
+    public double? Duration { get; init; }
+    /// <summary>The Canvas clip saved with it (a file in the Downloads folder; iOS <c>canvasFile</c>).</summary>
+    public string? CanvasFile { get; init; }
+
+    public string Id => Track.Id;
+
+    /// <summary>The track that plays it: the song itself, or its YouTube Music copy marked as standing in for it.</summary>
+    public Track PlayableTrack
+    {
+        get
+        {
+            if (Source is not { } stand) return Track;
+            var extra = new Dictionary<string, string>(stand.Extra)
+            {
+                ["substituteFor"] = Track.Id,
+                ["substituteFrom"] = Track.Provider.RawValue(),
+                ["downloaded"] = "1",
+            };
+            return stand with { Title = Track.Title, Artwork = Track.Artwork ?? stand.Artwork, Extra = extra };
+        }
+    }
+}
+
+/// <summary>
+/// Songs saved for offline listening: the files in <c>&lt;data&gt;\Downloads</c> and an index of them
+/// (<c>downloads.json</c>). The player's stream resolver asks it first, so a downloaded song plays from disk, online or
+/// not. Thread-safe; <see cref="Changed"/> is raised on the thread that changed it.
+/// </summary>
+public sealed class DownloadStore
+{
+    public const string IndexFileName = "downloads.json";
+
+    private readonly Lock _lock = new();
+    private readonly Dictionary<string, DownloadedSong> _songs = [];
+    private readonly string _index;
+
+    public string Folder { get; }
+
+    /// <summary>Any song was saved or removed.</summary>
+    public event Action? Changed;
+
+    /// <summary>What went wrong reading the index at launch (damaged and set aside, partly read, taken from the
+    /// <c>.bak</c>), for a notice. The files stay either way. Null when it read fine or there was none.</summary>
+    public JsonFileProblem? Problem => _file.Problem;
+
+    /// <summary>Why the index couldn't be read in full, for the log.</summary>
+    public string? LoadError => Problem?.Error;
+
+    private readonly JsonFileStore<List<DownloadedSong>> _file;
+
+    public DownloadStore(string folder)
+    {
+        Folder = folder;
+        _index = Path.Combine(folder, IndexFileName);
+        _file = JsonFileStore<List<DownloadedSong>>.Lenient(_index, bytes =>
+        {
+            var songs = DecodeLenient(System.Text.Encoding.UTF8.GetString(bytes), out var skipped);
+            return ([.. songs], skipped);
+        });
+        foreach (var song in _file.Load() ?? [])
+            if (System.IO.File.Exists(Path.Combine(folder, song.File))) _songs[song.Id] = song;
+        // Partly read: what was read is written back at once (the index as it was is kept aside), so the next start reads
+        // a clean file instead of copying it aside and telling again.
+        if (Problem is { PartlyRead: true, SavesBlocked: false })
+        {
+            try
+            {
+                WriteLocked();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    /// <summary>The id a download is kept under: a stand-in's original song, else the song itself.</summary>
+    public static string SongId(Track track) => track.Extra.GetValueOrDefault("substituteFor") ?? track.Id;
+
+    /// <summary>Newest first.</summary>
+    public IReadOnlyList<DownloadedSong> All
+    {
+        get
+        {
+            lock (_lock) return [.. _songs.Values.OrderByDescending(s => s.Date)];
+        }
+    }
+
+    public int Count
+    {
+        get
+        {
+            lock (_lock) return _songs.Count;
+        }
+    }
+
+    public long TotalBytes
+    {
+        get
+        {
+            lock (_lock) return _songs.Values.Sum(s => s.Bytes);
+        }
+    }
+
+    public DownloadedSong? Get(string songId)
+    {
+        lock (_lock) return _songs.GetValueOrDefault(songId);
+    }
+
+    public bool IsDownloaded(Track track) => Get(SongId(track)) is not null;
+
+    /// <summary>The saved file that plays <paramref name="track"/> (the song, or a stand-in for it), if it's still there.</summary>
+    public string? PlayableFile(Track track)
+    {
+        if (Get(SongId(track)) is not { } song) return null;
+        var path = PathOf(song);
+        return System.IO.File.Exists(path) ? path : null;
+    }
+
+    public string PathOf(DownloadedSong song) => Path.Combine(Folder, song.File);
+
+    /// <summary>"youtubeMusic_abc123.m4a": the song's id, safe as a file name.</summary>
+    public static string FileName(string songId, string extension)
+    {
+        var safe = new string(songId.Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '_').ToArray());
+        return safe + "." + extension.TrimStart('.');
+    }
+
+    /// <summary>The saved Canvas clip of <paramref name="track"/> (the song, or a stand-in for it), if it's still there.</summary>
+    public string? CanvasPath(Track track)
+    {
+        if (Get(SongId(track)) is not { CanvasFile: { } canvas }) return null;
+        var path = Path.Combine(Folder, canvas);
+        return System.IO.File.Exists(path) ? path : null;
+    }
+
+    /// <summary>Adds (or replaces) a saved song; its file must already be in <see cref="Folder"/>.</summary>
+    public void Save(DownloadedSong song)
+    {
+        lock (_lock)
+        {
+            _songs[song.Id] = song;
+            WriteLocked();
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>Removes a saved song and its file. False when it wasn't saved.</summary>
+    public bool Remove(string songId)
+    {
+        DownloadedSong? song;
+        lock (_lock)
+        {
+            if (!_songs.Remove(songId, out song)) return false;
+            WriteLocked();
+        }
+        TryDelete(PathOf(song));
+        if (song.CanvasFile is { } canvas) TryDelete(Path.Combine(Folder, canvas));
+        Changed?.Invoke();
+        return true;
+    }
+
+    public void RemoveAll()
+    {
+        List<DownloadedSong> songs;
+        lock (_lock)
+        {
+            songs = [.. _songs.Values];
+            _songs.Clear();
+            WriteLocked();
+        }
+        foreach (var song in songs)
+        {
+            TryDelete(PathOf(song));
+            if (song.CanvasFile is { } canvas) TryDelete(Path.Combine(Folder, canvas));
+        }
+        Changed?.Invoke();
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            System.IO.File.Delete(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private void WriteLocked() => _file.Save(System.Text.Encoding.UTF8.GetBytes(Encode(_songs.Values.OrderBy(s => s.Date))));
+
+    public static string Encode(IEnumerable<DownloadedSong> songs)
+    {
+        var array = new JsonArray();
+        foreach (var s in songs)
+        {
+            var node = new JsonObject
+            {
+                ["track"] = JsonNode.Parse(OpenMusicJson.Serialize(s.Track, OpenMusicJsonContext.Default.Track)),
+                ["file"] = s.File,
+                ["bytes"] = s.Bytes,
+                ["date"] = s.Date.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
+            };
+            if (s.Source is { } source) node["source"] = JsonNode.Parse(OpenMusicJson.Serialize(source, OpenMusicJsonContext.Default.Track));
+            if (s.Duration is { } d) node["duration"] = d;
+            if (s.CanvasFile is { } canvas) node["canvasFile"] = canvas;
+            array.Add((JsonNode)node);
+        }
+        return array.ToJsonString(MixStore.Indented);
+    }
+
+    public static IReadOnlyList<DownloadedSong> Decode(string json)
+    {
+        var list = new List<DownloadedSong>();
+        if (JsonNode.Parse(json) is not JsonArray array) return list;
+        foreach (var node in array.OfType<JsonObject>())
+            if (SongFrom(node) is { } song) list.Add(song);
+        return list;
+    }
+
+    /// <summary><see cref="Decode"/>, but an entry that can't be read is left out and counted instead of failing the
+    /// whole index. Throws when the file isn't a list at all.</summary>
+    public static IReadOnlyList<DownloadedSong> DecodeLenient(string json, out int skipped)
+    {
+        if (JsonNode.Parse(json) is not JsonArray array) throw new JsonException("not a list of downloads");
+        var list = new List<DownloadedSong>();
+        skipped = 0;
+        foreach (var entry in array)
+        {
+            try
+            {
+                if (entry is JsonObject node && SongFrom(node) is { } song && QueueStore.IsWellFormed(song.Track)) list.Add(song);
+                else skipped++;
+            }
+            catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException or NotSupportedException)
+            {
+                skipped++;
+            }
+        }
+        return list;
+    }
+
+    private static DownloadedSong? SongFrom(JsonObject node)
+    {
+        if (node["track"] is not JsonObject t || node["file"]?.GetValue<string>() is not { Length: > 0 } file) return null;
+        var track = OpenMusicJson.Deserialize(t.ToJsonString(), OpenMusicJsonContext.Default.Track);
+        if (track is null) return null;
+        var source = node["source"] is JsonObject s ? OpenMusicJson.Deserialize(s.ToJsonString(), OpenMusicJsonContext.Default.Track) : null;
+        return new DownloadedSong
+        {
+            Track = track,
+            Source = source,
+            File = file,
+            Bytes = node["bytes"]?.GetValue<long>() ?? 0,
+            Date = MixStore.ParseIso(node["date"]),
+            Duration = node["duration"]?.GetValue<double>(),
+            CanvasFile = node["canvasFile"]?.GetValue<string>(),
+        };
+    }
+}
+
+/// <summary>
+/// The songs waiting to be downloaded, in order, a few at a time (the iPhone's <c>DownloadCenter</c> bookkeeping,
+/// without the network). A YouTube "confirm you're not a bot" answer isn't the song's fault: it goes back in line and
+/// everything waits <see cref="BotPause"/>, since every further request would make it worse and the player needs
+/// YouTube too. Not thread-safe: the app drives it from the UI thread.
+/// </summary>
+public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
+{
+    public static readonly TimeSpan BotPause = TimeSpan.FromMinutes(30);
+    public const int MaxRunning = 2;
+
+    public enum Outcome
+    {
+        /// <summary>The song failed and left the queue.</summary>
+        Failed,
+        /// <summary>YouTube asked for a bot check: the song waits, and so does everything else.</summary>
+        Paused,
+    }
+
+    public sealed record Job(Track Track)
+    {
+        public string Id => DownloadStore.SongId(Track);
+
+        /// <summary>Asked for on its own, with nothing else waiting or running: only such a song gets its Canvas with
+        /// the download (many at once would each cost a search and a player request).</summary>
+        public bool Single { get; init; }
+    }
+
+    private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);
+    private readonly List<Job> _waiting = [];
+    private readonly Dictionary<string, Job> _running = [];
+    private readonly Dictionary<string, string> _failed = [];
+
+    /// <summary>Downloads wait until then (a bot check); null when they don't.</summary>
+    public DateTimeOffset? PausedUntil { get; private set; }
+
+    public IReadOnlyList<Job> Waiting => _waiting;
+    public IReadOnlyCollection<Job> Running => _running.Values;
+    /// <summary>Songs that failed, with why (cleared when they're asked for again).</summary>
+    public IReadOnlyDictionary<string, string> Failed => _failed;
+
+    public bool IsQueued(string songId) => _running.ContainsKey(songId) || _waiting.Any(j => j.Id == songId);
+
+    /// <summary>Puts songs in line; ones already waiting, running, or for which <paramref name="skip"/> says so
+    /// (downloaded) are left out. Returns how many were added.</summary>
+    public int Enqueue(IEnumerable<Track> tracks, Func<Track, bool>? skip = null)
+    {
+        var idle = _waiting.Count == 0 && _running.Count == 0;
+        var added = 0;
+        foreach (var track in tracks)
+        {
+            var job = new Job(track);
+            if (IsQueued(job.Id) || skip?.Invoke(track) == true) continue;
+            _failed.Remove(job.Id);
+            _waiting.Add(job);
+            added++;
+        }
+        // One song into an empty queue: downloaded on its own (decided now, so the last song of a batch isn't).
+        if (added == 1 && idle) _waiting[^1] = _waiting[^1] with { Single = true };
+        return added;
+    }
+
+    /// <summary>The next song to start, if one may start now (fewer than <see cref="MaxRunning"/> running, no bot pause).</summary>
+    public Job? TakeNext()
+    {
+        if (PausedUntil is { } until)
+        {
+            if (_clock() < until) return null;
+            PausedUntil = null;
+        }
+        if (_running.Count >= MaxRunning || _waiting.Count == 0) return null;
+        var job = _waiting[0];
+        _waiting.RemoveAt(0);
+        _running[job.Id] = job;
+        return job;
+    }
+
+    public void Complete(string songId) => _running.Remove(songId);
+
+    /// <summary>Takes a waiting or running song out of line (running: the caller cancels its transfer).</summary>
+    public bool Cancel(string songId) => _running.Remove(songId) | _waiting.RemoveAll(j => j.Id == songId) > 0;
+
+    public void CancelAll()
+    {
+        _waiting.Clear();
+        _running.Clear();
+    }
+
+    public void DismissFailure(string songId) => _failed.Remove(songId);
+
+    /// <summary>A running song failed with <paramref name="message"/>.</summary>
+    public Outcome Fail(string songId, string message)
+    {
+        if (!_running.Remove(songId, out var job)) job = null;
+        if (IsBotCheck(message))
+        {
+            YouTubeBotCheck.Note(message);
+            if (job is not null) _waiting.Insert(0, job);
+            PausedUntil ??= _clock() + BotPause;
+            return Outcome.Paused;
+        }
+        _failed[songId] = message;
+        return Outcome.Failed;
+    }
+
+    public static bool IsBotCheck(string message) => message.Contains("not a bot", StringComparison.OrdinalIgnoreCase);
+}

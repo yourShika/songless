@@ -4,9 +4,10 @@ using OpenMusic.Core.Mock;
 namespace OpenMusic.App.Services;
 
 /// <summary>
-/// Command-line switches. Without <c>--demo</c> (or <c>--snapshot</c>) the app runs on YouTube Music with sync.
+/// Command-line switches. Without <c>--demo</c> (or <c>--snapshot</c>) the app runs on the real services.
 /// <code>
-///   --demo                   the mock catalog (no network, sign-in or sync), for screenshots
+///   --demo                   the mock catalog (no network or sign-in), for screenshots
+///   --demo-sync              with --demo: made-up devices in the Devices flyout and on the Devices page
 ///   --snapshot &lt;dir&gt;        open each main screen at 1440x900 in light and dark, save PNGs, exit
 ///   --dataset demo|sample    mock catalog (default demo: real chart albums, made-up listener)
 ///   --demo-art &lt;dir&gt;        downloaded demo covers (scripts/demo-art.sh); default OPENMUSIC_DEMO_ART or %LOCALAPPDATA%\OpenMusic\demo-art
@@ -19,10 +20,12 @@ namespace OpenMusic.App.Services;
 ///   --size WxH               window client size in pixels
 ///   --mock-audio-url &lt;url&gt;  play this URL for every mock song instead of the generated tone
 ///   --no-restore             don't restore or save the queue
-///   --onboarding             show the first run even when it was finished before
-///   --test-sign-ins          Debug builds only: accept the sync probe's fake YouTube sign-ins (live sync tests)
-///   --device-name &lt;name&gt;   the name this PC shows to your other devices, for this run
+///   --data-dir &lt;dir&gt;        with --demo or --snapshot: keep every file there, and leave the registry and media flyout alone
+///   --onboarding             show the first-run setup even when it was finished before
+///   --device-name &lt;name&gt;   the name this PC shows on the Songless Hub, for this run
 ///   --self-test &lt;file&gt;      Debug builds only: run the steps in this file (UI automation helpers), log to the app log
+///   --update-check           look for updates on GitHub in a demo run too (they're off there otherwise)
+///   --update-feed &lt;file&gt;    Debug builds only: read the releases from this JSON file instead of GitHub (implies --update-check)
 /// </code>
 /// </summary>
 public sealed class AppOptions
@@ -58,14 +61,20 @@ public sealed class AppOptions
     public Uri? MockAudioUrl { get; private set; }
     public bool NoRestore { get; private set; }
     public bool Demo { get; private set; }
-    public bool TestSignIns { get; private set; }
     /// <summary>Show the first run even when it was done (it changes nothing it hasn't changed before).</summary>
     public bool Onboarding { get; private set; }
-    /// <summary><c>--demo-sync</c> with <c>--demo</c>: made-up devices in the Devices flyout and a Continue InfoBar, for
-    /// screenshots of the sync UI without a second device.</summary>
+    /// <summary><c>--demo-sync</c> with <c>--demo</c>: made-up devices in the Devices flyout and on the Devices page, for
+    /// screenshots of the Songless Hub's devices without a second device. (The name is older than the hub.)</summary>
     public bool DemoSync { get; private set; }
     public string? DeviceName { get; private set; }
     public string? SelfTestFile { get; private set; }
+    /// <summary>Demo and self-test runs play without sound (they run beside the listener's own music);
+    /// OPENMUSIC_TEST_SOUND=1 lets them be heard.</summary>
+    public static bool Silent { get; private set; }
+    /// <summary><c>--update-check</c>: the update check runs in a demo run too.</summary>
+    public bool UpdateCheck { get; private set; }
+    /// <summary>Debug builds: <c>--update-feed &lt;file&gt;</c>, a GitHub releases answer to read instead of GitHub's.</summary>
+    public string? UpdateFeed { get; private set; }
     /// <summary>A <c>openmusic://</c> link the app was started with (sign-in callbacks).</summary>
     public Uri? Link { get; private set; }
 
@@ -106,13 +115,15 @@ public sealed class AppOptions
                     break;
                 case "--mock-audio-url": o.MockAudioUrl = Uri.TryCreate(Next(), UriKind.Absolute, out var u) ? u : null; break;
                 case "--no-restore": o.NoRestore = true; break;
+                case "--data-dir": Next(); break; // read by AppPaths before anything starts
                 case "--demo": o.Demo = true; break;
                 case "--demo-sync": o.DemoSync = true; break;
                 case "--device-name": o.DeviceName = Next(); break;
                 case "--onboarding": o.Onboarding = true; break;
+                case "--update-check": o.UpdateCheck = true; break;
 #if DEBUG
-                case "--test-sign-ins": o.TestSignIns = true; break;
                 case "--self-test": o.SelfTestFile = Path.GetFullPath(Next()); break;
+                case "--update-feed": o.UpdateFeed = Path.GetFullPath(Next()); o.UpdateCheck = true; break;
 #endif
                 default:
                     if (args[i].StartsWith(OpenMusic.Core.ProductInfo.UrlScheme + ":", StringComparison.OrdinalIgnoreCase) && Uri.TryCreate(args[i], UriKind.Absolute, out var link)) o.Link = link;
@@ -121,6 +132,7 @@ public sealed class AppOptions
         }
         o.DemoArtDirectory ??= OpenMusic.Core.LaunchEnvironment.Get("OPENMUSIC_DEMO_ART") is { Length: > 0 } env ? env : DefaultDemoArt();
         if (o.IsSnapshot) o.NoRestore = true;
+        Silent = (o.Demo || o.SelfTestFile is not null) && Environment.GetEnvironmentVariable("OPENMUSIC_TEST_SOUND") != "1";
         return o;
     }
 
@@ -129,7 +141,7 @@ public sealed class AppOptions
         foreach (var dir in new[]
         {
             Path.Combine(AppContext.BaseDirectory, "demo-art"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), OpenMusic.Core.ProductInfo.FolderName, "demo-art"),
+            Path.Combine(AppPaths.Root, "demo-art"),
         })
         {
             if (Directory.Exists(dir)) return dir;

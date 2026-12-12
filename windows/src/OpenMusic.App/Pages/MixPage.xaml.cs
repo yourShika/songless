@@ -25,9 +25,11 @@ public sealed partial class MixPage : Page
     public MixPage()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         _header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _header.ColumnDefinitions.Add(new ColumnDefinition());
         _list.Header = _header;
+        _list.Filterable = true;
         _list.Padding = new Thickness(28, 0, 28, 24);
         Content = _list;
         Loaded += (_, _) => App.Services.Mixes.Changed += Reload;
@@ -73,10 +75,13 @@ public sealed partial class MixPage : Page
         });
         text.Children.Add(new TextBlock { Text = mix.Title, Style = Style("TitleLargeTextBlockStyle"), TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
         var meta = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        meta.Children.Add(ServiceMarks(mix.Services, 14));
+        meta.Children.Add(MixMarks(mix, 14)); // win-n-data: with a pin when pinned
         var total = mix.Tracks.Sum(t => t.Duration ?? 0);
         meta.Children.Add(new TextBlock { Text = Format.Songs(mix.Tracks.Count, total), Style = Style("CaptionTextBlockStyle"), VerticalAlignment = VerticalAlignment.Center });
         text.Children.Add(meta);
+        // win-n-data: its description (Edit Details).
+        if (!string.IsNullOrWhiteSpace(mix.About))
+            text.Children.Add(new TextBlock { Text = mix.About, Style = Style("SecondaryBodyTextStyle"), TextWrapping = TextWrapping.Wrap, MaxLines = 3, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left });
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 12, 0, 0) };
         Button Action(string glyph, string label, Action run, bool accent = false)
@@ -94,11 +99,16 @@ public sealed partial class MixPage : Page
         var player = App.Services.Player;
         buttons.Children.Add(Action("", Strings.Get("Play", "Play"), () => player.Play(mix.Tracks.ToList(), shuffled: false, context: mix.Context), accent: true));
         buttons.Children.Add(Action("", Strings.Get("Shuffle", "Shuffle"), () => player.Play(mix.Tracks.ToList(), shuffled: true, context: mix.Context)));
+        // win-flow: the playlist's Flow switch.
+        _list.Context = mix.Context;
+        buttons.Children.Add(FlowToggle.Make(_list, () => mix.Context));
         var more = new Button { Content = new FontIcon { Glyph = "", FontSize = 14 } };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(more, Strings.Get("More", "More"));
         more.Click += (_, _) => MediaMenus.ForMix(mix).ShowAt(more);
         buttons.Children.Add(more);
         text.Children.Add(buttons);
+        text.Children.Add(new CollectionDownloadRow(OpenMusic.Core.Library.KeptCollection.Of(mix), () => mix.Tracks.ToList(),
+            () => Task.FromResult<IReadOnlyList<OpenMusic.Core.Track>?>(mix.Tracks.ToList())));
         _header.Children.Add(text);
 
         _list.Context = mix.Context;

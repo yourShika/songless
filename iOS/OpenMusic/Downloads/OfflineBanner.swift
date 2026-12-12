@@ -17,7 +17,7 @@ struct OfflineBanner: ViewModifier {
                                 .foregroundStyle(.orange)
                             Text("Offline")
                                 .font(.footnote.weight(.semibold))
-                            Text("Only downloaded songs play.")
+                            Text("Downloaded songs still play.")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -35,7 +35,7 @@ struct OfflineBanner: ViewModifier {
                     .padding(.bottom, 4)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .accessibilityLabel(Text("Offline"))
-                    .accessibilityValue(Text("Only downloaded songs play."))
+                    .accessibilityValue(Text("Downloaded songs still play."))
                     .accessibilityHint(Text("Shows your downloads"))
                 }
             }

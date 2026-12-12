@@ -89,26 +89,45 @@ struct TintedPlayButtons: View {
     @Environment(\.isShortScreen) private var isShortScreen
 
     var body: some View {
+        // Long words ("Wiedergeben", "Odtwarzaj") or more buttons beside it (Radio, Follow): rather than breaking a
+        // word over lines, Shuffle and then Play give up their word and keep the symbol.
+        ViewThatFits(in: .horizontal) {
+            row(playWord: true, shuffleWord: true)
+            row(playWord: true, shuffleWord: false)
+            row(playWord: false, shuffleWord: false)
+        }
+        .controlSize(.large)
+        .disabled(disabled)
+        .sensoryFeedback(.impact(weight: .light), trigger: isCurrentPlaying)
+    }
+
+    private func row(playWord: Bool, shuffleWord: Bool) -> some View {
         HStack(spacing: 12) {
             Button(action: play) {
-                Label(isCurrentPlaying ? "Pause" : "Play", systemImage: isCurrentPlaying ? "pause.fill" : "play.fill")
-                    .font(.headline)
+                label(isCurrentPlaying ? "Pause" : "Play", symbol: isCurrentPlaying ? "pause.fill" : "play.fill", word: playWord)
                     .foregroundStyle(tint.onAccent)
                     .frame(maxWidth: .infinity, minHeight: isShortScreen ? 22 : 30)
             }
             .buttonStyle(.glassProminent)
             .tint(tint.accent)
+            .accessibilityLabel(isCurrentPlaying ? "Pause" : "Play")
             Button(action: shuffle) {
-                Label("Shuffle", systemImage: "shuffle")
-                    .font(.headline)
+                label("Shuffle", symbol: "shuffle", word: shuffleWord)
                     .foregroundStyle(tint.accent)
                     .frame(maxWidth: .infinity, minHeight: isShortScreen ? 22 : 30)
             }
             .buttonStyle(.glass)
+            .accessibilityLabel("Shuffle")
         }
-        .controlSize(.large)
-        .disabled(disabled)
-        .sensoryFeedback(.impact(weight: .light), trigger: isCurrentPlaying)
+    }
+
+    @ViewBuilder
+    private func label(_ title: LocalizedStringKey, symbol: String, word: Bool) -> some View {
+        if word {
+            Label(title, systemImage: symbol).font(.headline).lineLimit(1)
+        } else {
+            Image(systemName: symbol).font(.headline).frame(minWidth: 30)
+        }
     }
 }
 
@@ -160,13 +179,15 @@ struct SongRow: View {
     var subtitle: String?
     var service: ProviderID?
     var showsDuration = false
+    /// "Remove from This Playlist" in the song's menus (a playlist of the listener's own on its service).
+    var remove: (() -> Void)? = nil
     let play: () -> Void
     @Environment(AppModel.self) private var model
     @ScaledMetric(relativeTo: .body) private var artSide: CGFloat = 46
 
     var body: some View {
         let isCurrent = model.player.current?.id == track.id
-        Button(action: play) {
+        Button(action: tapped) {
             HStack(spacing: 12) {
                 switch leading {
                 case .number(let n):
@@ -182,14 +203,18 @@ struct SongRow: View {
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 4) {
-                        Text(track.title)
+                        Text(track.displayTitle)
                             .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                             .lineLimit(1)
                         if track.isExplicit { ExplicitBadge() }
                     }
                     if service != nil || !(subtitle ?? "").isEmpty {
                         HStack(spacing: 5) {
-                            if let service { ServiceTag(provider: service) }
+                            if let service {
+                                ServiceTag(provider: service)
+                                // The same song on other services (a search lists it once).
+                                ForEach(track.alsoOn, id: \.self) { ServiceTag(provider: $0) }
+                            }
                             if let subtitle, !subtitle.isEmpty {
                                 Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                             }
@@ -210,6 +235,7 @@ struct SongRow: View {
                 }
                 Menu {
                     TrackMenu(track: track)
+                    removeButton
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.body.weight(.semibold))
@@ -217,14 +243,33 @@ struct SongRow: View {
                         .frame(width: 30, height: 44)
                         .contentShape(.rect)
                 }
-                .accessibilityLabel("More")
+                .accessibilityLabel(Text("More for \(track.displayTitle)"))
             }
             .opacity(track.isPlayable ? 1 : 0.45)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .contextMenu { TrackMenu(track: track) }
-        .disabled(!track.isPlayable)
+        // A song that can't play here still has its menu (Go to Artist, Add to Playlist, Share).
+        .contextMenu {
+            TrackMenu(track: track)
+            removeButton
+        }
+    }
+
+    @ViewBuilder
+    private var removeButton: some View {
+        if let remove {
+            Divider()
+            Button("Remove from This Playlist", systemImage: "minus.circle", role: .destructive, action: remove)
+        }
+    }
+
+    private func tapped() {
+        if track.isPlayable {
+            play()
+        } else {
+            model.show(AppModel.Toast(text: String(localized: "\(track.displayTitle) isn't available.", bundle: .app), symbol: "nosign"))
+        }
     }
 
     private func number(_ n: Int, isCurrent: Bool) -> some View {
@@ -279,7 +324,7 @@ struct ReleaseCard: View {
                     }
                     .shadow(color: .black.opacity(0.22), radius: 10, y: 6)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(album.title).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
+                    Text(album.title).font(.subheadline.weight(.medium)).foregroundStyle(.primary).lineLimit(2, reservesSpace: false)
                     if let line = subtitle ?? releaseLine, !line.isEmpty {
                         Text(line).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                     }

@@ -35,6 +35,8 @@ public enum HubMessageType {
     public static let deviceRename = "device.rename"
     public static let deviceRemove = "device.remove"
     public static let pairingCreate = "pairing.create"
+    public static let librarySync = "library.sync"
+    public static let libraryPut = "library.put"
     // Hub to client
     public static let welcome = "welcome"
     public static let ok = "ok"
@@ -45,6 +47,13 @@ public enum HubMessageType {
     public static let activeChanged = "active.changed"
     public static let command = "command"
     public static let revoked = "revoked"
+    public static let libraryChanged = "library.changed"
+}
+
+/// What a hub can do beyond protocol 1's core (`welcome.features`).
+public enum HubFeature {
+    /// Shared records (section 7a): `library.sync`, `library.put`, `library.changed`.
+    public static let library = "library"
 }
 
 /// Error codes in `error` messages and HTTP error bodies. Unknown codes may appear.

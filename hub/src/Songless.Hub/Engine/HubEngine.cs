@@ -22,6 +22,8 @@ internal sealed class HubEngine
     private readonly HubOptions _options;
     private readonly ILogger _log;
     private readonly PairingManager _pairing;
+    private readonly LibraryStore _library;
+    private long _lastLibrarySave;
 
     private readonly Dictionary<string, DeviceRecord> _devices = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DeviceRecord> _byTokenHash = new(StringComparer.Ordinal);
@@ -50,6 +52,8 @@ internal sealed class HubEngine
             _byTokenHash[device.TokenHash] = device;
         }
         _lastSave = Now;
+        _library = LibraryStore.Open(store.Directory);
+        _lastLibrarySave = Now;
     }
 
     /// <summary>SHA-256 pin of the TLS certificate when the hub terminates TLS itself.</summary>
@@ -273,6 +277,12 @@ internal sealed class HubEngine
                     case MessageTypes.DeviceRemove:
                         RemoveRequestLocked(session, envelope);
                         return Task.CompletedTask;
+                    case MessageTypes.LibrarySync:
+                        LibrarySyncLocked(session, envelope);
+                        return Task.CompletedTask;
+                    case MessageTypes.LibraryPut:
+                        LibraryPutLocked(session, envelope);
+                        return Task.CompletedTask;
                     case MessageTypes.PairingCreate:
                         creator = Name(session.DeviceId);
                         break; // the code is made outside the lock (it raises an event)
@@ -349,10 +359,62 @@ internal sealed class HubEngine
                 States = _states.Select(kv => new DeviceStateEntry { DeviceId = kv.Key, State = kv.Value }).ToList(),
                 ActiveDeviceId = _activeDeviceId,
             },
+            Features = [HubFeatures.Library],
         };
         SendLocked(session, Envelope.Create(MessageTypes.Welcome, welcome, re: envelope.Id));
         BroadcastLocked(Envelope.Create(MessageTypes.DeviceUpdated, new DeviceUpdatedData { Device = ViewLocked(device) }), except: device.Id);
         _log.LogInformation("{Name} connected from {Source}", device.Name, session.Source);
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
+    // Library
+
+    private void LibrarySyncLocked(HubSession session, Envelope envelope)
+    {
+        var data = envelope.DataAs<LibrarySyncData>() ?? new LibrarySyncData();
+        var limit = Math.Clamp(data.Limit ?? LibraryStore.DefaultSyncLimit, 1, LibraryStore.DefaultSyncLimit);
+        ReplyOkLocked(session, envelope.Id, _library.Since(data.Since, limit));
+    }
+
+    private void LibraryPutLocked(HubSession session, Envelope envelope)
+    {
+        var data = envelope.DataAs<LibraryPutData>() ?? throw Validation.Bad("library.put needs data");
+        if (data.Records.Count > LibraryStore.MaxPerPut) throw Validation.Bad($"at most {LibraryStore.MaxPerPut} records at once");
+        foreach (var record in data.Records)
+        {
+            if (string.IsNullOrEmpty(record.Collection) || record.Collection.Length > LibraryStore.MaxCollectionLength)
+                throw Validation.Bad($"collection must be 1–{LibraryStore.MaxCollectionLength} characters");
+            if (string.IsNullOrEmpty(record.Id) || record.Id.Length > LibraryStore.MaxIdLength)
+                throw Validation.Bad($"id must be 1–{LibraryStore.MaxIdLength} characters");
+            if (record.UpdatedAt <= 0) throw Validation.Bad("updatedAt is required");
+            if (!record.Deleted && record.Data is not { ValueKind: JsonValueKind.Object or JsonValueKind.Array })
+                throw Validation.Bad("data is required unless deleted");
+            if (record.Data is { } element && element.GetRawText().Length > LibraryStore.MaxRecordBytes)
+                throw Validation.Bad("a record's data is too large");
+        }
+        var applied = _library.Apply(data.Records, session.DeviceId!);
+        ReplyOkLocked(session, envelope.Id, new LibraryPutResult { Revision = _library.Revision, Applied = applied.Count });
+        if (applied.Count == 0) return;
+        // Changes go out in pieces that stay under the message limit.
+        foreach (var page in LibraryStore.Pages(applied, 100))
+        {
+            BroadcastLocked(Envelope.Create(MessageTypes.LibraryChanged, new LibraryChangedData { Records = page, Revision = _library.Revision }),
+                except: session.DeviceId);
+        }
+    }
+
+    private void SaveLibraryLocked()
+    {
+        if (!_library.Dirty) return;
+        try
+        {
+            _library.Save();
+            _lastLibrarySave = Now;
+        }
+        catch (IOException e)
+        {
+            _log.LogError(e, "Couldn't save {File}", LibraryStore.FileName);
+        }
     }
 
     private void PublishLocked(HubSession session, Envelope envelope)
@@ -641,6 +703,7 @@ internal sealed class HubEngine
                 created = PairingDataLocked(code, expiresAt);
             }
             if (_dirty && now - _lastSave >= 60_000) SaveLocked(); // last-seen times; pairing and removal save at once
+            if (_library.Dirty && now - _lastLibrarySave >= 5_000) SaveLibraryLocked();
         }
         if (created is not null) PairingCodeCreated?.Invoke(created, "hub (no device paired yet)");
     }
@@ -654,6 +717,7 @@ internal sealed class HubEngine
             foreach (var pending in _pending.Values) pending.Completion.TrySetResult(new CommandOutcome(false, ErrorCodes.Timeout, null, "the hub is stopping"));
             _pending.Clear();
             SaveLocked();
+            SaveLibraryLocked();
         }
     }
 

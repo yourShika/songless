@@ -5,6 +5,7 @@ import SwiftUI
 struct HistoryTab: View {
     @Environment(AppModel.self) private var model
     @Environment(\.locale) private var locale
+    @State private var confirmClear = false
 
     var body: some View {
         NavigationStack(path: model.path(.history)) {
@@ -20,6 +21,9 @@ struct HistoryTab: View {
                                 ForEach(day.entries) { entry in
                                     TrackRow(track: entry.track, service: entry.track.provider) { play(entry) }
                                         .listRowBackground(Color.clear)
+                                        .swipeActions {
+                                            Button("Remove", systemImage: "trash", role: .destructive) { remove([entry]) }
+                                        }
                                 }
                             } header: {
                                 HStack(spacing: 8) {
@@ -36,7 +40,29 @@ struct HistoryTab: View {
             }
             .navigationTitle("History")
             .toolbarTitleDisplayMode(.inlineLarge)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { AccountButton() } }
+            .toolbar {
+                if !model.player.recentlyPlayed.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Clear", role: .destructive) { confirmClear = true }
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink { StatsPage() } label: { Image(systemName: "chart.bar.xaxis") }
+                        .accessibilityLabel("Stats")
+                }
+                ToolbarItem(placement: .topBarTrailing) { AccountButton() }
+            }
+            .confirmationDialog("Clear your listening history?", isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("Clear History", role: .destructive) {
+                    HistoryForgetting.forgetAll()
+                    model.playLog.forget(model.player.recentlyPlayed)
+                    // Neither queue.json.bak nor play-log.json.bak keeps what was taken out on purpose.
+                    model.playback.persistence.historyRemoved()
+                    model.player.removeFromHistory(Set(model.player.recentlyPlayed.map(\.id)))
+                }
+            } message: {
+                Text("Songs you played are removed from History on this iPhone. Your playlists, likes and downloads stay.")
+            }
             .openMusicDestinations()
         }
     }
@@ -65,11 +91,21 @@ struct HistoryTab: View {
         return result
     }
 
-    /// Plays from this song on, in the order they were heard (oldest of the rest first would be odd: keep the list's).
+    private func remove(_ entries: [PlayedTrack]) {
+        HistoryForgetting.forget(entries)
+        model.playLog.forget(entries)
+        model.playback.persistence.historyRemoved()
+        model.player.removeFromHistory(Set(entries.map(\.id)))
+    }
+
+    /// Plays from this song on in the order they were heard: the list shows the newest first, so what follows a
+    /// song is what was heard after it, above it in the list. Through `AppModel.play`, which also stops a playlist
+    /// that is still loading its pages from adding them to this queue.
     private func play(_ entry: PlayedTrack) {
-        let tracks = model.player.recentlyPlayed.map(\.track)
-        let index = model.player.recentlyPlayed.firstIndex { $0.id == entry.id } ?? 0
-        model.player.play(tracks, startAt: index)
+        let heard = Array(model.player.recentlyPlayed.reversed())
+        let index = heard.firstIndex { $0.id == entry.id } ?? 0
+        model.play(heard.map(\.track), startAt: index,
+                   from: PlaybackContext(kind: .other, id: "history", title: String(localized: "History", bundle: .app)))
     }
 }
 

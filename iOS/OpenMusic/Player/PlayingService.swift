@@ -64,8 +64,13 @@ extension PlaybackContext {
     var sourceName: Text {
         switch kind {
         case .autoplay: Text("Autoplay")
-        case .radio: title.hasSuffix("Radio") ? Text(verbatim: title) : Text("\(title) Radio")
+        case .radio: Self.radioName(TitleNoise.display(title))
         default: Text(verbatim: title)
         }
+    }
+
+    /// A song's radio is named after the song, so its name is the title as the listener reads it (`TitleNoise`).
+    private static func radioName(_ name: String) -> Text {
+        name.hasSuffix("Radio") ? Text(verbatim: name) : Text("\(name) Radio")
     }
 }

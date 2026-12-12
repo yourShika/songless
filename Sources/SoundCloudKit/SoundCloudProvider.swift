@@ -269,6 +269,16 @@ public final class SoundCloudProvider: MusicProvider {
 
     // MARK: Entities
 
+    public func track(id: String) async throws -> Track {
+        guard let track = SCMap.track(try await client.track(id: id)) else { throw ProviderError.notFound }
+        return track
+    }
+
+    /// What a soundcloud.com link points at: a song, a playlist or album, or an artist.
+    public func resolve(link: URL) async throws -> MediaItem {
+        try await client.resolve(link)
+    }
+
     public func album(id: String) async throws -> AlbumDetail {
         let set = try await client.playlist(id: id)
         let tracks = try await allTracks(of: set)

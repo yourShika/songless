@@ -1,0 +1,369 @@
+import AVFoundation
+import Foundation
+import MediaToolbox
+import Synchronization
+
+// MARK: - Analysis
+
+/// Measures the beat at a song's start and end for Flow. A downloaded song is decoded from the file; a stream from
+/// two pieces fetched on their own (its first 45 s and last 60 s, as Skip Silence does). Kept by song in Application
+/// Support, so a song is measured once.
+public final class FlowAnalyzer: @unchecked Sendable {
+    public static let shared = FlowAnalyzer()
+
+    static let introPiece: TimeInterval = 45
+    static let tailPiece: TimeInterval = 60
+    /// Decoded at this rate, mono: enough for beats, a twentieth of the work of 44.1 kHz stereo.
+    static let rate: Double = 11025
+
+    private let lock = NSLock()
+    private var results: [String: FlowInfo] = [:]
+    private var running: [String: Task<FlowInfo?, Never>] = [:]
+    /// Songs that couldn't be measured, and when: not tried again for `failedFor`.
+    private var failed: [String: Date] = [:]
+    static let failedFor: TimeInterval = 30 * 60
+    private let file: URL?
+    private var saveScheduled = false
+
+    init(file: URL? = FlowAnalyzer.defaultURL) {
+        self.file = file
+        if let file, let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([String: FlowInfo].self, from: data) {
+            results = saved
+        }
+    }
+
+    static var defaultURL: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("flow-beats.json")
+    }
+
+    /// By the track that plays (a stand-in from another service has its own timing).
+    public static func key(for track: Track) -> String { track.id }
+
+    public func cached(_ track: Track) -> FlowInfo? {
+        lock.withLock { results[Self.key(for: track)] }
+    }
+
+    /// The song couldn't be measured a little while ago (it isn't tried again for half an hour): Flow plans without its
+    /// beat instead of waiting for one.
+    public func hasFailed(_ track: Track) -> Bool {
+        lock.withLock { failed[Self.key(for: track)].map { Date().timeIntervalSince($0) < Self.failedFor } ?? false }
+    }
+
+    /// Whether the song can be measured at all (a file, or a stream with pieces to fetch).
+    public static func canMeasure(_ stream: PlayableStream) -> Bool { stream.url.isFileURL || stream.silenceSource != nil }
+
+    public func info(for track: Track, stream: PlayableStream) async -> FlowInfo? {
+        let key = Self.key(for: track)
+        let length = stream.duration ?? track.duration
+        let title = track.title
+        // `withLock`: plain lock()/unlock() aren't allowed in async code.
+        let found: (hit: FlowInfo?, task: Task<FlowInfo?, Never>?) = lock.withLock {
+            if let hit = results[key] { return (hit, nil) }
+            if let existing = running[key] { return (nil, existing) }
+            if let at = failed[key], Date().timeIntervalSince(at) < Self.failedFor { return (nil, nil) }
+            let task = Task.detached(priority: .utility) { () -> FlowInfo? in
+                do {
+                    if stream.url.isFileURL { return try await Self.measureFile(stream.url) }
+                    guard let source = stream.silenceSource else { return nil }
+                    return try await Self.measure(source, length: length)
+                } catch {
+                    diag("flow", "couldn't measure \(title): \(error.localizedDescription)")
+                    return nil
+                }
+            }
+            running[key] = task
+            return (nil, task)
+        }
+        if let hit = found.hit { return hit }
+        guard let task = found.task else { return nil }
+        let info = await task.value
+        lock.withLock {
+            running[key] = nil
+            if let info {
+                results[key] = info
+                failed[key] = nil
+            } else {
+                failed[key] = Date()
+                if failed.count > 500 { failed.removeAll() }
+            }
+            if results.count > 3000 { results.removeAll() }
+        }
+        if let info {
+            let tempo = { (g: BeatGrid?) in g.map { String(format: "%.1f BPM (%.0f %%)", $0.bpm, $0.confidence * 100) } ?? "no beat" }
+            diag("flow", "\(track.title): start \(tempo(info.intro)), end \(tempo(info.tail))")
+            scheduleSave()
+        }
+        return info
+    }
+
+    private func scheduleSave() {
+        guard let file else { return }
+        let first: Bool = lock.withLock {
+            defer { saveScheduled = true }
+            return !saveScheduled
+        }
+        guard first else { return }
+        Task.detached(priority: .background) { [self] in
+            try? await Task.sleep(for: .seconds(3))
+            let snapshot: [String: FlowInfo] = lock.withLock {
+                saveScheduled = false
+                return results
+            }
+            guard let data = try? JSONEncoder().encode(snapshot) else { return }
+            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: file, options: .atomic)
+        }
+    }
+
+    static func measureFile(_ url: URL) async throws -> FlowInfo? {
+        let samples = try await decode(url)
+        let length = Double(samples.count) / rate
+        let introCount = min(samples.count, Int(introPiece * rate))
+        let tailCount = min(samples.count, Int(tailPiece * rate))
+        let intro = BeatAnalyzer.analyze(Array(samples[0..<introCount]), sampleRate: rate)
+        let tailStart = length - Double(tailCount) / rate
+        let tail = BeatAnalyzer.analyze(Array(samples[(samples.count - tailCount)...]), sampleRate: rate, startTime: tailStart)
+        return FlowInfo(intro: intro, tail: tail, lead: lead(samples), length: length)
+    }
+
+    static func measure(_ source: SilenceSource, length: TimeInterval?) async throws -> FlowInfo? {
+        let pieces = try await StreamPieces.fetch(source, intro: introPiece, tail: tailPiece)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("flow-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let introFile = folder.appendingPathComponent("intro.mp4")
+        try pieces.intro.write(to: introFile)
+        let introSamples = try await decode(introFile)
+        let intro = BeatAnalyzer.analyze(introSamples, sampleRate: rate)
+        var tail: BeatGrid?
+        if let data = pieces.tail, let start = pieces.tailStart {
+            let tailFile = folder.appendingPathComponent("tail.mp4")
+            try data.write(to: tailFile)
+            tail = BeatAnalyzer.analyze(try await decode(tailFile), sampleRate: rate, startTime: start)
+        } else if length ?? 0 <= introPiece + 1 {
+            // A short song: the intro piece is all of it.
+            tail = intro
+        }
+        return FlowInfo(intro: intro, tail: tail, lead: lead(introSamples), length: length)
+    }
+
+    /// Seconds before the first sample above −45 dBFS.
+    static func lead(_ x: [Float]) -> TimeInterval {
+        let limit: Float = 0.0056
+        return Double(x.firstIndex { abs($0) > limit } ?? 0) / rate
+    }
+
+    /// The file as mono float samples at `rate`.
+    static func decode(_ url: URL) async throws -> [Float] {
+        let asset = AVURLAsset(url: url)
+        guard let track = try await asset.loadTracks(withMediaType: .audio).first else { throw FragmentedMP4.Failure("no audio track") }
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVLinearPCMBitDepthKey: 32,
+            AVLinearPCMIsFloatKey: true,
+            AVLinearPCMIsBigEndianKey: false,
+            AVLinearPCMIsNonInterleaved: false,
+            AVSampleRateKey: rate,
+            AVNumberOfChannelsKey: 1,
+        ])
+        output.alwaysCopiesSampleData = false
+        guard reader.canAdd(output) else { throw FragmentedMP4.Failure("can't read audio") }
+        reader.add(output)
+        guard reader.startReading() else { throw reader.error ?? FragmentedMP4.Failure("can't read audio") }
+        var samples: [Float] = []
+        samples.reserveCapacity(Int(rate * 70))
+        while let buffer = output.copyNextSampleBuffer() {
+            try Task.checkCancellation()
+            guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
+            let count = CMBlockBufferGetDataLength(block) / MemoryLayout<Float>.size
+            guard count > 0 else { continue }
+            let start = samples.count
+            samples.append(contentsOf: repeatElement(0, count: count))
+            let status = samples.withUnsafeMutableBytes { raw in
+                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: count * MemoryLayout<Float>.size,
+                                           destination: raw.baseAddress! + start * MemoryLayout<Float>.size)
+            }
+            if status != kCMBlockBufferNoErr { samples.removeLast(count) }
+        }
+        if reader.status == .failed { throw reader.error ?? FragmentedMP4.Failure("decoding failed") }
+        return samples
+    }
+}
+
+// MARK: - Effects
+
+/// The effect settings a transition writes from the main thread and the audio thread reads, one per player.
+final class FlowFXControl: Sendable {
+    private let highPass = Atomic<UInt32>(0)
+    private let lowPass = Atomic<UInt32>(0)
+    private let echoSend = Atomic<UInt32>(0)
+    private let echoFeedback = Atomic<UInt32>(0)
+    private let echoDelay = Atomic<UInt32>(0)
+    private let dry = Atomic<UInt32>(Float(1).bitPattern)
+    private let rendered = Atomic<UInt64>(0)
+
+    /// Frames the tap has seen: it stops counting when AVPlayer stops sending the song's sound.
+    var renderedFrames: UInt64 { rendered.load(ordering: .relaxed) }
+    func countFrames(_ n: Int) { rendered.add(UInt64(max(0, n)), ordering: .relaxed) }
+
+    func set(_ fx: FlowFX) {
+        highPass.store(fx.highPass.bitPattern, ordering: .relaxed)
+        lowPass.store(fx.lowPass.bitPattern, ordering: .relaxed)
+        echoSend.store(fx.echoSend.bitPattern, ordering: .relaxed)
+        echoFeedback.store(fx.echoFeedback.bitPattern, ordering: .relaxed)
+        echoDelay.store(fx.echoDelay.bitPattern, ordering: .relaxed)
+        dry.store(fx.dry.bitPattern, ordering: .relaxed)
+    }
+
+    var current: FlowFX {
+        var fx = FlowFX()
+        fx.highPass = Float(bitPattern: highPass.load(ordering: .relaxed))
+        fx.lowPass = Float(bitPattern: lowPass.load(ordering: .relaxed))
+        fx.echoSend = Float(bitPattern: echoSend.load(ordering: .relaxed))
+        fx.echoFeedback = Float(bitPattern: echoFeedback.load(ordering: .relaxed))
+        fx.echoDelay = Float(bitPattern: echoDelay.load(ordering: .relaxed))
+        fx.dry = Float(bitPattern: dry.load(ordering: .relaxed))
+        return fx
+    }
+
+    /// An audio mix with a tap that runs the filters and the echo `control` asks for (all off = the sound untouched).
+    static func audioMix(for track: AVAssetTrack, control: FlowFXControl) -> AVAudioMix? {
+        var callbacks = MTAudioProcessingTapCallbacks(
+            version: kMTAudioProcessingTapCallbacksVersion_0,
+            clientInfo: Unmanaged.passRetained(control).toOpaque(),
+            init: { _, clientInfo, storageOut in
+                let control = Unmanaged<FlowFXControl>.fromOpaque(clientInfo!).takeRetainedValue()
+                storageOut.pointee = Unmanaged.passRetained(FlowTapState(control: control)).toOpaque()
+            },
+            finalize: { tap in
+                Unmanaged<FlowTapState>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).release()
+            },
+            prepare: { tap, _, format in
+                Unmanaged<FlowTapState>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue().prepare(format.pointee)
+            },
+            unprepare: nil,
+            process: { tap, frames, _, buffers, framesOut, flagsOut in
+                guard MTAudioProcessingTapGetSourceAudio(tap, frames, buffers, flagsOut, nil, framesOut) == noErr else { return }
+                let state = Unmanaged<FlowTapState>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
+                state.process(UnsafeMutableAudioBufferListPointer(buffers), frames: Int(framesOut.pointee))
+            })
+        var tap: MTAudioProcessingTap?
+        guard MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks, kMTAudioProcessingTapCreationFlag_PostEffects, &tap) == noErr,
+              let tap else { return nil }
+        let parameters = AVMutableAudioMixInputParameters(track: track)
+        parameters.audioTapProcessor = tap
+        let mix = AVMutableAudioMix()
+        mix.inputParameters = [parameters]
+        return mix
+    }
+}
+
+/// The audio thread's side: per channel two high-pass and two low-pass stages (24 dB/octave) and an echo line.
+final class FlowTapState {
+    private let control: FlowFXControl
+    private var rate = 44100.0
+    private var usable = false
+    private var interleaved = false
+    private var channels = 2
+    private var hp: [[Biquad]] = [], lp: [[Biquad]] = []
+    private var tuned = (hp: Float(0), lp: Float(0))
+    private var delay: [[Float]] = []
+    private var writeIndex = 0
+    private var eq = EQState()
+
+    init(control: FlowFXControl) { self.control = control }
+
+    func prepare(_ format: AudioStreamBasicDescription) {
+        rate = format.mSampleRate
+        usable = format.mFormatFlags & kAudioFormatFlagIsFloat != 0 && format.mBitsPerChannel == 32
+        interleaved = format.mFormatFlags & kAudioFormatFlagIsNonInterleaved == 0
+        channels = max(1, Int(format.mChannelsPerFrame))
+        hp = Array(repeating: [Biquad(), Biquad()], count: channels)
+        lp = hp
+        tuned = (0, 0)
+        delay = Array(repeating: [Float](repeating: 0, count: Int(rate * 2.2)), count: channels)
+        writeIndex = 0
+        eq.prepare(sampleRate: rate, channels: channels)
+    }
+
+    func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int) {
+        control.countFrames(frames)
+        guard usable, frames > 0 else { return }
+        let fx = control.current
+        let echoOn = fx.echoSend > 0 || fx.echoFeedback > 0.01
+        eq.update()
+        if fx.highPass < 20, fx.lowPass < 20 || fx.lowPass > 19000, !echoOn, fx.dry >= 0.999 {
+            // Untouched; the filters' memory is cleared so the next sweep starts clean.
+            if tuned != (0, 0) { hp = Array(repeating: [Biquad(), Biquad()], count: channels); lp = hp; tuned = (0, 0) }
+            if eq.isOn { equalizeOnly(buffers, frames: frames) }
+            return
+        }
+        if abs(fx.highPass - tuned.hp) > 0.5 {
+            for c in 0..<channels { for s in 0..<2 { hp[c][s].retune(.highPass, frequency: Double(max(20, fx.highPass)), sampleRate: rate) } }
+            tuned.hp = fx.highPass
+        }
+        if abs(fx.lowPass - tuned.lp) > 0.5 {
+            for c in 0..<channels { for s in 0..<2 { lp[c][s].retune(.lowPass, frequency: Double(fx.lowPass > 0 ? fx.lowPass : 20000), sampleRate: rate) } }
+            tuned.lp = fx.lowPass
+        }
+        let useHP = fx.highPass >= 20, useLP = fx.lowPass >= 20 && fx.lowPass <= 19000
+        let lineLength = delay.first?.count ?? 1
+        let delayFrames = max(1, min(lineLength - 1, Int(Double(fx.echoDelay) * rate)))
+        let send = fx.echoSend, feedback = min(0.85, fx.echoFeedback), dryGain = fx.dry
+
+        func run(_ x: Float, _ c: Int, _ w: Int) -> Float {
+            var y = eq.run(Double(x), channel: c)
+            if useHP { y = hp[c][1].run(hp[c][0].run(y)) }
+            if useLP { y = lp[c][1].run(lp[c][0].run(y)) }
+            let wet = Float(y)
+            var out = wet * dryGain
+            if echoOn {
+                let r = (w - delayFrames + lineLength) % lineLength
+                let echo = delay[c][r]
+                delay[c][w] = wet * send + echo * feedback
+                out += echo
+            }
+            return out
+        }
+
+        if interleaved, let data = buffers.first?.mData?.assumingMemoryBound(to: Float.self) {
+            var w = writeIndex
+            for f in 0..<frames {
+                for c in 0..<channels { data[f * channels + c] = run(data[f * channels + c], c, w) }
+                w = (w + 1) % lineLength
+            }
+            writeIndex = w
+        } else {
+            var end = writeIndex
+            for (c, buffer) in buffers.enumerated() where c < channels {
+                guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
+                var w = writeIndex
+                for f in 0..<frames {
+                    data[f] = run(data[f], c, w)
+                    w = (w + 1) % lineLength
+                }
+                end = w
+            }
+            writeIndex = end
+        }
+        for c in 0..<channels { for s in 0..<2 { hp[c][s].flush(); lp[c][s].flush() } }
+        eq.flush()
+    }
+
+    /// No transition running, only the equalizer.
+    private func equalizeOnly(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int) {
+        if interleaved, let data = buffers.first?.mData?.assumingMemoryBound(to: Float.self) {
+            for f in 0..<frames {
+                for c in 0..<channels { data[f * channels + c] = VocalTapState.limit(Float(eq.run(Double(data[f * channels + c]), channel: c))) }
+            }
+        } else {
+            for (c, buffer) in buffers.enumerated() where c < channels {
+                guard let data = buffer.mData?.assumingMemoryBound(to: Float.self) else { continue }
+                for f in 0..<frames { data[f] = VocalTapState.limit(Float(eq.run(Double(data[f]), channel: c))) }
+            }
+        }
+        eq.flush()
+    }
+}

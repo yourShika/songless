@@ -170,6 +170,9 @@ public sealed partial class SoundCloudClient
         }
         catch (ProviderException)
         {
+            // soundcloud.com couldn't be read: keep the old id (unless a request meanwhile put another), so the
+            // signed-out retry of a refused sign-in still has one to send.
+            lock (_lock) _clientId ??= rejected;
             return false;
         }
     }
@@ -257,6 +260,16 @@ public sealed partial class SoundCloudClient
 
     internal Task<List<string>> SuggestionsAsync(string q, CancellationToken ct = default) =>
         GetAsync("/search/queries", e => e.Prop("collection").Lossy(x => x.Str("output") ?? x.Str("query")), Q(("q", q), ("limit", "8")), ct: ct);
+
+    /// <summary>A soundcloud.com page (song, set or profile) as what it shows (Swift: <c>resolve(_:)</c>).</summary>
+    internal Task<MediaItem> ResolveAsync(Uri link, CancellationToken ct = default) =>
+        GetAsync("/resolve", e => e.Str("kind") switch
+        {
+            "track" => SCTrack.From(e) is { } t && SCMap.Track(t) is { } track ? MediaItem.Of(track) : throw ProviderException.NotFound(),
+            "playlist" => SCPlaylist.From(e) is { } p ? SCMap.Item(p) : throw ProviderException.NotFound(),
+            "user" => SCUser.From(e) is { } u ? MediaItem.Of(SCMap.Artist(u)) : throw ProviderException.NotFound(),
+            _ => throw ProviderException.NotFound(),
+        }, Q(("url", link.AbsoluteUri)), ct: ct);
 
     internal Task<SCTrack> TrackAsync(string id, CancellationToken ct = default) =>
         GetAsync("/tracks/" + id, e => SCTrack.From(e) ?? throw new FormatException("no track"), ct: ct);

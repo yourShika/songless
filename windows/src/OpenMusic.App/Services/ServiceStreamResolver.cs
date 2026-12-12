@@ -22,7 +22,11 @@ public sealed class ServiceStreamResolver : IStreamResolver
 
     public bool Handles(ProviderId provider) => _resolvers.ContainsKey(provider) || Fallback is not null;
 
+    /// <summary>A song saved for offline listening (<see cref="DownloadCenter"/>): played from disk before any service is asked.</summary>
+    public Func<Track, PlayableStream?>? Local { get; set; }
+
     public Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct) =>
+        Local?.Invoke(track) is { } local ? Task.FromResult(local) :
         (_resolvers.GetValueOrDefault(track.Provider) ?? Fallback
          ?? throw ProviderException.Unplayable($"{track.Provider.DisplayName()} can't play on this PC."))
         .ResolveStreamAsync(track, forceRefresh, ct);

@@ -162,6 +162,17 @@ public sealed partial class MockCatalog
         UpdateCount(playlistId);
     }
 
+    /// <summary>The song at <paramref name="from"/> ends up at <paramref name="to"/>; false when it isn't <paramref name="trackId"/>.</summary>
+    public bool Move(string trackId, int from, int to, string playlistId)
+    {
+        if (!PlaylistTracks.TryGetValue(playlistId, out var list) || from < 0 || from >= list.Count || to < 0 || to >= list.Count
+            || list[from].Id != trackId) return false;
+        var track = list[from];
+        list.RemoveAt(from);
+        list.Insert(to, track);
+        return true;
+    }
+
     public void Remove(IReadOnlySet<string> ids, string playlistId)
     {
         if (PlaylistTracks.TryGetValue(playlistId, out var list)) list.RemoveAll(t => ids.Contains(t.Id));

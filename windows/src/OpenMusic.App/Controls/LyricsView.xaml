@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Synced lyrics: the current line is highlighted and kept in view; clicking a line seeks there. Used in the side pane
-     and, large, in Now Playing. -->
+<!-- Synced lyrics: the current line is highlighted and kept in view in the chosen Lyrics Style; clicking a line seeks
+     there. Karaoke shows them a line at a time, filling word by word; Share Lyrics makes a card of a few lines. Used in
+     the side pane and, large, in Now Playing and full screen. -->
 <UserControl
     x:Class="OpenMusic.App.Controls.LyricsView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -10,19 +11,21 @@
 
     <UserControl.Resources>
         <DataTemplate x:Key="LineTemplate" x:DataType="vm:LyricRow">
-            <TextBlock
-                Text="{x:Bind Text}"
-                Style="{StaticResource LyricLineTextStyle}"
-                Opacity="{x:Bind local:LyricsView.LineOpacity(IsCurrent, IsPast), Mode=OneWay}"
-                Padding="0,6" />
+            <local:LyricLineView Kind="pane" />
         </DataTemplate>
         <DataTemplate x:Key="LargeLineTemplate" x:DataType="vm:LyricRow">
-            <TextBlock
-                Text="{x:Bind Text}"
-                Style="{StaticResource LargeLyricLineTextStyle}"
-                Opacity="{x:Bind local:LyricsView.LineOpacity(IsCurrent, IsPast), Mode=OneWay}"
-                Padding="0,10" />
+            <local:LyricLineView Kind="large" />
         </DataTemplate>
+        <!-- Full-screen lyrics (F11): big type beside the cover, light on the song's colors. -->
+        <DataTemplate x:Key="HugeLineTemplate" x:DataType="vm:LyricRow">
+            <local:LyricLineView Kind="huge" />
+        </DataTemplate>
+        <!-- No list highlight on a line: hovering lights the line itself up (LyricsView.xaml.cs). -->
+        <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="Transparent" />
+        <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="Transparent" />
+        <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="Transparent" />
+        <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="Transparent" />
+        <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="Transparent" />
         <Style x:Key="LyricItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
             <Setter Property="Padding" Value="12,0" />
             <Setter Property="Margin" Value="0" />
@@ -40,9 +43,10 @@
             SelectionMode="None"
             IsItemClickEnabled="True"
             ItemClick="Lines_ItemClick"
-            Padding="0,24,0,160"
+            Padding="0,24,40,160"
             ScrollViewer.VerticalScrollBarVisibility="Hidden"
             AutomationProperties.Name="Lyrics" />
+        <local:KaraokeView x:Name="KaraokeStage" Visibility="Collapsed" Margin="0,48,0,0" />
         <TextBlock
             x:Name="Status"
             Margin="24"
@@ -53,5 +57,15 @@
             TextWrapping="Wrap"
             TextAlignment="Center"
             Visibility="{x:Bind local:LyricsView.StatusVisibility(ViewModel.HasLyrics, ViewModel.LyricsStatus), Mode=OneWay}" />
+        <!-- Karaoke and Share Lyrics, at the top right (iOS: over the full lyrics). -->
+        <StackPanel x:Name="Tools" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,2,0" Spacing="2"
+                    Visibility="{x:Bind ViewModel.HasLyrics, Mode=OneWay}">
+            <ToggleButton x:Name="KaraokeButton" Style="{StaticResource BarIconToggleStyle}" Width="36" Height="36" Padding="0" Click="Karaoke_Click">
+                <FontIcon Glyph="&#xE720;" FontSize="16" />
+            </ToggleButton>
+            <Button x:Name="ShareButton" Style="{StaticResource BarIconButtonStyle}" Width="36" Height="36" Click="Share_Click">
+                <FontIcon Glyph="&#xE72D;" FontSize="16" />
+            </Button>
+        </StackPanel>
     </Grid>
 </UserControl>

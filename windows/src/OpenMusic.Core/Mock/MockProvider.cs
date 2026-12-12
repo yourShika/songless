@@ -15,7 +15,7 @@ public sealed class MockProvider : IMusicProvider
     public ProviderCapabilities Capabilities { get; set; } =
         ProviderCapabilities.Search | ProviderCapabilities.Home | ProviderCapabilities.Library | ProviderCapabilities.Lyrics
         | ProviderCapabilities.SyncedLyrics | ProviderCapabilities.Radio | ProviderCapabilities.Like | ProviderCapabilities.PlaylistEditing
-        | ProviderCapabilities.PlaylistInsert | ProviderCapabilities.Follow | ProviderCapabilities.Playback | ProviderCapabilities.Explore;
+        | ProviderCapabilities.PlaylistInsert | ProviderCapabilities.PlaylistReorder | ProviderCapabilities.Follow | ProviderCapabilities.Playback | ProviderCapabilities.Explore;
 
     private AuthStatus _authStatus;
 
@@ -37,6 +37,8 @@ public sealed class MockProvider : IMusicProvider
     private readonly HashSet<string> _liked;
     /// <summary>Saved albums and playlists and followed artists, by <see cref="MediaItem.Id"/>.</summary>
     private readonly HashSet<string> _saved = [];
+    /// <summary>Taken out of the library (or never in it: artists another mock lent this one), by <see cref="MediaItem.Id"/>.</summary>
+    private readonly HashSet<string> _unsaved = [];
     private const int PageSize = 25;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -287,7 +289,11 @@ public sealed class MockProvider : IMusicProvider
         var artists = c.Artists.Where(a => Hit(a.Name)).ToList();
         var artistIds = artists.Select(a => a.ProviderID).ToHashSet();
         var tracks = c.AllTracks.Where(t => Hit(t.Title) || t.Artists.Any(a => Hit(a.Name)) || Hit(t.Album?.Title ?? "")).ToList();
-        var albums = c.Albums.Where(a => Hit(a.Title) || artistIds.Contains(a.Artists.FirstOrDefault()?.Id ?? "")).ToList();
+        // "title artist" (how the album page looks for its copy on another service) finds the album as a service would.
+        var words = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        bool AllWords(Album a) => words.Length > 1 && (a.Title + " " + string.Join(' ', a.Artists.Select(x => x.Name))).ToLowerInvariant() is var text
+            && words.All(w => text.Contains(w, StringComparison.Ordinal));
+        var albums = c.Albums.Where(a => Hit(a.Title) || artistIds.Contains(a.Artists.FirstOrDefault()?.Id ?? "") || AllWords(a)).ToList();
         var playlists = c.Playlists.Where(p => Hit(p.Title) || Hit(p.Summary ?? "")).ToList();
         MediaItem? top = artists.Count > 0 ? MediaItem.Of(artists[0]) : albums.Count > 0 ? MediaItem.Of(albums[0])
             : tracks.Count > 0 ? MediaItem.Of(tracks[0]) : playlists.Count > 0 ? MediaItem.Of(playlists[0]) : null;
@@ -334,6 +340,12 @@ public sealed class MockProvider : IMusicProvider
 
     // MARK: Entities
 
+    public async Task<Track> TrackAsync(string id, CancellationToken ct = default)
+    {
+        await Delay(ct);
+        return Catalog.AllTracks.FirstOrDefault(t => t.ProviderID == id) ?? throw ProviderException.NotFound();
+    }
+
     public async Task<AlbumDetail> AlbumAsync(string albumId, CancellationToken ct = default)
     {
         await Delay(ct);
@@ -341,7 +353,7 @@ public sealed class MockProvider : IMusicProvider
         var c = Catalog;
         if (c.Album(albumId) is not { } album) throw ProviderException.NotFound();
         // The saved flag as YouTube Music's toggle button reports it.
-        album = album with { Extra = new Dictionary<string, string>(album.Extra) { ["saved"] = _saved.Contains(MediaItem.Of(album).Id) ? "1" : "0" } };
+        album = album with { Extra = new Dictionary<string, string>(album.Extra) { ["saved"] = InLibrary(MediaItem.Of(album)) ? "1" : "0" } };
         var tracks = c.AlbumTracks.GetValueOrDefault(albumId) ?? [];
         var minutes = (int)(tracks.Sum(t => t.Duration ?? 0) / 60);
         var more = c.AlbumsBy(album.Artists.FirstOrDefault()?.Id ?? "").Where(a => a.ProviderID != albumId).ToList();
@@ -381,7 +393,7 @@ public sealed class MockProvider : IMusicProvider
             Related = related.Distinct().OrderBy(a => a.Name, StringComparer.Ordinal).ToList(),
             Bio = c.Bios.GetValueOrDefault(artistId),
             RadioSeed = $"radio-{artistId}",
-            IsFollowed = _saved.Contains(MediaItem.Of(artist).Id),
+            IsFollowed = InLibrary(MediaItem.Of(artist)),
         };
     }
 
@@ -415,7 +427,7 @@ public sealed class MockProvider : IMusicProvider
         if (DetailFailure is not null) throw DetailFailure;
         if (Catalog.Playlist(playlistId) is not { } playlist) throw ProviderException.NotFound();
         if (!playlist.IsEditable)
-            playlist = playlist with { Extra = new Dictionary<string, string>(playlist.Extra) { ["saved"] = _saved.Contains(MediaItem.Of(playlist).Id) ? "1" : "0" } };
+            playlist = playlist with { Extra = new Dictionary<string, string>(playlist.Extra) { ["saved"] = InLibrary(MediaItem.Of(playlist)) ? "1" : "0" } };
         var tracks = Catalog.PlaylistTracks.GetValueOrDefault(playlistId) ?? [];
         var first = Entries(tracks, 0);
         return new PlaylistDetail(playlist, first.Tracks)
@@ -473,9 +485,9 @@ public sealed class MockProvider : IMusicProvider
         {
             LibraryKind.LikedSongs => all.Where(t => _liked.Contains(t.Id)).Select(MediaItem.Of).ToList(),
             LibraryKind.Songs => all.Where((t, i) => i % 2 == 0 || _liked.Contains(t.Id)).Select(MediaItem.Of).ToList(),
-            LibraryKind.Albums => c.Albums.Where((_, i) => i % 3 != 1).Select(MediaItem.Of).ToList(),
-            LibraryKind.Artists => c.Artists.Select(MediaItem.Of).ToList(),
-            LibraryKind.Playlists => c.Playlists.Select(MediaItem.Of).ToList(),
+            LibraryKind.Albums => c.Albums.Where((a, i) => i % 3 != 1 ? !_unsaved.Contains(MediaItem.Of(a).Id) : _saved.Contains(MediaItem.Of(a).Id)).Select(MediaItem.Of).ToList(),
+            LibraryKind.Artists => c.Artists.Select(MediaItem.Of).Where(InLibrary).ToList(),
+            LibraryKind.Playlists => c.Playlists.Select(MediaItem.Of).Where(p => !_unsaved.Contains(p.Id)).ToList(),
             _ => Stride(5, all.Count, 7).Take(16).Select(i => MediaItem.Of(all[i])).ToList(),
         };
         var offset = int.TryParse(continuation ?? "0", CultureInfo.InvariantCulture, out var o) ? o : 0;
@@ -502,9 +514,38 @@ public sealed class MockProvider : IMusicProvider
     public Task SetSavedAsync(MediaItem item, bool saved, CancellationToken ct = default)
     {
         RequireWritable();
-        if (saved) _saved.Add(item.Id);
-        else _saved.Remove(item.Id);
+        if (saved)
+        {
+            _saved.Add(item.Id);
+            _unsaved.Remove(item.Id);
+        }
+        else
+        {
+            _saved.Remove(item.Id);
+            _unsaved.Add(item.Id);
+        }
         return Task.CompletedTask;
+    }
+
+    /// <summary>In the library: saved here, or there from the start (every artist and playlist, two albums in three) and not
+    /// taken out.</summary>
+    private bool InLibrary(MediaItem item)
+    {
+        if (_saved.Contains(item.Id)) return true;
+        if (_unsaved.Contains(item.Id)) return false;
+        return item switch
+        {
+            MediaItem.AlbumItem a => Catalog.Albums.FindIndex(x => x.ProviderID == a.Album.ProviderID) is var i and >= 0 && i % 3 != 1,
+            _ => true,
+        };
+    }
+
+    /// <summary>Demo runs: <paramref name="names"/> from <paramref name="other"/> become this service's artists too (see
+    /// <see cref="MockCatalog.Mirror"/>), not followed here yet.</summary>
+    public void MirrorArtists(MockProvider other, params string[] names)
+    {
+        foreach (var name in names)
+            if (Catalog.Mirror(other.Catalog, name) is { } id) _unsaved.Add($"artist:{Id.RawValue()}:{id}");
     }
 
     public Task<Playlist> CreatePlaylistAsync(string title, string? description, CancellationToken ct = default) =>
@@ -543,6 +584,16 @@ public sealed class MockProvider : IMusicProvider
 
     public Task InsertAsync(IReadOnlyList<Track> tracks, string playlistId, int position, PlaylistWriteAccount account, CancellationToken ct = default) =>
         Insert(tracks, playlistId, position, account);
+
+    public async Task MoveAsync(Track track, string playlistId, int from, int to, CancellationToken ct = default)
+    {
+        if (!Capabilities.HasFlag(ProviderCapabilities.PlaylistReorder)) throw ProviderException.NotSupported("Changing the order of this playlist");
+        if (PlaylistEditGate is not null) await PlaylistEditGate("move");
+        RequireWritable();
+        if (from == to) return;
+        NotePlaylistEdit($"move {track.ProviderID} {from}→{to}");
+        if (!Catalog.Move(track.Id, from, to, playlistId)) throw PlaylistEditException.Changed();
+    }
 
     /// <summary>Where a real provider's network side picks a request's credentials: a bound write goes only while the account
     /// they belong to is the one it was checked for.</summary>

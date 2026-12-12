@@ -7,9 +7,9 @@
 . "$(dirname "${BASH_SOURCE[0]}")/env.sh"
 W="${OPENMUSIC_VM:-${OPENMUSIC_WIN_VM:-$HOME/vms/medley-win/win.sh}}"
 SLOT="${OPENMUSIC_VM_SLOT:-council-win}"
-EXE="${OPENMUSIC_EXE:-C:\\medley\\$SLOT\\src\\OpenMusic.App\\bin\\x64\\Debug\\net10.0-windows10.0.22621.0\\win-x64\\OpenMusic.exe}"
+EXE="${OPENMUSIC_EXE:-C:\\medley\\$SLOT\\src\\OpenMusic.App\\bin\\x64\\Debug\\net10.0-windows10.0.22621.0\\win-x64\\Songless.exe}"
 ST="C:\\medley\\$SLOT\\council-st.txt"
-LOG='$env:LOCALAPPDATA\OpenMusic\logs\openmusic.log'
+LOG='$env:LOCALAPPDATA\Songless\logs\songless.log'
 SELFTEST_TMP="${SELFTEST_TMP:-$(mktemp -d)}"
 ps() { "$W" ps "$1"; }
 N=0; START=0
@@ -18,7 +18,7 @@ SELFTEST_FAILURES=0
 
 # Starts the app with a fresh self-test file; later lines in the log than START belong to this run.
 launch() {
-  "$W" kill OpenMusic >/dev/null
+  "$W" kill Songless >/dev/null
   ps "Remove-Item '$ST' -ErrorAction SilentlyContinue; New-Item -ItemType File '$ST' | Out-Null" >/dev/null
   START=$(ps "if (Test-Path \"$LOG\") { (Get-Content \"$LOG\").Count } else { 0 }" | tr -d '\r')
   N=0

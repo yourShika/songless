@@ -11,12 +11,15 @@ struct NowPlayingView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Compact height: the phone turned sideways, where the lyrics sit beside the song.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Namespace private var art
     /// The colors sampled for the song on show. Nil until the first sample of this presentation.
     @State private var palette: ArtworkPalette?
     /// The song's music-video loop (Canvas), once found; shown after its first frame is ready.
-    @State private var canvas: CanvasClip?
-    @State private var canvasReady = false
+    /// Usually one. On a skip the old loop stays until the new one's first frame is ready and the two crossfade, so
+    /// going from one Canvas song to the next never flashes the cover in between; the newest is last.
+    @State private var canvases: [CanvasSlot] = []
     /// For the small Canvas mark beside the grabber.
     @State private var canvasLookup: CanvasMark.State = .looking
     /// Which way the last skip went, so the next cover slides in from that side.
@@ -28,34 +31,53 @@ struct NowPlayingView: View {
     /// The next song change came from a swipe, whose direction `skipForward` already holds.
     @State private var swipedSkip = false
     @State private var swipeCommits = 0
+    /// Loops swiped off screen sideways: they stay (hidden) until the new song's loop takes over, as on any skip.
+    @State private var canvasGone: Set<UUID> = []
+    /// A swipe took a Canvas away: the cover stays hidden until the new song's loop shows, or turns out not to exist.
+    @State private var awaitingCanvas = false
+    /// Ends the wait after a swipe: the cover comes back after a moment, and the next loop crossfades in over it later.
+    @State private var awaitingEnd: Task<Void, Never>?
     /// The song whose Canvas is being chosen (Choose Canvas… in the menu).
     @State private var canvasChooser: Track?
 
     var body: some View {
         // Another device plays (Songless Hub): its song, with controls that send it commands.
-        if let remote = model.hub?.remote {
-            RemoteNowPlayingView(remote: remote)
-        } else {
-            localBody
+        Group {
+            if let remote = model.hub?.remote {
+                RemoteNowPlayingView(remote: remote)
+            } else {
+                localBody
+            }
         }
+        // The phone may turn while this song plays here: sideways shows its lyrics beside it.
+        .onChange(of: model.hub?.remote == nil, initial: true) { _, local in PlayerOrientation.allowLandscape(local) }
+        .onDisappear { PlayerOrientation.allowLandscape(false) }
     }
+
+    private var landscape: Bool { verticalSizeClass == .compact }
 
     private var localBody: some View {
         let player = model.player
         return ZStack {
             // Reopening for a song already sampled starts on its colors, not a fade from gray over the zoom.
             Backdrop(palette: palette ?? ArtworkPalette.cached(player.current?.artwork) ?? .neutral,
-                     dimmed: model.nowPlayingMode == .lyrics)
-            if let canvas {
-                // Stays in place under Lyrics and Playing Next, hidden and paused, so it is back at once (and not a
-                // black screen waiting for a new player) when the artwork returns.
-                let shown = model.nowPlayingMode == .artwork
-                CanvasLayer(clip: canvas, isPlaying: player.isPlaying && shown, isReady: canvasReady && shown) {
-                    withAnimation(.easeInOut(duration: 0.8)) { canvasReady = true }
-                }
+                     dimmed: model.nowPlayingMode == .lyrics || landscape)
+            // Stays in place under Lyrics and Playing Next, hidden and paused, so it is back at once (and not a
+            // black screen waiting for a new player) when the artwork returns.
+            let shown = model.nowPlayingMode == .artwork && !landscape
+            ForEach(canvases) { slot in
+                // A loop swiped away pauses (it is only waiting to be taken away), and isn't watched for stalls.
+                CanvasLayer(clip: slot.clip, isPlaying: player.isPlaying && shown && !canvasGone.contains(slot.id), isReady: slot.ready && shown,
+                            onReady: { canvasFrameReady(slot.id) }, onStuck: { canvasStuck(slot.id) })
+                // A sideways swipe moves the loop itself, like the cover without one.
+                .offset(x: canvasSwipeOffset)
+                .opacity(canvasGone.contains(slot.id) ? 0 : 1 - (reduceMotion ? 0.6 : 0.25) * Double(coverDrag.axis == .horizontal ? coverDrag.progress : 0))
                 .transition(.opacity)
             }
-            if let track = player.current {
+            if let track = player.current, landscape {
+                LandscapePlayer(track: track, accent: songAccent, progress: progressAccent)
+                    .transition(.opacity)
+            } else if let track = player.current {
                 // The player fills the screen; in the artwork view the lyrics card waits below it.
                 ScrollViewReader { pageProxy in
                 ScrollView {
@@ -67,11 +89,13 @@ struct NowPlayingView: View {
                         BigArtwork(track: track, cards: coverCards, isPlaying: player.isPlaying, namespace: art, forward: skipForward,
                                    drag: coverDrag, reduceMotion: reduceMotion)
                             .frame(maxHeight: .infinity)
-                            // The loop takes the artwork's place (kept in the layout for the move to lyrics); a swipe
-                            // brings the cards back over it.
-                            .opacity(canvasShowing && coverDrag.axis == nil ? 0 : 1)
+                            // The loop takes the artwork's place (kept in the layout for the move to lyrics). Swiping
+                            // sideways moves the loop itself, not the cover over it. After such a swipe the cover waits
+                            // a moment for the next song's loop, so it doesn't flash between two; swiping again in that
+                            // moment brings the cards back, so the finger moves something.
+                            .opacity(canvasShowing || (awaitingCanvas && coverDrag.axis != .horizontal) ? 0 : 1)
                             // Swipes on the cover (or the Canvas in its place), like a stack of cards: left for the next
-                            // song, right for the previous one, up to close. Downward drags stay the page's and the cover's.
+                            // song, right for the previous one. Up scrolls to the lyrics card, down closes, as anywhere.
                             .contentShape(.rect)
                             .gesture(CoverSwipe(changed: coverDragChanged, ended: coverDragEnded))
                             .sensoryFeedback(.impact(weight: .light), trigger: swipeCommits)
@@ -134,11 +158,49 @@ struct NowPlayingView: View {
         }
         // Its own task, so turning Canvas on in the mark looks for this song's loop at once, and off takes it away.
         .task(id: "\(player.current?.id ?? "")|\(model.canvasEnabled)|\(model.canvasRevision)") {
-            canvasReady = false
-            canvas = nil
             canvasLookup = .looking
-            guard let track = player.current else { return }
+            guard let track = player.current, model.canvasEnabled else {
+                withAnimation(.easeInOut(duration: 0.5)) { canvases.removeAll(); awaitingCanvas = false }
+                return
+            }
+            // Loops of songs skipped past that never showed are no use (they would never be shown): gone at once,
+            // so quick skips don't leave several loading together.
+            canvases.removeAll { !$0.ready && $0.trackID != track.id }
+            // The last song's loop stays until this song's is on screen (it crossfades from it), so the cover doesn't
+            // flash between two loops; only when the lookup or the clip takes too long does the cover come back.
+            let leaving = canvases.map(\.id)
+            let handOver = Task {
+                try? await Task.sleep(for: .seconds(6))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 0.5)) {
+                    canvases.removeAll { leaving.contains($0.id) }
+                    awaitingCanvas = false
+                }
+            }
+            defer { handOver.cancel() }
             await loadCanvas(track)
+            if !Task.isCancelled, !canvases.contains(where: { !leaving.contains($0.id) }) {
+                // No loop for this song: the cover comes back now.
+                handOver.cancel()
+                withAnimation(.easeInOut(duration: 0.5)) {
+                    canvases.removeAll { leaving.contains($0.id) }
+                    awaitingCanvas = false
+                }
+            }
+            // Wait for the new loop's first frame (or the hand-over).
+            while !Task.isCancelled, canvases.contains(where: { leaving.contains($0.id) }) {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            // The next song's loop is looked up in this song's last 30 s, so it's ready when it starts. Not sooner: a
+            // song skipped early would have cost a search and a player request for nothing.
+            while !Task.isCancelled {
+                if let length = player.duration, length > 0, length - player.currentTime <= 30 { break }
+                try? await Task.sleep(for: .seconds(2))
+            }
+            if !Task.isCancelled, let next = player.upNext.first?.track {
+                // Its own task: a skip (which ends this one) mustn't cut the lookup short and leave the song without.
+                Task { _ = await model.canvas(for: next) }
+            }
         }
         .task(id: player.current?.id) {
             guard let track = player.current else { return }
@@ -224,19 +286,49 @@ struct NowPlayingView: View {
             // again (the title row still crossfades, from the side the cards went).
             var flying = drag
             flying.fling = next ? -1 : 1
+            // Over a Canvas the loop flies out instead of the cover; it stays hidden after, and the cover with it,
+            // until the next song's loop is there (or it has none).
+            let canvasSwiped = canvasShowing || awaitingCanvas
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                 coverDrag = flying
             } completion: {
-                skipForward = next
-                swipedSkip = true
-                coverDrag = CoverDrag()
+                let before = player.current?.id
+                // Read now: the loops may have gone during the fling.
+                let hide = canvasSwiped && canvases.contains(where: \.ready)
+                var quiet = Transaction()
+                quiet.disablesAnimations = true
+                withTransaction(quiet) {
+                    // A loop once swiped away never comes back (it is only on its way out); the set keeps just those
+                    // still there.
+                    if hide {
+                        canvasGone = Set(canvases.map(\.id))
+                        awaitingCanvas = true
+                    } else {
+                        canvasGone = canvasGone.filter { id in canvases.contains { $0.id == id } }
+                        awaitingCanvas = false
+                    }
+                    skipForward = next
+                    swipedSkip = true
+                    coverDrag = CoverDrag()
+                }
                 if next { player.next() } else { player.backOneEntry() }
+                // The same song again (it is in the queue twice): its loop stays, nothing to wait for.
+                if hide, player.current?.id == before {
+                    withTransaction(quiet) {
+                        canvasGone.removeAll()
+                        awaitingCanvas = false
+                    }
+                    return
+                }
+                awaitingEnd?.cancel()
+                guard hide else { return }
+                // Whatever happens to the next loop, the cover comes back after a moment.
+                awaitingEnd = Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    guard !Task.isCancelled, awaitingCanvas else { return }
+                    withAnimation(.easeInOut(duration: 0.4)) { awaitingCanvas = false }
+                }
             }
-        case .up:
-            let commit = -drag.offset.height > drag.space.height * 0.25 || velocity.height < -900
-            guard commit else { return springBack() }
-            swipeCommits += 1
-            model.isNowPlayingPresented = false
         case nil:
             springBack()
         }
@@ -246,7 +338,55 @@ struct NowPlayingView: View {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.78)) { coverDrag = CoverDrag() }
     }
 
-    private var canvasShowing: Bool { canvas != nil && canvasReady && model.nowPlayingMode == .artwork }
+    private var canvasShowing: Bool {
+        canvases.contains { $0.ready && !canvasGone.contains($0.id) } && model.nowPlayingMode == .artwork
+    }
+
+    /// How far a sideways swipe has moved the Canvas: with the finger towards a song that is there, stretched against
+    /// resistance where there is none, off screen once the swipe is committed. Reduce Motion only fades it.
+    private var canvasSwipeOffset: CGFloat {
+        guard !reduceMotion else { return 0 }
+        let width = coverDrag.space.width
+        if coverDrag.fling != 0 { return coverDrag.fling * width }
+        guard coverDrag.axis == .horizontal else { return 0 }
+        let raw = coverDrag.offset.width
+        guard raw != 0 else { return 0 }
+        if coverCards.contains(where: { $0.role == (raw < 0 ? 1 : -1) }) { return raw }
+        let limit = width * 0.12
+        return (raw < 0 ? -1 : 1) * limit * (1 - 1 / (abs(raw) / limit + 1))
+    }
+
+    /// A loop's first frame is on screen: it fades in over the one before, which then goes.
+    private func canvasFrameReady(_ id: UUID) {
+        guard let index = canvases.firstIndex(where: { $0.id == id }), !canvases[index].ready else { return }
+        // A loop for a song already skipped past finished loading late: it never shows over another song.
+        guard canvases[index].trackID == model.player.current?.id else {
+            canvases.remove(at: index)
+            return
+        }
+        withAnimation(.easeInOut(duration: 0.6)) {
+            canvases[index].ready = true
+            awaitingCanvas = false
+        }
+        let older = canvases[..<index].map(\.id)
+        guard !older.isEmpty else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(650))
+            canvases.removeAll { older.contains($0.id) }
+        }
+    }
+
+    /// A loop stopped moving for good: it goes, and the cover comes back unless another loop is there.
+    private func canvasStuck(_ id: UUID) {
+        guard let slot = canvases.first(where: { $0.id == id }) else { return }
+        let current = slot.trackID == model.player.current?.id
+        withAnimation(.easeInOut(duration: 0.5)) {
+            canvases.removeAll { $0.id == id }
+            // Only this song's own loop decides that the cover comes back.
+            if current { awaitingCanvas = false }
+        }
+        if current, !canvases.contains(where: { $0.ready && $0.trackID == slot.trackID }) { canvasLookup = .none }
+    }
 
     private func loadCanvas(_ track: Track) async {
         let clip = await model.canvas(for: track)
@@ -259,7 +399,7 @@ struct NowPlayingView: View {
             }
         }
         guard let clip else { return }
-        canvas = clip
+        canvases.append(CanvasSlot(clip: clip, trackID: track.id))
     }
 
     /// Close on the left, where the music plays from in the middle, the song's menu on the right. Beside the menu,
@@ -275,11 +415,11 @@ struct NowPlayingView: View {
             .buttonStyle(PressScale())
             .accessibilityLabel("Close Now Playing")
             // Same width as the Canvas mark on the right, so the middle stays centered.
-            Color.clear.frame(width: 30, height: 1)
+            Color.clear.frame(width: 44, height: 1)
             VStack(spacing: 2) {
                 let context = model.player.currentContext
                 Text(context.map { $0.kind != .autoplay } == true ? "PLAYING FROM" : "NOW PLAYING")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.caption2.weight(.bold))
                     .tracking(1.4)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -294,7 +434,8 @@ struct NowPlayingView: View {
             .accessibilityElement(children: .combine)
             Group {
                 if model.nowPlayingMode == .artwork {
-                    CanvasMark(state: !model.canvasEnabled ? .off : (canvasShowing ? .showing : canvasLookup)) {
+                    CanvasMark(state: !model.canvasEnabled ? .off : (canvasShowing ? .showing : canvasLookup), track: track,
+                               choose: { canvasChooser = track }) {
                         announceMissing = true
                     }
                         .transition(.opacity)
@@ -302,29 +443,18 @@ struct NowPlayingView: View {
                     Color.clear
                 }
             }
-            .frame(width: 30, height: 30)
+            .frame(width: 44, height: 44)
             Menu {
                 TrackMenu(track: track)
-                if model.canvasEnabled, model.canvasYouTube != nil {
-                    Divider()
-                    let choice = CanvasChoices.choice(for: YouTubeMusicProvider.canvasKey(track))
-                    Menu("Canvas", systemImage: "video") {
-                        Button("Choose Canvas…", systemImage: "film") { canvasChooser = track }
-                        if choice != .off {
-                            Button("No Canvas for This Song", systemImage: "video.slash") { model.setCanvasChoice(.off, for: track) }
-                        }
-                        if choice != nil {
-                            Button("Automatic Canvas", systemImage: "wand.and.stars") { model.setCanvasChoice(nil, for: track) }
-                        }
-                    }
-                }
+                Divider()
+                TransitionMenu(track: track)
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 19, weight: .bold))
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)
             }
-            .accessibilityLabel("More")
+            .accessibilityLabel(String(localized: "More for \(track.displayTitle)", bundle: .app))
         }
         .padding(.top, 4)
         // The two outer buttons sit closer to the screen edges than the content.
@@ -373,30 +503,49 @@ struct Backdrop: View {
 struct CanvasMark: View {
     enum State: Equatable { case looking, loading, showing, none, off }
     let state: State
-    /// Called after a tap turned Canvas on, so Now Playing can say when this song has none.
+    let track: Track
+    /// Choose Canvas… for this song.
+    var choose: () -> Void = {}
+    /// Called after Canvas was turned on here, so Now Playing can say when this song has none.
     var turnedOn: () -> Void = {}
     @Environment(AppModel.self) private var model
     @SwiftUI.State private var toggles = 0
 
+    /// Every Canvas control in one place: what this song shows, its choices, and Canvas on or off for all songs
+    /// (the setting in Settings › Now Playing).
     var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: 13, weight: .semibold))
-            .contentTransition(.symbolEffect(.replace))
-            .foregroundStyle(.white.opacity(state == .showing ? 0.85 : 0.4))
-            .symbolEffect(.pulse, isActive: state == .looking || state == .loading)
-            .frame(width: 30, height: 30)
-            .background(.black.opacity(state == .showing ? 0.25 : 0), in: .circle)
-            .contentShape(.circle)
-            .onTapGesture { toggle() }
-            .onLongPressGesture { model.show(AppModel.Toast(text: text, symbol: symbol)) }
-            .animation(.easeInOut(duration: 0.3), value: state)
-            .sensoryFeedback(.selection, trigger: toggles)
-            .accessibilityElement()
-            .accessibilityAddTraits(.isButton)
-            .accessibilityLabel("Canvas")
-            .accessibilityValue(text)
-            .accessibilityHint(model.canvasEnabled ? "Turns Canvas off." : "Turns Canvas on.")
-            .accessibilityAction { toggle() }
+        Menu {
+            Section(text) {
+                if model.canvasEnabled, model.canvasYouTube != nil {
+                    let choice = CanvasChoices.choice(for: YouTubeMusicProvider.canvasKey(track))
+                    Button("Choose Canvas…", systemImage: "film") { choose() }
+                    if choice != .off {
+                        Button("No Canvas for This Song", systemImage: "video.slash") { model.setCanvasChoice(.off, for: track) }
+                    }
+                    if choice != nil {
+                        Button("Automatic Canvas", systemImage: "wand.and.stars") { model.setCanvasChoice(nil, for: track) }
+                    }
+                }
+            }
+            Section {
+                Button(model.canvasEnabled ? "Turn Off Canvas for All Songs" : "Turn On Canvas",
+                       systemImage: model.canvasEnabled ? "video.slash" : "video") { toggle() }
+            }
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(.white.opacity(state == .showing ? 0.9 : 0.6))
+                .symbolEffect(.pulse, isActive: state == .looking || state == .loading)
+                .frame(width: 32, height: 32)
+                .background(.black.opacity(state == .showing ? 0.25 : 0), in: .circle)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .animation(.easeInOut(duration: 0.3), value: state)
+        .sensoryFeedback(.selection, trigger: toggles)
+        .accessibilityLabel("Canvas")
+        .accessibilityValue(text)
     }
 
     private func toggle() {
@@ -427,16 +576,25 @@ struct CanvasMark: View {
     }
 }
 
+/// One loop in Now Playing, with the song it belongs to.
+private struct CanvasSlot: Identifiable, Equatable {
+    let id = UUID()
+    let clip: CanvasClip
+    let trackID: String
+    var ready = false
+}
+
 /// The music-video loop full screen, darkened top and bottom so the grabber, title and controls stay readable.
 private struct CanvasLayer: View {
     let clip: CanvasClip
     let isPlaying: Bool
     let isReady: Bool
     let onReady: () -> Void
+    let onStuck: () -> Void
 
     var body: some View {
         ZStack {
-            CanvasVideo(clip: clip, isPlaying: isPlaying, onReady: onReady)
+            CanvasVideo(clip: clip, isPlaying: isPlaying, onReady: onReady, onStuck: onStuck)
             LinearGradient(stops: [
                 .init(color: .black.opacity(0.55), location: 0),
                 .init(color: .black.opacity(0.0), location: 0.22),
@@ -502,15 +660,13 @@ private struct BigArtwork: View {
             }
             .animation(.spring(response: 0.55, dampingFraction: 0.86), value: cards.first?.id)
                 .frame(width: side, height: side)
-                .scaleEffect(1 - (drag.axis == .up ? drag.progress * 0.25 : 0))
-                .offset(y: drag.axis == .up ? min(0, drag.offset.height) : 0)
                 .matchedGeometryEffect(id: "art", in: namespace)
                 .shadow(color: .black.opacity(0.45), radius: isPlaying ? 28 : 12, y: isPlaying ? 18 : 8)
                 .scaleEffect(isPlaying ? 1 : 0.9)
                 .animation(.spring(response: 0.45, dampingFraction: 0.72), value: isPlaying)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityElement()
-                .accessibilityLabel("Artwork for \(track.title)")
+                .accessibilityLabel("Artwork for \(track.displayTitle)")
         }
         .padding(.vertical, 24)
     }
@@ -538,7 +694,7 @@ private struct BigArtwork: View {
 
 /// Where the cover is while a finger moves it, and which way the swipe was read.
 struct CoverDrag: Equatable {
-    enum Axis { case horizontal, up }
+    enum Axis { case horizontal }
     var axis: Axis?
     var offset: CGSize = .zero
     /// The screen's size, for the thresholds.
@@ -550,14 +706,13 @@ struct CoverDrag: Equatable {
     var progress: CGFloat {
         switch axis {
         case .horizontal: min(1, abs(offset.width) / max(1, space.width * 0.3))
-        case .up: min(1, max(0, -offset.height) / max(1, space.height * 0.25))
         case nil: 0
         }
     }
 }
 
-/// A pan on the cover that only takes clearly sideways drags (|dx| > 1.5 |dy|) and clearly upward ones, read once
-/// the finger moved about 12 pt. Everything else fails at once and stays the page's (scrolling to the lyrics card) and
+/// A pan on the cover that only takes clearly sideways drags (|dx| > 1.5 |dy|), read once the finger moved about
+/// 12 pt. Everything else fails at once and stays the page's (scrolling to the lyrics card) and
 /// the full-screen cover's (dragging down closes).
 private struct CoverSwipe: UIGestureRecognizerRepresentable {
     let changed: (CoverDrag) -> Void
@@ -596,13 +751,8 @@ private struct CoverSwipe: UIGestureRecognizerRepresentable {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
             var t = pan.translation(in: nil)
             if abs(t.x) + abs(t.y) < 1 { t = pan.velocity(in: nil) }
-            if abs(t.x) > abs(t.y) * 1.5 {
-                axis = .horizontal
-            } else if t.y < 0, abs(t.y) > abs(t.x) * 1.5 {
-                axis = .up
-            } else {
-                axis = nil
-            }
+            // Only sideways (a skip): up stays the page's (scrolling to the lyrics), down the sheet's (closing).
+            axis = abs(t.x) > abs(t.y) * 1.5 ? .horizontal : nil
             return axis != nil
         }
 
@@ -652,7 +802,7 @@ private struct TitleRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 4) {
             VStack(alignment: .leading, spacing: 2) {
-                MarqueeText(text: track.title, font: large ? .title2.weight(.heavy) : .headline)
+                MarqueeText(text: track.displayTitle, font: large ? .title2.weight(.heavy) : .headline)
                 // The service it plays from leads the artist line, in the same quiet white.
                 HStack(alignment: .firstTextBaseline, spacing: large ? 7 : 5) {
                     PlayingServiceMark(track: track, showsName: large)
@@ -801,6 +951,19 @@ struct Scrubber: View {
                     Capsule().fill(.white.opacity(0.25))
                     Capsule().fill(accent)
                         .frame(width: max(0, geo.size.width * fraction))
+                    // Where Flow blends into the next song: a band over the overlap, a tick where it starts.
+                    if model.playback.settings.flowMarker, duration > 0,
+                       let overlap = FlowMarker.shared.range(for: player.current?.id) {
+                        let x0 = geo.size.width * min(1, max(0, overlap.lowerBound / duration))
+                        let x1 = geo.size.width * min(1, max(0, overlap.upperBound / duration))
+                        Capsule().fill(Color.white.opacity(0.45))
+                            .frame(width: max(3, x1 - x0))
+                            .offset(x: x0)
+                        Capsule().fill(Color.white)
+                            .frame(width: 2.5, height: 12)
+                            .offset(x: x0 - 1.25)
+                            .accessibilityHidden(true)
+                    }
                     // The knob, a little larger while dragging.
                     Circle().fill(accent)
                         .frame(width: dragging ? 16 : 12, height: dragging ? 16 : 12)
@@ -974,10 +1137,6 @@ private struct BottomBar: View {
                 .frame(width: 44, height: 44)
                 .accessibilityLabel("AirPlay")
             HubDevicesButton()
-            // The old sync's Devices, only for someone who still runs their own sync server.
-            if AppModel.hasOwnServer, model.hub?.isPaired != true, let accessory = model.extensions.nowPlayingAccessory {
-                accessory
-            }
             Spacer()
             lyricsButton
             modeButton(.queue, symbol: "list.bullet", activeSymbol: "list.bullet", label: "Playing Next")
@@ -1138,4 +1297,65 @@ struct RoutePicker: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
+}
+
+/// Now Playing with the phone turned sideways: the song on the left (cover, title, progress, controls), its lyrics on
+/// the right, over the song's colors.
+private struct LandscapePlayer: View {
+    let track: Track
+    var accent: Color
+    var progress: Color
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        GeometryReader { geo in
+            let column = min(380, geo.size.width * 0.4)
+            let side = max(72, min(column, geo.size.height - 200))
+            HStack(alignment: .center, spacing: 32) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ArtworkView(artwork: track.artwork, points: side)
+                        .frame(width: side, height: side)
+                        .clipShape(.rect(cornerRadius: 10))
+                        .shadow(color: .black.opacity(0.35), radius: 16, y: 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .overlay(alignment: .topTrailing) {
+                            Button { model.isNowPlayingPresented = false } label: {
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .frame(width: 36, height: 36)
+                                    .background(.ultraThinMaterial, in: .circle)
+                            }
+                            .buttonStyle(PressScale())
+                            .accessibilityLabel("Close")
+                        }
+                    TitleRow(track: track, large: false)
+                    Scrubber(accent: progress)
+                    Transport(accent: progress)
+                }
+                .frame(width: column)
+                LyricsPane(track: track, accent: accent)
+                    .id(track.id)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .padding(.vertical, 8)
+    }
+}
+
+/// Which ways the phone may turn: portrait, and sideways while Now Playing plays a song here.
+@MainActor
+enum PlayerOrientation {
+    static private(set) var allowed: UIInterfaceOrientationMask = .portrait
+
+    static func allowLandscape(_ on: Bool) {
+        let mask: UIInterfaceOrientationMask = on ? .allButUpsideDown : .portrait
+        guard mask != allowed else { return }
+        allowed = mask
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            for window in scene.windows { window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
+            // Leaving it sideways: back upright at once.
+            if !on { scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) { _ in } }
+        }
+    }
 }

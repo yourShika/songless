@@ -38,6 +38,9 @@ public sealed class PlayerInfo
     /// </summary>
     public double? LengthSeconds { get; }
 
+    /// <summary><c>storyboards.playerStoryboardSpecRenderer.spec</c>: the scrub thumbnails' sprite sheets (Canvas editor).</summary>
+    public string? StoryboardSpec { get; }
+
     public PlayerInfo(JsonObject root)
     {
         Status = root.S("playabilityStatus", "status") ?? "ERROR";
@@ -62,6 +65,7 @@ public sealed class PlayerInfo
         ExpiresIn = streaming.S("expiresInSeconds") is { } e && double.TryParse(e, NumberStyles.Float, CultureInfo.InvariantCulture, out var exp) ? exp : null;
         LoudnessDb = root.D("playerConfig", "audioConfig", "loudnessDb");
         Title = root.S("videoDetails", "title");
+        StoryboardSpec = root.S("storyboards", "playerStoryboardSpecRenderer", "spec");
         LengthSeconds = root.S("videoDetails", "lengthSeconds") is { } ls && double.TryParse(ls, NumberStyles.Float, CultureInfo.InvariantCulture, out var secs) && secs > 0 ? secs : null;
     }
 

@@ -1,3 +1,4 @@
+using OpenMusic.App.Services;
 using OpenMusic.App.Controls;
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core;
@@ -17,9 +18,11 @@ public sealed partial class SearchPage : Page
     public SearchPage()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         Songs.Embedded = true;
         SizeChanged += (_, e) => Layout(e.NewSize.Width);
         BuildServices();
+        AddYoursScope(); // win-n-data
     }
 
     /// <summary>The service searches go to; it stays chosen for the next search.</summary>
@@ -63,7 +66,8 @@ public sealed partial class SearchPage : Page
         var isShelf = _query.StartsWith("shelf:", StringComparison.Ordinal);
         Scopes.Visibility = isShelf ? Visibility.Collapsed : Visibility.Visible;
         _services.Visibility = Scopes.Visibility;
-        await Load(SearchScope.All);
+        if (!isShelf && IsYours) await LoadYours(); // win-n-data
+        else await Load(SearchScope.All);
     }
 
     private async Task Load(SearchScope scope)
@@ -71,7 +75,7 @@ public sealed partial class SearchPage : Page
         _loading = true;
         await ViewModel.LoadAsync(_query, scope);
         _loading = false;
-        Heading.Text = _query.StartsWith("shelf:", StringComparison.Ordinal) ? ViewModel.Query : $"Results for “{_query}”";
+        Heading.Text = _query.StartsWith("shelf:", StringComparison.Ordinal) ? ViewModel.Query : Strings.F("Results for “{0}”", _query);
         var top = ViewModel.Top;
         TopPanel.Visibility = top is null ? Visibility.Collapsed : Visibility.Visible;
         if (top is not null)
@@ -81,10 +85,10 @@ public sealed partial class SearchPage : Page
             TopTitle.Text = top.Title;
             TopSubtitle.Text = top.Item switch
             {
-                MediaItem.ArtistItem => "Artist",
+                MediaItem.ArtistItem => Strings.T("Artist"),
                 MediaItem.AlbumItem a => $"{Format.AlbumKind(a.Album.Kind)} · {a.Album.ArtistLine}",
-                MediaItem.TrackItem t => $"Song · {t.Track.ArtistLine}",
-                MediaItem.PlaylistItem p => $"Playlist · {p.Playlist.Owner}",
+                MediaItem.TrackItem t => $"{Strings.T("Song")} · {t.Track.ArtistLine}",
+                MediaItem.PlaylistItem p => $"{Strings.T("Playlist")} · {p.Playlist.Owner}",
                 _ => "",
             };
         }
@@ -115,6 +119,13 @@ public sealed partial class SearchPage : Page
     private async void Scopes_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
         if (_loading || _query.Length == 0) return;
+        // win-n-data: Your Music searches what's yours; any other scope goes back to the service.
+        if (IsYours)
+        {
+            await LoadYours();
+            return;
+        }
+        if (LastScope == YoursTag) LeaveYours();
         var scope = Enum.TryParse<SearchScope>(sender.SelectedItem?.Tag as string, out var s) ? s : SearchScope.All;
         await Load(scope);
     }

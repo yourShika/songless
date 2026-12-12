@@ -1,0 +1,98 @@
+#if DEBUG
+using OpenMusic.Core;
+using OpenMusic.Core.Library;
+
+namespace OpenMusic.App.Services;
+
+/// <summary>
+/// win-parity-links: the self-test's commands for the iPhone-parity features (demo runs). <c>link &lt;url&gt;</c> hands a
+/// songless:// or service link to the shell as a launch would (never through Windows' shell); <c>paste &lt;text&gt;</c>
+/// pastes into Search; <c>offline on|off|auto</c> pretends the network is gone; <c>keep-first</c> keeps the first Songless
+/// playlist downloaded; <c>download-first &lt;n&gt;</c> saves the first songs of the demo's first album; <c>share-first</c>
+/// logs the first Songless playlist's share text; <c>screen-keeper</c> logs whether the display is kept on; <c>backup-restore &lt;file&gt;</c> and <c>backup-save &lt;file&gt;</c>
+/// restore and save a backup without the file pickers.
+/// </summary>
+internal static class SelfTestParity
+{
+    public static async Task<bool> Run(string command, string arg)
+    {
+        var services = App.Services;
+        var shell = ShellPage.Current;
+        switch (command)
+        {
+            case "link":
+                shell.HandleLink(new Uri(arg));
+                await Task.Delay(300);
+                Log.Info($"selftest: link {arg} → playing {services.Player.IsPlaying}, {services.Player.Current?.Title}");
+                return true;
+            case "paste":
+                Log.Info($"selftest: paste opened a link: {shell.PasteIntoSearch(arg)}");
+                await Task.Delay(300);
+                return true;
+            case "paste-demo-song":
+                // A YouTube Music link to the second song of the demo's first album.
+                if (services.Mock is { } demo && demo.Catalog.Albums.FirstOrDefault() is { } first)
+                {
+                    var songs = (await services.Provider.AlbumAsync(first.ProviderID)).Tracks;
+                    var link = $"https://music.youtube.com/watch?v={songs[Math.Min(1, songs.Count - 1)].ProviderID}&si=abc";
+                    Log.Info($"selftest: paste {link} opened a link: {shell.PasteIntoSearch(link)}");
+                    await Task.Delay(800);
+                    Log.Info($"selftest: now playing {services.Player.Current?.Title} (expected {songs[Math.Min(1, songs.Count - 1)].Title})");
+                }
+                return true;
+            case "offline":
+                DownloadCenter.Shared.ForceOffline(arg switch { "on" => true, "off" => false, _ => null });
+                Log.Info($"selftest: online {DownloadCenter.Shared.IsOnline}");
+                return true;
+            case "keep-first":
+                if (services.Mixes.Sorted.FirstOrDefault() is { } mix)
+                {
+                    DownloadCenter.Shared.Keep(KeptCollection.Of(mix), mix.Tracks);
+                    Log.Info($"selftest: keeping {mix.Title} downloaded ({mix.Tracks.Count} songs)");
+                }
+                return true;
+            case "download-first":
+                if (services.Mock is { } mock && mock.Catalog.Albums.FirstOrDefault() is { } album)
+                {
+                    var detail = await services.Provider.AlbumAsync(album.ProviderID);
+                    var n = int.TryParse(arg, out var count) ? count : 2;
+                    DownloadCenter.Shared.Download(detail.Tracks.Take(n), album.Title);
+                    Log.Info($"selftest: downloading {n} of {detail.Tracks.Count} songs of {album.Title}");
+                }
+                return true;
+            case "share-first":
+                if (services.Mixes.Sorted.FirstOrDefault() is { } shared)
+                    Log.Info("selftest: share text:\n" + MixSharing.ShareText(shared));
+                return true;
+            case "sleep":
+                await Task.Delay(int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture));
+                return true;
+            case "screen-keeper":
+                if (arg is "on" or "off")
+                {
+                    services.Settings.Values.KeepScreenOnMinutes = arg == "on" ? -1 : 0;
+                    services.Settings.Save();
+                }
+                Log.Info($"selftest: screen kept on {ScreenKeeper.IsActive}");
+                return true;
+            case "backup-restore":
+                // "backup-restore <file>": restores a backup without the file picker or the question.
+                Pages.SettingsPage.RestoreBackup(SonglessBackup.Decode(await File.ReadAllTextAsync(arg)));
+                await Task.Delay(300);
+                var eq = services.Settings.Values.Equalizer;
+                var flow = services.Settings.Values.Flow;
+                Log.Info($"selftest: after restore eq {(eq.IsOn ? "on" : "off")} {eq.Preset ?? "custom"} [{string.Join(" ", eq.Gains)}], flow {flow.Flow}, "
+                    + $"{flow.Transitions.Count} transitions, {flow.PairTransitions.Count} pairs, {flow.FlowPlaylists.Count} flow playlists, "
+                    + $"lyrics {services.Settings.Values.LyricsStyle}, plays {services.PlayLog.Plays.Count}, playlists {services.Mixes.All.Count}");
+                return true;
+            case "backup-save":
+                // "backup-save <file>": writes what Save Backup… would.
+                await File.WriteAllTextAsync(arg, Pages.SettingsPage.MakeBackup().Encode());
+                Log.Info($"selftest: backup saved to {arg}");
+                return true;
+            default:
+                return false;
+        }
+    }
+}
+#endif

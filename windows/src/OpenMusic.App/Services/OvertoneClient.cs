@@ -42,6 +42,8 @@ public sealed class OvertoneClient
         _dispatcher = dispatcher;
         _allowed = allowed;
         _source.Changed += () => _dispatcher.TryEnqueue(() => _ = SendStateAsync(force: false));
+        // Clean Up Song Titles: the status shows the song's other title at once.
+        OpenMusic.Core.Support.TitleNoise.EnabledChanged += () => _dispatcher.TryEnqueue(() => _ = SendStateAsync(force: true));
     }
 
     /// <summary>Discord Status via Overtone: the setting, on unless turned off.</summary>
@@ -59,6 +61,12 @@ public sealed class OvertoneClient
     }
 
     public bool IsConnected => _socket?.State == WebSocketState.Open;
+
+    /// <summary>Private Session: no status while it's on (Discord's shows nothing, as when nothing plays).</summary>
+    public Func<bool>? IsPrivate { get; set; }
+
+    /// <summary>The Private Session started or ended: clear the status now, or show the song again.</summary>
+    public void PrivacyChanged() => _ = SendStateAsync(force: true);
 
     public event Action? StatusChanged;
 
@@ -216,7 +224,7 @@ public sealed class OvertoneClient
     private async Task SendStateAsync(bool force)
     {
         if (_socket is not { State: WebSocketState.Open } socket) return;
-        var now = _source.Current;
+        var now = IsPrivate?.Invoke() == true ? null : _source.Current;
         try
         {
             if (now is null)
@@ -250,7 +258,7 @@ public sealed class OvertoneClient
             ["source"] = _supportsSongless ? "songless" : "ytmusic",
             ["service"] = track.Provider.RawValue(),
             ["videoId"] = youtube ? track.ProviderID : "",
-            ["title"] = track.Title,
+            ["title"] = track.DisplayTitle,
             ["artist"] = track.ArtistLine,
             ["album"] = track.Album?.Title ?? "",
             ["channel"] = track.Artists.FirstOrDefault()?.Name ?? "",

@@ -5,7 +5,7 @@
 #   scripts/windows-vm.sh run [args...]              start the built app in the VM's desktop session
 #   scripts/windows-vm.sh snapshot <local-dir>       run --snapshot in the VM and copy the PNGs to <local-dir>
 #   scripts/windows-vm.sh shot <out.png>             screenshot the VM screen
-#   scripts/windows-vm.sh log                        tail the app's log (%LOCALAPPDATA%\OpenMusic\logs\openmusic.log)
+#   scripts/windows-vm.sh log                        tail the app's log (%LOCALAPPDATA%\Songless\logs\songless.log)
 #   scripts/windows-vm.sh kill                       stop the app
 #   scripts/windows-vm.sh uia <op> <AutomationId> [text]   UI Automation in the desktop session (scripts/windows-uia.ps1):
 #                                                    click, set, text, exists, dump; prints the result, fails on ERROR
@@ -19,7 +19,7 @@ W="${OPENMUSIC_VM:-${OPENMUSIC_WIN_VM:-$HOME/vms/medley-win/win.sh}}"
 SLOT="${OPENMUSIC_VM_SLOT:-win}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CONFIG_DIR='src\OpenMusic.App\bin\x64'
-EXE_REL='net10.0-windows10.0.22621.0\win-x64\OpenMusic.exe'
+EXE_REL='net10.0-windows10.0.22621.0\win-x64\Songless.exe'
 cmd="${1:-}"; shift || true
 
 push() {
@@ -33,33 +33,33 @@ push() {
 case "$cmd" in
   build)
     config="${1:-Debug}"
-    "$W" kill OpenMusic >/dev/null
+    "$W" kill Songless >/dev/null
     push
     "$W" ps "Start-Sleep 1; cd C:\\medley\\$SLOT; dotnet build src\\OpenMusic.App\\OpenMusic.App.csproj -c $config -p:Platform=x64 -nologo -clp:NoSummary 2>&1 | Select-String -Pattern ' error |warning MSB3|Build succeeded|Time Elapsed' | ForEach-Object { \$_.Line } | Sort-Object -Unique" ;;
   publish)
-    "$W" kill OpenMusic >/dev/null
+    "$W" kill Songless >/dev/null
     push
     "$W" ps "Start-Sleep 1; cd C:\\medley\\$SLOT; if (Test-Path publish) { Remove-Item publish -Recurse -Force }; \$o = dotnet publish src\\OpenMusic.App\\OpenMusic.App.csproj -c Release -r win-x64 -p:Platform=x64 -o publish -nologo 2>&1; \$code = \$LASTEXITCODE; \$o | Select-String -Pattern ' error |OpenMusic.App ->' | ForEach-Object { \$_.Line }; if (\$code -ne 0) { 'publish failed (dotnet exit ' + \$code + ')'; exit 1 }; \$s = (Get-ChildItem publish -Recurse | Measure-Object Length -Sum).Sum; 'publish: {0:N1} MB, {1} files' -f (\$s/1MB), (Get-ChildItem publish -Recurse -File).Count" ;;
   run)
     exe="C:\\medley\\$SLOT\\$CONFIG_DIR\\${OPENMUSIC_CONFIG:-Debug}\\$EXE_REL"
-    [[ "${OPENMUSIC_PUBLISHED:-}" == 1 ]] && exe="C:\\medley\\$SLOT\\publish\\OpenMusic.exe"
-    "$W" kill OpenMusic >/dev/null
+    [[ "${OPENMUSIC_PUBLISHED:-}" == 1 ]] && exe="C:\\medley\\$SLOT\\publish\\Songless.exe"
+    "$W" kill Songless >/dev/null
     "$W" gui "$SLOT" "$exe $*" ;;
   snapshot)
     out="${1:?local dir}"
     exe="C:\\medley\\$SLOT\\$CONFIG_DIR\\${OPENMUSIC_CONFIG:-Debug}\\$EXE_REL"
-    "$W" kill OpenMusic >/dev/null
+    "$W" kill Songless >/dev/null
     "$W" ps "Remove-Item C:\\medley\\$SLOT\\snapshots -Recurse -ErrorAction SilentlyContinue" || true
     "$W" gui "$SLOT" "$exe --snapshot C:\\medley\\$SLOT\\snapshots" >/dev/null
-    running() { "$W" ps "if (Get-Process OpenMusic -ErrorAction SilentlyContinue) { 'running' }" | grep -q running; }
+    running() { "$W" ps "if (Get-Process Songless -ErrorAction SilentlyContinue) { 'running' }" | grep -q running; }
     for _ in $(seq 1 20); do running && break; sleep 1; done   # the scheduled task takes a moment to start it
     for _ in $(seq 1 120); do running || break; sleep 2; done
     mkdir -p "$out"
     "$W" pull "C:/medley/$SLOT/snapshots/*" "$out"
     ls "$out" ;;
   shot) "$W" shot "${1:?out.png}" ;;
-  log) "$W" ps "Get-Content \"\$env:LOCALAPPDATA\\OpenMusic\\logs\\openmusic.log\" -Tail ${1:-40}" ;;
-  kill) "$W" kill OpenMusic ;;
+  log) "$W" ps "Get-Content \"\$env:LOCALAPPDATA\\Songless\\logs\\songless.log\" -Tail ${1:-40}" ;;
+  kill) "$W" kill Songless ;;
   vm) "$W" "$@" ;;
   uia)
     # The script runs in the desktop session (a gui task); its answer comes back through a file.

@@ -1,0 +1,11 @@
+{
+  "kind": "playlist", "id": 555, "title": "Late Night Loops", "set_type": "", "is_album": false,
+  "description": "loops for late nights", "artwork_url": null, "track_count": 4,
+  "user": {"id": 7, "username": "lofi label"},
+  "tracks": [
+    {"kind": "track", "id": 201, "title": "First", "duration": 120000, "user": {"id": 7, "username": "lofi label"}},
+    {"id": 202, "kind": "track"},
+    {"kind": "track", "id": 203, "title": "Third", "duration": 150000, "artwork_url": "https://i1.sndcdn.com/artworks-third-large.jpg", "user": {"id": 7, "username": "lofi label"}},
+    {"id": 204, "kind": "track"}
+  ]
+}

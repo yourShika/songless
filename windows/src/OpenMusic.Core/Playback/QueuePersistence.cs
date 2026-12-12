@@ -9,27 +9,42 @@ public sealed class QueueStore
 {
     private readonly Lock _lock = new();
     private long _newest = long.MinValue;
+    /// <summary>The first generation taken after History entries were removed on purpose: that save also replaces the
+    /// .bak, so it doesn't keep them.</summary>
+    private long _backUpFrom = long.MaxValue;
+    private readonly JsonFileStore<PlayerSnapshot> _file;
 
     public string Path { get; }
 
-    public QueueStore(string path) => Path = path;
+    public QueueStore(string path)
+    {
+        Path = path;
+        // A damaged queue.json (the queue and History) is set aside and the last good version (queue.json.bak) read
+        // instead, never written over unseen (JsonFileStore).
+        _file = new JsonFileStore<PlayerSnapshot>(path, bytes =>
+        {
+            var snapshot = OpenMusicJson.Deserialize(bytes, OpenMusicJsonContext.Default.PlayerSnapshot) ?? throw new System.Text.Json.JsonException("no queue");
+            // A newer version's file isn't damaged: it is read, then refused by Load.
+            if (snapshot.Version <= PlayerSnapshot.CurrentVersion && !IsWellFormed(snapshot)) throw new System.Text.Json.JsonException("a song in the queue or History is damaged");
+            return snapshot;
+        });
+    }
+
+    /// <summary>What went wrong reading the file at the last <see cref="Load"/>, for a notice.</summary>
+    public JsonFileProblem? Problem => _file.Problem;
 
     /// <summary><c>%LOCALAPPDATA%\OpenMusic\queue.json</c> (<c>~/.local/share/OpenMusic/queue.json</c> on Linux).</summary>
     public static string DefaultPath =>
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProductInfo.FolderName, "queue.json");
 
-    /// <summary>The saved snapshot, or null when there is none, it's corrupt, or it's from a newer version.</summary>
+    /// <summary>The saved snapshot, or null when there is none or it's from a newer version. A corrupt file is set aside
+    /// (<see cref="Problem"/>) and the last good version returned, if there is one.</summary>
     public PlayerSnapshot? Load()
     {
-        try
+        lock (_lock)
         {
-            if (!File.Exists(Path)) return null;
-            var snapshot = OpenMusicJson.Deserialize(File.ReadAllBytes(Path), OpenMusicJsonContext.Default.PlayerSnapshot);
+            var snapshot = _file.Load();
             return snapshot is not null && snapshot.Version <= PlayerSnapshot.CurrentVersion && IsWellFormed(snapshot) ? snapshot : null;
-        }
-        catch (Exception)
-        {
-            return null;
         }
     }
 
@@ -54,11 +69,22 @@ public sealed class QueueStore
     /// <summary>Saves unless a snapshot with a later <paramref name="generation"/> was already written. Returns whether it wrote.</summary>
     public bool Save(PlayerSnapshot snapshot, long generation) => Write(snapshot, generation);
 
+    /// <summary>History entries were removed on purpose: the first save of <paramref name="generation"/> or later also
+    /// replaces queue.json.bak, so a damaged file later can't bring them back from there.</summary>
+    public void ReplaceBackupFrom(long generation)
+    {
+        lock (_lock) _backUpFrom = generation;
+    }
+
     public void Clear()
     {
         lock (_lock)
         {
-            try { File.Delete(Path); }
+            try
+            {
+                File.Delete(Path);
+                File.Delete(JsonFileStore<PlayerSnapshot>.BackupPathOf(System.IO.Path.GetFullPath(Path)));
+            }
             catch (IOException) { }
         }
     }
@@ -69,11 +95,9 @@ public sealed class QueueStore
         lock (_lock)
         {
             if (generation is { } g && g <= _newest) return false;
-            var dir = System.IO.Path.GetDirectoryName(Path);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            var tmp = Path + ".tmp";
-            File.WriteAllBytes(tmp, data);
-            File.Move(tmp, Path, overwrite: true);
+            var backUp = generation >= _backUpFrom;
+            if (!_file.Save(data, alsoAsBackup: backUp)) return false;
+            if (backUp) _backUpFrom = long.MaxValue;
             if (generation is { } gen) _newest = gen;
             return true;
         }
@@ -154,6 +178,10 @@ public sealed class QueuePersistence
         try { Store.Save(snapshot, ++_generation); }
         catch (IOException) { }
     }
+
+    /// <summary>History entries were just removed on purpose (Remove, Clear History): the next snapshot's save also
+    /// replaces queue.json.bak, so the last version doesn't keep them. Call on the UI thread.</summary>
+    public void HistoryRemoved() => Store.ReplaceBackupFrom(_generation + 1);
 
     /// <summary>Waits for background saves already started. For tests.</summary>
     internal Task WaitForPendingSavesAsync() => _saveTask ?? Task.CompletedTask;

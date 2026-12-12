@@ -1,6 +1,17 @@
 import OpenMusicCore
 import SwiftUI
 
+/// The pages Settings opens (`AppModel.settingsPath`).
+enum SettingsRoute: Hashable {
+    case provider(ProviderID)
+    case diagnostics
+    case playback, crossfade, nowPlaying, about, backup, language, downloads, lyricsStyle, shortcuts, equalizer
+    /// Settings › Devices & Hub (Songless Hub).
+    case hub
+    /// Settings › Discord (status on the listener's Discord profile).
+    case discord
+}
+
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -10,14 +21,7 @@ struct SettingsView: View {
         @Bindable var model = model
         NavigationStack(path: $model.settingsPath) {
             Form {
-                if model.sync != nil, AppModel.hasOwnServer {
-                    Section {
-                        AccountSettingsRow()
-                    } footer: {
-                        Text("Continue what's playing on your other devices, and keep sign-ins and settings the same.")
-                            .foregroundStyle(.secondaryText)
-                    }
-                }
+                if let update = model.availableUpdate { UpdateSection(update: update) }
                 Section {
                     ForEach(model.providers, id: \.id) { provider in
                         NavigationLink(value: SettingsRoute.provider(provider.id)) {
@@ -38,9 +42,13 @@ struct SettingsView: View {
                         SettingsTile(title: "Playback", symbol: "play.fill", color: .songless)
                     }
                     NavigationLink(value: SettingsRoute.crossfade) {
-                        SettingsTile(title: "Crossfade", symbol: "arrow.triangle.merge", color: .indigo,
+                        SettingsTile(title: "Transitions", symbol: "arrow.triangle.merge", color: .purple,
                                      value: Text(model.playback.settings.crossfadeSeconds >= 1
                                          ? "\(Int(model.playback.settings.crossfadeSeconds)) s" : "Off"))
+                    }
+                    NavigationLink(value: SettingsRoute.equalizer) {
+                        SettingsTile(title: "Equalizer", symbol: "slider.vertical.3", color: .indigo,
+                                     value: Equalizer.shared.isOn ? Text(Equalizer.shared.preset.map { $0.title } ?? "Custom") : Text("Off"))
                     }
                     NavigationLink(value: SettingsRoute.nowPlaying) {
                         SettingsTile(title: "Now Playing", symbol: "play.rectangle.fill", color: .pink)
@@ -49,6 +57,12 @@ struct SettingsView: View {
                         SettingsTile(title: "Downloads", symbol: "arrow.down.circle.fill", color: .green,
                                      value: model.downloads.songs.isEmpty ? nil : Text(DownloadsFormat.size(model.downloads.totalBytes)))
                     }
+                }
+                Section {
+                    PrivateSessionMenu()
+                } footer: {
+                    Text("While it's on, songs you play don't go to History, Stats or your Discord status.")
+                        .foregroundStyle(.secondaryText)
                 }
                 Section {
                     NavigationLink(value: SettingsRoute.language) {
@@ -64,34 +78,39 @@ struct SettingsView: View {
                         SettingsTile(title: "Devices & Hub", symbol: "hifispeaker.2.fill", color: .teal,
                                      value: Text(model.hub?.isPaired == true ? "On" : "Off"))
                     }
-                    if DiscordPresence.isAvailable {
-                        NavigationLink(value: SettingsRoute.discord) {
-                            SettingsTile(title: "Discord", symbol: "bubble.left.and.text.bubble.right.fill", color: .indigo,
-                                         value: Text(model.discord?.isLinked == true ? "On" : "Off"))
-                        }
-                    }
                 } footer: {
                     Text("Everything stays on this iPhone. Save a backup of your playlists and settings as a file, or pair with your own Songless Hub to see and control your other devices.")
                         .foregroundStyle(.secondaryText)
                 }
+                // Its own section: unlike the rows above, it sends what you play to Discord.
+                if DiscordPresence.isAvailable {
+                    Section {
+                        NavigationLink(value: SettingsRoute.discord) {
+                            SettingsTile(title: "Discord", symbol: "bubble.left.and.text.bubble.right.fill",
+                                         color: Color(red: 0.345, green: 0.396, blue: 0.949),
+                                         value: Text(model.discord?.isLinked == true ? "On" : "Off"))
+                        }
+                    } footer: {
+                        Text("Shows the song you play on your Discord profile.")
+                            .foregroundStyle(.secondaryText)
+                    }
+                }
                 Section {
-                    NavigationLink(value: SettingsRoute.diagnostics) {
-                        SettingsTile(title: "Diagnostics Log", symbol: "list.bullet.rectangle.fill", color: .gray)
+                    NavigationLink(value: SettingsRoute.shortcuts) {
+                        SettingsTile(title: "Shortcuts & Action Button", symbol: "square.2.layers.3d.fill", color: .indigo)
                     }
+                }
+                Section {
+                    // The Diagnostics Log is under About, with the other help.
                     NavigationLink(value: SettingsRoute.about) {
-                        SettingsTile(title: "About \(ProductInfo.name)", symbol: "info", color: .blue)
+                        SettingsTile(title: "About \(ProductInfo.name)", symbol: "info", color: .gray)
                     }
-                } footer: {
-                    Text("The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play.")
-                        .foregroundStyle(.secondaryText)
                 }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: SettingsRoute.self) { route in
                 switch route {
-                case .sync: AccountSettingsPage()
-                case .server: ServerSettingsPage()
                 case .hub: HubSettingsPage()
                 case .discord: DiscordSettingsPage()
                 case .provider(let id): ProviderSettingsPage(id: id, signIn: { signingIn = id })
@@ -104,6 +123,8 @@ struct SettingsView: View {
                 case .language: LanguageSettingsPage()
                 case .downloads: DownloadsSettingsPage()
                 case .lyricsStyle: LyricsStyleSettingsPage()
+                case .shortcuts: ShortcutsHelpPage()
+                case .equalizer: EqualizerPage()
                 }
             }
             .toolbar {
@@ -185,14 +206,13 @@ private struct ProviderSettingsPage: View {
                     }
                     .padding(.vertical, 4)
                     if provider.isSignedIn {
-                        SyncAwareSignOutButton(id: id)
+                        Button("Sign Out", role: .destructive) { model.signOut(id) }
                     } else {
                         Button(signInTitle, action: signIn)
                     }
                     if case .failed(let message) = provider.authStatus {
                         Text(message).font(.footnote).foregroundStyle(.secondaryText)
                     }
-                    SignInSyncFooter(id: id)
                 }
                 provider.makeSettingsView()
             }

@@ -63,6 +63,10 @@ public final class HubClient {
     @ObservationIgnored public var onStateChanged: (@MainActor (String, HubPlaybackState?) -> Void)?
     /// Transport failures and hub errors without a request, for logs.
     @ObservationIgnored public var onDiagnostic: (@MainActor (String) -> Void)?
+    /// Another device changed shared records (section 7a).
+    @ObservationIgnored public var onLibraryChanged: (@MainActor (HubLibraryChanged) -> Void)?
+    /// Whether the connected hub keeps shared records.
+    public private(set) var hasLibrary = false
 
     @ObservationIgnored private let transport: any HubTransport
     @ObservationIgnored private let options: Options
@@ -75,6 +79,8 @@ public final class HubClient {
     @ObservationIgnored private var socket: (any HubSocket)?
     /// Counts connections, so work from an old one (a command's result, a heartbeat) doesn't touch a newer one.
     @ObservationIgnored private var connection = 0
+    /// The last connection whose socket opened (to tell an unreachable hub from a silent one).
+    @ObservationIgnored private var openedConnection = 0
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var heartbeat: Task<Void, Never>?
     @ObservationIgnored private var nap: Task<Void, Never>?
@@ -201,7 +207,10 @@ public final class HubClient {
         let watchdog = Task { [weak self, options] in
             try? await Task.sleep(nanoseconds: UInt64(options.connectTimeout * 1_000_000_000))
             guard !Task.isCancelled, let self, self.connection == current, self.connectionState != .connected else { return }
-            self.diagnostic("no welcome in time")
+            // Not even connected: the hub is off or out of reach (another network). Connected: it didn't answer.
+            self.diagnostic(self.openedConnection == current
+                ? "connected, but no welcome in time"
+                : "hub not reachable at \(url.host ?? "?") (no connection within \(Int(options.connectTimeout)) s)")
             socket.close(code: HubCloseCode.goingAway)
         }
         defer {
@@ -216,6 +225,7 @@ public final class HubClient {
         for await event in events {
             switch event {
             case .opened:
+                openedConnection = current
                 send(helloText(), on: socket)
             case .message(let text):
                 guard let envelope = try? HubEnvelope.parse(text) else {
@@ -262,6 +272,7 @@ public final class HubClient {
         }
         self.states = states
         activeDeviceId = welcome.snapshot.activeDeviceId
+        hasLibrary = welcome.features?.contains(HubFeature.library) == true
         connectionState = .connected
         // After every welcome the client publishes its full state again (or clears it).
         if var state = ownState {
@@ -330,6 +341,9 @@ public final class HubClient {
         case HubMessageType.command:
             guard let command = envelope.data(as: HubIncomingCommand.self) else { return }
             Task { [weak self] in await self?.run(command, connection: current) }
+        case HubMessageType.libraryChanged:
+            guard let changed = envelope.data(as: HubLibraryChanged.self) else { return }
+            onLibraryChanged?(changed)
         case HubMessageType.revoked:
             diagnostic("this device was removed from the hub: \(envelope.data(as: RevokedData.self)?.reason ?? "")")
         default:
@@ -405,6 +419,21 @@ public final class HubClient {
     /// Removes a device and revokes its token (this one too: then the hub closes with 4403 and the client stops).
     public func remove(_ deviceId: String) async throws {
         _ = try await request(HubMessageType.deviceRemove, data: DeviceRemoveData(deviceId: deviceId), timeout: options.requestTimeout)
+    }
+
+    /// Shared records changed after `since` (one page; ask again from its `revision` while `more`).
+    public func librarySync(since: Int64, limit: Int? = nil) async throws -> HubLibraryPage {
+        let reply = try await request(HubMessageType.librarySync, data: LibrarySyncData(since: since, limit: limit), timeout: options.requestTimeout)
+        guard let page = reply.data(as: HubLibraryPage.self) else { throw HubError(HubErrorCode.internal, "empty library page") }
+        return page
+    }
+
+    /// Stores records on the hub (at most 500, under the message limit); the newest change of each wins.
+    @discardableResult
+    public func libraryPut(_ records: [HubLibraryRecord]) async throws -> HubLibraryPutResult {
+        let reply = try await request(HubMessageType.libraryPut, data: LibraryPutData(records: records), timeout: options.requestTimeout)
+        guard let result = reply.data(as: HubLibraryPutResult.self) else { throw HubError(HubErrorCode.internal, "empty put result") }
+        return result
     }
 
     /// A one-time code (and link) for pairing another device, to show on this one.

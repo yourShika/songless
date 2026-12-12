@@ -55,6 +55,7 @@ public sealed class YouTubeSignInWindow : Window
         }
         var window = new YouTubeSignInWindow(provider, theme);
         _open = window;
+        App.MainWindow?.Own(window);
         window.Activate();
     }
 
@@ -77,14 +78,14 @@ public sealed class YouTubeSignInWindow : Window
     private YouTubeSignInWindow(YouTubeMusicProvider provider, ElementTheme theme)
     {
         _provider = provider;
-        Title = "Sign in to YouTube Music";
+        Title = Strings.T("Sign in to YouTube Music");
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = false;
         ApplyTitleBarTheme(theme);
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "Songless.ico");
         if (File.Exists(icon)) AppWindow.SetIcon(icon);
         var scale = Interop.Native.GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
-        AppWindow.Resize(new SizeInt32((int)(560 * scale), (int)(760 * scale)));
+        AppWindow.Resize(new SizeInt32((int)(680 * scale), (int)(820 * scale)));
 
         var root = new Grid { RequestedTheme = theme };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -92,12 +93,10 @@ public sealed class YouTubeSignInWindow : Window
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var header = new StackPanel { Padding = new Thickness(24, 16, 24, 8), Spacing = 2 };
-        header.Children.Add(new TextBlock { Text = "Sign in to YouTube Music", Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
+        header.Children.Add(new TextBlock { Text = Strings.T("Sign in to YouTube Music"), Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
         header.Children.Add(new TextBlock
         {
-            Text = App.Services.Sync?.CanSignOutEverywhere == true
-                ? $"Sign in with Google. {ProductInfo.Name} encrypts this sign-in and shares it with the devices you approve."
-                : $"Sign in with Google. Windows protects the sign-in {ProductInfo.Name} saves on this PC.",
+            Text = Strings.F("Sign in with Google. Windows protects the sign-in {0} saves on this PC.", ProductInfo.Name),
             Style = Ui.Style("OpenMusicSecondaryCaptionStyle"),
             TextWrapping = TextWrapping.Wrap,
         });
@@ -123,10 +122,10 @@ public sealed class YouTubeSignInWindow : Window
         var footer = new Grid { Padding = new Thickness(24, 12, 24, 16), ColumnSpacing = 8 };
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var other = new HyperlinkButton { Content = "Use a different account", VerticalAlignment = VerticalAlignment.Center };
+        var other = new HyperlinkButton { Content = Strings.T("Use a Different Account"), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetAutomationId(other, "SignInDifferentAccount");
         other.Click += async (_, _) => await StartOverAsync();
-        var cancel = new Button { Content = "Cancel", MinWidth = 96 };
+        var cancel = new Button { Content = Strings.T("Cancel"), MinWidth = 96 };
         AutomationProperties.SetAutomationId(cancel, "SignInCancel");
         cancel.Click += (_, _) => Close();
         Grid.SetColumn(cancel, 1);
@@ -158,10 +157,10 @@ public sealed class YouTubeSignInWindow : Window
         _picker.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         _picker.Style = Ui.Style("OpenMusicSolidPanelStyle");
         var title = new StackPanel { Spacing = 4 };
-        title.Children.Add(new TextBlock { Text = "Choose an account", Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
+        title.Children.Add(new TextBlock { Text = Strings.T("Choose an Account"), Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"] });
         title.Children.Add(new TextBlock
         { Style = Ui.Style("OpenMusicSecondaryTextStyle"),
-            Text = $"Your Google account has more than one YouTube channel. Pick the one {ProductInfo.Name} should use.",
+            Text = Strings.F("Your Google account has more than one YouTube channel. Pick the one {0} should use.", ProductInfo.Name),
             TextWrapping = TextWrapping.Wrap,
         });
         _picker.Children.Add(title);
@@ -205,7 +204,7 @@ public sealed class YouTubeSignInWindow : Window
         catch (Exception e)
         {
             Log.Error($"sign-in window: web view failed: {e.GetType().Name}");
-            ShowStatus("Couldn't open Google sign-in", "Microsoft Edge WebView2 is missing or failed to start. Install it from Microsoft, then try again.", InfoBarSeverity.Error);
+            ShowStatus(Strings.T("Couldn't open Google sign-in"), Strings.T("Microsoft Edge WebView2 is missing or failed to start. Install it from Microsoft, then try again."), InfoBarSeverity.Error);
         }
     }
 
@@ -233,7 +232,7 @@ public sealed class YouTubeSignInWindow : Window
                 return;
             }
             _progress.Visibility = Visibility.Visible;
-            ShowStatus("Signing in…", null, InfoBarSeverity.Informational);
+            ShowStatus(Strings.T("Signing in…"), null, InfoBarSeverity.Informational);
             var choices = await _provider.SignInWithWebCookiesAsync(web);
             if (attempt != _attempt || _finished || _closed)
             {
@@ -259,7 +258,7 @@ public sealed class YouTubeSignInWindow : Window
             _progress.Visibility = Visibility.Collapsed;
             _delivered = false;
             Log.Error($"sign-in window: {e.GetType().Name}");
-            ShowStatus("Couldn't sign in", e.Message, InfoBarSeverity.Error);
+            ShowStatus(Strings.T("Couldn't sign in"), e.Message, InfoBarSeverity.Error);
         }
     }
 
@@ -312,7 +311,7 @@ public sealed class YouTubeSignInWindow : Window
         catch (Exception e)
         {
             _progress.Visibility = Visibility.Collapsed;
-            ShowStatus("Couldn't use that account", e.Message, InfoBarSeverity.Error);
+            ShowStatus(Strings.T("Couldn't use that account"), e.Message, InfoBarSeverity.Error);
         }
     }
 
@@ -320,7 +319,7 @@ public sealed class YouTubeSignInWindow : Window
     {
         _finished = true;
         SignedIn?.Invoke(_provider.AuthStatus.Account);
-        App.MainWindow?.Shell.ShowNotice($"Signed in to YouTube Music as {_provider.AuthStatus.Account?.Name ?? "you"}", InfoBarSeverity.Success);
+        App.MainWindow?.Shell.ShowNotice(_provider.AuthStatus.Account?.Name is { } name ? Strings.F("Signed in to YouTube Music as {0}", name) : Strings.T("Signed in to YouTube Music"), InfoBarSeverity.Success);
         Close();
     }
 

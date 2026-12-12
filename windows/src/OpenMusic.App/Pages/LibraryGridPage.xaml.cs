@@ -1,3 +1,4 @@
+using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core;
 using Microsoft.UI.Xaml.Controls;
@@ -18,18 +19,43 @@ public sealed partial class LibraryGridPage : Page
     public LibraryGridPage()
     {
         InitializeComponent();
-        Controls.ListHelpers.AttachContextMenu(Grid, item => item is CardItem card ? Services.MediaMenus.For(card.Item) : null);
+        OpenMusic.App.Services.Strings.Localize(this);
+        Controls.ListHelpers.AttachContextMenu(Grid, item => item is CardItem card ? Services.MediaMenus.For(card.Item, inLibrary: true) : null);
+        _tools = new LibraryTools(ViewModel);
+        HeaderPanel.Children.Add(_tools);
+        // Added or removed (a card's menu, an album or artist page): the grid as the library is now, next time it shows.
+        MediaMenus.SavedChanged += (item, saved) =>
+        {
+            if (item is MediaItem.AlbumItem or MediaItem.ArtistItem) _kind = null;
+            if (_kind is null && IsLoaded && Frame?.Content == this) _ = ReloadAsync();
+        };
     }
 
+    private async Task ReloadAsync()
+    {
+        var kind = ContentFrameKind;
+        _kind = kind;
+        await ViewModel.LoadCardsAsync(kind == Artists ? LibraryKind.Artists : LibraryKind.Albums, newestFirst: kind == Recent);
+    }
+
+    /// <summary>The kind the page shows (its heading's).</summary>
+    private string ContentFrameKind { get; set; } = Albums;
+
+    private readonly LibraryTools _tools;
     private int _version = -1;
+    private string? _accounts;
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         var kind = e.Parameter as string ?? Albums;
-        if (kind == _kind && _version == App.Services.SessionVersion) return;
+        var accounts = LibraryViewModel.Signature;
+        if (kind == _kind && _version == App.Services.SessionVersion && accounts == _accounts) return;
         _kind = kind;
         _version = App.Services.SessionVersion;
-        Heading.Text = kind switch { Artists => "Artists", Recent => "Recently Added", _ => "Albums" };
+        _accounts = accounts;
+        ContentFrameKind = kind;
+        Heading.Text = kind switch { Artists => Strings.T("Artists"), Recent => Strings.T("Recently Added"), _ => Strings.T("Albums") };
+        _tools.Reset(Heading.Text);
         await ViewModel.LoadCardsAsync(kind == Artists ? LibraryKind.Artists : LibraryKind.Albums, newestFirst: kind == Recent);
     }
 

@@ -7,7 +7,7 @@ Start with the [README](../README.md) for what OpenMusic is and how to get it.
 - [Troubleshooting](troubleshooting.md): sign-in problems, Spotify messages, playback failures, device approval, logs, updating and uninstalling.
 - [Spotify](spotify.md): how Spotify sign-in works, switching to your own Client ID, and how Spotify playback works.
 - [Privacy](privacy.md): what the hosted sync beta stores, who runs it, how long it keeps data, and how to delete it.
-- [Running your own sync server](self-hosting.md): self-hosting the sync backend with Docker or Podman, backups, restore and upgrades.
+- [Running your own sync server](self-hosting.md) (macOS app only): self-hosting the sync backend with Docker or Podman, backups, restore and upgrades.
 
 ## Contributing
 
@@ -22,4 +22,5 @@ Start with the [README](../README.md) for what OpenMusic is and how to get it.
 - [Sync design](sync-design.md): the sync contract between the backend, the clients and the apps; what the server can see; tables, functions and client internals.
 - [Accounts design](accounts-design.md): accounts, device registration, the sign-in key and its six-digit verification exchange, rotation, and the threat model.
 - [First run](onboarding.md): the first-run flow every app shows.
+- [Backup file](backup.md): the backup both apps write and read, and the settings it carries.
 - [History](history.md): migrations, removed features and dated verification runs.

@@ -13,15 +13,14 @@ namespace OpenMusic.App.Services;
 
 /// <summary>
 /// The app's long-lived objects, created once at launch on the UI thread: the provider, the player and its MediaPlayer
-/// engine, queue persistence, lyrics, the browse caches, settings, OpenMusic Sync and the view models the shell shares.
+/// engine, queue persistence, lyrics, the browse caches, settings, the Songless Hub and the view models the shell shares.
 /// Pages reach it through <see cref="App.Services"/>.
 /// <para>Normal runs use YouTube Music (<see cref="YouTube"/>), its sign-in saved with DPAPI. <c>--demo</c> and
-/// <c>--snapshot</c> run on the mock catalog instead (<see cref="Mock"/>), with no network, sign-in or sync.</para>
+/// <c>--snapshot</c> run on the mock catalog instead (<see cref="Mock"/>), with no network or sign-in.</para>
 /// </summary>
-public sealed class AppServices
+public sealed partial class AppServices
 {
-    public static string DataDirectory { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProductInfo.FolderName);
+    public static string DataDirectory => AppPaths.Root;
 
     public AppOptions Options { get; }
     public DispatcherQueue Dispatcher { get; }
@@ -60,6 +59,16 @@ public sealed class AppServices
     public SpotifyProvider? Spotify { get; }
     public PlayerController Player { get; }
     public MediaPlaybackEngine Engine { get; }
+
+    /// <summary>Flow's beat measurements (by song, kept in flow-beats.json).</summary>
+    public FlowAnalyzer FlowAnalyzer { get; }
+
+    /// <summary>Flow's settings (in settings.json).</summary>
+    public FlowSettings Flow => Settings.Values.Flow;
+
+    /// <summary>When each of Flow's transitions changed or was reset, so they sync through the hub (settings.json
+    /// transitionSync).</summary>
+    public OpenMusic.Core.Library.TransitionLedger Transitions { get; }
     public QueuePersistence? Persistence { get; }
     public LyricsService Lyrics { get; }
     public BrowseCache Cache { get; } = new();
@@ -67,10 +76,6 @@ public sealed class AppServices
     public PlayerViewModel PlayerViewModel { get; }
     public UndoStack Undo { get; } = new();
     public DpapiSecretStore Secrets { get; } = new(Dpapi.SecretsDirectory);
-    /// <summary>OpenMusic Sync against the hosted OpenMusic backend. Songless is local first: off unless
-    /// <c>SONGLESS_HOSTED_SYNC=1</c> (the code stays for later; nothing talks to the hosted server by default).</summary>
-    public SyncHub? Sync { get; private set; }
-
     /// <summary>What plays, for things that show it elsewhere (the local player; a remote device later).</summary>
     public INowPlayingSource NowPlaying { get; }
 
@@ -80,13 +85,20 @@ public sealed class AppServices
     /// <summary>Discord Status via Overtone.</summary>
     public OvertoneClient Overtone { get; }
 
+    /// <summary>New versions from GitHub releases (Settings › About).</summary>
+    public AppUpdater Updater { get; }
+
     /// <summary>Songless's own playlists, which mix services (mixes.json, the iPhone's format).</summary>
     public OpenMusic.Core.Library.MixStore Mixes { get; }
 
-    /// <summary>Hosted sync was asked for explicitly.</summary>
-    public static bool HostedSyncEnabled => LaunchEnvironment.Get("SONGLESS_HOSTED_SYNC") == "1";
+    /// <summary>Every play, for Stats (play-log.json, the iPhone's format); shared with the other devices over the hub.</summary>
+    public OpenMusic.Core.Library.PlayLog PlayLog { get; }
 
-    /// <summary>The account requests are sent as changed (sign-in, sign-out, a switch, a synced sign-in arriving). Raised
+    /// <summary>Private Session: while on, plays stay out of History, Stats and the Recap, and Discord shows nothing
+    /// (private-session.json keeps its end and the earlier private times).</summary>
+    public OpenMusic.Core.Library.PrivateSession Private { get; }
+
+    /// <summary>The account requests are sent as changed (sign-in, sign-out, a switch). Raised
     /// on the UI thread after the caches were emptied.</summary>
     public event Action? SessionChanged;
 
@@ -99,7 +111,15 @@ public sealed class AppServices
     {
         Options = options;
         Dispatcher = dispatcher;
+        YouTubeBotCheck.Log = text => Log.Info(text);
         Settings = new AppSettings(Path.Combine(DataDirectory, options.IsDemo ? "settings-demo.json" : "settings.json"));
+        ReportFileProblem("Settings", Settings.Problem);
+        // Shown titles (Track.DisplayTitle) follow Settings › Now Playing › Clean Up Song Titles; Save raises Changed for the
+        // switch and for a restored backup alike.
+        TitleNoise.Enabled = Settings.Values.CleanTitles;
+        Settings.Changed += () => TitleNoise.Enabled = Settings.Values.CleanTitles;
+        // Before the engine's players exist: they attach the equalizer as they're made.
+        EqualizerHost.Publish(Settings.Values.Equalizer.Normalize());
         Player = new PlayerController();
         if (options.IsDemo)
         {
@@ -132,6 +152,12 @@ public sealed class AppServices
             }
             else _providers.Add(new MockProvider(ProviderId.Spotify, dataset: options.Dataset, engine: Engine));
             if (options.NoSpotifyConnect) Streams.With(ProviderId.Spotify, new UnplayableResolver("No active Spotify device. Open Spotify on this PC."));
+            // win-parity-browse: a few artists on both services, so the artist and album pages have services to merge.
+            if (_providers.OfType<MockProvider>().FirstOrDefault(p => p.Id == ProviderId.Spotify) is { } spotifyMock)
+            {
+                spotifyMock.MirrorArtists(Mock, "Olivia Rodrigo", "Taylor Swift");
+                Mock.MirrorArtists(spotifyMock, "Kendrick Lamar");
+            }
         }
         else
         {
@@ -162,27 +188,80 @@ public sealed class AppServices
                 Store = new SpotifyTokenStore(Secrets),
                 UseConnect = () => Settings.Values.SpotifyPlayback != "youtube",
                 Log = text => Log.Info(text),
+                WakeApp = WakeSpotifyAsync,
             });
             _providers.Add(Spotify);
         }
         foreach (var service in _providers) Player.Register(service);
         Player.Substitute = StandInAsync;
+        Player.StandInAhead = StandInAheadAsync;
         Player.OnLoadFailure = (track, why) => Log.Info($"couldn't play {track.Provider.RawValue()} song: {why}");
         Player.Autoplay = Settings.Values.Autoplay;
         Player.NormalizationEnabled = Settings.Values.Normalize;
         Player.Volume = (float)Math.Clamp(Settings.Values.Volume, 0, 1);
+        // Flow: songs measured once (the demo keeps its own file), the engine asks the settings for each transition.
+        Settings.Values.Flow = (Settings.Values.Flow ?? new FlowSettings()).Normalize();
+        // When each transition changed, for the hub (HubService): every change is looked at before it's saved, and the
+        // ledger is saved with the transitions (settings.json transitionSync).
+        Transitions = new OpenMusic.Core.Library.TransitionLedger(Settings.Values.TransitionSync ??= new());
+        Transitions.Observe(Settings.Values.Flow);
+        Settings.Values.Flow.Changed = () =>
+        {
+            Transitions.Observe(Settings.Values.Flow);
+            Settings.Save();
+        };
+        FlowAnalyzer = new FlowAnalyzer(Path.Combine(DataDirectory, options.IsDemo ? "flow-beats-demo.json" : "flow-beats.json"), new FlowDecoder(Streams), Log.Info);
+        Engine.FlowAnalyzer = FlowAnalyzer;
+        Engine.Silence = new SilenceAnalyzer(Path.Combine(DataDirectory, options.IsDemo ? "silence-demo.json" : "silence.json"), Streams);
+        Engine.Transition = (a, b) => Flow.ResolvedTransition(a, b, Player.CurrentContext);
+        // Pairs are kept under the songs as listed: a stand-in asks with its original's id.
+        Engine.FlowWanted = () => Flow.FlowWanted(Player.Current is { } playing ? MediaPlaybackEngine.FlowId(playing) : null, Player.CurrentContext);
+        Engine.HasOwnTransition = Flow.HasOwnTransition;
+        // Flow on for the playlist (or album) itself: its songs blend even with Gapless Albums on.
+        Engine.FlowOnForContext = () => Flow.IsFlowOn(Player.CurrentContext);
         ApplyPlaybackSettings();
         Settings.Changed += ApplyPlaybackSettings;
         Lyrics = new LyricsService(Player);
         Mixes = new OpenMusic.Core.Library.MixStore(options.IsDemo ? null : Path.Combine(DataDirectory, "mixes.json"));
+        ReportFileProblem("Playlists", Mixes.Problem);
         if (Mock is { } demoProvider) Mixes.Seed(DemoMixes(demoProvider, _providers.OfType<MockProvider>().ToList()));
+        // Stats count every play (iOS AppModel: player.onTrackPlayed = log.record); History's Remove and Clear take the
+        // same plays out, its Undo (and a restored backup) brings them back.
+        PlayLog = new OpenMusic.Core.Library.PlayLog(options.IsDemo ? null : Path.Combine(DataDirectory, "play-log.json"), TimeSpan.FromSeconds(2));
+        PlayLog.SaveError += message => Log.Info($"couldn't save the play log: {message}");
+        ReportFileProblem("Stats", PlayLog.Problem);
+        Player.OnTrackPlayed = PlayLog.Record;
+        Player.OnHistoryRemoved = removed =>
+        {
+            PlayLog.Forget(removed);
+            // Neither queue.json.bak nor play-log.json.bak keeps what was taken out on purpose.
+            Persistence?.HistoryRemoved();
+        };
+        Player.OnHistoryMerged = PlayLog.Merge;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => PlayLog.Flush();
+        Private = new OpenMusic.Core.Library.PrivateSession(options.IsDemo ? null : Path.Combine(DataDirectory, "private-session.json"));
+        if (Mock is not null) DemoPlays();
         if (!options.NoRestore)
             Persistence = new QueuePersistence(Player, new QueueStore(Path.Combine(DataDirectory, options.IsDemo ? "queue-demo.json" : "queue.json")));
         PlayerViewModel = new PlayerViewModel(Player, Lyrics);
-        Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub);
+        if (options.DeviceName is { Length: > 0 } deviceName) HubService.NameOverride = deviceName;
+        Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog,
+            Transitions);
         NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
         Overtone = new OvertoneClient(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo || options.Overtone);
+        Updater = new AppUpdater(Settings, options);
+        // Private Session (iOS AppModel: player.isPrivate, discord.privacyChanged), and its end on time.
+        Player.IsPrivate = Private.IsOn;
+        Overtone.IsPrivate = () => Private.IsOn;
+        Private.Changed += () =>
+        {
+            Player.IsPrivate = Private.IsOn;
+            Overtone.PrivacyChanged();
+            SchedulePrivateEnd();
+            Log.Info(Private.IsOn ? $"private session until {Private.Until:u}" : "private session off");
+        };
+        SchedulePrivateEnd();
         _identity = Provider.Session.Identity;
         Provider.PropertyChanged += (_, e) =>
         {
@@ -222,23 +301,90 @@ public sealed class AppServices
         LogPlayback();
     }
 
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _privateEnd;
+
+    /// <summary>One timer for the Private Session's end (none while it's off or on until turned off).</summary>
+    private void SchedulePrivateEnd()
+    {
+        _privateEnd?.Stop();
+        if (Private.Until is not { } until || until >= OpenMusic.Core.Library.PrivateSession.Forever) return;
+        if (_privateEnd is null)
+        {
+            _privateEnd = Dispatcher.CreateTimer();
+            _privateEnd.IsRepeating = false;
+            _privateEnd.Tick += (_, _) =>
+            {
+                // Late after sleep is fine; early (clock changes) just waits again.
+                if (!Private.Refresh()) SchedulePrivateEnd();
+            };
+        }
+        var wait = until - DateTimeOffset.UtcNow + TimeSpan.FromSeconds(1);
+        _privateEnd.Interval = wait < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1) : wait > TimeSpan.FromDays(20) ? TimeSpan.FromDays(20) : wait;
+        _privateEnd.Start();
+    }
+
+    /// <summary>Demo runs: a year and a half of made-up listening from the sample songs, so Stats and the Recap have
+    /// something to show (evenings mostly, a few favourites played often).</summary>
+    private void DemoPlays()
+    {
+        var tracks = _providers.OfType<MockProvider>().SelectMany(p => p.SampleTracks(30)).ToList();
+        if (tracks.Count == 0) return;
+        var random = new Random(26);
+        var now = DateTimeOffset.Now;
+        var plays = new List<OpenMusic.Core.Library.PlayLog.Play>();
+        int[] hours = [7, 8, 12, 13, 17, 18, 19, 20, 21, 21, 22, 22, 23, 23, 0];
+        for (var day = 540; day >= 1; day--)
+        {
+            if (random.NextDouble() < 0.18) continue; // a day without music now and then
+            var date = now.Date.AddDays(-day);
+            var count = 2 + random.Next(9);
+            for (var i = 0; i < count; i++)
+            {
+                // Favourites: the first songs far more often (a square bias).
+                var pick = (int)(Math.Pow(random.NextDouble(), 2.2) * tracks.Count);
+                var track = tracks[Math.Min(pick, tracks.Count - 1)];
+                var at = new DateTimeOffset(date.AddHours(hours[random.Next(hours.Length)]).AddMinutes(random.Next(60)));
+                plays.Add(new OpenMusic.Core.Library.PlayLog.Play { Track = track, At = at, Seconds = Math.Min(600, track.Duration ?? 180) });
+            }
+        }
+        PlayLog.MergeRemote(plays.OrderBy(p => p.At));
+    }
+
     /// <summary>Where Canvas clips are kept (the newest 60, about 250 MB at most).</summary>
     public static string CanvasDirectory => Path.Combine(DataDirectory, "cache", "canvas");
 
     /// <summary>Finds Canvas clips in the demo (--live-canvas): the real YouTube Music, anonymous and saving no sign-in.</summary>
     private YouTubeMusicProvider? _canvasSource;
 
+    /// <summary>Where Canvas clips come from (null in the demo unless --live-canvas): YouTube Music, with the listener's
+    /// choices and Windows' own video trimming for chosen stretches.</summary>
+    internal ICanvasVideos? CanvasVideos
+    {
+        get
+        {
+#if DEBUG
+            if (Services.CanvasVideos.Mock is { } mock) return mock;
+#endif
+            var source = YouTube ?? (Options.LiveCanvas ? _canvasSource ??= new YouTubeMusicProvider(new YouTubeMusicProviderOptions()) : null);
+            if (source is null) return null;
+            source.CanvasLog ??= text => Log.Info(text);
+            source.CanvasCheck ??= CanvasText.LyricsAsync;
+            source.CanvasChoices ??= Services.CanvasVideos.Choices;
+            source.CanvasTrim ??= Services.CanvasVideos.TrimAsync;
+            return _canvasVideos is { } known && known.Source == source ? known.Videos : (_canvasVideos = (source, new YouTubeCanvasVideos(source))).Value.Videos;
+        }
+    }
+
+    private (YouTubeMusicProvider Source, ICanvasVideos Videos)? _canvasVideos;
+
     /// <summary>The Canvas for a song from any service: a short loop of its music video on YouTube, or null (none, or
     /// off). The demo has none unless run with --live-canvas.</summary>
     public async Task<CanvasClip?> CanvasAsync(Track track, CancellationToken ct)
     {
-        if (!Settings.Values.Canvas) return null;
-        var source = YouTube ?? (Options.LiveCanvas ? _canvasSource ??= new YouTubeMusicProvider(new YouTubeMusicProviderOptions()) : null);
-        if (source is null) return null;
-        source.CanvasLog ??= text => Log.Info(text);
+        if (!Settings.Values.Canvas || CanvasVideos is not { } videos) return null;
         try
         {
-            return await source.CanvasClipAsync(track, CanvasDirectory, ct);
+            return await videos.ClipAsync(track, ct);
         }
         catch (OperationCanceledException)
         {
@@ -251,12 +397,39 @@ public sealed class AppServices
         }
     }
 
+    /// <summary>The next song's stand-in ahead of time (<see cref="PlayerController.StandInAhead"/>): a Spotify song plays
+    /// from YouTube Music when "Always YouTube Music" is set, or while the current Spotify song already does (Spotify
+    /// couldn't play it). The engine then prepares and measures it, so Flow and the crossfade reach it.</summary>
+    private async Task<Track?> StandInAheadAsync(Track next, Track current)
+    {
+        if (next.Provider != ProviderId.Spotify) return null;
+        var values = Settings.Values;
+        var standingIn = values.SpotifyFallback && current.Extra.GetValueOrDefault("substituteFrom") == ProviderId.Spotify.RawValue();
+        if (values.SpotifyPlayback != "youtube" && !standingIn) return null;
+        // Player.Substitute as set last (a downloaded copy first, see DownloadCenter).
+        if (Player.Substitute is not { } substitute) return null;
+        var stand = await substitute(next, ProviderException.Unplayable("Spotify plays from YouTube Music here"));
+        Log.Info(stand is null ? $"stand-in ahead: none for {next.Title}" : $"stand-in ahead: {next.Title} will play from {stand.Provider.RawValue()}");
+        return stand;
+    }
+
     /// <summary>A song another service can't play (Spotify without Connect, a SoundCloud Go+ preview) from YouTube Music
-    /// instead, when Settings › Playback › Spotify Fallback is on: matched by title, artist and length (iOS
+    /// instead, as Settings › Playback › When a Song Can't Play says: matched by title, artist and length (iOS
     /// <c>substitute</c>). Null leaves the player to skip it.</summary>
     private async Task<Track?> StandInAsync(Track track, Exception error)
     {
-        if (!Settings.Values.SpotifyFallback || track.Provider == ProviderId.YouTubeMusic) return null;
+        // YouTube refused it (age, removed, blocked, bot check): its SoundCloud copy (Play from SoundCloud Instead).
+        if (track.Provider == ProviderId.YouTubeMusic) return await SoundCloudCopyAsync(track, error);
+        var values = Settings.Values;
+        var allowed = track.Provider switch
+        {
+            ProviderId.YouTubeMusic => false,
+            // "Always YouTube Music" has no Connect to fall back from: every Spotify song plays its match.
+            ProviderId.Spotify => values.SpotifyPlayback == "youtube" || values.SpotifyFallback,
+            ProviderId.SoundCloud => values.SoundCloudPreviewFallback ?? values.SpotifyFallback,
+            _ => values.SpotifyFallback,
+        };
+        if (!allowed) return null;
         if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
         Track? stand;
         if (YouTube is { } youtube) stand = await youtube.MatchSongAsync(track);
@@ -280,13 +453,19 @@ public sealed class AppServices
     }
 
     /// <summary>Crossfade length, curve, Gapless Albums and Fade on Play &amp; Pause from Settings, to the player and the
-    /// engine (applied at once, also mid-song).</summary>
+    /// engine, and the equalizer to the audio (applied at once, also mid-song).</summary>
     private void ApplyPlaybackSettings()
     {
         var values = Settings.Values;
         Player.CrossfadeDuration = Math.Clamp(values.CrossfadeSeconds, 0, PlayerController.MaxCrossfade);
-        var style = new CrossfadeStyle(CrossfadeCurves.Parse(values.CrossfadeCurve), values.GaplessAlbums, values.FadeOnPause);
+        var style = new CrossfadeStyle(CrossfadeCurves.Parse(values.CrossfadeCurve), values.GaplessAlbums, values.FadeOnPause, values.SkipSilence);
         if (Engine.Style != style) Engine.Style = style;
+        // The speakers picked in the volume panel or Settings › Playback (null: Windows' default).
+        if (Engine.OutputDeviceId != values.OutputDevice) Engine.OutputDeviceId = values.OutputDevice;
+        EqualizerHost.Publish(values.Equalizer);
+        // Settings saved (a transition, Flow switched off, ...): plans are made again on every tick anyway; this lets a
+        // pair that failed try again and calls off a waiting start when Flow is off.
+        Engine.InvalidateFlowPlan();
     }
 
     private void OnSessionMaybeChanged()
@@ -347,7 +526,7 @@ public sealed class AppServices
 
     /// <summary>
     /// Restores the saved sign-in (its first, local step: the network check runs on behind it) and the saved queue
-    /// (paused, nothing loaded), then starts OpenMusic Sync. In demo runs, cues the demo song instead.
+    /// (paused, nothing loaded). In demo runs, cues the demo song instead.
     /// </summary>
     public async Task StartAsync()
     {
@@ -383,6 +562,10 @@ public sealed class AppServices
             // A queue that can't be put back must never keep the window from opening.
             Log.Error("restore", e);
         }
+        // queue.json holds the queue and History.
+        ReportFileProblem("History", Persistence?.Store.Problem);
+        // The play log starts with what History already holds (once: the same play isn't added twice).
+        PlayLog.Merge(Player.RecentlyPlayed);
         if (Mock is { } mock)
         {
             if (!restored && mock.DemoNowPlaying is { } demo)
@@ -412,11 +595,6 @@ public sealed class AppServices
             Player.Resume();
         }
         Persistence?.Start();
-        if (!IsDemo && HostedSyncEnabled)
-        {
-            Sync = new SyncHub(this);
-            Sync.Start();
-        }
     }
 }
 

@@ -1,4 +1,5 @@
 import OpenMusicCore
+import PhotosUI
 import SwiftUI
 
 // MARK: Artwork
@@ -11,7 +12,9 @@ struct MixArtwork: View {
     var body: some View {
         let covers = Self.covers(mix)
         Group {
-            if covers.count >= 4 {
+            if let data = mix.cover, let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else if covers.count >= 4 {
                 let half = side / 2
                 VStack(spacing: 0) {
                     HStack(spacing: 0) {
@@ -66,7 +69,7 @@ struct ServiceTag: View {
 
 // MARK: Library
 
-/// "My Playlists" in Library: a New Playlist row, then the listener's own playlists, newest first.
+/// "Songless Playlists" in Library: a New Playlist row, then the listener's own playlists, newest first.
 struct MixSection: View {
     @Environment(AppModel.self) private var model
 
@@ -86,7 +89,7 @@ struct MixSection: View {
                     .contextMenu { MixMenu(mix: mix) }
             }
         } header: {
-            Text("My Playlists")
+            Text("Songless Playlists")
         }
     }
 }
@@ -117,7 +120,12 @@ struct MixMenu: View {
         Button("Play", systemImage: "play") { model.play(mix) }
         Button("Shuffle", systemImage: "shuffle") { model.play(mix, shuffled: true) }
         Divider()
-        Button("Rename…", systemImage: "pencil") { model.mixRename = mix.id }
+        Button("Edit Details…", systemImage: "pencil") { model.mixEdit = mix.id }
+        if mix.pinned == nil {
+            Button("Pin to Top", systemImage: "pin") { model.mixes.setPinned(mix.id, true) }
+        } else {
+            Button("Unpin", systemImage: "pin.slash") { model.mixes.setPinned(mix.id, false) }
+        }
         if !mix.tracks.isEmpty { ConvertMenuButton(source: .mix(mix.id)) }
         if !mix.tracks.isEmpty {
             let missing = mix.tracks.filter { !model.downloads.isDownloaded($0) }
@@ -131,6 +139,12 @@ struct MixMenu: View {
                                               symbol: "arrow.down.circle"))
                 }
             }
+            let kept = KeptCollection.mix(mix.id)
+            if model.downloads.isKept(kept) {
+                Button("Stop Keeping Downloaded", systemImage: "arrow.down.circle.dotted") { model.downloads.stopKeeping(kept) }
+            } else {
+                Button("Keep Downloaded", systemImage: "arrow.down.circle.dotted") { model.downloads.keep(kept, tracks: mix.tracks) }
+            }
         }
         // Songless's own playlists have no page on the web: they share as a list of their songs with links.
         if !mix.tracks.isEmpty {
@@ -138,9 +152,13 @@ struct MixMenu: View {
                 Label("Share…", systemImage: "square.and.arrow.up")
             }
         }
+        // They live only on this iPhone: gone at once, with Undo for a while.
         Button("Delete Playlist", systemImage: "trash", role: .destructive) {
             onDelete?()
-            model.mixes.delete(mix.id)
+            guard let removed = model.mixes.delete(mix.id) else { return }
+            let mixes = model.mixes
+            model.show(AppModel.Toast(text: String(localized: "Deleted “\(mix.title)”", bundle: .app), symbol: "trash",
+                                      undo: { mixes.reinsert(removed.mix, at: removed.index) }))
         }
     }
 }
@@ -156,9 +174,19 @@ struct AddToMixMenu: View {
         Menu("Add to Playlist", systemImage: "text.badge.plus") {
             Button("New Playlist…", systemImage: "plus") { model.newMix(with: item) }
             if !model.mixes.mixes.isEmpty {
-                Divider()
-                ForEach(model.mixes.sorted) { mix in
-                    Button(mix.title) { model.add(item, toMix: mix.id) }
+                // Songless's own playlists, which can mix services.
+                Section("Songless Playlists") {
+                    ForEach(model.mixes.sorted) { mix in
+                        Button(mix.title) { model.add(item, toMix: mix.id) }
+                    }
+                }
+            }
+            // A service's playlist holds only that service's songs.
+            if case .artist = item {} else if let own = model.editablePlaylists[item.provider], !own.isEmpty {
+                Section(String(localized: "Your \(item.provider.displayName) Playlists", bundle: .app)) {
+                    ForEach(own) { playlist in
+                        Button(playlist.title) { model.add(item, toServicePlaylist: playlist) }
+                    }
                 }
             }
         }
@@ -182,11 +210,9 @@ struct MixSheets: ViewModifier {
                     model.createMix(title: name, with: prompt.item)
                 }
             }
-            .sheet(item: Binding(get: { active ? model.mixRename.flatMap { model.mixes.mix($0) } : nil },
-                                 set: { if $0 == nil { model.mixRename = nil } })) { mix in
-                MixNameSheet(title: "Rename Playlist", action: "Save", initial: mix.title) { name in
-                    model.mixes.rename(mix.id, to: name)
-                }
+            .sheet(item: Binding(get: { active ? model.mixEdit.flatMap { model.mixes.mix($0) } : nil },
+                                 set: { if $0 == nil { model.mixEdit = nil } })) { mix in
+                MixDetailsSheet(mix: mix)
             }
     }
 }
@@ -201,6 +227,7 @@ private struct MixNameSheet: View {
     let initial: String
     let done: (String) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var name = ""
     @FocusState private var focused: Bool
 
@@ -221,7 +248,8 @@ private struct MixNameSheet: View {
                 }
             }
         }
-        .presentationDetents([.height(220)])
+        // Room for the field at the largest text sizes too.
+        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.height(220), .medium])
         .onAppear {
             name = initial
             focused = true
@@ -272,6 +300,7 @@ struct MixPage: View {
 
     private func content(_ mix: Mix) -> some View {
         let isCurrent = model.player.currentContext == mix.context
+        let flowOn = model.playback.settings.isFlowOn(mix.context)
         let side: CGFloat = isShortScreen ? 180 : 260
         let tint = PageTint(palette: palette, scheme: scheme)
         let cover = MixArtwork.covers(mix).first
@@ -290,6 +319,13 @@ struct MixPage: View {
                     HStack(spacing: 6) {
                         ForEach(services, id: \.self) { ServiceMark(id: $0, size: 16) }
                         Text(mix.summary).font(.footnote.weight(.semibold)).foregroundStyle(.secondaryText)
+                        if mix.pinned != nil {
+                            Image(systemName: "pin.fill").font(.caption).foregroundStyle(.secondaryText).accessibilityLabel("Pinned")
+                        }
+                    }
+                    if let about = mix.about {
+                        Text(about).font(.subheadline).foregroundStyle(.secondaryText)
+                            .multilineTextAlignment(.center).padding(.horizontal, 24)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -299,7 +335,7 @@ struct MixPage: View {
                 .listRowBackground(Color.clear)
                 if mix.tracks.isEmpty {
                     TileUnavailableView(title: "No Songs Yet", symbol: "text.badge.plus", color: .indigo,
-                                        message: Text("Add songs from YouTube Music or Spotify with “Add to Playlist” in any song's menu."))
+                                        message: Text("Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu."))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                 } else {
@@ -309,14 +345,25 @@ struct MixPage: View {
                         play: { if isCurrent { model.player.togglePlayPause() } else { model.play(mix) } },
                         shuffle: { model.play(mix, shuffled: true) }
                     )
-                    .padding(.bottom, 8)
+                    .padding(.bottom, 4)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    FlowPlaylistToggle(context: mix.context)
+                        .frame(maxWidth: .infinity)
+                        .padding(.bottom, 8)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
                 }
             }
             Section {
                 ForEach(Array(mix.tracks.enumerated()), id: \.element.id) { i, track in
-                    SongRow(track: track, subtitle: track.artistLine, service: track.provider, showsDuration: true) { model.play(mix, startAt: i) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        SongRow(track: track, subtitle: track.artistLine, service: track.provider, showsDuration: true) { model.play(mix, startAt: i) }
+                        if flowOn {
+                            FlowSongLine(track: track, next: i + 1 < mix.tracks.count ? mix.tracks[i + 1] : nil)
+                                .padding(.leading, 60)
+                        }
+                    }
                     .listRowBackground(Color.clear)
                     .listRowSeparatorTint(.white.opacity(0.12))
                     .swipeActions(edge: .trailing) {
@@ -346,7 +393,7 @@ struct SignedOutMixes: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: String(localized: "My Playlists", bundle: .app))
+            SectionHeader(title: String(localized: "Songless Playlists", bundle: .app))
             VStack(spacing: 0) {
                 ForEach(model.mixes.sorted) { mix in
                     NavigationLink(value: Route.mix(mix.id)) {
@@ -368,5 +415,104 @@ struct SignedOutMixes: View {
             }
             .padding(.horizontal, Metrics.gutter)
         }
+    }
+}
+
+// MARK: Edit Details
+
+/// Edit Details: the playlist's name, its description and its cover (a photo, or the songs' covers).
+private struct MixDetailsSheet: View {
+    let mix: Mix
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var about = ""
+    /// nil: unchanged; .some(nil): back to the songs' covers; .some(data): a new photo.
+    @State private var cover: Data??
+    @State private var picked: PhotosPickerItem?
+    @State private var loading = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack {
+                        Spacer()
+                        VStack(spacing: 12) {
+                            MixArtwork(mix: preview, side: 160)
+                                .clipShape(.rect(cornerRadius: 12))
+                                .overlay { if loading { ProgressView() } }
+                            HStack(spacing: 16) {
+                                PhotosPicker(selection: $picked, matching: .images) {
+                                    Label("Choose Photo", systemImage: "photo")
+                                }
+                                if preview.cover != nil {
+                                    Button("Remove Photo", role: .destructive) { cover = .some(nil) }
+                                }
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .buttonStyle(.borderless)
+                        }
+                        Spacer()
+                    }
+                    .listRowBackground(Color.clear)
+                }
+                Section("Name") {
+                    TextField("Playlist Name", text: $name)
+                }
+                Section("Description") {
+                    TextField("What's it for? (Optional)", text: $about, axis: .vertical)
+                        .lineLimit(3...8)
+                }
+            }
+            .navigationTitle("Edit Details")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        model.mixes.edit(mix.id, title: name, about: about, cover: cover)
+                        dismiss()
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || loading)
+                }
+            }
+        }
+        .onAppear {
+            name = mix.title
+            about = mix.about ?? ""
+        }
+        .onChange(of: picked) { _, item in
+            guard let item else { return }
+            loading = true
+            Task {
+                defer { loading = false }
+                guard let data = try? await item.loadTransferable(type: Data.self), let jpeg = Self.squareJPEG(data) else { return }
+                cover = .some(jpeg)
+            }
+        }
+    }
+
+    private var preview: Mix {
+        var mix = mix
+        if let cover { mix.cover = cover }
+        return mix
+    }
+
+    /// The middle square of the photo at 600 px, as JPEG: small enough to go to the other devices.
+    static func squareJPEG(_ data: Data) -> Data? {
+        guard let image = UIImage(data: data) else { return nil }
+        let side = min(image.size.width, image.size.height)
+        guard side > 0 else { return nil }
+        let target: CGFloat = 600
+        let scale = target / side
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: target, height: target), format: format)
+        let square = renderer.image { _ in
+            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+            image.draw(in: CGRect(x: (target - size.width) / 2, y: (target - size.height) / 2, width: size.width, height: size.height))
+        }
+        return square.jpegData(compressionQuality: 0.8)
     }
 }

@@ -1,0 +1,6 @@
+{
+  "collection": [
+    {"kind": "user", "id": 8, "username": "Rain Cát", "full_name": "Rain Cat", "followers_count": 15300, "avatar_url": "https://i1.sndcdn.com/avatars-cat-large.jpg"},
+    {"kind": "user", "id": 9, "username": "rain catcher"}
+  ]
+}

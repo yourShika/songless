@@ -396,7 +396,7 @@ public final class SpotifyPlaybackEngine: PlaybackEngine {
         switch verdict {
         case .waiting:
             if now() - max(startedAt, resumedAt) > 12 {
-                fail(ProviderError.unplayable(String(localized: "Spotify didn't start the track.", bundle: .app)))
+                fail(ProviderError.unplayable(String(localized: "Spotify didn't start the song.", bundle: .app)))
             }
             return 0.5
         case .playing:

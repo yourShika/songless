@@ -12,7 +12,7 @@ public final class SpotifyProvider: MusicProvider {
     /// Lyrics come from LRCLIB. Related artists and recommendations aren't available to new Spotify apps;
     /// radio is search-built.
     public let capabilities: ProviderCapabilities = [
-        .search, .home, .explore, .library, .lyrics, .syncedLyrics, .radio, .like, .playlistEditing, .playlistInsert, .follow, .playback,
+        .search, .home, .explore, .library, .lyrics, .syncedLyrics, .radio, .like, .playlistEditing, .playlistInsert, .playlistReorder, .follow, .playback,
     ]
     public private(set) var authStatus: AuthStatus = .signedOut
 
@@ -395,6 +395,11 @@ public final class SpotifyProvider: MusicProvider {
 
     // MARK: Entities
 
+    public func track(id: String) async throws -> Track {
+        try requireSignIn()
+        return try await service.track(id: id)
+    }
+
     public func album(id: String) async throws -> AlbumDetail {
         try requireSignIn()
         return try await service.album(id: id)
@@ -464,6 +469,12 @@ public final class SpotifyProvider: MusicProvider {
         try requireSignIn()
         guard !tracks.isEmpty else { return }
         try await service.remove(tracks.map(SpotifyMapping.uri), fromPlaylist: playlistID)
+    }
+
+    public func move(_ track: Track, inPlaylist playlistID: String, from: Int, to: Int) async throws {
+        try requireSignIn()
+        guard from != to else { return }
+        try await service.move(SpotifyMapping.uri(track), inPlaylist: playlistID, from: from, to: to)
     }
 
     public func createPlaylist(title: String, description: String?, as account: PlaylistWriteAccount) async throws -> Playlist {

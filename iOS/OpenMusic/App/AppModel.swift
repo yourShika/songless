@@ -1,5 +1,4 @@
 import OpenMusicCore
-import OpenMusicSync
 import Observation
 import SoundCloudKit
 import SpotifyKit
@@ -31,9 +30,9 @@ enum NowPlayingMode: Hashable {
 
 /// The iPhone app's single source of truth: providers, the one `PlayerController`, navigation, library state.
 ///
-/// Sync and other features built outside the core screens attach through `player` (a `SyncCoordinator` drives it
-/// like any other caller) and through `extensions` (views shown above the mini player and in Now Playing, URL
-/// handlers). See `iOS/README.md`.
+/// The Songless Hub and other features built outside the core screens attach through `player` (`HubSession` drives it
+/// like any other caller) and through `extensions` (views shown above the mini player, URL handlers). See
+/// `iOS/README.md`.
 @MainActor
 @Observable
 final class AppModel {
@@ -50,15 +49,26 @@ final class AppModel {
     let mixes: MixStore
     /// Songs saved for offline listening.
     let downloads = DownloadCenter()
-    /// OpenMusic Sync (the account, handoff, sign-ins, settings). Nil in sample-data runs.
-    private(set) var sync: SyncHub?
+    /// Every play, for Stats and the yearly Recap (sample-data runs keep none).
+    let playLog: PlayLog
+    /// Private Session: no History, Stats or Discord status for a while.
+    let privateSession = PrivateSession()
+    /// Saved files that couldn't be read at launch (the playlists, the play log, the queue and History, the downloads
+    /// index): each was set aside and its last good version used (`SafeJSONFile`). RootView's alert says so once.
+    /// Windows: ShellPage.Files.cs.
+    var fileProblems: [FileProblem] = []
+    /// mixes.json or play-log.json was damaged: the hub library fetches everything again, once (`HubLibrarySync`), so
+    /// the hub fills in what this iPhone lost.
+    @ObservationIgnored var libraryStartOver = false
+    /// The last activity offered to Siri Suggestions (kept so it stays current).
+    @ObservationIgnored var donatedActivity: NSUserActivity?
     /// The listener's own Songless Hub (Settings › Devices & Hub): other devices, remote control, transfer. Nil in
     /// sample-data runs.
     private(set) var hub: HubSession?
     /// Settings › Discord: the song on the listener's Discord profile. Only in builds with Discord's SDK.
     private(set) var discord: DiscordPresence?
-    /// The first-run flow (`FirstRunView`, full screen): Welcome, Your music, Sync, Approve this device. Set at the
-    /// first launch (`FirstRun.shouldShow`); nil once finished or skipped.
+    /// The first-run flow (`FirstRunView`, full screen): Welcome, Your Music, Your other devices. Set at the first
+    /// launch (`FirstRun.shouldShow`); nil once finished or skipped.
     var firstRun: FirstRunFlow?
     @ObservationIgnored let cache = PageCache()
     /// Canvas loops by track (nil: the song has no video), for this run.
@@ -67,6 +77,8 @@ final class AppModel {
     @ObservationIgnored var canvasCache: [String: CanvasClip?] = [:]
     /// Bumped when the listener chooses a song's Canvas (or turns it off, or back to automatic): Now Playing loads it again.
     var canvasRevision = 0
+    /// A newer Songless in the SideStore source (`UpdateCheck`).
+    var availableUpdate: AvailableUpdate?
     #if DEBUG
     /// Snapshot runs: a real YouTube Music provider for the Canvas check, beside the sample-data ones.
     @ObservationIgnored var debugYouTube: YouTubeMusicProvider?
@@ -106,6 +118,16 @@ final class AppModel {
     var songColoredProgress = UserDefaults.standard.object(forKey: "nowPlaying.songColoredProgress") as? Bool ?? true {
         didSet { UserDefaults.standard.set(songColoredProgress, forKey: "nowPlaying.songColoredProgress") }
     }
+    /// Settings › Now Playing › Clean Up Song Titles: shown titles drop upload noise such as "(Official Video)"
+    /// (`Track.displayTitle`, `TitleNoise`). `TitleNoise.isEnabled` is observable itself, so views showing
+    /// `displayTitle` redraw when this changes.
+    var cleanTitles = TitleNoise.isEnabled {
+        didSet {
+            UserDefaults.standard.set(cleanTitles, forKey: TitleNoise.defaultsKey)
+            TitleNoise.isEnabled = cleanTitles
+            playback.nowPlaying.republish()
+        }
+    }
     /// Settings › Now Playing › Lyrics Style.
     var lyricsStyle = LyricsStyle(rawValue: UserDefaults.standard.string(forKey: "nowPlaying.lyricsStyle") ?? "") ?? .classic {
         didSet { UserDefaults.standard.set(lyricsStyle.rawValue, forKey: "nowPlaying.lyricsStyle") }
@@ -128,7 +150,8 @@ final class AppModel {
     /// The "New Playlist" sheet, with the songs to put in it.
     var mixPrompt: MixPrompt?
     /// The "Rename Playlist" sheet's playlist.
-    var mixRename: UUID?
+    /// The Songless playlist whose Edit Details sheet is up.
+    var mixEdit: UUID?
     /// The "Convert Playlist" sheet's source.
     var convertRequest: ConvertRequest?
     /// Bumped when sign-in state changes, so library pages reload.
@@ -150,16 +173,51 @@ final class AppModel {
 
     var searchText = ""
     var searchScope: SearchScope = .all
+    /// Search › Your Music: the query in the listener's own music instead of the services' catalogs.
+    var searchMine = false
     /// The query whose results are showing; set on submit, not on every keystroke.
     var submittedQuery = ""
     private(set) var recentSearches: [String]
-    /// Called when this device's recent searches change (sync uploads them).
-    @ObservationIgnored var onRecentSearchesChanged: (([String]) -> Void)?
+
+    /// A file that couldn't be read at launch, and what it holds.
+    struct FileProblem: Identifiable {
+        enum Kind { case playlists, stats, history, downloads }
+        let id = UUID()
+        let kind: Kind
+        let problem: SafeJSONFile.Problem
+
+        /// One paragraph: what the file holds, what happened, and the name the damaged file was kept under.
+        var text: String {
+            let label = switch kind {
+            case .playlists: String(localized: "Playlists", bundle: .app)
+            case .stats: String(localized: "Stats", bundle: .app)
+            case .history: String(localized: "History", bundle: .app)
+            case .downloads: String(localized: "Downloads", bundle: .app)
+            }
+            if problem.wasMissing {
+                return String(localized: "\(label): the file was missing. Songless went back to the last good copy.", bundle: .app)
+            }
+            guard let copy = problem.brokenCopy else {
+                return String(localized: "\(label): the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start.", bundle: .app)
+            }
+            if problem.partlyRead {
+                return String(localized: "\(label): some entries couldn't be read and were left out. The full file was kept as \(copy).", bundle: .app)
+            }
+            if problem.fromBackup {
+                return String(localized: "\(label): the file was damaged. Songless kept it as \(copy) and went back to the last good copy.", bundle: .app)
+            }
+            return String(localized: "\(label): the file was damaged. Songless kept it as \(copy) and started over.", bundle: .app)
+        }
+    }
 
     struct Toast: Identifiable, Equatable {
         let id = UUID()
         var text: String
         var symbol: String = "checkmark.circle.fill"
+        /// Undo beside the text: puts back what the action changed, then the toast goes.
+        var undo: (@MainActor () -> Void)? = nil
+
+        static func == (a: Toast, b: Toast) -> Bool { a.id == b.id && a.text == b.text && a.symbol == b.symbol }
     }
 
     // MARK: Init
@@ -176,6 +234,7 @@ final class AppModel {
             providers = [YouTubeMusicProvider(), SpotifyProvider(), SoundCloudProvider()]
         }
         for provider in providers { player.register(provider) }
+        playLog = PlayLog(file: options.mock || options.demo ? nil : PlayLog.defaultURL)
         // Sample-data runs keep their queue and settings apart, so a real launch never restores a mock song.
         let store = options.mock
             ? QueueStore(url: FileManager.default.temporaryDirectory.appendingPathComponent("openmusic-mock-queue.json"))
@@ -186,11 +245,26 @@ final class AppModel {
         recentSearches = options.demo ? ["Olivia Rodrigo", "Tate McRae", "the cure"] : options.mock
             ? ["Mara Vale", "Glass Harbor", "Night drive"]
             : UserDefaults.standard.stringArray(forKey: Keys.recentSearches) ?? []
+        libraryStartOver = mixes.loadProblem != nil || playLog.loadProblem != nil
         memoryWarning = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.dropCaches() }
         }
         installStandIns()
         installDownloads()
+    }
+
+    /// The stores' launch problems, logged and kept for RootView's alert (not in screenshot runs).
+    private func collectFileProblems() async {
+        var problems: [FileProblem] = []
+        if let problem = mixes.loadProblem { problems.append(FileProblem(kind: .playlists, problem: problem)) }
+        if let problem = playLog.loadProblem { problems.append(FileProblem(kind: .stats, problem: problem)) }
+        if let problem = await playback.persistence.store.loadProblem { problems.append(FileProblem(kind: .history, problem: problem)) }
+        if let problem = DownloadStore.shared.loadProblem { problems.append(FileProblem(kind: .downloads, problem: problem)) }
+        for item in problems {
+            let problem = item.problem
+            diag("files", "\(problem.file) couldn't be read in full (\(problem.error)); set aside: \(problem.brokenCopy ?? (problem.wasMissing ? "nothing, it was missing" : "nothing, left as it is")); from the .bak: \(problem.fromBackup)")
+        }
+        if !options.isSnapshot { fileProblems = problems }
     }
 
     /// Low memory: pages and lyrics reload on demand.
@@ -205,23 +279,34 @@ final class AppModel {
 
     /// Restores sessions and the saved queue, then starts Now Playing, the audio session and persistence.
     func launch() async {
+        CrashReports.shared.start()
         // iOS volume is the system volume (buttons, Control Center, MPVolumeView); the player stays at full.
         playback.settings.volume = 1
         if options.mock { await playback.persistence.store.clear() }
         for provider in providers { await provider.restoreSession() }
         await playback.start()
+        await collectFileProblems()
         // The lock screen and Control Center heart follow every track change, not only Now Playing.
         _ = player.addChangeHandler { [weak self] change in
             if change == .track { self?.currentTrackChanged() }
         }
         currentTrackChanged()
+        // Stats count every play from now on, starting with what History already holds.
+        let log = playLog
+        player.onTrackPlayed = { log.record($0) }
+        log.merge(player.recentlyPlayed)
+        player.isPrivate = privateSession.isOn
+        privateSession.onChange = { [weak self] in
+            guard let self else { return }
+            self.player.isPrivate = self.privateSession.isOn
+            self.discord?.privacyChanged()
+        }
         // The first-run flow, decided from what is on this iPhone before any network: a fresh install shows it, one
         // that answered it (or the welcome before it) or restored a service sign-in doesn't. Snapshot runs choose
         // their own screen.
         if !options.isSnapshot, options.selfTest == nil, FirstRun.showAtLaunch(anyServiceSignedIn: providers.contains(where: \.isSignedIn)) {
             firstRun = FirstRunFlow(model: self)
         }
-        startSync()
         startHub()
         startDiscord()
         // URL handlers are in place now: take the links that arrived while sessions were restoring.
@@ -232,18 +317,8 @@ final class AppModel {
         await refreshLibraryState()
         backfillSpotifyHistory()
         startDownloads()
-    }
-
-    /// Sync starts after the providers restored their sessions, so their sign-ins can be compared with the library's.
-    private func startSync() {
-        guard !options.mock, sync == nil else { return }
-        let hub = SyncHub(model: self)
-        sync = hub
-        #if DEBUG
-        if options.syncSelfTest { SyncSelfTest.start(hub) }
-        #endif
-        // Local first: nothing leaves the phone for a sync server until the listener names their own.
-        if Self.hasOwnServer { hub.start() }
+        replaceLyricCanvases()
+        Task { await checkForUpdate() }
     }
 
     private func startDiscord() {
@@ -267,28 +342,11 @@ final class AppModel {
         session.start()
     }
 
-    /// The listener entered their own sync server (Settings › Sync Server). Without one, Songless talks to no
-    /// server of its own at all: only to YouTube Music, Spotify, SoundCloud and LRCLIB.
-    static var hasOwnServer: Bool { UserDefaults.standard.string(forKey: SyncServer.defaultsKey) != nil }
-
     /// The first-run flow finished or was skipped: Home, and the flow never comes back by itself.
     func finishFirstRun() {
         FirstRun.markFinished()
         firstRun = nil
         tab = .home
-        sync?.refreshApprovalBanner()
-    }
-
-    #if DEBUG
-    /// Snapshot runs: show the account screens with a hub that never connects.
-    func usePreviewSync(_ hub: SyncHub?) { sync = hub }
-    #endif
-
-    /// After switching servers: a new sync session against the new server.
-    func restartSync() {
-        sync?.stop()
-        sync = nil
-        startSync()
     }
 
     // MARK: Providers
@@ -332,6 +390,54 @@ final class AppModel {
         }
     }
 
+    /// A shared Spotify, YouTube or SoundCloud link (pasted in Search, or songless://open?url=…): a song plays, an
+    /// album, playlist or artist opens.
+    func open(link: ServiceLink) {
+        Task {
+            var link = link
+            if case .short(let url) = link {
+                // Follow the short link to the page it stands for.
+                var request = URLRequest(url: url, timeoutInterval: 15)
+                request.httpMethod = "HEAD"
+                guard let final = try? await URLSession.shared.data(for: request).1.url, let parsed = ServiceLink.parse(final),
+                      parsed != link else {
+                    return show(Toast(text: String(localized: "This link doesn't lead to music Songless can open.", bundle: .app), symbol: "link"))
+                }
+                link = parsed
+            }
+            guard let provider = provider(link.provider) else {
+                return show(Toast(text: String(localized: "\(link.provider.displayName) isn't set up.", bundle: .app), symbol: "link"))
+            }
+            do {
+                switch link {
+                case .track(_, let id):
+                    let track = try await provider.track(id: id)
+                    play([track], from: nil)
+                    show(Toast(text: String(localized: "Playing \(track.displayTitle)", bundle: .app), symbol: "play.fill"))
+                case .album(let service, let id):
+                    open(.album(Album(providerID: id, provider: service, title: "")))
+                case .playlist(let service, let id):
+                    open(.playlist(Playlist(providerID: id, provider: service, title: "")))
+                case .artist(let service, let id):
+                    open(.artist(Artist(providerID: id, provider: service, name: "")))
+                case .soundcloud(let url):
+                    guard let soundcloud = provider as? SoundCloudProvider else { return }
+                    let item = try await soundcloud.resolve(link: url)
+                    if case .track(let track) = item {
+                        play([track], from: nil)
+                        show(Toast(text: String(localized: "Playing \(track.displayTitle)", bundle: .app), symbol: "play.fill"))
+                    } else {
+                        open(item: item)
+                    }
+                case .short:
+                    break
+                }
+            } catch {
+                report(error)
+            }
+        }
+    }
+
     /// "Go to Album" / "Go to Artist" for a track, filling in links the list left out.
     func goToAlbum(_ track: Track) {
         Task {
@@ -365,13 +471,45 @@ final class AppModel {
         isNowPlayingPresented = true
     }
 
-    /// `openmusic://` links. Extension handlers (sync's links) get the first look. Links that arrive before
+    /// `openmusic://` links. Extension handlers get the first look. Links that arrive before
     /// `launch()` installed the handlers (a cold start from a link) wait for it.
     func handle(url: URL) {
         guard isLaunched else {
             if pendingURLs.count < 8 { pendingURLs.append(url) }
-            sync?.log?.write("URL queued until launch finishes")
+            diag("links", "URL queued until launch finishes")
             return
+        }
+        // Controls for Shortcuts and the Action Button ("Open URL"): songless://play, pause, toggle, next, previous,
+        // like, and songless://playlist?name=<a Songless playlist> (shuffle=1 to shuffle).
+        if url.scheme == "songless" || url.scheme == "openmusic", let command = url.host() {
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            switch command {
+            case "play": return player.resume()
+            case "pause": return player.pause()
+            case "toggle", "playpause": return player.togglePlayPause()
+            case "next": return player.next()
+            case "previous", "back": return player.previous()
+            case "like":
+                if let track = player.current, !isLiked(track) { toggleLike(track) }
+                return
+            case "playlist":
+                let name = items.first { $0.name == "name" }?.value ?? ""
+                let shuffle = items.contains { $0.name == "shuffle" && $0.value == "1" }
+                if let mix = mixes.mixes.first(where: { $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame })
+                    ?? mixes.mixes.first(where: { $0.title.localizedCaseInsensitiveContains(name) && !name.isEmpty }) {
+                    play(mix, shuffled: shuffle)
+                } else {
+                    show(Toast(text: String(localized: "No Songless playlist called “\(name)”", bundle: .app), symbol: "music.note.list"))
+                }
+                return
+            default:
+                break
+            }
+        }
+        // songless://open?url=<a Spotify, YouTube or SoundCloud link> (a Shortcut in the share sheet can send links here).
+        if url.host() == "open", let shared = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "url" })?.value,
+           let link = ServiceLink.find(in: shared) {
+            return open(link: link)
         }
         for handler in extensions.urlHandlers where handler(url) { return }
     }
@@ -387,7 +525,8 @@ final class AppModel {
         player.play(tracks, startAt: index, shuffled: shuffled, from: context)
     }
 
-    @ObservationIgnored private var playGeneration = 0
+    /// Bumped by every play choice: a list that appends its later pages stops once another choice came.
+    @ObservationIgnored private(set) var playGeneration = 0
     static let maxPlaylistPages = 40
 
     /// Plays everything behind an album, playlist or artist.
@@ -430,6 +569,42 @@ final class AppModel {
         }
     }
 
+    /// Starts the loaded part of a Library list (Liked Songs, Songs) at once and appends each service's later pages as
+    /// they arrive, while it is still what plays. Its progress is its own (tokens and page counts here, not the page's
+    /// state), so it ends even when the page is gone: at the last page, a token handed out twice, or `maxPages`. A
+    /// service whose page fails is left there and the next one goes on. `pagesDone` is how many pages each service has
+    /// loaded already (1 when missing); `only` keeps to the one service the list shows.
+    func playLibrary(_ loaded: [Track], startAt index: Int = 0, kind: LibraryKind, context: PlaybackContext,
+                     continuations: [ProviderID: String], pagesDone: [ProviderID: Int], only: ProviderID?, maxPages: Int) async {
+        play(loaded, startAt: index, from: context)
+        let generation = playGeneration
+        var seen = Set(loaded.map(\.id))
+        let order = ProviderID.allCases.filter { id in continuations[id] != nil && (only == nil || only == id) }
+        for id in order {
+            guard let provider = provider(id) else { continue }
+            var token = continuations[id]
+            var pages = pagesDone[id] ?? 1
+            while let t = token, pages < maxPages {
+                let page: Page<MediaItem>
+                do {
+                    page = try await provider.library(kind, continuation: t)
+                } catch {
+                    if !(error is CancellationError) { diag("library", "\(kind) page of \(id.displayName) for the queue: \(error.localizedDescription)") }
+                    break
+                }
+                guard generation == playGeneration, player.currentIndex != nil else { return }
+                let fresh = page.items.compactMap { item -> Track? in
+                    guard case .track(let track) = item else { return nil }
+                    return seen.insert(track.id).inserted ? track : nil
+                }
+                if !fresh.isEmpty { player.addToQueue(fresh, from: context) }
+                // A token handed out twice ends this service's list.
+                token = page.continuation == t ? nil : page.continuation
+                pages += 1
+            }
+        }
+    }
+
     private func remainingPlaylistTracks(after loaded: [Track], continuation: String?, provider: any MusicProvider) async -> [Track] {
         var seen = Set(loaded.map(\.id))
         var out: [Track] = []
@@ -447,17 +622,27 @@ final class AppModel {
     func playNext(_ item: MediaItem) {
         Task {
             guard let (tracks, context) = await tracks(for: item) else { return }
-            player.playNext(tracks, from: context)
-            show(Toast(text: String(localized: "Playing Next", bundle: .app), symbol: "text.line.first.and.arrowtriangle.forward"))
+            let added: [UUID] = player.playNext(tracks, from: context)
+            var toast = Toast(text: String(localized: "Playing Next", bundle: .app), symbol: "text.line.first.and.arrowtriangle.forward")
+            if !added.isEmpty { toast.undo = unqueueAction(added) }
+            show(toast)
         }
     }
 
     func addToQueue(_ item: MediaItem) {
         Task {
             guard let (tracks, context) = await tracks(for: item) else { return }
-            player.addToQueue(tracks, from: context)
-            show(Toast(text: String(localized: "Added to Queue", bundle: .app), symbol: "text.line.last.and.arrowtriangle.forward"))
+            let added: [UUID] = player.addToQueue(tracks, from: context)
+            var toast = Toast(text: String(localized: "Added to Queue", bundle: .app), symbol: "text.line.last.and.arrowtriangle.forward")
+            if !added.isEmpty { toast.undo = unqueueAction(added) }
+            show(toast)
         }
+    }
+
+    /// Undo for Play Next / Add to Queue.
+    private func unqueueAction(_ uids: [UUID]) -> @MainActor () -> Void {
+        let player = player
+        return { player.unqueue(uids) }
     }
 
     func startRadio(_ track: Track) {
@@ -484,6 +669,7 @@ final class AppModel {
 
     /// Plays one of the listener's own playlists. Each song plays through its own service.
     func play(_ mix: Mix, startAt index: Int = 0, shuffled: Bool = false) {
+        donate(mix)
         let playable = mix.tracks.filter(\.isPlayable)
         guard !playable.isEmpty else { return show(Toast(text: String(localized: "This playlist is empty", bundle: .app), symbol: "music.note.list")) }
         let start = index < mix.tracks.count ? playable.firstIndex { $0.id == mix.tracks[index].id } ?? 0 : 0
@@ -491,6 +677,54 @@ final class AppModel {
     }
 
     /// Adds a song, or everything behind an album, playlist or artist, to one of the listener's own playlists.
+    /// Adds the item's songs to one of the listener's playlists on its own service.
+    func add(_ item: MediaItem, toServicePlaylist playlist: Playlist) {
+        Task {
+            guard let provider = provider(playlist.provider), let (tracks, _) = await tracks(for: item), !tracks.isEmpty else { return }
+            do {
+                try await provider.add(tracks, toPlaylist: playlist.providerID)
+                cache.invalidate(prefix: "playlist:\(playlist.id)")
+                show(Toast(text: tracks.count == 1 ? String(localized: "Added to \(playlist.title)", bundle: .app)
+                                                   : String(localized: "Added \(tracks.count) songs to \(playlist.title)", bundle: .app),
+                           symbol: "text.badge.plus"))
+            } catch {
+                report(error)
+            }
+        }
+    }
+
+    /// Moves a song in one of the listener's playlists on its service. Returns whether it moved.
+    func move(_ track: Track, inServicePlaylist playlist: Playlist, from: Int, to: Int) async -> Bool {
+        guard let provider = provider(playlist.provider) else { return false }
+        do {
+            try await provider.move(track, inPlaylist: playlist.providerID, from: from, to: to)
+            cache.invalidate(prefix: "playlist:\(playlist.id)")
+            return true
+        } catch {
+            report(error)
+            return false
+        }
+    }
+
+    /// Whether the service can change the order of the listener's own playlists.
+    func canReorder(_ playlist: Playlist) -> Bool {
+        provider(playlist.provider)?.capabilities.contains(.playlistReorder) == true
+    }
+
+    /// Takes a song out of one of the listener's playlists on its service. Returns whether it went.
+    func remove(_ track: Track, fromServicePlaylist playlist: Playlist) async -> Bool {
+        guard let provider = provider(playlist.provider) else { return false }
+        do {
+            try await provider.remove([track], fromPlaylist: playlist.providerID)
+            cache.invalidate(prefix: "playlist:\(playlist.id)")
+            show(Toast(text: String(localized: "Removed from \(playlist.title)", bundle: .app), symbol: "minus.circle"))
+            return true
+        } catch {
+            report(error)
+            return false
+        }
+    }
+
     func add(_ item: MediaItem, toMix id: UUID) {
         Task {
             guard let (tracks, _) = await tracks(for: item), let mix = mixes.mix(id) else { return }
@@ -620,11 +854,18 @@ final class AppModel {
         }
     }
 
+    /// What the listener added to or removed from a library in this session (`MediaItem.id`), so menus offer the
+    /// opposite at once.
+    var savedOverrides: [String: Bool] = [:]
+    /// The playlists the listener can add songs to on each service (loaded with the library state).
+    var editablePlaylists: [ProviderID: [Playlist]] = [:]
+
     func setSaved(_ item: MediaItem, saved: Bool) {
         guard let provider = provider(item.provider) else { return }
         Task {
             do {
                 try await provider.setSaved(item, saved: saved)
+                savedOverrides[item.id] = saved
                 cache.invalidate(prefix: "library")
                 show(Toast(text: saved ? String(localized: "Added to Library", bundle: .app) : String(localized: "Removed from Library", bundle: .app), symbol: saved ? "plus.circle.fill" : "minus.circle.fill"))
             } catch { report(error) }
@@ -644,6 +885,21 @@ final class AppModel {
             }
         }
         likedTrackIDs = liked
+        // The listener's own playlists on each service, offered in Add to Playlist next to Songless Playlists.
+        var editable: [ProviderID: [Playlist]] = [:]
+        for provider in libraryProviders where provider.capabilities.contains(.playlistEditing) {
+            var found: [Playlist] = []
+            var continuation: String?
+            var pages = 0
+            repeat {
+                guard let page = try? await provider.library(.playlists, continuation: continuation) else { break }
+                for case .playlist(let p) in page.items where p.isEditable { found.append(p) }
+                continuation = page.continuation
+                pages += 1
+            } while continuation != nil && pages < 5
+            if !found.isEmpty { editable[provider.id] = found }
+        }
+        editablePlaylists = editable
         currentTrackChanged()
         refreshTick += 1
     }
@@ -673,19 +929,16 @@ final class AppModel {
         recentSearches.insert(q, at: 0)
         if recentSearches.count > 12 { recentSearches.removeLast(recentSearches.count - 12) }
         if !options.mock { UserDefaults.standard.set(recentSearches, forKey: Keys.recentSearches) }
-        onRecentSearchesChanged?(recentSearches)
+    }
+
+    func forgetRecentSearch(_ query: String) {
+        recentSearches.removeAll { $0 == query }
+        if !options.mock { UserDefaults.standard.set(recentSearches, forKey: Keys.recentSearches) }
     }
 
     func clearRecentSearches() {
         recentSearches = []
         if !options.mock { UserDefaults.standard.removeObject(forKey: Keys.recentSearches) }
-        onRecentSearchesChanged?(recentSearches)
-    }
-
-    /// Recent searches from another device (sync). Not sent back.
-    func replaceRecentSearches(_ list: [String]) {
-        recentSearches = Array(list.prefix(12))
-        if !options.mock { UserDefaults.standard.set(recentSearches, forKey: Keys.recentSearches) }
     }
 
     /// Search results merged across services, in provider order. Cancelling the caller (a newer query replaced
@@ -709,10 +962,45 @@ final class AppModel {
             }
             try Task.checkCancellation()
             if merged.isEmpty, let firstError { throw firstError }
+            merged.tracks = Self.combineSameSongs(merged.tracks)
             return merged
         } onCancel: {
             for task in tasks { task.cancel() }
         }
+    }
+
+    /// One row for a song several services have: the first service's copy (the order services are searched in),
+    /// with the others named in `extra["alsoOn"]` for its marks. Same song: the same title and first artist, once
+    /// "(feat. …)", "- Remastered" and the like are taken off, and lengths no more than 4 s apart when both are known.
+    static func combineSameSongs(_ tracks: [Track]) -> [Track] {
+        func key(_ t: Track) -> String {
+            var title = t.title.lowercased()
+            for cut in [" (", " [", " - ", " – "] {
+                if let r = title.range(of: cut) { title = String(title[..<r.lowerBound]) }
+            }
+            let artist = t.artists.first?.name.lowercased() ?? ""
+            return title.filter { $0.isLetter || $0.isNumber } + "|" + artist.filter { $0.isLetter || $0.isNumber }
+        }
+        var result: [Track] = []
+        var firstIndex: [String: [Int]] = [:]
+        for track in tracks {
+            let k = key(track)
+            let match = firstIndex[k, default: []].first { i in
+                let kept = result[i]
+                guard kept.provider != track.provider,
+                      !(kept.extra["alsoOn"] ?? "").split(separator: ",").contains(Substring(track.provider.rawValue)) else { return false }
+                if let a = kept.duration, let b = track.duration, a > 0, b > 0 { return abs(a - b) <= 4 }
+                return true
+            }
+            if let i = match {
+                let also = (result[i].extra["alsoOn"].map { $0 + "," } ?? "") + track.provider.rawValue
+                result[i].extra["alsoOn"] = also
+            } else {
+                firstIndex[k, default: []].append(result.count)
+                result.append(track)
+            }
+        }
+        return result
     }
 
     func suggestions(_ query: String) async -> SearchSuggestions {
@@ -790,6 +1078,8 @@ final class AppModel {
     // MARK: Feedback
 
     func show(_ toast: Toast, seconds: Double = 2) {
+        // Time to reach Undo.
+        let seconds = toast.undo == nil ? seconds : max(seconds, 5)
         self.toast = toast
         let id = toast.id
         Task {
@@ -868,14 +1158,10 @@ struct LRUCache<Key: Hashable, Value> {
 
 /// Places other features plug into without editing the core screens.
 ///
-/// - `miniPlayerBanner`: shown just above the mini player on every tab (for example "Continue from Mac").
-/// - `nowPlayingAccessory`: shown in Now Playing's bottom bar next to AirPlay (for example a Devices button).
 /// - `urlHandlers`: tried in order for `openmusic://` links; return true to claim the link.
 @MainActor
 @Observable
 final class AppExtensions {
-    var miniPlayerBanner: AnyView?
-    var nowPlayingAccessory: AnyView?
     @ObservationIgnored var urlHandlers: [@MainActor (URL) -> Bool] = []
 }
 
@@ -888,8 +1174,6 @@ final class AppExtensions {
 /// - `OpenMusicScreen`: open one screen for a screenshot (see `SnapshotDriver`).
 /// - `OpenMusicSelfTest`: `live` runs the live YouTube Music check (see `SelfTest`); `perf`, with mock, records frame
 ///   timings for the main transitions (see `PerfSelfTest`).
-/// - `OpenMusicSyncSelfTest`: logs sync events, takes `openmusic://test/…` commands and accepts the probe's fake test
-///   sign-ins (see `SyncSelfTest`).
 /// - `OpenMusicOpenURL`: Debug builds only. Opens this `openmusic://` link at once, before launch finished (as a cold
 ///   start from a link does).
 struct LaunchOptions {
@@ -899,9 +1183,6 @@ struct LaunchOptions {
     var signedOut = false
     var screen: String?
     var selfTest: String?
-    var syncSelfTest = false
-    /// `-OpenMusicSyncJWTFile <path>` (Debug, self-test): sign in to sync with the Clerk JWT in this file.
-    var syncJWTFile: URL?
     var openURL: URL?
 
     static var current: LaunchOptions {
@@ -915,8 +1196,6 @@ struct LaunchOptions {
         options.signedOut = flag("SignedOut")
         options.screen = argument("Screen", in: arguments)
         options.selfTest = argument("SelfTest", in: arguments)
-        options.syncSelfTest = flag("SyncSelfTest")
-        options.syncJWTFile = argument("SyncJWTFile", in: arguments).map { URL(fileURLWithPath: $0) }
         options.openURL = argument("OpenURL", in: arguments).flatMap(URL.init(string:))
         #endif
         return options

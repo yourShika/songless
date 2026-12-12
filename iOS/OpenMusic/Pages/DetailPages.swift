@@ -184,7 +184,10 @@ private struct AlbumContent: View {
                     shuffle: { model.play(detail.tracks, shuffled: true, from: context) }
                 )
                 .padding(.horizontal, Metrics.gutter)
-                .padding(.bottom, isShortScreen ? 12 : 22)
+                .padding(.bottom, 12)
+                CollectionDownloadRow(tracks: detail.tracks, collection: .item(.album(album)))
+                    .padding(.horizontal, Metrics.gutter)
+                    .padding(.bottom, isShortScreen ? 12 : 22)
                 if let summary = detail.summary, !summary.isEmpty {
                     ExpandableText(text: summary).padding(.horizontal, Metrics.gutter).padding(.bottom, 16)
                 }
@@ -324,13 +327,20 @@ private struct PlaylistContent: View {
     @State private var more: [Track] = []
     @State private var continuation: String?
     @State private var loadingMore = false
+    /// Songs taken out of the playlist here (the page doesn't load again for it).
+    @State private var removed: Set<String> = []
+    @State private var reordering = false
+    /// The order set in the Edit Order sheet, shown until the page loads again.
+    @State private var reordered: [Track]?
 
     var body: some View {
         let playlist = detail.playlist
-        let tracks = detail.tracks + more
+        let tracks = (reordered ?? (detail.tracks + more)).filter { !removed.contains($0.id) }
+        let own = model.editablePlaylists[playlist.provider]?.contains { $0.id == playlist.id } == true
         let tint = PageTint(palette: palette, scheme: scheme)
         let context = PlaybackContext.playlist(playlist)
         let isCurrent = model.player.currentContext == context
+        let flowOn = model.playback.settings.isFlowOn(context)
         let count = playlist.trackCount.map { String(localized: "\($0) songs", bundle: .app) }
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
@@ -349,16 +359,43 @@ private struct PlaylistContent: View {
                     shuffle: { Task { await model.playPlaylist(tracks, continuation: continuation, playlist: playlist, shuffled: true) } }
                 )
                 .padding(.horizontal, Metrics.gutter)
+                .padding(.bottom, 12)
+                // The songs loaded so far; Download in the ⋯ menu fetches every page.
+                CollectionDownloadRow(tracks: tracks, collection: .item(.playlist(playlist)))
+                    .padding(.horizontal, Metrics.gutter)
+                    .padding(.bottom, 4)
+                HStack(spacing: 22) {
+                    if own, model.canReorder(playlist), !tracks.isEmpty {
+                        Button { reordering = true } label: {
+                            Label("Edit Order", systemImage: "arrow.up.arrow.down").font(.subheadline.weight(.semibold))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(tint.accent)
+                    }
+                    if !tracks.isEmpty { FlowPlaylistToggle(context: context) }
+                }
+                .padding(.horizontal, Metrics.gutter)
                 .padding(.bottom, isShortScreen ? 12 : 22)
                 if let summary = playlist.summary, !summary.isEmpty {
                     ExpandableText(text: summary).padding(.horizontal, Metrics.gutter).padding(.bottom, 16)
                 }
                 ForEach(Array(tracks.enumerated()), id: \.element.id) { i, track in
-                    SongRow(track: track, subtitle: track.artistLine, showsDuration: true) {
-                        Task { await model.playPlaylist(tracks, continuation: continuation, playlist: playlist, startAt: i) }
+                    // One view per song: a lazy stack mixes up two views under one id when Flow adds or removes the
+                    // line under each song.
+                    VStack(alignment: .leading, spacing: 0) {
+                        SongRow(track: track, subtitle: track.artistLine, showsDuration: true,
+                                remove: own ? { remove(track, from: playlist) } : nil) {
+                            Task { await model.playPlaylist(tracks, continuation: continuation, playlist: playlist, startAt: i) }
+                        }
+                        .padding(.vertical, 5)
+                        .padding(.horizontal, Metrics.gutter)
+                        if flowOn {
+                            FlowSongLine(track: track, next: i + 1 < tracks.count ? tracks[i + 1] : nil)
+                                .padding(.leading, Metrics.gutter + 60)
+                                .padding(.trailing, Metrics.gutter)
+                                .padding(.bottom, 6)
+                        }
                     }
-                    .padding(.vertical, 5)
-                    .padding(.horizontal, Metrics.gutter)
                     .onAppear { if i == tracks.count - 1 { loadMore() } }
                 }
                 if loadingMore { ProgressView().frame(maxWidth: .infinity).padding() }
@@ -369,8 +406,24 @@ private struct PlaylistContent: View {
         .tint(tint.accent)
         .collapsingTitle(playlist.title, after: CoverHeader.artworkSide(short: isShortScreen) + 60)
         .onAppear { if continuation == nil, more.isEmpty { continuation = detail.continuation } }
+        .sheet(isPresented: $reordering) {
+            ServicePlaylistOrderSheet(playlist: playlist) { order in
+                reordered = order
+                removed = []
+                continuation = nil
+            }
+        }
     }
 
+
+    private func remove(_ track: Track, from playlist: Playlist) {
+        withAnimation { _ = removed.insert(track.id) }
+        Task {
+            if await !model.remove(track, fromServicePlaylist: playlist) {
+                withAnimation { _ = removed.remove(track.id) }
+            }
+        }
+    }
 
     private func loadMore() {
         guard let token = continuation, !loadingMore, let provider = model.provider(detail.playlist.provider) else { return }

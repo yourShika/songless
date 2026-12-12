@@ -2,7 +2,6 @@ using System.ComponentModel;
 using OpenMusic.App.Services;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
-using OpenMusic.Sync;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -21,7 +20,6 @@ namespace OpenMusic.App.Pages;
 /// </summary>
 public sealed partial class SettingsPage : Page
 {
-    private readonly StackPanel AccountSection = new() { Spacing = 4 };
     private readonly StackPanel YouTubeSection = new() { Spacing = 4 };
     private bool _rebuildPending;
     private string _page = "";
@@ -31,58 +29,55 @@ public sealed partial class SettingsPage : Page
     public SettingsPage()
     {
         InitializeComponent();
-        AutomationProperties.SetAutomationId(AccountSection, "AccountSection");
         AutomationProperties.SetAutomationId(YouTubeSection, "YouTubeSection");
         Loaded += (_, _) =>
         {
             S.Provider.PropertyChanged += Changed;
-            if (S.Sync is { } sync) sync.PropertyChanged += Changed;
         };
         Unloaded += (_, _) =>
         {
             S.Provider.PropertyChanged -= Changed;
-            if (S.Sync is { } sync) sync.PropertyChanged -= Changed;
+            DetachUpdater(); // win-update
         };
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
-        _page = e.Parameter as string ?? "";
+        // "account" was the old Sync Server page; Devices is the one place for your other devices now.
+        _page = e.Parameter as string is "account" ? "devices" : e.Parameter as string ?? "";
         Show(_page);
     }
 
     private void Changed(object? sender, PropertyChangedEventArgs e)
     {
-        // Sync raises often (devices' heartbeats); rebuild once per burst.
+        // Rebuild once per burst of changes.
         if (_rebuildPending) return;
         _rebuildPending = true;
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             _rebuildPending = false;
-            if (_page is "services" or "account")
-            {
-                BuildAccount();
-                BuildYouTube();
-            }
+            if (_page == "services") BuildYouTube();
         });
     }
 
-    private string _accountShape = "";
     private string _youtubeShape = "";
 
     private sealed record Category(string Key, string Glyph, string Title, string Caption);
 
     private static IEnumerable<Category> Categories()
     {
-        if (S.Sync is not null) yield return new("account", "", T("Sync Server"), T("Continue what's playing on your other devices, and keep sign-ins and settings the same."));
+        yield return new("general", "\uE770", T("General"), GeneralSummary());
         yield return new("services", "", T("Services"), T("YouTube Music and SoundCloud work without an account. Sign in to see your library and like songs."));
-        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("Spotify Fallback")}, {T("Sleep Timer")}");
-        yield return new("crossfade", "", T("Crossfade"), CrossfadeSummary());
-        yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}");
+        yield return new("playback", "", T("Playback"), $"{T("Autoplay")}, {T("Sound Check")}, {T("When a Song Can't Play")}, {T("Sleep Timer")}");
+        yield return new("crossfade", "", T("Crossfade"), CrossfadeSummary());
+        yield return new("equalizer", "\uE9E9", T("Equalizer"), EqualizerSummary()); // win-eq
+        yield return new("nowplaying", "", T("Now Playing"), $"{T("Canvas")}, {T("Song-Colored Progress Bar")}, {T("Keep Screen On")}");
+        yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary());
         yield return new("devices", "", T("Devices"), DevicesSummary());
-        yield return new("discord", "", T("Discord Status"), S.Overtone.StatusText);
+        yield return new("discord", "", T("Discord Status"), S.Overtone.StatusText);
         yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows"));
         yield return new("language", "", T("Language"), LanguageName(S.Settings.Values.Language));
+        yield return new("shortcuts", "\uE71B", T("Shortcuts & Links"), T("songless:// links for desktop shortcuts, hotkeys and the Stream Deck"));
         yield return new("backup", "", T("Backup"), T("Save a backup of your playlists, history and settings as a file."));
         yield return new("log", "", T("Diagnostics Log"), T("The Diagnostics Log shows what Songless asked Spotify, YouTube and SoundCloud and what came back, to find out why a song didn't play."));
         yield return new("about", "", F("About {0}", ProductInfo.Name), F("Version {0}", ProductInfo.Version));
@@ -96,6 +91,7 @@ public sealed partial class SettingsPage : Page
 
     private void Show(string page)
     {
+        DetachUpdater(); // win-update
         Body.Children.Clear();
         var home = new Crumb("", T("Settings"));
         Crumbs.ItemsSource = page.Length == 0
@@ -104,11 +100,14 @@ public sealed partial class SettingsPage : Page
         Scroller.ChangeView(null, 0, null, disableAnimation: true);
         switch (page)
         {
-            case "account": BuildAccountPage(); break;
+            case "general": BuildGeneralPage(); break;
             case "services": BuildServicesPage(); break;
             case "playback": BuildPlaybackPage(); break;
             case "crossfade": BuildCrossfadePage(); break;
+            case "equalizer": BuildEqualizerPage(); break; // win-eq
             case "nowplaying": BuildNowPlayingPage(); break;
+            case "downloads": BuildDownloadsSettingsPage(); break;
+            case "shortcuts": BuildShortcutsPage(); break;
             case "devices": BuildDevicesPage(); break;
             case "discord": BuildDiscordPage(); break;
             case "appearance": BuildAppearancePage(); break;
@@ -132,6 +131,7 @@ public sealed partial class SettingsPage : Page
 
     private void BuildHome()
     {
+        Body.Children.Add(PrivateSessionCard()); // win-n-data
         foreach (var c in Categories())
         {
             var category = c;
@@ -143,13 +143,6 @@ public sealed partial class SettingsPage : Page
 
     // MARK: Pages
 
-    private void BuildAccountPage()
-    {
-        Body.Children.Add(AccountSection);
-        _accountShape = "";
-        BuildAccount();
-    }
-
     private void BuildServicesPage()
     {
         Body.Children.Add(Header("YouTube Music"));
@@ -157,10 +150,30 @@ public sealed partial class SettingsPage : Page
         _youtubeShape = "";
         BuildYouTube();
         var stream = Combo(
-            [("direct", T("Direct (AAC, recommended)")), ("hls", "HLS")],
+            [("direct", T("Direct (Recommended)")), ("hls", T("Streaming (HLS)"))],
             S.Settings.Values.StreamPreference == "hls" ? "hls" : "direct",
             tag => { S.Settings.Values.StreamPreference = tag; S.Settings.Save(); }, "StreamBox");
-        Body.Children.Add(Card("", T("Stream format"), T("Which kind of YouTube stream to try first. Applies the next time Songless starts."), stream));
+        // Stream formats are for troubleshooting: tucked away under Advanced.
+        var advanced = new StackPanel { Spacing = 4 };
+        advanced.Children.Add(Card("", T("Stream Format"), T("Which kind of YouTube stream to try first. Applies the next time Songless starts."), stream));
+        advanced.Children.Add(CookieSignIn());
+        // A plain row in the expander, not a card in a card.
+        var row = (Grid)advanced.Children[0];
+        row.Background = null;
+        row.BorderThickness = new Thickness(0);
+        row.Padding = new Thickness(0);
+        row.MinHeight = 0;
+        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        header.Children.Add(new FontIcon { Glyph = "", FontSize = 16 });
+        header.Children.Add(new TextBlock { Text = T("Advanced"), VerticalAlignment = VerticalAlignment.Center });
+        Body.Children.Add(new Expander
+        {
+            Header = header,
+            Content = advanced,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            MinHeight = 64,
+        });
         BuildOtherServices();
     }
 
@@ -174,9 +187,42 @@ public sealed partial class SettingsPage : Page
             Toggle(S.Player.Autoplay, on => S.Player.Autoplay = on, "AutoplaySwitch")));
         Body.Children.Add(Card("", T("Sound Check"), T("Play songs at a similar loudness."),
             Toggle(S.Player.NormalizationEnabled, on => S.Player.NormalizationEnabled = on, "SoundCheckSwitch")));
-        Body.Children.Add(Card("", T("Spotify Fallback"), T("Spotify songs that can't play here play from YouTube Music instead, matched by title, artist and length. SoundCloud previews too."),
-            Toggle(values.SpotifyFallback, on => { values.SpotifyFallback = on; S.Settings.Save(); }, "SpotifyFallbackSwitch")));
         Body.Children.Add(SleepTimerCard());
+        Body.Children.Add(OutputDeviceCard());
+        BuildFlowSection(); // win-flow
+
+        // One place for what happens when a service can't play a song (it was split between here and Settings › Spotify).
+        Body.Children.Add(Header(T("When a Song Can't Play")));
+        var spotify = Combo(
+            [
+                ("fallback", T("Spotify Connect, Then YouTube Music")),
+                ("connect", T("Spotify Connect Only")),
+                ("youtube", T("Always YouTube Music")),
+            ],
+            values.SpotifyPlayback == "youtube" ? "youtube" : values.SpotifyFallback ? "fallback" : "connect",
+            tag =>
+            {
+                values.SpotifyPlayback = tag == "youtube" ? "youtube" : "connect";
+                if (tag != "youtube") values.SpotifyFallback = tag == "fallback";
+                S.Settings.Save();
+            },
+            "SpotifyPlaybackRoute");
+        Body.Children.Add(Card("", T("Spotify Songs"),
+            T("Spotify Connect plays them in the Spotify app on this PC (Premium, Spotify open). YouTube Music plays each song's match there instead, matched by title, artist and length."),
+            spotify));
+        Body.Children.Add(Card("", T("SoundCloud Previews"), T("When SoundCloud only plays a preview (Go+), play the full song from YouTube Music."),
+            Toggle(values.SoundCloudPreviewFallback ?? values.SpotifyFallback, on => { values.SoundCloudPreviewFallback = on; S.Settings.Save(); }, "SoundCloudFallbackSwitch")));
+        Body.Children.Add(SoundCloudStandInCard());
+    }
+
+    /// <summary>The speakers or headphones Songless plays on (the volume panel has the same list).</summary>
+    private static FrameworkElement OutputDeviceCard()
+    {
+        var box = new ComboBox { MinWidth = 200, MaxWidth = 320 };
+        AutomationProperties.SetAutomationId(box, "OutputDeviceBox");
+        AutomationProperties.SetName(box, T("Play On"));
+        _ = OutputDevices.FillAsync(box);
+        return Card("\uE7F5", T("Play On"), T("The speakers or headphones Songless plays on. Windows Default follows the sound settings."), box);
     }
 
     private FrameworkElement SleepTimerCard()
@@ -238,7 +284,7 @@ public sealed partial class SettingsPage : Page
         };
         Label(values.CrossfadeSeconds);
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { slider, label } };
-        Body.Children.Add(Card("", T("Crossfade"), T("Songs blend into each other at the end."), right));
+        Body.Children.Add(Card("", T("Crossfade"), T("Songs blend into each other at the end."), right));
 
         Body.Children.Add(Header(T("Curve")));
         var curves = new Grid { ColumnSpacing = 8 };
@@ -287,6 +333,8 @@ public sealed partial class SettingsPage : Page
             Toggle(values.GaplessAlbums, on => { values.GaplessAlbums = on; S.Settings.Save(); }, "GaplessSwitch")));
         Body.Children.Add(Card("", T("Fade on Play & Pause"), T("Play and pause fade in and out over a moment instead of cutting."),
             Toggle(values.FadeOnPause, on => { values.FadeOnPause = on; S.Settings.Save(); }, "FadeOnPauseSwitch")));
+        Body.Children.Add(Card("\uE74F", T("Skip Silence"), T("Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts."),
+            Toggle(values.SkipSilence, on => { values.SkipSilence = on; S.Settings.Save(); }, "SkipSilenceSwitch")));
     }
 
     /// <summary>The curve as two lines over the overlap: the next song rising (accent) and this one falling.</summary>
@@ -331,6 +379,9 @@ public sealed partial class SettingsPage : Page
             Toggle(values.Canvas, on => { values.Canvas = on; S.Settings.Save(); }, "CanvasSwitch")));
         Body.Children.Add(Card("", T("Song-Colored Progress Bar"), T("The progress bar takes the color of the song's artwork."),
             Toggle(values.SongColoredProgress, on => { values.SongColoredProgress = on; S.Settings.Save(); }, "SongColoredSwitch")));
+        Body.Children.Add(Card("", T("Clean Up Song Titles"), T("Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same."),
+            Toggle(values.CleanTitles, on => { values.CleanTitles = on; S.Settings.Save(); }, "CleanTitlesSwitch")));
+        Body.Children.Add(KeepScreenOnCard());
     }
 
     private void BuildDiscordPage()
@@ -340,24 +391,10 @@ public sealed partial class SettingsPage : Page
         void Refresh() => DispatcherQueue.TryEnqueue(() => status.Text = overtone.StatusText);
         overtone.StatusChanged += Refresh;
         Unloaded += (_, _) => overtone.StatusChanged -= Refresh;
-        Body.Children.Add(Card("", T("Discord Status via Overtone"),
+        Body.Children.Add(Card("", T("Discord Status via Overtone"),
             T("Shows what you're listening to on your Discord profile, through the Overtone app on this PC. Songless only talks to Overtone on this computer."),
             Toggle(overtone.Enabled, on => overtone.Enabled = on, "OvertoneSwitch")));
         Body.Children.Add(Card("", T("Status"), status, null));
-    }
-
-    private void BuildAppearancePage()
-    {
-        var theme = Combo([("system", T("Use system setting")), ("light", T("Light")), ("dark", T("Dark"))],
-            S.Settings.Values.Theme is "light" or "dark" ? S.Settings.Values.Theme : "system", tag =>
-            {
-                S.Settings.Values.Theme = tag;
-                S.Settings.Save();
-                App.MainWindow?.SetTheme(tag switch { "light" => ElementTheme.Light, "dark" => ElementTheme.Dark, _ => ElementTheme.Default });
-            }, "ThemeBox");
-        Body.Children.Add(Card("", T("App theme"), T("Light, dark, or follow Windows"), theme));
-        Body.Children.Add(Card("", T("Keyboard shortcuts"), T("Ctrl+/ shows them any time"),
-            Plain(T("Show"), "ShowShortcuts", () => Shortcuts.ShowDialogAsync())));
     }
 
     private static string LanguageName(string tag) => tag switch
@@ -417,53 +454,50 @@ public sealed partial class SettingsPage : Page
     {
         var mixes = S.Mixes.All.Count;
         var history = S.Player.RecentlyPlayed.Count;
-        Body.Children.Add(Card("", T("Save Backup…"),
+        Body.Children.Add(Card("", T("Save Backup"),
             F("Your {0} playlists, {1} songs of history and your settings, in one file. The iPhone app opens it too. Sign-ins are not in it.", mixes, history),
             Accent(T("Save…"), "BackupSave", SaveBackupAsync)));
-        Body.Children.Add(Card("", T("Restore Backup…"),
-            T("Playlists from the file join yours (one with the same id replaces it); history joins yours and settings are taken over."),
+        Body.Children.Add(Card("", T("Restore Backup"),
+            T("Playlists from the file join yours, and a playlist that's in both is replaced by the file's copy. History joins yours and settings are taken over."),
             Plain(T("Open…"), "BackupRestore", RestoreBackupAsync)));
     }
 
-    /// <summary>The settings a backup carries, under the iPhone's keys.</summary>
-    internal static Dictionary<string, object> BackupSettings()
+    /// <summary>The settings a backup carries (docs/backup.md), under the iPhone's keys.</summary>
+    internal static Dictionary<string, object> BackupSettings() => OpenMusic.Core.Library.BackupSettings.Write(CurrentBackupState());
+
+    /// <summary>Takes a backup's settings over, at once: the player, the equalizer, Flow, the lyrics and the rest follow
+    /// without a restart (the language at the next launch). Returns whether the language changed.</summary>
+    internal static bool ApplyBackupSettings(IReadOnlyDictionary<string, object> settings)
     {
-        var v = S.Settings.Values;
-        return new Dictionary<string, object>
-        {
-            ["playback.autoplay"] = S.Player.Autoplay,
-            ["playback.normalizeVolume"] = S.Player.NormalizationEnabled,
-            ["playback.crossfadeSeconds"] = v.CrossfadeSeconds,
-            ["playback.crossfadeCurve"] = v.CrossfadeCurve,
-            ["playback.gaplessAlbums"] = v.GaplessAlbums,
-            ["playback.fadeOnPause"] = v.FadeOnPause,
-            ["playback.sleepTimerMinutes"] = (double)v.SleepTimerMinutes,
-            ["playback.volume"] = (double)S.Player.Volume,
-            ["playback.youtubeStandIn"] = v.SpotifyFallback,
-            ["playback.canvas"] = v.Canvas,
-        };
+        var state = CurrentBackupState();
+        var language = state.Language;
+        foreach (var key in OpenMusic.Core.Library.BackupSettings.Read(settings, state)) Log.Info($"backup: {key} unreadable, kept");
+        TakeBackupState(state);
+        return state.Language != language;
     }
 
-    internal static void ApplyBackupSettings(IReadOnlyDictionary<string, object> settings)
+    /// <summary>The whole backup as it would be saved now.</summary>
+    internal static SonglessBackup MakeBackup() => new()
     {
-        var v = S.Settings.Values;
-        foreach (var (key, value) in settings)
-        {
-            switch (key, value)
-            {
-                case ("playback.autoplay", bool b): S.Player.Autoplay = b; break;
-                case ("playback.normalizeVolume", bool b): S.Player.NormalizationEnabled = b; break;
-                case ("playback.crossfadeSeconds", double d): v.CrossfadeSeconds = Math.Clamp(d, 0, PlayerController.MaxCrossfade); break;
-                case ("playback.crossfadeCurve", string s): v.CrossfadeCurve = CrossfadeCurves.Parse(s).RawValue(); break;
-                case ("playback.gaplessAlbums", bool b): v.GaplessAlbums = b; break;
-                case ("playback.fadeOnPause", bool b): v.FadeOnPause = b; break;
-                case ("playback.sleepTimerMinutes", double d): v.SleepTimerMinutes = (int)Math.Clamp(d, 1, 600); break;
-                case ("playback.volume", double d): S.Player.Volume = (float)Math.Clamp(d, 0, 1); break;
-                case ("playback.youtubeStandIn", bool b): v.SpotifyFallback = b; break;
-                case ("playback.canvas", bool b): v.Canvas = b; break;
-            }
-        }
-        S.Settings.Save();
+        Playlists = S.Mixes.All,
+        History = S.Player.RecentlyPlayed,
+        Plays = S.PlayLog.Plays,
+        Settings = BackupSettings(),
+    };
+
+    /// <summary>Restores a backup: playlists replace the ones with the same id and join the rest, history and plays join
+    /// (no play twice), settings are taken over.</summary>
+    internal static void RestoreBackup(SonglessBackup backup)
+    {
+        S.Mixes.Restore(backup.Playlists);
+        S.Player.MergeHistory(backup.History);
+        var plays = S.PlayLog.Restore(backup.Plays);
+        var languageChanged = ApplyBackupSettings(backup.Settings);
+        Log.Info($"backup: restored {backup.Playlists.Count} playlists, {backup.History.Count} history entries, {plays} new plays, {backup.Settings.Count} settings (version {backup.Version})");
+        var restored = F("Restored {0} playlists, your history and your settings.", backup.Playlists.Count);
+        // One toast: a second one would replace the first at once. A new language needs a restart, offered there.
+        if (languageChanged) ShellPage.Current?.ShowNotice(restored + " " + T("Restart Songless to switch the language."), InfoBarSeverity.Success, T("Restart Now"), Restart);
+        else ShellPage.Current?.ShowNotice(restored, InfoBarSeverity.Success);
     }
 
     private static nint Hwnd => App.MainWindow?.Hwnd ?? 0;
@@ -474,12 +508,7 @@ public sealed partial class SettingsPage : Page
         picker.FileTypeChoices.Add(T("Songless Backup"), [".json"]);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, Hwnd);
         if (await picker.PickSaveFileAsync() is not { } file) return;
-        var backup = new SonglessBackup
-        {
-            Playlists = S.Mixes.All,
-            History = S.Player.RecentlyPlayed,
-            Settings = BackupSettings(),
-        };
+        var backup = MakeBackup();
         try
         {
             await File.WriteAllTextAsync(file.Path, backup.Encode());
@@ -510,17 +539,14 @@ public sealed partial class SettingsPage : Page
         var dialog = new ContentDialog
         {
             Title = T("Restore this backup?"),
-            Content = F("{0} playlists and {1} songs of history from {2}. Your playlists stay; ones with the same id are replaced.",
+            Content = F("{0} playlists and {1} songs of history from {2}. Your playlists stay; a playlist that's in both is replaced by the file's copy.",
                 backup.Playlists.Count, backup.History.Count, backup.Created.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture)),
             PrimaryButtonText = T("Restore"),
             CloseButtonText = T("Cancel"),
             DefaultButton = ContentDialogButton.Primary,
         };
         if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
-        S.Mixes.Restore(backup.Playlists);
-        S.Player.MergeHistory(backup.History);
-        ApplyBackupSettings(backup.Settings);
-        ShellPage.Current.ShowNotice(F("Restored {0} playlists", backup.Playlists.Count), InfoBarSeverity.Success);
+        RestoreBackup(backup);
     }
 
     // MARK: Diagnostics Log
@@ -578,8 +604,10 @@ public sealed partial class SettingsPage : Page
         text.Children.Add(new TextBlock { Text = $"{F("Version {0}", ProductInfo.Version)} · Windows App SDK 1.8 · .NET {Environment.Version}", Style = Ui.Style("OpenMusicSecondaryCaptionStyle") });
         var icon = new Image { Source = new BitmapImage(new Uri("ms-appx:///Assets/Songless.png")), Width = 48, Height = 48 };
         Body.Children.Add(Card(icon, ProductInfo.Name, text, null, "AboutCard"));
+        AddAboutLinks();
         Body.Children.Add(Card("", T("Open Source"),
             F("{0} is open source: a fork of {1}, under the MIT License. Not affiliated with YouTube, Google, Spotify or SoundCloud.", ProductInfo.Name, ProductInfo.UpstreamName), null));
+        BuildUpdatesSection(); // win-update
     }
 
     // MARK: Building blocks
@@ -643,189 +671,13 @@ public sealed partial class SettingsPage : Page
         return grid;
     }
 
-    // MARK: OpenMusic account
-
-    private void BuildAccount()
-    {
-        var sync = App.Services.Sync;
-        var shape = sync is null ? "demo" : string.Join("|", sync.Account.User?.Id, sync.Account.Server.Url, sync.Service.IsRegistered, SyncHub.Describe(sync.Service.KeyStatus),
-            sync.ConnectFailure, string.Join(",", sync.Service.Devices.Select(d => $"{d.Id.Value}{d.Name}{sync.Service.IsOnline(d)}{d.KeyState}")));
-        if (shape == _accountShape) return;
-        _accountShape = shape;
-        var section = AccountSection;
-        section.Children.Clear();
-        if (sync is null)
-        {
-            section.Children.Add(Card("\uE895", $"{ProductInfo.Name} Sync", "Off in demo runs.", null));
-            return;
-        }
-        var account = sync.Account;
-        if (account.User is not { } user)
-        {
-            var signIn = Accent("Sign In", "SettingsSignInOpenMusic", async () => await ShellPage.Current.SignInToOpenMusicAsync());
-            section.Children.Add(Card("\uE8AF", "Sign in to sync with your other devices",
-                $"Continue what your Mac or iPhone plays, send music to them, and share your YouTube Music sign-in. {ProductInfo.Name} works fully without an account.", signIn));
-            section.Children.Add(ServerCard(sync));
-            return;
-        }
-        var picture = new PersonPicture { Width = 40, Height = 40, DisplayName = user.DisplayName };
-        if (user.ImageUrl is { } image && Uri.TryCreate(image, UriKind.Absolute, out var u)) picture.ProfilePicture = new BitmapImage(u) { DecodePixelWidth = 80 };
-        var signOut = Plain("Sign Out", "SettingsSignOutOpenMusic", async () =>
-        {
-            var dialog = new ContentDialog
-            {
-                Title = $"Sign out of {ProductInfo.Name}?",
-                Content = "This PC stops syncing and leaves your devices. Your YouTube Music sign-in on this PC stays.",
-                PrimaryButtonText = "Sign Out",
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Close,
-            };
-            if (await Dialogs.ShowAsync(dialog) == ContentDialogResult.Primary) await sync.SignOutAsync();
-        });
-        section.Children.Add(Card(picture, user.DisplayName, user.Email ?? "Signed in", signOut, "SettingsAccountCard"));
-        section.Children.Add(ServerCard(sync));
-        section.Children.Add(KeyCard(sync));
-        if (sync.ConnectFailure is { } why)
-            section.Children.Add(Card("\uE871", "Not connected", why, Plain("Try Again", "SettingsReconnect", sync.ConnectAsync)));
-        var devices = new StackPanel { Spacing = 4 };
-        devices.Children.Add(new TextBlock { Text = "Devices", Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], Margin = new Thickness(0, 16, 0, 2) });
-        var service = sync.Service;
-        foreach (var device in service.Devices.OrderByDescending(d => d.Id == service.SelfId).ThenByDescending(d => d.LastSeenAt))
-        {
-            var self = device.Id == service.SelfId;
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            buttons.Children.Add(Plain("Rename", $"Rename-{Controls.DevicesView.Id(device.Name)}", () => RenameAsync(sync, device)));
-            if (!self) buttons.Children.Add(Plain("Remove", $"Remove-{Controls.DevicesView.Id(device.Name)}", () => RemoveAsync(sync, device)));
-            var seen = service.IsOnline(device) ? "Online" : $"Last seen {Ago(service.Clock.Now() - device.LastSeenAt)}";
-            var key = device.KeyState switch
-            {
-                // Approval is about the account's sign-in key, not whether a service is signed in (YouTube Music's
-                // own card below says that): an approved device receives the sign-ins you make anywhere.
-                OpenMusic.Sync.KeyStateKind.Holder or OpenMusic.Sync.KeyStateKind.Granted => "approved",
-                OpenMusic.Sync.KeyStateKind.Requested => "waiting for approval",
-                OpenMusic.Sync.KeyStateKind.Denied => "not allowed",
-                _ => null,
-            };
-            var glyph = self ? "\uE7F8" : device.Platform == OpenMusic.Core.Sync.DevicePlatform.Ios ? "\uE8EA" : "\uE7F8";
-            devices.Children.Add(Card(glyph, self ? $"{device.Name} (this PC)" : device.Name, string.Join(" · ", new[] { seen, key }.Where(s => s is not null)), buttons, $"Device-{Controls.DevicesView.Id(device.Name)}"));
-        }
-        if (service.Devices.Count == 0) devices.Children.Add(Card("\uE8AF", "No devices yet", service.IsRegistered ? "Your devices show up here." : "Connecting…", null));
-        section.Children.Add(devices);
-    }
-
-    private FrameworkElement ServerCard(SyncHub sync)
-    {
-        var server = sync.Account.Server;
-        var change = Plain("Change…", "SettingsServer", () => OpenMusicSignInDialog.ShowServerAsync(sync));
-        return Card("\uE968", "Server", server.IsCustom ? server.Url.AbsoluteUri : ProductInfo.Name, change, "ServerCard");
-    }
-
-    /// <summary>Whether this PC has the key that opens the synced sign-ins, and what to do when it doesn't.</summary>
-    private FrameworkElement KeyCard(SyncHub sync)
-    {
-        var service = sync.Service;
-        FrameworkElement? action = null;
-        string title, caption;
-        switch (service.KeyStatus)
-        {
-            case KeyStatus.Available:
-                var shared = App.Services.Provider.IsSignedIn;
-                title = shared ? "Sign-ins are shared" : "Sign-in sharing is on";
-                caption = shared
-                    ? "Your YouTube Music sign-in moves between this PC and the devices you approved, end-to-end encrypted."
-                    : "Sign in to YouTube Music here or on another device and it arrives on the rest, end-to-end encrypted.";
-                break;
-            case KeyStatus.Comparing c:
-                title = $"Compare the codes · {KeyDialogs.FormatCode(c.Comparison.Code)}";
-                caption = c.Comparison.Instructions("this PC");
-                action = Accent("Compare…", "SettingsCompare", () => KeyDialogs.CompareAsync(sync, c.Comparison));
-                break;
-            case KeyStatus.Waiting:
-                title = "Waiting for another device";
-                caption = $"Open {ProductInfo.Name} on your Mac or iPhone and allow this PC there.";
-                break;
-            case KeyStatus.Denied:
-                title = "Another device didn't allow this PC";
-                caption = "Ask again, then allow it on the other device.";
-                action = AskAgain(sync);
-                break;
-            case KeyStatus.Mismatch:
-                title = "The codes didn't match";
-                caption = "Nothing was shared. Ask again and compare the new codes.";
-                action = AskAgain(sync);
-                break;
-            case KeyStatus.Failed f:
-                title = "Sign-ins aren't shared";
-                caption = f.Message;
-                action = AskAgain(sync);
-                break;
-            default:
-                title = service.IsRegistered ? "Sign-ins aren't shared yet" : "Connecting…";
-                caption = service.KeyWarning ?? "When your other devices allow this PC, your YouTube Music sign-in arrives here.";
-                if (service.IsRegistered) action = AskAgain(sync);
-                break;
-        }
-        return Card("\uE8D7", title, caption, action, "KeyCard");
-    }
-
-    private static Button AskAgain(SyncHub sync) => Plain("Ask Again", "SettingsAskAgain", async () =>
-    {
-        sync.ForgetDismissedRequests();
-        try { await sync.Service.RequestKeyAgainAsync(); }
-        catch (Exception e) { ShellPage.Current.ShowNotice($"Couldn't ask again. {e.Message}", InfoBarSeverity.Error); }
-    });
-
-    private static async Task RenameAsync(SyncHub sync, SyncDevice device)
-    {
-        var box = new TextBox { Text = device.Name, MaxLength = 64, MinWidth = 320 };
-        AutomationProperties.SetAutomationId(box, "RenameBox");
-        var dialog = new ContentDialog { Title = "Rename device", Content = box, PrimaryButtonText = "Rename", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary };
-        if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary || box.Text.Trim() is not { Length: > 0 } name || name == device.Name) return;
-        try
-        {
-            await sync.Service.RenameAsync(device.Id, name);
-            if (device.Id == sync.Service.SelfId)
-            {
-                App.Services.Settings.Values.DeviceName = name;
-                App.Services.Settings.Save();
-            }
-        }
-        catch (Exception e)
-        {
-            ShellPage.Current.ShowNotice($"Couldn't rename it. {e.Message}", InfoBarSeverity.Error);
-        }
-    }
-
-    private static async Task RemoveAsync(SyncHub sync, SyncDevice device)
-    {
-        var dialog = new ContentDialog
-        {
-            Title = $"Remove {device.Name}?",
-            Content = $"{device.Name} stops syncing and loses your shared sign-ins. Sign in on it again to add it back.",
-            PrimaryButtonText = "Remove",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Close,
-        };
-        if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
-        try { await sync.Service.RemoveAsync(device.Id); }
-        catch (Exception e) { ShellPage.Current.ShowNotice($"Couldn't remove it. {e.Message}", InfoBarSeverity.Error); }
-    }
-
-    private static string Ago(double ms)
-    {
-        var t = TimeSpan.FromMilliseconds(Math.Max(0, ms));
-        return t.TotalMinutes < 2 ? "just now" : t.TotalHours < 1 ? $"{(int)t.TotalMinutes} minutes ago" : t.TotalDays < 1 ? $"{(int)t.TotalHours} hours ago" : $"{(int)t.TotalDays} days ago";
-    }
-
     // MARK: YouTube Music
 
     private void BuildYouTube()
     {
         var services = App.Services;
         var status = services.Provider.AuthStatus;
-        var sync = services.Sync;
-        var synced = sync?.Service.SignIns.Status.GetValueOrDefault(ProviderId.YouTubeMusic);
-        var shape = $"{status.State}|{status.Account?.Id}|{status.Account?.Name}|{synced}";
+        var shape = $"{status.State}|{status.Account?.Id}|{status.Account?.Name}";
         if (shape == _youtubeShape) return;
         _youtubeShape = shape;
         var section = YouTubeSection;
@@ -840,32 +692,18 @@ public sealed partial class SettingsPage : Page
             var picture = new PersonPicture { Width = 40, Height = 40, DisplayName = account.Name };
             if (account.Avatar is { } avatar) picture.ProfilePicture = new BitmapImage(avatar) { DecodePixelWidth = 80 };
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            buttons.Children.Add(Plain("Switch Account…", "SettingsSwitchYouTube", () => ShellPage.Current.SwitchYouTubeAccountAsync()));
-            buttons.Children.Add(Plain("Sign Out…", "SettingsSignOutYouTube", () => ShellPage.Current.SignOutOfYouTubeAsync()));
-            section.Children.Add(Card(picture, account.Name, account.Detail ?? "Signed in", buttons, "YouTubeAccountCard"));
+            buttons.Children.Add(Plain(T("Switch Account…"), "SettingsSwitchYouTube", () => ShellPage.Current.SwitchYouTubeAccountAsync()));
+            buttons.Children.Add(Plain(T("Sign Out…"), "SettingsSignOutYouTube", () => ShellPage.Current.SignOutOfYouTubeAsync()));
+            section.Children.Add(Card(picture, account.Name, account.Detail ?? T("Signed in"), buttons, "YouTubeAccountCard"));
         }
         else
         {
-            var signIn = Accent(status.State == AuthState.SigningIn ? "Signing In…" : "Sign In", "SettingsSignInYouTube", () =>
+            var signIn = Accent(status.State == AuthState.SigningIn ? T("Signing In…") : T("Sign In"), "SettingsSignInYouTube", () =>
             {
                 ShellPage.Current.SignInToYouTube();
                 return Task.CompletedTask;
             });
-            section.Children.Add(Card("\uE8D6", "Not signed in", "Browse and play without an account. Sign in with Google for your library, likes and playlists.", signIn, "YouTubeAccountCard"));
-        }
-        if (synced is not null && sync!.Account.IsSignedIn)
-        {
-            var text = synced switch
-            {
-                SignInStatus.Synced => "The same on all your devices",
-                SignInStatus.NeedsKey => "Waiting until this PC is allowed to use your sign-ins",
-                SignInStatus.SignedOutHere => "Signed out on this PC only",
-                SignInStatus.SignedOutEverywhere => "Signed out on all your devices",
-                SignInStatus.NotSignedIn => "Not signed in on any device",
-                SignInStatus.Failed f => $"Not synced: {f.Message}",
-                _ => "Syncing…",
-            };
-            section.Children.Add(Card("\uE895", "Sign-in sync", text, null, "YouTubeSyncCard"));
+            section.Children.Add(Card("\uE8D6", T("Not signed in"), T("Browse and play without an account. Sign in with Google for your library, likes and playlists."), signIn, "YouTubeAccountCard"));
         }
     }
 

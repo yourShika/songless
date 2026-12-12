@@ -26,11 +26,14 @@ struct OpenMusicMobileApp: App {
                 }
                 .overlay { LaunchCurtain(ready: model.homeShown) }
                 .onOpenURL { model.handle(url: $0) }
-                // Sync heartbeats only while in the foreground or playing; coming back reconnects at once.
+                .onContinueUserActivity(AppModel.playPlaylistActivity) { model.continueActivity($0) }
+                // The hub connection only while in the foreground or playing; coming back reconnects at once.
                 .onChange(of: scenePhase) { _, phase in
-                    model.sync?.setForeground(phase == .active)
                     model.hub?.setForeground(phase == .active)
-                    if phase == .active { model.backfillSpotifyHistory() }
+                    if phase == .active {
+                        model.backfillSpotifyHistory()
+                        model.downloads.syncKept()
+                    }
                 }
                 // A short note when the connection goes or comes back; a flicker under 1.5 s says nothing.
                 .onChange(of: model.downloads.isOffline) { _, offline in
@@ -38,15 +41,15 @@ struct OpenMusicMobileApp: App {
                         try? await Task.sleep(for: .milliseconds(1500))
                         guard model.downloads.isOffline == offline else { return }
                         model.show(offline
-                                   ? AppModel.Toast(text: String(localized: "You're offline. Downloads still play.", bundle: .app), symbol: "wifi.slash")
+                                   ? AppModel.Toast(text: String(localized: "You're offline. Downloaded songs still play.", bundle: .app), symbol: "wifi.slash")
                                    : AppModel.Toast(text: String(localized: "Back online", bundle: .app), symbol: "wifi"),
                                    seconds: 2.5)
                     }
                 }
                 // Keep Screen On While Playing.
-                .onChange(of: "\(model.keepScreenOnMinutes)|\(model.player.isPlaying)|\(scenePhase == .active)", initial: true) {
+                .onChange(of: "\(model.keepScreenOnMinutes)|\(model.player.isPlaying)|\(scenePhase == .active)|\(model.isNowPlayingPresented)", initial: true) {
                     ScreenKeeper.shared.update(minutes: model.keepScreenOnMinutes, playing: model.player.isPlaying,
-                                               foreground: scenePhase == .active)
+                                               foreground: scenePhase == .active, watching: model.isNowPlayingPresented)
                 }
         }
     }
@@ -100,12 +103,18 @@ struct RootView: View {
                     .presentationDetents(id == .spotify ? [.medium] : [.large])
             }
         }
-        // The first-run flow: Welcome, Your music, Sync, Approve this device. Home loads underneath.
+        // The first-run flow: Welcome, Your Music, Your other devices. Home loads underneath.
         .fullScreenCover(isPresented: Binding(get: { model.firstRun != nil }, set: { if !$0, model.firstRun != nil { model.finishFirstRun() } })) {
             if let flow = model.firstRun { FirstRunView(flow: flow).environment(\.locale, model.locale) }
         }
-        // Another device asks for this iPhone's sign-in key.
-        .modifier(KeyRequestAlert())
+        // Saved files that couldn't be read at launch: which, under what name the damaged one was kept, what was used
+        // instead (AppModel.fileProblems). Once.
+        .alert("Couldn't Read Saved Data", isPresented: Binding(get: { !model.fileProblems.isEmpty },
+                                                                 set: { if !$0 { model.fileProblems = [] } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.fileProblems.map(\.text).joined(separator: "\n\n"))
+        }
         .mixSheets()
         .overlay(alignment: .top) { ToastView() }
         .onGeometryChange(for: Bool.self) { geo in
@@ -123,9 +132,18 @@ private struct ToastView: View {
     var body: some View {
         ZStack {
             if let toast = model.toast {
-                Label(toast.text, systemImage: toast.symbol)
+                HStack(spacing: 14) {
+                    Label(toast.text, systemImage: toast.symbol)
+                        .lineLimit(2)
+                    if let undo = toast.undo {
+                        Button("Undo") {
+                            undo()
+                            model.toast = nil
+                        }
+                        .foregroundStyle(.tint)
+                    }
+                }
                     .font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .glassEffect(.regular, in: .capsule)
@@ -150,12 +168,7 @@ private struct MiniPlayerBanner: ViewModifier {
             // through their labels.
             .scrollEdgeEffectStyle(.hard, for: .bottom)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let banner = model.extensions.miniPlayerBanner {
-                    banner
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 8)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                } else if model.hub?.remote != nil {
+                if model.hub?.remote != nil {
                     // Another device on the hub plays: where, and Play Here.
                     HubRemoteBanner()
                         .padding(.horizontal, 16)
@@ -167,6 +180,6 @@ private struct MiniPlayerBanner: ViewModifier {
 }
 
 extension View {
-    /// The slot above the mini player that extensions fill (`AppExtensions.miniPlayerBanner`).
+    /// The slot above the mini player: the hub's banner while another device plays (`HubRemoteBanner`).
     func miniPlayerBanner() -> some View { modifier(MiniPlayerBanner()) }
 }

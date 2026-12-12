@@ -1,0 +1,565 @@
+{
+  "about": "Song titles and how TitleNoise.clean (Swift, Sources/OpenMusicCore/Support/TitleNoise.swift) and TitleNoise.Clean (C#, windows/src/OpenMusic.Core/Support/TitleNoise.cs) show them. Both must give exactly \"clean\" for every \"title\"; TitleNoiseTests (C#) and TitleNoiseTests.swift read this file. A case without \"clean\" stays unchanged.",
+  "cases": [
+    {
+      "title": "Blinding Lights (Official Video)",
+      "clean": "Blinding Lights"
+    },
+    {
+      "title": "Blinding Lights [Official Video]",
+      "clean": "Blinding Lights"
+    },
+    {
+      "title": "Bad Guy (Official Music Video)",
+      "clean": "Bad Guy"
+    },
+    {
+      "title": "Levitating (Official Audio)",
+      "clean": "Levitating"
+    },
+    {
+      "title": "Someone Like You (Lyrics)",
+      "clean": "Someone Like You"
+    },
+    {
+      "title": "Someone Like You [Lyrics]",
+      "clean": "Someone Like You"
+    },
+    {
+      "title": "Shape of You (Lyric Video)",
+      "clean": "Shape of You"
+    },
+    {
+      "title": "Song (Official Lyric Video)",
+      "clean": "Song"
+    },
+    {
+      "title": "Numb [HD]",
+      "clean": "Numb"
+    },
+    {
+      "title": "Numb [4K]",
+      "clean": "Numb"
+    },
+    {
+      "title": "Numb (Official 4K Video)",
+      "clean": "Numb"
+    },
+    {
+      "title": "Numb [1080p]",
+      "clean": "Numb"
+    },
+    {
+      "title": "Song (HQ Audio)",
+      "clean": "Song"
+    },
+    {
+      "title": "Midnight City (Visualizer)",
+      "clean": "Midnight City"
+    },
+    {
+      "title": "Midnight City (Official Visualiser)",
+      "clean": "Midnight City"
+    },
+    {
+      "title": "Wonderwall (Audio)",
+      "clean": "Wonderwall"
+    },
+    {
+      "title": "Song (Video)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Official)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (OFFICIAL VIDEO)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song ( Official Video )",
+      "clean": "Song"
+    },
+    {
+      "title": "Song(Official Video)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (With Lyrics)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Audio Only)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Official Video 2023)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Explicit)",
+      "clean": "Song"
+    },
+    {
+      "title": "Dynamite [MV]",
+      "clean": "Dynamite"
+    },
+    {
+      "title": "Dynamite (M/V)",
+      "clean": "Dynamite"
+    },
+    {
+      "title": "Dynamite 【MV】",
+      "clean": "Dynamite"
+    },
+    {
+      "title": "【MV】Song",
+      "clean": "Song"
+    },
+    {
+      "title": "[MV] - Song",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Official M/V)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song（Official Video）",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Ｏｆｆｉｃｉａｌ　Ｖｉｄｅｏ)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Official Video) (Official Video)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Official Video)(Lyrics)",
+      "clean": "Song"
+    },
+    {
+      "title": "Despacito (Videoclip)",
+      "clean": "Despacito"
+    },
+    {
+      "title": "Despacito (Video Oficial)",
+      "clean": "Despacito"
+    },
+    {
+      "title": "Señorita (Video Oficial)",
+      "clean": "Señorita"
+    },
+    {
+      "title": "Song (Video Musical Oficial)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Letra/Lyrics)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Lyric Video Oficial)",
+      "clean": "Song"
+    },
+    {
+      "title": "Ameno (Clip Officiel)",
+      "clean": "Ameno"
+    },
+    {
+      "title": "Alors on danse (Vidéo Officielle)",
+      "clean": "Alors on danse"
+    },
+    {
+      "title": "Bella (Paroles)",
+      "clean": "Bella"
+    },
+    {
+      "title": "Atemlos durch die Nacht (Offizielles Musikvideo)",
+      "clean": "Atemlos durch die Nacht"
+    },
+    {
+      "title": "Junge (Offizielles Video)",
+      "clean": "Junge"
+    },
+    {
+      "title": "Zombie (Songtext)",
+      "clean": "Zombie"
+    },
+    {
+      "title": "Szampan (Teledysk)",
+      "clean": "Szampan"
+    },
+    {
+      "title": "Szampan [Oficjalny Teledysk]",
+      "clean": "Szampan"
+    },
+    {
+      "title": "Kolorowy wiatr (Tekst piosenki)",
+      "clean": "Kolorowy wiatr"
+    },
+    {
+      "title": "Żyć się chce (Official Video)",
+      "clean": "Żyć się chce"
+    },
+    {
+      "title": "Słowa (Oficjalny Klip)",
+      "clean": "Słowa"
+    },
+    {
+      "title": "Song (Wideoklip)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Video Ufficiale)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Clipe Oficial)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Officiell video)",
+      "clean": "Song"
+    },
+    {
+      "title": "Gangnam Style - Official Video",
+      "clean": "Gangnam Style"
+    },
+    {
+      "title": "Gangnam Style | Official Music Video",
+      "clean": "Gangnam Style"
+    },
+    {
+      "title": "Gangnam Style // Official Audio",
+      "clean": "Gangnam Style"
+    },
+    {
+      "title": "Gangnam Style – Official Video",
+      "clean": "Gangnam Style"
+    },
+    {
+      "title": "PSY - Gangnam Style — Lyrics",
+      "clean": "PSY - Gangnam Style"
+    },
+    {
+      "title": "Artist - Song - Lyrics",
+      "clean": "Artist - Song"
+    },
+    {
+      "title": "Song - Lyric Video",
+      "clean": "Song"
+    },
+    {
+      "title": "Song - With Lyrics",
+      "clean": "Song"
+    },
+    {
+      "title": "Song | Official Video (2019)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Official Audio) | Explicit",
+      "clean": "Song"
+    },
+    {
+      "title": "Song Official Music Video",
+      "clean": "Song"
+    },
+    {
+      "title": "Song 1999 Official Video",
+      "clean": "Song 1999"
+    },
+    {
+      "title": "YOASOBI「アイドル」Official Music Video",
+      "clean": "YOASOBI「アイドル」"
+    },
+    {
+      "title": "Official髭男dism - Pretender［Official Video］",
+      "clean": "Official髭男dism - Pretender"
+    },
+    {
+      "title": "King Gnu - 白日［Official Video］",
+      "clean": "King Gnu - 白日"
+    },
+    {
+      "title": "Song 〔Official Audio〕",
+      "clean": "Song"
+    },
+    {
+      "title": "Song 「Official Video」"
+    },
+    {
+      "title": "Artist „Song” Official Video",
+      "clean": "Artist „Song”"
+    },
+    {
+      "title": "BTS (방탄소년단) 'Dynamite' Official MV",
+      "clean": "BTS (방탄소년단) 'Dynamite'"
+    },
+    {
+      "title": "Smells Like Teen Spirit (Official Music Video) [4K Remaster]",
+      "clean": "Smells Like Teen Spirit [4K Remaster]"
+    },
+    {
+      "title": "Sicko Mode (feat. Drake) (Official Video)",
+      "clean": "Sicko Mode (feat. Drake)"
+    },
+    {
+      "title": "Stay (with Justin Bieber) [Official Video]",
+      "clean": "Stay (with Justin Bieber)"
+    },
+    {
+      "title": "Song (Official Lyric Video) (feat. A & B)",
+      "clean": "Song (feat. A & B)"
+    },
+    {
+      "title": "Song (Official Video) ft. X",
+      "clean": "Song ft. X"
+    },
+    {
+      "title": "Song [Official Audio] HD",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Audio) HD",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Official Video) Full HD",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Official Video) 4K 1080p",
+      "clean": "Song"
+    },
+    {
+      "title": "Song [Official MV] (Performance Version)",
+      "clean": "Song (Performance Version)"
+    },
+    {
+      "title": "Song [Official Video] - Remastered 2011",
+      "clean": "Song - Remastered 2011"
+    },
+    {
+      "title": "Song - Remastered (Official Audio)",
+      "clean": "Song - Remastered"
+    },
+    {
+      "title": "Jay-Z - Song (Official Video)",
+      "clean": "Jay-Z - Song"
+    },
+    {
+      "title": "AC/DC - Thunderstruck (Official Video)",
+      "clean": "AC/DC - Thunderstruck"
+    },
+    {
+      "title": "Artist - Song (Official Video) [Explicit]",
+      "clean": "Artist - Song"
+    },
+    {
+      "title": "Song ~Subtitle~ (Official Video)",
+      "clean": "Song ~Subtitle~"
+    },
+    {
+      "title": "Hold On (Lyrics) | Out Now",
+      "clean": "Hold On"
+    },
+    {
+      "title": "Song (Out Now)",
+      "clean": "Song"
+    },
+    {
+      "title": "Song [OUT NOW]",
+      "clean": "Song"
+    },
+    {
+      "title": "Artist - Song | Out Now",
+      "clean": "Artist - Song"
+    },
+    {
+      "title": "Out Now (Official Video)",
+      "clean": "Out Now"
+    },
+    {
+      "title": "Song (Official Video (HD))",
+      "clean": "Song"
+    },
+    {
+      "title": "Song (Remix [Official Audio])",
+      "clean": "Song (Remix)"
+    },
+    {
+      "title": "Video Games"
+    },
+    {
+      "title": "Video Games (Official Video)",
+      "clean": "Video Games"
+    },
+    {
+      "title": "Lyrics"
+    },
+    {
+      "title": "Lyrics (Official Video)",
+      "clean": "Lyrics"
+    },
+    {
+      "title": "Audio"
+    },
+    {
+      "title": "Audio - Official Video",
+      "clean": "Audio"
+    },
+    {
+      "title": "India.Arie - Video"
+    },
+    {
+      "title": "LSD - Audio"
+    },
+    {
+      "title": "Charli XCX - Official"
+    },
+    {
+      "title": "LSD - Audio (Official Video)",
+      "clean": "LSD - Audio"
+    },
+    {
+      "title": "Artist - Out Now"
+    },
+    {
+      "title": "VIDEO (Official Video)",
+      "clean": "VIDEO"
+    },
+    {
+      "title": "Video Killed the Radio Star (Official Video)",
+      "clean": "Video Killed the Radio Star"
+    },
+    {
+      "title": "Official"
+    },
+    {
+      "title": "HD"
+    },
+    {
+      "title": "M/V"
+    },
+    {
+      "title": "Song Lyrics"
+    },
+    {
+      "title": "Song HD"
+    },
+    {
+      "title": "Song (Remix) HD"
+    },
+    {
+      "title": "One More Time (Remix)"
+    },
+    {
+      "title": "Strobe (Official Remix)"
+    },
+    {
+      "title": "Hello (Live Video)"
+    },
+    {
+      "title": "Hello (Live at the BBC)"
+    },
+    {
+      "title": "Yesterday (Remastered 2009)"
+    },
+    {
+      "title": "Africa (Acoustic)"
+    },
+    {
+      "title": "Mr. Brightside (Radio Edit)"
+    },
+    {
+      "title": "Sandstorm (Extended Mix)"
+    },
+    {
+      "title": "Snowman (Sped Up)"
+    },
+    {
+      "title": "Snowman (Slowed + Reverb)"
+    },
+    {
+      "title": "Nightcall (Instrumental)"
+    },
+    {
+      "title": "Song (Demo)"
+    },
+    {
+      "title": "Song (Cover)"
+    },
+    {
+      "title": "Song (Prod. Metro Boomin)"
+    },
+    {
+      "title": "Let It Go (From \"Frozen\")"
+    },
+    {
+      "title": "Song (2023)"
+    },
+    {
+      "title": "Song (Clean)"
+    },
+    {
+      "title": "Song (Music)"
+    },
+    {
+      "title": "Song (High Quality)"
+    },
+    {
+      "title": "Song - Live"
+    },
+    {
+      "title": "Song [Remix Official Video]"
+    },
+    {
+      "title": "Song (Artist - Official Video)"
+    },
+    {
+      "title": "Song (Official Video"
+    },
+    {
+      "title": "Jay-Z"
+    },
+    {
+      "title": "夜に駆ける (Official Music Video)",
+      "clean": "夜に駆ける"
+    },
+    {
+      "title": "Кино — Группа крови (Official Audio)",
+      "clean": "Кино — Группа крови"
+    },
+    {
+      "title": "Кино — Группа крови"
+    },
+    {
+      "title": "अपना बना ले (Official Video)",
+      "clean": "अपना बना ले"
+    },
+    {
+      "title": "أغنية (Official Video)",
+      "clean": "أغنية"
+    },
+    {
+      "title": "紅蓮華"
+    },
+    {
+      "title": ""
+    },
+    {
+      "title": "(Official Video)"
+    },
+    {
+      "title": "[Official Music Video] [HD]"
+    },
+    {
+      "title": "Official Video"
+    }
+  ]
+}

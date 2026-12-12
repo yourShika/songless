@@ -67,6 +67,9 @@ final class DiscordPresence {
         if tokens != nil { connect() }
     }
 
+    /// Private Session started or ended: clear the status now, or show it again.
+    func privacyChanged() { scheduleUpdate(after: 0) }
+
     /// Settings › Discord › Connect: sign in through the Discord app, then connect.
     func link() {
         #if DISCORD_SDK
@@ -199,7 +202,7 @@ final class DiscordPresence {
     private func sendPresence() {
         #if DISCORD_SDK
         guard phase == .ready, let player = model?.player else { return }
-        guard player.isPlaying, let track = player.currentEntry?.track else {
+        guard player.isPlaying, model?.privateSession.isOn != true, let track = player.currentEntry?.track else {
             if lastSent != "" {
                 engine.clearPresence()
                 lastSent = ""
@@ -215,7 +218,7 @@ final class DiscordPresence {
         let signature = "\(track.id)|\(Int((start / 3).rounded()))"
         guard signature != lastSent else { return }
         let song = DiscordSong(
-            title: track.title,
+            title: track.displayTitle,
             artist: track.artistLine,
             album: track.album?.title,
             cover: track.artwork?.url(minPixels: 512)?.absoluteString,
@@ -376,9 +379,11 @@ private final class DiscordEngine {
         Discord_ActivityAssets_Init(&assets)
         if let cover = song.cover, cover.hasPrefix("https://") {
             C.with(cover) { text in var text = text; Discord_ActivityAssets_SetLargeImage(&assets, &text) }
-            // Discord wants at least two characters here.
-            let caption = C.clip(song.album ?? song.title, 128)
-            if caption.count >= 2 { C.with(caption) { text in var text = text; Discord_ActivityAssets_SetLargeText(&assets, &text) } }
+            // Shown as a third line: only an album that isn't just the song's own title (YouTube singles are), and
+            // Discord wants at least two characters.
+            if let album = song.album, album.count >= 2, album.caseInsensitiveCompare(song.title) != .orderedSame {
+                C.with(C.clip(album, 128)) { text in var text = text; Discord_ActivityAssets_SetLargeText(&assets, &text) }
+            }
         }
         Discord_Activity_SetAssets(&activity, &assets)
         Discord_ActivityAssets_Drop(&assets)

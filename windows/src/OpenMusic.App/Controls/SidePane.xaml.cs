@@ -1,7 +1,11 @@
+using OpenMusic.Core;
 using OpenMusic.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using OpenMusic.App.Services;
 
 namespace OpenMusic.App.Controls;
 
@@ -16,12 +20,45 @@ public sealed partial class SidePane : UserControl
 
     public event Action? CloseRequested;
 
+    /// <summary>The listener switched tabs (not when <see cref="Tab"/> is set from outside).</summary>
+    public event Action<SidePaneTab>? TabChanged;
+
     public SidePane()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
+        LyricsTab.Text = Strings.T("Lyrics");
+        UpNextTab.Text = Strings.T("Playing Next");
+        var close = Strings.T("Close");
+        ToolTipService.SetToolTip(CloseButton, Services.Shortcuts.Tip(close, "close"));
+        AutomationProperties.SetName(CloseButton, close);
+        NowPlayingHeader.Text = Strings.T("Now Playing");
+        ClearButton.Content = Strings.T("Clear");
+        ToolTipService.SetToolTip(ClearButton, Strings.T("Clear Playing Next"));
+        AutomationProperties.SetName(UpNextList, Strings.T("Playing Next"));
+        EmptyText.Text = Strings.T("Nothing queued. Autoplay adds similar songs when the queue runs out.");
+        AutoplayTitle.Text = Strings.T("Autoplay");
+        AutoplayNote.Text = Strings.T("Keep playing similar songs");
+        AutomationProperties.SetName(AutoplaySwitch, Strings.T("Autoplay"));
+        HistoryHeader.Text = Strings.T("Played Before");
+        AutomationProperties.SetName(HistoryList, Strings.T("Played Before"));
         Tabs.SelectedItem = LyricsTab;
         ListHelpers.AttachContextMenu(UpNextList, item => item is QueueRow row ? UpNextMenu(row) : null);
         ListHelpers.AttachContextMenu(HistoryList, item => item is QueueRow row ? Services.MediaMenus.ForTrack(row.Entry.Track) : null);
+        // Songs dragged from a list go to the end of the queue (the list's own rows reorder as before).
+        UpNextPanel.AllowDrop = true;
+        UpNextPanel.AddHandler(DragOverEvent, new DragEventHandler((_, e) =>
+        {
+            if (TrackList.Dragged is null) return;
+            e.AcceptedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
+            e.DragUIOverride.Caption = Strings.T("Add to Queue");
+        }), true);
+        UpNextPanel.AddHandler(DropEvent, new DragEventHandler((_, e) =>
+        {
+            if (TrackList.Dragged is not { Count: > 0 } tracks) return;
+            App.Services.Player.AddToQueue(tracks);
+            e.Handled = true;
+        }), true);
         var player = App.Services.Player;
         Loaded += (_, _) =>
         {
@@ -48,8 +85,8 @@ public sealed partial class SidePane : UserControl
         if (!_settingAutoplay) App.Services.Player.Autoplay = AutoplaySwitch.IsOn;
     }
 
-    /// <summary>The Now Playing row's mark: a speaker while playing, a pause mark while paused.</summary>
-    public static string Indicator(bool playing) => playing ? "\uE995" : "\uE769";
+    /// <summary>The Now Playing row's mark: a speaker while playing, a play mark while paused (as in song lists).</summary>
+    public static string Indicator(bool playing) => playing ? "\uE995" : "\uE768";
 
     private int _dragFrom = -1;
 
@@ -75,7 +112,12 @@ public sealed partial class SidePane : UserControl
         e.Handled = true;
     }
 
-    private void Remove(QueueRow row) => Player.Player.RemoveUpNext([row.Entry.Uid], App.Services.Undo);
+    private void Remove(QueueRow row)
+    {
+        Player.Player.RemoveUpNext([row.Entry.Uid], App.Services.Undo);
+        App.MainWindow?.Shell.ShowNotice(Strings.F("Removed “{0}” from the queue", row.Title), InfoBarSeverity.Informational,
+            Strings.T("Undo"), () => ShellPage.Current.Undo());
+    }
 
     /// <summary>The song's usual menu, with Remove from Up Next after its play actions.</summary>
     private MenuFlyout UpNextMenu(QueueRow row)
@@ -87,11 +129,11 @@ public sealed partial class SidePane : UserControl
             if (menu.Items.FirstOrDefault() is MenuFlyoutItem play)
             {
                 menu.Items.RemoveAt(0);
-                var jump = new MenuFlyoutItem { Text = "Play", Icon = new FontIcon { Glyph = "\uE768" } };
+                var jump = new MenuFlyoutItem { Text = Strings.T("Play"), Icon = new FontIcon { Glyph = "\uE768" } };
                 jump.Click += (_, _) => Player.Play(row);
                 menu.Items.Insert(0, jump);
             }
-            var remove = new MenuFlyoutItem { Text = "Remove from Up Next", Icon = new FontIcon { Glyph = "\uE74D" } };
+            var remove = new MenuFlyoutItem { Text = Strings.T("Remove from Queue"), Icon = new FontIcon { Glyph = MediaMenus.RemoveGlyph } };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(remove, "MenuRemoveFromQueue");
             remove.Click += (_, _) => Remove(row);
             menu.Items.Insert(Math.Min(3, menu.Items.Count), remove);
@@ -99,10 +141,31 @@ public sealed partial class SidePane : UserControl
         return menu;
     }
 
+    /// <summary>Save Queue as Playlist (iOS): what plays now and everything after it becomes a Songless playlist, named
+    /// after what's playing ("Chill Mix Queue") or the day ("Queue of 11 Dec").</summary>
+    private void SaveQueue_Click(object sender, RoutedEventArgs e)
+    {
+        var player = App.Services.Player;
+        var tracks = new List<Track>();
+        if (player.Current is { } current) tracks.Add(current);
+        tracks.AddRange(player.UpNext.Select(entry => entry.Track));
+        if (tracks.Count == 0)
+        {
+            ShellPage.Current.ShowNotice(Strings.T("Nothing is playing."), InfoBarSeverity.Informational);
+            return;
+        }
+        var title = OpenMusic.Core.Library.MixSharing.QueueTitle(player.CurrentContext, DateTimeOffset.Now,
+            name => Strings.F("{0} Queue", name),
+            date => Strings.F("Queue of {0}", date.ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture)));
+        var mix = App.Services.Mixes.Create(title, tracks);
+        ShellPage.Current.ShowNotice(Strings.F("Saved as {0}", mix.Title), InfoBarSeverity.Success, Strings.T("Show"),
+            () => ShellPage.Current.Navigate("mix", mix.Id.ToString()));
+    }
+
     private void Clear_Click(object sender, RoutedEventArgs e)
     {
         Player.Player.ClearUpNext(App.Services.Undo);
-        App.MainWindow?.Shell.ShowNotice("Cleared Up Next", InfoBarSeverity.Informational);
+        App.MainWindow?.Shell.ShowNotice(Strings.T("Cleared Playing Next"), InfoBarSeverity.Informational, Strings.T("Undo"), () => ShellPage.Current.Undo());
     }
 
     public SidePaneTab Tab
@@ -135,8 +198,11 @@ public sealed partial class SidePane : UserControl
 
     private void Tabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
-        _tab = sender.SelectedItem == UpNextTab ? SidePaneTab.UpNext : SidePaneTab.Lyrics;
+        var tab = sender.SelectedItem == UpNextTab ? SidePaneTab.UpNext : SidePaneTab.Lyrics;
+        var changed = tab != _tab;
+        _tab = tab;
         Apply();
+        if (changed) TabChanged?.Invoke(tab);
     }
 
     private void Apply()

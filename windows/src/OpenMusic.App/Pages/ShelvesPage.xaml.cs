@@ -19,6 +19,8 @@ public sealed partial class ShelvesPage : Page
 
     private string? _kind;
     private int _version = -1;
+    /// <summary>The merged services' accounts the page was drawn for (another service signing in or out loads it again).</summary>
+    private string? _accounts;
     private IReadOnlyList<ShelfModel>? _drawn;
 
     public ShelvesViewModel ViewModel { get; } = new();
@@ -26,6 +28,7 @@ public sealed partial class ShelvesPage : Page
     public ShelvesPage()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         ViewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ShelvesViewModel.Shelves)) Draw();
@@ -35,18 +38,23 @@ public sealed partial class ShelvesPage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         var kind = e.Parameter as string ?? Home;
-        if (kind == _kind && _version == App.Services.SessionVersion) return; // cached page, same screen and account: already drawn
+        // The recent searches change between visits, even when the shelves don't.
+        if (kind == Browse) DrawBrowseExtras();
+        var accounts = ShelvesViewModel.Signature(kind);
+        if (kind == _kind && _version == App.Services.SessionVersion && accounts == _accounts) return; // cached page, same screen and accounts: already drawn
         if (kind != _kind) Scroller.ChangeView(null, 0, null, disableAnimation: true);
         _kind = kind;
         _version = App.Services.SessionVersion;
+        _accounts = accounts;
         Heading.Text = kind switch
         {
-            New => Services.Strings.Get("Tab_New", "New"),
+            New => Services.Strings.T("New Releases"),
             Browse => Services.Strings.Get("Tab_Search", "Search"),
             _ => Greeting(),
         };
         BrowseHint.Text = Services.Strings.T("Type in the search box above to find songs, albums, artists and playlists. Or browse:");
         BrowseHint.Visibility = kind == Browse ? Visibility.Visible : Visibility.Collapsed;
+        BrowseExtras.Visibility = kind == Browse ? Visibility.Visible : Visibility.Collapsed;
         if (kind == Browse) DispatcherQueue.TryEnqueue(() => ShellPage.Current?.FocusSearch());
         ShelfHost.ItemsSource = null;
         _drawn = null;
@@ -72,6 +80,74 @@ public sealed partial class ShelvesPage : Page
         Loading.IsActive = false;
         ShelfHost.ItemsSource = shelves;
         if (shelves.Count > 0) Drawn?.Invoke();
+    }
+
+    /// <summary>Browse's own part above the shelves: New Releases and Radio, then the recent searches, each removable.</summary>
+    private void DrawBrowseExtras()
+    {
+        var T = Services.Strings.T;
+        BrowseExtras.Children.Clear();
+        var tiles = new WrapGrid { ItemWidth = 240, Spacing = 8, Stretch = true };
+        tiles.Children.Add(PageParts.Tile("\uE789", T("New Releases"), Windows.UI.Color.FromArgb(255, 0xB8, 0x8A, 0x1E), () => ShellPage.Current.Navigate("new")));
+        if (App.Services.Provider.Capabilities.HasFlag(OpenMusic.Core.ProviderCapabilities.Radio))
+            tiles.Children.Add(PageParts.Tile("\uEC05", T("Radio"), Windows.UI.Color.FromArgb(255, 0x3F, 0x6B, 0x6F), () => ShellPage.Current.Navigate("radio")));
+        BrowseExtras.Children.Add(tiles);
+
+        var recent = App.Services.Settings.Values.RecentSearches;
+        if (recent.Count == 0) return;
+        var header = new Grid { Margin = new Thickness(0, 20, 0, 0) };
+        header.ColumnDefinitions.Add(new ColumnDefinition());
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var title = PageParts.Section(T("Recent Searches"));
+        title.Margin = new Thickness(0);
+        header.Children.Add(title);
+        var clear = new HyperlinkButton { Content = T("Clear"), VerticalAlignment = VerticalAlignment.Center };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(clear, T("Clear Recent Searches"));
+        clear.Click += (_, _) =>
+        {
+            App.Services.Settings.ClearRecentSearches();
+            DrawBrowseExtras();
+        };
+        Grid.SetColumn(clear, 1);
+        header.Children.Add(clear);
+        BrowseExtras.Children.Add(header);
+        var list = new StackPanel { Spacing = 2, MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left };
+        foreach (var query in recent.Take(10))
+        {
+            var row = new Grid();
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var open = new Button
+            {
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Spacing = 12,
+                    Children = { new FontIcon { Glyph = "\uE81C", FontSize = 14 }, new TextBlock { Text = query, TextTrimming = TextTrimming.CharacterEllipsis } },
+                },
+                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0),
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, query);
+            open.Click += (_, _) =>
+            {
+                App.Services.Settings.AddRecentSearch(query);
+                ShellPage.Current.Navigate("search", query);
+            };
+            var remove = new Button { Content = new FontIcon { Glyph = "\uE711", FontSize = 12 }, Style = (Style)Application.Current.Resources["BarIconButtonStyle"] };
+            var label = Services.Strings.F("Remove “{0}” from Recent Searches", query);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(remove, label);
+            ToolTipService.SetToolTip(remove, T("Remove"));
+            remove.Click += (_, _) =>
+            {
+                App.Services.Settings.RemoveRecentSearch(query);
+                DrawBrowseExtras();
+            };
+            Grid.SetColumn(remove, 1);
+            row.Children.Add(open);
+            row.Children.Add(remove);
+            list.Children.Add(row);
+        }
+        BrowseExtras.Children.Add(list);
     }
 
     /// <summary>Home's heading greets by the time of day, as on the iPhone.</summary>

@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using OpenMusic.Core;
+using OpenMusic.App.Services;
 
 namespace OpenMusic.App.ViewModels;
 
@@ -23,14 +24,16 @@ public static class Format
     {
         Core.AlbumKind.Single => "Single",
         Core.AlbumKind.Ep => "EP",
-        Core.AlbumKind.Compilation => "Compilation",
-        _ => "Album",
+        Core.AlbumKind.Compilation => Strings.T("Compilation"),
+        _ => Strings.T("Album"),
     };
+
+    public static string SongCount(int count) => count == 1 ? Strings.T("1 song") : Strings.F("{0} songs", count);
 
     public static string Songs(int count, double totalSeconds)
     {
         var minutes = (int)(totalSeconds / 60);
-        return $"{count} song{(count == 1 ? "" : "s")}, {minutes} minute{(minutes == 1 ? "" : "s")}";
+        return SongCount(count) + ", " + (minutes == 1 ? Strings.T("1 minute") : Strings.F("{0} minutes", minutes));
     }
 }
 
@@ -46,7 +49,7 @@ public sealed class CardItem
     public CardItem(MediaItem item)
     {
         Item = item;
-        Title = item.Title;
+        Title = item.DisplayTitle;
         Subtitle = item switch
         {
             MediaItem.AlbumItem a => a.Album.Kind == AlbumKind.Album
@@ -74,6 +77,9 @@ public sealed class CardItem
     public override string ToString() => Subtitle.Length > 0 ? $"{Title}, {Subtitle}" : Title;
     public Uri? Artwork { get; }
     public bool IsArtist { get; }
+    /// <summary>A list mixing services: the services the card names with small marks (its own, and the others that
+    /// have the same release); empty: none.</summary>
+    public IReadOnlyList<ProviderId> Marks { get; init; } = [];
     public bool IsCategory { get; }
     public string CategoryColor { get; } = "#808080";
 }
@@ -86,7 +92,7 @@ public sealed partial class TrackRow : ObservableObject
         Track = track;
         Index = index;
         Number = showNumber ? (track.TrackNumber ?? index + 1).ToString(CultureInfo.InvariantCulture) : "";
-        Title = track.Title;
+        Title = track.DisplayTitle;
         Artist = track.ArtistLine;
         Album = track.Album?.Title ?? "";
         DurationText = Format.Time(track.Duration);
@@ -108,35 +114,50 @@ public sealed partial class TrackRow : ObservableObject
     public string Artist { get; }
     /// <summary>The list item's accessible name (UI Automation reads ToString when the template sets none).</summary>
     public override string ToString() => Artist.Length > 0 ? $"{Title}, {Artist}" : Title;
-    public string Album { get; }
+    public string Album { get; init; }
     public Uri? Artwork { get; }
     public bool IsExplicit { get; }
     /// <summary>On album pages: the song's artists differ from the album's (a feature), so the row names them.</summary>
     public bool ShowArtist { get; init; }
+    /// <summary>A list mixing services: the service the song plays from, a small mark before the artist.</summary>
+    public ProviderId? Service { get; init; }
+
+    /// <summary>win-flow: the song's tempo, on a playlist with Flow on ("124 BPM"; empty until measured).</summary>
+    [ObservableProperty]
+    public partial string FlowLine { get; set; } = "";
+
+    /// <summary>win-flow: the transition picked for this song into the next one in the list ("Echo Out · 8 beats").</summary>
+    [ObservableProperty]
+    public partial string PairLine { get; set; } = "";
+
+    /// <summary>win-flow: a song follows this one in the list (it has a transition to edit).</summary>
+    [ObservableProperty]
+    public partial bool HasNext { get; set; }
 
     /// <summary>True while this row's song is the current one (the row's title is semibold, with an indicator).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IndicatorGlyph))]
     public partial bool IsCurrent { get; set; }
 
-    /// <summary>The current song is playing here (a speaker), not paused (a pause mark).</summary>
+    /// <summary>The current song is playing here (a speaker), not paused (a play mark: playing the row goes on).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IndicatorGlyph))]
     public partial bool IsPlaying { get; set; }
 
-    public string IndicatorGlyph => IsPlaying ? "\uE995" : "\uE769";
+    public string IndicatorGlyph => IsPlaying ? "\uE995" : "\uE768";
 }
 
 /// <summary>One shelf on Home, New, an artist page or search results.</summary>
 public sealed class ShelfModel
 {
-    public ShelfModel(Shelf shelf)
+    /// <param name="card">Makes each card (a release with its services' marks); a plain card by default.</param>
+    public ShelfModel(Shelf shelf, Func<MediaItem, CardItem>? card = null)
     {
         Shelf = shelf;
         Title = shelf.Title;
         Subtitle = shelf.Subtitle;
         Style = shelf.Style;
-        Cards = shelf.Style == ShelfStyle.TrackList ? [] : shelf.Items.Select(i => new CardItem(i)).ToList();
+        Cards = shelf.Style == ShelfStyle.TrackList ? [] : shelf.Items.Select(card ?? (i => new CardItem(i))).ToList();
         Tracks = shelf.Style == ShelfStyle.TrackList
             ? shelf.Items.OfType<MediaItem.TrackItem>().Select((t, i) => new TrackRow(t.Track, i)).ToList()
             : [];
@@ -182,7 +203,7 @@ public sealed partial class QueueRow : ObservableObject
     public QueueRow(QueueEntry entry)
     {
         Entry = entry;
-        Title = entry.Track.Title;
+        Title = entry.Track.DisplayTitle;
         Artist = entry.Track.ArtistLine;
         Artwork = entry.Track.Artwork?.Url(120);
         DurationText = Format.Time(entry.Track.Duration);
@@ -219,7 +240,7 @@ public sealed class SearchSuggestion
     public static SearchSuggestion ForItem(MediaItem item) => new()
     {
         Item = item,
-        Text = item.Title,
+        Text = item.DisplayTitle,
         Detail = item switch
         {
             MediaItem.ArtistItem => "Artist",

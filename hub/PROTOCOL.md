@@ -119,6 +119,11 @@ pairs from a link must pin `fp` from the start and never ask the user to compare
 songless://pair?hub=https%3A%2F%2F192.168.178.20%3A7843&code=18571930&fp=qLVISprDYXE5Mw88XjZ6lzved%2BZB1OD%2BypErEhDIQkw%3D&name=Songless%20Hub
 ```
 
+A link can come from anywhere (a web page, a message, a QR code someone else shows), so a client never pairs from one
+by itself: it shows where the link leads (the hub's address, its `name` and short fingerprint when present) and, when
+the device is already paired, which pairing it replaces, and pairs only when the user confirms. The Songless apps do
+this for links that open the app, scanned QR codes and pasted links alike.
+
 Typed by hand instead (address + code), a client facing a self-signed hub first reads the certificate's pin (connect,
 accept any certificate, compute the pin, send nothing), shows `Fingerprints.Short` of it ("A8B5 484A 9AC3 6171") and asks
 the user to check it against the hub's console or the device that made the code, and only then sends the code with that
@@ -308,6 +313,64 @@ Examples:
 ← {"type":"ok","re":"r7","data":{"commandId":"c_1a2b…"}}
 ← {"type":"error","re":"r8","data":{"code":"commandFailed","reason":"providerUnavailable","message":"Spotify isn't signed in on Desktop"}}
 ```
+
+## 7a. Library (shared records)
+
+Hubs that send `"features":["library"]` in `welcome` keep records every device shares: the Songless playlists
+(`collection: "mix"`), plays for Stats and Recap (`"play"`), Flow's transitions (`"transition"`) and whatever later
+needs to be the same everywhere. The hub doesn't look inside `data`; it only keeps the newest version of each
+`collection`/`id`.
+
+A client takes part only while the user shares the library with that hub: the Songless apps ask when pairing ("Share
+Playlists, Plays and Transitions", off by default; the same switch covers all three) and keep the answer per hub id; without it they neither send nor apply records
+(and keep their revision, so turning it on later catches up). Pairings made before the apps asked share, as before; the
+Windows app's own hosted hub shares by default.
+
+```
+LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: unix ms, deleted?: bool,
+                  data?: object|array (≤ 512 KiB, required unless deleted), revision: long (hub), deviceId: string (hub) }
+```
+
+| Type | `data` | Reply `ok` data |
+| --- | --- | --- |
+| `library.sync` | `{ since: revision, limit?: 1–500 }` | `{ records, revision, more }` |
+| `library.put` | `{ records: LibraryRecord[] (≤ 500) }` | `{ revision, applied }` |
+| `library.changed` (hub to client) | `{ records, revision }` | |
+
+- **Newest wins.** A put record replaces the hub's only if its `updatedAt` is later (on a tie only a removal replaces
+  it). Older and equal records are dropped silently (`applied` counts the rest), so sending a record again is harmless.
+- **Removals stay** as `deleted: true` without data, so devices that were away learn of them.
+- **Catching up.** After `welcome`, a device sends `library.sync` with the last `revision` it saw (0 the first time)
+  and repeats from the reply's `revision` while `more` is true; then it puts what changed on it while it was away.
+  A `since` past the hub's counter (the hub's data was reset) returns everything from the start.
+- **Live.** Every applied put goes to the other online devices as `library.changed` (not back to the sender), in
+  pieces under the message limit. Its `revision` is the hub's counter after the put.
+- Collections used by Songless: `mix` (id: the playlist's UUID; data `{ title, tracks: Track[], created, updated,
+  about?, cover?, pinned? }`, dates as Unix ms; the optional fields are left out when unset: `about` the playlist's
+  description (string), `cover` the listener's own cover as a square JPEG of at most 600 px in base64 (as Swift's
+  JSONEncoder writes `Data`), `pinned` when it was pinned to the top of Library (Unix ms; pinned playlists list first,
+  in that order). A device that doesn't know a field keeps the rest, but writing the playlist back drops it, so every
+  device that edits playlists must carry all three) and `play` (id: `<provider>:<trackId>@<unix seconds>`, `updatedAt` the play's time; data `{ track: Track, at: unix ms,
+  seconds }`).
+- `transition`: a Flow transition the listener picked for one song (how it goes into whatever comes next; id
+  `song:<song id>`) or made in the editor for one pair of songs (id `pair:<song id>><song id>`, the pair's key as the
+  apps keep it), where a song id is `<provider>:<trackId>` (`song:youtubeMusic:dQw4w9WgXcQ`,
+  `pair:youtubeMusic:a>spotify:b`). `data` is the transition in the one JSON form both apps already write in settings
+  and backups ([docs/backup.md](../docs/backup.md), Swift's `TransitionChoice`, C#'s `TransitionChoice`): `{ style:
+  "auto"|"blend"|"filter"|"echo"|"cut"|"fade", beats: 4|8|16|32, outShift?, inShift?, mix? }` (the shifts only when not
+  0, `mix` only when it was picked part by part in the editor), e.g. `{"style":"echo","beats":4,"outShift":-2}`.
+  `updatedAt` is when the transition last changed on the device that sends it. A transition set back to the default
+  (no transition of its own) is a removal (`deleted: true`), so the other devices reset it too.
+  - Each app keeps, per transition, when it last changed there and which ones were reset (the iPhone in UserDefaults
+    `hub.transitions.*`, the PC in settings.json `transitionSync`; at most 7000 resets, the oldest forgotten first), and
+    per hub the time of each one the hub has (as for playlists). A change made while away goes out after the catch-up.
+  - Taking a record follows the hub's rule: a later `updatedAt` replaces the transition there; on a tie a removal wins,
+    and otherwise the hub's copy (the one it sends) is taken. A record taken from the hub isn't sent back, and a change
+    made later on the device keeps a later time than any record it took (a clock that runs behind still wins).
+  - Transitions saved before this existed get `updatedAt` 1000 (just after 1970): they go to the hub once but lose to
+    any change made anywhere since. The apps' caps (2000 songs, 5000 pairs) push out the oldest only to make room for
+    one that comes in; that is not a reset and isn't sent. A reset never pushes one out, so it is sent as one even while
+    a restored backup has left the list over the cap. An id longer than 256 characters stays on the device.
 
 ## 8. Commands
 

@@ -1,5 +1,7 @@
+using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
@@ -8,6 +10,8 @@ namespace OpenMusic.App.Controls;
 public sealed partial class LyricsView : UserControl
 {
     private ScrollViewer? _scroller;
+    private readonly List<(DependencyObject Owner, long Token)> _watched = [];
+    private static readonly List<WeakReference<LyricsView>> Instances = [];
 
     public PlayerViewModel ViewModel { get; } = App.Services.PlayerViewModel;
 
@@ -15,26 +19,186 @@ public sealed partial class LyricsView : UserControl
     public bool Large
     {
         get => Lines.ItemTemplate == Resources["LargeLineTemplate"];
-        set => Lines.ItemTemplate = (DataTemplate)Resources[value ? "LargeLineTemplate" : "LineTemplate"];
+        set
+        {
+            Lines.ItemTemplate = (DataTemplate)Resources[value ? "LargeLineTemplate" : "LineTemplate"];
+            KaraokeStage.Kind = value ? "large" : "pane";
+        }
+    }
+
+    /// <summary>Full-screen type (F11): huge, centered lines.</summary>
+    public void UseHugeType()
+    {
+        Lines.ItemTemplate = (DataTemplate)Resources["HugeLineTemplate"];
+        KaraokeStage.Kind = "huge";
     }
 
     /// <summary>Where the current line sits, as a fraction of the visible height.</summary>
     public double Anchor { get; set; } = 0.3;
 
+    /// <summary>Starts the AutomationIds of the Karaoke and Share buttons (Pane, NowPlaying, Fullscreen), so each view's own can be found.</summary>
+    public string IdPrefix
+    {
+        get => _idPrefix;
+        set
+        {
+            _idPrefix = value;
+            AutomationProperties.SetAutomationId(KaraokeButton, value + "KaraokeButton");
+            AutomationProperties.SetAutomationId(ShareButton, value + "ShareLyricsButton");
+        }
+    }
+
+    private string _idPrefix = "";
+
     public LyricsView()
     {
         InitializeComponent();
+        IdPrefix = "";
+        var karaoke = Strings.T("Karaoke");
+        AutomationProperties.SetName(KaraokeButton, karaoke);
+        ToolTipService.SetToolTip(KaraokeButton, karaoke);
+        var share = Strings.T("Share Lyrics");
+        AutomationProperties.SetName(ShareButton, share);
+        ToolTipService.SetToolTip(ShareButton, share);
         Loaded += (_, _) =>
         {
             ViewModel.LyricIndexChanged += OnLyricIndexChanged;
+            ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+            LookChanged += Refresh;
+            Karaoke.Changed += UpdateMode;
+            lock (Instances) Instances.Add(new WeakReference<LyricsView>(this));
+            WatchAncestors();
+            UpdateMode();
             ScrollTo(ViewModel.CurrentLyricIndex, animate: false);
         };
-        Unloaded += (_, _) => ViewModel.LyricIndexChanged -= OnLyricIndexChanged;
+        Unloaded += (_, _) =>
+        {
+            ViewModel.LyricIndexChanged -= OnLyricIndexChanged;
+            ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+            LookChanged -= Refresh;
+            Karaoke.Changed -= UpdateMode;
+            lock (Instances) Instances.RemoveAll(w => !w.TryGetTarget(out var v) || ReferenceEquals(v, this));
+            Unwatch();
+            EndKaraokeIfHidden();
+        };
+        Lines.ContainerContentChanging += (_, args) =>
+        {
+            if (args.ItemContainer is not { } container || container.ContentTemplateRoot is not LyricLineView line) return;
+            line.ApplyLook();
+            if (container.Tag is null)
+            {
+                container.Tag = true;
+                container.PointerEntered += (_, _) => Hover(container, true);
+                container.PointerExited += (_, _) => Hover(container, false);
+                container.PointerCanceled += (_, _) => Hover(container, false);
+            }
+        };
         // Shown or resized (Now Playing opening, the pane switching tabs): put the current line back in place.
         Lines.SizeChanged += (_, _) => ScrollTo(ViewModel.CurrentLyricIndex, animate: false);
+        RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => EndKaraokeIfHidden());
     }
 
-    public static double LineOpacity(bool isCurrent, bool isPast) => isCurrent ? 1.0 : isPast ? 0.56 : 0.66;
+    /// <summary>Settings › Appearance › Lyrics changed the size, alignment or style: every lyrics view lays out again.</summary>
+    public static event Action? LookChanged;
+
+    public static void NotifyLookChanged() => LookChanged?.Invoke();
+
+    private void Refresh()
+    {
+        var template = Lines.ItemTemplate;
+        Lines.ItemTemplate = null;
+        Lines.ItemTemplate = template;
+        KaraokeStage.Rebuild();
+        DispatcherQueue.TryEnqueue(() => ScrollTo(ViewModel.CurrentLyricIndex, animate: false));
+    }
+
+    private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(PlayerViewModel.HasLyrics) or nameof(PlayerViewModel.LyricsStatus)) UpdateMode();
+    }
+
+    /// <summary>Karaoke (synced lyrics only) or the lines; the switch shows which.</summary>
+    private void UpdateMode()
+    {
+        var synced = ViewModel.CurrentLyrics is { IsSynced: true } && ViewModel.HasLyrics;
+        KaraokeButton.Visibility = synced ? Visibility.Visible : Visibility.Collapsed;
+        KaraokeButton.IsChecked = Karaoke.IsOn;
+        var karaoke = Karaoke.IsOn && synced;
+        var wasKaraoke = KaraokeStage.Visibility == Visibility.Visible;
+        KaraokeStage.Visibility = karaoke ? Visibility.Visible : Visibility.Collapsed;
+        Lines.Visibility = karaoke ? Visibility.Collapsed : Visibility.Visible;
+        if (karaoke != wasKaraoke)
+        {
+            Fade(karaoke ? KaraokeStage : Lines);
+            if (!karaoke) DispatcherQueue.TryEnqueue(() => ScrollTo(ViewModel.CurrentLyricIndex, animate: false));
+        }
+    }
+
+    private static void Fade(UIElement element)
+    {
+        if (!Motion.Enabled) return;
+        var fade = Microsoft.UI.Xaml.Media.CompositionTarget.GetCompositorForCurrentThread().CreateScalarKeyFrameAnimation();
+        fade.Target = "Opacity";
+        fade.InsertKeyFrame(0, 0);
+        fade.InsertKeyFrame(1, 1);
+        fade.Duration = TimeSpan.FromMilliseconds(350);
+        element.StartAnimation(fade);
+    }
+
+    private void Karaoke_Click(object sender, RoutedEventArgs e) => Karaoke.IsOn = KaraokeButton.IsChecked == true;
+
+    private void Share_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Services.Player.Current is { } track && ViewModel.CurrentLyrics is { Lines.Count: > 0 } lyrics)
+            _ = LyricsShareDialog.ShowAsync(XamlRoot, track, lyrics, ViewModel.CurrentLyricIndex);
+    }
+
+    // MARK: Karaoke ends when no lyrics show
+
+    /// <summary>Hears every ancestor's Visibility (Now Playing, full screen and the pane come and go that way).</summary>
+    private void WatchAncestors()
+    {
+        Unwatch();
+        for (var node = VisualTreeHelper.GetParent(this); node is not null; node = VisualTreeHelper.GetParent(node))
+            if (node is UIElement)
+                _watched.Add((node, node.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => EndKaraokeIfHidden())));
+    }
+
+    private void Unwatch()
+    {
+        foreach (var (owner, token) in _watched) owner.UnregisterPropertyChangedCallback(VisibilityProperty, token);
+        _watched.Clear();
+    }
+
+    private bool IsShown
+    {
+        get
+        {
+            if (!IsLoaded || XamlRoot is null) return false;
+            for (DependencyObject? node = this; node is not null; node = VisualTreeHelper.GetParent(node))
+                if (node is UIElement { Visibility: Visibility.Collapsed }) return false;
+            return true;
+        }
+    }
+
+    /// <summary>Leaving the lyrics ends karaoke (iOS: leaving the full lyrics), once the layout settled.</summary>
+    private void EndKaraokeIfHidden()
+    {
+        if (!Karaoke.IsOn) return;
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (!Karaoke.IsOn) return;
+            List<LyricsView> views;
+            lock (Instances) views = Instances.Select(w => w.TryGetTarget(out var v) ? v : null).OfType<LyricsView>().ToList();
+            if (!views.Any(v => v.IsShown)) Karaoke.IsOn = false;
+        });
+    }
+
+    /// <summary>Hovering a line (a click jumps there): it lights up and leans in a little, eased.</summary>
+    private static void Hover(Microsoft.UI.Xaml.Controls.Primitives.SelectorItem container, bool on)
+    {
+        if (container.ContentTemplateRoot is LyricLineView line) line.SetHover(on);
+    }
 
     public static Visibility StatusVisibility(bool hasLyrics, string status) =>
         status.Length > 0 && !hasLyrics ? Visibility.Visible : Visibility.Collapsed;
@@ -46,7 +210,7 @@ public sealed partial class LyricsView : UserControl
 
     private void OnLyricIndexChanged(int index)
     {
-        if (Visibility == Visibility.Visible) ScrollTo(index, animate: true);
+        if (Visibility == Visibility.Visible && Lines.Visibility == Visibility.Visible) ScrollTo(index, animate: true);
     }
 
     /// <summary>Scrolls so line <paramref name="index"/> sits at <see cref="Anchor"/> of the view.</summary>

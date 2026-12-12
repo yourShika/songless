@@ -119,18 +119,46 @@ nonisolated final class ArtworkPipeline: Sendable {
         if MockArtwork.isMock(url) {
             return MockArtwork.render(url, pixels: pixels).map(DecodedImage.init)
         }
-        if let file = pinnedFile(url), let data = try? Data(contentsOf: file), let image = downsample(data, pixels: pixels) {
+        if let file = pinnedFile(url), let data = try? Data(contentsOf: file), let image = downsample(data, pixels: pixels, from: url) {
             return image
         }
         let request = URLRequest(url: url)
         guard let (data, response) = try? await session.data(for: request),
               (response as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true
         else { return nil }
-        guard let image = downsample(data, pixels: pixels) else {
+        guard let image = downsample(data, pixels: pixels, from: url) else {
             session.configuration.urlCache?.removeCachedResponse(for: request)
             return nil
         }
         return image
+    }
+
+    /// `downsample`, and a YouTube video thumbnail (4:3, a 16:9 picture with black bars burnt in above and below) cut
+    /// to its picture, so a square cover shows no bands.
+    static func downsample(_ data: Data, pixels: Int, from url: URL) -> DecodedImage? {
+        guard let image = downsample(data, pixels: pixels) else { return nil }
+        guard url.host?.hasSuffix("ytimg.com") == true, let trimmed = withoutVideoBars(image.cgImage) else { return image }
+        return DecodedImage(cgImage: trimmed)
+    }
+
+    /// The 16:9 band of a 4:3 picture whose top and bottom eighths are black, or nil.
+    static func withoutVideoBars(_ image: CGImage) -> CGImage? {
+        let w = image.width, h = image.height
+        guard h > 0, abs(Double(w) / Double(h) - 4.0 / 3.0) < 0.05 else { return nil }
+        let sw = 32, sh = 24
+        var pixels = [UInt8](repeating: 0, count: sw * sh)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: sw, height: sh, bitsPerComponent: 8, bytesPerRow: sw,
+                                          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: sw, height: sh))
+            return true
+        }
+        guard drawn else { return nil }
+        // Rows 0–1 and 22–23 of 24 lie inside the bars (each 3 rows tall); row 4 is picture.
+        func dark(_ row: Int) -> Bool { pixels[(row * sw)..<(row * sw + sw)].allSatisfy { $0 < 24 } }
+        guard dark(0), dark(1), dark(sh - 1), dark(sh - 2) else { return nil }
+        let band = Int((Double(w) * 9 / 16).rounded())
+        return image.cropping(to: CGRect(x: 0, y: (h - band) / 2, width: w, height: band))
     }
 
     static func downsample(_ data: Data, pixels: Int) -> DecodedImage? {

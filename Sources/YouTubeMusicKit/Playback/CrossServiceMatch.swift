@@ -169,9 +169,15 @@ extension YouTubeMusicProvider {
         return picks + ranked
     }
 
-    /// A short loop from the song's video, or nil when it has none worth showing. Tries the best three candidates;
-    /// one whose picture doesn't move (a still with the song under it) or is black is skipped, and remembered.
-    /// A song without any is not looked up again for three days. Cut clips are kept by video id.
+    /// Set by the app while the network is expensive (cellular, Low Data Mode): Canvas clips are cut from 720p instead
+    /// of 1080p, about half the bytes.
+    nonisolated(unsafe) public static var canvasOnExpensiveNetwork = false
+
+    /// A short loop from the song's video, or nil when it has none worth showing. Asks YouTube's player at most once per
+    /// lookup: it tries the best candidate not turned down before; one whose picture doesn't move (a still with the song
+    /// under it), is black, or that YouTube won't give (age gate, removed) is remembered, and the next candidate is tried
+    /// on a later play. A song without any (or whose video had nothing to cut) is not looked up again for three days;
+    /// only a network failure or the bot check is tried again sooner. Cut clips are kept by video id.
     public func canvasClip(for track: Track) async -> CanvasClip? {
         let folder = Self.canvasFolder
         let key = track.extra["substituteFor"] ?? track.id
@@ -192,49 +198,144 @@ extension YouTubeMusicProvider {
         case nil:
             break
         }
-        // A song played before: its clip straight from the phone, no lookup.
+        // A song played before: its clip straight from the phone, no lookup. Clips saved before visualizers were
+        // turned down are checked once more (one request), and a visualizer goes.
+        var askedPlayer = false
+        if let known = CanvasIndex.videoID(for: key), !CanvasIndex.isChecked(known), !YouTubeBotCheck.isPaused,
+           FileManager.default.fileExists(atPath: folder.appendingPathComponent("\(known).mp4").path),
+           let info = try? await client.player(videoId: known, profile: .visionOS) {
+            if info.status == "OK" {
+                askedPlayer = true
+                if let why = await Self.notACanvas(info, videoID: known, for: track) {
+                    diag("canvas", "\(track.title): the saved clip of \(known) \(why); another is looked for on a later play")
+                    CanvasStills.remember(known)
+                    CanvasIndex.forget(song: key)
+                    try? FileManager.default.removeItem(at: folder.appendingPathComponent("\(known).mp4"))
+                    // That was this lookup's one player request.
+                    return nil
+                }
+                CanvasIndex.markChecked(known)
+            } else if !YouTubeBotCheck.note(info.reason ?? info.status) {
+                // Refused for the video itself (age gate, removed, blocked here): the saved clip stays, and isn't checked
+                // again. The bot check (now noted) checks it once the pause is over.
+                CanvasIndex.markChecked(known)
+            }
+        }
+        // Clips saved before lyric videos were told by their picture are read once (on the phone, no request).
+        if let known = CanvasIndex.videoID(for: key), !CanvasIndex.isTextChecked(known) {
+            let file = folder.appendingPathComponent("\(known).mp4")
+            if FileManager.default.fileExists(atPath: file.path),
+               let reading = await CanvasText.read(AVURLAsset(url: file), length: Self.canvasLength) {
+                if reading.isLyrics {
+                    diag("canvas", "\(track.title): the saved clip of \(known) is a lyric video (\(reading.summary)), looking for another")
+                    CanvasStills.remember(known)
+                    CanvasIndex.forget(song: key)
+                    try? FileManager.default.removeItem(at: file)
+                } else {
+                    CanvasIndex.markTextChecked(known)
+                }
+            }
+        }
         if let known = CanvasIndex.videoID(for: key) {
             let file = folder.appendingPathComponent("\(known).mp4")
             if FileManager.default.fileExists(atPath: file.path) {
                 diag("canvas", "\(track.title): saved clip of \(known)")
                 return .file(file)
             }
-            // The clip was cleared from the cache: cut it again, no search.
-            if !YouTubeBotCheck.isPaused, case .clip(let clip) = await cutCanvas(known, for: track, checkStill: false) { return clip }
+            // The clip was cleared from the cache: cut it again, no search (this lookup's one player request).
+            guard !YouTubeBotCheck.isPaused else { return nil }
+            switch await cutCanvas(known, for: track, checkStill: false) {
+            case .clip(let clip):
+                return clip
+            case .failed(let why):
+                // A network failure or the bot check: cut again on a later play, still without a search.
+                diag("canvas", "\(track.title): cutting \(known) again failed (\(why))")
+            case .still(let why), .refused(let why):
+                // The video makes no Canvas any more: the next play searches, without it.
+                diag("canvas", "\(track.title): \(known) \(why); another is looked for on a later play")
+                CanvasStills.remember(known)
+                CanvasIndex.forget(song: key)
+            case .noVideo(let why):
+                diag("canvas", "\(track.title): \(known) \(why); not looking again for 3 days")
+                CanvasIndex.forget(song: key)
+                CanvasMisses.remember(key)
+            }
+            return nil
         }
         guard !YouTubeBotCheck.isPaused else {
             diag("canvas", "\(track.title): YouTube's bot check is on, not looking now")
             return nil
         }
+        // The saved clip was checked (one player request) and then found a lyric video: another on a later play.
+        if askedPlayer { return nil }
         if CanvasMisses.isResting(key) {
             diag("canvas", "\(track.title): no video found lately, not looking again yet")
             return nil
         }
         guard let candidates = await canvasCandidates(for: track) else { return nil }
         try? FileManager.default.removeItem(at: Self.cachesFolder.appendingPathComponent("Canvas", isDirectory: true)) // the old 480p clips
-        var tried = 0
-        for pick in candidates where tried < 3 {
-            let id = pick.video.providerID
-            if CanvasStills.contains(id) {
-                diag("canvas", "\(track.title): \(id) is a still picture (found before), skipped")
-                continue
-            }
-            tried += 1
-            switch await cutCanvas(id, for: track, checkStill: true) {
-            case .clip(let clip):
-                diag("canvas", "\(track.title): Canvas from \(id) \(pick.video.title) (\(pick.why))")
-                return clip
-            case .still(let why):
-                CanvasStills.remember(id)
-                diag("canvas", "\(track.title): \(id) \(why), trying the next")
-            case .failed(let why):
-                diag("canvas", "\(track.title): \(id) failed (\(why))")
-                if YouTubeBotCheck.isPaused { return nil }
-            }
+        // One candidate per lookup (one player request): the best one not turned down before.
+        let untried = candidates.filter { !CanvasStills.contains($0.video.providerID) }
+        if untried.count < candidates.count {
+            diag("canvas", "\(track.title): \(candidates.count - untried.count) candidate(s) turned down before, skipped")
         }
-        CanvasMisses.remember(key)
-        diag("canvas", "no music video for \(track.title) (\(candidates.count) candidates); not looking again for 3 days")
+        guard let pick = untried.first else {
+            CanvasMisses.remember(key)
+            diag("canvas", "no music video for \(track.title) (\(candidates.count) candidates); not looking again for 3 days")
+            return nil
+        }
+        let id = pick.video.providerID
+        switch await cutCanvas(id, for: track, checkStill: true) {
+        case .clip(let clip):
+            diag("canvas", "\(track.title): Canvas from \(id) \(pick.video.title) (\(pick.why))")
+            return clip
+        case .still(let why), .refused(let why):
+            // Turned down for good (also a video YouTube won't give: age gate, removed, blocked here).
+            CanvasStills.remember(id)
+            if untried.count > 1 {
+                diag("canvas", "\(track.title): \(id) \(why); the next candidate is tried on a later play")
+            } else {
+                CanvasMisses.remember(key)
+                diag("canvas", "\(track.title): \(id) \(why); no other candidate, not looking again for 3 days")
+            }
+        case .noVideo(let why):
+            // Nothing to cut in this answer, which depends on YouTube's answer more than the video: the video isn't
+            // turned down, the song rests.
+            CanvasMisses.remember(key)
+            diag("canvas", "\(track.title): \(id) \(why); not looking again for 3 days")
+        case .failed(let why):
+            // A network failure or the bot check: the same candidate is tried again on a later play.
+            diag("canvas", "\(track.title): \(id) failed (\(why))")
+        }
         return nil
+    }
+
+    /// Why the video (from its player answer) makes no Canvas: a visualizer by its title or channel, a still picture or
+    /// one picture with a ring or bars jumping to the bass by its storyboard. Nil when it looks like a real video.
+    static func notACanvas(_ info: PlayerInfo, videoID: String, for track: Track) async -> String? {
+        if let title = info.title, CanvasMatching.unusable(title: title, duration: nil) == "visualizer" { return "is a visualizer (\(title))" }
+        if let author = info.author, CanvasMatching.isVisualizerChannel(author, for: track) { return "is a visualizer channel's upload (\(author))" }
+        guard let spec = info.storyboardSpec, let board = await CanvasStill.storyboard(spec: spec) else { return nil }
+        let numbers = String(format: "storyboard differs %.1f, %.0f %% one picture", board.difference, board.sameness * 100)
+        if board.difference < CanvasStill.stillStoryboard { return "is a still picture (\(numbers))" }
+        if board.sameness >= CanvasStill.visualizerSameness, board.difference < CanvasStill.visualizerDifference {
+            return "is one picture with a visualizer (\(numbers))"
+        }
+        diag("canvas", "\(videoID): \(numbers)")
+        return nil
+    }
+
+    /// Whether a saved Canvas clip (a download's copy) is a lyric video, read once per file name; false when it was
+    /// read before or can't be read.
+    public nonisolated static func savedClipIsLyricVideo(_ file: URL) async -> Bool {
+        let id = "file:" + file.lastPathComponent
+        guard !CanvasIndex.isTextChecked(id), let reading = await CanvasText.read(AVURLAsset(url: file), length: canvasLength) else { return false }
+        if reading.isLyrics {
+            diag("canvas", "\(file.lastPathComponent) is a lyric video (\(reading.summary))")
+            return true
+        }
+        CanvasIndex.markTextChecked(id)
+        return false
     }
 
     static var cachesFolder: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0] }
@@ -242,8 +343,13 @@ extension YouTubeMusicProvider {
 
     enum CanvasCut {
         case clip(CanvasClip)
-        /// The picture doesn't move, or is black.
+        /// The picture doesn't move, is black, a visualizer or a lyric video: never a Canvas.
         case still(String)
+        /// YouTube's player won't give the video (age gate, removed, blocked here): never a Canvas either.
+        case refused(String)
+        /// The answer had no H.264 video to cut (it depends on YouTube's answer, not only the video).
+        case noVideo(String)
+        /// A network failure or the bot check: worth trying again later.
         case failed(String)
     }
 
@@ -266,14 +372,13 @@ extension YouTubeMusicProvider {
         }
         guard info.status == "OK" else {
             let why = info.reason ?? info.status
-            YouTubeBotCheck.note(why)
-            return .failed(why)
+            // The bot check isn't the video's fault: tried again once the pause is over.
+            if YouTubeBotCheck.note(why) { return .failed(why) }
+            return .refused("isn't given by YouTube (\(why))")
         }
-        if checkStill, let spec = info.storyboardSpec, let difference = await CanvasStill.storyboardDifference(spec: spec),
-           difference < CanvasStill.stillStoryboard {
-            return .still("is a still picture (storyboard differs \(String(format: "%.1f", difference)))")
-        }
-        guard let format = Self.canvasFormat(info), let url = format.url else { return .failed("no H.264 video") }
+        if checkStill, let why = await Self.notACanvas(info, videoID: videoID, for: track) { return .still(why) }
+        // No H.264 video with a plain link in this answer: nothing to cut now.
+        guard let format = Self.canvasFormat(info, small: Self.canvasOnExpensiveNetwork), let url = format.url else { return .noVideo("has no H.264 video") }
         let length = info.lengthSeconds ?? track.duration ?? 180
         // Past the intro, where most videos are in full swing.
         let start = max(0, min(length * 0.35, length - Self.canvasLength - 5))
@@ -299,6 +404,13 @@ extension YouTubeMusicProvider {
             }
             diag("canvas", "\(videoID): \(numbers)")
         }
+        if checkStill, let reading = await CanvasText.read(AVURLAsset(url: partial), length: Self.canvasLength) {
+            if reading.isLyrics {
+                try? FileManager.default.removeItem(at: partial)
+                return .still("is a lyric video (\(reading.summary))")
+            }
+            CanvasIndex.markTextChecked(videoID)
+        }
         do {
             try? FileManager.default.removeItem(at: file)
             try FileManager.default.moveItem(at: partial, to: file)
@@ -313,8 +425,15 @@ extension YouTubeMusicProvider {
 
     /// H.264 at 1080p, else 720p, else the sharpest H.264 there is. The loop fills a portrait screen from a 16:9
     /// video, so only a 9:16 slice of each frame shows: from 1080p that is about 600×1080, from 480p a blurry 270×480.
-    static func canvasFormat(_ info: PlayerInfo) -> PlayerInfo.Format? {
+    /// `small` (an expensive network): 720p first, about half the bytes, and never 1080p.
+    static func canvasFormat(_ info: PlayerInfo, small: Bool = false) -> PlayerInfo.Format? {
         let videos = info.formats.filter { $0.mimeType.hasPrefix("video/mp4") && $0.mimeType.contains("avc1") && $0.url != nil && !$0.isCiphered }
+        let fullHD: Set<Int> = [137, 299]
+        if small {
+            let smaller = videos.filter { !fullHD.contains($0.itag) }
+            return [136, 298].lazy.compactMap { itag in smaller.first { $0.itag == itag } }.first
+                ?? smaller.max { $0.bitrate < $1.bitrate } ?? videos.max { $0.bitrate < $1.bitrate }
+        }
         return [137, 299, 136, 298].lazy.compactMap { itag in videos.first { $0.itag == itag } }.first ?? videos.max { $0.bitrate < $1.bitrate }
     }
 
@@ -358,6 +477,51 @@ enum CanvasIndex {
         all[song] = videoID
         // Plenty for the 60 clips kept; old songs drop out at random, which is fine (their lookup just runs again).
         while all.count > 400, let any = all.keys.first { all.removeValue(forKey: any) }
+        UserDefaults.standard.set(all, forKey: key)
+        // Kept only after the checks (or chosen by hand): no need to look at it again.
+        var checked = UserDefaults.standard.stringArray(forKey: checkedKey) ?? []
+        if !checked.contains(videoID) {
+            checked.append(videoID)
+            if checked.count > 800 { checked.removeFirst(checked.count - 800) }
+            UserDefaults.standard.set(checked, forKey: checkedKey)
+        }
+    }
+
+    static func forget(song: String) {
+        lock.lock(); defer { lock.unlock() }
+        var all = (UserDefaults.standard.dictionary(forKey: key) as? [String: String]) ?? [:]
+        all.removeValue(forKey: song)
+        UserDefaults.standard.set(all, forKey: key)
+    }
+
+    /// Videos checked for visualizers (newly found ones are checked as they are cut).
+    private static let checkedKey = "canvas.checkedVisualizer"
+
+    static func isChecked(_ videoID: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return (UserDefaults.standard.stringArray(forKey: checkedKey) ?? []).contains(videoID)
+    }
+
+    static func markChecked(_ videoID: String) { mark(videoID, in: checkedKey) }
+
+    /// Clips read for burnt-in lyrics (`CanvasText`).
+    // v2: clips passed with the first, stricter rule (4 of 6 frames) are read again; v3: and those read with the
+    // fast reader, which can't read Cyrillic or Asian lyrics.
+    private static let textCheckedKey = "canvas.checkedText.v3"
+
+    static func isTextChecked(_ videoID: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return (UserDefaults.standard.stringArray(forKey: textCheckedKey) ?? []).contains(videoID)
+    }
+
+    static func markTextChecked(_ videoID: String) { mark(videoID, in: textCheckedKey) }
+
+    private static func mark(_ videoID: String, in key: String) {
+        lock.lock(); defer { lock.unlock() }
+        var all = UserDefaults.standard.stringArray(forKey: key) ?? []
+        guard !all.contains(videoID) else { return }
+        all.append(videoID)
+        if all.count > 800 { all.removeFirst(all.count - 800) }
         UserDefaults.standard.set(all, forKey: key)
     }
 }

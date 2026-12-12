@@ -10,7 +10,7 @@ extension AppModel {
     }
 
     /// The SoundCloud copy of a YouTube Music song YouTube refused (age-restricted, removed or blocked here, or the bot
-    /// check on this network), with a toast saying why. Nil when SoundCloud Fallback is off, the failure is another
+    /// check on this network), with a toast saying why. Nil when Play from SoundCloud Instead is off, the failure is another
     /// kind (a network error), or SoundCloud has no copy that plays in full.
     func soundCloudCopy(of track: Track, error: any Error) async -> Track? {
         guard soundCloudStandIn, track.provider == .youtubeMusic, let soundCloud,

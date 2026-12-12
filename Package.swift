@@ -8,10 +8,29 @@ let mainActorByDefault: [SwiftSetting] = [
     .defaultIsolation(MainActor.self),
 ]
 
+// Linux (CI, a build server) has no AVFoundation, SwiftUI or AppKit: with SONGLESS_FOUNDATION_ONLY=1 the package holds
+// only the Foundation-only targets and their tests, so `SONGLESS_FOUNDATION_ONLY=1 swift test` runs there.
+let foundationOnly = Context.environment["SONGLESS_FOUNDATION_ONLY"] == "1"
+
+let foundationTargets: [Target] = [
+    // Models and the pure logic: song matching, Flow's plan and mix, the bot-check pause, the play log and its
+    // statistics, Songless playlists, downloads' index. OpenMusicCore re-exports it.
+    .target(name: "SonglessLogic"),
+
+    // The Songless Hub client (hub/PROTOCOL.md): pairing, pinning, the WebSocket session, discovery.
+    .target(name: "SonglessHubKit"),
+
+    .testTarget(name: "SonglessLogicTests", dependencies: ["SonglessLogic"], resources: [.copy("Fixtures")]),
+    .testTarget(name: "SonglessHubKitTests", dependencies: ["SonglessHubKit"]),
+]
+
 let package = Package(
     name: "OpenMusic",
     platforms: [.macOS(.v15), .iOS("26.0")],
-    products: [
+    products: foundationOnly ? [
+        .library(name: "SonglessLogic", targets: ["SonglessLogic"]),
+        .library(name: "SonglessHubKit", targets: ["SonglessHubKit"]),
+    ] : [
         .executable(name: "OpenMusic", targets: ["OpenMusic"]),
         .executable(name: "openmusic-probe", targets: ["OpenMusicProbe"]),
         // Libraries for the iOS app (iOS/project.yml links these from the local package).
@@ -19,12 +38,12 @@ let package = Package(
         .library(name: "YouTubeMusicKit", targets: ["YouTubeMusicKit"]),
         .library(name: "SpotifyKit", targets: ["SpotifyKit"]),
         .library(name: "SoundCloudKit", targets: ["SoundCloudKit"]),
-        .library(name: "OpenMusicSync", targets: ["OpenMusicSync"]),
         .library(name: "SonglessHubKit", targets: ["SonglessHubKit"]),
+        .library(name: "SonglessLogic", targets: ["SonglessLogic"]),
     ],
-    targets: [
-        // Shared models, the provider contract, playback queue and engines.
-        .target(name: "OpenMusicCore"),
+    targets: foundationOnly ? foundationTargets : foundationTargets + [
+        // The provider contract, playback queue and engines, system integration. Re-exports SonglessLogic.
+        .target(name: "OpenMusicCore", dependencies: ["SonglessLogic"]),
 
         // YouTube Music via the InnerTube API (the same API music.youtube.com uses).
         .target(name: "YouTubeMusicKit", dependencies: ["OpenMusicCore"]),
@@ -35,12 +54,9 @@ let package = Package(
         // SoundCloud via the web app's own API (api-v2), with a client_id read from soundcloud.com's scripts.
         .target(name: "SoundCloudKit", dependencies: ["OpenMusicCore"]),
 
-        // Cross-device sync over Convex (sync/convex): pairing, presence, playback state, handoff, remote commands.
+        // The macOS app's hosted sync over Convex (sync/convex): accounts, presence, playback state, handoff, remote
+        // commands. Only the Mac app (an upstream leftover) uses it; the iPhone and Windows apps use the Songless Hub.
         .target(name: "OpenMusicSync", dependencies: ["OpenMusicCore"]),
-
-        // The Songless Hub client (hub/PROTOCOL.md): pairing, pinning, the WebSocket session, discovery. Foundation only,
-        // so it also builds and tests on Linux.
-        .target(name: "SonglessHubKit"),
 
         // The SwiftUI app.
         .executableTarget(
@@ -61,6 +77,8 @@ let package = Package(
         .testTarget(name: "YouTubeMusicKitTests", dependencies: ["YouTubeMusicKit"], resources: [.copy("Fixtures")]),
         .testTarget(name: "OpenMusicSyncTests", dependencies: ["OpenMusicSync", "OpenMusicCore"]),
         .testTarget(name: "SpotifyKitTests", dependencies: ["SpotifyKit"], resources: [.copy("Fixtures")]),
-        .testTarget(name: "SonglessHubKitTests", dependencies: ["SonglessHubKit"]),
+        // api-v2 parsing and the client_id handling, through a stub URLProtocol. Its Fixtures are also the Windows
+        // SoundCloud tests' (windows/tests/OpenMusic.Core.Tests links them as Fixtures/soundcloud).
+        .testTarget(name: "SoundCloudKitTests", dependencies: ["SoundCloudKit"], resources: [.copy("Fixtures")]),
     ]
 )

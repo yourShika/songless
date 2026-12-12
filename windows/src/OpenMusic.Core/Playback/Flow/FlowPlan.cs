@@ -1,0 +1,489 @@
+using System.ComponentModel;
+using System.Text.Json.Serialization;
+
+namespace OpenMusic.Core;
+
+// Port of Sources/SonglessLogic/Flow/FlowPlan.swift: the transition styles, what someone picked, what Flow
+// knows about a song, the effects at each moment of a transition and the planner. Same numbers as the iPhone's.
+
+/// <summary>How one song goes into the next (the iPhone's raw values).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<TransitionStyle>))]
+public enum TransitionStyle
+{
+    /// <summary>Flow picks: Blend when the beats can be matched, Echo Out when they can't, a plain fade without a beat.</summary>
+    [JsonStringEnumMemberName("auto")] Auto,
+    /// <summary>Beats matched, the next song's bass held back, then swapped in on a bar: a DJ's mix.</summary>
+    [JsonStringEnumMemberName("blend")] Blend,
+    /// <summary>The song closes through a falling filter while the next one opens from thin to full.</summary>
+    [JsonStringEnumMemberName("filter")] Filter,
+    /// <summary>The last beat repeats and fades as an echo while the next song starts on the bar.</summary>
+    [JsonStringEnumMemberName("echo")] Echo,
+    /// <summary>Straight into the next song on the bar, no overlap.</summary>
+    [JsonStringEnumMemberName("cut")] Cut,
+    /// <summary>The classic crossfade, volume only.</summary>
+    [JsonStringEnumMemberName("fade")] Fade,
+}
+
+public static class TransitionStyles
+{
+    public static readonly TransitionStyle[] All = Enum.GetValues<TransitionStyle>();
+
+    public static string RawValue(this TransitionStyle style) => style switch
+    {
+        TransitionStyle.Auto => "auto",
+        TransitionStyle.Blend => "blend",
+        TransitionStyle.Filter => "filter",
+        TransitionStyle.Echo => "echo",
+        TransitionStyle.Cut => "cut",
+        _ => "fade",
+    };
+
+    public static TransitionStyle? Parse(string? raw) => raw is null ? null : All.Cast<TransitionStyle?>().FirstOrDefault(s => s!.Value.RawValue() == raw);
+}
+
+/// <summary>
+/// A transition someone picked: its style and how many beats it takes (4, 8, 16 or 32, or <see cref="AutomaticBeats"/>:
+/// Flow picks the length for each pair of songs, see <see cref="FlowPlanner.AutoBeats"/>), and, from the editor, how far
+/// it was moved from where Flow would put it: <see cref="OutShift"/> beats later (negative: earlier) in the song that
+/// ends, <see cref="InShift"/> beats later into the song that starts. JSON as the iPhone's: <c>{"style":"blend","beats":16}</c>,
+/// the shifts only when not 0 (and 0 when missing); <c>"beats":0</c> is an automatic length (an older app reads it as 4).
+/// Before lengths could be automatic the default was Automatic with 16 beats, so that exact shape (style auto, 16 beats,
+/// no shifts, no mix) is read as an automatic length; one picked that way on purpose is written with
+/// <c>"fixedLength":true</c> so it stays 16.
+/// </summary>
+public sealed record TransitionChoice : IJsonOnDeserialized
+{
+    private int _beats = AutomaticBeats;
+    // Read from "fixedLength", only until OnDeserialized has used it (so it never tells two choices apart).
+    private bool _fixedRead;
+
+    [JsonPropertyName("style")] public TransitionStyle Style { get; init; } = TransitionStyle.Auto;
+    /// <summary>4, 8, 16 or 32; <see cref="AutomaticBeats"/> (0): Flow picks (<see cref="IsAutomaticLength"/>).</summary>
+    [JsonPropertyName("beats")] public int Beats { get => _beats; init => _beats = value; }
+    [JsonPropertyName("outShift")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int OutShift { get; init; }
+    [JsonPropertyName("inShift")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int InShift { get; init; }
+    /// <summary>Picked part by part in the editor (volume, EQ, filter, effect); null: what the style does.</summary>
+    [JsonPropertyName("mix")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public TransitionMix? Mix { get; init; }
+
+    /// <summary>Written (true) only for the old default's shape picked on purpose, which would otherwise read as automatic.
+    /// For JSON only (set <see cref="Beats"/> instead). Public on purpose: the app saves its settings through its own
+    /// source-generated context (AppSettingsJson in OpenMusic.App), which leaves out members it can't see, and an
+    /// internal one would turn a 16 picked on purpose back into an automatic length after a restart.</summary>
+    [JsonPropertyName("fixedLength")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public bool? FixedLength { get => IsOldDefault ? true : null; init => _fixedRead = value == true; }
+
+    /// <summary><see cref="Beats"/> for "Flow picks the length" (what the plan then takes is its <see cref="FlowPlan.Beats"/>).</summary>
+    public const int AutomaticBeats = 0;
+
+    /// <summary>Flow picks how many beats the transition takes, for each pair of songs.</summary>
+    [JsonIgnore] public bool IsAutomaticLength => Beats <= 0;
+
+    /// <summary>The lengths someone can pick.</summary>
+    public static readonly int[] BeatOptions = [4, 8, 16, 32];
+    /// <summary>The lengths for a picker: automatic first, then <see cref="BeatOptions"/>.</summary>
+    public static readonly int[] LengthOptions = [AutomaticBeats, .. BeatOptions];
+
+    /// <summary>The old default's shape (Automatic, 16 beats, nothing moved or picked part by part).</summary>
+    private bool IsOldDefault => Style == TransitionStyle.Auto && _beats == 16 && OutShift == 0 && InShift == 0 && Mix is null;
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        // Written before lengths could be automatic: the old default becomes an automatic length.
+        if (IsOldDefault && !_fixedRead) _beats = AutomaticBeats;
+        _fixedRead = false;
+    }
+}
+
+/// <summary>What Flow knows about one song: the beat at its start and at its end, where its sound starts, and its length.</summary>
+public sealed record FlowInfo
+{
+    [JsonPropertyName("intro")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BeatGrid? Intro { get; init; }
+    [JsonPropertyName("tail")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BeatGrid? Tail { get; init; }
+    /// <summary>Seconds of silence before the first sound.</summary>
+    [JsonPropertyName("lead")] public double Lead { get; init; }
+    [JsonPropertyName("length")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? Length { get; init; }
+
+    /// <summary>The tempo to show for the song: its start's, and its end's when that differs by a beat a minute or
+    /// more (trusted beats only; null without any).</summary>
+    [JsonIgnore]
+    public (double Start, double? End)? Tempo
+    {
+        get
+        {
+            var intro = Intro is { IsTrusted: true } i ? i.Bpm : (double?)null;
+            var tail = Tail is { IsTrusted: true } t ? t.Bpm : (double?)null;
+            if (intro is { } a) return (a, tail is { } b && Math.Abs(b - a) >= 1 ? b : null);
+            return tail is { } only ? (only, null) : null;
+        }
+    }
+}
+
+/// <summary>Effect settings for one song at one moment of a transition (all neutral = the sound untouched).</summary>
+public record struct FlowFX
+{
+    public FlowFX() { }
+
+    /// <summary>Volume, 0…1 (the player's: it scales the echo too).</summary>
+    public float Gain { get; set; } = 1;
+    /// <summary>The song itself without its echo, 0…1 (inside the effects: the echo rings on after it).</summary>
+    public float Dry { get; set; } = 1;
+    /// <summary>High-pass corner in Hz, 0 = off (the bass held back).</summary>
+    public float HighPass { get; set; }
+    /// <summary>Low-pass corner in Hz, 0 = off.</summary>
+    public float LowPass { get; set; }
+    /// <summary>How much of the song goes into the echo, 0…1, and how much of the echo comes back each repeat.</summary>
+    public float EchoSend { get; set; }
+    public float EchoFeedback { get; set; }
+    /// <summary>The repeat time (one beat), seconds.</summary>
+    public float EchoDelay { get; set; }
+
+    public static FlowFX Neutral => new();
+}
+
+/// <summary>When and how the current song (A) hands over to the next (B): B starts at <see cref="InStart"/> in its own
+/// time at the moment A reaches <see cref="OutStart"/>, plays at <see cref="Rate"/> until A is gone at
+/// <see cref="OutEnd"/>, then eases back to its own tempo.</summary>
+public sealed record FlowPlan(TransitionStyle Style, double OutStart, double OutEnd, double InStart, double Rate, double Beat, int Beats,
+    TransitionMix? Mix = null)
+{
+    public double Length => OutEnd - OutStart;
+
+    /// <summary>What happens to the two songs over the transition (the style's, or one picked part by part).</summary>
+    public TransitionMix Parts => Mix ?? TransitionMix.Of(Style);
+
+    /// <summary>The same style at the same moments and tempo (the mix itself isn't compared: plans made again for the
+    /// same songs carry equal but separate mixes).</summary>
+    public bool SameTiming(FlowPlan? other) =>
+        other is not null && other.Style == Style && Math.Abs(other.OutStart - OutStart) < 0.001 && Math.Abs(other.OutEnd - OutEnd) < 0.001
+        && Math.Abs(other.InStart - InStart) < 0.001 && Math.Abs(other.Rate - Rate) < 1e-6 && other.Beats == Beats;
+
+    /// <summary>Both songs' effects <paramref name="t"/> seconds after <see cref="OutStart"/> (in A's time).</summary>
+    public (FlowFX A, FlowFX B) Fx(double t)
+    {
+        if (Style == TransitionStyle.Cut) return (new FlowFX { Gain = 0 }, new FlowFX { Gain = 1 });
+        return Layers(t).Fx;
+    }
+
+    /// <summary>Each part of the transition <paramref name="t"/> seconds after <see cref="OutStart"/>.</summary>
+    public FlowLayers Layers(double t)
+    {
+        double n = Math.Max(1, Beats);
+        var sp = Math.Max(0, Math.Min(n, t / Math.Max(0.01, Beat))); // beats into the transition
+        return Parts.Layers(sp, n, Beat);
+    }
+}
+
+public static class FlowPlanner
+{
+    /// <summary>The most B's tempo is bent to meet A's (and eased back afterwards).</summary>
+    public const double MaxBend = 0.08;
+
+    /// <summary>What is known of a song that couldn't be measured (or isn't yet): no beat, sound from its start.</summary>
+    public static readonly FlowInfo Unmeasured = new();
+
+    /// <summary>
+    /// The plan for A (ending, quiet from <paramref name="aEnd"/> on) into B, or null when it can't be timed (no beat at
+    /// A's end for the beat-bound styles, or not enough of A analyzed). <paramref name="effects"/>: filters and echo can
+    /// be applied to both songs (otherwise only volume and tempo). <paramref name="earliest"/>: the transition starts no
+    /// sooner (in A's time), on the first bar from there, shortened to what is left of A; for a start that was missed
+    /// (a seek past it, a start that came too late). Null when not even 4 beats are left.
+    /// </summary>
+    public static FlowPlan? Plan(FlowInfo a, FlowInfo b, double aEnd, TransitionChoice choice, bool effects = true, double? earliest = null)
+    {
+        var gridA = a.Tail is { IsTrusted: true } ta ? ta : null;
+        var gridB = b.Intro is { IsTrusted: true } ib ? ib : null;
+        // B's tempo against A's, B counted in halves or doubles when that is closer.
+        double? rate = null;
+        if (gridA is not null && gridB is not null)
+        {
+            var best = double.NaN;
+            foreach (var m in new[] { 0.5, 1, 2 })
+            {
+                var r = gridA.Bpm / (gridB.Bpm * m);
+                if (double.IsNaN(best) || Math.Abs(Math.Log(r)) < Math.Abs(Math.Log(best))) best = r;
+            }
+            if (Math.Abs(best - 1) <= MaxBend) rate = best;
+        }
+        var style = choice.Style;
+        if (style == TransitionStyle.Auto) style = rate is not null ? TransitionStyle.Blend : gridA is not null ? TransitionStyle.Echo : TransitionStyle.Fade;
+        if (style == TransitionStyle.Blend && rate is null) style = gridA is not null ? TransitionStyle.Filter : TransitionStyle.Fade;
+        // Without effects the filter and the echo become a plain mix (beat-matched when it can be).
+        if (!effects && (style is TransitionStyle.Filter or TransitionStyle.Echo)) style = rate is not null ? TransitionStyle.Blend : TransitionStyle.Fade;
+        if (gridA is null)
+        {
+            // No beat to cut on: a fade over about as long as the beats asked for would last at 120 BPM.
+            if (style is not (TransitionStyle.Fade or TransitionStyle.Filter)) return null;
+            var shift = Math.Min(0, choice.OutShift * 0.5);
+            var beats = choice.IsAutomaticLength ? FadeBeats(a, aEnd, shift) : choice.Beats;
+            var length = beats * 0.5;
+            if (!(aEnd + shift > length + 1)) return null;
+            var fadeStart = aEnd + shift - length;
+            if (earliest is { } e && fadeStart < e)
+            {
+                fadeStart = e;
+                if (aEnd + shift - fadeStart < 1) return null;
+            }
+            return new FlowPlan(style, fadeStart, aEnd + shift, Math.Max(0, b.Lead + choice.InShift * 0.5), 1, 0.5,
+                Math.Max(1, (int)Math.Round((aEnd + shift - fadeStart) / 0.5)), MixFor(choice, style, effects));
+        }
+
+        var lastA = gridA.BeatAtOrBefore(aEnd - 0.05);
+        // B's first bar with sound.
+        var firstB = gridB is null ? 0 : gridB.BarStartAtOrAfter(Math.Max(0, gridB.BeatAtOrAfter(b.Lead - 0.02)));
+        double? bent = style is TransitionStyle.Blend or TransitionStyle.Filter && gridB is not null && rate is { } r0 ? Math.Abs(r0 - 1) : null;
+        var n = style == TransitionStyle.Cut ? 0
+            : choice.IsAutomaticLength ? AutoBeats(style, gridA, lastA, gridB, firstB, bent)
+            : Math.Max(4, choice.Beats);
+        if (lastA <= n + 4) return null;
+        var startA = gridA.BarStartAtOrBefore(lastA - Math.Max(n, 4));
+        // A long quiet outro: start the mix where it starts (and leave A before its end) instead of waiting it out.
+        if (OutroStart(gridA, lastA) is { } outro && outro < startA && outro >= 0) startA = gridA.BarStartAtOrAfter(outro);
+        // Moved in the editor: as far as the song (and what was measured of it) allows.
+        if (choice.OutShift != 0) startA = Math.Max(0, Math.Min(lastA - Math.Max(n, 1), startA + choice.OutShift));
+        if (startA < 0) return null;
+        // Too late for that bar: the first bar from `earliest`, with the beats left before A's last one.
+        if (earliest is { } from && gridA.TimeOfBeat(startA) < from)
+        {
+            startA = gridA.BarStartAtOrAfter(gridA.BeatAtOrAfter(from));
+            if (n > 0) n = Math.Min(n, lastA - startA);
+            if (style == TransitionStyle.Cut ? startA > lastA : n < 4) return null;
+        }
+
+        // B: its first bar with sound, or later, so that its full sound arrives as A leaves.
+        var inStart = b.Lead;
+        if (gridB is not null)
+        {
+            var startB = firstB;
+            if (DropStart(gridB, startB) is { } drop && drop - n > startB) startB = gridB.BarStartAtOrAfter(drop - n);
+            if (choice.InShift != 0) startB = Math.Max(0, startB + choice.InShift);
+            inStart = gridB.TimeOfBeat(startB);
+        }
+        else if (choice.InShift != 0)
+        {
+            inStart += choice.InShift * gridA.Period;
+        }
+        var matched = (style is TransitionStyle.Blend or TransitionStyle.Filter or TransitionStyle.Cut) && gridB is not null ? rate ?? 1 : 1;
+        var outStart = gridA.TimeOfBeat(startA);
+        var outEnd = style == TransitionStyle.Cut ? outStart + 0.03 : gridA.TimeOfBeat(startA + n);
+        return new FlowPlan(style, outStart, Math.Min(outEnd, aEnd), Math.Max(0, inStart), matched, gridA.Period, Math.Max(1, n),
+            MixFor(choice, style, effects));
+    }
+
+    /// <summary>Nothing to time it by (or no time left for the planned one): a plain fade over A's last seconds (6 at
+    /// most), not before <paramref name="earliest"/>. Null when less than a second would be left.</summary>
+    public static FlowPlan? FallbackFade(double aEnd, double earliest, double inStart)
+    {
+        var start = Math.Max(earliest, aEnd - 6);
+        var length = aEnd - start;
+        if (length < 1) return null;
+        return new FlowPlan(TransitionStyle.Fade, start, aEnd, Math.Max(0, inStart), 1, 0.5, Math.Max(1, (int)(length / 0.5)));
+    }
+
+    /// <summary>The parts of the transition: picked in the editor, else the style's; without effects only its volume.</summary>
+    internal static TransitionMix MixFor(TransitionChoice choice, TransitionStyle style, bool effects)
+    {
+        var mix = choice.Mix ?? TransitionMix.Of(style);
+        return effects ? mix : mix.VolumeOnly;
+    }
+
+    // Automatic length: the same rules, numbers and order as the iPhone's (FlowPlan.swift, autoBeats and fadeBeats); both
+    // are checked against Fixtures/flow-auto-beats.json (FlowAutoBeatsTests on both platforms). Scores are whole numbers
+    // so both platforms pick the same.
+
+    /// <summary>
+    /// How many beats (4, 8, 16 or 32) a transition of <paramref name="style"/> (not cut) takes when Flow picks: A's beats
+    /// up to <paramref name="last"/>, B from its bar <paramref name="firstB"/> (its grid null without a trusted beat),
+    /// <paramref name="bend"/> how far B's tempo is bent (null: not bent). Each length scores points; the most wins (a tie:
+    /// 16, 8, 32, 4 in that order).
+    /// <list type="bullet">
+    /// <item>Style: Echo takes 4 or 8 beats, Filter 8 or 16, Blend and Fade any (16 first).</item>
+    /// <item>Seconds: over 20 s hardly ever, over 14 s a little less, under 3 s less (Echo: under 1.5 s or over 6 s).</item>
+    /// <item>Tempo: bent 2 % or less, 32 a little more; up to 5 %, 32 less; more, 32 and 16 less and 8 more (a bent tempo
+    /// is audible over a long mix).</item>
+    /// <item>A quiet outro of k beats: as long as it (the longest length up to k).</item>
+    /// <item>B's build-up of u beats before its drop: the longest length up to u, so the drop arrives as A leaves.</item>
+    /// <item>Blend or Filter: both songs at full loudness where they meet (drop into drop), 8 beats; else (Blend) both
+    /// steady over 32 beats, 32.</item>
+    /// <item>Bars both sides are sure of (confidence 0.5 or more): 16 and 32, a whole phrase or two, a point more. Where
+    /// the transition then starts is the planner's (a bar n beats or more before A's last beat); whether it ends on one of
+    /// the songs' own phrase boundaries isn't checked.</item>
+    /// </list>
+    /// Lengths that don't fit in what was measured of A are left out; when none of the style's fit, the longest that does.
+    /// </summary>
+    internal static int AutoBeats(TransitionStyle style, BeatGrid gridA, int last, BeatGrid? gridB, int firstB, double? bend)
+    {
+        var options = TransitionChoice.BeatOptions;
+        // What fits: the plan needs more than n + 4 beats of A.
+        var fits = options.Where(n => last > n + 4).ToArray();
+        if (fits.Length == 0) return options[0];
+        var longest = fits[^1];
+        var (range, score) = style switch
+        {
+            TransitionStyle.Echo => (new[] { 4, 8 }, new[] { 2, 3, 0, 0 }), // per option: 4, 8, 16, 32
+            TransitionStyle.Filter => (new[] { 8, 16 }, new[] { 0, 3, 3, 0 }),
+            _ => (options, new[] { 0, 2, 4, 2 }),
+        };
+        var candidates = range.Where(n => Array.IndexOf(fits, n) >= 0).ToArray();
+        if (candidates.Length == 0) return longest;
+        void Add(int n, int points)
+        {
+            var i = Array.IndexOf(options, n);
+            if (i >= 0) score[i] += points;
+        }
+        // The longest candidate up to beats (the shortest when none is that short).
+        int UpTo(int beats) => candidates.LastOrDefault(n => n <= beats, candidates[0]);
+
+        foreach (var n in options)
+        {
+            var seconds = n * gridA.Period;
+            if (style == TransitionStyle.Echo)
+            {
+                if (seconds < 1.5) Add(n, -2);
+                if (seconds > 6) Add(n, -2);
+            }
+            else
+            {
+                if (seconds > 20) Add(n, -6);
+                else if (seconds > 14) Add(n, -1);
+                if (seconds < 3) Add(n, -2);
+            }
+        }
+        if (bend is { } bent)
+        {
+            if (bent <= 0.02) Add(32, 1);
+            else if (bent <= 0.05) Add(32, -2);
+            else
+            {
+                Add(32, -4);
+                Add(16, -3);
+                Add(8, 1);
+            }
+        }
+        if (OutroStart(gridA, last) is { } outro && outro >= 0) Add(UpTo(last - outro), 4);
+        if (gridB is not null && DropStart(gridB, firstB) is { } drop) Add(UpTo(drop - firstB), 4);
+        if (gridB is not null && style is TransitionStyle.Blend or TransitionStyle.Filter)
+        {
+            if (IsFull(gridA.Energy, last - 16, last) && IsFull(gridB.Energy, firstB, firstB + 16))
+            {
+                Add(8, 4);
+                Add(32, -2);
+            }
+            else if (style == TransitionStyle.Blend && IsSteady(gridA.Energy, last - 32, last) && IsSteady(gridB.Energy, firstB, firstB + 32))
+            {
+                Add(32, 3);
+            }
+        }
+        if (gridA.Confidence >= 0.5 && (gridB?.Confidence ?? 1) >= 0.5)
+        {
+            Add(16, 1);
+            Add(32, 1);
+        }
+
+        int best = -1, bestScore = int.MinValue;
+        foreach (var n in (int[])[16, 8, 32, 4])
+        {
+            if (Array.IndexOf(candidates, n) < 0) continue;
+            var s = score[Array.IndexOf(options, n)];
+            if (s > bestScore) (best, bestScore) = (n, s);
+        }
+        return best;
+    }
+
+    /// <summary>The automatic length of a fade without a beat at A's end, in half seconds (as the beats of that fade are):
+    /// about 8 s, 16 s when A ends in a quiet outro of 12 s or more (measured, even on a beat Flow doesn't trust), 4 s when
+    /// A is short (under 90 s); no longer than what fits before A's end (<paramref name="shift"/>: moved earlier).</summary>
+    internal static int FadeBeats(FlowInfo a, double aEnd, double shift)
+    {
+        var wanted = 16;
+        if (a.Tail is { Bpm: > 0 } tail && OutroStart(tail, tail.BeatAtOrBefore(aEnd - 0.05)) is { } outro
+            && (tail.BeatAtOrBefore(aEnd - 0.05) - outro) * tail.Period >= 12)
+            wanted = 32;
+        else if (aEnd < 90)
+            wanted = 8;
+        for (var i = TransitionChoice.BeatOptions.Length - 1; i >= 0; i--)
+        {
+            var n = TransitionChoice.BeatOptions[i];
+            if (n <= wanted && aEnd + shift > n * 0.5 + 1) return n;
+        }
+        return TransitionChoice.BeatOptions[0];
+    }
+
+    /// <summary>Whether beats <paramref name="from"/>..<paramref name="to"/> (end excluded) are at full loudness: on
+    /// average at least 90 % of the loud part of what was measured (its upper quartile).</summary>
+    internal static bool IsFull(float[] e, int from, int to)
+    {
+        if (from < 0 || to > e.Length || to <= from) return false;
+        var sorted = e.ToArray();
+        Array.Sort(sorted);
+        var loud = sorted[e.Length * 3 / 4];
+        if (!(loud > 0)) return false;
+        float sum = 0;
+        for (var i = from; i < to; i++) sum += e[i];
+        return sum / (to - from) >= loud * 0.9f;
+    }
+
+    /// <summary>Whether beats <paramref name="from"/>..<paramref name="to"/> (32 of them, all measured) are even: every
+    /// bar at least 70 % as loud as the loudest.</summary>
+    internal static bool IsSteady(float[] e, int from, int to)
+    {
+        if (from < 0 || to > e.Length || to - from < 32) return false;
+        float low = float.MaxValue, high = 0;
+        for (var i = from; i + 4 <= to; i += 4)
+        {
+            var bar = (e[i] + e[i + 1] + e[i + 2] + e[i + 3]) / 4;
+            low = Math.Min(low, bar);
+            high = Math.Max(high, bar);
+        }
+        return high > 0 && low >= high * 0.7f;
+    }
+
+    /// <summary>The first bar of a quiet ending that lasts at least 16 beats: every bar from there is under half of the
+    /// song's usual loudness.</summary>
+    internal static int? OutroStart(BeatGrid grid, int last)
+    {
+        var e = grid.Energy;
+        if (e.Length <= 32 || last >= e.Length + 8) return null;
+        var usual = Median(e.AsSpan(0, Math.Min(e.Length, Math.Max(8, Math.Min(e.Length, last) / 2))));
+        if (!(usual > 0)) return null;
+        var start = Math.Min(last, e.Length - 1);
+        while (start - 4 >= 0 && AllBelow(e, start - 4, Math.Min(start - 1, e.Length - 1), usual * 0.5f)) start -= 4;
+        return last - start >= 16 ? grid.BarStartAtOrAfter(start) : null;
+
+        static bool AllBelow(float[] e, int from, int through, float limit)
+        {
+            for (var i = from; i <= through; i++)
+                if (!(e[i] < limit)) return false;
+            return true;
+        }
+    }
+
+    /// <summary>Where the music gets going: the first bar after which the next 8 beats are clearly louder than the 8 before.</summary>
+    internal static int? DropStart(BeatGrid grid, int first)
+    {
+        var e = grid.Energy;
+        if (e.Length < first + 24) return null;
+        var usual = Median(e);
+        var i = grid.BarStartAtOrAfter(first + 8);
+        while (i + 8 <= e.Length)
+        {
+            float before = 0, after = 0;
+            for (var k = i - 8; k < i; k++) before += e[k];
+            for (var k = i; k < i + 8; k++) after += e[k];
+            before /= 8;
+            after /= 8;
+            if (after > before * 1.6f && after > usual * 0.7f) return i;
+            if (before > usual * 0.7f) return null; // already full before this point: no build-up to wait for
+            i += 4;
+        }
+        return null;
+    }
+
+    internal static float Median(ReadOnlySpan<float> x)
+    {
+        if (x.IsEmpty) return 0;
+        var s = x.ToArray();
+        Array.Sort(s);
+        return s[s.Length / 2];
+    }
+}

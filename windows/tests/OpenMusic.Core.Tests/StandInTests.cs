@@ -46,6 +46,63 @@ public class StandInTests
     });
 
     [Fact]
+    public void TheNextSongsStandInIsPreparedAhead() => OnMain(async () =>
+    {
+        var (player, youtube, spotify) = Make();
+        var tracks = MakeTracks(3, provider: ProviderId.Spotify);
+        spotify.Engine.FailingIds = [tracks[0].Id];
+        var substituted = new List<string>();
+        player.Substitute = (track, _) =>
+        {
+            substituted.Add(track.Id);
+            return Task.FromResult<Track?>(StandIn(track));
+        };
+        var askedAhead = new List<(string Next, string Current)>();
+        player.StandInAhead = (next, current) =>
+        {
+            askedAhead.Add((next.Id, current.Id));
+            // As the app does: only while the current song plays from its stand-in.
+            return Task.FromResult(current.Extra.ContainsKey("substituteFor") ? StandIn(next) : null);
+        };
+        player.Play(tracks);
+        Assert.True(await WaitUntil(() => player.Current?.Provider == ProviderId.YouTubeMusic && player.State == PlaybackState.Playing));
+        // The next entry holds its stand-in, and the playing engine prepares that (so Flow can blend into it).
+        Assert.True(await WaitUntil(() => youtube.Engine.LastPrepared.Id == "youtubeMusic:yt-t1"));
+        Assert.Equal("youtubeMusic:yt-t1", player.Queue[1].Track.Id);
+        Assert.Contains((tracks[1].Id, "youtubeMusic:yt-t0"), askedAhead);
+        // At the end the controller loads the very song the engine handed over; Spotify isn't tried for it.
+        youtube.Engine.Finish();
+        Assert.True(await WaitUntil(() => player.CurrentIndex == 1 && player.State == PlaybackState.Playing));
+        Assert.Equal("youtubeMusic:yt-t1", youtube.Engine.LastLoad?.TrackId);
+        Assert.DoesNotContain(spotify.Engine.Loads, l => l.TrackId == tracks[1].Id);
+        Assert.Equal([tracks[0].Id], substituted);
+        // And the one after it the same way, each entry asked once.
+        Assert.True(await WaitUntil(() => youtube.Engine.LastPrepared.Id == "youtubeMusic:yt-t2"));
+        Assert.Single(askedAhead, a => a.Next == tracks[2].Id);
+    });
+
+    [Fact]
+    public void NoStandInAheadLeavesTheEntryAlone() => OnMain(async () =>
+    {
+        var (player, youtube, _) = Make();
+        var mixed = new List<Track> { MakeTracks(1)[0], MakeTracks(2, provider: ProviderId.Spotify)[1] };
+        var asked = 0;
+        player.StandInAhead = (_, _) =>
+        {
+            asked++;
+            return Task.FromResult<Track?>(null);
+        };
+        player.Play(mixed);
+        Assert.True(await WaitUntil(() => player.State == PlaybackState.Playing && asked == 1));
+        Assert.Equal(mixed[1].Id, player.Queue[1].Track.Id);
+        Assert.Null(youtube.Engine.LastPrepared.Id);
+        // Asked once, not on every queue change.
+        player.Volume = 0.5f;
+        player.Seek(10);
+        Assert.Equal(1, asked);
+    });
+
+    [Fact]
     public void NoStandInSkipsAsBefore() => OnMain(async () =>
     {
         var (player, _, spotify) = Make();

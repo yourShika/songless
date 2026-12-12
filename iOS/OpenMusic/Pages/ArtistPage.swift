@@ -316,7 +316,7 @@ private struct ArtistContent: View {
         return VStack(alignment: .leading, spacing: 6) {
             SectionHeader(title: String(localized: "Top Songs", bundle: .app)) {
                 if view.songs.count > 10 {
-                    Button(showsAllSongs ? String(localized: "Show Less", bundle: .app) : String(localized: "See All", bundle: .app)) {
+                    Button(showsAllSongs ? String(localized: "Show Less", bundle: .app) : String(localized: "Show More", bundle: .app)) {
                         showsAllSongs.toggle()
                     }
                     .font(.subheadline.weight(.semibold))

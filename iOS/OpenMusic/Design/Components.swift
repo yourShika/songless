@@ -10,6 +10,8 @@ extension EnvironmentValues {
     /// True on a short iPhone (SE class, under 740 points tall): headers shrink so music shows on the first screen.
     /// Set once by `RootView` from the window's height.
     @Entry var isShortScreen = false
+    /// Items shown in Library's lists are in the listener's library: their menus offer Remove from Library / Unfollow.
+    @Entry var isInLibrary = false
 }
 
 extension ShapeStyle where Self == Color {
@@ -210,7 +212,7 @@ struct MediaCard: View {
                 .clipShape(.rect(cornerRadius: Metrics.artworkRadius))
                 .overlay { RoundedRectangle(cornerRadius: Metrics.artworkRadius).strokeBorder(.separator.opacity(0.4), lineWidth: 0.5) }
             VStack(alignment: .leading, spacing: 1) {
-                Text(item.title).font(.subheadline).foregroundStyle(.primary).lineLimit(1)
+                Text(item.displayTitle).font(.subheadline).foregroundStyle(.primary).lineLimit(2)
                 if let subtitle = item.subtitle, !subtitle.isEmpty {
                     Text(subtitle).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                 }
@@ -284,6 +286,7 @@ struct Carousel<Content: View>: View {
 
 // MARK: Track rows
 
+/// A song in a list: `SongRow`, so every list looks the same (cover scaled with the text size, menu, marks).
 struct TrackRow: View {
     let track: Track
     /// Track number for album lists; nil shows artwork.
@@ -292,72 +295,10 @@ struct TrackRow: View {
     /// Shows which service the song plays from (in the listener's own playlists, which mix both).
     var service: ProviderID?
     let play: () -> Void
-    @Environment(AppModel.self) private var model
 
     var body: some View {
-        let isCurrent = model.player.current?.id == track.id
-        Button(action: play) {
-            HStack(spacing: 12) {
-                if let number {
-                    ZStack {
-                        if isCurrent {
-                            PlayingIndicator(isPlaying: model.player.isPlaying)
-                        } else {
-                            Text("\(number)").font(.body.monospacedDigit()).foregroundStyle(.secondaryText)
-                        }
-                    }
-                    .frame(minWidth: 24, alignment: .center)
-                } else {
-                    ArtworkView(artwork: track.artwork, points: 48)
-                        .frame(width: 48, height: 48)
-                        .clipShape(.rect(cornerRadius: 6))
-                        .overlay {
-                            if isCurrent {
-                                RoundedRectangle(cornerRadius: 6).fill(.black.opacity(0.35))
-                                PlayingIndicator(isPlaying: model.player.isPlaying).foregroundStyle(.white)
-                            }
-                        }
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text(track.title)
-                            .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                            .lineLimit(1)
-                        if track.isExplicit { ExplicitBadge() }
-                    }
-                    if service != nil || (showsArtist && !track.artistLine.isEmpty) {
-                        HStack(spacing: 5) {
-                            if let service { ServiceTag(provider: service) }
-                            if showsArtist, !track.artistLine.isEmpty {
-                                Text(track.artistLine).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
-                            }
-                        }
-                    }
-                }
-                Spacer(minLength: 4)
-                if model.downloads.isDownloaded(track) {
-                    Image(systemName: "arrow.down.circle.fill").font(.caption).foregroundStyle(.secondaryText).accessibilityLabel("Downloaded")
-                }
-                if model.isLiked(track) {
-                    Image(systemName: "heart.fill").font(.caption).foregroundStyle(.tint).accessibilityLabel("Liked")
-                }
-                Menu {
-                    TrackMenu(track: track)
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.secondaryText)
-                        .frame(width: 32, height: 44)
-                        .contentShape(.rect)
-                }
-                .accessibilityLabel("More")
-            }
-            .opacity(track.isPlayable ? 1 : 0.45)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .contextMenu { TrackMenu(track: track) }
-        .disabled(!track.isPlayable)
+        SongRow(track: track, leading: number.map { .number($0) } ?? .artwork,
+                subtitle: showsArtist ? track.artistLine : nil, service: service, play: play)
     }
 }
 
@@ -404,7 +345,7 @@ struct TrackMenu: View {
         }
         Button("Go to Album", systemImage: "square.stack") { model.goToAlbum(track) }
         Button("Go to Artist", systemImage: "music.mic") { model.goToArtist(track) }
-        ShareItems(url: track.webURL, title: track.title + (track.artists.isEmpty ? "" : " – " + track.artistLine))
+        ShareItems(url: track.webURL, title: track.displayTitle + (track.artists.isEmpty ? "" : " – " + track.artistLine))
     }
 }
 
@@ -428,6 +369,7 @@ struct ShareItems: View {
 struct ItemMenu: View {
     let item: MediaItem
     @Environment(AppModel.self) private var model
+    @Environment(\.isInLibrary) private var isInLibrary
 
     var body: some View {
         if case .track(let track) = item {
@@ -447,7 +389,12 @@ struct ItemMenu: View {
             }
             if let provider = model.provider(item.provider), provider.isSignedIn, provider.capabilities.contains(.library) {
                 Divider()
-                Button(saveTitle, systemImage: "plus") { model.setSaved(item, saved: true) }
+                // Known saved: shown in Library, or added here since. Otherwise only Add is offered.
+                if model.savedOverrides[item.id] ?? isInLibrary {
+                    Button(removeTitle, systemImage: "minus.circle", role: .destructive) { model.setSaved(item, saved: false) }
+                } else {
+                    Button(saveTitle, systemImage: "plus") { model.setSaved(item, saved: true) }
+                }
             }
             ShareItems(url: item.webURL, title: item.title)
         }
@@ -456,6 +403,11 @@ struct ItemMenu: View {
     private var saveTitle: LocalizedStringKey {
         if case .artist = item { return "Follow" }
         return "Add to Library"
+    }
+
+    private var removeTitle: LocalizedStringKey {
+        if case .artist = item { return "Unfollow" }
+        return "Remove from Library"
     }
 }
 
@@ -498,7 +450,19 @@ struct AccountButton: View {
         Button {
             model.isSettingsPresented = true
         } label: {
-            Label("Account and Settings", systemImage: "person.crop.circle")
+            // A Private Session shows here, on every tab.
+            Label("Account and Settings", systemImage: model.privateSession.isOn ? "eye.slash.circle" : "person.crop.circle")
+        }
+        .contextMenu {
+            if model.privateSession.isOn {
+                Button("End Private Session", systemImage: "eye") { model.privateSession.stop() }
+            } else {
+                Menu("Private Session", systemImage: "eye.slash") {
+                    ForEach(PrivateSession.Length.allCases) { length in
+                        Button(length.title) { model.privateSession.start(length) }
+                    }
+                }
+            }
         }
     }
 }

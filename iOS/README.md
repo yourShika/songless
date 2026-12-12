@@ -1,6 +1,6 @@
 # OpenMusic for iPhone
 
-OpenMusic's iPhone app: SwiftUI, iOS 26 and later. It links `OpenMusicCore`, `YouTubeMusicKit`, `SpotifyKit` and `OpenMusicSync` from the local package. `project.yml` is the XcodeGen spec. The generated `OpenMusic.xcodeproj` is gitignored.
+OpenMusic's iPhone app: SwiftUI, iOS 26 and later. It links `OpenMusicCore`, `YouTubeMusicKit`, `SpotifyKit`, `SoundCloudKit` and `SonglessHubKit` from the local package. `project.yml` is the XcodeGen spec. The generated `OpenMusic.xcodeproj` is gitignored.
 
 ## Install on your iPhone
 
@@ -27,8 +27,8 @@ Open the project as above, pick an iPhone simulator and press Run. Launch argume
 
 - `-OpenMusicMock YES`: made-up sample data, no network. `-OpenMusicSignedOut YES` with it shows the signed-out state.
 - `-OpenMusicScreen <name>`: opens one screen (see `App/SnapshotDriver.swift` for the names).
-- `-OpenMusicSelfTest live`, `-OpenMusicSyncDeviceName "<name>"`.
-- Debug builds only, read from the command line and never from saved defaults: `-OpenMusicSyncSelfTest YES` (sync log, `openmusic://test/…` commands and the probe's fake test sign-ins, see `Sync/SyncSelfTest.swift`) and `-OpenMusicOpenURL <link>` (opens an `openmusic://` link at once, during launch). Release builds compile none of this.
+- `-OpenMusicSelfTest live`.
+- Debug builds only, read from the command line and never from saved defaults: `-OpenMusicOpenURL <link>` (opens an `openmusic://` link at once, during launch). Release builds compile none of this.
 
 The maintainers drive the same builds on a remote Mac with `scripts/ios.sh` ([docs/maintainers.md](../docs/maintainers.md#build-mac)).
 
@@ -43,21 +43,20 @@ The maintainers drive the same builds on a remote Mac with `scripts/ios.sh` ([do
 | `OpenMusic/Pages/` | Home, New, See All, album, artist, playlist, search, library. |
 | `OpenMusic/Player/` | Mini player, Now Playing (scrubber, transport, volume, AirPlay), lyrics, queue. |
 | `OpenMusic/Settings/` | Accounts and playback settings. |
-| `OpenMusic/Sync/` | OpenMusic Sync: `SyncHub` (service, coordinator, sign-in transfers, settings), Settings › Sync, account sign-in and device approval, the Devices sheet and the "Continue from" banner. |
+| `OpenMusic/Hub/` | The Songless Hub: `HubSession` (pairing, presence, remote control, moving playback), Settings › Devices & Hub, the devices views. |
+| `OpenMusic/Onboarding/` | The first-run flow ([docs/onboarding.md](../docs/onboarding.md)). |
 
-## Sync
+## Devices: the Songless Hub
 
-`AppModel.launch()` creates `SyncHub` after the providers restored their sessions (not with `-OpenMusicMock`). Sync is an OpenMusic account: sign in with an email code or Continue with Apple or Google (Clerk's web sign-in in a browser sheet, back through `openmusic://oauth-callback`), from the first-run flow or Settings › Sync (`OpenMusic/Sync/AccountViews.swift`). The sync socket opens only once the account is signed in. The first device of an account creates the library key; a later device waits for approval on a device that has it, after both show the same six-digit code, and until then a quiet banner stays on Home. `SyncHub` starts `SyncCoordinator` on the one player, registers `YouTubeMusicSignInTransfer` and `SpotifySignInTransfer` (a Spotify refresh that Spotify refuses first looks for the token another device rotated), binds `PlaybackSettings` and recent searches, and passes scene-phase changes to `setForeground`, which also retries a sign-in or registration that failed while offline. YouTube Music counts as playable signed out (`coordinator.canPlay`). The Devices sheet (`OpenMusic/Sync/DevicesViews.swift`) opens from Now Playing: tap a device to send what's playing to it, control one that's playing, or take its music with Play on This iPhone. The "Continue from …" banner above the mini player continues another device's music here in one tap.
+There is no Songless account and no hosted sync on the iPhone. Devices meet through the listener's own Songless Hub
+(`hub/`, wire format in `hub/PROTOCOL.md`): `OpenMusic/Hub/HubSession.swift` pairs with it (Settings › Devices & Hub,
+or a pairing link), shows the other devices, controls them and moves playback between them. The hosted
+Convex/Clerk sync (`OpenMusicSync`) is only in the macOS app now.
 
 The hooks it plugs into, without editing the core screens:
 
-- `model.player` is the one `PlayerController`. Attach `SyncCoordinator` to it.
-- `model.extensions.miniPlayerBanner` (an `AnyView?`) shows just above the mini player on every tab, for example the "Continue from Mac" banner.
-- `model.extensions.nowPlayingAccessory` (an `AnyView?`) shows in Now Playing's bottom bar between AirPlay and the queue button, for example a Devices button.
-- `model.extensions.urlHandlers` get `openmusic://` links first (for example `openmusic://oauth-callback`). Return true to claim one.
-- `AppModel.syncURL` reads `OpenMusicSyncURL` from Info.plist. It defaults to the dev deployment and is set per build with the `OPENMUSIC_SYNC_URL` build setting.
-
-`OpenMusic/Sync/SyncHub.swift` fills these.
+- `model.player` is the one `PlayerController`.
+- `model.extensions.urlHandlers` get `openmusic://` links first (for example a hub pairing link). Return true to claim one.
 
 ## System integration
 

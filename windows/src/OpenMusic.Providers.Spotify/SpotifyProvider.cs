@@ -15,6 +15,9 @@ public sealed class SpotifyProviderOptions
     public Func<bool>? UseConnect { get; init; }
     public Action<string>? Log { get; init; }
     public HttpMessageHandler? Handler { get; init; }
+    /// <summary>Opens the Spotify app on this PC on a <c>spotify:track:…</c> link, so it joins Connect when no device is
+    /// active (iOS <c>SpotifyWaker</c>). True when it opened.</summary>
+    public Func<string, Task<bool>>? WakeApp { get; init; }
 }
 
 /// <summary>
@@ -46,6 +49,7 @@ public sealed class SpotifyProvider : IMusicProvider
         _store = options.Store;
         _log = options.Log;
         _lrcLib = options.LrcLib ?? new LrcLibClient();
+        WakeApp = options.WakeApp;
         _context = SynchronizationContext.Current;
         Api = new SpotifyApi(_store, _log, options.Handler);
         Api.Revoked = () => SetStatus(AuthStatus.SignedOut);
@@ -54,6 +58,7 @@ public sealed class SpotifyProvider : IMusicProvider
 
     public ProviderId Id => ProviderId.Spotify;
     public SpotifyApi Api { get; }
+    internal Func<string, Task<bool>>? WakeApp { get; }
     public SpotifyConnectEngine Engine { get; }
     public IPlaybackEngine PlaybackEngine => Engine;
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -63,7 +68,7 @@ public sealed class SpotifyProvider : IMusicProvider
     public ProviderCapabilities Capabilities => _status.IsSignedIn
         ? ProviderCapabilities.Search | ProviderCapabilities.Home | ProviderCapabilities.Explore | ProviderCapabilities.Library | ProviderCapabilities.Lyrics
           | ProviderCapabilities.SyncedLyrics | ProviderCapabilities.Radio | ProviderCapabilities.Like | ProviderCapabilities.PlaylistEditing
-          | ProviderCapabilities.Follow | ProviderCapabilities.Playback | ProviderCapabilities.PlaylistInsert
+          | ProviderCapabilities.Follow | ProviderCapabilities.Playback | ProviderCapabilities.PlaylistInsert | ProviderCapabilities.PlaylistReorder
         : ProviderCapabilities.None;
 
     public int? PlaylistEditBatchSize => 100;
@@ -614,6 +619,23 @@ public sealed class SpotifyProvider : IMusicProvider
         return InsertAsync(tracks, playlistId, position, ct);
     }
 
+    /// <summary>Moves the song at <paramref name="from"/> to end up at <paramref name="to"/>, after checking it's still
+    /// <paramref name="track"/> there (one item read).</summary>
+    public async Task MoveAsync(Track track, string playlistId, int from, int to, CancellationToken ct = default)
+    {
+        if (from == to) return;
+        var here = await Api.GetAsync($"playlists/{playlistId}/items",
+            Q(("offset", from.ToString(CultureInfo.InvariantCulture)), ("limit", "1"), ("fields", "items(item(uri),track(uri))")), ct).ConfigureAwait(false);
+        JsonElement? first = null;
+        if (here.Prop("items") is { ValueKind: JsonValueKind.Array } items)
+            foreach (var i in items.EnumerateArray()) { first = i; break; }
+        var uri = first is { ValueKind: JsonValueKind.Object } f ? (f.Prop("item") ?? f.Prop("track"))?.Str("uri") : null;
+        if (uri != SpotifyMapping.Uri(track)) throw PlaylistEditException.Changed();
+        // insert_before counts in the list before the move.
+        var json = $"{{\"range_start\":{from},\"range_length\":1,\"insert_before\":{(to > from ? to + 1 : to)}}}";
+        await Api.SendAsync(HttpMethod.Put, $"playlists/{playlistId}/items", json: json, ct: ct).ConfigureAwait(false);
+    }
+
     public async Task RemoveAsync(IReadOnlyList<Track> tracks, string playlistId, CancellationToken ct = default)
     {
         foreach (var chunk in tracks.Select(SpotifyMapping.Uri).Distinct().Order(StringComparer.Ordinal).Chunk(100))
@@ -727,6 +749,18 @@ public sealed class SpotifyProvider : IMusicProvider
     {
         if (track.Artists.FirstOrDefault()?.Name is not { } artist) return null;
         return await _lrcLib.LyricsAsync(track.Title, artist, track.Album?.Title, track.Duration, ct).ConfigureAwait(false);
+    }
+
+    public async Task<Track> TrackAsync(string id, CancellationToken ct = default) =>
+        SpotifyMapping.Track(await Api.GetAsync("tracks/" + id, Q(("market", "from_token")), ct).ConfigureAwait(false)) ?? throw ProviderException.NotFound();
+
+    /// <summary>Spotify's recently played songs with when each played (Swift: <c>recentPlays</c>), for History.</summary>
+    public async Task<IReadOnlyList<PlayedTrack>> RecentPlaysAsync(int limit = 50, CancellationToken ct = default)
+    {
+        var page = await Api.GetAsync("me/player/recently-played", Q(("limit", N(limit))), ct).ConfigureAwait(false);
+        return Items(page, i => i.Prop("track") is { } t && SpotifyMapping.Track(t) is { } track && i.Str("played_at") is { } text
+            && DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var at)
+            ? new PlayedTrack { Track = track, PlayedAt = at } : null);
     }
 
     // MARK: Building blocks

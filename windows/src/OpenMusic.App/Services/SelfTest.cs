@@ -66,17 +66,8 @@ public static class SelfTest
             case "devices": shell.ShowDevices(); break;
             case "close-devices": shell.CloseDevices(); break;
             case "onboarding":
-                // "onboarding [welcome|music|sync]": the first run at that step.
-                shell.ShowOnboarding(arg switch { "music" => OnboardingView.Step.Music, "sync" => OnboardingView.Step.Sync, _ => OnboardingView.Step.Welcome });
-                break;
-            case "fake-youtube":
-                // "fake-youtube <name>": a test YouTube Music sign-in (needs --test-sign-ins); YouTube itself rejects it.
-                if (services.Sync?.YouTubeTransfer is not { } transfer) throw new InvalidOperationException("no YouTube sign-in transfer");
-                await transfer.ImportSignInAsync(OpenMusic.Providers.YouTube.Sync.YouTubeMusicSignInTransfer.TestPayload(arg.Length > 0 ? arg : "Riley Chen"));
-                break;
-            case "sync-signout":
-                // Signs this PC out of the account (it leaves the device list), so a later run registers it fresh.
-                if (services.Sync is { } s2) await s2.SignOutAsync();
+                // "onboarding [welcome|services|devices]": the first-run setup at that step.
+                shell.ShowOnboarding(arg switch { "services" or "music" => OnboardingView.Step.Services, "devices" => OnboardingView.Step.Devices, _ => OnboardingView.Step.Welcome });
                 break;
             case "front": window.BringToFront(); break;
             case "youtube-signout":
@@ -87,8 +78,6 @@ public static class SelfTest
                 if (Find(arg) is Control focusable) focusable.Focus(FocusState.Keyboard);
                 else throw new InvalidOperationException($"{arg} can't take focus");
                 break;
-            case "openmusic-signin": _ = shell.SignInToOpenMusicAsync(); break;
-            case "server": if (services.Sync is { } s1) _ = OpenMusicSignInDialog.ShowServerAsync(s1); break;
             case "youtube-signin": shell.SignInToYouTube(); break;
             case "shortcuts": _ = Shortcuts.ShowDialogAsync(); break;
             case "close-dialog": Dialogs.Current?.Hide(); break;
@@ -143,11 +132,9 @@ public static class SelfTest
             case "resume": services.Player.Resume(); break;
             case "seek": services.Player.Seek(double.Parse(arg, System.Globalization.CultureInfo.InvariantCulture)); break;
             case "state":
-                var sync = services.Sync;
                 Log.Info($"selftest: state {services.Player.State} \"{services.Player.Current?.Title}\" ({services.Player.Current?.Provider}, \"{services.PlayerViewModel.ServiceName}\") at {services.Player.CurrentTime:F1}s, queue {services.Player.Queue.Count} (up next {services.Player.UpNext.Count}), " +
-                         $"youtube {services.Provider.AuthStatus.State} {services.Provider.AuthStatus.Account?.Name}, openmusic {(sync?.Account.IsSignedIn == true ? "signed in" : "signed out")}, " +
-                         $"registered {sync?.Service.IsRegistered}, key {(sync is null ? "-" : SyncHub.Describe(sync.Service.KeyStatus))}, devices {sync?.Service.Devices.Count}, " +
-                         $"continue {sync?.ContinueSuggestion?.Device.Name ?? "-"}, playback rows {(sync is null ? "-" : string.Join("; ", sync.Service.Playback.Values.Select(r => $"{sync.DeviceName(r.DeviceId)}: {r.Track?.Title ?? "(sealed)"} playing={r.Anchor.IsPlaying}")))}, lyrics {services.PlayerViewModel.LyricLines.Count} line(s) at {services.PlayerViewModel.CurrentLyricIndex}");
+                         $"youtube {services.Provider.AuthStatus.State} {services.Provider.AuthStatus.Account?.Name}, hub {(services.Hub.IsPaired ? services.Hub.State.ToString() : "not paired")}, devices {services.Hub.OtherDevices.Count}, " +
+                         $"lyrics {services.PlayerViewModel.LyricLines.Count} line(s) at {services.PlayerViewModel.CurrentLyricIndex}");
                 break;
             case "bounds": LogBounds(arg); break;
             case "close-suggestions": shell.CloseSuggestions(); break;
@@ -155,16 +142,14 @@ public static class SelfTest
                 foreach (var popup in Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(shell.XamlRoot)) popup.IsOpen = false;
                 break;
             case "close-youtube-signin": YouTubeSignInWindow.CloseOpen(); break;
-            case "continue": shell.SetContinueBarOpen(arg != "off"); break;
             case "place":
                 var xy = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(v => int.Parse(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
                 window.AppWindow.Move(new Windows.Graphics.PointInt32(xy[0], xy[1]));
                 break;
             case "scroll": await ScrollAsync(arg); break;
             case "suggest": await shell.ShowSuggestionsAsync(arg); break;
-            case "preview": Preview(arg); break;
             case "onboarding-state":
-                Log.Info($"selftest: onboarding {(shell.IsOnboarding ? "showing" : "hidden")}, welcomeDone {services.Settings.Values.WelcomeDone}, resume {services.Settings.Values.OnboardingResume ?? "-"}");
+                Log.Info($"selftest: onboarding {(shell.IsOnboarding ? "showing" : "hidden")}, welcomeDone {services.Settings.Values.WelcomeDone}, step {(shell.IsOnboarding ? shell.OnboardingStep.ToString() : "-")}, pending {services.Settings.Values.FirstRunPending}");
                 break;
             case "memory":
                 GC.Collect();
@@ -176,6 +161,10 @@ public static class SelfTest
                 Application.Current.Exit();
                 return false;
             default:
+                if (await SelfTestData.Run(parts[0], arg)) break; // win-n-data
+                if (await SelfTestFlow.Run(parts[0], arg)) break; // win-flow
+                if (await SelfTestParity.Run(parts[0], arg)) break; // win-parity-links
+                if (await SelfTestLyrics.Run(parts[0], arg)) break; // win-par-lyrics
                 Log.Error($"selftest: unknown command {line}");
                 break;
         }
@@ -232,29 +221,6 @@ public static class SelfTest
         Log.Info($"selftest: scrolled to {scroller.VerticalOffset:F0} of {scroller.ScrollableHeight:F0}");
     }
 
-    /// <summary>The account dialogs with sample data (no account or second device needed), for screenshots.</summary>
-    private static void Preview(string line)
-    {
-        var holder = new OpenMusic.Sync.DeviceId("PREVIEW-HOLDER");
-        // "preview allow Riley's PC|033968": the holder's prompt for that device and code.
-        var (what, extra) = line.Split(' ', 2) is { Length: 2 } wl ? (wl[0], wl[1].Split('|')) : (line, Array.Empty<string>());
-        switch (what)
-        {
-            case "signin": _ = OpenMusicSignInDialog.ShowPreviewAsync("email"); break;
-            case "signin-code": _ = OpenMusicSignInDialog.ShowPreviewAsync("code"); break;
-            case "compare": _ = KeyDialogs.CompareAsync(null, new OpenMusic.Sync.KeyComparison("588783", holder, "Riley's iPhone", Allowed: false, Confirmed: false)); break;
-            case "approve":
-                ShellPage.Current.ShowOnboarding(OnboardingView.Step.Sync);
-                ShellPage.Current.OnboardingPreviewApprove("Riley's iPhone", "588783");
-                break;
-            case "allow":
-                var device = new OpenMusic.Sync.SyncDevice { Id = holder, Name = extra.ElementAtOrDefault(0) ?? "Riley's MacBook Pro", Platform = OpenMusic.Core.Sync.DevicePlatform.Mac, Model = "MacBookPro18,3", AppVersion = "1.0" };
-                _ = KeyDialogs.AllowAsync(null, new OpenMusic.Sync.KeyRequest(device, extra.ElementAtOrDefault(1) ?? "204617", "preview"));
-                break;
-            default: throw new InvalidOperationException($"no preview {what}");
-        }
-    }
-
     /// <summary>Opens the right-click menu of the first song row (or card) on the page.</summary>
     private static void OpenMenu(string what)
     {
@@ -291,6 +257,9 @@ public static class SelfTest
         var target = Find(id);
         var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(target);
         if (peer?.GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Invoke) is Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider invoke) invoke.Invoke();
+        // A radio or toggle menu item (Sort By, a service) picks itself as a click does.
+        else if (target is RadioMenuFlyoutItem radio) radio.IsChecked = true;
+        else if (peer?.GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Toggle) is Microsoft.UI.Xaml.Automation.Provider.IToggleProvider toggle) toggle.Toggle();
         else throw new InvalidOperationException($"{id} can't be invoked");
     }
 

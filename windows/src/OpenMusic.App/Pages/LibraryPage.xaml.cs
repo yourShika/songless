@@ -10,33 +10,48 @@ using static OpenMusic.App.Pages.PageParts;
 namespace OpenMusic.App.Pages;
 
 /// <summary>
-/// Library: shortcuts into the service's library (Liked Songs, Songs, Albums, Artists, Recently Added, New, Radio), then
-/// the listener's playlists: Songless's own first (they mix services), then the service account's.
+/// Library: shortcuts into the service's library (Liked Songs, Songs, Albums, Artists, Recently Added), then the
+/// listener's playlists: Songless's own first (they mix services), then each service account's. (New Releases and Radio
+/// are things to discover, not the listener's: they're under Search.)
 /// </summary>
 public sealed partial class LibraryPage : Page
 {
     private readonly StackPanel _content = new() { Padding = (Thickness)Application.Current.Resources["PagePadding"] };
-    private readonly WrapGrid _playlists = new() { ItemWidth = 188, Spacing = 4 };
+    private readonly WrapGrid _playlists = new() { ItemWidth = 188, Spacing = 4, Justify = true };
     private int _generation;
 
     public LibraryPage()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         NavigationCacheMode = NavigationCacheMode.Disabled;
         Content = new ScrollViewer { Content = _content };
-        Unloaded += (_, _) => App.Services.Mixes.Changed -= Redraw;
-        Loaded += (_, _) => App.Services.Mixes.Changed += Redraw;
+        Unloaded += (_, _) =>
+        {
+            App.Services.Mixes.Changed -= Redraw;
+            MediaMenus.SavedChanged -= OnSavedChanged;
+        };
+        Loaded += (_, _) =>
+        {
+            App.Services.Mixes.Changed += Redraw;
+            MediaMenus.SavedChanged += OnSavedChanged;
+        };
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e) => Redraw();
 
     private void Redraw() => _ = DrawAsync();
 
+    /// <summary>A playlist added to or removed from a library: the lists as they are now.</summary>
+    private void OnSavedChanged(MediaItem item, bool saved)
+    {
+        if (item is MediaItem.PlaylistItem) Redraw();
+    }
+
     private async Task DrawAsync()
     {
         var generation = ++_generation;
         var services = App.Services;
-        var provider = services.Provider;
         _content.Children.Clear();
         _content.Children.Add(Title(Strings.Get("Tab_Library", "Library")));
 
@@ -44,7 +59,8 @@ public sealed partial class LibraryPage : Page
         var sea = Color.FromArgb(255, 0x2F, 0x8C, 0x88);
         void Tile(string glyph, string key, string english, Color tint, string tag) =>
             tiles.Children.Add(PageParts.Tile(glyph, Strings.Get(key, english), tint, () => ShellPage.Current.Navigate(tag)));
-        if (provider.IsSignedIn)
+        // Liked Songs, Songs, Albums and Artists merge every signed-in service's library.
+        if (ServiceSets.Library.Count > 0)
         {
             Tile("", "LikedSongs", "Liked Songs", Color.FromArgb(255, 0x6B, 0x4E, 0xE6), "liked");
             Tile("", "Songs", "Songs", sea, "songs");
@@ -52,8 +68,6 @@ public sealed partial class LibraryPage : Page
             Tile("", "Artists", "Artists", Color.FromArgb(255, 0x3B, 0x7B, 0xC2), "artists");
             Tile("", "RecentlyAdded", "Recently Added", Color.FromArgb(255, 0x8C, 0x3B, 0x6E), "recent");
         }
-        Tile("", "Tab_New", "New", Color.FromArgb(255, 0xB8, 0x8A, 0x1E), "new");
-        if (provider.Capabilities.HasFlag(ProviderCapabilities.Radio)) Tile("", "Radio", "Radio", Color.FromArgb(255, 0x3F, 0x6B, 0x6F), "radio");
         _content.Children.Add(tiles);
 
         var header = new Grid { Margin = new Thickness(0, 28, 0, 10) };
@@ -81,7 +95,7 @@ public sealed partial class LibraryPage : Page
         foreach (var mix in services.Mixes.Sorted)
         {
             var m = mix;
-            var card = Card(MixCover(m, 172), m.Title, Songs(m.Tracks.Count), () => ShellPage.Current.Navigate("mix", m.Id.ToString()), ServiceMarks(m.Services, 11));
+            var card = Card(MixCover(m, 172), m.Title, Songs(m.Tracks.Count), () => ShellPage.Current.Navigate("mix", m.Id.ToString()), MixMarks(m));
             card.ContextFlyout = MediaMenus.ForMix(m);
             _playlists.Children.Add(card);
         }
@@ -90,25 +104,37 @@ public sealed partial class LibraryPage : Page
                 "Make a playlist here and put songs from YouTube Music, Spotify and SoundCloud in it, side by side.")));
 
         // Every signed-in service's own playlists, after Songless's.
-        foreach (var service in services.Providers.Where(p => p.IsSignedIn && p.Capabilities.HasFlag(ProviderCapabilities.Library)).ToList())
+        var failed = new List<string>();
+        foreach (var service in LibraryPlaylists.Services)
         {
             try
             {
-                var page = await services.Cache.GetAsync($"library:playlists:{service.Id.RawValue()}", () => service.LibraryAsync(LibraryKind.Playlists, null));
+                var items = await LibraryPlaylists.LoadAsync(service);
                 if (generation != _generation) return;
-                foreach (var item in page.Items.OfType<MediaItem.PlaylistItem>().Where(p => !p.Playlist.IsLikedSongs))
+                foreach (var item in items)
                 {
                     var p = item.Playlist;
                     var art = new Controls.ArtworkView { Source = p.Artwork?.Url(300), Pixels = 172, Width = 172, Height = 172, CornerRadius = new CornerRadius(8) };
                     var card = Card(art, p.Title, p.Owner ?? service.Id.DisplayName(), () => ShellPage.Current.Navigate("playlist", AppServices.PageId(p.Provider, p.ProviderID)), BrandMarks.For(service.Id, 11));
-                    card.ContextFlyout = MediaMenus.For(item);
+                    card.ContextFlyout = MediaMenus.For(item, inLibrary: true);
                     _playlists.Children.Add(card);
                 }
             }
             catch (Exception e)
             {
                 Log.Error($"library playlists ({service.Id.DisplayName()}): {e.Message}");
+                if (generation != _generation) return;
+                failed.Add(service.Id.DisplayName());
             }
         }
+        // Say so, with Try Again, rather than leave a service's playlists silently missing.
+        if (failed.Count > 0)
+            ShellPage.Current.ShowPageError(Strings.F("Couldn't load your playlists on {0}", string.Join(", ", failed)),
+                Strings.T("Check your connection, then try again."), Strings.T("Try Again"), () =>
+                {
+                    LibraryPlaylists.Forget();
+                    Redraw();
+                    return Task.CompletedTask;
+                });
     }
 }

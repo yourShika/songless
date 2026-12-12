@@ -61,6 +61,114 @@ public final class PlaybackSettings {
         CrossfadeStyle(curve: crossfadeCurve, gaplessAlbums: gaplessAlbums, fadeOnPause: fadeOnPause, skipSilence: skipSilence)
     }
 
+    /// Flow: songs blend into each other like a mix (beats matched, filters, echo) instead of a plain crossfade.
+    public var flow: Bool {
+        didSet { defaults.set(flow, forKey: Key.flow); changed() }
+    }
+
+    /// Marks on the progress bar where Flow's transition into the next song starts and ends.
+    public var flowMarker: Bool {
+        didSet { defaults.set(flowMarker, forKey: Key.flowMarker); changed() }
+    }
+
+    /// The transition Flow uses unless a song has its own.
+    public var flowDefault: TransitionChoice {
+        didSet { defaults.set(try? JSONEncoder().encode(flowDefault), forKey: Key.flowDefault); changed() }
+    }
+
+    /// Transitions picked for single songs (how each one goes into whatever comes next), by song id.
+    public private(set) var transitions: [String: TransitionChoice] {
+        didSet { defaults.set(try? JSONEncoder().encode(transitions), forKey: Key.transitions); changed() }
+    }
+
+    public func transition(after trackID: String) -> TransitionChoice? { transitions[trackID] }
+
+    /// Past 2000 one set pushes out the oldest other one; a reset pushes out nothing (the hub's ledger tells the two
+    /// apart that way, also over the cap, where a restored backup can leave the list).
+    public func setTransition(_ choice: TransitionChoice?, after trackID: String) {
+        transitions[trackID] = choice
+        if choice != nil, transitions.count > 2000, let first = transitions.keys.first(where: { $0 != trackID }) {
+            transitions[first] = nil
+        }
+    }
+
+    /// Transitions made in the editor for one pair of songs (this one into that one), by "a>b".
+    public private(set) var pairTransitions: [String: TransitionChoice] {
+        didSet { defaults.set(try? JSONEncoder().encode(pairTransitions), forKey: Key.pairTransitions); changed() }
+    }
+
+    public static func pairKey(_ a: String, _ b: String) -> String { a + ">" + b }
+
+    public func transition(from a: String, to b: String) -> TransitionChoice? { pairTransitions[Self.pairKey(a, b)] }
+
+    /// Past 5000 one set pushes out the oldest other one; a reset pushes out nothing (as `setTransition(_:after:)`).
+    public func setTransition(_ choice: TransitionChoice?, from a: String, to b: String) {
+        let key = Self.pairKey(a, b)
+        pairTransitions[key] = choice
+        if choice != nil, pairTransitions.count > 5000, let first = pairTransitions.keys.first(where: { $0 != key }) {
+            pairTransitions[first] = nil
+        }
+    }
+
+    /// Sets several transitions at once, by song id and by pair key (`pairKey`); nil resets one. One save each (another
+    /// device's through the hub). Past the caps the oldest others go first, as in `setTransition`, and only to make room:
+    /// a list a restored backup left over the cap doesn't shrink here.
+    public func setTransitions(songs: [String: TransitionChoice?], pairs: [String: TransitionChoice?]) {
+        if !songs.isEmpty {
+            let merged = Self.merged(transitions, songs, cap: 2000)
+            if merged != transitions { transitions = merged }
+        }
+        if !pairs.isEmpty {
+            let merged = Self.merged(pairTransitions, pairs, cap: 5000)
+            if merged != pairTransitions { pairTransitions = merged }
+        }
+    }
+
+    private static func merged(_ base: [String: TransitionChoice], _ changes: [String: TransitionChoice?],
+                               cap: Int) -> [String: TransitionChoice] {
+        var all = base
+        for (key, choice) in changes { all[key] = choice }
+        while all.count > max(cap, base.count), let first = all.keys.first(where: { changes.index(forKey: $0) == nil }) ?? all.keys.first {
+            all[first] = nil
+        }
+        return all
+    }
+
+    /// Whether a song has an edited transition into any other.
+    public func hasPairTransition(from a: String) -> Bool {
+        let prefix = a + ">"
+        return pairTransitions.keys.contains { $0.hasPrefix(prefix) }
+    }
+
+    /// Playlists (and albums) played in Flow: their songs blend like a mix even with Flow off for everything else.
+    public private(set) var flowPlaylists: Set<String> {
+        didSet { defaults.set(Array(flowPlaylists), forKey: Key.flowPlaylists); changed() }
+    }
+
+    /// The key a playlist is kept under: its service and id.
+    public static func playlistKey(_ context: PlaybackContext) -> String? {
+        guard let id = context.id else { return nil }
+        return (context.provider?.rawValue ?? "") + "|" + id
+    }
+
+    public func isFlowOn(_ context: PlaybackContext?) -> Bool {
+        guard let context, let key = Self.playlistKey(context) else { return false }
+        return flowPlaylists.contains(key)
+    }
+
+    public func setFlow(_ on: Bool, for context: PlaybackContext) {
+        guard let key = Self.playlistKey(context) else { return }
+        if on { flowPlaylists.insert(key) } else { flowPlaylists.remove(key) }
+    }
+
+    /// The transition from `a` into `b`: the one edited for the pair, the one picked for `a`, else the default when
+    /// Flow is on (everywhere, or for the playlist that plays).
+    public func resolvedTransition(from a: String, to b: String?, in context: PlaybackContext?) -> TransitionChoice? {
+        if let b, let pair = transition(from: a, to: b) { return pair }
+        if let own = transition(after: a) { return own }
+        return flow || isFlowOn(context) ? flowDefault : nil
+    }
+
     /// Player volume, 0...1.
     public var volume: Float {
         get { volumeStorage }
@@ -90,20 +198,95 @@ public final class PlaybackSettings {
         static let gaplessAlbums = "playback.gaplessAlbums"
         static let fadeOnPause = "playback.fadeOnPause"
         static let skipSilence = "playback.skipSilence"
+        static let flowMarker = "playback.flowMarker"
+        static let flow = "playback.flow"
+        static let flowDefault = "playback.flowDefault"
+        static let transitions = "playback.transitions"
+        static let pairTransitions = "playback.pairTransitions"
+        static let flowPlaylists = "playback.flowPlaylists"
     }
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        normalizeVolume = defaults.object(forKey: Key.normalize) as? Bool ?? true
-        crossfadeStorage = max(0, min(12, defaults.object(forKey: Key.crossfade) == nil ? 0 : defaults.double(forKey: Key.crossfade)))
-        outputDeviceUID = defaults.string(forKey: Key.outputDevice)
-        autoplay = defaults.object(forKey: Key.autoplay) as? Bool ?? true
-        sleepTimerMinutes = defaults.object(forKey: Key.sleepMinutes) == nil ? 30 : defaults.integer(forKey: Key.sleepMinutes)
-        volumeStorage = max(0, min(1, defaults.object(forKey: Key.volume) == nil ? 0.8 : defaults.float(forKey: Key.volume)))
-        crossfadeCurve = defaults.string(forKey: Key.curve).flatMap(CrossfadeCurve.init(rawValue:)) ?? .smooth
-        gaplessAlbums = defaults.object(forKey: Key.gaplessAlbums) as? Bool ?? true
-        fadeOnPause = defaults.object(forKey: Key.fadeOnPause) as? Bool ?? false
-        skipSilence = defaults.object(forKey: Key.skipSilence) as? Bool ?? false
+        let s = Stored(defaults)
+        normalizeVolume = s.normalizeVolume
+        crossfadeStorage = s.crossfadeSeconds
+        outputDeviceUID = s.outputDeviceUID
+        autoplay = s.autoplay
+        sleepTimerMinutes = s.sleepTimerMinutes
+        volumeStorage = s.volume
+        crossfadeCurve = s.crossfadeCurve
+        gaplessAlbums = s.gaplessAlbums
+        fadeOnPause = s.fadeOnPause
+        skipSilence = s.skipSilence
+        flowMarker = s.flowMarker
+        flow = s.flow
+        flowDefault = s.flowDefault
+        transitions = s.transitions
+        pairTransitions = s.pairTransitions
+        flowPlaylists = s.flowPlaylists
+    }
+
+    /// Reads every value again from UserDefaults (a restored backup wrote them there). Each one that changed reaches
+    /// the player as a change made in Settings does.
+    public func reload() {
+        let s = Stored(defaults)
+        if normalizeVolume != s.normalizeVolume { normalizeVolume = s.normalizeVolume }
+        if crossfadeStorage != s.crossfadeSeconds { crossfadeSeconds = s.crossfadeSeconds }
+        if outputDeviceUID != s.outputDeviceUID { outputDeviceUID = s.outputDeviceUID }
+        if autoplay != s.autoplay { autoplay = s.autoplay }
+        if sleepTimerMinutes != s.sleepTimerMinutes { sleepTimerMinutes = s.sleepTimerMinutes }
+        if volumeStorage != s.volume { volume = s.volume }
+        if crossfadeCurve != s.crossfadeCurve { crossfadeCurve = s.crossfadeCurve }
+        if gaplessAlbums != s.gaplessAlbums { gaplessAlbums = s.gaplessAlbums }
+        if fadeOnPause != s.fadeOnPause { fadeOnPause = s.fadeOnPause }
+        if skipSilence != s.skipSilence { skipSilence = s.skipSilence }
+        if flowMarker != s.flowMarker { flowMarker = s.flowMarker }
+        if flow != s.flow { flow = s.flow }
+        if flowDefault != s.flowDefault { flowDefault = s.flowDefault }
+        if transitions != s.transitions { transitions = s.transitions }
+        if pairTransitions != s.pairTransitions { pairTransitions = s.pairTransitions }
+        if flowPlaylists != s.flowPlaylists { flowPlaylists = s.flowPlaylists }
+    }
+
+    /// What UserDefaults holds, with the defaults for what it doesn't.
+    @MainActor
+    private struct Stored {
+        var normalizeVolume: Bool
+        var crossfadeSeconds: Double
+        var outputDeviceUID: String?
+        var autoplay: Bool
+        var sleepTimerMinutes: Int
+        var volume: Float
+        var crossfadeCurve: CrossfadeCurve
+        var gaplessAlbums: Bool
+        var fadeOnPause: Bool
+        var skipSilence: Bool
+        var flowMarker: Bool
+        var flow: Bool
+        var flowDefault: TransitionChoice
+        var transitions: [String: TransitionChoice]
+        var pairTransitions: [String: TransitionChoice]
+        var flowPlaylists: Set<String>
+
+        init(_ defaults: UserDefaults) {
+            normalizeVolume = defaults.object(forKey: Key.normalize) as? Bool ?? true
+            crossfadeSeconds = max(0, min(12, defaults.object(forKey: Key.crossfade) == nil ? 0 : defaults.double(forKey: Key.crossfade)))
+            outputDeviceUID = defaults.string(forKey: Key.outputDevice)
+            autoplay = defaults.object(forKey: Key.autoplay) as? Bool ?? true
+            sleepTimerMinutes = defaults.object(forKey: Key.sleepMinutes) == nil ? 30 : defaults.integer(forKey: Key.sleepMinutes)
+            volume = max(0, min(1, defaults.object(forKey: Key.volume) == nil ? 0.8 : defaults.float(forKey: Key.volume)))
+            crossfadeCurve = defaults.string(forKey: Key.curve).flatMap(CrossfadeCurve.init(rawValue:)) ?? .smooth
+            gaplessAlbums = defaults.object(forKey: Key.gaplessAlbums) as? Bool ?? true
+            fadeOnPause = defaults.object(forKey: Key.fadeOnPause) as? Bool ?? false
+            skipSilence = defaults.object(forKey: Key.skipSilence) as? Bool ?? false
+            flowMarker = defaults.object(forKey: Key.flowMarker) as? Bool ?? true
+            flow = defaults.object(forKey: Key.flow) as? Bool ?? false
+            flowDefault = defaults.data(forKey: Key.flowDefault).flatMap { try? JSONDecoder().decode(TransitionChoice.self, from: $0) } ?? TransitionChoice()
+            transitions = defaults.data(forKey: Key.transitions).flatMap { try? JSONDecoder().decode([String: TransitionChoice].self, from: $0) } ?? [:]
+            pairTransitions = defaults.data(forKey: Key.pairTransitions).flatMap { try? JSONDecoder().decode([String: TransitionChoice].self, from: $0) } ?? [:]
+            flowPlaylists = Set(defaults.stringArray(forKey: Key.flowPlaylists) ?? [])
+        }
     }
 
     private func changed() { onChange?() }

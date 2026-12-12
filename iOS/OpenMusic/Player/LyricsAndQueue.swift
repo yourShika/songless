@@ -32,9 +32,18 @@ struct LyricsPane: View {
                                 .transition(.opacity)
                         }
                     }
-                    .overlay(alignment: .topTrailing) { KaraokeButton().offset(x: 8) }
+                    .overlay(alignment: .topTrailing) {
+                        VStack(spacing: 0) {
+                            KaraokeButton()
+                            ShareLyricsButton(track: track, lyrics: lyrics, accent: accent)
+                        }
+                        .offset(x: 8)
+                    }
                 } else {
                     PlainLyrics(lyrics: lyrics)
+                        .overlay(alignment: .topTrailing) {
+                            ShareLyricsButton(track: track, lyrics: lyrics, accent: accent).offset(x: 8)
+                        }
                 }
             case .loaded:
                 message(title: "No Lyrics", detail: Text("Lyrics aren't available for this song."))
@@ -351,12 +360,17 @@ private struct PlainLyrics: View {
 /// Not a `List`: its reorder lifts a snapshot of the cell on an opaque background, a dark slab over this backdrop.
 struct QueuePane: View {
     @Environment(AppModel.self) private var model
+    @State private var showsPlayed = false
 
     var body: some View {
         let player = model.player
         let upNext = Array(player.upNext)
+        let played = Array(player.queue.prefix(player.currentIndex ?? 0).suffix(50))
         VStack(spacing: 10) {
             QueueToggles()
+            if !played.isEmpty {
+                PlayedBefore(entries: played, expanded: $showsPlayed)
+            }
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Playing Next").font(.headline).foregroundStyle(.white)
@@ -368,15 +382,49 @@ struct QueuePane: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 Spacer()
+                if let current = player.current, !upNext.isEmpty {
+                    // How this song goes into the next one (Flow).
+                    TransitionMenu(track: current)
+                        .labelStyle(.iconOnly)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .frame(width: 36, height: 30)
+                        .accessibilityLabel("Transition into the Next Song")
+                }
+                if let current = player.current {
+                    Menu {
+                        // The current song and what follows; with Played Before shown, those too.
+                        Button("Save Queue as Playlist", systemImage: "text.badge.plus") {
+                            let tracks = (showsPlayed ? played.map(\.track) : []) + [current] + upNext.map(\.track)
+                            let title = player.currentContext.flatMap { $0.kind == .autoplay || $0.title.isEmpty ? nil : String(localized: "\($0.kind == .radio ? TitleNoise.display($0.title) : $0.title) Queue", bundle: .app) }
+                                ?? String(localized: "Queue of \(Date().formatted(date: .abbreviated, time: .omitted))", bundle: .app)
+                            let mix = model.mixes.create(title: title, tracks: tracks)
+                            model.show(AppModel.Toast(text: String(localized: "Saved as \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .frame(width: 32, height: 30)
+                            .contentShape(.rect)
+                    }
+                    .accessibilityLabel("Queue Options")
+                }
                 if !upNext.isEmpty {
-                    Button("Clear") { withAnimation { _ = player.clearUpNext(includingAutoplay: true) } }
+                    Button("Clear") {
+                        let cleared = withAnimation { player.clearUpNext(includingAutoplay: true) }
+                        if let cleared {
+                            model.show(AppModel.Toast(text: String(localized: "Queue cleared", bundle: .app), symbol: "xmark.circle.fill",
+                                                      undo: { [player] in withAnimation { player.restoreUpNext(cleared) } }))
+                        }
+                    }
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white.opacity(0.8))
                 }
             }
             .padding(.top, 4)
             if upNext.isEmpty {
-                Text(model.playback.settings.autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing up next.")
+                Text(model.playback.settings.autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing playing next.")
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.6))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -388,6 +436,70 @@ struct QueuePane: View {
     }
 }
 
+/// The songs before the current one in this queue, folded away by default; tap one to go back to it.
+private struct PlayedBefore: View {
+    let entries: [QueueEntry]
+    @Binding var expanded: Bool
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                withAnimation(.snappy) { expanded.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Text("Played Before").font(.headline).foregroundStyle(.white)
+                    Text(verbatim: "\(entries.count)").font(.subheadline).foregroundStyle(.white.opacity(0.5))
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .rotationEffect(.degrees(expanded ? 180 : 0))
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(expanded ? Text("Shown") : Text("Hidden"))
+            if expanded {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(entries, id: \.uid) { entry in
+                                Button {
+                                    model.player.jump(to: entry.uid)
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        ArtworkView(artwork: entry.track.artwork, points: 36)
+                                            .frame(width: 36, height: 36)
+                                            .clipShape(.rect(cornerRadius: 5))
+                                        VStack(alignment: .leading, spacing: 0) {
+                                            Text(entry.track.displayTitle).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
+                                            Text(entry.track.artistLine).font(.footnote).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
+                                        }
+                                        Spacer(minLength: 0)
+                                    }
+                                    .padding(.vertical, 5)
+                                    .contentShape(.rect)
+                                }
+                                .buttonStyle(.plain)
+                                .id(entry.uid)
+                                .contextMenu {
+                                    Button("Play Now", systemImage: "play") { model.player.jump(to: entry.uid) }
+                                }
+                            }
+                        }
+                    }
+                    .frame(maxHeight: 190)
+                    .scrollIndicators(.hidden)
+                    // The latest one, right above the current song, in view.
+                    .onAppear { if let last = entries.last { proxy.scrollTo(last.uid, anchor: .bottom) } }
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+    }
+}
+
 private struct ReorderableQueue: View {
     let entries: [QueueEntry]
     @Environment(AppModel.self) private var model
@@ -396,6 +508,8 @@ private struct ReorderableQueue: View {
     /// queue changes mid-drag (playback advances, autoplay adds songs) `from` follows the song, and the drag ends
     /// if the song left Up Next.
     @State private var drag: (uid: UUID, from: Int, dy: CGFloat)?
+    /// The row being swiped sideways to remove it, and how far.
+    @State private var swipe: (uid: UUID, dx: CGFloat)?
     /// 58 pt at the default text size, growing with Dynamic Type so two lines of scaled text fit; the reorder math
     /// uses the same height.
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 58
@@ -410,6 +524,16 @@ private struct ReorderableQueue: View {
                     QueueRow(entry: entry, lifted: lifted, divider: offset < entries.count - 1 && !lifted) {
                         handle(entry, at: offset)
                     }
+                    // Swipe left to remove, as in a list; the row slides out of the way and Undo brings it back.
+                    .offset(x: swipe?.uid == uid ? min(0, swipe?.dx ?? 0) : 0)
+                    .background(alignment: .trailing) {
+                        if swipe?.uid == uid {
+                            Image(systemName: "minus.circle.fill").font(.title3).foregroundStyle(.red)
+                                .padding(.trailing, 18)
+                                .opacity(min(1, Double(-(swipe?.dx ?? 0)) / 90))
+                        }
+                    }
+                    .simultaneousGesture(swipeToRemove(uid), including: drag == nil ? .all : .none)
                     .frame(height: rowHeight)
                     .offset(y: lifted ? drag?.dy ?? 0 : shift(for: offset))
                     .zIndex(lifted ? 1 : 0)
@@ -423,15 +547,14 @@ private struct ReorderableQueue: View {
                                 player.moveUpNext(uid: uid, by: -entries.count)
                             }
                         }
+                        TransitionMenu(track: entry.track)
                         Divider()
-                        Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) {
-                            withAnimation { player.removeUpNext([uid], undoManager: nil) }
-                        }
+                        Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) { remove(uid) }
                     }
                     .accessibilityAction(named: "Play Now") { player.jump(to: uid) }
                     .accessibilityAction(named: "Move Up") { player.moveUpNext(uid: uid, by: -1) }
                     .accessibilityAction(named: "Move Down") { player.moveUpNext(uid: uid, by: 1) }
-                    .accessibilityAction(named: "Remove from Queue") { player.removeUpNext([uid], undoManager: nil) }
+                    .accessibilityAction(named: "Remove from Queue") { remove(uid) }
                 }
             }
             .padding(.bottom, 24)
@@ -456,6 +579,34 @@ private struct ReorderableQueue: View {
                 drag = nil
             }
         }
+    }
+
+    /// Takes the song out of the queue and offers Undo.
+    private func remove(_ uid: UUID) {
+        let player = model.player
+        let title = entries.first { $0.uid == uid }?.track.displayTitle ?? ""
+        guard let removed = withAnimation(reduceMotion ? nil : .snappy(duration: 0.25), { player.removeUpNext([uid], undoManager: nil) })
+        else { return }
+        model.show(AppModel.Toast(text: String(localized: "Removed “\(title)”", bundle: .app), symbol: "minus.circle.fill",
+                                  undo: { [player] in withAnimation { player.restoreUpNext(removed) } }))
+    }
+
+    /// A sideways swipe on a row: only when it is clearly sideways, so scrolling the queue still works.
+    private func swipeToRemove(_ uid: UUID) -> some Gesture {
+        DragGesture(minimumDistance: 18)
+            .onChanged { value in
+                guard abs(value.translation.width) > abs(value.translation.height) * 1.5 || swipe?.uid == uid else { return }
+                swipe = (uid, value.translation.width)
+            }
+            .onEnded { value in
+                guard swipe?.uid == uid else { return }
+                if value.translation.width < -90 || value.predictedEndTranslation.width < -220 {
+                    swipe = nil
+                    remove(uid)
+                } else {
+                    withAnimation(.snappy(duration: 0.2)) { swipe = nil }
+                }
+            }
     }
 
     /// Where the dragged row would land now, in `entries`.
@@ -502,23 +653,11 @@ private struct QueueToggles: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let player = model.player
         @Bindable var settings = model.playback.settings
+        // Shuffle and Repeat are in the controls right below; only Autoplay belongs to the queue alone.
         HStack(spacing: 10) {
-            toggle("Shuffle", label: "Shuffle", symbol: "shuffle", isOn: player.shuffle) { player.shuffle.toggle() }
-            toggle(repeatLabel, label: "Repeat", symbol: player.repeatMode == .one ? "repeat.1" : "repeat", isOn: player.repeatMode != .off) {
-                player.repeatMode = player.repeatMode.next
-            }
             // Like a song radio: similar music keeps playing when the queue ends.
             toggle("Autoplay", label: "Autoplay", symbol: "dot.radiowaves.left.and.right", isOn: settings.autoplay) { settings.autoplay.toggle() }
-        }
-    }
-
-    private var repeatLabel: LocalizedStringKey {
-        switch model.player.repeatMode {
-        case .off: "Repeat"
-        case .all: "Repeat All"
-        case .one: "Repeat One"
         }
     }
 
@@ -558,7 +697,7 @@ private struct QueueRow<Handle: Gesture>: View {
                 .frame(width: 44, height: 44)
                 .clipShape(.rect(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 1) {
-                Text(entry.track.title).foregroundStyle(.white).lineLimit(1)
+                Text(entry.track.displayTitle).foregroundStyle(.white).lineLimit(1)
                 Text(entry.track.artistLine).font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
             }
             Spacer(minLength: 0)

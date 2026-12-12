@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Build OpenMusic for iPhone (Release, production sync) on the Mac the iPhone is paired with (OPENMUSIC_DEVICE_HOST)
+# Build OpenMusic for iPhone (Release) on the Mac the iPhone is paired with (OPENMUSIC_DEVICE_HOST)
 # and install it on the iPhone (OPENMUSIC_IPHONE_UDID). Signing needs OPENMUSIC_DEV_IDENTITY, OPENMUSIC_TEAM_ID and
 # OPENMUSIC_PROFILE_UUID; all of these live in scripts/local.env (see scripts/local.env.example).
 #   scripts/install-iphone.sh <password-file>
 # <password-file> holds that Mac's login password; it is deleted when this script exits. Over SSH the login keychain
 # is locked, so codesign fails with errSecInternalComponent until it is unlocked: scripts/iphone-sign.sh does that on
-# the Mac from stdin, never from a command line. See AGENTS.md (iOS and sync).
+# the Mac from stdin, never from a command line. See docs/maintainers.md (Installing on the maintainers' devices).
 set -euo pipefail
 pw="${1:?usage: scripts/install-iphone.sh <file with the login password of the device Mac>}"
 [ -r "$pw" ] || { echo "can't read $pw" >&2; exit 2; }

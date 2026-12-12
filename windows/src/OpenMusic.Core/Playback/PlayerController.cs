@@ -198,9 +198,33 @@ public sealed class PlayerController : INotifyPropertyChanged
     /// <summary>Called once each time a track counts as played (see <see cref="RecentlyPlayed"/>).</summary>
     public Action<PlayedTrack>? OnTrackPlayed { get; set; }
 
+    /// <summary>Private Session: plays aren't added to History (nor passed to <see cref="OnTrackPlayed"/>), as Swift's
+    /// <c>isPrivate</c>.</summary>
+    public bool IsPrivate { get; set; }
+
+    /// <summary>Called with the entries <see cref="RemoveFromHistory"/> and <see cref="ClearHistory"/> took out (the play
+    /// log forgets the same plays) and with the ones <see cref="MergeHistory"/> brought in (undo, a backup).</summary>
+    public Action<IReadOnlyList<PlayedTrack>>? OnHistoryRemoved { get; set; }
+
+    /// <inheritdoc cref="OnHistoryRemoved"/>
+    public Action<IReadOnlyList<PlayedTrack>>? OnHistoryMerged { get; set; }
+
     /// <summary>Asked when a track fails to load: another service's copy to play in its place, or null to skip as usual
     /// (Swift: <c>substitute</c>). The stand-in carries <c>Extra["substituteFor"]</c>, so it is never asked about again.</summary>
     public Func<Track, Exception, Task<Track?>>? Substitute { get; set; }
+
+    /// <summary>Asked for the next song when it belongs to another engine than the one playing: the copy it will play
+    /// from (a Spotify song played from YouTube Music, as the current one is), or null. Given the next song and the
+    /// current one. The copy goes into its queue entry ahead of time, so the playing engine can prepare it and blend
+    /// into it (Flow, crossfade) and hand it over as the song the controller then loads. Asked once per entry (once
+    /// more a minute after an answer of none).</summary>
+    public Func<Track, Track, Task<Track?>>? StandInAhead { get; set; }
+    /// <summary>The entries <see cref="StandInAhead"/> was asked about (in flight or answered).</summary>
+    private readonly HashSet<Guid> _standInAsked = [];
+    /// <summary>The entries whose answer was none once: asked once more after a while (a moment offline, a match that
+    /// failed, YouTube's bot-check pause), not again after that.</summary>
+    private readonly HashSet<Guid> _standInRetried = [];
+    private static readonly TimeSpan StandInRetryDelay = TimeSpan.FromMinutes(1);
 
     /// <summary>Told about every track that failed for good, just before it's skipped (the app shows why).</summary>
     public Action<Track, string>? OnLoadFailure { get; set; }
@@ -1181,8 +1205,54 @@ public sealed class PlayerController : INotifyPropertyChanged
         {
             next = _queue[n].Track;
         }
-        if (next is not null && !ReferenceEquals(Provider(next.Provider)?.PlaybackEngine, engine)) next = null;
+        if (next is not null && !ReferenceEquals(Provider(next.Provider)?.PlaybackEngine, engine))
+        {
+            engine.PrepareNext(null);
+            // After it: a stand-in already known prepares at once (UpdatePrepareNext again).
+            AskStandInAhead(next, engine);
+            return;
+        }
         engine.PrepareNext(next);
+    }
+
+    /// <summary>The next entry plays on another engine: its stand-in, when there will be one, goes into the entry now
+    /// (see <see cref="StandInAhead"/>), and the playing engine prepares it.</summary>
+    private void AskStandInAhead(Track next, IPlaybackEngine engine)
+    {
+        if (StandInAhead is not { } ask || next.Extra.ContainsKey("substituteFor") || Current is not { } current) return;
+        if (NextIndex(_repeatMode == RepeatMode.All) is not { } n || n < 0 || n >= _queue.Count) return;
+        var entry = _queue[n];
+        if (!_standInAsked.Add(entry.Uid)) return;
+        _ = Run();
+        async Task Run()
+        {
+            Track? stand = null;
+            try
+            {
+                stand = await ask(next, current);
+            }
+            catch (Exception)
+            {
+                // None: the song plays (or fails and gets its stand-in) when its turn comes.
+            }
+            if (stand is null)
+            {
+                // None for now: asked once more in a minute (if it is still the next entry then, see UpdatePrepareNext).
+                if (!_standInRetried.Add(entry.Uid)) return;
+                await Task.Delay(StandInRetryDelay);
+                if (_standInAsked.Remove(entry.Uid)) UpdatePrepareNext();
+                return;
+            }
+            var at = _queue.FindIndex(e => e.Uid == entry.Uid);
+            // Only into the entry it was asked for, still holding that song and not loading now, and only a copy the
+            // playing engine plays.
+            if (at < 0 || at == _currentIndex || _queue[at].Track.Id != next.Id
+                || !ReferenceEquals(Provider(stand.Provider)?.PlaybackEngine, engine) || !ReferenceEquals(_activeEngine, engine))
+                return;
+            _queue[at] = _queue[at] with { Track = stand };
+            Notify(PlayerChange.Queue);
+            UpdatePrepareNext();
+        }
     }
 
     private void QueueDidChange()
@@ -1194,6 +1264,8 @@ public sealed class PlayerController : INotifyPropertyChanged
     private void ResetQueueState()
     {
         CancelLoad();
+        _standInAsked.Clear();
+        _standInRetried.Clear();
         _loadToken++;
         _queueGeneration++;
         CancelRadio();
@@ -1497,6 +1569,7 @@ public sealed class PlayerController : INotifyPropertyChanged
         var threshold = Math.Min(30, (length ?? double.PositiveInfinity) / 2);
         if (_listenedSeconds < Math.Max(1, threshold)) return;
         _playRecorded = true;
+        if (IsPrivate) return;
         var played = new PlayedTrack(entry.Track, _scheduler.Now, entry.Context);
         _recentlyPlayed.RemoveAll(p => p.Track.Id == entry.Track.Id);
         _recentlyPlayed.Insert(0, played);
@@ -1538,10 +1611,35 @@ public sealed class PlayerController : INotifyPropertyChanged
     /// <summary>History from a backup: merged with what's here, newest first, one entry per song, capped as usual.</summary>
     public void MergeHistory(IEnumerable<PlayedTrack> played)
     {
-        var merged = _recentlyPlayed.Concat(played).OrderByDescending(p => p.PlayedAt)
+        var incoming = played.ToList();
+        var merged = _recentlyPlayed.Concat(incoming).OrderByDescending(p => p.PlayedAt)
             .DistinctBy(p => p.Track.Id).Take(MaxRecentlyPlayed).ToList();
         SetRecentlyPlayed(merged);
         Notify(PlayerChange.Queue);
+        if (incoming.Count > 0) OnHistoryMerged?.Invoke(incoming);
+    }
+
+    /// <summary>Takes songs out of the history (History › Remove from History). Windows-only for now: the iPhone app has
+    /// no such action, so this adds to the port rather than mirroring Swift.</summary>
+    public void RemoveFromHistory(IEnumerable<string> trackIds)
+    {
+        var ids = trackIds.ToHashSet(StringComparer.Ordinal);
+        var kept = _recentlyPlayed.Where(p => !ids.Contains(p.Track.Id)).ToList();
+        if (kept.Count == _recentlyPlayed.Count) return;
+        var removed = _recentlyPlayed.Where(p => ids.Contains(p.Track.Id)).ToList();
+        SetRecentlyPlayed(kept);
+        Notify(PlayerChange.Queue);
+        OnHistoryRemoved?.Invoke(removed);
+    }
+
+    /// <summary>Empties the history (History › Clear History). <see cref="MergeHistory"/> with the old list undoes it.</summary>
+    public void ClearHistory()
+    {
+        if (_recentlyPlayed.Count == 0) return;
+        var removed = _recentlyPlayed;
+        SetRecentlyPlayed([]);
+        Notify(PlayerChange.Queue);
+        OnHistoryRemoved?.Invoke(removed);
     }
 
     private void SetRecentlyPlayed(List<PlayedTrack> list)

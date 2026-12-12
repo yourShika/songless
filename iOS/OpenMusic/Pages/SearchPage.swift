@@ -21,13 +21,6 @@ struct SearchTab: View {
         }
         // Always shown, also over Recently Searched (a List, which would otherwise tuck the field away until pulled).
         .searchable(text: $model.searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Artists, Songs, Albums and More")
-        .searchScopes($model.searchScope, activation: .onSearchPresentation) {
-            Text("All").tag(SearchScope.all)
-            Text("Songs").tag(SearchScope.songs)
-            Text("Albums").tag(SearchScope.albums)
-            Text("Artists").tag(SearchScope.artists)
-            Text("Playlists").tag(SearchScope.playlists)
-        }
         .searchSuggestions {
             if model.searchText != model.submittedQuery {
                 ForEach(suggestions.queries, id: \.self) { query in
@@ -46,6 +39,12 @@ struct SearchTab: View {
         }
         .onSubmit(of: .search) { model.submitSearch() }
         .onChange(of: model.searchText) { _, text in
+            // A pasted Spotify, YouTube or SoundCloud link opens what it points at.
+            if text.contains("/") || text.hasPrefix("spotify:"), let link = ServiceLink.find(in: text) {
+                model.searchText = ""
+                model.open(link: link)
+                return
+            }
             // Picking a completion fills the field with it: treat that as a submit.
             if suggestions.queries.contains(text) { model.submitSearch() }
             if text.isEmpty { model.submittedQuery = "" }
@@ -114,7 +113,7 @@ private struct SuggestedItemRow: View {
                     .frame(width: 44, height: 44)
                     .clipShape(isArtist ? AnyShape(Circle()) : AnyShape(.rect(cornerRadius: 5)))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(item.title).foregroundStyle(Color.primary).lineLimit(1)
+                    Text(item.displayTitle).foregroundStyle(Color.primary).lineLimit(1)
                     Text(kind + (item.subtitle.map { " · \($0)" } ?? "")).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                 }
             }
@@ -135,12 +134,17 @@ private struct SuggestedItemRow: View {
 
 private struct SearchContent: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.isSearching) private var isSearching
 
     var body: some View {
         @Bindable var model = model
         if model.submittedQuery.isEmpty {
             RecentSearches()
+        } else if model.searchMine {
+            YourMusicContent(query: model.submittedQuery)
+                .safeAreaBar(edge: .top) {
+                    ScopeChips(selection: $model.searchScope, mine: $model.searchMine)
+                        .padding(.bottom, 10)
+                }
         } else {
             Loader(key: "search:\(model.searchScope.rawValue):\(model.submittedQuery)") {
                 try await model.search(model.submittedQuery, scope: model.searchScope)
@@ -155,12 +159,10 @@ private struct SearchContent: View {
                 }
             }
             .id(model.searchScope)
-            // The scopes stay under the field with the results; while the field is active the system shows its own.
+            // The scopes stay under the field with the results, the same capsules while typing and after.
             .safeAreaBar(edge: .top) {
-                if !isSearching {
-                    ScopeChips(selection: $model.searchScope)
-                        .padding(.bottom, 10)
-                }
+                ScopeChips(selection: $model.searchScope, mine: $model.searchMine)
+                    .padding(.bottom, 10)
             }
         }
     }
@@ -170,14 +172,16 @@ private struct SearchContent: View {
 /// instead of squeezing into a segmented control.
 private struct ScopeChips: View {
     @Binding var selection: SearchScope
+    /// Your Music: a chip of its own at the end; picking a scope leaves it.
+    @Binding var mine: Bool
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 10) {
                 ForEach(SearchScope.allCases, id: \.self) { scope in
-                    let on = scope == selection
+                    let on = scope == selection && !mine
                     Button {
-                        withAnimation(.snappy(duration: 0.25)) { selection = scope }
+                        withAnimation(.snappy(duration: 0.25)) { selection = scope; mine = false }
                     } label: {
                         Text(scope.title)
                             .font(.subheadline.weight(.semibold))
@@ -191,12 +195,27 @@ private struct ScopeChips: View {
                     .buttonStyle(PressScale())
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
+                Button {
+                    withAnimation(.snappy(duration: 0.25)) { mine = true }
+                } label: {
+                    Label("Your Music", systemImage: "person.crop.circle")
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .foregroundStyle(mine ? Color.white : Color.primary)
+                        .background(mine ? AnyShapeStyle(Color.songless.gradient) : AnyShapeStyle(.fill.tertiary), in: .capsule)
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(PressScale())
+                .accessibilityAddTraits(mine ? .isSelected : [])
             }
             .padding(.horizontal, Metrics.gutter)
             .padding(.vertical, 2)
         }
         .scrollIndicators(.hidden)
         .sensoryFeedback(.selection, trigger: selection)
+        .sensoryFeedback(.selection, trigger: mine)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Search In")
     }
@@ -234,6 +253,7 @@ private struct RecentSearches: View {
                                 Image(systemName: "clock.arrow.circlepath").foregroundStyle(.secondaryText)
                             }
                         }
+                        .swipeActions { Button("Remove", role: .destructive) { model.forgetRecentSearch(query) } }
                     }
                 } header: {
                     HStack {
@@ -264,7 +284,7 @@ private struct RecentSearches: View {
                         .accessibilityAddTraits(.isHeader)
                 }
             } else if model.recentSearches.isEmpty {
-                TileUnavailableView(title: "Search YouTube Music", symbol: "magnifyingglass",
+                TileUnavailableView(title: "Search Your Music Services", symbol: "magnifyingglass",
                                     message: Text("Find songs, albums, artists and playlists. Lyrics work too."))
                     .frame(minHeight: 360)
                     .listRowSeparator(.hidden)
@@ -299,7 +319,7 @@ private struct TopResults: View {
                         HStack {
                             SectionHeader(title: String(localized: "Songs", bundle: .app))
                             if results.tracks.count > 4 {
-                                Button("See All") { model.searchScope = .songs }.padding(.trailing, Metrics.gutter)
+                                Button("All Songs") { model.searchScope = .songs }.padding(.trailing, Metrics.gutter)
                             }
                         }
                         ForEach(Array(results.tracks.prefix(4).enumerated()), id: \.element.id) { i, track in
@@ -312,7 +332,7 @@ private struct TopResults: View {
                 if !results.artists.isEmpty {
                     VStack(alignment: .leading, spacing: 14) {
                         SectionHeader(title: String(localized: "Artists", bundle: .app))
-                        Carousel { ForEach(results.artists) { ArtistCircle(artist: $0, size: 100) } }
+                        Carousel { ForEach(results.artists) { ArtistCircle(artist: $0) } }
                     }
                 }
                 if !results.albums.isEmpty {
@@ -364,7 +384,7 @@ private struct TopResultCard: View {
                     .frame(width: side, height: side)
                     .clipShape(isArtist ? AnyShape(Circle()) : AnyShape(.rect(cornerRadius: 8)))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(item.title).font(.title3.bold()).foregroundStyle(.primary).lineLimit(2)
+                    Text(item.displayTitle).font(.title3.bold()).foregroundStyle(.primary).lineLimit(2)
                     Text(kind + (item.subtitle.map { " · \($0)" } ?? "")).font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -420,7 +440,8 @@ private struct ScopedResults: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             case .artists:
-                grid { ForEach(results.artists) { ArtistCircle(artist: $0, size: 150) } }
+                // Three a row, like Library › Artists.
+                grid(minimum: 104) { ForEach(results.artists) { ArtistCircle(artist: $0, size: 104) } }
             case .albums:
                 grid { ForEach(results.albums) { ReleaseCard(album: $0, showsServices: results.isMixed, subtitle: $0.artistLine) } }
             case .playlists:
@@ -430,18 +451,25 @@ private struct ScopedResults: View {
         .scrollDismissesKeyboard(.immediately)
     }
 
-    private func grid<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18, alignment: .top)], spacing: 26) { content() }
+    private func grid<C: View>(minimum: CGFloat = 150, @ViewBuilder _ content: () -> C) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: 18, alignment: .top)], spacing: 26) { content() }
             .padding(.horizontal, Metrics.gutter)
             .padding(.top, 14)
             .padding(.bottom, 28)
     }
 }
 
+extension Track {
+    /// The other services a search found this same song on.
+    var alsoOn: [ProviderID] {
+        (extra["alsoOn"] ?? "").split(separator: ",").compactMap { ProviderID(rawValue: String($0)) }
+    }
+}
+
 extension SearchResults {
     /// Results from more than one service: rows and cards say which.
     var isMixed: Bool {
-        let services = Set(tracks.map(\.provider) + albums.map(\.provider) + artists.map(\.provider) + playlists.map(\.provider))
+        let services = Set(tracks.flatMap { [$0.provider] + $0.alsoOn } + albums.map(\.provider) + artists.map(\.provider) + playlists.map(\.provider))
         return services.count > 1
     }
 }

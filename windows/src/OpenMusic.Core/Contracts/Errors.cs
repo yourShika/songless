@@ -55,9 +55,14 @@ public sealed class PlaylistEditException : Exception
 {
     /// <summary>Set for <see cref="UnidentifiedCopies"/>: how many copies carry no entry id.</summary>
     public int? UnidentifiedCount { get; }
-    public bool IsAccountChanged => UnidentifiedCount is null;
+    public bool IsAccountChanged => UnidentifiedCount is null && !IsChanged;
+    /// <summary>Set for <see cref="Changed"/>.</summary>
+    public bool IsChanged { get; private init; }
 
     private PlaylistEditException(int? count, string message) : base(message) => UnidentifiedCount = count;
+
+    /// <summary>The playlist changed on the service since the app loaded it: the song isn't where the app showed it.</summary>
+    public static PlaylistEditException Changed() => new(null, "The playlist changed in the meantime. Open it again and retry.") { IsChanged = true };
 
     /// <summary>Some copies of the songs carry no entry id the service could remove them by (YouTube's <c>setVideoId</c>).</summary>
     public static PlaylistEditException UnidentifiedCopies(int count) =>

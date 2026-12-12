@@ -4,13 +4,14 @@ import SwiftUI
 
 // MARK: - Devices button and sheet
 
-/// Now Playing's Devices button, beside AirPlay: the devices on the hub, and where the music plays.
+/// Now Playing's Devices button, beside AirPlay: the devices on the hub, and where the music plays. Only once this
+/// iPhone is paired with a hub: before, it was a second speaker icon next to AirPlay that led nowhere useful.
 struct HubDevicesButton: View {
     @Environment(AppModel.self) private var model
     @State private var isPresented = false
 
     var body: some View {
-        if let hub = model.hub {
+        if let hub = model.hub, hub.isPaired {
             let elsewhere = hub.remote != nil
             Button { isPresented = true } label: {
                 Image(systemName: elsewhere ? "hifispeaker.and.homepod.fill" : "hifispeaker.and.homepod")
@@ -101,7 +102,7 @@ struct HubDevicesSheet: View {
                 Text("This iPhone").foregroundStyle(here ? Color.songless : .primary)
                 Group {
                     if let track = player.current {
-                        let line = track.artistLine.isEmpty ? track.title : "\(track.title) · \(track.artistLine)"
+                        let line = track.artistLine.isEmpty ? track.displayTitle : "\(track.displayTitle) · \(track.artistLine)"
                         player.isPlaying ? Text(verbatim: line) : Text("Paused: \(line)")
                     } else {
                         Text("Not playing")
@@ -202,11 +203,11 @@ struct RemoteNowPlayingView: View {
                         .scaleEffect(remote.state.isPlaying ? 1 : 0.9)
                         .animation(.spring(response: 0.45, dampingFraction: 0.72), value: remote.state.isPlaying)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .accessibilityLabel("Artwork for \(remote.track.title)")
+                        .accessibilityLabel("Artwork for \(remote.track.displayTitle)")
                 }
                 .padding(.vertical, 24)
                 VStack(alignment: .leading, spacing: 2) {
-                    MarqueeText(text: remote.track.title, font: .title2.weight(.heavy))
+                    MarqueeText(text: remote.track.displayTitle, font: .title2.weight(.heavy))
                     Text(remote.track.artistLine)
                         .font(.body.weight(.medium))
                         .foregroundStyle(.white.opacity(0.65))
@@ -255,7 +256,7 @@ struct RemoteNowPlayingView: View {
             .accessibilityLabel("Close Now Playing")
             VStack(spacing: 2) {
                 Text("PLAYING ON")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.caption2.weight(.bold))
                     .tracking(1.4)
                     .foregroundStyle(.white.opacity(0.6))
                 Label(remote.device.name, systemImage: HubDeviceRow.symbol(remote.device.kind))

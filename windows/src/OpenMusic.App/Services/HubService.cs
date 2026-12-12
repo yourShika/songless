@@ -1,7 +1,9 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using OpenMusic.Core;
+using OpenMusic.Core.Library;
 using Songless.Hub;
 using Songless.Hub.Client;
 using H = Songless.Hub.Protocol;
@@ -11,7 +13,8 @@ namespace OpenMusic.App.Services;
 /// <summary>
 /// This PC on the Songless Hub: the pairing (saved with DPAPI), the connection, what this PC plays published to the
 /// other devices, their commands run on this PC's player, and commands and transfers sent to them. Optionally hosts the
-/// hub itself (Settings › Devices › Run the hub on this PC) and pairs this PC with it.
+/// hub itself (Settings › Devices › Run the hub on this PC) and pairs this PC with it. Keeps the Songless playlists, the
+/// plays and Flow's transitions the same on every device (HubLibrarySync.swift on the iPhone; see the library region below).
 /// <para>Everything public is used on the UI thread; <see cref="Changed"/> is raised there.</para>
 /// </summary>
 public sealed class HubService
@@ -25,14 +28,29 @@ public sealed class HubService
     private readonly string _hostDirectory;
     private readonly bool _demo;
     private readonly DispatcherQueueTimer _publishTimer;
+    private readonly MixStore _mixes;
+    private readonly PlayLog _playLog;
+    private readonly TransitionLedger _transitions;
+    private readonly DispatcherQueueTimer _libraryTimer;
+    private LibrarySync? _library;
+    /// <summary>The library was fetched from the hub again after a damaged file (once per run).</summary>
+    private bool _libraryStartedOver;
+    private bool _catchingUp;
+    private bool _catchUpAgain;
+    private bool _pushing;
+    private bool _pushAgain;
     private HubClient? _client;
     private HubCredentials? _credentials;
     private SonglessHub? _host;
     private bool _changeQueued;
     private string _lastPublished = "";
 
-    public HubService(AppSettings settings, PlayerController player, Func<ProviderId, bool> canPlay, DispatcherQueue ui, DpapiSecretStore secrets, bool demo, bool allowed)
+    public HubService(AppSettings settings, PlayerController player, Func<ProviderId, bool> canPlay, DispatcherQueue ui, DpapiSecretStore secrets, bool demo, bool allowed,
+        MixStore mixes, PlayLog playLog, TransitionLedger transitions)
     {
+        _mixes = mixes;
+        _playLog = playLog;
+        _transitions = transitions;
         _settings = settings;
         _player = player;
         _canPlay = canPlay;
@@ -46,6 +64,10 @@ public sealed class HubService
         _publishTimer.Interval = TimeSpan.FromMilliseconds(300);
         _publishTimer.IsRepeating = false;
         _publishTimer.Tick += (_, _) => _ = PublishAsync();
+        _libraryTimer = ui.CreateTimer();
+        _libraryTimer.Interval = TimeSpan.FromSeconds(1.5);
+        _libraryTimer.IsRepeating = false;
+        _libraryTimer.Tick += (_, _) => _ = PushLibraryAsync(afterCatchUp: false);
     }
 
     /// <summary>Off in demo runs unless <c>--hub</c>.</summary>
@@ -71,6 +93,24 @@ public sealed class HubService
 
     public H.DeviceView? Me => Devices.FirstOrDefault(d => d.Id == DeviceId);
 
+    /// <summary>This PC shares its Songless playlists, plays and transitions with the paired hub, both ways. A pairing made in
+    /// Settings › Devices saves the user's answer (off unless they turned it on); a pairing from before the question
+    /// existed shares, as it always did (HubLibrarySync.isSharing on the iPhone).</summary>
+    public bool SharesLibrary => _credentials is { } c && SharesWith(c.HubId);
+
+    private bool SharesWith(string hubId) => !_settings.Values.HubShareLibrary.TryGetValue(hubId, out var on) || on;
+
+    /// <summary>Turns sharing the library with the paired hub on or off; on catches up at once when connected.</summary>
+    public void SetSharesLibrary(bool on)
+    {
+        if (_credentials is not { } credentials) return;
+        _settings.Values.HubShareLibrary[credentials.HubId] = on;
+        _settings.Save();
+        Log.Info($"hub: library sharing {(on ? "on" : "off")}");
+        if (on && _client is { State: HubConnectionState.Connected } client) _ = CatchUpAsync(client, _library);
+        RaiseChanged();
+    }
+
     public H.PlaybackState? StateOf(string deviceId) =>
         _client is { } c && c.States.TryGetValue(deviceId, out var s) ? s : null;
 
@@ -89,12 +129,16 @@ public sealed class HubService
             _ => Strings.F("Connecting to {0}…", HubName),
         };
 
+    /// <summary><c>--device-name</c>: the name this PC shows on the hub, for this run only.</summary>
+    public static string? NameOverride { get; set; }
+
     public static H.DeviceInfo ThisDevice(AppSettings settings) => new()
     {
-        Name = string.IsNullOrWhiteSpace(settings.Values.DeviceName) ? Environment.MachineName : settings.Values.DeviceName!,
+        Name = !string.IsNullOrWhiteSpace(NameOverride) ? NameOverride!.Trim()
+            : string.IsNullOrWhiteSpace(settings.Values.DeviceName) ? Environment.MachineName : settings.Values.DeviceName!,
         Kind = H.DeviceKinds.Pc,
         Model = "Windows",
-        AppVersion = typeof(HubService).Assembly.GetName().Version?.ToString(3),
+        AppVersion = ProductInfo.Version,
     };
 
     // ---------------------------------------------------------------------------------------------------------
@@ -109,17 +153,24 @@ public sealed class HubService
                 or nameof(PlayerController.Shuffle) or nameof(PlayerController.RepeatMode) or nameof(PlayerController.Queue)) SchedulePublish();
             else if (e.PropertyName == nameof(PlayerController.CurrentTime) && Jumped()) SchedulePublish();
         };
+        // A playlist, a play or a transition changed here: sent a moment later (changes in a row go together).
+        _mixes.LocalChanged += ScheduleLibraryPush;
+        _playLog.LocalChanged += ScheduleLibraryPush;
+        _transitions.LocalChanged += ScheduleLibraryPush;
         _credentials = Load();
         if (_settings.Values.HubHost) _ = StartHostAsync();
         else if (_credentials is not null) Connect(_credentials);
     }
 
-    /// <summary>Pairs with a hub (an address and code, or a <c>songless://pair</c> link) and connects. Throws
-    /// <see cref="HubException"/> or a network error with a message to show.</summary>
-    public async Task PairAsync(Uri hubUrl, string code, string? fingerprint)
+    /// <summary>Pairs with a hub (an address and code, or a <c>songless://pair</c> link) and connects, once the user
+    /// confirmed it in Settings › Devices. <paramref name="shareLibrary"/> is their answer to sharing the Songless
+    /// playlists and plays with this hub. Throws <see cref="HubException"/> or a network error with a message to show.</summary>
+    public async Task PairAsync(Uri hubUrl, string code, string? fingerprint, bool shareLibrary)
     {
         var credentials = await HubPairing.PairAsync(hubUrl, code, ThisDevice(_settings), fingerprint);
-        Log.Info($"hub: paired with {credentials.HubName} as {credentials.DeviceId}");
+        Log.Info($"hub: paired with {credentials.HubName} as {credentials.DeviceId}, library {(shareLibrary ? "shared" : "not shared")}");
+        _settings.Values.HubShareLibrary[credentials.HubId] = shareLibrary;
+        _settings.Save();
         await UseAsync(credentials);
     }
 
@@ -163,12 +214,29 @@ public sealed class HubService
             Log.Info($"hub: {state.ToString().ToLowerInvariant()}");
             RaiseChanged();
         };
+        // mixes.json that couldn't be opened at all is left alone this run, and so are the playlists on the hub. One that
+        // was damaged (set aside, the .bak or nothing read instead) fetches everything from the hub again, once, so the
+        // hub fills in what this PC lost.
+        LibrarySync? library = null;
+        if (_mixes.Problem is { SavesBlocked: true }) Log.Info("hub: playlists aren't shared: mixes.json couldn't be read");
+        else
+        {
+            var startOver = !_libraryStartedOver && (_mixes.Problem is not null || _playLog.Problem is not null);
+            _libraryStartedOver |= startOver;
+            if (startOver) Log.Info("hub: fetching the whole library again: mixes.json or play-log.json was damaged");
+            library = new LibrarySync(_mixes, _playLog, Path.Combine(AppServices.DataDirectory, _demo ? "hub-library-demo" : "hub-library", LibrarySync.StateFileName(credentials.HubId)), startOver,
+                _transitions, _settings.Values.Flow);
+        }
+        _library = library;
         client.Welcomed += _ =>
         {
             _lastPublished = "";
             _ui.TryEnqueue(SchedulePublish);
+            _ui.TryEnqueue(async () => await CatchUpAsync(client, library));
             RaiseChanged();
         };
+        // In the order the hub sent them: the dispatcher queue keeps it.
+        client.LibraryChanged += change => _ui.TryEnqueue(() => LibraryChanged(client, library, change));
         client.DeviceUpdated += _ => RaiseChanged();
         client.DeviceRemoved += _ => RaiseChanged();
         client.PlaybackChanged += (_, _) => RaiseChanged();
@@ -188,6 +256,8 @@ public sealed class HubService
         if (_client is { } client)
         {
             _client = null;
+            _library = null;
+            _libraryTimer.Stop();
             try { await client.DisposeAsync(); } catch (Exception e) { Log.Error("hub: disconnect", e); }
         }
     }
@@ -255,6 +325,8 @@ public sealed class HubService
                 var code = _host.CreatePairingCode(ThisDevice(_settings).Name);
                 var credentials = await HubPairing.PairAsync(_host.LocalUrl, code.Code, ThisDevice(_settings), _host.Fingerprint);
                 Log.Info($"hub: this PC joined its own hub as {credentials.DeviceId}");
+                // The hub runs in this app: the user's own, so it shares unless they turned that off for it before.
+                if (_settings.Values.HubShareLibrary.TryAdd(credentials.HubId, true)) _settings.Save();
                 await UseAsync(credentials);
             }
         }
@@ -374,6 +446,153 @@ public sealed class HubService
             Queue = new H.QueueSnapshot { Tracks = window, Index = index - start, Total = queue.Count },
         };
     }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Library: Songless playlists, plays and Flow's transitions, the same on every device (HubLibrarySync.swift). On every welcome from a hub
+    // that keeps a library: take what changed elsewhere (library.sync from the revision seen last), then send what
+    // changed here. While connected, changes go both ways as they happen. All on the UI thread, like the stores.
+    // Only while the user shares the library with this hub (SharesLibrary): nothing goes either way otherwise, so a hub
+    // paired by mistake never gets the playlists or deletes them.
+
+    private bool IsCurrent(HubClient client, LibrarySync? library) =>
+        library is not null && ReferenceEquals(_client, client) && ReferenceEquals(_library, library);
+
+    private async Task CatchUpAsync(HubClient client, LibrarySync? library)
+    {
+        if (!IsCurrent(client, library) || !client.HasLibrary || !SharesLibrary) return;
+        if (_catchingUp)
+        {
+            // A new welcome while the last catch-up still runs (a quick reconnect): once more after it.
+            _catchUpAgain = true;
+            return;
+        }
+        _catchingUp = true;
+        try
+        {
+            var since = library!.Revision;
+            var received = 0;
+            while (true)
+            {
+                var page = await client.LibrarySyncAsync(since);
+                if (!IsCurrent(client, library)) return;
+                library.Apply(page.Records.Select(FromHub));
+                received += page.Records.Count;
+                since = page.Revision;
+                library.SetRevision(since);
+                if (!page.More) break;
+            }
+            if (received > 0) Log.Info($"hub: library: took {received} change(s) from the other devices");
+            await PushLibraryAsync(afterCatchUp: true);
+        }
+        catch (Exception e)
+        {
+            Log.Info($"hub: library sync: {e.Message}");
+        }
+        finally
+        {
+            _catchingUp = false;
+            if (_catchUpAgain)
+            {
+                _catchUpAgain = false;
+                if (IsCurrent(client, library) && client.State == HubConnectionState.Connected) _ = CatchUpAsync(client, library);
+            }
+        }
+    }
+
+    /// <summary>Another device changed something.</summary>
+    private void LibraryChanged(HubClient client, LibrarySync? library, H.LibraryChangedData change)
+    {
+        // Not shared: the revision stays, so turning sharing on later catches up from here.
+        if (!IsCurrent(client, library) || !SharesLibrary) return;
+        library!.Apply(change.Records.Select(FromHub));
+        // While catching up the pages before it may still be missing: the catch-up moves the revision on.
+        if (!_catchingUp && change.Revision > library.Revision) library.SetRevision(change.Revision);
+    }
+
+    private void ScheduleLibraryPush()
+    {
+        if (_client is not { State: HubConnectionState.Connected, HasLibrary: true } || _library is null || !SharesLibrary) return;
+        _libraryTimer.Stop();
+        _libraryTimer.Start();
+    }
+
+    /// <summary>Sends the playlists changed or deleted here since the hub last had them, the plays it hasn't got and the
+    /// transitions changed or reset here.</summary>
+    private async Task PushLibraryAsync(bool afterCatchUp)
+    {
+        if (_client is not { State: HubConnectionState.Connected, HasLibrary: true } client || _library is not { } library || !SharesLibrary) return;
+        if (_catchingUp && !afterCatchUp)
+        {
+            // The catch-up sends what changed here when it's done; try again later in case this came after that.
+            _libraryTimer.Start();
+            return;
+        }
+        if (_pushing)
+        {
+            _pushAgain = true;
+            return;
+        }
+        _pushing = true;
+        try
+        {
+            do
+            {
+                _pushAgain = false;
+                await PushOnceAsync(client, library);
+            }
+            while (_pushAgain && IsCurrent(client, library));
+        }
+        catch (Exception e)
+        {
+            Log.Info($"hub: library send: {e.Message}");
+        }
+        finally
+        {
+            _pushing = false;
+        }
+    }
+
+    private async Task PushOnceAsync(HubClient client, LibrarySync library)
+    {
+        int mixes = 0, plays = 0, transitions = 0;
+        var pending = library.PendingMixes(out var tooBig);
+        if (tooBig > 0) Log.Info($"hub: library: {tooBig} playlist(s) too big to share");
+        foreach (var batch in pending)
+        {
+            await client.LibraryPutAsync([.. batch.Select(ToHub)]);
+            if (!IsCurrent(client, library)) return;
+            library.Sent(batch);
+            mixes += batch.Count;
+        }
+        foreach (var batch in library.PendingPlays())
+        {
+            await client.LibraryPutAsync([.. batch.Select(ToHub)]);
+            if (!IsCurrent(client, library)) return;
+            library.Sent(batch);
+            plays += batch.Count;
+        }
+        foreach (var batch in library.PendingTransitions())
+        {
+            await client.LibraryPutAsync([.. batch.Select(ToHub)]);
+            if (!IsCurrent(client, library)) return;
+            library.Sent(batch);
+            transitions += batch.Count;
+        }
+        if (mixes > 0 || plays > 0 || transitions > 0)
+            Log.Info($"hub: library: sent {mixes} playlist change(s), {plays} play(s) and {transitions} transition change(s)");
+    }
+
+    private static H.LibraryRecord ToHub(SharedRecord record) => new()
+    {
+        Collection = record.Collection,
+        Id = record.Id,
+        UpdatedAt = record.UpdatedAt,
+        Deleted = record.Deleted,
+        Data = record.Data is { } data ? JsonDocument.Parse(data.ToJsonString()).RootElement.Clone() : null,
+    };
+
+    private static SharedRecord FromHub(H.LibraryRecord record) => new(record.Collection, record.Id, record.UpdatedAt, record.Deleted,
+        record.Data is { ValueKind: JsonValueKind.Object or JsonValueKind.Array } data ? JsonNode.Parse(data.GetRawText()) : null);
 
     // ---------------------------------------------------------------------------------------------------------
     // Commands from other devices

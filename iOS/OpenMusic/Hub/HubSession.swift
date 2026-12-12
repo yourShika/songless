@@ -2,7 +2,6 @@ import AVFoundation
 import Network
 import Observation
 import OpenMusicCore
-import OpenMusicSync
 import SonglessHubKit
 import SwiftUI
 import UIKit
@@ -22,8 +21,11 @@ import UIKit
 @Observable
 final class HubSession {
     /// In the Keychain family the Mac's Keychain service already serves (`sync.credentials.state.<name>`), so no
-    /// allow-list changes; the old sync never reads this name.
+    /// allow-list changes; the Mac's old hosted sync never reads this name.
     static let credentialsKey = "sync.credentials.state.hub"
+    /// UserDefaults: a device name an earlier build saved (the hosted sync's, before the rename). Read only, for the
+    /// name a new pairing suggests; the key must stay so that name is kept.
+    static let legacyDeviceNameKey = "MedleySyncDeviceName"
 
     /// The connection, while this iPhone is paired with a hub.
     private(set) var client: HubClient?
@@ -35,8 +37,11 @@ final class HubSession {
     private(set) var busyDevice: String?
     /// The Devices sheet (Now Playing's speaker button, the remote banner).
     var isDevicesPresented = false
-    /// A `songless://pair` link that arrived, for Settings › Devices & Hub to pair with.
+    /// A `songless://pair` link that arrived, for Settings › Devices & Hub to show and pair with once the listener
+    /// confirms it (a link can come from anywhere; it never pairs by itself).
     var pendingLink: PendingLink?
+    /// This iPhone shares its Songless playlists, plays and transitions with the hub (Settings › Devices & Hub).
+    private(set) var sharesLibrary = false
 
     struct PendingLink: Identifiable {
         let id = UUID()
@@ -60,6 +65,10 @@ final class HubSession {
     @ObservationIgnored private var wasPlaying = false
     /// Commands from other devices under way: playback they start doesn't pause the others.
     @ObservationIgnored private var runningCommands = 0
+    /// Songless playlists, plays and transitions shared with the other devices.
+    @ObservationIgnored private var library: HubLibrarySync?
+    /// When each of Flow's transitions changed here, watched from launch on (paired or not), for `library`.
+    @ObservationIgnored private var transitions: HubTransitions?
 
     init(model: AppModel) {
         self.model = model
@@ -80,6 +89,10 @@ final class HubSession {
         }
         monitor.start(queue: .main)
         pathMonitor = monitor
+        let transitions = HubTransitions(settings: model.playback.settings)
+        transitions.onLocalChange = { [weak self] in self?.library?.localChange(self?.client) }
+        transitions.start()
+        self.transitions = transitions
         if let credentials = Keychain.codable(HubCredentials.self, for: Self.credentialsKey) {
             attach(credentials)
         }
@@ -126,16 +139,27 @@ final class HubSession {
     }
 
     private func attach(_ credentials: HubCredentials) {
-        let info = DeviceInfo.current()
         // The hub keeps the name; hello only tells it what this device is.
         let client = HubClient(credentials: credentials,
-                               device: HubDeviceInfo(kind: HubDeviceKind.iPhone, model: info.model, appVersion: info.appVersion))
+                               device: HubDeviceInfo(kind: HubDeviceKind.iPhone, model: ThisDevice.model, appVersion: ThisDevice.appVersion))
         client.commandHandler = { [weak self] incoming in
             guard let self else { return .failure(HubCommandFailure.failed) }
             return await self.run(incoming)
         }
         client.onRevoked = { [weak self] reason in self?.revoked(reason) }
-        client.onWelcome = { [weak self] _ in self?.publishNow() }
+        // A mixes.json that couldn't be opened at launch is left alone this run, and so is the hub's library.
+        let library: HubLibrarySync? = model.flatMap { model in
+            model.mixes.loadProblem?.savesBlocked == true ? nil : HubLibrarySync(model: model, hubID: credentials.hubId, transitions: transitions)
+        }
+        self.library = library
+        sharesLibrary = library?.isSharing ?? false
+        client.onWelcome = { [weak self, weak client] _ in
+            self?.publishNow()
+            if let client { library?.connected(client) }
+        }
+        client.onLibraryChanged = { change in library?.changed(change) }
+        model?.mixes.onChange = { [weak self] in self?.library?.localChange(self?.client) }
+        model?.playLog.onChange = { [weak self] in self?.library?.localChange(self?.client) }
         client.onDiagnostic = { message in diag("hub", message) }
         self.client = client
         endedReason = nil
@@ -143,13 +167,32 @@ final class HubSession {
         updateConnection()
     }
 
-    /// Paired: keeps the credentials and connects.
-    func paired(_ credentials: HubCredentials) throws {
+    /// The hub this iPhone is paired with now, by name ("Songless Hub" when it has none): a new pairing replaces it.
+    var pairedHubName: String? {
+        client.map { client in
+            let name = client.hub?.name ?? client.credentials.hubName
+            return name.isEmpty ? String(localized: "Songless Hub", bundle: .app) : name
+        }
+    }
+
+    /// Paired (after the listener confirmed it): keeps the credentials and connects. `sharesLibrary` is the listener's
+    /// answer to sharing the playlists, plays and transitions with this hub; nothing is shared without it.
+    func paired(_ credentials: HubCredentials, sharesLibrary: Bool) throws {
         try Keychain.storeCodable(credentials, for: Self.credentialsKey)
+        HubLibrarySync.setSharing(sharesLibrary, hubID: credentials.hubId)
         client?.stop()
         client = nil
         selectedRemote = nil
         attach(credentials)
+    }
+
+    /// Turns sharing the playlists, plays and transitions with the paired hub on or off. On catches up at once when
+    /// connected.
+    func setSharesLibrary(_ on: Bool) {
+        guard let library else { return }
+        library.isSharing = on
+        sharesLibrary = on
+        if on, let client, client.connectionState == .connected { library.connected(client) }
     }
 
     /// Disconnect: forgets the hub on this iPhone. With `removeFromHub`, asks the hub to forget this iPhone first.
@@ -173,7 +216,8 @@ final class HubSession {
         _ = reason
     }
 
-    /// `songless://pair?…` (and `openmusic://pair?…`): opens Settings › Devices & Hub with it.
+    /// `songless://pair?…` (and `openmusic://pair?…`): opens Settings › Devices & Hub with it, where the listener sees
+    /// the hub's address and pairs only by tapping Pair.
     private func handle(_ url: URL) -> Bool {
         guard url.host() == "pair", let link = HubPairingLink(url.absoluteString) else { return false }
         guard let model else { return false }
@@ -303,7 +347,7 @@ final class HubSession {
             }
         case HubErrorCode.disconnected: return String(localized: "Not connected to your hub.", bundle: .app)
         case HubErrorCode.pinMismatch:
-            return String(localized: "The hub's certificate isn't the one this iPhone knows. If you set the hub up again, pair again.", bundle: .app)
+            return String(localized: "This hub isn't the one this iPhone was paired with. If you set the hub up again, pair again.", bundle: .app)
         case HubErrorCode.insecureAddress: return String(localized: "Outside your local network the hub needs https.", bundle: .app)
         case HubErrorCode.invalidCode: return String(localized: "That code is wrong or has expired.", bundle: .app)
         case HubErrorCode.rateLimited: return String(localized: "Too many tries. Wait a moment and try again.", bundle: .app)
@@ -489,6 +533,9 @@ extension HubTrack {
     }
 
     var artwork: Artwork? { Artwork(url: artworkUrl.flatMap(URL.init(string:))) }
+
+    /// The title as the listener reads it, as `Track.displayTitle` (`TitleNoise`); what travels keeps `title`.
+    var displayTitle: String { TitleNoise.display(title) }
 }
 
 extension Track {
@@ -501,5 +548,26 @@ extension Track {
                   duration: hub.durationMs.map { Double($0) / 1000 },
                   artwork: hub.artwork,
                   extra: hub.extra ?? [:])
+    }
+}
+
+/// What this iPhone tells a hub about itself when it pairs and says hello: its model identifier and the app's version.
+enum ThisDevice {
+    static var appVersion: String {
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "dev"
+    }
+
+    /// "iPhone17,1"; the simulated model in the simulator.
+    static var model: String {
+        ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machineIdentifier() ?? UIDevice.current.model
+    }
+
+    private static func machineIdentifier() -> String? {
+        var info = utsname()
+        uname(&info)
+        let machine = withUnsafeBytes(of: &info.machine) { raw in
+            String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+        }
+        return machine.isEmpty ? nil : machine
     }
 }

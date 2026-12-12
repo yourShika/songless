@@ -40,6 +40,17 @@ public final class PlayerController {
     /// Spotify song while offline); `.unavailable` skips it at once without asking the service (offline, not
     /// downloaded). Nil, or `.play` with the same track: loads as usual.
     @ObservationIgnored public var beforeLoad: (@MainActor (Track) -> LoadDecision)?
+    /// Asked for the next song when it belongs to another engine than the one playing: the copy it will play from (a
+    /// Spotify song played from YouTube Music, as the current one is), or nil. Given the next song and the current one.
+    /// The copy goes into its queue entry ahead of time, so the playing engine can prepare it and blend into it (Flow,
+    /// crossfade) and hand it over as the song the controller then loads. Asked once per entry (once more a minute
+    /// after an answer of none).
+    @ObservationIgnored public var standInAhead: (@MainActor (_ next: Track, _ current: Track) async -> Track?)?
+    /// The entries `standInAhead` was asked about (in flight or answered).
+    @ObservationIgnored private var standInAsked: Set<UUID> = []
+    /// The entries whose answer was none once: asked once more after a while (a moment offline, a match that failed,
+    /// YouTube's bot-check pause), not again after that.
+    @ObservationIgnored private var standInRetried: Set<UUID> = []
 
     public enum LoadDecision: Sendable {
         case play(Track)
@@ -79,6 +90,8 @@ public final class PlayerController {
 
     /// Called once each time a track counts as played (see `recentlyPlayed`). Providers can report history here.
     @ObservationIgnored public var onTrackPlayed: (@MainActor (PlayedTrack) -> Void)?
+    /// Private Session: plays aren't added to History (nor passed to `onTrackPlayed`).
+    @ObservationIgnored public var isPrivate = false
 
     // MARK: Derived state
 
@@ -293,17 +306,28 @@ public final class PlayerController {
         startEntry(at: at)
     }
 
-    /// Insert right after the current entry ("Play Next").
-    public func playNext(_ tracks: [Track], from context: PlaybackContext? = nil) {
-        guard currentIndex != nil else { return play(tracks, from: context) }
-        insertUserEntries(tracks, at: upNextStartIndex, context: context)
+    /// Insert right after the current entry ("Play Next"). Returns the new entries' ids (for Undo); none when
+    /// nothing was playing and the songs simply started.
+    @discardableResult
+    public func playNext(_ tracks: [Track], from context: PlaybackContext? = nil) -> [UUID] {
+        guard currentIndex != nil else { play(tracks, from: context); return [] }
+        return insertUserEntries(tracks, at: upNextStartIndex, context: context)
     }
 
     /// Add after everything the user and the context queued, before autoplay entries ("Play Later").
-    public func addToQueue(_ tracks: [Track], from context: PlaybackContext? = nil) {
-        guard currentIndex != nil else { return play(tracks, from: context) }
+    @discardableResult
+    public func addToQueue(_ tracks: [Track], from context: PlaybackContext? = nil) -> [UUID] {
+        guard currentIndex != nil else { play(tracks, from: context); return [] }
         let firstAuto = queue.indices.dropFirst(upNextStartIndex).first { queue[$0].isAutoplay } ?? queue.count
-        insertUserEntries(tracks, at: firstAuto, context: context)
+        return insertUserEntries(tracks, at: firstAuto, context: context)
+    }
+
+    /// Undo for Play Next / Add to Queue: takes those entries out again if they are still waiting (one that
+    /// already started stays).
+    public func unqueue(_ uids: [UUID]) {
+        let waiting = Set(uids).intersection(upNext.map(\.uid))
+        guard !waiting.isEmpty else { return }
+        _ = clearUpNext(where: { waiting.contains($0.uid) })
     }
 
     /// Insert at an absolute `queue` index. Indices at or before the current entry go to the start of Up Next.
@@ -489,13 +513,15 @@ public final class PlayerController {
     /// `undoManager` as "Remove “<song>”" (or "Remove 3 Songs"): Undo puts the same entries (identity, flags,
     /// context) back in their places the way Clear Up Next's Undo does, without touching the current song, and Redo
     /// removes them again. The current song and history aren't removed here (`remove(_:)` covers those).
-    public func removeUpNext(_ uids: some Collection<UUID>, undoManager: UndoManager?) {
+    @discardableResult
+    public func removeUpNext(_ uids: some Collection<UUID>, undoManager: UndoManager?) -> ClearedUpNext? {
         let doomed = Set(uids)
         // The current song or one before it: removed the plain way (no undo).
         let elsewhere = doomed.subtracting(upNext.map(\.uid))
         if !elsewhere.isEmpty { remove(elsewhere) }
-        guard let removed = clearUpNext(where: { doomed.contains($0.uid) }) else { return }
+        guard let removed = clearUpNext(where: { doomed.contains($0.uid) }) else { return nil }
         registerUndo(of: removed, with: undoManager, actionName: Self.removeActionName(for: removed.entries))
+        return removed
     }
 
     /// "Remove “Espresso”", "Remove 3 Songs": the Edit menu's Undo and Redo titles for a queue removal.
@@ -955,8 +981,41 @@ public final class PlayerController {
         if repeatMode != .one, sleepTimer != .endOfTrack, let n = nextIndex(wrapping: repeatMode == .all), n != currentIndex {
             next = queue[n].track
         }
-        if let n = next, providers[n.provider]?.playbackEngine !== engine { next = nil }
+        if let n = next, providers[n.provider]?.playbackEngine !== engine {
+            engine.prepareNext(nil)
+            // After it: a stand-in already known prepares at once (updatePrepareNext again).
+            askStandInAhead(n, engine: engine)
+            return
+        }
         engine.prepareNext(next)
+    }
+
+    /// The next entry plays on another engine: its stand-in, when there will be one, goes into the entry now (see
+    /// `standInAhead`), and the playing engine prepares it.
+    private func askStandInAhead(_ next: Track, engine: any PlaybackEngine) {
+        guard let ask = standInAhead, next.extra["substituteFor"] == nil, let current = currentEntry?.track,
+              let n = nextIndex(wrapping: repeatMode == .all), queue.indices.contains(n) else { return }
+        let uid = queue[n].uid
+        guard standInAsked.insert(uid).inserted else { return }
+        Task { [weak self] in
+            guard let stand = await ask(next, current) else {
+                // None for now: asked once more in a minute (if it is still the next entry then, see updatePrepareNext).
+                guard self?.standInRetried.insert(uid).inserted == true else { return }
+                try? await Task.sleep(for: .seconds(60))
+                guard let self, self.standInAsked.remove(uid) != nil else { return }
+                self.updatePrepareNext()
+                return
+            }
+            guard let self else { return }
+            // Only into the entry it was asked for, still holding that song and not loading now, and only a copy the
+            // playing engine plays.
+            guard let at = self.queue.firstIndex(where: { $0.uid == uid }), at != self.currentIndex, self.queue[at].track.id == next.id,
+                  self.providers[stand.provider]?.playbackEngine === engine, self.activeEngine === engine else { return }
+            diag("player", "\(next.title) will play from \(stand.provider.displayName): prepared ahead")
+            self.queue[at].track = stand
+            self.notify(.queue)
+            self.updatePrepareNext()
+        }
     }
 
     private func queueDidChange() {
@@ -965,6 +1024,8 @@ public final class PlayerController {
     }
 
     private func resetQueueState() {
+        standInAsked.removeAll()
+        standInRetried.removeAll()
         loadTask?.cancel()
         loadToken += 1
         queueGeneration += 1
@@ -998,13 +1059,15 @@ public final class PlayerController {
 
     // MARK: Internals: queue editing
 
-    private func insertUserEntries(_ tracks: [Track], at index: Int, context: PlaybackContext?) {
+    @discardableResult
+    private func insertUserEntries(_ tracks: [Track], at index: Int, context: PlaybackContext?) -> [UUID] {
         learnCatalogDurations(tracks)
         let entries = tracks.filter(\.isPlayable).map { QueueEntry(track: withKnownDuration($0), isUserQueued: true, context: context) }
-        guard !entries.isEmpty else { return }
+        guard !entries.isEmpty else { return [] }
         queue.insert(contentsOf: entries, at: max(0, min(index, queue.count)))
         if let c = currentIndex, index <= c { currentIndex = c + entries.count }
         queueDidChange()
+        return entries.map(\.uid)
     }
 
     private static func rankMap(_ entries: [QueueEntry]) -> [UUID: Int] {
@@ -1198,6 +1261,15 @@ public final class PlayerController {
         notify(.queue)
     }
 
+    /// History › swipe to delete, Clear History: takes these entries (`PlayedTrack.id`) out.
+    public func removeFromHistory(_ ids: Set<String>) {
+        let kept = recentlyPlayed.filter { !ids.contains($0.id) }
+        guard kept.count != recentlyPlayed.count else { return }
+        diag("player", "history: \(recentlyPlayed.count - kept.count) entr(ies) removed by the listener")
+        recentlyPlayed = kept
+        notify(.queue)
+    }
+
     static func merged(_ existing: [PlayedTrack], with plays: [PlayedTrack], limit: Int) -> [PlayedTrack] {
         var out = existing
         for play in plays {
@@ -1218,6 +1290,7 @@ public final class PlayerController {
         let threshold = min(30, (length ?? .infinity) / 2)
         guard listenedSeconds >= max(1, threshold) else { return }
         playRecorded = true
+        if isPrivate { return }
         let played = PlayedTrack(track: entry.track, playedAt: scheduler.now, context: entry.context)
         recentlyPlayed.removeAll { $0.track.id == entry.track.id }
         recentlyPlayed.insert(played, at: 0)

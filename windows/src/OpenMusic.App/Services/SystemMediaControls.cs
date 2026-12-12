@@ -62,6 +62,13 @@ public sealed class SystemMediaControls
             if (e.PropertyName == nameof(PlayerController.CurrentTime)) TimeAdvanced();
         };
         Update(PlayerChange.Track);
+        // Clean Up Song Titles: the media flyout shows the song's other title at once.
+        OpenMusic.Core.Support.TitleNoise.EnabledChanged += () =>
+        {
+            if (_player.Current is not { } track || track.Id != _shownTrackId) return;
+            _smtc.DisplayUpdater.MusicProperties.Title = track.DisplayTitle;
+            _smtc.DisplayUpdater.Update();
+        };
     }
 
     /// <summary>The position moved on while playing: refresh the flyout's timeline once a second at most.</summary>
@@ -93,11 +100,11 @@ public sealed class SystemMediaControls
     {
         switch (button)
         {
-            case SystemMediaTransportControlsButton.Play: _player.Resume(); break;
-            case SystemMediaTransportControlsButton.Pause: _player.Pause(); break;
-            case SystemMediaTransportControlsButton.Next: _player.Next(); break;
-            case SystemMediaTransportControlsButton.Previous: _player.Previous(); break;
-            case SystemMediaTransportControlsButton.Stop: _player.Pause(); break;
+            case SystemMediaTransportControlsButton.Play: Transport.Play(); break;
+            case SystemMediaTransportControlsButton.Pause: Transport.Pause(); break;
+            case SystemMediaTransportControlsButton.Next: Transport.Next(); break;
+            case SystemMediaTransportControlsButton.Previous: Transport.Previous(); break;
+            case SystemMediaTransportControlsButton.Stop: Transport.Pause(); break;
         }
     }
 
@@ -136,7 +143,7 @@ public sealed class SystemMediaControls
         }
         updater.Type = MediaPlaybackType.Music;
         updater.AppMediaId = ProductInfo.Name;
-        updater.MusicProperties.Title = track.Title;
+        updater.MusicProperties.Title = track.DisplayTitle;
         updater.MusicProperties.Artist = track.ArtistLine;
         updater.MusicProperties.AlbumArtist = track.Artists.FirstOrDefault()?.Name ?? "";
         updater.MusicProperties.AlbumTitle = track.Album?.Title ?? "";

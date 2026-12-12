@@ -13,15 +13,21 @@ namespace OpenMusic.App.Services;
 public sealed class MockAudioResolver(Uri? overrideUrl = null) : IStreamResolver
 {
     private const int SampleRate = 22050;
-    private static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), ProductInfo.FolderName, "mock-audio");
+    private static readonly string Folder = Path.Combine(AppPaths.Root, "mock-audio");
 
     public async Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct)
     {
         if (overrideUrl is not null) return new PlayableStream(overrideUrl);
-        var seconds = Math.Clamp(track.Duration ?? 200, 5, 900);
-        var path = Path.Combine(Folder, $"{SeededRandom.Fnv1a(track.Id):x16}-{(int)seconds}.wav");
+        var (path, seconds) = PathFor(track);
         if (!File.Exists(path)) await Task.Run(() => Write(path, track.Id, seconds), ct).ConfigureAwait(false);
         return new PlayableStream(new Uri(path)) { Duration = seconds, MimeType = "audio/wav" };
+    }
+
+    /// <summary>Where a song's generated audio is kept, and how long it is (the self-test puts its own there).</summary>
+    internal static (string Path, double Seconds) PathFor(Track track)
+    {
+        var seconds = Math.Clamp(track.Duration ?? 200, 5, 900);
+        return (Path.Combine(Folder, $"{SeededRandom.Fnv1a(track.Id):x16}-{(int)seconds}.wav"), seconds);
     }
 
     private static void Write(string path, string seed, double seconds)

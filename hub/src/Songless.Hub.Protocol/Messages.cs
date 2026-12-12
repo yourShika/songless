@@ -234,6 +234,65 @@ public sealed record WelcomeData
     public int HeartbeatSeconds { get; init; }
     public int PresenceTimeoutSeconds { get; init; }
     public Snapshot Snapshot { get; init; } = new();
+    /// <summary>See <see cref="HubFeatures"/>.</summary>
+    public List<string> Features { get; init; } = [];
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Library: records every device shares (Songless playlists, plays, …)
+
+/// <summary>
+/// One shared record. <c>collection</c> names its kind (<c>"mix"</c>, <c>"play"</c>, …; the hub doesn't look inside),
+/// <c>id</c> is unique within it. The newest <c>updatedAt</c> wins; a removal keeps a record with <c>deleted</c> and no
+/// data, so other devices learn of it. <c>revision</c> is the hub's counter at the record's last change.
+/// </summary>
+public sealed record LibraryRecord
+{
+    public string Collection { get; init; } = "";
+    public string Id { get; init; } = "";
+    /// <summary>Unix ms, the device's clock at the change.</summary>
+    public long UpdatedAt { get; init; }
+    public bool Deleted { get; init; }
+    public JsonElement? Data { get; init; }
+    /// <summary>Set by the hub.</summary>
+    public long Revision { get; init; }
+    /// <summary>The device that made the change (set by the hub).</summary>
+    public string? DeviceId { get; init; }
+}
+
+public sealed record LibrarySyncData
+{
+    /// <summary>The revision the device has; 0 for everything.</summary>
+    public long Since { get; init; }
+    public int? Limit { get; init; }
+}
+
+public sealed record LibrarySyncResult
+{
+    public List<LibraryRecord> Records { get; init; } = [];
+    /// <summary>The newest revision in <c>records</c> (or <c>since</c> when there are none): the next <c>since</c>.</summary>
+    public long Revision { get; init; }
+    /// <summary>More records follow: ask again from <c>revision</c>.</summary>
+    public bool More { get; init; }
+}
+
+public sealed record LibraryPutData
+{
+    public List<LibraryRecord> Records { get; init; } = [];
+}
+
+public sealed record LibraryPutResult
+{
+    /// <summary>The hub's revision after the put.</summary>
+    public long Revision { get; init; }
+    /// <summary>How many records were newer than the hub's and taken.</summary>
+    public int Applied { get; init; }
+}
+
+public sealed record LibraryChangedData
+{
+    public List<LibraryRecord> Records { get; init; } = [];
+    public long Revision { get; init; }
 }
 
 public sealed record ErrorData
@@ -372,4 +431,9 @@ public sealed record HttpError
 [JsonSerializable(typeof(IReadOnlyList<DeviceView>))]
 [JsonSerializable(typeof(PlaybackState))]
 [JsonSerializable(typeof(HubCommand))]
+[JsonSerializable(typeof(LibrarySyncData))]
+[JsonSerializable(typeof(LibrarySyncResult))]
+[JsonSerializable(typeof(LibraryPutData))]
+[JsonSerializable(typeof(LibraryPutResult))]
+[JsonSerializable(typeof(LibraryChangedData))]
 internal sealed partial class HubJsonContext : JsonSerializerContext;

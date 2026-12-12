@@ -1,0 +1,230 @@
+using System.Runtime.InteropServices.WindowsRuntime;
+using OpenMusic.Core;
+using OpenMusic.Providers.YouTube;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Graphics.Imaging;
+using Windows.Media.Editing;
+using Windows.Storage;
+
+namespace OpenMusic.App.Services;
+
+/// <summary>A video as the Canvas editor previews and cuts it.</summary>
+internal sealed record CanvasEditorSource(string VideoId, double Length, Uri PreviewUrl, string? UserAgent, CanvasStoryboard? Storyboard, object? Inner);
+
+/// <summary>
+/// Where Canvas clips come from (iOS: <c>AppModel.canvasYouTube</c> and the provider's Canvas methods): the automatic
+/// clip for a song (which honors the listener's choice), and for Choose Canvas… the search, a video's preview and the
+/// cut of the chosen stretch. YouTube Music in the app; a local test video in demo self-tests (<c>canvas-mock</c>).
+/// </summary>
+internal interface ICanvasVideos
+{
+    Task<CanvasClip?> ClipAsync(Track track, CancellationToken ct);
+    Task<IReadOnlyList<Track>> SearchAsync(string query, CancellationToken ct);
+    Task<CanvasEditorSource> SourceAsync(Track video, CancellationToken ct);
+    Task<string> CutAsync(CanvasChoice.Video choice, CanvasEditorSource source, CancellationToken ct);
+}
+
+internal sealed class YouTubeCanvasVideos(YouTubeMusicProvider youtube) : ICanvasVideos
+{
+    public Task<CanvasClip?> ClipAsync(Track track, CancellationToken ct) => youtube.CanvasClipAsync(track, AppServices.CanvasDirectory, ct);
+
+    public Task<IReadOnlyList<Track>> SearchAsync(string query, CancellationToken ct) => youtube.SearchCanvasVideosAsync(query, ct);
+
+    public async Task<CanvasEditorSource> SourceAsync(Track video, CancellationToken ct)
+    {
+        var source = await youtube.CanvasSourceAsync(video.ProviderID, ct);
+        return new CanvasEditorSource(source.VideoId, source.Length, source.PreviewUrl, source.UserAgent, source.Storyboard, source);
+    }
+
+    public Task<string> CutAsync(CanvasChoice.Video choice, CanvasEditorSource source, CancellationToken ct) =>
+        youtube.CutChosenCanvasAsync(choice, AppServices.CanvasDirectory, source.Inner as CanvasSource, ct);
+}
+
+/// <summary>The listener's Canvas choices and the video work around them (Windows' own media editing).</summary>
+internal static class CanvasVideos
+{
+    private static CanvasChoices? _choices;
+
+    /// <summary>Kept for good in the data folder (not the cache): <c>canvas.choices.v1</c> as the iPhone keeps it.</summary>
+    public static CanvasChoices Choices => _choices ??= new CanvasChoices(Path.Combine(AppServices.DataDirectory, "canvas-choices.json"));
+
+#if DEBUG
+    /// <summary>Demo self-tests: a local test video instead of YouTube (<c>canvas-mock</c>).</summary>
+    public static ICanvasVideos? Mock { get; set; }
+#endif
+
+    /// <summary>A choice was set: Canvas views look again.</summary>
+    public static event Action? ChoicesChanged;
+
+    /// <summary>The listener's choice for <paramref name="track"/>: off, their stretch of a video, or null (automatic).</summary>
+    public static CanvasChoice? Choice(Track track) => Choices.Choice(YouTubeMusicProvider.CanvasKey(track));
+
+    public static void SetChoice(CanvasChoice? choice, Track track)
+    {
+        Choices.Set(choice, YouTubeMusicProvider.CanvasKey(track));
+        Log.Info($"canvas: {track.Title}: {choice switch { CanvasChoice.Off => "no Canvas", CanvasChoice.Video v => $"chosen {v.Id}", _ => "automatic" }}");
+        ChoicesChanged?.Invoke();
+        var text = choice switch
+        {
+            CanvasChoice.Video => Strings.T("Canvas set"),
+            CanvasChoice.Off => Strings.T("No Canvas for this song"),
+            _ => Strings.T("Automatic Canvas"),
+        };
+        ShellPage.Current?.ShowNotice(text, Microsoft.UI.Xaml.Controls.InfoBarSeverity.Success);
+    }
+
+    /// <summary>Writes <paramref name="length"/> seconds from <paramref name="start"/> of <paramref name="source"/> to
+    /// <paramref name="target"/>, exactly (re-encoded, silent), for a chosen Canvas.</summary>
+    public static async Task TrimAsync(string source, double start, double length, string target, CancellationToken ct)
+    {
+        var file = await StorageFile.GetFileFromPathAsync(source);
+        var clip = await MediaClip.CreateFromFileAsync(file);
+        var total = clip.OriginalDuration;
+        clip.TrimTimeFromStart = TimeSpan.FromSeconds(Math.Clamp(start, 0, Math.Max(0, total.TotalSeconds - 0.5)));
+        var end = clip.TrimTimeFromStart + TimeSpan.FromSeconds(length);
+        clip.TrimTimeFromEnd = end < total ? total - end : TimeSpan.Zero;
+        var composition = new MediaComposition();
+        composition.Clips.Add(clip);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        await File.WriteAllBytesAsync(target, [], ct);
+        var output = await StorageFile.GetFileFromPathAsync(target);
+        var encoding = clip.GetVideoEncodingProperties();
+        var profile = Windows.Media.MediaProperties.MediaEncodingProfile.CreateMp4(Windows.Media.MediaProperties.VideoEncodingQuality.HD1080p);
+        if (encoding.Width > 0 && encoding.Height > 0)
+        {
+            profile.Video.Width = encoding.Width;
+            profile.Video.Height = encoding.Height;
+        }
+        profile.Audio = null;
+        var result = await composition.RenderToFileAsync(output, MediaTrimmingPreference.Precise, profile).AsTask(ct);
+        if (result != Windows.Media.Transcoding.TranscodeFailureReason.None) throw new IOException($"render: {result}");
+    }
+
+    /// <summary>Frames of a saved clip as small images (the editor's filmstrip for a local video).</summary>
+    public static async Task<List<ImageSource?>> FileThumbnailsAsync(string path, double length, int count, CancellationToken ct)
+    {
+        var result = new List<ImageSource?>();
+        try
+        {
+            var clip = await MediaClip.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(path));
+            var composition = new MediaComposition();
+            composition.Clips.Add(clip);
+            var (w, h) = Thumb(clip);
+            for (var i = 0; i < count; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                var t = TimeSpan.FromSeconds(Math.Min(clip.OriginalDuration.TotalSeconds - 0.1, length * (i + 0.5) / count));
+                using var stream = await composition.GetThumbnailAsync(t, w, h, VideoFramePrecision.NearestKeyFrame);
+                var image = new BitmapImage();
+                await image.SetSourceAsync(stream);
+                result.Add(image);
+            }
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            Log.Info($"canvas: no filmstrip ({e.GetType().Name}: {e.Message})");
+        }
+        return result;
+    }
+
+    /// <summary>The thumbnails of a YouTube video's storyboard (a few sprite sheets) for the filmstrip.</summary>
+    public static async Task<List<ImageSource?>> StoryboardThumbnailsAsync(CanvasStoryboard board, double length, string? userAgent, int count, CancellationToken ct)
+    {
+        var result = new List<ImageSource?>();
+        var sheets = new Dictionary<int, byte[]?>();
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        if (userAgent is not null) http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", userAgent);
+        for (var i = 0; i < count; i++)
+        {
+            var (sheet, x, y, w, h) = board.Cell(length * (i + 0.5) / count);
+            if (!sheets.TryGetValue(sheet, out var bytes))
+            {
+                try { bytes = sheet < board.Sheets.Count ? await http.GetByteArrayAsync(board.Sheets[sheet], ct) : null; }
+                catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested) { bytes = null; }
+                sheets[sheet] = bytes;
+            }
+            result.Add(bytes is null ? null : await CropAsync(bytes, x, y, w, h));
+        }
+        return result;
+    }
+
+    private static async Task<ImageSource?> CropAsync(byte[] bytes, int x, int y, int w, int h)
+    {
+        try
+        {
+            using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            await stream.WriteAsync(bytes.AsBuffer());
+            stream.Seek(0);
+            var decoder = await BitmapDecoder.CreateAsync(stream);
+            if (x + w > decoder.PixelWidth || y + h > decoder.PixelHeight) return null;
+            var bitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
+                new BitmapTransform { Bounds = new BitmapBounds { X = (uint)x, Y = (uint)y, Width = (uint)w, Height = (uint)h } },
+                ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
+            var source = new SoftwareBitmapSource();
+            await source.SetBitmapAsync(bitmap);
+            return source;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>A thumbnail size in the clip's own shape (a thumbnail of another shape would come with bars of its own).</summary>
+    private static (int W, int H) Thumb(MediaClip clip, int width = 160)
+    {
+        var p = clip.GetVideoEncodingProperties();
+        var aspect = p.Width > 0 && p.Height > 0 ? (double)p.Width / p.Height : 16.0 / 9;
+        return (width, (int)Math.Max(16, Math.Round(width / aspect)));
+    }
+
+    // MARK: Black bars
+
+    private static readonly Dictionary<string, CanvasLetterbox.Box?> Bars = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The burnt-in black bars of a saved clip (iOS <c>CanvasLetterbox.detect</c>): three frames, a band counts
+    /// only where it is dark in all of them. Remembered per file for the session.</summary>
+    public static async Task<CanvasLetterbox.Box?> BarsAsync(string path, CancellationToken ct)
+    {
+        lock (Bars) if (Bars.TryGetValue(path, out var known)) return known;
+        CanvasLetterbox.Box? box = null;
+        try
+        {
+            var clip = await MediaClip.CreateFromFileAsync(await StorageFile.GetFileFromPathAsync(path));
+            var composition = new MediaComposition();
+            composition.Clips.Add(clip);
+            var length = clip.OriginalDuration.TotalSeconds;
+            var (w, h) = Thumb(clip, 360); // fine enough that a bar's last part-dark row is small
+            var frames = new List<CanvasLetterbox.Box?>();
+            foreach (var t in new[] { 0.5, length / 2, length - 0.5 })
+            {
+                ct.ThrowIfCancellationRequested();
+                using var stream = await composition.GetThumbnailAsync(TimeSpan.FromSeconds(Math.Clamp(t, 0, Math.Max(0, length - 0.05))), w, h, VideoFramePrecision.NearestFrame);
+                var decoder = await BitmapDecoder.CreateAsync(stream);
+                var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore,
+                    new BitmapTransform { ScaledWidth = (uint)w, ScaledHeight = (uint)h }, ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
+                var px = data.DetachPixelData();
+                var gray = new byte[w * h];
+                for (var i = 0; i < gray.Length; i++)
+                    gray[i] = (byte)Math.Min(255, (px[4 * i + 2] * 299 + px[4 * i + 1] * 587 + px[4 * i] * 114) / 1000);
+                frames.Add(CanvasLetterbox.Frame(gray, (int)w, (int)h));
+            }
+            box = CanvasLetterbox.Combine(frames);
+            Log.Info(box is { } b
+                ? FormattableString.Invariant($"canvas: black bars in {Path.GetFileName(path)}: top {b.Top:P0}, bottom {1 - b.Bottom:P0}, left {b.Left:P0}, right {1 - b.Right:P0}")
+                : $"canvas: no black bars in {Path.GetFileName(path)}");
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception e)
+        {
+            Log.Info($"canvas: couldn't look for black bars ({e.GetType().Name}: {e.Message})");
+            return null;
+        }
+        lock (Bars) Bars[path] = box;
+        return box;
+    }
+}

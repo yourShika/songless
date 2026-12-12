@@ -71,6 +71,10 @@ public sealed class HubClient : IAsyncDisposable
     public string DeviceId => _credentials.DeviceId;
     public HubInfo? Hub { get; private set; }
 
+    /// <summary>The hub keeps shared records (<see cref="HubFeatures.Library"/> in its welcome): Songless playlists, plays.
+    /// Known from the last welcome; false before the first.</summary>
+    public bool HasLibrary { get; private set; }
+
     public HubConnectionState State
     {
         get
@@ -134,6 +138,8 @@ public sealed class HubClient : IAsyncDisposable
     public event Action<string?>? ActiveDeviceChanged;
     /// <summary>This device was removed from the hub or its token is unknown: forget the credentials and pair again.</summary>
     public event Action<string>? Revoked;
+    /// <summary>Another device changed shared records (<c>library.changed</c>), in the order the hub sent them.</summary>
+    public event Action<LibraryChangedData>? LibraryChanged;
     /// <summary>Transport failures and hub errors without a request (for logs).</summary>
     public event Action<string>? Diagnostic;
 
@@ -253,6 +259,26 @@ public sealed class HubClient : IAsyncDisposable
     {
         var reply = await RequestAsync<object?>(MessageTypes.PairingCreate, null, _options.RequestTimeout, ct).ConfigureAwait(false);
         return reply.DataAs<PairingCodeData>() ?? throw new HubException(ErrorCodes.Internal, "empty pairing code");
+    }
+
+    /// <summary>One page of the shared records changed after revision <paramref name="since"/> (0 for everything). Ask
+    /// again from the reply's <see cref="LibrarySyncResult.Revision"/> while <see cref="LibrarySyncResult.More"/> is true.
+    /// Throws <see cref="HubException"/> (<c>unsupported</c> on a hub without the library).</summary>
+    public async Task<LibrarySyncResult> LibrarySyncAsync(long since, int? limit = null, CancellationToken ct = default)
+    {
+        var reply = await RequestAsync(MessageTypes.LibrarySync, new LibrarySyncData { Since = since, Limit = limit }, _options.RequestTimeout, ct)
+            .ConfigureAwait(false);
+        return reply.DataAs<LibrarySyncResult>() ?? throw new HubException(ErrorCodes.Internal, "empty library page");
+    }
+
+    /// <summary>Stores records on the hub (at most 500, under the 1 MiB message limit). The newest <c>updatedAt</c> wins;
+    /// older and equal ones are dropped, so sending one again is harmless.</summary>
+    public async Task<LibraryPutResult> LibraryPutAsync(IReadOnlyList<LibraryRecord> records, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+        var reply = await RequestAsync(MessageTypes.LibraryPut, new LibraryPutData { Records = [.. records] }, _options.RequestTimeout, ct)
+            .ConfigureAwait(false);
+        return reply.DataAs<LibraryPutResult>() ?? throw new HubException(ErrorCodes.Internal, "empty library put result");
     }
 
     public async Task<long> PingAsync(CancellationToken ct = default)
@@ -485,6 +511,7 @@ public sealed class HubClient : IAsyncDisposable
         lock (_gate)
         {
             Hub = welcome.Hub;
+            HasLibrary = welcome.Features.Contains(HubFeatures.Library);
             _devices.Clear();
             foreach (var device in welcome.Snapshot.Devices) _devices[device.Id] = device;
             _states.Clear();
@@ -560,6 +587,9 @@ public sealed class HubClient : IAsyncDisposable
                 return;
             case MessageTypes.Command when envelope.DataAs<CommandData>() is { } command:
                 _ = RunCommandAsync(command, connection);
+                return;
+            case MessageTypes.LibraryChanged when envelope.DataAs<LibraryChangedData>() is { } library:
+                LibraryChanged?.Invoke(library);
                 return;
             case MessageTypes.Revoked:
                 Diagnostic?.Invoke("this device was removed from the hub: " + envelope.DataAs<RevokedData>()?.Reason);

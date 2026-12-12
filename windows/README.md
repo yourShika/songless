@@ -1,14 +1,20 @@
 # Songless for Windows
 
-Songless for Windows is this app (`Songless.exe`), rebranded from OpenMusic for Windows and brought closer to the iPhone app. It is local first: there's no hosted server and no Clerk sign-in. Hosted OpenMusic Sync stays in the code, off unless `SONGLESS_HOSTED_SYNC=1`.
+Songless for Windows is this app (`Songless.exe`), rebranded from OpenMusic for Windows and brought closer to the iPhone app. It is local first: there's no Songless account and no hosted server. Devices see each other only through your own Songless Hub (Settings › Devices; the app can run the hub itself). The hosted OpenMusic Sync the upstream app had is gone from Windows.
 
 - **Look.** The sidebar has Home, Search, Library, History and Songless playlists. The bottom bar shows the service mark and a scrubber in the song's color. Now Playing has a mesh backdrop, a skip slide and a lyrics card. The pages have a color glow, and the app opens with a launch splash.
-- **Playlists, history and backup.** Songless playlists can mix services. They are saved to `%LOCALAPPDATA%\Songless\mixes.json` in the iPhone's MixStore format. Settings › Backup writes and reads the iPhone's backup file.
+- **Playlists, history and backup.** Songless playlists can mix services. They are saved to `%LOCALAPPDATA%\Songless\mixes.json` in the iPhone's MixStore format. Settings › Backup writes and reads the iPhone's backup file (playlists, history, every play for Stats, and the settings both apps share: [docs/backup.md](../docs/backup.md)).
+  - A Songless playlist can have its own cover photo (a square JPEG of at most 600 px), a description and a pin (Edit Details…, Pin to Top in its menu); pinned ones come first. Deleted playlists are remembered for a month in `mixes-removed.json`, so sync doesn't bring them back, and Delete Playlist can be undone (Ctrl+Z).
+  - Every play is counted in `play-log.json` (the iPhone's PlayLog, merged through the hub). History › Stats shows a week, a month, a year or all time from it, and the yearly Recap is a full-window story of the year (from 10 plays in a year).
+  - Private Session (the account menu or Settings) leaves plays out of History, Stats and Discord for an hour, three hours, until 6:00 tomorrow or until turned off. A badge in the title bar shows it. `private-session.json` keeps the end time and the last 31 days of private windows.
+  - Search › Your Music looks only through your own music: Songless playlists and their songs, liked songs and saved playlists, albums and artists of each signed-in service (their first page), and everything you played.
+  - `hub-library\library-<hub>.json` remembers, per paired hub, which version of each playlist and transition and which plays the hub already has, so only changes go out. When each of Flow's transitions last changed here and which were reset is in settings.json (`transitionSync`), so transitions sync both ways (newest wins, a reset resets them on the other devices).
 - **Settings.** They are organized like the iPhone app: Services, Playback, Crossfade, Now Playing, Devices, Discord Status, Appearance, Language, Backup, Diagnostics Log, About.
   - Crossfade runs on two MediaPlayers, with the iPhone's four curves and Gapless Albums.
   - The languages are English, German and Polish. They are generated from the iPhone's `Localizable.strings` by `scripts/windows-strings.py`. Windows-only text comes from `scripts/windows-strings-extra.json`.
 - **Discord Status via Overtone.** The app speaks the Overtone extension's protocol on `127.0.0.1:8787`. It sends source `songless` when the agent lists that source; that needs the Overtone branch `songless-source`. Older agents get `ytmusic`. Demo runs only connect with `--overtone [--overtone-port N]`.
-- **Devices (Songless Hub, `../hub`).** Settings › Devices pairs this PC with a hub. You enter its address and 8-digit code, paste its `songless://pair` link, or find it on the network over mDNS. The pairing checks the certificate fingerprint first. The credentials are sealed with DPAPI.
+- **Devices (Songless Hub, `../hub`).** Settings › Devices pairs this PC with a hub. You enter its address and 8-digit code, paste its `songless://pair` link, or find it on the network over mDNS; a link that opens the app is filled in there. Check Hub reads the certificate fingerprint and shows where the pairing leads and which pairing it replaces; only Pair pairs. A certificate that does not match the link's fingerprint stops there on every click, and a link's pairing pins the fingerprint the link carries. The credentials are sealed with DPAPI.
+  - Sharing the Songless playlists, plays and Flow's transitions with the hub is the user's choice per hub ("Share Playlists, Plays and Transitions", off for a new pairing, a switch under the hub's card later; `hubShareLibrary` in settings.json). Pairings from before that choice and the hub this app hosts share.
   - This PC publishes what it plays, and other devices can run play, pause, next, previous, seek, volume and playTrack on it.
   - The Devices flyout lists your devices and offers Continue on This PC, Play on … and remote controls.
   - While another device is the active one and this PC is paused, the bottom bar becomes that device's remote. Overtone then shows that device's song.
@@ -17,25 +23,22 @@ Songless for Windows is this app (`Songless.exe`), rebranded from OpenMusic for 
 
 ## Background (from OpenMusic for Windows)
 
-A native YouTube Music player for Windows 10 (2004 or later) and Windows 11, built with WinUI 3 (Windows App SDK 1.8) on .NET 10. It plays YouTube Music signed out, or signed in with Google in a WebView2 window, and syncs with the Mac and iPhone apps through an OpenMusic account. Spotify isn't in the Windows app yet. It shares its logic with a cross-platform C# core, `OpenMusic.Core`, which builds and tests on Linux. `--demo` runs on the mock catalog for screenshots.
+A native YouTube Music player for Windows 10 (2004 or later) and Windows 11, built with WinUI 3 (Windows App SDK 1.8) on .NET 10. It plays YouTube Music signed out, or signed in with Google in a WebView2 window, and pairs with the iPhone app through a Songless Hub. Spotify isn't in the Windows app yet. It shares its logic with a cross-platform C# core, `OpenMusic.Core`, which builds and tests on Linux. `--demo` runs on the mock catalog for screenshots.
 
 ## What's here
 
 | Project | What |
 | --- | --- |
-| `src/OpenMusic.Core` | `net10.0`, no Windows dependency, no packages. Models, `IMusicProvider`, `IPlaybackEngine`, `PlayerController` (a port of the Swift one), queue persistence, LRCLIB, the sync wire shapes, `MockProvider` with the demo catalog. |
-| `tests/OpenMusic.Core.Tests` | xunit. PlayerController, history, durations, sleep timer, persistence, LRCLIB, wire fixtures written by the Swift encoder, mock catalog parity with Swift. |
+| `src/OpenMusic.Core` | `net10.0`, no Windows dependency, no packages. Models, `IMusicProvider`, `IPlaybackEngine`, `PlayerController` (a port of the Swift one), queue persistence, LRCLIB, `MockProvider` with the demo catalog. |
+| `tests/OpenMusic.Core.Tests` | xunit. PlayerController, history, durations, sleep timer, persistence, LRCLIB, wire fixtures written by the Swift encoder, mock catalog parity with Swift, Spotify and SoundCloud against saved answers, Convert/Import matching, the downloads queue, hub library records (playlists, plays, transitions). |
 | `src/OpenMusic.Providers.YouTube` | `net10.0`. YouTube Music over InnerTube: browse, search, library, likes, playlists, lyrics, stream resolution, Google sign-in pieces for WebView2. |
 | `tests/OpenMusic.Providers.YouTube.Tests` | xunit on recorded fixtures. |
 | `src/OpenMusic.Probe` | `openmusic-probe ytm …` CLI. |
-| `src/OpenMusic.Sync` | `net10.0`. The sync client: Convex WebSocket client, Clerk sign-in, `SyncService`, `SyncCoordinator`, sign-in vault, settings sync. A port of `Sources/OpenMusicSync/` ([docs/sync-design.md](../docs/sync-design.md)). |
-| `src/OpenMusic.SyncProbe` | A fake sync device for live tests. |
-| `tests/OpenMusic.Sync.Tests` | xunit: protocol, races, sealing, and test vectors shared with the Swift client. |
 | `src/OpenMusic.App` | The WinUI 3 app: unpackaged, self-contained, x64 and arm64. |
 
 ## Build and test
 
-On any OS with the .NET 10 SDK (Linux and macOS included), the core, the YouTube provider, the sync client and their tests, from the repository root:
+On any OS with the .NET 10 SDK (Linux and macOS included), the core, the YouTube provider and their tests, from the repository root:
 
 ```bash
 dotnet test windows/OpenMusic.Core.slnf
@@ -51,7 +54,9 @@ dotnet publish src\OpenMusic.App\OpenMusic.App.csproj -c Release -r win-x64 -p:P
 dotnet publish src\OpenMusic.App\OpenMusic.App.csproj -c Release -r win-arm64 -p:Platform=ARM64 -o publish-arm64
 ```
 
-**Installer:** `powershell -File windows\scripts\build-msi.ps1` publishes x64 and packs `windows\dist\Songless-<version>-x64.msi` with WiX 6 (`dotnet tool install --global wix --version 6.0.2`, `wix extension add -g WixToolset.UI.wixext/6.0.2`). It installs per user to `%LOCALAPPDATA%\Programs\Songless` without admin rights, with Start menu and desktop shortcuts (`DESKTOPSHORTCUT=0` skips the desktop one), and upgrades in place. The dialog pictures and license page come from `windows/scripts/msi-art.py`.
+**Installer:** `powershell -File windows\scripts\build-msi.ps1` publishes x64, writes `THIRD-PARTY-NOTICES.txt` (it stops if a published file's license can't be traced) and packs it, `LICENSE` and the app into `windows\dist\Songless-<version>-x64.msi` with WiX 6 (`dotnet tool install --global wix --version 6.0.2`, `wix extension add -g WixToolset.UI.wixext/6.0.2`; Python 3 for the notices). The file name carries the version as Songless counts it (1.35.00); the MSI's ProductVersion is mapped from it to stay inside MSI's limits (1.35.00 → 1.100.3500, [docs/maintainers.md](../docs/maintainers.md#releasing)). It installs per user to `%LOCALAPPDATA%\Programs\Songless` without admin rights, with Start menu and desktop shortcuts (`DESKTOPSHORTCUT=0` skips the desktop one), and upgrades in place. The dialog pictures and license page come from `windows/scripts/msi-art.py`.
+
+**Updates:** the app updates itself from this repository's GitHub releases (`Services/AppUpdater.cs`, the logic in `OpenMusic.Core/Support/AppUpdates.cs`). For a release to be found, attach the MSI exactly as `build-msi.ps1` names it, `Songless-<version>-x64.msi` (the version from `Directory.Build.props`, three parts), to a published, non-draft release in `yourShika/songless`, tagged `windows-v<version>` (`windows-v1.35.00`; the version is read from the file name, not the tag); releases without an MSI and the iPhone's (`ios-v…`) are skipped. A release marked as prerelease is offered only with Settings › About › Include Prereleases. The app asks `api.github.com/repos/yourShika/songless/releases` (no token, user agent `Songless-Windows/<version>`) at launch at most every six hours (Check for updates automatically, on by default) and from Check for Updates. Update downloads the MSI to `%TEMP%\Songless-update`, checks its size and the SHA-256 GitHub lists for the asset, runs `msiexec /i … /passive /norestart` and quits; a hidden `cmd` waits for msiexec and opens Songless again. Only `https://github.com/yourShika/songless/releases/download/…` URLs (redirected to GitHub's download hosts) are downloaded. `openmusic-probe updates [--prereleases] [<version>]` shows what the app would offer.
 
 The publish folder runs as is on Windows 10 2004 (build 19041) or later and Windows 11: `publish\OpenMusic.exe`. Release publishes are trimmed and ReadyToRun-compiled for a fast start, except the three biggest projection and crypto assemblies; 99.9 MB for x64 (41.5 MB zipped). See AGENTS.md "Publish size" for what was tried. `EnableMsixTooling` stays on even though the app is unpackaged: without it `dotnet publish` leaves out `OpenMusic.pri`, which holds the compiled XAML, and the window fails to load.
 
@@ -60,15 +65,16 @@ The maintainers build and package the app from Linux in a Windows VM (`scripts/w
 ## Run
 
 ```text
-OpenMusic.exe [--demo [--demo-sync]] [--test-sign-ins] [--self-test <file>] [--device-name <name>]
+OpenMusic.exe [--demo [--demo-sync]] [--onboarding] [--self-test <file>] [--device-name <name>]
            [--screen album:<id>|artist:<id>|playlist:<id>|search:<query>| home|new|radio|album|artist|playlist|search|songs|albums|artists|liked|recent|nowplaying|devices|settings]
            [--pane lyrics|queue] [--mini] [--play] [--position <seconds>] [--theme light|dark] [--size 1280x800]
            [--dataset demo|sample] [--demo-art <dir>] [--mock-audio-url <url>] [--no-restore]
-           [--snapshot <dir>]
+           [--snapshot <dir>] [--update-check] [--update-feed <releases.json>]
 ```
 
-- Without `--demo` (and outside `--snapshot`) the app is live: YouTube Music, its sign-in sealed with DPAPI in `%LOCALAPPDATA%\OpenMusic\secrets`, Home and New cached per account in `%LOCALAPPDATA%\OpenMusic\cache\browse`, OpenMusic Sync against the dev deployment in Debug builds and production in Release (`OPENMUSIC_SYNC_URL` overrides). `--demo-sync` adds made-up devices to the Devices flyout and a Continue InfoBar, for screenshots.
-- Debug builds only: `--test-sign-ins` accepts the sync probe's fake YouTube sign-ins (`openmusic-sync-probe` step `signin-ytm`); `--self-test <file>` runs commands appended to the file (`screen`, `theme`, `pane`, `nowplaying`, `mini`, `devices`, `menu track`, `play-search q | title`, `state`, `memory`, …; see `Services/SelfTest.cs`). `scripts/windows-uia.ps1` clicks and types by AutomationId in the VM's desktop session.
+- Without `--demo` (and outside `--snapshot`) the app is live: YouTube Music, its sign-in sealed with DPAPI in `%LOCALAPPDATA%\OpenMusic\secrets`, Home and New cached per account in `%LOCALAPPDATA%\OpenMusic\cache\browse`. `--demo-sync` adds made-up hub devices to the Devices flyout, for screenshots. `--onboarding` shows the first-run setup (Welcome, Your music, Connect to your iPhone) even when it was finished; it otherwise shows once, on a new install only (no settings file and no app data besides `logs`).
+- Debug builds only: `--self-test <file>` runs commands appended to the file (`screen`, `theme`, `pane`, `nowplaying`, `mini`, `devices`, `menu track`, `play-search q | title`, `state`, `memory`, …; see `Services/SelfTest.cs`; Stats, Recap, Private Session, Your Music and playlist details have `recap [year] [page]`, `private hour|off`, `search-yours q`, `edit-mix`, `snap-popup <png>`, … in `Services/SelfTestData.cs`; `backup-restore <file>` and `backup-save <file>` in `Services/SelfTestParity.cs`). `scripts/windows-uia.ps1` clicks and types by AutomationId in the VM's desktop session.
+- Demo runs don't look for updates unless `--update-check` asks (against GitHub, read only; they never install one). Debug builds: `--update-feed <file>` reads a saved GitHub releases answer instead, to show the update notice.
 - `--dataset sample` is the invented catalog with procedural covers; use it for anything published. The demo dataset (default with `--demo`) is real chart albums with a made-up listener. Its covers come from `scripts/demo-art.sh <dir>` (Apple's artwork CDN; never committed). Put them in `%LOCALAPPDATA%\OpenMusic\demo-art`, next to `OpenMusic.exe` in `demo-art\`, or pass `--demo-art`. Without them every cover is drawn procedurally.
 - Mock songs play as a generated arpeggio as long as the song (a WAV written once to `%LOCALAPPDATA%\OpenMusic\mock-audio`), so playback, the scrubber, synced lyrics, the media keys and the Windows media flyout all work with no network. `--mock-audio-url` plays a URL instead.
 - The queue is saved to `%LOCALAPPDATA%\OpenMusic\queue.json` (the Swift app's format) and restored paused at launch.

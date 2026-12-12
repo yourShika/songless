@@ -19,9 +19,35 @@ public sealed partial class NowPlayingView : UserControl
 
     public event Action? CloseRequested;
 
+    /// <summary>What the card beside the cover shows: the lyrics, Playing Next, or nothing (the cover alone, centered).
+    /// The bar's Lyrics and queue buttons switch it while Now Playing is open.</summary>
+    public SidePaneTab? Panel
+    {
+        get => _panel;
+        set
+        {
+            _panel = value;
+            Lyrics.Visibility = value == SidePaneTab.Lyrics ? Visibility.Visible : Visibility.Collapsed;
+            var queue = value == SidePaneTab.UpNext;
+            UpNextList.Visibility = queue ? Visibility.Visible : Visibility.Collapsed;
+            UpNextEmpty.Visibility = queue && Player.UpNext.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            LyricsHeading.Text = queue ? Strings.T("Playing Next") : Strings.T("Lyrics");
+            LayoutFor(new Windows.Foundation.Size(ActualWidth, ActualHeight));
+            if (value == SidePaneTab.Lyrics && _shown) DispatcherQueue.TryEnqueue(() => Lyrics.ScrollTo(Player.CurrentLyricIndex, animate: false));
+        }
+    }
+
+    private SidePaneTab? _panel = SidePaneTab.Lyrics;
+
+    private void UpNextList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is QueueRow row) Player.Play(row);
+    }
+
     public NowPlayingView()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         Lyrics.Large = true;
         LyricsHeading.Text = Strings.T("Lyrics");
         SizeChanged += (_, e) => LayoutFor(e.NewSize);
@@ -38,6 +64,35 @@ public sealed partial class NowPlayingView : UserControl
         UpdateServiceMark();
         CoverHost.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
         Canvas = new CanvasLayer(CanvasHost, CanvasScrim, CanvasMark, CanvasMarkText);
+        var close = Strings.T("Close Now Playing");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CloseButton, close);
+        ToolTipService.SetToolTip(CloseButton, Shortcuts.Tip(close, "close"));
+        var fullscreen = Strings.T("Full-Screen Lyrics");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(FullscreenButton, fullscreen);
+        ToolTipService.SetToolTip(FullscreenButton, Shortcuts.Tip(fullscreen, "fullscreenlyrics"));
+        ToolTipService.SetToolTip(TitleLink, Strings.T("Go to Album"));
+        ToolTipService.SetToolTip(ArtistLink, Strings.T("Go to Artist"));
+    }
+
+    private void Fullscreen_Click(object sender, RoutedEventArgs e) => ShellPage.Current.ShowFullscreenLyrics(true);
+
+    private void TitleLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Services.Player.Current is { } track) _ = MediaMenus.GoToAlbumAsync(track);
+    }
+
+    private void ArtistLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Services.Player.Current is { } track) _ = MediaMenus.GoToArtistAsync(track);
+    }
+
+    private void Cover_ContextRequested(UIElement sender, Microsoft.UI.Xaml.Input.ContextRequestedEventArgs e)
+    {
+        if (App.Services.Player.Current is not { } track) return;
+        var menu = MediaMenus.ForTrack(track);
+        if (e.TryGetPosition(CoverHost, out var point)) menu.ShowAt(CoverHost, new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions { Position = point });
+        else menu.ShowAt(CoverHost);
+        e.Handled = true;
     }
 
     /// <summary>The music video's loop behind Now Playing.</summary>
@@ -54,6 +109,9 @@ public sealed partial class NowPlayingView : UserControl
                 break;
             case nameof(PlayerViewModel.Service) or nameof(PlayerViewModel.ServiceName):
                 UpdateServiceMark();
+                break;
+            case nameof(PlayerViewModel.NoLyrics) or nameof(PlayerViewModel.HasLyrics):
+                LayoutFor(new Windows.Foundation.Size(ActualWidth, ActualHeight));
                 break;
             case nameof(PlayerViewModel.IsPlaying):
                 // Playing, the cover sits full size; paused, it settles back a little (as on the iPhone).
@@ -79,8 +137,8 @@ public sealed partial class NowPlayingView : UserControl
     private void UpdateServiceMark()
     {
         ServiceMark.Content = Player.Service is { } service ? BrandMarks.For(service, 12) : null;
-        ToolTipService.SetToolTip(ServiceMark, string.IsNullOrEmpty(Player.ServiceName) ? null : Player.ServiceName);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ServiceMark, Player.ServiceName);
+        ToolTipService.SetToolTip(ServiceChip, string.IsNullOrEmpty(Player.ServiceName) ? null : Player.ServiceName);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ServiceChip, Player.ServiceName);
     }
 
     // MARK: Cover
@@ -198,14 +256,23 @@ public sealed partial class NowPlayingView : UserControl
         story.Begin();
     }
 
-    /// <summary>Keeps the cover square and as large as fits; narrow windows drop the lyrics card.</summary>
+    /// <summary>Keeps the cover square and as large as fits; narrow windows, and songs without lyrics, drop the lyrics
+    /// card and center the cover.</summary>
     private void LayoutFor(Windows.Foundation.Size size)
     {
-        var narrow = size.Width < 900;
+        if (size.Width <= 0) return;
+        // The lyrics card only once lyrics are found: while they load (and for a song without any) the cover stays
+        // alone in the middle, so it doesn't flash up and vanish again with every song.
+        var narrow = size.Width < 900 || _panel is null || _panel == SidePaneTab.Lyrics && !Player.HasLyrics;
+        if (_panel == SidePaneTab.UpNext) UpNextEmpty.Visibility = Player.UpNext.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         LyricsColumn.Width = narrow ? new GridLength(0) : new GridLength(6, GridUnitType.Star);
+        Layout.ColumnSpacing = narrow ? 0 : 64;
+        ArtColumn.MaxWidth = narrow ? double.PositiveInfinity : 600;
         LyricsCard.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
-        var columnWidth = narrow ? size.Width - 112 : (size.Width - 152) * 5 / 11;
-        _side = Math.Max(160, Math.Min(Math.Min(columnWidth, 500), size.Height - 260));
+        CoverHost.HorizontalAlignment = narrow ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        var width = Math.Min(size.Width, Layout.MaxWidth);
+        var columnWidth = narrow ? width - 112 : Math.Min(600, (width - 168) * 5 / 11);
+        _side = Math.Max(160, Math.Min(Math.Min(columnWidth, 580), size.Height - 260));
         foreach (var cover in CoverHost.Children.OfType<Border>())
         {
             cover.Width = _side;
@@ -213,6 +280,7 @@ public sealed partial class NowPlayingView : UserControl
         }
         CoverHost.Width = _side;
         CoverHost.Height = _side;
+        ArtPanel.MaxWidth = _side;
         ArtPanel.HorizontalAlignment = narrow ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
     }
 

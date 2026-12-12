@@ -38,8 +38,14 @@ internal static class PageParts
     /// mark on the brand's deep sea-green.</summary>
     public static FrameworkElement MixCover(Mix mix, double size)
     {
-        var covers = mix.Covers(size > 120 ? 300 : 160);
         var grid = new Grid { Width = size, Height = size, CornerRadius = new CornerRadius(8) };
+        // win-n-data: its own photo (Edit Details) instead of the songs' covers.
+        if (MixCoverImage.For(mix, size > 120 ? 600 : 320) is { } photo)
+        {
+            grid.Children.Add(new Image { Source = photo, Stretch = Stretch.UniformToFill });
+            return grid;
+        }
+        var covers = mix.Covers(size > 120 ? 300 : 160);
         if (covers.Count == 0)
         {
             grid.Background = new LinearGradientBrush
@@ -85,6 +91,20 @@ internal static class PageParts
             row.Children.Add(mark);
         }
         return row;
+    }
+
+    /// <summary>win-n-data: a Songless playlist's line under its card: a pin when pinned, then its services' marks.</summary>
+    public static StackPanel MixMarks(Mix mix, double size = 11)
+    {
+        var marks = ServiceMarks(mix.Services, size);
+        if (mix.Pinned is not null)
+        {
+            var pin = new FontIcon { Glyph = "\uE840", FontSize = size, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pin, Strings.T("Pinned"));
+            ToolTipService.SetToolTip(pin, Strings.T("Pinned"));
+            marks.Children.Insert(0, pin);
+        }
+        return marks;
     }
 
     /// <summary>A card: artwork, then a title and a line under it. <paramref name="open"/> runs on click.</summary>
@@ -168,6 +188,9 @@ internal sealed partial class WrapGrid : Panel
     public double Spacing { get; set; } = 8;
     /// <summary>Stretch items across the row (tiles) instead of keeping their width (cards).</summary>
     public bool Stretch { get; set; }
+    /// <summary>Cards keep their width, but the gaps between columns grow so the rows end flush with the right edge
+    /// (no ragged gap there); the last, shorter row keeps the same columns.</summary>
+    public bool Justify { get; set; }
 
     private int Columns(double width) => Math.Max(1, (int)((width + Spacing) / (ItemWidth + Spacing)));
 
@@ -194,6 +217,7 @@ internal sealed partial class WrapGrid : Panel
     {
         var columns = Columns(final.Width);
         var cell = Stretch ? (final.Width - Spacing * (columns - 1)) / columns : ItemWidth;
+        var step = Justify && !Stretch && columns > 1 && Children.Count >= columns ? (final.Width - ItemWidth) / (columns - 1) : cell + Spacing;
         double y = 0;
         for (var start = 0; start < Children.Count; start += columns)
         {
@@ -201,7 +225,7 @@ internal sealed partial class WrapGrid : Panel
             for (var i = start; i < Math.Min(start + columns, Children.Count); i++) row = Math.Max(row, Children[i].DesiredSize.Height);
             for (var i = start; i < Math.Min(start + columns, Children.Count); i++)
             {
-                var x = (i - start) * (cell + Spacing);
+                var x = (i - start) * step;
                 Children[i].Arrange(new Windows.Foundation.Rect(x, y, cell, row));
             }
             y += row + Spacing;

@@ -488,7 +488,7 @@ private struct ReduceVocalsControl: View {
             if let blocked {
                 Text(blocked).font(.caption).foregroundStyle(.white.opacity(0.65))
             } else if status == .switching {
-                Text("Getting the song as a file the filter can reach…").font(.caption).foregroundStyle(.white.opacity(0.65))
+                Text("Preparing the song…").font(.caption).foregroundStyle(.white.opacity(0.65))
             } else if vocals.amount > 0 {
                 Text("Lowers what's sung in the middle of the mix. Works best on studio recordings.")
                     .font(.caption).foregroundStyle(.white.opacity(0.65))
@@ -502,7 +502,7 @@ private struct ReduceVocalsControl: View {
         if track.provider == .soundcloud, DownloadStore.shared.playableStream(for: track) == nil {
             return "SoundCloud only streams in a format the filter can't reach. Download the song to use it."
         }
-        if status == .unavailable { return "This song's stream can't be filtered." }
+        if status == .unavailable { return "Reduce Vocals doesn't work with this song." }
         return nil
     }
 }

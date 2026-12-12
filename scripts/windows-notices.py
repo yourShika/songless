@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Writes THIRD-PARTY-NOTICES.txt for the Windows release from what windows/scripts/collect-notices.ps1 gathered.
+"""Writes THIRD-PARTY-NOTICES.txt for the Windows release (the MSI, windows/scripts/build-msi.ps1, and the zips,
+scripts/package-windows.sh) from what windows/scripts/collect-notices.ps1 gathered.
 
     scripts/windows-notices.py <notices-src dir> <out file>
 
-Every file in the publish folder must come from OpenMusic itself or from one of the collected packages (matched by
-file name); the script stops and lists any file it can't trace, so a new dependency can't ship without its notice.
+Every file in the publish folder must come from Songless (OpenMusic) itself or from one of the collected packages
+(matched by file name); the script stops and lists any file it can't trace, so a new dependency can't ship without
+its notice.
 Each package that contributes a file is listed with its license, and every license and notice text it ships is
 included once.
 """
@@ -14,18 +16,19 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-# Files OpenMusic builds itself (the app, its libraries, compiled XAML, resources). Its own assets are the files in
-# windows/src/OpenMusic.App/Assets, checked by name below; anything else under Assets\ must be traced to a package.
-OWN = re.compile(r"^(OpenMusic(\.[A-Za-z.]+)?\.(dll|exe|pri|json|xbf)|.*\.xbf)$", re.IGNORECASE)
+# Files OpenMusic builds itself (the app, Songless.exe and its assembly, its libraries, the equalizer shim
+# SonglessEq.dll, compiled XAML, resources, debug symbols). Its own assets are the files in windows/src/OpenMusic.App/Assets, checked by name below; anything else
+# under Assets\ must be traced to a package.
+OWN = re.compile(r"^((OpenMusic|Songless)[A-Za-z]*(\.[A-Za-z.]+)?\.(dll|exe|pri|json|xbf|pdb)|.*\.xbf)$", re.IGNORECASE)
 OWN_ASSETS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "windows", "src", "OpenMusic.App", "Assets")
 OWN_ASSETS = {"assets\\" + name.lower() for name in os.listdir(OWN_ASSETS_DIR)} if os.path.isdir(OWN_ASSETS_DIR) else set()
 
 # Restored or downloaded but never copied into the publish: build tools, and runtime packs for other architectures
-# or for frameworks the app doesn't use (ASP.NET Core, WPF/Windows Forms). A published file only these hold is
-# reported as untraced.
+# or for frameworks the app doesn't use (WPF/Windows Forms; ASP.NET Core is used, for the local hub, so its x64 runtime
+# pack ships). A published file only these hold is reported as untraced.
 NOT_SHIPPED = re.compile(
     r"^(Microsoft\.NET\.ILLink\.Tasks|Microsoft\.NETCore\.App\.Crossgen2\.[^@]+|Microsoft\.Windows\.SDK\.BuildTools(\.MSIX)?"
-    r"|Microsoft\.AspNetCore\.App\.Runtime\.[^@]+|Microsoft\.WindowsDesktop\.App\.Runtime\.[^@]+)@"
+    r"|Microsoft\.WindowsDesktop\.App\.Runtime\.[^@]+)@"
     r"|\.win-(arm64|arm64ec|x86)@")
 
 # Components whose package carries no license file: the notice to print for them.
@@ -56,7 +59,33 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 """
-NO_FILE_NOTICES = {"microsoft.windows.sdk.net.ref": WINDOWS_SDK_NOTICE}
+# QRCoder's package declares the MIT license by expression only; the text and copyright of its LICENSE.txt
+# (https://github.com/codebude/QRCoder).
+QRCODER_NOTICE = """QRCoder (https://github.com/codebude/QRCoder):
+
+The MIT License (MIT)
+
+Copyright (c) 2013-2018 Raffael Herrmann
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+"""
+NO_FILE_NOTICES = {"microsoft.windows.sdk.net.ref": WINDOWS_SDK_NOTICE, "qrcoder": QRCODER_NOTICE}
 
 
 def read_text(path):
@@ -125,11 +154,11 @@ def main(src, out_path):
         return 1
 
     lines = [
-        "OpenMusic for Windows: third-party notices",
+        "Songless for Windows: third-party notices",
         "",
-        "OpenMusic is released under the MIT License (LICENSE, next to this file). The OpenMusic folder also contains",
-        "the components below, each under its own license. This file was written by scripts/package-windows.sh from",
-        "the packages this build was published from.",
+        "Songless (a fork of OpenMusic) is released under the MIT License (LICENSE, next to this file). Its folder also",
+        "contains the components below, each under its own license. This file was written when the app was packaged",
+        "(windows/scripts/build-msi.ps1, scripts/package-windows.sh) from the packages this build was published from.",
         "",
         "COMPONENTS",
         "",

@@ -41,7 +41,7 @@ public enum ContentKind: String, Sendable, CaseIterable {
 ///   blob therefore opens only as the same kind, in the same account, from the same device, under the same key and
 ///   for the same setting, command or target: the server can't move it anywhere else.
 ///
-/// The C# client (`windows/src/OpenMusic.Sync/Crypto/ContentSealing.cs`) does exactly the same; `ContentSealingTests`
+/// The C# client (`windows/src/OpenMusic.Sync`, removed from the Windows app along with its hosted sync) did exactly the same; `ContentSealingTests`
 /// writes the cross-language vectors it checks.
 public enum ContentSealing {
     static let domain = "medley.content.v1"

@@ -1,12 +1,11 @@
 namespace OpenMusic.App.Services;
 
-/// <summary>A plain text log at %LOCALAPPDATA%\OpenMusic\logs\openmusic.log (rotated at 1 MB), for debugging over SSH.
+/// <summary>A plain text log at %LOCALAPPDATA%\Songless\logs\songless.log (rotated at 1 MB; a demo run's own --data-dir has its own), for debugging over SSH.
 /// Never log tokens, cookies or account data.</summary>
 public static partial class Log
 {
     private static readonly Lock Gate = new();
-    public static string Path { get; } = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), OpenMusic.Core.ProductInfo.FolderName, "logs", "songless.log");
+    public static string Path { get; } = System.IO.Path.Combine(AppPaths.Root, "logs", "songless.log");
 
     public static void Info(string message) => Write("INFO", message);
 

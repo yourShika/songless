@@ -198,7 +198,7 @@ public enum SpotifyAuthError: LocalizedError, Sendable, Equatable {
         case .cancelled: String(localized: "Sign-in was cancelled.", bundle: .app)
         case .stateMismatch: String(localized: "Sign-in response didn't match the request. Try again.", bundle: .app)
         case .authorization(let reason): String(localized: "Spotify didn't finish the sign-in (\(reason)). Try again.", bundle: .app)
-        case .token(let reason): String(localized: "Spotify didn't issue a token: \(reason)", bundle: .app)
+        case .token(let reason): String(localized: "Spotify sign-in didn't work: \(reason)", bundle: .app)
         case .portInUse(let port): String(localized: "Another app is using port \(Int(port)), so \(ProductInfo.name) can't hear back from your browser. Quit that app and try again, or switch the redirect to \(ProductInfo.urlScheme):// in Settings.", bundle: .app)
         }
     }

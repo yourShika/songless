@@ -17,6 +17,7 @@ public sealed partial class RadioPage : Page
     public RadioPage()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         Controls.ListHelpers.AttachContextMenu(Stations, item => item is CardItem card ? MediaMenus.For(card.Item) : null);
     }
 
@@ -30,7 +31,7 @@ public sealed partial class RadioPage : Page
         _version = services.SessionVersion;
         if (services.Mock is { } mock)
         {
-            Stations.ItemsSource = mock.Catalog.Artists.Select(a => new CardItem(MediaItem.Of(a with { Name = a.Name }), "Artist station")).ToList();
+            Stations.ItemsSource = mock.Catalog.Artists.Select(a => new CardItem(MediaItem.Of(a with { Name = a.Name }), Strings.T("Artist Station"))).ToList();
             return;
         }
         Loading.IsActive = true;
@@ -41,16 +42,16 @@ public sealed partial class RadioPage : Page
             var cards = new List<CardItem>();
             var seen = new HashSet<string>();
             foreach (var item in items.OfType<MediaItem.ArtistItem>().Take(8))
-                if (seen.Add(item.Id)) cards.Add(new CardItem(item, "Artist station"));
+                if (seen.Add(item.Id)) cards.Add(new CardItem(item, Strings.T("Artist Station")));
             foreach (var item in items.OfType<MediaItem.TrackItem>().Take(16))
-                if (seen.Add(item.Id)) cards.Add(new CardItem(item, $"Song station · {item.Track.ArtistLine}"));
+                if (seen.Add(item.Id)) cards.Add(new CardItem(item, $"{Strings.T("Song Station")} · {item.Track.ArtistLine}"));
             foreach (var item in items.OfType<MediaItem.PlaylistItem>().Where(p => p.Playlist.Extra.GetValueOrDefault("moreToken") is null).Take(8))
-                if (seen.Add(item.Id)) cards.Add(new CardItem(item, "Mix station"));
+                if (seen.Add(item.Id)) cards.Add(new CardItem(item, Strings.T("Mix Station")));
             Stations.ItemsSource = cards;
         }
         catch (Exception ex)
         {
-            ShellPage.Current.ShowPageError("Couldn't load stations", PageViewModel.Friendly(ex), "Try Again", () => { _version = -1; ShellPage.Current.Reload(); return Task.CompletedTask; });
+            ShellPage.Current.ShowPageError(Strings.T("Couldn't load stations"), PageViewModel.Friendly(ex), Strings.T("Try Again"), () => { _version = -1; ShellPage.Current.Reload(); return Task.CompletedTask; });
         }
         finally
         {
@@ -61,8 +62,8 @@ public sealed partial class RadioPage : Page
     private static CardItem Station(AppSettings.RecentStation s)
     {
         Uri? art = s.Artwork is { } a && Uri.TryCreate(a, UriKind.Absolute, out var u) ? u : null;
-        var playlist = new Playlist { ProviderID = s.Seed, Provider = App.Services.Provider.Id, Title = s.Name, Artwork = Artwork.FromUrl(art) };
-        var card = new CardItem(MediaItem.Of(playlist), s.Kind switch { "track" => $"Song station{(s.Detail is { } d ? " · " + d : "")}", "artist" => "Artist station", _ => "Mix station" })
+        var playlist = new Playlist { ProviderID = s.Seed, Provider = App.Services.Provider.Id, Title = s.Kind == "track" ? OpenMusic.Core.Support.TitleNoise.Display(s.Name) : s.Name, Artwork = Artwork.FromUrl(art) };
+        var card = new CardItem(MediaItem.Of(playlist), s.Kind switch { "track" => Strings.T("Song Station") + (s.Detail is { } d ? " · " + d : ""), "artist" => Strings.T("Artist Station"), _ => Strings.T("Mix Station") })
         {
             Station = s,
         };

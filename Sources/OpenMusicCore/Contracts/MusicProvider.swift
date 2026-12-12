@@ -19,6 +19,8 @@ public struct ProviderCapabilities: OptionSet, Hashable, Sendable {
     /// Songs can be added at a given place in a playlist (`insert(_:intoPlaylist:at:)`), so a removal can be undone
     /// exactly. Without it the app asks before removing.
     public static let playlistInsert = ProviderCapabilities(rawValue: 1 << 11)
+    /// Songs in the listener's own playlists can be moved (`move(_:inPlaylist:from:to:)`).
+    public static let playlistReorder = ProviderCapabilities(rawValue: 1 << 12)
 }
 
 /// One streaming service. Implemented by `YouTubeMusicProvider`, `SpotifyProvider` and `SoundCloudProvider`.
@@ -80,6 +82,8 @@ public protocol MusicProvider: AnyObject, Observable {
     /// The track with its album and artist links filled in, for "Go to Album" and "Go to Artist" when a
     /// list (search rows, top-result cards) left them out. The default returns the track unchanged.
     func linkedTrack(_ track: Track) async throws -> Track
+    /// One song by the service's id (a shared link). The default: not supported.
+    func track(id: String) async throws -> Track
 
     // MARK: Library (requires sign-in)
 
@@ -93,6 +97,10 @@ public protocol MusicProvider: AnyObject, Observable {
     /// Adds `tracks` so the first lands at `position` (0-based) in the playlist, the rest after it. Only with
     /// `.playlistInsert`; the default throws `ProviderError.notSupported`.
     func insert(_ tracks: [Track], intoPlaylist playlistID: String, at position: Int) async throws
+    /// Moves the song at `from` (0-based, in the playlist's whole list) so it ends up at `to`. `track` is the song the
+    /// app shows at `from`: when the playlist changed since, nothing moves (`PlaylistEditError.changed`). Only with
+    /// `.playlistReorder`; the default throws `ProviderError.notSupported`.
+    func move(_ track: Track, inPlaylist playlistID: String, from: Int, to: Int) async throws
     /// The most songs one request of `remove(_:fromPlaylist:)` or `insert(_:intoPlaylist:at:)` takes (Spotify: 100).
     /// A caller that splits a bigger edit at this size knows exactly which requests went through when one fails.
     /// Nil (the default): each call is one request, whatever its size.
@@ -131,6 +139,8 @@ public extension MusicProvider {
 
     func linkedTrack(_ track: Track) async throws -> Track { track }
 
+    func track(id: String) async throws -> Track { throw ProviderError.notSupported("Opening songs by link") }
+
     func uncachedPlaylist(id: String) async throws -> PlaylistDetail { try await playlist(id: id) }
 
     func uncachedPlaylistTracks(continuation: String) async throws -> Page<Track> { try await playlistTracks(continuation: continuation) }
@@ -140,6 +150,10 @@ public extension MusicProvider {
     }
 
     var playlistEditBatchSize: Int? { nil }
+
+    func move(_ track: Track, inPlaylist playlistID: String, from: Int, to: Int) async throws {
+        throw ProviderError.notSupported(String(localized: "Changing the order of this playlist", bundle: .app))
+    }
 
     func add(_ tracks: [Track], toPlaylist playlistID: String, as account: PlaylistWriteAccount) async throws {
         try await add(tracks, toPlaylist: playlistID)

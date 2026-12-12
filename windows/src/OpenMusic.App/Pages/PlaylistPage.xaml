@@ -21,10 +21,11 @@
                     <StackPanel x:Name="HeaderText" Grid.Column="1" VerticalAlignment="Bottom" Spacing="4">
                         <TextBlock Text="Playlist" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <TextBlock x:Name="TitleText" Text="{x:Bind ViewModel.Title, Mode=OneWay}" Style="{StaticResource TitleLargeTextBlockStyle}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{x:Bind ViewModel.Owner, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="Normal" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                        <!-- Plain text: the owner isn't a link (no profile page to open), so it isn't colored like one. -->
+                        <TextBlock Text="{x:Bind ViewModel.Owner, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" FontWeight="Normal" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <TextBlock Text="{x:Bind ViewModel.Summary, Mode=OneWay}" Style="{StaticResource SecondaryBodyTextStyle}" TextWrapping="Wrap" MaxLines="2" />
                         <TextBlock Text="{x:Bind ViewModel.Meta, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
+                        <StackPanel x:Name="Buttons" Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
                             <Button Style="{StaticResource AccentButtonStyle}" Click="Play_Click" MinWidth="112" AutomationProperties.AutomationId="PlaylistPlay"
                                     AutomationProperties.Name="{x:Bind ViewModel.PlayState.Label, Mode=OneWay}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -36,6 +37,12 @@
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <FontIcon Glyph="&#xE8B1;" FontSize="14" />
                                     <TextBlock Text="Shuffle" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="LibraryButton" MinWidth="112" Visibility="Collapsed" Click="Library_Click" AutomationProperties.AutomationId="PlaylistLibrary">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <FontIcon x:Name="LibraryIcon" FontSize="14" />
+                                    <TextBlock x:Name="LibraryText" />
                                 </StackPanel>
                             </Button>
                             <Button Click="More_Click" AutomationProperties.Name="More" AutomationProperties.AutomationId="PlaylistMore" ToolTipService.ToolTip="More">

@@ -1,5 +1,8 @@
 # Running your own OpenMusic server
 
+> **macOS app only.** This server is the hosted sync of the macOS app. The iPhone and Windows apps don't use it: to
+> connect them, run a [Songless Hub](../hub/README.md) instead.
+
 OpenMusic syncs through the hosted beta server unless you give it another one. Your own server is the open-source Convex backend running `sync/convex/` on a machine you control. It still signs people in through [Clerk](https://clerk.com), so you also create a Clerk app of your own (free for a household); the apps can't sign in without one. The apps need one thing from you: the server's address. They read the rest (which Clerk app to sign in with) from the server.
 
 What your server stores: each account's devices (names, models, app versions, last seen), where each device's playback is (position, playing or paused, volume, shuffle, repeat, the song's length), remote commands (pause, next, seek to a position), the names of synced settings and when they changed, and, encrypted end to end, what each device plays, its queue, recent searches, setting values and the YouTube Music and Spotify sign-ins. The server never holds the key to the encrypted parts, so even as its operator you can't read what anyone listens to or searches for. It stores no email addresses or names; those stay in your Clerk app. [What the server can see](sync-design.md#what-the-server-can-see) lists every field.

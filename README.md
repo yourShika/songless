@@ -32,8 +32,8 @@
 - **One player for your services.** Browse, search and play YouTube Music and Spotify side by side; your likes and
   playlists from each service show up in one library.
 - **Playlists that mix services.** Put a Spotify song, a YouTube Music song and a SoundCloud track in the same playlist.
-- **Spotify Fallback.** When Spotify can't play a song, Songless plays the same song from YouTube Music instead.
-- **Canvas.** A few seconds of the song's music video loop behind Now Playing, in up to 1080p, saved per song.
+- **When a song can't play.** Songless plays the same song from YouTube Music instead (when Spotify or SoundCloud can't), or from SoundCloud (when YouTube refuses an age-restricted, blocked or removed song).
+- **Canvas.** A few seconds of the song's music video loop behind Now Playing, in up to 1080p (720p on the iPhone's mobile data), saved per song.
 - **Lyrics.** Synced lyrics under the player and full screen, from the services or LRCLIB.
 - **Crossfade, your way.** 0–12 seconds, four curves (Smooth, Linear, Gentle, Fade Out Then In), gapless albums, and
   soft fades on play and pause.
@@ -46,11 +46,12 @@
 Songless talks only to the services you use (YouTube Music, Spotify, SoundCloud) and to LRCLIB for lyrics. There is no
 Songless account and no Songless server:
 
-- Playlists, history and settings live on your iPhone. **Settings › Backup** saves them as one JSON file and restores them.
+- Playlists, history, listening stats and settings live on your iPhone. **Settings › Backup** saves them as one JSON file
+  and restores them; the Windows app opens the same file ([docs/backup.md](docs/backup.md)).
 - Sign-ins stay in the iPhone's Keychain and are never part of a backup.
-- Want the same library on several devices? Run your **own** sync server in Docker
-  ([docs/self-hosting.md](docs/self-hosting.md)) and enter its address in **Settings › Sync Server**. Until you do,
-  sync is off and nothing is sent anywhere.
+- Want your iPhone and PC to see and control each other? Pair them with your **own** Songless Hub, a small relay that
+  runs on a computer at home (or inside Songless for Windows): **Settings › Devices & Hub** on the iPhone, **Settings ›
+  Devices** on Windows ([hub/README.md](hub/README.md)). Until you pair one, nothing is sent anywhere.
 
 ## Install
 

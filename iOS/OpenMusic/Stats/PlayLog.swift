@@ -1,0 +1,168 @@
+import Foundation
+import Observation
+import OpenMusicCore
+
+/// Every play, kept for statistics and the yearly Recap: what Songless played from any service, and what Spotify
+/// played on its own (its recently played, merged in). History keeps only the last 100 songs; this keeps them all,
+/// on this iPhone only.
+@MainActor
+@Observable
+final class PlayLog {
+    /// One play (SonglessLogic, so it can be tested on Linux).
+    typealias Play = PlayRecord
+
+    /// After plays were added here (the hub sends them on).
+    @ObservationIgnored var onChange: (@MainActor () -> Void)?
+
+    private(set) var plays: [Play] = []
+    @ObservationIgnored private let file: URL?
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    /// What went wrong reading play-log.json at launch (damaged and set aside, partly read, taken from the .bak), for
+    /// the notice. Nil when it read fine or there was none.
+    @ObservationIgnored private(set) var loadProblem: SafeJSONFile.Problem? = nil
+    /// Plays were taken out on purpose: the next write also replaces play-log.json.bak, so a damaged file later can't
+    /// bring them back from there. Cleared once such a write is done.
+    @ObservationIgnored private var backUpNextSave = false
+
+    init(file: URL? = PlayLog.defaultURL) {
+        self.file = file
+        guard let file else { return }
+        // A play that can't be read is left out and the rest kept; a damaged file is set aside and the last good
+        // version (play-log.json.bak) read instead. Nothing is written over unseen (SafeJSONFile).
+        let read = SafeJSONFile.read(file) { data in try PlayLog.decode(data) }
+        if let saved = read.value { plays = saved.sorted { $0.at < $1.at } }
+        loadProblem = read.problem
+        // Partly read: what was read is written back at once (the file as it was is kept aside), so the next launch reads
+        // a clean file instead of copying it aside and telling again.
+        if let problem = read.problem, problem.partlyRead, !problem.savesBlocked, let data = try? JSONEncoder().encode(plays) {
+            try? SafeJSONFile.write(data, to: file)
+        }
+    }
+
+    /// The plays in play-log.json; one that can't be read is left out and counted. Throws when it isn't a list at all.
+    private static func decode(_ data: Data) throws -> (value: [Play], skipped: Int) {
+        let entries = try JSONDecoder().decode([LenientPlay].self, from: data)
+        let list = entries.compactMap(\.play)
+        return (list, entries.count - list.count)
+    }
+
+    static var defaultURL: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("play-log.json")
+    }
+
+    var isEmpty: Bool { plays.isEmpty }
+
+    func record(_ played: PlayedTrack) { merge([played]) }
+
+    /// Plays not on the hub yet, oldest first.
+    var unsynced: [Play] { plays.filter { $0.synced != true } }
+
+    func markSynced(_ ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        for i in plays.indices where ids.contains(plays[i].id) { plays[i].synced = true }
+        save()
+    }
+
+    /// Plays from another device (already on the hub).
+    func mergeRemote(_ remote: [Play]) {
+        var added = false
+        for var play in remote {
+            play.synced = true
+            if PlayRecord.insert(play, into: &plays) { added = true }
+        }
+        if added { save() }
+    }
+
+    /// Plays from a restored backup: the ones not here yet join (the same rule as `merge`), as they were, and count as
+    /// not on the hub yet (it keeps one record per play, so sending one it has changes nothing). Returns how many joined.
+    /// A whole log (tens of thousands of plays) takes one pass: the plays here by song, then one merge by time.
+    @discardableResult
+    func restore(_ restored: [Play]) -> Int {
+        var times: [String: [Date]] = [:]
+        for play in plays { times[play.track.id, default: []].append(play.at) }
+        var fresh: [Play] = []
+        for var play in restored {
+            let known = times[play.track.id] ?? []
+            if known.contains(where: { abs($0.timeIntervalSince(play.at)) < 90 }) { continue }
+            play.synced = nil
+            fresh.append(play)
+            times[play.track.id, default: []].append(play.at)
+        }
+        guard !fresh.isEmpty else { return 0 }
+        // Both oldest first, then merged; a restored play goes after the ones here at the same time, as `merge` puts it.
+        fresh.sort { $0.at < $1.at }
+        var merged: [Play] = []
+        merged.reserveCapacity(plays.count + fresh.count)
+        var i = plays.startIndex, j = fresh.startIndex
+        while i < plays.endIndex || j < fresh.endIndex {
+            if j == fresh.endIndex || (i < plays.endIndex && plays[i].at <= fresh[j].at) {
+                merged.append(plays[i])
+                i += 1
+            } else {
+                merged.append(fresh[j])
+                j += 1
+            }
+        }
+        plays = merged
+        save()
+        onChange?()
+        return fresh.count
+    }
+
+    /// Adds plays not in the log yet (the same song within 90 s of one already there is the same play).
+    func merge(_ played: [PlayedTrack]) {
+        var added = false
+        for p in played {
+            if PlayRecord.insert(PlayRecord(played: p.track, at: p.playedAt), into: &plays) { added = true }
+        }
+        if added {
+            save()
+            onChange?()
+        }
+    }
+
+    /// History's Clear and Remove: the same plays leave the statistics.
+    func forget(_ played: [PlayedTrack]) {
+        let before = plays.count
+        plays.removeAll { play in played.contains { play.isSame(trackID: $0.track.id, at: $0.playedAt) } }
+        if plays.count != before {
+            backUpNextSave = true
+            save()
+        }
+    }
+
+    func forgetAll() {
+        plays = []
+        backUpNextSave = true
+        save()
+    }
+
+    /// A write also replaced the .bak: later ones keep the version they replace again.
+    private func backedUp() {
+        backUpNextSave = false
+    }
+
+    private func save() {
+        // A file that couldn't be opened at launch is left as it is until the next one.
+        guard let file, loadProblem?.savesBlocked != true else { return }
+        saveTask?.cancel()
+        let snapshot = plays
+        let alsoAsBackup = backUpNextSave
+        saveTask = Task.detached(priority: .background) { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled, let data = try? JSONEncoder().encode(snapshot) else { return }
+            // Atomic, keeping the version it replaces as play-log.json.bak (or, after plays were taken out, this one).
+            guard (try? SafeJSONFile.write(data, to: file, alsoAsBackup: alsoAsBackup)) != nil, alsoAsBackup else { return }
+            await self?.backedUp()
+        }
+    }
+}
+
+/// A play in play-log.json, or nil when that entry can't be read (the rest still load).
+private struct LenientPlay: Decodable {
+    let play: PlayLog.Play?
+
+    init(from decoder: any Decoder) throws {
+        play = try? PlayLog.Play(from: decoder)
+    }
+}

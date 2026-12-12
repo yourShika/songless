@@ -56,7 +56,8 @@ public static class CrossfadeCurves
 }
 
 /// <summary>Crossfade details beyond its length.</summary>
-public sealed record CrossfadeStyle(CrossfadeCurve Curve = CrossfadeCurve.Smooth, bool GaplessAlbums = true, bool FadeOnPause = false)
+/// <param name="SkipSilence">Songs start where their sound does and end where a long quiet ending starts.</param>
+public sealed record CrossfadeStyle(CrossfadeCurve Curve = CrossfadeCurve.Smooth, bool GaplessAlbums = true, bool FadeOnPause = false, bool SkipSilence = false)
 {
     /// <summary>The next song gets a crossfade from <paramref name="current"/>: not between two songs of one album when
     /// <see cref="GaplessAlbums"/> is on (live albums, DJ mixes), and only for songs long enough to hold two fades.</summary>

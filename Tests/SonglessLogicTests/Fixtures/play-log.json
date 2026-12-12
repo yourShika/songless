@@ -1,0 +1,7 @@
+[
+  {"track":{"providerID":"b","provider":"spotify","title":"Beta","artists":[{"id":"y","name":"Artist Y"}],"duration":180,"isExplicit":false,"isPlayable":true,"extra":{}},"at":788896800,"seconds":180,"synced":true},
+  {"track":{"providerID":"a","provider":"youtubeMusic","title":"Alpha","artists":[{"id":"x","name":"Artist X"}],"duration":200,"artwork":{"images":[{"url":"https://example.com/alpha.jpg","width":120,"height":120}]},"isExplicit":false,"isPlayable":true,"extra":{}},"at":795211200,"seconds":200},
+  {"track":{"providerID":"a","provider":"youtubeMusic","title":"Alpha","artists":[{"id":"x","name":"Artist X"}],"duration":200,"artwork":{"images":[{"url":"https://example.com/alpha.jpg","width":120,"height":120}]},"isExplicit":false,"isPlayable":true,"extra":{}},"at":795258000,"seconds":200,"synced":false},
+  {"track":{"providerID":"b","provider":"spotify","title":"Beta","artists":[{"id":"y","name":"Artist Y"}],"duration":180,"isExplicit":false,"isPlayable":true,"extra":{}},"at":795258300,"seconds":180},
+  {"track":{"providerID":"c","provider":"youtubeMusic","title":"Gamma","artists":[{"name":"Artist X"},{"name":"Guest"}],"isExplicit":false,"isPlayable":true,"extra":{"substituteFor":"spotify:c1"}},"at":795483000,"seconds":600}
+]

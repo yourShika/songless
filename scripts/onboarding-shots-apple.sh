@@ -1,22 +1,25 @@
 #!/usr/bin/env bash
-# The first-run flow on the Mac and the iPhone, live against the dev deployment (sensible-barracuda-214) and the
-# OpenMusic Clerk development instance, captured for design review (docs/onboarding.md).
-#   scripts/onboarding-shots-apple.sh <out-dir> [mac|ios|both]     from the Linux checkout
-#   scripts/onboarding-shots-apple.sh --remote <what>                on the build Mac (called by the line above)
+# The macOS app's first-run flow (with its hosted-sync steps), live against the dev deployment (sensible-barracuda-214)
+# and the OpenMusic Clerk development instance, captured for design review. Mac only: the iPhone's first run (Welcome,
+# Your Music, Your other devices) has no account step, so its captures are `scripts/ios-sim.sh <slot> snapshots` with
+# SCREENS="welcome welcome-music welcome-devices", and its VoiceOver and AX5 check is
+# iOS/ScreenshotUITests/OnboardingAccessibility.swift, run by `COUNCIL_TESTS=Onboarding scripts/ios-council-shots.sh`.
+#   scripts/onboarding-shots-apple.sh <out-dir> [mac]              from the Linux checkout
+#   scripts/onboarding-shots-apple.sh --remote                     on the build Mac (called by the line above)
 #
-# The Linux side makes two Clerk test users (`+clerk_test` addresses: every email code is 424242) through the Backend
+# The Linux side makes a Clerk test user (a `+clerk_test` address: every email code is 424242) through the Backend
 # API with the secret in ~/.config/openmusic/clerk-dev.env (it never leaves that machine; ~/.config/openmusic/onb/clerk.sh,
 # a local helper that is not in the repo: `create <email>`, `jwt <user>`, `delete <user>`), pushes a
-# fresh Convex JWT for each to the build Mac every 45 s (0600 files, for openmusic-probe's stand-in devices), and deletes the
-# users and the files on exit, also after a failure.
+# fresh Convex JWT for it to the build Mac every 45 s (a 0600 file, for openmusic-probe's stand-in devices), and deletes
+# the user and the file on exit, also after a failure.
 #
-# On the build Mac: a Debug bundle, openmusic-probe and the iPhone app are built, then the captures run under
-# /tmp/medley-ui.lock with a 2x virtual display. Each app starts as a fresh install (the Mac's preferences moved
-# aside and put back afterwards, its Keychain kept in files by the sync self-test; the slot's own simulator erased)
-# and is driven through its self-test command file, the code paths the buttons take. The probe plays the account's
+# On the build Mac: a Debug bundle and openmusic-probe are built, then the captures run under
+# /tmp/medley-ui.lock with a 2x virtual display. The app starts as a fresh install (the Mac's preferences moved
+# aside and put back afterwards, its Keychain kept in files by the sync self-test) and is driven through its
+# self-test command file, the code paths the buttons take. The probe plays the account's
 # other device: the holder that approves the new device, a third device asking the app (the holder's prompt), and
-# the device playing for the Continue banner. Shots: <out-dir>/{mac,iphone}/<n>-<state>-<light|dark>.png, checks
-# in <out-dir>/results.txt (PASS/FAIL lines), the apps' logs in <out-dir>/logs.
+# the device playing for the Continue banner. Shots: <out-dir>/mac/<n>-<state>-<light|dark>.png, checks
+# in <out-dir>/results.txt (PASS/FAIL lines), the app's logs in <out-dir>/logs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 slot=onb-shots
@@ -28,38 +31,36 @@ if [[ "${1:-}" != --remote && "${1:-}" != --capture ]]; then
   . scripts/env.sh
   need OPENMUSIC_MAC_HOST
   mini="$OPENMUSIC_MAC_HOST"
-  dest="${1:?usage: scripts/onboarding-shots-apple.sh <out-dir> [mac|ios|both]}"
-  what="${2:-both}"
+  dest="${1:?usage: scripts/onboarding-shots-apple.sh <out-dir> [mac]}"
+  what="${2:-mac}"
+  if [[ "$what" != mac ]]; then
+    echo "the iPhone's first run has no sync steps any more: use scripts/ios-sim.sh <slot> snapshots with SCREENS=\"welcome welcome-music welcome-devices\", and COUNCIL_TESTS=Onboarding scripts/ios-council-shots.sh <dir> for its VoiceOver check" >&2
+    exit 2
+  fi
   mkdir -p "$dest"
   [[ -x "$clerk" ]] || { echo "needs $clerk (Clerk Backend API helper for the dev instance)" >&2; exit 2; }
   run="$(date +%s)$RANDOM"
   mac_email="onb-mac-$run+clerk_test@example.com"
-  ios_email="onb-ios-$run+clerk_test@example.com"
-  mac_user="" ios_user="" pusher=""
+  mac_user="" pusher=""
   cleanup() {
     [[ -n "$pusher" ]] && { kill "$pusher" 2>/dev/null || true; wait "$pusher" 2>/dev/null || true; }
     ssh -o BatchMode=yes "$mini" "find ~/$rdir/build/onb -maxdepth 1 \( -name 'jwt-*' -o -name accounts \) -delete" 2>/dev/null || true
-    for u in "$mac_user" "$ios_user"; do [[ "$u" == user_* ]] && "$clerk" delete "$u" >/dev/null 2>&1 || true; done
+    [[ "$mac_user" == user_* ]] && "$clerk" delete "$mac_user" >/dev/null 2>&1 || true
     echo "test users deleted"
   }
   trap cleanup EXIT
   mac_user="$("$clerk" create "$mac_email")"
-  ios_user="$("$clerk" create "$ios_email")"
-  [[ "$mac_user" == user_* && "$ios_user" == user_* ]] || { echo "couldn't make the test users" >&2; exit 1; }
+  [[ "$mac_user" == user_* ]] || { echo "couldn't make the test user" >&2; exit 1; }
   ssh -o BatchMode=yes "$mini" "mkdir -p ~/$rdir/build/onb && chmod 700 ~/$rdir/build/onb"
-  printf 'MAC_EMAIL=%s\nIOS_EMAIL=%s\n' "$mac_email" "$ios_email" | ssh -o BatchMode=yes "$mini" "umask 077; cat > ~/$rdir/build/onb/accounts"
+  printf 'MAC_EMAIL=%s\n' "$mac_email" | ssh -o BatchMode=yes "$mini" "umask 077; cat > ~/$rdir/build/onb/accounts"
   push() {
-    local n u
-    for n in mac ios; do
-      if [[ "$n" == mac ]]; then u="$mac_user"; else u="$ios_user"; fi
-      "$clerk" jwt "$u" | ssh -o BatchMode=yes "$mini" "umask 077; cat > ~/$rdir/build/onb/jwt-$n.tmp && mv ~/$rdir/build/onb/jwt-$n.tmp ~/$rdir/build/onb/jwt-$n.txt"
-    done
+    "$clerk" jwt "$mac_user" | ssh -o BatchMode=yes "$mini" "umask 077; cat > ~/$rdir/build/onb/jwt-mac.tmp && mv ~/$rdir/build/onb/jwt-mac.tmp ~/$rdir/build/onb/jwt-mac.txt"
   }
   push
   ( while sleep 45; do push >/dev/null 2>&1 || true; done ) &
   pusher=$!
   status=0
-  scripts/mac.sh "$slot" "scripts/onboarding-shots-apple.sh --remote $what" || status=$?
+  scripts/mac.sh "$slot" "scripts/onboarding-shots-apple.sh --remote" || status=$?
   rsync -az -e "ssh -o BatchMode=yes" "$mini:$rdir/build/onb/out/" "$dest/" || true
   rev=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
   [[ -n "$(git status --porcelain 2>/dev/null)" ]] && rev="$rev+uncommitted"
@@ -80,38 +81,28 @@ lock=/tmp/medley-ui.lock
 app="$root/build/OpenMusic.app"
 exe="$app/Contents/MacOS/OpenMusic"
 probe="$root/.build/debug/openmusic-probe"
-bundle=dev.openmusic.OpenMusicMobile
 
 if [[ "$1" == --remote ]]; then
-  what="${2:-both}"
   start=$(date +%s)
-  if [[ "$what" != ios ]]; then CONFIG=debug scripts/bundle.sh | tail -1; fi
+  CONFIG=debug scripts/bundle.sh | tail -1
   swift build --product openmusic-probe 2>&1 | grep -E "error|Build complete" | tail -2
   clang -fobjc-arc -framework Foundation -framework CoreGraphics scripts/virtual-display.m -o build/virtual-display
-  if [[ "$what" != mac ]]; then
-    OPENMUSIC_SLOT="$slot" scripts/ios-sim.sh build | tail -3
-    # The VoiceOver check (iOS/ScreenshotUITests/OnboardingAccessibility.swift) runs from its own test build.
-    xcodebuild build-for-testing -project iOS/OpenMusic.xcodeproj -scheme OpenMusic -configuration Debug \
-      -destination "generic/platform=iOS Simulator" -derivedDataPath build/onb-ui-dd > build/onb-ui-build.log 2>&1 \
-      || { grep -E "error:" build/onb-ui-build.log | head; echo "UI test build failed" >&2; }
-  fi
   echo "built in $(( $(date +%s) - start )) s; waiting for $lock"
-  lockf -t 2400 "$lock" "$0" --capture "$what"
+  lockf -t 2400 "$lock" "$0" --capture
   echo "done in $(( $(date +%s) - start )) s"
   exit 0
 fi
 
 # --capture
-what="${2:-both}"
 # shellcheck disable=SC1091
 . "$base/accounts"
 [[ -n "${MAC_EMAIL:-}" && -s "$base/jwt-mac.txt" ]] || { echo "no test accounts in $base" >&2; exit 2; }
 rm -rf "${out:?}"
-mkdir -p "$out/mac" "$out/iphone" "$out/logs" "$out/run"
+mkdir -p "$out/mac" "$out/logs" "$out/run"
 run="$out/run"
 results="$out/results.txt"
 : > "$results"
-vd="" u="" data="" defaults_saved=""
+vd="" defaults_saved=""
 saved_state="$HOME/Library/Saved Application State/dev.openmusic.OpenMusic.savedState"
 
 say() { echo "-- $(date +%T) $*"; }
@@ -121,7 +112,7 @@ check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
 enc() { python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$1"; }
 lines() { if [[ -f "$1" ]]; then wc -l < "$1" | tr -d ' '; else echo 0; fi; }
 
-# Probe devices: P <state-name> <jwt: mac|ios> <device name> <platform> <command…>
+# Probe devices: P <state-name> <jwt: mac> <device name> <platform> <command…>
 P() {
   local st="$1" jwt="$2" name="$3" platform="$4"; shift 4
   "$probe" sync "$@" --state "$run/probe-$st.json" --jwt-file "$base/jwt-$jwt.txt" --name "$name" --platform "$platform" \
@@ -163,52 +154,18 @@ max() { msnap; mcmd "ax${2:+?scope=$2}"; if mwait "AX audit: " 10; then
   if [[ "$line" == *" 0 without a label"* && "$line" != *"audit: 0 controls"* ]]; then pass "Mac VoiceOver labels ($1): ${line##*AX audit: }"; else fail "Mac VoiceOver labels ($1): ${line##*AX audit: }"; fi
   else fail "Mac VoiceOver audit ($1) didn't run"; fi; }
 
-# ---- iPhone helpers
-ioslog=/dev/null
-ios_from=0
-icmd() { echo "openmusic://test/$1" >> "$data/Documents/synctest-cmd.txt"; }
-isnap() { ios_from=$(lines "$ioslog"); }
-iwait() {
-  local pat="$1" secs="${2:-20}"
-  for _ in $(seq 1 $((secs * 4))); do
-    (( $(lines "$ioslog") < ios_from )) && ios_from=0
-    tail -n +"$((ios_from + 1))" "$ioslog" 2>/dev/null | grep -qE "$pat" && return 0
-    sleep 0.25
-  done
-  echo "!! iPhone: timed out waiting for: $pat"; return 1
-}
-ilast() { tail -n +"$((ios_from + 1))" "$ioslog" 2>/dev/null | grep -E "$1" | tail -1; }
-ishot() { # NAME [light|dark|both]
-  local name="$1" modes="${2:-both}" m
-  [[ "$modes" == both ]] && modes="light dark"
-  for m in $modes; do
-    xcrun simctl ui "$u" appearance "$m"; sleep 1.4
-    xcrun simctl io "$u" screenshot --type=png "$out/iphone/$name-$m.png" >/dev/null 2>&1 || fail "iPhone shot $name-$m"
-  done
-  xcrun simctl ui "$u" appearance light; sleep 0.4
-}
-ifr() { icmd "firstrun?$1"; sleep "${2:-1.4}"; }
-
 quit_mac() { pkill -TERM -f "$exe" 2>/dev/null || true; sleep 2; pkill -KILL -f "$exe" 2>/dev/null || true; }
 
 cleanup() {
   set +e
-  # Nothing left on the test accounts: the apps sign out, the probes too.
+  # Nothing left on the test account: the app signs out, the probes too.
   if pgrep -qf "$exe"; then mcmd signout-account; sleep 4; fi
-  if [[ -n "$data" ]]; then icmd signout-account; sleep 4; fi
   pkill -f "openmusic-probe sync fake-play" 2>/dev/null
-  for st in mac-holder mac-ipad ios-holder ios-ipad; do
+  for st in mac-holder mac-ipad; do
     [[ -s "$run/probe-$st.json" ]] || continue
-    case "$st" in mac-*) j=mac ;; *) j=ios ;; esac
-    P "$st" "$j" "cleanup" ios sign-out
+    P "$st" mac "cleanup" ios sign-out
   done
   quit_mac
-  if [[ -n "$u" ]]; then
-    [[ -f "$ioslog" ]] && cp "$ioslog" "$out/logs/iphone-synctest-last.log"
-    xcrun simctl terminate "$u" "$bundle" >/dev/null 2>&1
-    xcrun simctl ui "$u" content_size large >/dev/null 2>&1
-    xcrun simctl shutdown "$u" >/dev/null 2>&1
-  fi
   [[ -n "$vd" ]] && { kill "$vd" 2>/dev/null; wait "$vd" 2>/dev/null; }
   if [[ -n "$defaults_saved" ]]; then
     defaults delete dev.openmusic.OpenMusic >/dev/null 2>&1
@@ -443,193 +400,7 @@ mac_run() {
   [[ -n "$vd" ]] && { kill "$vd" 2>/dev/null || true; wait "$vd" 2>/dev/null || true; vd=""; }
 }
 
-# ---------------------------------------------------------------- iPhone
-ios_launch() { xcrun simctl terminate "$u" "$bundle" >/dev/null 2>&1 || true; xcrun simctl launch "$u" "$bundle" -OpenMusicSyncSelfTest YES -OpenMusicSyncDeviceName "Riley's iPhone" "$@" >/dev/null; }
-ios_fresh() { # erase, boot, install: a fresh iPhone
-  xcrun simctl shutdown "$u" >/dev/null 2>&1 || true
-  xcrun simctl erase "$u"
-  xcrun simctl boot "$u" >/dev/null 2>&1 || true
-  xcrun simctl bootstatus "$u" -b >/dev/null 2>&1 || true
-  xcrun simctl status_bar "$u" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
-    --cellularMode active --cellularBars 4 --operatorName "" --batteryState discharging --batteryLevel 100 >/dev/null 2>&1 || true
-  xcrun simctl spawn "$u" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true >/dev/null 2>&1 || true
-  xcrun simctl install "$u" "$root/build/ios-dd/Build/Products/Debug-iphonesimulator/OpenMusic.app"
-  data="$(xcrun simctl get_app_container "$u" "$bundle" data)"
-  ioslog="$data/Documents/synctest.log"
-}
-ios_wait_start() { for _ in $(seq 1 60); do [[ -s "$ioslog" ]] && break; sleep 0.5; done; sleep 4; ios_from=0; }
-
-ios_run() {
-  local ios_code probe_code se
-  u="$(OPENMUSIC_SLOT="$slot" scripts/ios-sim.sh udid)"
-  say "iPhone: the probe signs in first (the holder, \"Riley's Mac\")"
-  P ios-holder ios "Riley's Mac" mac sign-in || fail "probe sign-in (iPhone account)"
-  P ios-holder ios "Riley's Mac" mac keys || true
-
-  say "iPhone: skip path on a fresh install: Not Now on Sync, then a relaunch"
-  ios_fresh
-  ios_launch; ios_wait_start
-  check "iPhone fresh install opens on Welcome" "grep -q 'FIRSTRUN step=welcome' '$ioslog'"
-  ifr "do=getstarted"; ifr "do=youtube-without"; ifr "do=continue" 2
-  isnap; ifr "do=notnow" 2
-  if iwait "FIRSTRUN closed" 8; then pass "iPhone: Not Now on Sync lands on Home"; else fail "iPhone: Not Now: $(ilast FIRSTRUN)"; fi
-  sleep 5
-  ishot 20-home-after-not-now light
-  ios_launch; sleep 7; ios_from=0
-  check "iPhone: relaunch after Not Now shows no first-run flow" "! grep -q 'FIRSTRUN step=' '$ioslog'"
-
-  say "iPhone: fresh install, the whole flow"
-  ios_fresh
-  ios_launch; ios_wait_start
-  ishot 01-welcome
-  ifr "do=getstarted" 1.6
-  ishot 02-music-fresh
-  ifr "do=signin-youtube" 5
-  ishot 03-youtube-signin-sheet light
-  ifr "do=close-signin" 1.5
-  ifr "preview=$(enc "youtubeMusic:Riley Calder,spotify:riley.calder")" 1.5
-  ishot 04-music-signed-in
-  check "iPhone: Your music marks both services done with the account name" "grep FIRSTRUN '$ioslog' | tail -1 | grep -q 'youtube=signed in as Riley Calder spotify=signed in as riley.calder'"
-  ifr "preview=" 0.8
-  ifr "do=youtube-without" 1.5
-  ishot 05-music-without-account light
-  isnap; ifr "do=continue" 2.2
-  iwait "FIRSTRUN step=sync" 5 || fail "iPhone: Continue didn't open Sync"
-  ishot 06-sync-empty
-
-  say "iPhone: Use your own server"
-  ifr "do=server" 1.8
-  ishot 07-server-field light
-  ifr "do=guide" 1.6
-  ishot 07-server-guide
-  ifr "do=close-guide" 1.4
-  ifr "server=$(enc "https://openmusic-nope.invalid")" 0.5; isnap; ifr "do=check" 0.1
-  iwait "server=failed" 25 || true; sleep 0.5
-  ishot 08-server-failure
-  ifr "server=$(enc "https://10.255.255.1")" 0.5; ifr "do=check" 1.2
-  ishot 09-server-checking light
-  ifr "server=$(enc "https://sensible-barracuda-214.convex.cloud")" 0.5; isnap; ifr "do=check" 0.2
-  if iwait "server=reachable" 25; then pass "iPhone: the dev server checks out"; else fail "iPhone: dev server check: $(ilast FIRSTRUN)"; fi
-  sleep 0.8
-  ishot 10-server-success
-  isnap; ifr "do=use" 0.2
-  if iwait "FIRSTRUN step=sync" 30; then pass "iPhone: Use This Server switches and goes back to Sync"; else fail "iPhone: Use This Server: $(ilast FIRSTRUN)"; fi
-  sleep 5
-
-  say "iPhone: email code"
-  ifr "email=$(enc "$IOS_EMAIL")" 0.5; isnap; ifr "do=send" 0.2
-  if iwait "code=sent" 25; then pass "iPhone: Send Code"; else fail "iPhone: Send Code: $(ilast FIRSTRUN)"; fi
-  sleep 2
-  ishot 11-sync-code-sent
-  isnap; ifr "code=111111" 0.2
-  if iwait "error=[^n]" 25; then pass "iPhone: a wrong code shows an inline error"; else fail "iPhone: wrong code: $(ilast FIRSTRUN)"; fi
-  sleep 0.6
-  ishot 12-sync-code-wrong
-  isnap; ifr "code=$(enc "424 242")" 0.3
-  ishot 13-sync-code-entered light
-  if iwait "ACCOUNT signed in to sync as" 45; then pass "iPhone: signed in with the email code (pasted with a space) and registered"; else fail "iPhone: sign-in: $(ilast 'ACCOUNT|FIRSTRUN')"; fi
-
-  say "iPhone: Approve this device"
-  if iwait "FIRSTRUN step=approve" 25; then pass "iPhone: a second device of the account goes to Approve this device"; else fail "iPhone: no Approve step: $(ilast FIRSTRUN)"; fi
-  sleep 1.5
-  ishot 14-approve-waiting
-  isnap
-  for _ in 1 2 3 4 5 6; do
-    P ios-holder ios "Riley's Mac" mac keys || true
-    ilast "KEYSTATUS" | grep -q "comparing" && break
-    sleep 1
-  done
-  iwait "KEYSTATUS comparing code" 20 || fail "iPhone never got a code to compare"
-  ios_code=$(ilast "KEYSTATUS comparing" | sed -nE 's/.*comparing code ([0-9]{3} ?[0-9]{3}).*/\1/p')
-  probe_code=$(grep -E "REQUEST .*code" "$out/logs/probe-ios-holder.log" | tail -1 | sed -nE 's/.*code ([0-9]{3} ?[0-9]{3}).*/\1/p')
-  if [[ -n "$ios_code" && "$ios_code" == "$probe_code" ]]; then pass "iPhone and the holder show the same code ($ios_code)"; else fail "codes: iPhone \"$ios_code\", holder \"$probe_code\""; fi
-  sleep 1
-  ishot 15-approve-code
-  xcrun simctl ui "$u" content_size accessibility-extra-extra-extra-large; sleep 2.5
-  ishot 15-approve-code-ax5 light
-  xcrun simctl ui "$u" content_size large; sleep 1.5
-  isnap; ifr "do=codes-match" 1.5
-  ishot 16-approve-codes-matched light
-  P ios-holder ios "Riley's Mac" mac allow all || fail "the holder's Allow (iPhone)"
-  if iwait "KEYSTATUS available" 30; then pass "iPhone took the key after Allow and Codes Match"; else fail "iPhone key: $(ilast KEYSTATUS)"; fi
-  if iwait "FIRSTRUN closed" 10; then pass "iPhone: approved, it lands on Home by itself"; else fail "iPhone: the flow didn't close after approval: $(ilast FIRSTRUN)"; fi
-  sleep 0.5
-  ishot 17-home-approved light
-
-  say "iPhone: Done: Home with the Continue banner"
-  P ios-holder ios "Riley's Mac" mac fake-play --ytm "daft punk discovery" --seconds 900 &
-  if iwait "BANNER Continue from Riley's Mac: \"[^(]" 90; then pass "iPhone: Home shows Continue from Riley's Mac with the song"; else fail "iPhone: Continue banner: $(ilast BANNER)"; fi
-  sleep 6
-  ishot 18-home-continue
-
-  say "iPhone: the holder's prompt"
-  pkill -f "openmusic-probe sync fake-play" 2>/dev/null || true
-  sleep 2
-  isnap
-  P ios-ipad ios "Riley's iPad" ios sign-in || fail "second probe sign-in (iPhone account)"
-  for _ in 1 2 3 4 5 6; do
-    P ios-ipad ios "Riley's iPad" ios keys || true
-    ilast "KEYREQUESTS" | grep -q "Riley's iPad code" && break
-    sleep 1
-  done
-  if iwait "PRESENTED pending=Riley's iPad on screen: .+" 20; then pass "iPhone shows the Allow alert as the holder"; else fail "iPhone holder alert: $(ilast PRESENTED)"; fi
-  sleep 1.2
-  ishot 19-holder-prompt
-  icmd allow; sleep 2
-  P ios-ipad ios "Riley's iPad" ios confirm || true
-  P ios-ipad ios "Riley's iPad" ios sign-out || true
-  pkill -f "openmusic-probe sync fake-play" 2>/dev/null || true
-
-  say "iPhone: relaunch: no first-run flow"
-  cp "$ioslog" "$out/logs/iphone-synctest-main.log"
-  ios_launch; sleep 7; ios_from=0
-  check "iPhone: a relaunch after finishing shows no first-run flow" "! grep -q 'FIRSTRUN step=' '$ioslog'"
-  icmd signout-account; sleep 5
-  P ios-holder ios "Riley's Mac" mac sign-out || true
-
-  say "iPhone: VoiceOver labels on every step, default and largest text size (XCUITest, fresh install)"
-  ios_fresh
-  local axlog="$out/logs/onboarding-ax-test.log"
-  if timeout 600 env TEST_RUNNER_COUNCIL_OUT="$out/logs" xcodebuild test-without-building -project iOS/OpenMusic.xcodeproj \
-      -scheme OpenMusic -destination "id=$u" -derivedDataPath build/onb-ui-dd \
-      -only-testing:ScreenshotUITests/OnboardingAccessibility > "$axlog" 2>&1; then
-    pass "iPhone VoiceOver: every control on Welcome, Your music, Sync, Use your own server and the guide has a label, default and AX5 ($(grep -c 'controls$' "$out/logs/onboarding-ax.txt" 2>/dev/null || echo 0) screens audited, nothing off screen)"
-  else
-    fail "iPhone VoiceOver XCUITest: $(grep -E "error: -\[|XCTAssert|failed" "$axlog" | head -3 | tr '\n' ' ')"
-  fi
-
-  say "iPhone: the largest accessibility text size (fresh install, signed out)"
-  ios_fresh
-  xcrun simctl ui "$u" content_size accessibility-extra-extra-extra-large
-  ios_launch; ios_wait_start
-  ishot 22-welcome-ax5 light
-  ifr "do=getstarted" 1.6; ishot 23-music-ax5 light
-  ifr "do=youtube-without"; ifr "do=continue" 2; ishot 24-sync-ax5 light
-  xcrun simctl ui "$u" content_size large
-  xcrun simctl terminate "$u" "$bundle" >/dev/null 2>&1 || true
-  xcrun simctl shutdown "$u" >/dev/null 2>&1 || true
-
-  say "iPhone: an SE-sized screen"
-  se="$(xcrun simctl create agent-openmusic-onb-se "iPhone SE (3rd generation)" 2>/dev/null || xcrun simctl create agent-openmusic-onb-se "iPhone 16e")"
-  u="$se"
-  ios_fresh
-  ios_launch; ios_wait_start
-  ishot 30-se-welcome light
-  ifr "do=getstarted" 1.6; ishot 31-se-music light
-  ifr "do=youtube-without"; ifr "do=continue" 2; ishot 32-se-sync
-  ifr "do=server" 1.6; ifr "server=$(enc "https://openmusic-nope.invalid")" 0.5; isnap; ifr "do=check" 0.1
-  iwait "server=failed" 25 || true; sleep 0.5; ishot 33-se-server-failure light
-  xcrun simctl ui "$u" content_size accessibility-extra-extra-extra-large; sleep 2.5
-  ifr "do=back" 1.5; ishot 34-se-sync-ax5 light
-  xcrun simctl ui "$u" content_size large
-  xcrun simctl terminate "$u" "$bundle" >/dev/null 2>&1 || true
-  xcrun simctl shutdown "$u" >/dev/null 2>&1 || true
-  xcrun simctl delete "$se" >/dev/null 2>&1 || true
-  u="$(OPENMUSIC_SLOT="$slot" scripts/ios-sim.sh udid)"
-}
-
-if [[ "$what" != ios ]]; then mac_run; fi
-if [[ "$what" != mac ]]; then ios_run; fi
+mac_run
 echo
 echo "== results"
 cat "$results"

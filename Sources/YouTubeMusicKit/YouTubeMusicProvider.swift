@@ -57,7 +57,7 @@ public final class YouTubeMusicProvider: MusicProvider {
 
     public var capabilities: ProviderCapabilities {
         var caps: ProviderCapabilities = [.search, .home, .explore, .lyrics, .syncedLyrics, .radio, .playback]
-        if authStatus.isSignedIn { caps.formUnion([.library, .like, .playlistEditing, .follow]) }
+        if authStatus.isSignedIn { caps.formUnion([.library, .like, .playlistEditing, .playlistReorder, .follow]) }
         return caps
     }
 
@@ -490,6 +490,11 @@ public final class YouTubeMusicProvider: MusicProvider {
 
     // MARK: Entities
 
+    public func track(id: String) async throws -> Track {
+        guard let track = try await client.linkedTrack(videoId: id) else { throw ProviderError.notFound }
+        return track
+    }
+
     public func album(id: String) async throws -> AlbumDetail { try await client.album(id: id) }
     public func artist(id: String) async throws -> ArtistDetail { try await client.artist(id: id) }
     public func playlist(id: String) async throws -> PlaylistDetail { try await client.playlist(id: id) }
@@ -582,6 +587,26 @@ public final class YouTubeMusicProvider: MusicProvider {
             throw PlaylistEditError.accountChanged
         }
         return YTMWriteBinding(accountID: account.accountID, epoch: swapEpoch)
+    }
+
+    public func move(_ track: Track, inPlaylist playlistID: String, from: Int, to: Int) async throws {
+        guard from != to else { return }
+        let edit = try Self.moveEdit(of: track, from: from, to: to, entries: try await entries(of: playlistID))
+        try await client.editPlaylist(playlistID, edits: [edit])
+    }
+
+    /// The edit that moves the entry at `from` to end up at `to`: it goes in front of the entry that will follow it.
+    /// Throws `PlaylistEditError.changed` when `track` isn't at `from` any more, or an entry has no `setVideoId`.
+    nonisolated static func moveEdit(of track: Track, from: Int, to: Int, entries: [Track]) throws -> PlaylistEdit {
+        guard entries.indices.contains(from), entries[from].providerID == track.providerID,
+              let moving = entries[from].extra["setVideoId"], !moving.isEmpty, to >= 0, to < entries.count else {
+            throw PlaylistEditError.changed
+        }
+        var rest = entries
+        rest.remove(at: from)
+        guard to < rest.count else { return .move(setVideoId: moving, before: nil) }
+        guard let successor = rest[to].extra["setVideoId"], !successor.isEmpty else { throw PlaylistEditError.changed }
+        return .move(setVideoId: moving, before: successor)
     }
 
     /// One removal per entry (`setVideoId`) of each song in `entries`, the playlist's whole list in order: every copy.

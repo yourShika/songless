@@ -2,40 +2,6 @@ import OpenMusicCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// One file with everything Songless keeps on the phone: playlists, history and settings. Sign-ins are not in it
-/// (they stay in the Keychain), so the file can be kept anywhere without giving access to an account.
-struct SonglessBackup: Codable {
-    var version = 1
-    var created = Date()
-    var playlists: [Mix]
-    var history: [PlayedTrack]
-    /// Settings as stored (`playback.*`, `canvas.*`), with simple values only.
-    var settings: [String: SettingValue]
-
-    enum SettingValue: Codable {
-        case bool(Bool), number(Double), text(String)
-
-        init(_ any: Any) throws {
-            switch any {
-            case let b as Bool: self = .bool(b)
-            case let n as NSNumber: self = .number(n.doubleValue)
-            case let t as String: self = .text(t)
-            default: throw CocoaError(.coderInvalidValue)
-            }
-        }
-
-        var any: Any {
-            switch self {
-            case .bool(let b): b
-            case .number(let n): n
-            case .text(let t): t
-            }
-        }
-    }
-
-    static let prefixes = ["playback.", "canvas."]
-}
-
 struct BackupFile: FileDocument {
     static let readableContentTypes: [UTType] = [.json]
     var data: Data
@@ -54,6 +20,7 @@ struct BackupSettingsPage: View {
     @State private var exporting: BackupFile?
     @State private var importing = false
     @State private var message: String?
+    @State private var pending: SonglessBackup?
 
     var body: some View {
         Form {
@@ -81,39 +48,33 @@ struct BackupSettingsPage: View {
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             switch result {
-            case .success(let url): restore(from: url)
+            case .success(let url): read(url)
             case .failure(let error): message = error.localizedDescription
             }
         }
-    }
-
-    private func makeBackup() throws -> Data {
-        var settings: [String: SonglessBackup.SettingValue] = [:]
-        for (key, value) in UserDefaults.standard.dictionaryRepresentation()
-        where SonglessBackup.prefixes.contains(where: key.hasPrefix) {
-            if let v = try? SonglessBackup.SettingValue(value) { settings[key] = v }
+        .confirmationDialog("Restore this backup?", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                            titleVisibility: .visible, presenting: pending) { backup in
+            Button("Restore", role: .destructive) { restore(backup) }
+        } message: { backup in
+            Text("From \(backup.created.formatted(date: .abbreviated, time: .shortened)): \(backup.playlists.count) playlists, \(backup.history.count) songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.")
         }
-        let backup = SonglessBackup(playlists: model.mixes.mixes, history: model.player.recentlyPlayed, settings: settings)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try encoder.encode(backup)
     }
 
-    private func restore(from url: URL) {
+    private func makeBackup() throws -> Data { try BackupService.make(from: model) }
+
+    /// Reads the file, then asks before anything changes.
+    private func read(_ url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
-            let backup = try decoder.decode(SonglessBackup.self, from: Data(contentsOf: url))
-            model.mixes.restore(backup.playlists)
-            for (key, value) in backup.settings where SonglessBackup.prefixes.contains(where: key.hasPrefix) {
-                UserDefaults.standard.set(value.any, forKey: key)
-            }
-            message = String(localized: "Restored \(backup.playlists.count) playlists. Settings take effect the next time Songless starts.", bundle: .app)
+            pending = try BackupService.decode(Data(contentsOf: url))
         } catch {
             message = String(localized: "That file isn't a Songless backup (\(error.localizedDescription)).", bundle: .app)
         }
+    }
+
+    private func restore(_ backup: SonglessBackup) {
+        BackupService.restore(backup, into: model)
+        message = String(localized: "Restored \(backup.playlists.count) playlists, your history and your settings.", bundle: .app)
     }
 }

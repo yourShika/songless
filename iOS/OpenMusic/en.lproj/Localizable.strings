@@ -30,10 +30,8 @@
 "When the queue ends, keep playing similar music." = "When the queue ends, keep playing similar music.";
 "Sound Check" = "Sound Check";
 "Plays songs at a similar volume." = "Plays songs at a similar volume.";
-"Spotify Fallback" = "Spotify Fallback";
 "When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead." = "When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead.";
 "%lld Minutes" = "%lld Minutes";
-"End of Current Song" = "End of Current Song";
 "Turn Off" = "Turn Off";
 "Sleep Timer" = "Sleep Timer";
 "Stops the music after a while, or at the end of the song." = "Stops the music after a while, or at the end of the song.";
@@ -44,13 +42,11 @@
 "%lld seconds" = "%lld seconds";
 "How long the end of one song overlaps the start of the next." = "How long the end of one song overlaps the start of the next.";
 "Style" = "Style";
-"Gapless Albums" = "Gapless Albums";
 "Fade on Play & Pause" = "Fade on Play & Pause";
-"Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play & Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app." = "Gapless Albums plays songs of one album straight into each other, as the record was made. Fade on Play & Pause softens starting and stopping. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.";
 "Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time." = "Loops a few seconds of the song's music video behind Now Playing. Each clip is kept on the phone, so it shows at once next time.";
 "Keep Screen On" = "Keep Screen On";
 "1 Hour" = "1 Hour";
-"While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off." = "While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off.";
+"While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off. With Now Playing open it stays on." = "While music plays, the screen stays on for this long after your last touch, then dims, and a minute later Auto-Lock turns it off. With Now Playing open it stays on.";
 "System" = "System";
 "Follows your iPhone's language." = "Follows your iPhone's language.";
 "Some text changes after Songless restarts. You can also choose the language in the Settings app, under Apps › Songless." = "Some text changes after Songless restarts. You can also choose the language in the Settings app, under Apps › Songless.";
@@ -75,7 +71,6 @@
 "Restore from Backup…" = "Restore from Backup…";
 "A backup holds your playlists (%lld), your listening history and your settings, in one file you can keep in Files or iCloud Drive. Sign-ins aren't in it: after restoring on a new phone, sign in to the services again." = "A backup holds your playlists (%lld), your listening history and your settings, in one file you can keep in Files or iCloud Drive. Sign-ins aren't in it: after restoring on a new phone, sign in to the services again.";
 "Backup saved." = "Backup saved.";
-"Restored %lld playlists. Settings take effect the next time Songless starts." = "Restored %lld playlists. Settings take effect the next time Songless starts.";
 "That file isn't a Songless backup (%@)." = "That file isn't a Songless backup (%@).";
 
 /* DiagnosticsPage.swift */
@@ -137,7 +132,7 @@
 "Lyrics aren't available for this song." = "Lyrics aren't available for this song.";
 "From %@" = "From %@";
 "Autoplay picks similar songs when the queue ends." = "Autoplay picks similar songs when the queue ends.";
-"Nothing up next." = "Nothing up next.";
+"Nothing playing next." = "Nothing playing next.";
 "Play Now" = "Play Now";
 "Remove from Queue" = "Remove from Queue";
 "Move Up" = "Move Up";
@@ -210,8 +205,7 @@
 
 /* LibraryPages.swift */
 "Your Library" = "Your Library";
-"Sign in to YouTube Music to see your liked songs, playlists, albums and artists here." = "Sign in to YouTube Music to see your liked songs, playlists, albums and artists here.";
-"Sign In to YouTube Music" = "Sign In to YouTube Music";
+"Sign in to YouTube Music, Spotify or SoundCloud to see your liked songs, playlists, albums and artists here." = "Sign in to YouTube Music, Spotify or SoundCloud to see your liked songs, playlists, albums and artists here.";
 "Liked Songs" = "Liked Songs";
 "Songs" = "Songs";
 "Artists" = "Artists";
@@ -235,7 +229,7 @@
 "Search In" = "Search In";
 "Recently Searched" = "Recently Searched";
 "Browse Categories" = "Browse Categories";
-"Search YouTube Music" = "Search YouTube Music";
+"Search Your Music Services" = "Search Your Music Services";
 "Find songs, albums, artists and playlists. Lyrics work too." = "Find songs, albums, artists and playlists. Lyrics work too.";
 "See All" = "See All";
 "Song" = "Song";
@@ -248,7 +242,7 @@
 
 /* MixViews.swift */
 "New Playlist" = "New Playlist";
-"My Playlists" = "My Playlists";
+"Songless Playlists" = "Songless Playlists";
 "Rename…" = "Rename…";
 "Delete Playlist" = "Delete Playlist";
 "Add to Playlist" = "Add to Playlist";
@@ -261,7 +255,7 @@
 "Edit" = "Edit";
 "Playlist Deleted" = "Playlist Deleted";
 "No Songs Yet" = "No Songs Yet";
-"Add songs from YouTube Music or Spotify with “Add to Playlist” in any song's menu." = "Add songs from YouTube Music or Spotify with “Add to Playlist” in any song's menu.";
+"Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu." = "Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu.";
 "Remove" = "Remove";
 
 /* Launch.swift */
@@ -272,15 +266,14 @@
 
 /* FirstRunView.swift */
 "Get Started" = "Get Started";
-"YouTube Music and Spotify in one fast player, on all your devices." = "YouTube Music and Spotify in one fast player, on all your devices.";
-"Your music" = "Your music";
-"Play from YouTube Music, Spotify or both. You can change this later in Settings." = "Play from YouTube Music, Spotify or both. You can change this later in Settings.";
-"Choose how to use YouTube Music, or connect Spotify, to continue." = "Choose how to use YouTube Music, or connect Spotify, to continue.";
+"YouTube Music, Spotify and SoundCloud in one fast player, with your own playlists across all of them." = "YouTube Music, Spotify and SoundCloud in one fast player, with your own playlists across all of them.";
+"Your Music" = "Your Music";
+"Play from YouTube Music, Spotify or both. SoundCloud works without an account. You can change this later in Settings." = "Play from YouTube Music, Spotify or both. SoundCloud works without an account. You can change this later in Settings.";
+"Choose how to use YouTube Music, or connect Spotify or SoundCloud, to continue." = "Choose how to use YouTube Music, or connect Spotify or SoundCloud, to continue.";
 "Continue" = "Continue";
 "Signed in as %@" = "Signed in as %@";
 "Using without an account" = "Using without an account";
 "Browse and play for free, or sign in for your library and mixes." = "Browse and play for free, or sign in for your library and mixes.";
-"Sign in with Google" = "Sign in with Google";
 "Use without an account" = "Use without an account";
 "Connected as %@" = "Connected as %@";
 "Connecting…" = "Connecting…";
@@ -473,7 +466,7 @@
 "%@ isn't supported." = "%@ isn't supported.";
 "Not found." = "Not found.";
 "Too many requests. Try again in a moment." = "Too many requests. Try again in a moment.";
-"Can't play this track: %@" = "Can't play this track: %@";
+"Can't play this song: %@" = "Can't play this song: %@";
 "Network error: %@" = "Network error: %@";
 "Unexpected response: %@" = "Unexpected response: %@";
 "Server error %lld: %@" = "Server error %lld: %@";
@@ -539,7 +532,7 @@
 "Sign-in was cancelled." = "Sign-in was cancelled.";
 "Sign-in response didn't match the request. Try again." = "Sign-in response didn't match the request. Try again.";
 "Spotify didn't finish the sign-in (%@). Try again." = "Spotify didn't finish the sign-in (%@). Try again.";
-"Spotify didn't issue a token: %@" = "Spotify didn't issue a token: %@";
+"Spotify sign-in didn't work: %@" = "Spotify sign-in didn't work: %@";
 "Another app is using port %lld, so %@ can't hear back from your browser. Quit that app and try again, or switch the redirect to %@:// in Settings." = "Another app is using port %lld, so %@ can't hear back from your browser. Quit that app and try again, or switch the redirect to %@:// in Settings.";
 
 /* SpotifyKit: SpotifyAPI.swift, SpotifyAppBridge.swift, SpotifyPlaybackEngine.swift, SpotifyPlaybackRoutes.swift, SpotifyService.swift */
@@ -549,7 +542,7 @@
 "Spotify plays on iPhone through Spotify Connect." = "Spotify plays on iPhone through Spotify Connect.";
 "The Spotify app can't be controlled on iPhone." = "The Spotify app can't be controlled on iPhone.";
 "Sign in with Spotify Premium to play on a Spotify Connect device." = "Sign in with Spotify Premium to play on a Spotify Connect device.";
-"Spotify didn't start the track." = "Spotify didn't start the track.";
+"Spotify didn't start the song." = "Spotify didn't start the song.";
 "Spotify isn't playing on this iPhone. Open the Spotify app once, then try again." = "Spotify isn't playing on this iPhone. Open the Spotify app once, then try again.";
 "No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account." = "No Spotify Connect device is available. Open Spotify on a phone, speaker, or computer signed in to your account.";
 "Browse for this Spotify app" = "Browse for this Spotify app";
@@ -566,14 +559,14 @@
 "Couldn't check the Spotify sign-in from your other device with Spotify. %@ tries again shortly." = "Couldn't check the Spotify sign-in from your other device with Spotify. %@ tries again shortly.";
 
 /* SoundCloudKit: SoundCloudSignIn.swift, SoundCloudProvider.swift, SoundCloudClient.swift, SoundCloudStreamResolver.swift */
-"SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the artists you follow, and to like tracks. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Spotify Fallback is on (Settings › Playback); otherwise they're skipped." = "SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the artists you follow, and to like tracks. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Spotify Fallback is on (Settings › Playback); otherwise they're skipped.";
+"SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped." = "SoundCloud works without an account: search, playlists, artists and playback. Sign in to see your likes, playlists and the songs and artists you follow, and to like songs. Songs SoundCloud only previews without Go+ play from YouTube Music instead when Play from YouTube Music Instead is on (Settings › Playback); otherwise they're skipped.";
 "SoundCloud didn't accept this sign-in. Sign in again." = "SoundCloud didn't accept this sign-in. Sign in again.";
 "SoundCloud didn't answer." = "SoundCloud didn't answer.";
 "Saving SoundCloud's own mixes" = "Saving SoundCloud's own mixes";
 "Making SoundCloud playlists" = "Making SoundCloud playlists";
 "Editing SoundCloud playlists" = "Editing SoundCloud playlists";
 "SoundCloud sent something unexpected." = "SoundCloud sent something unexpected.";
-"SoundCloud sent no stream URL." = "SoundCloud sent no stream URL.";
+"SoundCloud didn't send this song's audio." = "SoundCloud didn't send this song's audio.";
 "SoundCloud has no stream this iPhone can play." = "SoundCloud has no stream this iPhone can play.";
 "SoundCloud only has a 30-second preview of this song (Go+)." = "SoundCloud only has a 30-second preview of this song (Go+).";
 
@@ -687,6 +680,8 @@
 "%@ wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices." = "%@ wants to use your YouTube Music and Spotify sign-ins. Allow only if it shows this same code. Your sign-ins stay end-to-end encrypted between your devices.";
 "Song-Colored Progress Bar" = "Song-Colored Progress Bar";
 "The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white." = "The progress bar takes a color from the song's cover, bright enough to stand out. Off, it is white.";
+"Clean Up Song Titles" = "Clean Up Song Titles";
+"Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same." = "Hides tags such as (Official Video) or [Lyrics] in song titles. The songs themselves stay the same.";
 "Canvas On" = "Canvas On";
 "Canvas Off" = "Canvas Off";
 "Turns Canvas off." = "Turns Canvas off.";
@@ -713,7 +708,6 @@
 "Downloading %lld songs" = "Downloading %lld songs";
 "The saved file doesn't play." = "The saved file doesn't play.";
 "Couldn't download %@: %@" = "Couldn't download %@: %@";
-"You're offline. Only downloaded songs play." = "You're offline. Only downloaded songs play.";
 "No Downloads" = "No Downloads";
 "Choose Download in a song's menu to save it on this iPhone. Downloaded songs play without a connection." = "Choose Download in a song's menu to save it on this iPhone. Downloaded songs play without a connection.";
 "Downloaded from YouTube Music" = "Downloaded from YouTube Music";
@@ -802,14 +796,13 @@
 "Karaoke" = "Karaoke";
 "Reduce Vocals" = "Reduce Vocals";
 "Experimental" = "Experimental";
-"Getting the song as a file the filter can reach…" = "Getting the song as a file the filter can reach…";
+"Preparing the song…" = "Preparing the song…";
 "Lowers what's sung in the middle of the mix. Works best on studio recordings." = "Lowers what's sung in the middle of the mix. Works best on studio recordings.";
 "Spotify plays in the Spotify app, where Songless can't change the sound." = "Spotify plays in the Spotify app, where Songless can't change the sound.";
 "SoundCloud only streams in a format the filter can't reach. Download the song to use it." = "SoundCloud only streams in a format the filter can't reach. Download the song to use it.";
-"This song's stream can't be filtered." = "This song's stream can't be filtered.";
+"Reduce Vocals doesn't work with this song." = "Reduce Vocals doesn't work with this song.";
 
 /* Songless Hub: Hub/*.swift, Settings › Devices & Hub */
-"Other devices see this iPhone while Songless is open or playing." = "Other devices see this iPhone while Songless is open or playing.";
 "No Hub" = "No Hub";
 "Pair this iPhone with your Songless Hub to see your other devices and play on them." = "Pair this iPhone with your Songless Hub to see your other devices and play on them.";
 "Set Up Devices & Hub" = "Set Up Devices & Hub";
@@ -823,7 +816,7 @@
 "%@ has nothing to play." = "%@ has nothing to play.";
 "%@ can't do that." = "%@ can't do that.";
 "Not connected to your hub." = "Not connected to your hub.";
-"The hub's certificate isn't the one this iPhone knows. If you set the hub up again, pair again." = "The hub's certificate isn't the one this iPhone knows. If you set the hub up again, pair again.";
+"This hub isn't the one this iPhone was paired with. If you set the hub up again, pair again." = "This hub isn't the one this iPhone was paired with. If you set the hub up again, pair again.";
 "Outside your local network the hub needs https." = "Outside your local network the hub needs https.";
 "That code is wrong or has expired." = "That code is wrong or has expired.";
 "Too many tries. Wait a moment and try again." = "Too many tries. Wait a moment and try again.";
@@ -859,7 +852,6 @@
 "192.168.1.20 or hub.example.org" = "192.168.1.20 or hub.example.org";
 "The hub shows its address when it starts. Outside your local network it needs https." = "The hub shows its address when it starts. Outside your local network it needs https.";
 "Scan QR Code" = "Scan QR Code";
-"A QR code from the hub or from a paired device pairs at once, without typing." = "A QR code from the hub or from a paired device pairs at once, without typing.";
 "Check that the hub shows the same fingerprint. If it doesn't, don't pair: something else answered at this address." = "Check that the hub shows the same fingerprint. If it doesn't, don't pair: something else answered at this address.";
 "Pairing Code" = "Pairing Code";
 "Make a code on the hub, or on a paired device with Pair a New Device. Each code works once." = "Make a code on the hub, or on a paired device with Pair a New Device. Each code works once.";
@@ -912,19 +904,18 @@
 /* ScreenKeeper, OfflineBanner */
 "Always" = "Always";
 "While music plays with Songless open, the screen stays on and never dims." = "While music plays with Songless open, the screen stays on and never dims.";
-"Only downloaded songs play." = "Only downloaded songs play.";
+"Downloaded songs still play." = "Downloaded songs still play.";
 "Shows your downloads" = "Shows your downloads";
-"You're offline. Downloads still play." = "You're offline. Downloads still play.";
+"You're offline. Downloaded songs still play." = "You're offline. Downloaded songs still play.";
 "Back online" = "Back online";
 "YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data." = "YouTube is blocking this network for a while (too many requests). Try again later or switch between Wi-Fi and mobile data.";
 "Age-restricted on YouTube; Songless can't play those." = "Age-restricted on YouTube; Songless can't play those.";
-"Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't lift YouTube's bot check or age restrictions." = "Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't lift YouTube's bot check or age restrictions.";
+"Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't get around age limits or YouTube asking to confirm you're not a bot." = "Your account is used for your library, likes and playlists. Songs play without it, so signing in doesn't get around age limits or YouTube asking to confirm you're not a bot.";
 "Not available on YouTube." = "Not available on YouTube.";
 "From SoundCloud. Age-restricted on YouTube." = "From SoundCloud. Age-restricted on YouTube.";
 "From SoundCloud. YouTube is blocking this network right now." = "From SoundCloud. YouTube is blocking this network right now.";
 "From SoundCloud. Not available on YouTube." = "From SoundCloud. Not available on YouTube.";
 "Downloaded from SoundCloud" = "Downloaded from SoundCloud";
-"SoundCloud Fallback" = "SoundCloud Fallback";
 "When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one." = "When YouTube can't play a song (age-restricted, blocked or removed), Songless plays the SoundCloud copy if there is one.";
 "Choose Canvas…" = "Choose Canvas…";
 "Choose Canvas" = "Choose Canvas";
@@ -950,3 +941,373 @@
 "While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. You sign in through the Discord app; Songless may only set your status there. Songless sends Discord nothing while it's paused." = "While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. You sign in through the Discord app; Songless may only set your status there. Songless sends Discord nothing while it's paused.";
 "Discord isn't part of this build of Songless." = "Discord isn't part of this build of Songless.";
 "Discord signed Songless out. Connect again." = "Discord signed Songless out. Connect again.";
+
+/* Undo (toasts) */
+"Undo" = "Undo";
+"Deleted “%@”" = "Deleted “%@”";
+
+/* History, Backup */
+"Clear your listening history?" = "Clear your listening history?";
+"Clear History" = "Clear History";
+"Songs you played are removed from History on this iPhone. Your playlists, likes and downloads stay." = "Songs you played are removed from History on this iPhone. Your playlists, likes and downloads stay.";
+"Restore this backup?" = "Restore this backup?";
+"Restore" = "Restore";
+"From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's." = "From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.";
+"Restored %lld playlists, your history and your settings." = "Restored %lld playlists, your history and your settings.";
+
+/* Downloads: failures and pause */
+"Couldn't Download" = "Couldn't Download";
+"Try All Again" = "Try All Again";
+"YouTube asked for a break: downloads go on at %@" = "YouTube asked for a break: downloads go on at %@";
+
+/* Song rows */
+"More for %@" = "More for %@";
+
+/* Settings › Playback: when a song can't play */
+"When a Song Can't Play" = "When a Song Can't Play";
+"Play from YouTube Music Instead" = "Play from YouTube Music Instead";
+"Play from SoundCloud Instead" = "Play from SoundCloud Instead";
+
+/* Now Playing: Canvas menu */
+"Turn Off Canvas for All Songs" = "Turn Off Canvas for All Songs";
+"Turn On Canvas" = "Turn On Canvas";
+
+/* Library: remove */
+"Unfollow" = "Unfollow";
+"Remove from Library" = "Remove from Library";
+
+/* Search, Convert, Artist */
+"Copy to Another Service…" = "Copy to Another Service…";
+"All Songs" = "All Songs";
+"Show More" = "Show More";
+
+/* Canvas chooser */
+"Adds a word to the search: AMV and Edit find fan-made clips, MV the official music video, Live a concert." = "Adds a word to the search: AMV and Edit find fan-made clips, MV the official music video, Live a concert.";
+
+/* Settings: Transitions, Discord, About */
+"Transitions" = "Transitions";
+"Don't Crossfade Within Albums" = "Don't Crossfade Within Albums";
+"Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app." = "Songs of one album play straight into each other, as the record was made. Crossfade works for songs from YouTube Music; Spotify uses its own setting in the Spotify app.";
+"Softens starting and stopping." = "Softens starting and stopping.";
+"Shows the song you play on your Discord profile." = "Shows the song you play on your Discord profile.";
+"Made by yourShika" = "Made by yourShika";
+
+/* Mini player, Home */
+"Pick a song to start" = "Pick a song to start";
+"New" = "New";
+
+/* Queue undo */
+"Queue cleared" = "Queue cleared";
+"Removed “%@”" = "Removed “%@”";
+
+/* Library find and sort */
+"Find in %@" = "Find in %@";
+"Sort By" = "Sort By";
+"Recently Added" = "Recently Added";
+"Title" = "Title";
+"All Services" = "All Services";
+"Sort and Filter" = "Sort and Filter";
+
+/* Album/playlist downloads */
+"Remove Downloads" = "Remove Downloads";
+"Downloading: %lld of %lld" = "Downloading: %lld of %lld";
+"Download the Rest" = "Download the Rest";
+"%lld of %lld on this iPhone" = "%lld of %lld on this iPhone";
+"Remove these downloads?" = "Remove these downloads?";
+"The songs stay in the album or playlist and play online." = "The songs stay in the album or playlist and play online.";
+
+/* Add to service playlist */
+"Your %@ Playlists" = "Your %@ Playlists";
+
+/* Flow */
+"Flow (Automatic)" = "Flow (Automatic)";
+"Blend" = "Blend";
+"Filter Sweep" = "Filter Sweep";
+"Echo Out" = "Echo Out";
+"Cut on the Beat" = "Cut on the Beat";
+"Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes." = "Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes.";
+"The beats line up, the next song comes in without its bass, and the bass lines swap on a bar." = "The beats line up, the next song comes in without its bass, and the bass lines swap on a bar.";
+"The song closes through a falling filter while the next one opens from thin to full." = "The song closes through a falling filter while the next one opens from thin to full.";
+"The last beat echoes away while the next song starts on the bar." = "The last beat echoes away while the next song starts on the bar.";
+"Straight into the next song, on the beat." = "Straight into the next song, on the beat.";
+"A plain crossfade, without matching beats." = "A plain crossfade, without matching beats.";
+"%@ · %lld beats" = "%@ · %lld beats";
+"Like All Songs" = "Like All Songs";
+"No Transition" = "No Transition";
+"Into the Next Song" = "Into the Next Song";
+"%lld beats" = "%lld beats";
+"Automatic" = "Automatic";
+"%@ · Automatic Length" = "%@ · Automatic Length";
+"Flow picks how many beats each transition takes, to fit the two songs." = "Flow picks how many beats each transition takes, to fit the two songs.";
+"Transition" = "Transition";
+"Flow" = "Flow";
+"Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next." = "Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next.";
+"Flow's transitions take the crossfade's place while Flow is on." = "Flow's transitions take the crossfade's place while Flow is on.";
+"Transition into the Next Song" = "Transition into the Next Song";
+
+/* Stats and Recap */
+"Stats" = "Stats";
+"Next Page" = "Next Page";
+"Previous Page" = "Previous Page";
+"Your" = "Your";
+"in music" = "in music";
+"Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together." = "Everything you played in Songless, from YouTube Music, Spotify and SoundCloud together.";
+"This year you listened for" = "This year you listened for";
+"minutes" = "minutes";
+"%lld plays · %lld different songs" = "%lld plays · %lld different songs";
+"One app, every service" = "One app, every service";
+"Most of your music came from %@." = "Most of your music came from %@.";
+"Your top artist" = "Your top artist";
+"%lld plays · %lld minutes" = "%lld plays · %lld minutes";
+"Your top artists" = "Your top artists";
+"%lld plays" = "%lld plays";
+"Your song of the year" = "Your song of the year";
+"You played it %lld times." = "You played it %lld times.";
+"Your top songs" = "Your top songs";
+"Play Your Top Songs" = "Play Your Top Songs";
+"Most played at %@" = "Most played at %@";
+"New to you" = "New to you";
+"your biggest day: %lld minutes" = "your biggest day: %lld minutes";
+"Your year, month by month" = "Your year, month by month";
+"%@ was your biggest month." = "%@ was your biggest month.";
+"Recap %@" = "Recap %@";
+"Recap" = "Recap";
+"Period" = "Period";
+"Songs you play from now on are counted here, from every service." = "Songs you play from now on are counted here, from every service.";
+"Top Artists" = "Top Artists";
+"%lld plays · %lld min" = "%lld plays · %lld min";
+"When You Listen" = "When You Listen";
+"YOUR RECAP" = "YOUR RECAP";
+"Your year in music, from every service" = "Your year in music, from every service";
+"Week" = "Week";
+"Month" = "Month";
+"Year" = "Year";
+"All Time" = "All Time";
+"Minutes" = "Minutes";
+"Days in a Row" = "Days in a Row";
+"Early Bird" = "Early Bird";
+"Daytime Listener" = "Daytime Listener";
+"Evening Listener" = "Evening Listener";
+"Night Owl" = "Night Owl";
+"Early Bird: most of your music plays in the morning." = "Early Bird: most of your music plays in the morning.";
+"Daytime Listener: your music keeps you company through the day." = "Daytime Listener: your music keeps you company through the day.";
+"Evening Listener: your music comes on after the day is done." = "Evening Listener: your music comes on after the day is done.";
+"Night Owl: most of your music plays late at night." = "Night Owl: most of your music plays late at night.";
+"songs you heard for the first time" = "songs you heard for the first time";
+"days in a row with music, your longest streak" = "days in a row with music, your longest streak";
+"That's %@ days of music." = "That's %@ days of music.";
+"That's %lld hours of music." = "That's %lld hours of music.";
+
+/* Hub library */
+"Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay the same on every device paired with this hub." = "Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay the same on every device paired with this hub.";
+
+/* Hub */
+"Other devices see this iPhone while Songless is open or playing." = "Other devices see this iPhone while Songless is open or playing.";
+
+/* Service playlists */
+"Remove from This Playlist" = "Remove from This Playlist";
+
+/* Links */
+"This link doesn't lead to music Songless can open." = "This link doesn't lead to music Songless can open.";
+"%@ isn't set up." = "%@ isn't set up.";
+"Opening songs by link" = "Opening songs by link";
+
+/* Shortcuts */
+"No Songless playlist called “%@”" = "No Songless playlist called “%@”";
+
+/* Shortcuts */
+"Play %@" = "Play %@";
+
+/* Shortcuts */
+"Shortcuts & Action Button" = "Shortcuts & Action Button";
+"Play or pause" = "Play or pause";
+"Next song" = "Next song";
+"Previous song" = "Previous song";
+"Like the song that's playing" = "Like the song that's playing";
+"Play a Songless playlist by name (add &shuffle=1 to shuffle)" = "Play a Songless playlist by name (add &shuffle=1 to shuffle)";
+"Open a Spotify, YouTube or SoundCloud link (put the link after url=)" = "Open a Spotify, YouTube or SoundCloud link (put the link after url=)";
+"In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions." = "In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions.";
+
+/* Private Session */
+"Private Session" = "Private Session";
+"End Private Session" = "End Private Session";
+"For 1 Hour" = "For 1 Hour";
+"For 3 Hours" = "For 3 Hours";
+"Until Tomorrow" = "Until Tomorrow";
+"Until I Turn It Off" = "Until I Turn It Off";
+"While it's on, songs you play don't go to History, Stats or your Discord status." = "While it's on, songs you play don't go to History, Stats or your Discord status.";
+
+/* Downloads */
+"Keep Downloaded" = "Keep Downloaded";
+"Stop Keeping Downloaded" = "Stop Keeping Downloaded";
+
+/* Search */
+"Nothing of Yours Matches “%@”" = "Nothing of Yours Matches “%@”";
+"Your Music looks through your playlists, downloads, liked songs and everything you played." = "Your Music looks through your playlists, downloads, liked songs and everything you played.";
+"Playlists, Albums and Artists" = "Playlists, Albums and Artists";
+
+/* Equalizer */
+"Equalizer" = "Equalizer";
+"Preset" = "Preset";
+"Custom" = "Custom";
+"Works for YouTube Music, SoundCloud and downloaded songs. Spotify's audio is protected and plays as it comes." = "Works for YouTube Music, SoundCloud and downloaded songs. Spotify's audio is protected and plays as it comes.";
+"Boosts lower the whole song a little first, so it doesn't distort." = "Boosts lower the whole song a little first, so it doesn't distort.";
+"Flat" = "Flat";
+"Bass Booster" = "Bass Booster";
+"Bass Reducer" = "Bass Reducer";
+"Treble Booster" = "Treble Booster";
+"Treble Reducer" = "Treble Reducer";
+"Vocal Booster" = "Vocal Booster";
+"Loudness" = "Loudness";
+"Rock" = "Rock";
+"Pop" = "Pop";
+"Electronic" = "Electronic";
+"Hip-Hop" = "Hip-Hop";
+"Acoustic" = "Acoustic";
+"Classical" = "Classical";
+"Jazz" = "Jazz";
+"Late Night" = "Late Night";
+"Small Speakers" = "Small Speakers";
+
+/* Queue */
+"Save Queue as Playlist" = "Save Queue as Playlist";
+"%@ Queue" = "%@ Queue";
+"Queue of %@" = "Queue of %@";
+"Saved as %@" = "Saved as %@";
+"Queue Options" = "Queue Options";
+"Played Before" = "Played Before";
+"Shown" = "Shown";
+"Hidden" = "Hidden";
+
+/* Songless Playlists */
+"Edit Details…" = "Edit Details…";
+"Edit Details" = "Edit Details";
+"Pin to Top" = "Pin to Top";
+"Unpin" = "Unpin";
+"Pinned" = "Pinned";
+"Choose Photo" = "Choose Photo";
+"Remove Photo" = "Remove Photo";
+"Description" = "Description";
+"What's it for? (Optional)" = "What's it for? (Optional)";
+
+/* Share Lyrics */
+"Share Lyrics" = "Share Lyrics";
+"Pick the lines for your card." = "Pick the lines for your card.";
+"Background" = "Background";
+"Dark" = "Dark";
+"Light" = "Light";
+"Up to %lld lines." = "Up to %lld lines.";
+
+/* Service playlist order */
+"Edit Order" = "Edit Order";
+"Couldn’t Load the Playlist" = "Couldn’t Load the Playlist";
+"Drag a song by its handle. Each move is saved on %@ right away." = "Drag a song by its handle. Each move is saved on %@ right away.";
+"The playlist changed in the meantime. Open it again and retry." = "The playlist changed in the meantime. Open it again and retry.";
+"Changing the order of this playlist" = "Changing the order of this playlist";
+
+/* Flow playlists and the transition editor */
+"Flow On" = "Flow On";
+"Songs of this playlist blend into each other like a mix." = "Songs of this playlist blend into each other like a mix.";
+"%lld BPM" = "%lld BPM";
+"No steady beat" = "No steady beat";
+"– BPM" = "– BPM";
+"Measuring the beat…" = "Measuring the beat…";
+"These two songs can't be measured right now (offline, or the service didn't give the audio)." = "These two songs can't be measured right now (offline, or the service didn't give the audio).";
+"Back to Automatic" = "Back to Automatic";
+"Reset" = "Reset";
+"Stop Preview" = "Stop Preview";
+"Preview Transition" = "Preview Transition";
+"Couldn't load the songs for the preview." = "Couldn't load the songs for the preview.";
+"Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in." = "Drag the upper song to move where the transition starts in it, the lower one to move where the next song comes in.";
+
+/* Flow playlists and the transition editor (2) */
+"Tempo of the next song bent by %@ while they play together" = "Tempo of the next song bent by %@ while they play together";
+
+/* Update notice */
+"Songless %@ is available. See Settings." = "Songless %@ is available. See Settings.";
+"Songless %@ is available" = "Songless %@ is available";
+"Download the Update" = "Download the Update";
+"Install it with SideStore (or the app you installed Songless with). Your library and settings stay." = "Install it with SideStore (or the app you installed Songless with). Your library and settings stay.";
+
+/* Transition editor (deck) */
+"Drag a song sideways to move it, the right edge of the box to change how long they play together." = "Drag a song sideways to move it, the right edge of the box to change how long they play together.";
+"Reset Positions" = "Reset Positions";
+"Presets" = "Presets";
+"%lld beats · %@ s" = "%lld beats · %@ s";
+"Automatic · %lld beats · %@ s" = "Automatic · %lld beats · %@ s";
+"Automatic · %@ s" = "Automatic · %@ s";
+"%@ s" = "%@ s";
+"Volume" = "Volume";
+"EQ" = "EQ";
+"Tempo" = "Tempo";
+"Matched, next song %@" = "Matched, next song %@";
+"Too far apart to match" = "Too far apart to match";
+"Same tempo" = "Same tempo";
+"None" = "None";
+
+/* Transition editor (deck) 2 */
+"Edit Transition" = "Edit Transition";
+
+/* Transition editor (pages) */
+"Filter" = "Filter";
+"Effect" = "Effect";
+"Timing" = "Timing";
+"A cut has no overlap to shape." = "A cut has no overlap to shape.";
+"Seamless Crossfade" = "Seamless Crossfade";
+"Even Crossfade" = "Even Crossfade";
+"Overlap" = "Overlap";
+"Fade In and Out" = "Fade In and Out";
+"Hard In, Fade Out" = "Hard In, Fade Out";
+"Fade In, Hard Out" = "Fade In, Hard Out";
+"Next Song Early, This One Late" = "Next Song Early, This One Late";
+"Quick In" = "Quick In";
+"Bass Swap in the Middle" = "Bass Swap in the Middle";
+"Bass Swap at the End" = "Bass Swap at the End";
+"Bass Swap at the Start" = "Bass Swap at the Start";
+"Three-Band Handover" = "Three-Band Handover";
+"Quick Bass Cut" = "Quick Bass Cut";
+"Low-Pass Out" = "Low-Pass Out";
+"Low-Pass In" = "Low-Pass In";
+"Low-Pass In and Out" = "Low-Pass In and Out";
+"High-Pass Out" = "High-Pass Out";
+"High-Pass In" = "High-Pass In";
+"Low-Pass Out, High-Pass In" = "Low-Pass Out, High-Pass In";
+"Low-Pass In, High-Pass Out" = "Low-Pass In, High-Pass Out";
+"Close the Highs at the End" = "Close the Highs at the End";
+
+/* Transition editor (customize) */
+"Customize" = "Customize";
+"Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it." = "Drag the points in the box: the upper line is this song, the lower one the next. Tap the box to add a point, tap a point to remove it.";
+
+/* Flow */
+"Show Transitions on the Progress Bar" = "Show Transitions on the Progress Bar";
+"The progress bar marks where the next song comes in and how long both play together." = "The progress bar marks where the next song comes in and how long both play together.";
+/* First run: Your Music, Your other devices */
+"Search and play without an account. Sign in for your likes, playlists and the artists you follow." = "Search and play without an account. Sign in for your likes, playlists and the artists you follow.";
+"Sign in to SoundCloud" = "Sign in to SoundCloud";
+"Paired" = "Paired";
+"Your Other Devices" = "Your Other Devices";
+"With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them." = "With a Songless Hub, this iPhone and your computer see what the other plays, control it, and move playback between them.";
+"A small relay you run yourself, on a computer at home. Nothing goes through a cloud." = "A small relay you run yourself, on a computer at home. Nothing goes through a cloud.";
+"Optional. Songless works fully without it; you can set it up any time in Settings › Devices & Hub." = "Optional. Songless works fully without it; you can set it up any time in Settings › Devices & Hub.";
+"Set Up the Hub" = "Set Up the Hub";
+/* Hub pairing confirmation */
+"Share Playlists and Plays" = "Share Playlists and Plays";
+"Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone." = "Other devices see this iPhone while Songless is open or playing. Your Songless playlists and your listening for Stats stay on this iPhone.";
+"Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it." = "Pair only with a hub you run yourself. A paired hub sees what this iPhone plays and can control it.";
+"This replaces the pairing with %@." = "This replaces the pairing with %@.";
+"Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices & Hub." = "Your Songless playlists and your listening for Stats go to this hub and stay the same on its other devices. You can change this later in Devices & Hub.";
+"A QR code from the hub or from a paired device fills in everything, without typing." = "A QR code from the hub or from a paired device fills in everything, without typing.";
+"Share Playlists, Plays and Transitions" = "Share Playlists, Plays and Transitions";
+"Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub." = "Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay the same on every device paired with this hub.";
+"Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay on this iPhone." = "Other devices see this iPhone while Songless is open or playing. Your Songless playlists, your listening for Stats and your transitions stay on this iPhone.";
+"Your Songless playlists, your listening for Stats and your transitions go to this hub and stay the same on its other devices. You can change this later in Devices & Hub." = "Your Songless playlists, your listening for Stats and your transitions go to this hub and stay the same on its other devices. You can change this later in Devices & Hub.";
+/* Library lists */
+"Loading the whole list…" = "Loading the whole list…";
+/* Damaged saved files (SafeJSONFile, AppModel.FileProblem) */
+"Couldn't Read Saved Data" = "Couldn't Read Saved Data";
+"%@: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start." = "%@: the file couldn't be read. Songless leaves it as it is and won't save changes to it until the next start.";
+"%@: some entries couldn't be read and were left out. The full file was kept as %@." = "%@: some entries couldn't be read and were left out. The full file was kept as %@.";
+"%@: the file was damaged. Songless kept it as %@ and went back to the last good copy." = "%@: the file was damaged. Songless kept it as %@ and went back to the last good copy.";
+"%@: the file was damaged. Songless kept it as %@ and started over." = "%@: the file was damaged. Songless kept it as %@ and started over.";
+"%@: the file was missing. Songless went back to the last good copy." = "%@: the file was missing. Songless went back to the last good copy.";

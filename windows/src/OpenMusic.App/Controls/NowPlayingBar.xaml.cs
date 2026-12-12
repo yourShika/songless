@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -23,6 +25,7 @@ public sealed partial class NowPlayingBar : UserControl
     public NowPlayingBar()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         // The slider handles pointer events itself; listen to handled ones too, so a drag only seeks when it ends.
         Scrubber.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => _scrubbing = true), true);
@@ -30,6 +33,7 @@ public sealed partial class NowPlayingBar : UserControl
         Scrubber.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => EndScrub()), true);
         Scrubber.ValueChanged += Scrubber_ValueChanged;
         SetScrubber(ViewModel.Position);
+        _ = new FlowMarkerOverlay(Scrubber, () => App.Services.Player.Current?.Id);
         // The scrubber's played part takes the song's color (Settings › Now Playing): one brush behind every state of
         // the track and thumb, recolored in place, so the color flows from song to song.
         foreach (var key in TintKeys) Scrubber.Resources[key] = _tint;
@@ -38,7 +42,30 @@ public sealed partial class NowPlayingBar : UserControl
         ActualThemeChanged += (_, _) => UpdateTint(animate: false);
         UpdateTint(animate: false);
         UpdateServiceMark();
+        SetLabels();
+        VolumeButton.ContextFlyout = CreateVolumeFlyout();
+        SyncVolume();
         InitRemote();
+    }
+
+    /// <summary>Names and tooltips, the shortcut in each tooltip from <see cref="Shortcuts"/>.</summary>
+    private void SetLabels()
+    {
+        static void Label(FrameworkElement element, string name, string? shortcut = null)
+        {
+            AutomationProperties.SetName(element, name);
+            ToolTipService.SetToolTip(element, shortcut is null ? name : Shortcuts.Tip(name, shortcut));
+        }
+        Label(ShuffleButton, Strings.T("Shuffle"), "shuffle");
+        Label(PreviousButton, Strings.T("Previous"), "previous");
+        Label(NextButton, Strings.T("Next"), "next");
+        Label(LyricsButton, Strings.T("Lyrics"), "lyrics");
+        Label(QueueButton, Strings.T("Playing Next"), "queue");
+        Label(DevicesButton, Strings.T("Devices"), "devices");
+        Label(MiniButton, Strings.T("Mini Player"), "mini");
+        AutomationProperties.SetName(Scrubber, Strings.T("Position"));
+        AutomationProperties.SetName(VolumeSlider, Strings.T("Volume"));
+        SetNowPlayingOpen(false);
     }
 
     private static readonly string[] TintKeys =
@@ -90,6 +117,7 @@ public sealed partial class NowPlayingBar : UserControl
         if (e.PropertyName is nameof(PlayerViewModel.Position) or nameof(PlayerViewModel.DurationSeconds) && !_scrubbing)
             SetScrubber(ViewModel.Position);
         if (e.PropertyName is nameof(PlayerViewModel.Service) or nameof(PlayerViewModel.ServiceName)) UpdateServiceMark();
+        if (e.PropertyName is nameof(PlayerViewModel.Volume) && RemoteDevice is null) SyncVolume();
     }
 
     private void SetScrubber(double value)
@@ -152,23 +180,144 @@ public sealed partial class NowPlayingBar : UserControl
         QueueButton.IsChecked = tab == SidePaneTab.UpNext;
     }
 
-    public void SetNowPlayingOpen(bool open) => TrackToolTip.Content = open ? "Close Now Playing" : "Now Playing";
+    public void SetNowPlayingOpen(bool open)
+    {
+        var label = open ? Strings.T("Close Now Playing") : Strings.T("Now Playing");
+        TrackToolTip.Content = Shortcuts.Tip(label, "nowplaying");
+        AutomationProperties.SetName(TrackButton, label);
+    }
 
-    /// <summary>Narrow windows drop the inline volume slider (the button opens one) and shrink the scrubber.</summary>
+    private bool _wide = true;
+
+    /// <summary>Narrow windows drop the inline volume slider (the button opens the volume panel) and shrink the scrubber.</summary>
     public void LayoutForWidth(double width)
     {
-        VolumeSlider.Visibility = width >= 1180 ? Visibility.Visible : Visibility.Collapsed;
-        VolumeButton.Flyout = width >= 1180 ? null : VolumeButton.Flyout ?? CreateVolumeFlyout();
+        _wide = width >= 1180;
+        VolumeSlider.Visibility = _wide ? Visibility.Visible : Visibility.Collapsed;
+        SyncVolume();
         DevicesButton.Visibility = width >= 900 ? Visibility.Visible : Visibility.Collapsed;
         Center.Width = width switch { >= 1280 => 560, >= 1000 => 440, >= 880 => 360, _ => 300 };
         // The song's title trims before the heart beside it would be pushed under the transport.
         TrackButton.MaxWidth = Math.Max(140, (width - Center.Width - 28 - 24) / 2 - 44);
     }
 
+    // MARK: Volume
+
+    private bool _settingVolume;
+    private Slider? _flyoutSlider;
+    private Button? _flyoutMute;
+    private ComboBox? _outputBox;
+    private DispatcherQueueTimer? _remoteVolumeSend;
+    private double _pendingVolume;
+
+    /// <summary>The speaker glyph for a volume of 0…1.</summary>
+    public static string VolumeGlyph(double volume) => volume switch
+    {
+        <= 0.001 => "\uE74F",
+        < 0.34 => "\uE993",
+        < 0.67 => "\uE994",
+        _ => "\uE995",
+    };
+
+    /// <summary>Shows the volume of what the bar controls (this PC, or the remote device) on the button and sliders.</summary>
+    private void SyncVolume()
+    {
+        var volume = Transport.Volume;
+        _settingVolume = true;
+        VolumeSlider.Value = Math.Round(volume * 100);
+        if (_flyoutSlider is not null) _flyoutSlider.Value = Math.Round(volume * 100);
+        _settingVolume = false;
+        VolumeButton.Content = VolumeGlyph(volume);
+        var mute = Transport.IsMuted ? Strings.T("Unmute") : Strings.T("Mute");
+        // Wide, the button mutes; narrow, it opens the volume panel (Mute is in there).
+        var label = _wide ? mute : Strings.T("Volume");
+        AutomationProperties.SetName(VolumeButton, label);
+        ToolTipService.SetToolTip(VolumeButton, _wide ? Shortcuts.Tip(mute, "mute") : label);
+        if (_flyoutMute is not null)
+        {
+            _flyoutMute.Content = VolumeGlyph(volume);
+            AutomationProperties.SetName(_flyoutMute, mute);
+            ToolTipService.SetToolTip(_flyoutMute, Shortcuts.Tip(mute, "mute"));
+        }
+    }
+
+    private void VolumeButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_wide)
+        {
+            Transport.ToggleMute();
+            SyncVolume();
+        }
+        else VolumeButton.ContextFlyout.ShowAt(VolumeButton, new FlyoutShowOptions { Placement = FlyoutPlacementMode.Top });
+    }
+
+    private void VolumeSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e) => SetVolumeFromSlider(e.NewValue);
+
+    private void SetVolumeFromSlider(double value)
+    {
+        if (_settingVolume) return;
+        if (RemoteDevice is null)
+        {
+            Transport.SetVolume(value / 100);
+            SyncVolume();
+            return;
+        }
+        // A remote device gets the volume a few times a second while dragging, not on every pixel.
+        _pendingVolume = value / 100;
+        VolumeButton.Content = VolumeGlyph(_pendingVolume);
+        if (_remoteVolumeSend is null)
+        {
+            _remoteVolumeSend = DispatcherQueue.CreateTimer();
+            _remoteVolumeSend.Interval = TimeSpan.FromMilliseconds(150);
+            _remoteVolumeSend.IsRepeating = false;
+            _remoteVolumeSend.Tick += (_, _) => Transport.SetVolume(_pendingVolume);
+        }
+        _remoteVolumeSend.Start();
+    }
+
+    /// <summary>The volume panel: mute, the slider, and which speakers this PC plays on.</summary>
     private Flyout CreateVolumeFlyout()
     {
-        var slider = new Slider { Width = 180, Minimum = 0, Maximum = 100, Value = ViewModel.Volume };
-        slider.ValueChanged += (_, e) => ViewModel.Volume = e.NewValue;
-        return new Flyout { Content = slider, Placement = FlyoutPlacementMode.Top };
+        var panel = new StackPanel { Spacing = 10, Width = 260 };
+        var row = new Grid { ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _flyoutMute = new Button { Style = (Style)Application.Current.Resources["BarIconButtonStyle"], VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetAutomationId(_flyoutMute, "VolumeMute");
+        _flyoutMute.Click += (_, _) =>
+        {
+            Transport.ToggleMute();
+            SyncVolume();
+        };
+        _flyoutSlider = new Slider { Minimum = 0, Maximum = 100, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(_flyoutSlider, Strings.T("Volume"));
+        _flyoutSlider.ValueChanged += (_, e) => SetVolumeFromSlider(e.NewValue);
+        Grid.SetColumn(_flyoutSlider, 1);
+        row.Children.Add(_flyoutMute);
+        row.Children.Add(_flyoutSlider);
+        panel.Children.Add(row);
+        _outputBox = new ComboBox { Header = Strings.T("Play On"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetAutomationId(_outputBox, "OutputDevice");
+        panel.Children.Add(_outputBox);
+        // win-eq: the equalizer, a click away from the volume (Settings › Equalizer).
+        var equalizer = new HyperlinkButton { Padding = new Thickness(0, 2, 0, 2) };
+        AutomationProperties.SetAutomationId(equalizer, "VolumeEqualizer");
+        var flyout = new Flyout { Content = panel, Placement = FlyoutPlacementMode.Top };
+        equalizer.Click += (_, _) =>
+        {
+            flyout.Hide();
+            ShellPage.Current.Navigate("settings", "equalizer");
+        };
+        panel.Children.Add(equalizer);
+        flyout.Opening += async (_, _) =>
+        {
+            SyncVolume();
+            // The speakers are this PC's: a remote device's output isn't ours to pick.
+            _outputBox.Visibility = RemoteDevice is null ? Visibility.Visible : Visibility.Collapsed;
+            equalizer.Visibility = _outputBox.Visibility;
+            equalizer.Content = $"{Strings.T("Equalizer")}: {Pages.SettingsPage.EqualizerSummary()}";
+            if (RemoteDevice is null) await OutputDevices.FillAsync(_outputBox);
+        };
+        return flyout;
     }
 }

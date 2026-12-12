@@ -55,6 +55,9 @@ public sealed partial class NowPlayingBar
             _remoteLeft!.Visibility = Visibility.Collapsed;
             _remoteCenter!.Visibility = Visibility.Collapsed;
             _remoteTick?.Stop();
+            ShellPage.Current?.ShowRemoteNowPlaying(false);
+            ShowLocalOnly(true);
+            SyncVolume();
             return;
         }
         BuildRemote();
@@ -63,7 +66,8 @@ public sealed partial class NowPlayingBar
         Center.Visibility = Visibility.Collapsed;
         _remoteLeft!.Visibility = Visibility.Visible;
         _remoteCenter!.Visibility = Visibility.Visible;
-        _remoteTitle!.Text = track.Title;
+        ShowLocalOnly(false);
+        _remoteTitle!.Text = OpenMusic.Core.Support.TitleNoise.Display(track.Title);
         _remoteArtist!.Text = string.Join(", ", track.Artists.Select(a => a.Name));
         _remoteDevice!.Text = Strings.F("Playing on {0}", device.Name);
         if (track.ArtworkUrl != _remoteArtUrl)
@@ -74,10 +78,10 @@ public sealed partial class NowPlayingBar
         _remotePlay!.Content = state.IsPlaying ? "" : "";
         var label = state.IsPlaying ? Strings.T("Pause") : Strings.T("Play");
         AutomationProperties.SetName(_remotePlay, $"{label} · {device.Name}");
-        ToolTipService.SetToolTip(_remotePlay, $"{label} · {device.Name}");
+        ToolTipService.SetToolTip(_remotePlay, Shortcuts.Tip($"{label} · {device.Name}", "playpause"));
         _remoteScrubber!.Maximum = Math.Max(1, (track.DurationMs ?? 0) / 1000.0);
-        _remoteDuration!.Text = track.DurationMs is { } ms ? Format.Time(ms / 1000.0) : "";
         TickRemote();
+        SyncVolume();
         if (state.IsPlaying) _remoteTick!.Start();
         else _remoteTick!.Stop();
     }
@@ -87,6 +91,8 @@ public sealed partial class NowPlayingBar
         if (RemoteDevice is not { } device || App.Services.Hub.StateOf(device.Id) is not { } state) return;
         var position = App.Services.Hub.LivePosition(state);
         _remotePosition!.Text = Format.Time(position);
+        // As on this PC: the time left, counting down.
+        _remoteDuration!.Text = state.Track?.DurationMs is { } ms ? Format.Remaining(position, ms / 1000.0) : "";
         if (_remoteScrubbing) return;
         _remoteSetting = true;
         _remoteScrubber!.Value = Math.Min(position, _remoteScrubber.Maximum);
@@ -122,18 +128,24 @@ public sealed partial class NowPlayingBar
         text.Children.Add(deviceLine);
         Grid.SetColumn(text, 1);
         _remoteLeft.Children.Add(text);
-        _remoteLeft.Tapped += (_, _) => ShowDevices();
+        // The song opens its Now Playing; the device line opens Devices.
+        _remoteLeft.Tapped += (_, _) => ShellPage.Current.ShowRemoteNowPlaying(!ShellPage.Current.IsRemoteNowPlayingOpen);
+        deviceLine.Tapped += (_, e) =>
+        {
+            e.Handled = true;
+            ShowDevices();
+        };
         BarRoot.Children.Add(_remoteLeft);
 
         // Center: the device's transport and position.
         _remoteCenter = new StackPanel { Width = 560, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(_remoteCenter, 1);
         var transport = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Orientation = Orientation.Horizontal, Spacing = 6 };
-        transport.Children.Add(RemoteButton("", Strings.T("Previous"), H.CommandKinds.Previous, "TransportButtonStyle"));
+        transport.Children.Add(RemoteButton("", Shortcuts.Tip(Strings.T("Previous"), "previous"), H.CommandKinds.Previous, "TransportButtonStyle"));
         _remotePlay = RemoteButton("", Strings.T("Play"), "", "PlayPauseButtonStyle");
         AutomationProperties.SetAutomationId(_remotePlay, "RemotePlayPause");
         transport.Children.Add(_remotePlay);
-        transport.Children.Add(RemoteButton("", Strings.T("Next"), H.CommandKinds.Next, "TransportButtonStyle"));
+        transport.Children.Add(RemoteButton("", Shortcuts.Tip(Strings.T("Next"), "next"), H.CommandKinds.Next, "TransportButtonStyle"));
         _remoteCenter.Children.Add(transport);
         var row = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, -2, 0, 0) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
@@ -160,6 +172,16 @@ public sealed partial class NowPlayingBar
         row.Children.Add(_remoteDuration);
         _remoteCenter.Children.Add(row);
         BarRoot.Children.Add(_remoteCenter);
+    }
+
+    /// <summary>Lyrics, Playing Next, the mini player and the heart are about this PC's song: hidden while the bar is a
+    /// remote. Volume and Devices stay (they control the remote device, or pick another).</summary>
+    private void ShowLocalOnly(bool show)
+    {
+        var visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        LyricsButton.Visibility = visibility;
+        QueueButton.Visibility = visibility;
+        MiniButton.Visibility = visibility;
     }
 
     private Style TimeStyle() => (Style)(Resources.TryGetValue("TimeTextStyle", out var local) ? local : Application.Current.Resources["TimeTextStyle"]);

@@ -23,6 +23,8 @@ public enum ProviderCapabilities
     /// <summary>Songs can be added at a given place in a playlist (<see cref="IMusicProvider.InsertAsync(IReadOnlyList{Track}, string, int, CancellationToken)"/>),
     /// so a removal can be undone exactly. Without it the app asks before removing.</summary>
     PlaylistInsert = 1 << 11,
+    /// <summary>Songs in the listener's own playlists can be moved (<see cref="IMusicProvider.MoveAsync"/>).</summary>
+    PlaylistReorder = 1 << 12,
 }
 
 /// <summary>
@@ -79,6 +81,8 @@ public interface IMusicProvider : INotifyPropertyChanged
     Task<Page<Track>> UncachedPlaylistTracksAsync(string continuation, CancellationToken ct = default) => PlaylistTracksAsync(continuation, ct);
     /// <summary>The track with its album and artist links filled in, for "Go to Album" and "Go to Artist".</summary>
     Task<Track> LinkedTrackAsync(Track track, CancellationToken ct = default) => Task.FromResult(track);
+    /// <summary>One song by its id, for a pasted or shared link (Swift: <c>track(id:)</c>).</summary>
+    Task<Track> TrackAsync(string id, CancellationToken ct = default) => throw ProviderException.NotSupported("Opening songs by link");
 
     // Library (requires sign-in)
 
@@ -93,6 +97,12 @@ public interface IMusicProvider : INotifyPropertyChanged
     /// <see cref="ProviderCapabilities.PlaylistInsert"/>.</summary>
     Task InsertAsync(IReadOnlyList<Track> tracks, string playlistId, int position, CancellationToken ct = default) =>
         throw ProviderException.NotSupported("Adding songs at a position in a playlist");
+    /// <summary>Moves the song at <paramref name="from"/> (0-based, in the playlist's whole list) so it ends up at
+    /// <paramref name="to"/>. <paramref name="track"/> is the song the app shows at <paramref name="from"/>: when the
+    /// playlist changed since, nothing moves (<see cref="PlaylistEditException.Changed"/>). Only with
+    /// <see cref="ProviderCapabilities.PlaylistReorder"/>.</summary>
+    Task MoveAsync(Track track, string playlistId, int from, int to, CancellationToken ct = default) =>
+        throw ProviderException.NotSupported("Changing the order of this playlist");
     /// <summary>The most songs one removal or insertion request takes (Spotify: 100). Null: each call is one request.</summary>
     int? PlaylistEditBatchSize => null;
     /// <summary>The same writes bound to <paramref name="account"/>: nothing is sent

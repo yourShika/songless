@@ -268,6 +268,63 @@ public sealed class EndToEndTests : IDisposable
         await stranger.Client.DisposeAsync();
     }
 
+    [Fact]
+    public async Task The_library_syncs_in_pages_and_changes_reach_the_other_device()
+    {
+        var directory = TempDirectory();
+        await using var hub = await SonglessHub.StartAsync(Options(directory));
+        var phone = await PairAsync(hub, hub.LocalUrl, "Phone", DeviceKinds.IPhone);
+        var pc = await PairAsync(hub, hub.LocalUrl, "PC", DeviceKinds.Pc);
+        try
+        {
+            Assert.True(phone.Client.HasLibrary);
+            Assert.True(pc.Client.HasLibrary);
+            var changes = Channel.CreateUnbounded<LibraryChangedData>();
+            pc.Client.LibraryChanged += change => changes.Writer.TryWrite(change);
+
+            static LibraryRecord Play(int i) => new()
+            {
+                Collection = "play",
+                Id = $"spotify:t{i}@{1_765_396_795 + i}",
+                UpdatedAt = (1_765_396_795L + i) * 1000,
+                Data = System.Text.Json.JsonDocument.Parse($$"""{"at":{{(1_765_396_795L + i) * 1000}},"seconds":180}""").RootElement.Clone(),
+            };
+            var put = await phone.Client.LibraryPutAsync([.. Enumerable.Range(0, 5).Select(Play)]);
+            Assert.Equal(5, put.Applied);
+            Assert.Equal(0, (await phone.Client.LibraryPutAsync([Play(0)])).Applied); // the same record again is dropped
+
+            using (var cts = new CancellationTokenSource(Wait))
+            {
+                var seen = 0;
+                while (seen < 5)
+                {
+                    var change = await changes.Reader.ReadAsync(cts.Token);
+                    seen += change.Records.Count;
+                    Assert.All(change.Records, r => Assert.Equal(phone.Client.DeviceId, r.DeviceId));
+                }
+            }
+
+            // Catching up from 0 in pages of two.
+            var ids = new List<string>();
+            long since = 0;
+            for (var pages = 0; ; pages++)
+            {
+                Assert.True(pages < 5);
+                var page = await pc.Client.LibrarySyncAsync(since, limit: 2);
+                ids.AddRange(page.Records.Select(r => r.Id));
+                since = page.Revision;
+                if (!page.More) break;
+            }
+            Assert.Equal(Enumerable.Range(0, 5).Select(i => Play(i).Id), ids);
+            Assert.Equal(put.Revision, since);
+        }
+        finally
+        {
+            await phone.Client.DisposeAsync();
+            await pc.Client.DisposeAsync();
+        }
+    }
+
     private static int FreePort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);

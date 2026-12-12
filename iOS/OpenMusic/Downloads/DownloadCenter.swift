@@ -31,6 +31,8 @@ final class DownloadCenter {
         var canvas: @MainActor (Track) async -> URL?
         /// Every liked song of every signed-in service.
         var likedSongs: @MainActor () async -> [Track]
+        /// Every song of a kept album or playlist, freshly loaded (Keep Downloaded).
+        var keptTracks: @MainActor (KeptCollection) async -> [Track]?
         var report: @MainActor (String) -> Void
     }
 
@@ -47,6 +49,9 @@ final class DownloadCenter {
         var token: String
         var done: Set<Int> = []
         var attempts = 0
+        /// Asked for on its own, with nothing else waiting or running: only such a song gets its Canvas with the
+        /// download (many at once would each cost a search and a player request). Optional: jobs saved before have none.
+        var single: Bool?
 
         var id: String { track.id }
     }
@@ -69,7 +74,48 @@ final class DownloadCenter {
     var downloadLiked = UserDefaults.standard.bool(forKey: "downloads.liked") {
         didSet {
             UserDefaults.standard.set(downloadLiked, forKey: "downloads.liked")
-            if downloadLiked { syncLiked() }
+            if downloadLiked { syncLiked(force: true) }
+        }
+    }
+
+    /// Albums, playlists and Songless playlists whose new songs download by themselves (Keep Downloaded).
+    private(set) var kept: [KeptCollection] = KeptCollection.load()
+    @ObservationIgnored private var keptSync: Task<Void, Never>?
+    @ObservationIgnored private var keptSyncedAt: Date?
+
+    func isKept(_ collection: KeptCollection) -> Bool { kept.contains { $0.id == collection.id } }
+
+    /// Keep Downloaded on: downloads what's missing now and whatever is added later.
+    func keep(_ collection: KeptCollection, tracks: [Track]) {
+        if !isKept(collection) { kept.append(collection) }
+        KeptCollection.save(kept)
+        download(tracks.filter(\.isPlayable))
+    }
+
+    /// Keep Downloaded off: new songs aren't fetched any more; what is saved stays.
+    func stopKeeping(_ collection: KeptCollection) {
+        kept.removeAll { $0.id == collection.id }
+        KeptCollection.save(kept)
+    }
+
+    /// Loads every kept collection again and queues its new songs. `force`: also within ten minutes of the last time.
+    func syncKept(force: Bool = false) {
+        guard restored, let hooks, !kept.isEmpty, isOnline else { return }
+        if !force, let last = keptSyncedAt, Date().timeIntervalSince(last) < 600 { return }
+        keptSyncedAt = Date()
+        keptSync?.cancel()
+        let collections = kept
+        keptSync = Task { [weak self] in
+            for collection in collections {
+                guard !Task.isCancelled, let tracks = await hooks.keptTracks(collection) else { continue }
+                guard let self, self.isKept(collection) else { continue }
+                let missing = tracks.filter { $0.isPlayable && !self.isDownloaded($0) && self.phase($0) == nil }
+                if !missing.isEmpty {
+                    diag("downloads", "kept \(collection.id): \(missing.count) new songs")
+                    // Like Download Liked Songs: automatic, so on cellular it waits for Wi-Fi.
+                    self.download(missing, liked: true)
+                }
+            }
         }
     }
 
@@ -84,6 +130,9 @@ final class DownloadCenter {
 
     /// Songs waiting or downloading, in the order they will be saved.
     var waiting: [Track] { jobs.map(\.track) }
+    /// Songs asked for by hand that couldn't be downloaded, newest first, with why: Library › Downloads offers to
+    /// try again. Liked songs aren't listed; they are tried again by themselves later.
+    private(set) var failures: [(track: Track, message: String)] = []
 
     @ObservationIgnored let store = DownloadStore.shared
     @ObservationIgnored var hooks: Hooks?
@@ -127,6 +176,7 @@ final class DownloadCenter {
         restored = true
         pump()
         syncLiked()
+        syncKept(force: true)
     }
 
     // MARK: Questions
@@ -146,15 +196,27 @@ final class DownloadCenter {
     // MARK: Commands
 
     /// Queues songs (stand-ins as the song they stand in for). By hand they go before liked songs.
+    /// Library › Downloads › Couldn't Download: swipe to take a song off the list.
+    func dismissFailure(_ track: Track) {
+        failures.removeAll { $0.track.id == track.id }
+    }
+
     func download(_ tracks: [Track], liked: Bool = false) {
+        // Nothing else waiting or running (liked songs held back for Wi-Fi don't count): one song queued now is
+        // downloaded on its own and gets its Canvas.
+        let idle = !jobs.contains { !(isExpensive && !overCellular && $0.liked) }
         var added = 0
         var resting = 0
+        var lastAdded: String?
         for track in tracks where track.isPlayable {
             let (song, source) = Self.original(of: track)
             guard !downloadedIDs.contains(song.id), !jobs.contains(where: { $0.id == song.id }) else { continue }
             // Liked songs that failed lately wait before the next try; asked for by hand they always go.
             if liked, failureMemory.isResting(song.id) { resting += 1; continue }
-            if !liked { failureMemory.forget(song.id) }
+            if !liked {
+                failureMemory.forget(song.id)
+                failures.removeAll { $0.track.id == song.id }
+            }
             let job = Job(track: song, source: source, liked: liked, token: UUID().uuidString)
             if liked {
                 jobs.append(job)
@@ -164,10 +226,15 @@ final class DownloadCenter {
             }
             phases[song.id] = .queued
             added += 1
+            lastAdded = song.id
         }
         guard added > 0 else {
             if resting > 0 { diag("downloads", "\(resting) liked song(s) failed lately, not trying again yet") }
             return
+        }
+        // Decided now, so the last song of a batch doesn't count as one on its own.
+        if added == 1, idle, let lastAdded, let index = jobs.firstIndex(where: { $0.id == lastAdded }) {
+            jobs[index].single = true
         }
         diag("downloads", "queued \(added) song(s)\(liked ? " (liked)" : ""), \(jobs.count) waiting\(resting > 0 ? ", \(resting) resting after a failure" : "")")
         saveJobs()
@@ -204,9 +271,14 @@ final class DownloadCenter {
         diag("downloads", "removed all downloads")
     }
 
-    /// Download Liked Songs: queues every liked song that isn't saved yet.
-    func syncLiked() {
+    /// Download Liked Songs: queues every liked song that isn't saved yet. At launch at most every 6 hours (reading
+    /// the liked list is up to 50 pages from the services), and not while YouTube's bot-check pause runs.
+    func syncLiked(force: Bool = false) {
         guard downloadLiked, restored, let hooks else { return }
+        let key = "downloads.likedSyncedAt"
+        if !force, let last = UserDefaults.standard.object(forKey: key) as? Date, Date().timeIntervalSince(last) < 6 * 3600 { return }
+        if YouTubeBotCheck.isPaused { return }
+        UserDefaults.standard.set(Date(), forKey: key)
         likedSync?.cancel()
         likedSync = Task { [weak self] in
             let liked = await hooks.likedSongs()
@@ -247,7 +319,7 @@ final class DownloadCenter {
 
     /// YouTube asked to confirm we're not a bot: too many requests from this network. Everything waits a while,
     /// since every further request makes it worse and the player needs YouTube too.
-    @ObservationIgnored private var pausedUntil: Date?
+    private(set) var pausedUntil: Date?
     static let botPause: TimeInterval = 30 * 60
 
     private func pump() {
@@ -255,6 +327,17 @@ final class DownloadCenter {
         if let until = pausedUntil {
             guard Date() >= until else { return }
             pausedUntil = nil
+        }
+        // YouTube's bot-check pause, whoever met it (a played song, a Canvas lookup): downloads wait it out without
+        // asking, and go on when it ends.
+        if let until = YouTubeBotCheck.pausedUntil, jobs.contains(where: { !running.contains($0.id) && !isFailed($0.id) }) {
+            pausedUntil = until
+            diag("downloads", "YouTube's bot-check pause runs: downloads wait \(Int(until.timeIntervalSinceNow / 60) + 1) min")
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(until.timeIntervalSinceNow + 1))
+                self?.pump()
+            }
+            return
         }
         pinCoversOnce()
         while running.count < Self.maxRunning,
@@ -410,7 +493,10 @@ final class DownloadCenter {
             lyricsSaved = true
         }
         var canvasFile: String?
-        if let clip = await hooks?.canvas(job.track) {
+        // The Canvas only for a song downloaded on its own (`Job.single`, decided when it was queued): many at once would
+        // each cost a search and a player request. Theirs is looked up when they play, and kept with the download then
+        // (`AppModel.canvas(for:)`).
+        if job.single == true, let clip = await hooks?.canvas(job.track) {
             let name = (file as NSString).deletingPathExtension + "-canvas.mp4"
             let target = store.fileURL(name)
             try? FileManager.default.removeItem(at: target)
@@ -458,7 +544,9 @@ final class DownloadCenter {
         phases[id] = .failed(message)
         saveJobs()
         if !job.liked {
-            hooks?.report(String(localized: "Couldn't download \(job.track.title): \(message)", bundle: .app))
+            failures.removeAll { $0.track.id == job.track.id }
+            failures.insert((job.track, message), at: 0)
+            hooks?.report(String(localized: "Couldn't download \(job.track.displayTitle): \(message)", bundle: .app))
         }
         pump()
     }
@@ -478,9 +566,11 @@ final class DownloadCenter {
         if online != isOnline || expensive != isExpensive {
             diag("downloads", "network: \(online ? (expensive ? "cellular" : "wi-fi") : "offline")")
         }
+        let cameOnline = online && !isOnline
         isOnline = online
         isExpensive = expensive
         pump()
+        if cameOnline { syncKept() }
     }
 
     // MARK: Helpers
@@ -661,6 +751,11 @@ final class SonglessAppDelegate: NSObject, UIApplicationDelegate {
         guard identifier == DownloadCenter.sessionIdentifier else { return completionHandler() }
         DownloadCenter.backgroundCompletion = completionHandler
     }
+
+    /// Portrait, except while Now Playing lets the phone turn (`PlayerOrientation`).
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        PlayerOrientation.allowed
+    }
 }
 
 /// Liked songs that couldn't be downloaded, so the next liked-songs sync doesn't try them again at once (each try
@@ -694,5 +789,27 @@ struct DownloadFailureMemory {
 
     private func save() {
         if let data = try? JSONEncoder().encode(entries) { UserDefaults.standard.set(data, forKey: Self.key) }
+    }
+}
+
+/// An album, playlist or Songless playlist kept on this iPhone: songs added to it later download too.
+nonisolated struct KeptCollection: Codable, Hashable, Sendable {
+    var item: MediaItem?
+    var mix: UUID?
+
+    var id: String { mix.map { "mix:\($0.uuidString)" } ?? item?.id ?? "" }
+
+    static func item(_ item: MediaItem) -> KeptCollection { KeptCollection(item: item, mix: nil) }
+    static func mix(_ id: UUID) -> KeptCollection { KeptCollection(item: nil, mix: id) }
+
+    private static let key = "downloads.kept"
+
+    static func load() -> [KeptCollection] {
+        guard let data = UserDefaults.standard.data(forKey: key) else { return [] }
+        return (try? JSONDecoder().decode([KeptCollection].self, from: data)) ?? []
+    }
+
+    static func save(_ kept: [KeptCollection]) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(kept), forKey: key)
     }
 }

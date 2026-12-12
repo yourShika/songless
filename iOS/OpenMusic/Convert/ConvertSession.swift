@@ -161,7 +161,8 @@ final class ConvertSession {
     /// A few searches at once: enough to be quick, few enough that the services don't refuse (Spotify rate-limits).
     private func match(on target: ProviderID) async {
         nextRow = 0
-        let lanes = target == .spotify ? 3 : 4
+        // YouTube Music: two at a time (a block of this network costs far more than a slower convert).
+        let lanes = target == .spotify ? 3 : target == .youtubeMusic ? 2 : 4
         await withDiscardingTaskGroup { group in
             for _ in 0..<lanes {
                 group.addTask { await self.lane(on: target) }

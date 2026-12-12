@@ -1,0 +1,10 @@
+{
+  "artists": {
+    "items": [
+      {"id": "ar1", "name": "The Night Owls", "uri": "spotify:artist:ar1", "images": []},
+      {"id": "ar2", "name": "Larks"}
+    ],
+    "next": "https://api.spotify.com/v1/me/following?type=artist&after=ar2&limit=50",
+    "cursors": {"after": "ar2"}
+  }
+}

@@ -27,6 +27,21 @@ internal static partial class Native
     [DllImport("user32.dll")]
     public static extern uint GetDpiForWindow(IntPtr hWnd);
 
+    /// <summary>A plain message box, for when the app's own window couldn't be made (a failed launch).</summary>
+    [DllImport("user32.dll", EntryPoint = "MessageBoxW", CharSet = CharSet.Unicode)]
+    public static extern int MessageBox(IntPtr hWnd, string text, string caption, uint type);
+
+    public const uint MB_OK = 0x0;
+    public const uint MB_ICONERROR = 0x10;
+    public const uint MB_SETFOREGROUND = 0x10000;
+
+    public const int GWLP_HWNDPARENT = -8;
+
+    /// <summary>With <see cref="GWLP_HWNDPARENT"/>: makes a top-level window owned by another (stays above it, goes
+    /// with it, no taskbar button of its own).</summary>
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    public static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
+
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetForegroundWindow(IntPtr hWnd);

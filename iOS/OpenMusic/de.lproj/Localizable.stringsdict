@@ -162,5 +162,53 @@
 			<string>%lld Playlists</string>
 		</dict>
 	</dict>
+	<key>%lld beats</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld Beat</string>
+			<key>other</key>
+			<string>%lld Beats</string>
+		</dict>
+	</dict>
+	<key>%lld beats · %@ s</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%1$lld Beat · %2$@ s</string>
+			<key>other</key>
+			<string>%1$lld Beats · %2$@ s</string>
+		</dict>
+	</dict>
+	<key>Automatic · %lld beats · %@ s</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Automatisch · %1$lld Beat · %2$@ s</string>
+			<key>other</key>
+			<string>Automatisch · %1$lld Beats · %2$@ s</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

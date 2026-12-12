@@ -3,7 +3,6 @@ using OpenMusic.App.Pages;
 using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core;
-using OpenMusic.Sync;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -32,6 +31,30 @@ public sealed partial class ShellPage : Page
     public static ShellPage Current { get; private set; } = null!;
 
     public UIElement TitleBarElement => AppTitleBar;
+
+    public Border SchemeLayerElement => SchemeLayer;
+
+    private RemoteNowPlaying? _remoteNowPlaying;
+
+    /// <summary>Now Playing for the song another device plays (from the bar while it remote-controls one).</summary>
+    public void ShowRemoteNowPlaying(bool show)
+    {
+        if (show && _remoteNowPlaying is null)
+        {
+            _remoteNowPlaying = new RemoteNowPlaying();
+            Grid.SetRow(_remoteNowPlaying, 1);
+            Root.Children.Add(_remoteNowPlaying);
+        }
+        if (_remoteNowPlaying is null || show == _remoteNowPlaying.IsOpen) return;
+        if (show)
+        {
+            if (IsNowPlayingOpen) ShowNowPlaying(false);
+            _remoteNowPlaying.Open();
+        }
+        else _remoteNowPlaying.Close();
+    }
+
+    public bool IsRemoteNowPlayingOpen => _remoteNowPlaying?.IsOpen == true;
     public Frame ContentFrameElement => ContentFrame;
     public NowPlayingBarAccess BarAccess => new(Bar);
 
@@ -40,9 +63,17 @@ public sealed partial class ShellPage : Page
         _window = window;
         Current = this;
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
+        AddShellNavItems();
+        // The title bar sits outside the tree Localize walks.
+        SearchBox.PlaceholderText = Strings.T(SearchBox.PlaceholderText);
+        ActualThemeChanged += (_, _) => SetTitleIcon();
+        SetTitleIcon();
         AddHandler(PreviewKeyDownEvent, new KeyEventHandler(Root_PreviewKeyDown), true);
+        // The mouse's side buttons go back and forward, as in a browser.
+        AddHandler(PointerPressedEvent, new PointerEventHandler(Root_PointerPressed), true);
         // No player shortcuts during the first run (its buttons and fields take the keys).
-        Shortcuts.Register(this, () => IsTyping(XamlRoot) || IsOnboarding);
+        Shortcuts.Register(this, () => IsTyping(XamlRoot) || IsOnboarding || IsRecapOpen);
         Loaded += OnLoaded;
         SizeChanged += (_, e) => LayoutForWidth(e.NewSize.Width);
         ActualThemeChanged += (_, _) => _window.UpdateCaptionColors();
@@ -51,13 +82,14 @@ public sealed partial class ShellPage : Page
         Bar.NowPlayingRequested += () => ShowNowPlaying(!IsNowPlayingOpen);
         Bar.MiniPlayerRequested += () => _window.ShowMiniPlayer();
         SidePane.CloseRequested += () => ShowPane(null);
+        // Switching tabs in the pane: the bar's Lyrics and Playing Next buttons follow.
+        SidePane.TabChanged += tab => Bar.SetPaneState(tab);
         NowPlaying.CloseRequested += () => ShowNowPlaying(false);
-        ContinueBar.IsOpen = false;
-        ApproveBar.IsOpen = false;
         PageErrorBar.IsOpen = false;
         NoticeBar.IsOpen = false;
+        UpdateBar.IsOpen = false;
         Onboarding.Finished += FinishOnboarding;
-        foreach (var bar in new[] { ContinueBar, ApproveBar, PageErrorBar, NoticeBar })
+        foreach (var bar in new[] { PageErrorBar, NoticeBar, UpdateBar })
             bar.RegisterPropertyChangedCallback(InfoBar.IsOpenProperty, (_, _) => UpdateInfoBars());
         UpdateInfoBars();
         NavHome.Content = Strings.T("Home");
@@ -73,6 +105,7 @@ public sealed partial class ShellPage : Page
         ActualThemeChanged += (_, _) => UpdateGlowStrength();
         ShelvesPage.Drawn += () => Splash.Ready();
         App.Services.Mixes.Changed += () => _ = LoadPlaylistsAsync();
+        InitPrivateSession();
     }
 
     /// <summary>Home glows fully with the song's colors; other pages faintly; light theme gently.</summary>
@@ -90,25 +123,22 @@ public sealed partial class ShellPage : Page
         var services = App.Services;
         UpdateAccount();
         services.SessionChanged += OnSessionChanged;
+        OpenMusic.Core.Support.TitleNoise.EnabledChanged += OnTitleNoiseChanged;
         services.Provider.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(IMusicProvider.AuthStatus)) DispatcherQueue.TryEnqueue(UpdateAccount);
         };
-        if (services.Sync is { } sync) AttachSync(sync);
-        else if (services.Options.DemoSync)
-        {
-            ContinueBar.Title = "Continue from Riley's iPhone";
-            ContinueBar.Message = "One More Time · Daft Punk";
-            ContinueBar.IsOpen = true;
-        }
         _ = LoadPlaylistsAsync();
         // The first run covers the window from the start (Home loads behind it), so nothing flashes before it.
-        if (OnboardingStartStep() is { } first) ShowOnboarding(first);
+        if (ShowsOnboardingAtLaunch()) ShowOnboarding();
         var screen = services.Options.Screen ?? "home";
         await OpenScreenAsync(screen);
         if (services.Options.Pane == "lyrics") ShowPane(SidePaneTab.Lyrics);
         if (services.Options.Pane == "queue") ShowPane(SidePaneTab.UpNext);
         if (services.Options.Link is { } link) HandleLink(link);
+        InitUpdates();
+        InitOfflineBar();
+        InitFileProblemBar();
     }
 
     /// <summary>Opens a screen by its command-line name (<c>--screen</c>): a tag, or <c>album:&lt;id&gt;</c>,
@@ -166,7 +196,7 @@ public sealed partial class ShellPage : Page
         var account = App.Services.Provider.AuthStatus.Account;
         AccountPicture.DisplayName = account?.Name ?? "";
         AccountPicture.ProfilePicture = account?.Avatar is { } avatar ? new BitmapImage(avatar) { DecodePixelWidth = 56 } : null;
-        ToolTipService.SetToolTip(AccountButton, account is null ? "Sign in" : $"{account.Name}{(account.Detail is { } d ? " · " + d : "")}");
+        ToolTipService.SetToolTip(AccountButton, account is null ? Strings.T("Sign in") : $"{account.Name}{(account.Detail is { } d ? " · " + d : "")}");
     }
 
     private void OnSessionChanged()
@@ -176,6 +206,17 @@ public sealed partial class ShellPage : Page
         _ = LoadPlaylistsAsync();
         // Pages showing the account's things load again for the new one.
         if (ContentFrame.Content is ShelvesPage or SongsPage or LibraryGridPage or PlaylistPage) Reload();
+    }
+
+    /// <summary>Settings › Now Playing › Clean Up Song Titles changed. Rows take their titles when they're made, so the
+    /// pages the frame keeps are dropped (they're made again when shown) and the page on screen loads again; Settings
+    /// itself lists no songs. The bar, Now Playing and the queue follow <see cref="PlayerViewModel"/>.</summary>
+    private void OnTitleNoiseChanged()
+    {
+        var size = ContentFrame.CacheSize;
+        ContentFrame.CacheSize = 0;
+        ContentFrame.CacheSize = size;
+        if (ContentFrame.Content is Page and not SettingsPage) Reload();
     }
 
     /// <summary>Loads the current page again (Try Again, a new account).</summary>
@@ -196,7 +237,7 @@ public sealed partial class ShellPage : Page
         var status = services.Provider.AuthStatus;
         var header = new MenuFlyoutItem
         {
-            Text = status.Account is { } account ? $"YouTube Music: {account.Name}" : "YouTube Music: not signed in",
+            Text = status.Account is { } account ? Strings.F("YouTube Music: {0}", account.Name) : Strings.T("YouTube Music: not signed in"),
             IsEnabled = false,
             Icon = new FontIcon { Glyph = "\uE8D6" },
         };
@@ -213,21 +254,16 @@ public sealed partial class ShellPage : Page
                 menu.Items.Add(Item("Sign In to YouTube Music…", "\uE77B", SignInToYouTube, "MenuSignInYouTube"));
             }
         }
-        if (services.Sync is { } sync)
-        {
-            menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(sync.Account.User is { } user
-                ? new MenuFlyoutItem { Text = $"{ProductInfo.Name}: {user.DisplayName}", IsEnabled = false, Icon = new FontIcon { Glyph = "\uE77B" } }
-                : Item($"Sign In to {ProductInfo.Name}…", "\uE8AF", () => _ = SignInToOpenMusicAsync(), "MenuSignInOpenMusic"));
-        }
+        AddPrivateSessionItems(menu);
         menu.Items.Add(new MenuFlyoutSeparator());
-        menu.Items.Add(Item("Settings", "\uE713", () => Navigate("settings"), "MenuSettings"));
-        var help = new MenuFlyoutSubItem { Text = "Help", Icon = new FontIcon { Glyph = "\uE897" } };
+        AddShellMenuItems(menu);
+        menu.Items.Add(Item(Strings.T("Settings"), "\uE713", () => Navigate("settings"), "MenuSettings"));
+        var help = new MenuFlyoutSubItem { Text = Strings.T("Help"), Icon = new FontIcon { Glyph = "\uE897" } };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(help, "MenuHelp");
-        var keys = Item("Keyboard Shortcuts", "\uE765", () => _ = Shortcuts.ShowDialogAsync(), "MenuShortcuts");
+        var keys = Item(Strings.T("Keyboard Shortcuts"), "\uE765", () => _ = Shortcuts.ShowDialogAsync(), "MenuShortcuts");
         keys.KeyboardAcceleratorTextOverride = "Ctrl+/";
         help.Items.Add(keys);
-        help.Items.Add(Item($"About {ProductInfo.Name}", "\uE946", () => Navigate("settings", "about"), "MenuAbout"));
+        help.Items.Add(Item(Strings.F("About {0}", ProductInfo.Name), "\uE946", () => Navigate("settings", "about"), "MenuAbout"));
         menu.Items.Add(help);
     }
 
@@ -246,36 +282,17 @@ public sealed partial class ShellPage : Page
         if (App.Services.YouTube is { } youtube) YouTubeSignInWindow.Show(youtube, ActualTheme);
     }
 
-    /// <summary>Signs out of YouTube Music here, or on every device when sync can (the question names both).</summary>
+    /// <summary>Signs out of YouTube Music on this PC.</summary>
     public async Task SignOutOfYouTubeAsync()
     {
-        var services = App.Services;
-        var sync = services.Sync;
-        var everywhere = false;
-        if (sync?.CanSignOutEverywhere == true)
-        {
-            var dialog = new ContentDialog
-            {
-                Title = "Sign out of YouTube Music?",
-                Content = $"Sign out on this PC only, or on all your devices that use {ProductInfo.Name}.",
-                PrimaryButtonText = "This PC",
-                SecondaryButtonText = "All Devices",
-                CloseButtonText = "Cancel",
-                DefaultButton = ContentDialogButton.Primary,
-            };
-            var result = await Dialogs.ShowAsync(dialog);
-            if (result == ContentDialogResult.None) return;
-            everywhere = result == ContentDialogResult.Secondary;
-        }
         try
         {
-            if (sync is not null) await sync.SignOutOfYouTubeAsync(everywhere);
-            else await services.Provider.TrySignOutAsync();
-            ShowNotice(everywhere ? "Signed out of YouTube Music on all your devices" : "Signed out of YouTube Music", InfoBarSeverity.Informational);
+            await App.Services.Provider.TrySignOutAsync();
+            ShowNotice(Strings.T("Signed out of YouTube Music"), InfoBarSeverity.Informational);
         }
         catch (Exception e)
         {
-            ShowNotice($"Couldn't remove the saved sign-in. {e.Message}", InfoBarSeverity.Error);
+            ShowNotice(Strings.F("Couldn't remove the saved sign-in. {0}", e.Message), InfoBarSeverity.Error);
         }
     }
 
@@ -288,129 +305,27 @@ public sealed partial class ShellPage : Page
             var list = await youtube.SwitchableAccountsAsync();
             if (list.Accounts.Count <= 1)
             {
-                ShowNotice("This Google account has one YouTube channel. To use another Google account, sign out and sign in again.", InfoBarSeverity.Informational);
+                ShowNotice(Strings.T("This Google account has one YouTube channel. To use another Google account, sign out and sign in again."), InfoBarSeverity.Informational);
                 return;
             }
             var picker = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 360 };
             foreach (var choice in list.Accounts) picker.Items.Add(new ListViewItem { Content = $"{choice.Info.Name}{(choice.Info.Detail is { } d ? " · " + d : "")}", Tag = choice });
-            var dialog = new ContentDialog { Title = "Switch account", Content = picker, PrimaryButtonText = "Switch", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary };
+            var dialog = new ContentDialog { Title = Strings.T("Switch account"), Content = picker, PrimaryButtonText = Strings.T("Switch"), CloseButtonText = Strings.T("Cancel"), DefaultButton = ContentDialogButton.Primary };
             if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary || (picker.SelectedItem as ListViewItem)?.Tag is not OpenMusic.Providers.YouTube.Auth.AccountChoice picked) return;
             await youtube.CommitSignInAsync(picked);
-            ShowNotice($"Switched to {picked.Info.Name}", InfoBarSeverity.Success);
+            ShowNotice(Strings.F("Switched to {0}", picked.Info.Name), InfoBarSeverity.Success);
         }
         catch (Exception e)
         {
-            ShowNotice($"Couldn't switch accounts. {e.Message}", InfoBarSeverity.Error);
+            ShowNotice(Strings.F("Couldn't switch accounts. {0}", e.Message), InfoBarSeverity.Error);
         }
     }
 
-    public async Task SignInToOpenMusicAsync()
-    {
-        if (App.Services.Sync is not { } sync) return;
-        if (await OpenMusicSignInDialog.ShowAsync(sync)) await sync.DidSignInAsync();
-    }
-
-    // MARK: Sync
-
-    private void AttachSync(SyncHub sync)
-    {
-        sync.Notice += (text, problem) => ShowNotice(text, problem ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
-        sync.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName is nameof(SyncHub.ContinueSuggestion) or nameof(SyncHub.Service)) UpdateContinueBar();
-            if (e.PropertyName is nameof(SyncHub.Service) or nameof(SyncHub.Account)) UpdateApproveBar();
-            // Approved since: the "needs to be approved" message is no longer true.
-            if (_approvalShown && sync.HasKey)
-            {
-                _approvalShown = false;
-                PageErrorBar.IsOpen = false;
-            }
-        };
-        sync.PlayHereFailed += (device, title, error) => ShowPlayHereFailed(sync, device, title, error);
-        // The first run shows the codes on its own Approve step (also when they arrive before it gets there); elsewhere they
-        // come up as a dialog.
-        sync.CompareRequested += comparison =>
-        {
-            if (!IsOnboarding) _ = KeyDialogs.CompareAsync(sync, comparison);
-        };
-        sync.KeyRequested += request => _ = KeyDialogs.AllowAsync(sync, request);
-        UpdateContinueBar();
-    }
-
-    private string? _continueShown;
-    /// <summary>The suggestion a failed Play Here was for: its InfoBar stays closed (the failure's warning, with Try
-    /// Again, takes its place) until the other device plays something else.</summary>
-    private string? _continueSuppressed;
-
-    /// <summary>One warning for a Play Here that didn't start, in place of the Continue InfoBar: what failed, where it
-    /// still plays, and Try Again. The technical reason goes to the log.</summary>
-    private void ShowPlayHereFailed(SyncHub sync, OpenMusic.Sync.DeviceId device, string? title, OpenMusic.Sync.SyncException error)
-    {
-        _continueSuppressed = _continueShown;
-        ContinueBar.IsOpen = false;
-        var name = sync.DeviceName(device);
-        var where = sync.IsPlayingOn(device) ? $"It's still playing on {name}." : $"Nothing changed on {name}.";
-        var heading = title is null ? "Couldn't continue here" : $"Couldn't play {title} on this PC";
-        // A failure Try Again can't fix (a service not signed in, no sign-in key yet) says why and points to Settings.
-        if (error.Kind is OpenMusic.Sync.SyncErrorKind.ProviderUnavailable or OpenMusic.Sync.SyncErrorKind.NeedsKey or OpenMusic.Sync.SyncErrorKind.NotSignedIn)
-            ShowPageError(heading, $"{error.Message} {where}", "Open Settings", () =>
-            {
-                Navigate("settings");
-                return Task.CompletedTask;
-            });
-        else ShowPageError(heading, where, "Try Again", () => sync.PlayHereAsync(device));
-    }
-
-    private void UpdateContinueBar()
-    {
-        var suggestion = App.Services.Sync?.ContinueSuggestion;
-        if (suggestion is null)
-        {
-            _continueShown = null;
-            ContinueBar.IsOpen = false;
-            return;
-        }
-        var track = suggestion.Playback.Track;
-        var key = $"{suggestion.Device.Id.Value}|{track?.Id ?? "sealed"}|{suggestion.IsPlaying}";
-        if (key == _continueSuppressed) return;
-        _continueSuppressed = null;
-        if (key == _continueShown && ContinueBar.IsOpen) return;
-        _continueShown = key;
-        ContinueBar.Title = $"Continue from {suggestion.Device.Name}";
-        if (track is not null)
-        {
-            ContinueBar.Message = $"{track.Title} · {track.ArtistLine}{(suggestion.IsPlaying ? "" : " (paused)")}";
-        }
-        else
-        {
-            // Sealed: this PC isn't approved yet, so it sees that the device plays and where, not the song.
-            var at = App.Services.Sync?.Coordinator.LivePosition(suggestion.Device.Id) is { } p ? $" · {Format.Time(p)}" : "";
-            ContinueBar.Message = $"{(suggestion.IsPlaying ? "Playing" : "Paused")} on {suggestion.Device.Name}{at}";
-        }
-        ContinueBar.Tag = suggestion.Device.Id;
-        ContinueBar.IsOpen = true;
-    }
-
-    private async void ContinuePlayHere_Click(object sender, RoutedEventArgs e)
-    {
-        if (App.Services.Sync is not { } sync || ContinueBar.Tag is not OpenMusic.Sync.DeviceId device) return;
-        if (!sync.HasKey)
-        {
-            ShowNeedsApproval(sync.DeviceName(device));
-            return;
-        }
-        ContinuePlayHere.IsEnabled = false;
-        try { await sync.PlayHereAsync(device); }
-        finally { ContinuePlayHere.IsEnabled = true; }
-        UpdateContinueBar();
-    }
-
-    private void ContinueBar_CloseButtonClick(InfoBar sender, object args) => App.Services.Sync?.Coordinator.DismissSuggestion();
-
-    /// <summary><c>openmusic://</c> links (the sign-in callback from the browser).</summary>
+    /// <summary><c>songless://</c> links: the commands (ShellPage.Links.cs) and a hub's pairing link.</summary>
     public void HandleLink(Uri link)
     {
         Log.Info($"link: {link.Scheme}://{link.Host}");
+        if (HandleCommandLink(link)) return;
         // songless://pair?hub=…&code=… (a hub's pairing link): Settings › Devices with it filled in.
         if (link.Host == "pair" && Songless.Hub.Protocol.PairingUri.TryParse(link.OriginalString, out _))
         {
@@ -418,23 +333,50 @@ public sealed partial class ShellPage : Page
             Navigate("settings", "devices");
             return;
         }
-        if (!BrowserSignIn.HandleCallback(link)) Log.Info("link: not one Songless handles; ignored");
+        Log.Info("link: not one Songless handles; ignored");
     }
 
     // MARK: First run
 
     public bool IsOnboarding => Onboarding.Visibility == Visibility.Visible;
 
-    /// <summary>Where the first run starts at launch, or null when it's done (or this is a demo or snapshot run).</summary>
-    private static OnboardingView.Step? OnboardingStartStep()
+    /// <summary>The first-run setup's step on screen (for self-tests).</summary>
+    public OnboardingView.Step OnboardingStep => Onboarding.Current;
+
+    /// <summary>Whether the first-run setup shows at launch: <c>--onboarding</c> always; otherwise on a new install (no
+    /// settings file yet), and again at later launches until it is finished or skipped (<c>firstRunPending</c>, set when
+    /// it first shows, so closing the app during it doesn't lose it), never with a saved sign-in. An install that was in
+    /// use before the setup existed, or that has a sign-in, is marked done without seeing it (the iPhone does the same,
+    /// <c>FirstRun.showAtLaunch</c>). Demo and snapshot runs don't show it.</summary>
+    private static bool ShowsOnboardingAtLaunch()
     {
         var services = App.Services;
-        if (services.Options.Onboarding) return OnboardingView.Step.Welcome;
-        if (services.IsDemo || services.Options.IsSnapshot || services.Sync is null) return null;
-        var values = services.Settings.Values;
-        // A restart to switch servers comes back to Sync, even when the flow had been finished before (--onboarding).
-        if (values.OnboardingResume == "sync") return OnboardingView.Step.Sync;
-        return values.WelcomeDone ? null : OnboardingView.Step.Welcome;
+        if (services.Options.Onboarding) return true;
+        if (services.IsDemo || services.Options.IsSnapshot) return false;
+        var settings = services.Settings;
+        if (settings.Values.WelcomeDone) return false;
+        var secrets = Dpapi.SecretsDirectory;
+        var signedIn = services.Providers.Any(p => p.AuthStatus.IsSignedIn)
+                       || (Directory.Exists(secrets) && Directory.EnumerateFiles(secrets).Any());
+        switch (OpenMusic.Core.Support.FirstRunGate.Decide(settings.Values.WelcomeDone, settings.Values.FirstRunPending, settings.IsNew, signedIn))
+        {
+            case OpenMusic.Core.Support.FirstRunGate.Decision.Show:
+                if (!settings.Values.FirstRunPending)
+                {
+                    // Written at once: a listener who closes the app during the setup sees it again next time.
+                    settings.Values.FirstRunPending = true;
+                    settings.SaveNow();
+                }
+                return true;
+            case OpenMusic.Core.Support.FirstRunGate.Decision.MarkDone:
+                settings.Values.WelcomeDone = true;
+                settings.Values.FirstRunPending = false;
+                settings.Save();
+                Log.Info($"onboarding: not shown, marked done ({(signedIn ? "signed in" : "existing install")})");
+                return false;
+            default:
+                return false;
+        }
     }
 
     /// <summary>Shows the first run over the window: the shell's own controls hide (and leave the tab order) until it's done.</summary>
@@ -450,10 +392,6 @@ public sealed partial class ShellPage : Page
         Onboarding.Start(step);
         Log.Info($"onboarding: shown at {step}");
     }
-
-#if DEBUG
-    public void OnboardingPreviewApprove(string holder, string code) => Onboarding.PreviewApprove(holder, code);
-#endif
 
     /// <summary>The first run moved to another step: the title bar's Back follows it.</summary>
     public void OnboardingStepChanged()
@@ -471,50 +409,9 @@ public sealed partial class ShellPage : Page
         AppTitleBar.IsPaneToggleButtonVisible = true;
         AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack;
         if (ContentFrame.Content?.GetType() != typeof(ShelvesPage)) Navigate("home");
-        UpdateContinueBar();
-        UpdateApproveBar();
         UpdateAccount();
         // Focus the page quietly, not the first control XAML finds.
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => ContentFrame.Focus(FocusState.Pointer));
-    }
-
-    private bool _approveBarDismissed;
-
-    /// <summary>The quiet "Approve this PC" banner: signed in and registered, another device holds the key, this PC doesn't
-    /// yet. It stays until the PC is approved (closing it hides it until the next launch).</summary>
-    private void UpdateApproveBar()
-    {
-        if (App.Services.Sync is not { } sync || IsOnboarding)
-        {
-            ApproveBar.IsOpen = false;
-            return;
-        }
-        var service = sync.Service;
-        var needed = sync.Account.IsSignedIn && service.IsRegistered && service.KeyHolders.Count > 0
-                     && service.KeyStatus is not (KeyStatus.Available or KeyStatus.None);
-        if (!needed || _approveBarDismissed)
-        {
-            ApproveBar.IsOpen = false;
-            if (!needed) _approveBarDismissed = false;
-            return;
-        }
-        var holder = service.KeyStatus is KeyStatus.Comparing c ? c.Comparison.HolderName
-            : service.KeyHolders is { Count: 1 } one ? one[0].Name : "your other device";
-        ApproveBar.Title = "Approve this PC";
-        ApproveBar.Message = service.KeyStatus is KeyStatus.Comparing
-            ? $"{holder} is ready: compare the codes to finish."
-            : $"Open {ProductInfo.Name} on {holder} to approve this PC. Until then, your sign-ins and what plays elsewhere stay locked here.";
-        ApproveBarAction.Content = service.KeyStatus is KeyStatus.Comparing ? "Compare Codes" : "Details";
-        ApproveBar.IsOpen = true;
-    }
-
-    private void ApproveBar_CloseButtonClick(InfoBar sender, object args) => _approveBarDismissed = true;
-
-    private void ApproveBarAction_Click(object sender, RoutedEventArgs e)
-    {
-        if (App.Services.Sync is not { } sync) return;
-        if (sync.Service.KeyStatus is KeyStatus.Comparing c) _ = KeyDialogs.CompareAsync(sync, c.Comparison);
-        else Navigate("settings");
     }
 
     public void ShowDevices() => Bar.ShowDevices();
@@ -523,17 +420,73 @@ public sealed partial class ShellPage : Page
 
     // MARK: InfoBars
 
-    /// <summary>A short message above the page: closes by itself after a few seconds unless it's a problem.</summary>
-    public void ShowNotice(string text, InfoBarSeverity severity)
+    /// <summary>
+    /// A short message. A confirmation is a toast at the foot of the page that closes by itself (with
+    /// <paramref name="action"/>, such as Undo, while it shows); a problem is an InfoBar above the page that stays.
+    /// </summary>
+    public void ShowNotice(string text, InfoBarSeverity severity, string? action = null, Action? run = null)
     {
+        if (severity is InfoBarSeverity.Success or InfoBarSeverity.Informational)
+        {
+            ShowToast(Shown(text), severity, action, run);
+            return;
+        }
         NoticeBar.Title = "";
         NoticeBar.Message = Shown(text);
         NoticeBar.Severity = severity;
         NoticeBar.IsOpen = true;
-        _noticeTimer?.Cancel();
-        if (severity is InfoBarSeverity.Success or InfoBarSeverity.Informational)
-            _noticeTimer = DispatcherTimerLite.After(TimeSpan.FromSeconds(5), () => NoticeBar.IsOpen = false);
     }
+
+    private Action? _toastAction;
+
+    private void ShowToast(string text, InfoBarSeverity severity, string? action, Action? run)
+    {
+        ToastText.Text = text;
+        ToastIcon.Glyph = severity == InfoBarSeverity.Success ? "\uE73E" : "\uE946";
+        ToastIcon.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
+            severity == InfoBarSeverity.Success ? "SystemFillColorSuccessBrush" : "AccentTextFillColorPrimaryBrush"];
+        _toastAction = run;
+        ToastAction.Content = action;
+        ToastAction.Visibility = run is null ? Visibility.Collapsed : Visibility.Visible;
+        ToolTipService.SetToolTip(ToastAction, action == Strings.T("Undo") ? Shortcuts.Tip(action, "undo") : null);
+        ToolTipService.SetToolTip(ToastClose, Strings.T("Close"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ToastClose, Strings.T("Close"));
+        Toast.Visibility = Visibility.Visible;
+        _noticeTimer?.Cancel();
+        // With an action, long enough to reach it.
+        _noticeTimer = DispatcherTimerLite.After(TimeSpan.FromSeconds(run is null ? 4 : 8), HideToast);
+    }
+
+    private void HideToast()
+    {
+        Toast.Visibility = Visibility.Collapsed;
+        _toastAction = null;
+    }
+
+    private void ToastAction_Click(object sender, RoutedEventArgs e)
+    {
+        var run = _toastAction;
+        HideToast();
+        run?.Invoke();
+    }
+
+    private void ToastClose_Click(object sender, RoutedEventArgs e) => HideToast();
+
+    /// <summary>Ctrl+Z and the toasts' Undo: takes back the last undoable change (Clear Playing Next, a removal).</summary>
+    public void Undo()
+    {
+        var undo = App.Services.Undo;
+        if (!undo.CanUndo) return;
+        undo.Undo();
+        // Said, since what came back may be out of sight (Playing Next with the pane closed).
+        ShowNotice(Strings.T("Undone"), InfoBarSeverity.Informational);
+    }
+
+    private void SetTitleIcon() => AppTitleBar.IconSource = new ImageIconSource
+    {
+        ImageSource = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(ActualTheme == ElementTheme.Light
+            ? "ms-appx:///Assets/SonglessSymbolOnLight.png" : "ms-appx:///Assets/SonglessSymbolOnDark.png")),
+    };
 
     /// <summary>A page couldn't load: say so above it, with an action (Try Again, or Sign In).</summary>
     public void ShowPageError(string title, string message, string action, Func<Task>? run)
@@ -543,29 +496,14 @@ public sealed partial class ShellPage : Page
         PageErrorAction.Content = action;
         PageErrorAction.Visibility = run is null ? Visibility.Collapsed : Visibility.Visible;
         _pageErrorAction = run;
-        PageErrorBar.Severity = action is "Sign In" or "Open Settings" ? InfoBarSeverity.Informational : InfoBarSeverity.Warning;
+        PageErrorBar.Severity = action == Strings.T("Sign In") || action == Strings.T("Open Settings") ? InfoBarSeverity.Informational : InfoBarSeverity.Warning;
         PageErrorBar.IsOpen = true;
     }
 
     public void ClearPageError() => PageErrorBar.IsOpen = false;
 
-    /// <summary>Play Here before this PC was given the vault key: what plays elsewhere can't be opened here yet.</summary>
-    public void ShowNeedsApproval(string deviceName)
-    {
-        _approvalShown = true;
-        ShowPageError("This PC needs to be approved first",
-            $"To play what {deviceName} is playing, approve this PC on a device that's already set up. Settings › Account shows how.",
-            "Open Settings", () =>
-            {
-                Navigate("settings");
-                return Task.CompletedTask;
-            });
-    }
-
-    private bool _approvalShown;
-
-    /// <summary>Text for an InfoBar: secrets redacted, and only the first line of a server's error (Convex adds the
-    /// request and its validator below it).</summary>
+    /// <summary>Text for an InfoBar: secrets redacted, and only the first line of an error (a server may add details below
+    /// it).</summary>
     private static string Shown(string text)
     {
         var redacted = Log.Redact(text);
@@ -580,7 +518,8 @@ public sealed partial class ShellPage : Page
     }
 
     private void UpdateInfoBars() =>
-        InfoBars.Visibility = ContinueBar.IsOpen || ApproveBar.IsOpen || PageErrorBar.IsOpen || NoticeBar.IsOpen ? Visibility.Visible : Visibility.Collapsed;
+        InfoBars.Visibility = PageErrorBar.IsOpen || NoticeBar.IsOpen || UpdateBar.IsOpen || _offlineBar?.IsOpen == true
+            || _fileProblemBar?.IsOpen == true ? Visibility.Visible : Visibility.Collapsed;
 
     // MARK: Playlists in the pane
 
@@ -598,18 +537,19 @@ public sealed partial class ShellPage : Page
         _shownCompact = null;
         var services = App.Services;
         PlaylistsHeader.Visibility = Visibility.Visible;
-        IReadOnlyList<MediaItem> items = [];
-        if (services.Provider.IsSignedIn)
+        // The same playlists as Library: Songless's, then each signed-in service's.
+        var items = new List<MediaItem.PlaylistItem>();
+        foreach (var service in LibraryPlaylists.Services)
         {
             try
             {
-                var page = await services.Cache.GetAsync("library:playlists", () => services.Provider.LibraryAsync(LibraryKind.Playlists, null));
-                items = page.Items;
+                items.AddRange(await LibraryPlaylists.LoadAsync(service));
             }
             catch (Exception e)
             {
-                Log.Error($"playlists: {e.Message}");
+                Log.Error($"playlists ({service.Id.DisplayName()}): {e.Message}");
             }
+            if (generation != _playlistsGeneration) return;
         }
         if (generation != _playlistsGeneration) return;
         // Songless's own playlists first (newest first), then the service's; the group item after them.
@@ -619,33 +559,44 @@ public sealed partial class ShellPage : Page
         {
             var key = "mix:" + mix.Id;
             var nav = new NavigationViewItem { Content = mix.Title, Tag = key, Icon = new FontIcon { Glyph = "" } };
-            ToolTipService.SetToolTip(nav, mix.Title);
+            ToolTipService.SetToolTip(nav, $"{mix.Title}\n{Strings.T("Songless Playlist")}");
+            AcceptSongs(nav, tracks =>
+            {
+                var added = App.Services.Mixes.Add(tracks, mix.Id);
+                ShowNotice(added == 0 ? Strings.F("Already in {0}", mix.Title) : Strings.F("Added to {0}", mix.Title), InfoBarSeverity.Success);
+            });
             nav.ContextFlyout = MediaMenus.ForMix(mix);
-            if (mix.Covers(120).FirstOrDefault() is { } art) _ = SetPlaylistIconAsync(nav, art);
+            if (Controls.MixCoverImage.For(mix, 64) is { } photo) nav.Icon = new ImageIcon { Source = photo, Width = 20, Height = 20 }; // win-n-data
+            else if (mix.Covers(120).FirstOrDefault() is { } art) _ = SetPlaylistIconAsync(nav, art);
             _playlistItems[key] = nav;
             _playlistOrder.Add(nav);
             Nav.MenuItems.Insert(index++, nav);
             var child = new NavigationViewItem { Content = mix.Title, Tag = key, Icon = new FontIcon { Glyph = "" } };
-            ToolTipService.SetToolTip(child, mix.Title);
+            ToolTipService.SetToolTip(child, ToolTipService.GetToolTip(nav));
             _groupChildren.Add(child);
         }
-        foreach (var item in items.OfType<MediaItem.PlaylistItem>().Where(p => !p.Playlist.IsLikedSongs))
+        foreach (var item in items)
         {
-            if (_playlistItems.ContainsKey(item.Playlist.ProviderID)) continue;
+            var pageId = AppServices.PageId(item.Playlist.Provider, item.Playlist.ProviderID);
+            if (_playlistItems.ContainsKey(pageId)) continue;
             var nav = new NavigationViewItem
             {
                 Content = item.Playlist.Title,
-                Tag = "playlist:" + item.Playlist.ProviderID,
-                Icon = new FontIcon { Glyph = "" },
+                Tag = "playlist:" + pageId,
+                Icon = new FontIcon { Glyph = MediaMenus.PlaylistGlyph },
             };
-            ToolTipService.SetToolTip(nav, item.Playlist.Title);
+            // Which service it's on, as the Library card's mark says.
+            ToolTipService.SetToolTip(nav, $"{item.Playlist.Title}\n{Strings.F("On {0}", item.Playlist.Provider.DisplayName())}");
+            if (item.Playlist.IsEditable && LibraryPlaylists.Services.FirstOrDefault(p => p.Id == item.Playlist.Provider) is { } owner
+                && owner.Capabilities.HasFlag(ProviderCapabilities.PlaylistEditing))
+                AcceptSongs(nav, tracks => _ = AddToServicePlaylistAsync(owner, item.Playlist, tracks));
             nav.ContextFlyout = MediaMenus.For(item);
             if (item.Playlist.Artwork?.Url(120) is { } art) _ = SetPlaylistIconAsync(nav, art);
-            _playlistItems[item.Playlist.ProviderID] = nav;
+            _playlistItems[pageId] = nav;
             _playlistOrder.Add(nav);
             Nav.MenuItems.Insert(index++, nav);
-            var child = new NavigationViewItem { Content = item.Playlist.Title, Tag = nav.Tag, Icon = new FontIcon { Glyph = "" } };
-            ToolTipService.SetToolTip(child, item.Playlist.Title);
+            var child = new NavigationViewItem { Content = item.Playlist.Title, Tag = nav.Tag, Icon = new FontIcon { Glyph = MediaMenus.PlaylistGlyph } };
+            ToolTipService.SetToolTip(child, ToolTipService.GetToolTip(nav));
             if (item.Playlist.Artwork?.Url(120) is { } childArt) _ = SetPlaylistIconAsync(child, childArt);
             _groupChildren.Add(child);
         }
@@ -733,14 +684,46 @@ public sealed partial class ShellPage : Page
     /// <summary>The playlists changed (New Playlist): list them again.</summary>
     public void RefreshPlaylists()
     {
-        App.Services.Cache.Remove("library:playlists");
+        LibraryPlaylists.Forget();
         _ = LoadPlaylistsAsync();
     }
 
-    public IReadOnlyList<Playlist> KnownPlaylists =>
-        App.Services.Cache.TryGet<Page<MediaItem>>("library:playlists", out var page)
-            ? page.Items.OfType<MediaItem.PlaylistItem>().Select(p => p.Playlist).Where(p => !p.IsLikedSongs).ToList()
-            : [];
+    /// <summary>Songs dragged from a list (<see cref="TrackList"/>) onto <paramref name="nav"/> go into its playlist.</summary>
+    private static void AcceptSongs(NavigationViewItem nav, Action<IReadOnlyList<Track>> add)
+    {
+        nav.AllowDrop = true;
+        nav.DragOver += (_, e) =>
+        {
+            if (TrackList.Dragged is null) return;
+            e.AcceptedOperation = Windows.ApplicationModel.DataTransfer.DataPackageOperation.Copy;
+            e.DragUIOverride.Caption = Strings.F("Add to {0}", nav.Content as string ?? "");
+        };
+        nav.Drop += (_, _) =>
+        {
+            if (TrackList.Dragged is { Count: > 0 } tracks) add(tracks);
+        };
+    }
+
+    /// <summary>A drop on a service playlist: only that service's songs can go in.</summary>
+    private async Task AddToServicePlaylistAsync(IMusicProvider service, Playlist playlist, IReadOnlyList<Track> tracks)
+    {
+        var own = tracks.Where(t => t.Provider == service.Id).ToList();
+        if (own.Count == 0)
+        {
+            ShowNotice(Strings.F("Only {0} songs can go in a {0} playlist.", service.Id.DisplayName()), InfoBarSeverity.Warning);
+            return;
+        }
+        try
+        {
+            await service.AddAsync(own, playlist.ProviderID, new PlaylistWriteAccount(service.AuthStatus.Account?.Id, service.Session));
+            App.Services.Cache.Remove($"playlist:{AppServices.PageId(playlist.Provider, playlist.ProviderID)}");
+            ShowNotice(Strings.F("Added to {0}", playlist.Title), InfoBarSeverity.Success);
+        }
+        catch (Exception e)
+        {
+            ShowNotice(Strings.F("Couldn't add to {0}. {1}", playlist.Title, e.Message), InfoBarSeverity.Error);
+        }
+    }
 
     // MARK: Navigation
 
@@ -754,6 +737,7 @@ public sealed partial class ShellPage : Page
             "search" when parameter is null => (typeof(ShelvesPage), ShelvesPage.Browse),
             "library" => (typeof(LibraryPage), null),
             "history" => (typeof(HistoryPage), null),
+            "stats" => (typeof(StatsPage), null),
             "mix" => (typeof(MixPage), parameter),
             _ when tag.StartsWith("mix:", StringComparison.Ordinal) => (typeof(MixPage), tag["mix:".Length..]),
             "radio" => (typeof(RadioPage), null),
@@ -768,6 +752,7 @@ public sealed partial class ShellPage : Page
             "search" => (typeof(SearchPage), parameter),
             "devices" => (typeof(DevicesPage), null),
             "settings" => (typeof(SettingsPage), parameter),
+            "downloads" => (typeof(DownloadsPage), null),
             _ when tag.StartsWith("playlist:", StringComparison.Ordinal) => (typeof(PlaylistPage), tag["playlist:".Length..]),
             _ => (typeof(ShelvesPage), ShelvesPage.Home),
         };
@@ -785,7 +770,7 @@ public sealed partial class ShellPage : Page
             case MediaItem.AlbumItem a: Navigate("album", AppServices.PageId(a.Album.Provider, a.Album.ProviderID)); break;
             case MediaItem.ArtistItem a: Navigate("artist", AppServices.PageId(a.Artist.Provider, a.Artist.ProviderID)); break;
             case MediaItem.PlaylistItem p when p.Playlist.Extra.GetValueOrDefault("moreToken") is { } token:
-                Navigate("search", "shelf:" + token); // a mood or genre ("mood:Chill"): its playlists
+                Navigate("search", "shelf:" + AppServices.PageId(p.Playlist.Provider, token)); // a mood or genre ("mood:Chill"): its playlists, from its service
                 break;
             case MediaItem.PlaylistItem p: Navigate("playlist", AppServices.PageId(p.Playlist.Provider, p.Playlist.ProviderID)); break;
             case MediaItem.TrackItem t: App.Services.Player.Play(t.Track); break;
@@ -807,15 +792,17 @@ public sealed partial class ShellPage : Page
         PageErrorBar.IsOpen = false;
         var tag = e.SourcePageType.Name switch
         {
-            nameof(ShelvesPage) => e.Parameter as string switch { ShelvesPage.New => "new", ShelvesPage.Browse => "search", _ => "home" },
-            nameof(LibraryPage) or nameof(LibraryGridPage) or nameof(SongsPage) or nameof(AlbumPage) or nameof(ArtistPage) => "library",
-            nameof(HistoryPage) => "history",
+            nameof(ShelvesPage) => e.Parameter as string switch { ShelvesPage.New or ShelvesPage.Browse => "search", _ => "home" },
+            // Library's own pages; an album or artist can be opened from anywhere, so they mark no item.
+            nameof(LibraryPage) or nameof(LibraryGridPage) or nameof(SongsPage) => "library",
+            nameof(HistoryPage) or nameof(StatsPage) => "history",
             nameof(MixPage) => "mix:" + e.Parameter,
             nameof(SearchPage) => "search",
-            nameof(RadioPage) => "radio",
+            nameof(RadioPage) => "search",
             nameof(PlaylistPage) => "playlist:" + e.Parameter,
             nameof(DevicesPage) => "devices",
             nameof(SettingsPage) => "settings",
+            nameof(DownloadsPage) => "downloads",
             _ => null,
         };
         _syncingSelection = true;
@@ -836,6 +823,31 @@ public sealed partial class ShellPage : Page
         else if (ContentFrame.CanGoBack) ContentFrame.GoBack();
     }
 
+    public void GoForward()
+    {
+        if (IsOnboarding || IsNowPlayingOpen) return;
+        if (ContentFrame.CanGoForward) ContentFrame.GoForward();
+    }
+
+    private void Root_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(this).Properties;
+        if (point.IsXButton1Pressed) GoBack();
+        else if (point.IsXButton2Pressed) GoForward();
+        else return;
+        e.Handled = true;
+    }
+
+    /// <summary>Esc has something to close: Now Playing, else the right pane.</summary>
+    public bool CanCloseTopmost => IsFullscreenLyricsOpen || IsNowPlayingOpen || OpenPane is not null;
+
+    public void CloseTopmost()
+    {
+        if (IsFullscreenLyricsOpen) ShowFullscreenLyrics(false);
+        else if (IsNowPlayingOpen) ShowNowPlaying(false);
+        else if (OpenPane is not null) ShowPane(null);
+    }
+
     private void TitleBar_PaneToggleRequested(TitleBar sender, object args) => Nav.IsPaneOpen = !Nav.IsPaneOpen;
 
     // MARK: Panes
@@ -848,12 +860,17 @@ public sealed partial class ShellPage : Page
         // Closing: focus goes back to the page, quietly (programmatic focus draws no focus box), not to whatever
         // control XAML picks next, which was the bar's song tile, left with a keyboard focus box and its tooltip.
         var hadFocus = !show && FocusManager.GetFocusedElement(XamlRoot) is DependencyObject focused && ListHelpers.IsInside(focused, NowPlaying);
+        // The bar's Lyrics and queue buttons follow what shows: Now Playing's card while it's open (the queue there if
+        // the pane had it), the pane again after.
+        if (show) NowPlaying.Panel = OpenPane == SidePaneTab.UpNext ? SidePaneTab.UpNext : SidePaneTab.Lyrics;
+        Bar.SetPaneState(show ? NowPlaying.Panel : OpenPane);
         NowPlaying.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (hadFocus) ContentFrame.Focus(FocusState.Programmatic);
         if (show) NowPlaying.OnShown();
         else NowPlaying.OnHidden();
         Bar.SetNowPlayingOpen(show);
         AppTitleBar.IsBackButtonEnabled = ContentFrame.CanGoBack || show;
+        ScreenKeeper.Update();
     }
 
     public SidePaneTab? OpenPane => SidePane.Visibility == Visibility.Visible ? SidePane.Tab : null;
@@ -861,6 +878,15 @@ public sealed partial class ShellPage : Page
     /// <summary>Opens the right pane on <paramref name="tab"/>, or closes it (null).</summary>
     public void ShowPane(SidePaneTab? tab)
     {
+        // Now Playing open: its card beside the cover shows the lyrics or the queue instead (no tab: the cover alone).
+        if (IsNowPlayingOpen)
+        {
+            // Closing the queue there goes back to the lyrics.
+            if (tab is null && NowPlaying.Panel == SidePaneTab.UpNext) tab = SidePaneTab.Lyrics;
+            NowPlaying.Panel = tab;
+            Bar.SetPaneState(tab);
+            return;
+        }
         if (tab is { } t)
         {
             SidePane.Tab = t;
@@ -874,7 +900,7 @@ public sealed partial class ShellPage : Page
         LayoutForWidth(ActualWidth);
     }
 
-    public void TogglePane(SidePaneTab tab) => ShowPane(OpenPane == tab ? null : tab);
+    public void TogglePane(SidePaneTab tab) => ShowPane((IsNowPlayingOpen ? NowPlaying.Panel : OpenPane) == tab ? null : tab);
 
     /// <summary>The pane pushes the content aside (pages then lay out for the narrower width); only a window too narrow
     /// to leave a page beside it lays the pane over the content.</summary>
@@ -916,18 +942,12 @@ public sealed partial class ShellPage : Page
         ClearSearch();
         ContentFrame.Focus(FocusState.Programmatic);
     }
-
-    /// <summary>Debug self-test: shows or hides the Continue InfoBar (screens without it in a --demo-sync run).</summary>
-    public void SetContinueBarOpen(bool open)
-    {
-        if (open && App.Services.Sync is null) ContinueBar.IsOpen = true;
-        else if (!open) ContinueBar.IsOpen = false;
-    }
 #endif
 
     private async void SearchBox_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
         if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
+        if (OpenPastedLink(sender, sender.Text)) return;
         await UpdateSuggestionsAsync(sender, sender.Text);
     }
 
@@ -979,24 +999,18 @@ public sealed partial class ShellPage : Page
             return;
         }
         var query = (args.ChosenSuggestion as SearchSuggestion)?.Text ?? args.QueryText;
-        if (string.IsNullOrWhiteSpace(query)) return;
+        if (string.IsNullOrWhiteSpace(query) || OpenPastedLink(sender, query)) return;
         App.Services.Settings.AddRecentSearch(query);
         Navigate("search", query.Trim());
     }
 
     // MARK: Keyboard
 
-    private static bool IsTyping(XamlRoot? root) =>
-        FocusManager.GetFocusedElement(root) is TextBox or AutoSuggestBox or RichEditBox or PasswordBox;
+    private static bool IsTyping(XamlRoot? root) => Shortcuts.IsTyping(FocusManager.GetFocusedElement(root));
 
     private void Root_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        // Space plays and pauses anywhere except in a text field (and it doesn't press the focused button).
-        if (e.Key == VirtualKey.Space && !IsTyping(XamlRoot) && Dialogs.Current is null && !IsOnboarding)
-        {
-            App.Services.Player.TogglePlayPause();
-            e.Handled = true;
-        }
+        if (!IsOnboarding) Shortcuts.HandleSpace(XamlRoot, e);
     }
 }
 

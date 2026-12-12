@@ -1,0 +1,13 @@
+{
+  "collection": [
+    {"kind": "track", "id": 101, "title": "Rainy Loop", "duration": 30000, "full_duration": 184000, "policy": "SNIP", "streamable": true,
+     "artwork_url": "https://i1.sndcdn.com/artworks-rain-large.jpg",
+     "user": {"kind": "user", "id": 7, "username": "lofi label", "avatar_url": "https://i1.sndcdn.com/avatars-label-large.jpg"},
+     "publisher_metadata": {"artist": "Rain Cat", "album_title": "Wet Streets", "explicit": true}},
+    {"kind": "track", "id": "102", "title": "Blocked Song", "duration": 200000, "policy": "BLOCK",
+     "user": {"id": 8, "username": "Rain Cat"}, "publisher_metadata": {"artist": "rain cat"}},
+    {"kind": "track", "id": 103}
+  ],
+  "next_href": "https://api-v2.soundcloud.com/search/tracks?offset=20&q=rain%20cat&limit=20",
+  "total_results": 300
+}

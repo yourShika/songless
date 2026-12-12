@@ -1,0 +1,252 @@
+#if DEBUG
+using System.Buffers.Binary;
+using System.Globalization;
+using OpenMusic.Core;
+
+namespace OpenMusic.App.Services;
+
+/// <summary>
+/// win-flow: the self-test's Flow commands (demo runs). <c>flow on|off</c>, <c>flow-default &lt;style&gt; &lt;beats|auto&gt;</c>,
+/// <c>flow-audio &lt;bpm&gt; &lt;bpm&gt; …</c> (drum tracks at those tempos for the first songs of the test playlist, written
+/// where the mock resolver looks), <c>flow-play [index]</c> (plays the test playlist), <c>flow-playlist on|off</c>,
+/// <c>flow-pair &lt;i&gt; &lt;style&gt; &lt;beats&gt; &lt;outShift&gt; &lt;inShift&gt;</c>, <c>flow-after &lt;i&gt; &lt;style&gt; [beats|auto]</c>, <c>flow-open</c> (the playlist's page),
+/// <c>flow-edit &lt;i&gt;</c> (the transition editor from song i into song i + 1) and <c>flow-marker</c> (logs the progress
+/// bar's transition mark).
+/// </summary>
+internal static class SelfTestFlow
+{
+    /// <summary>A length word: "auto" (Flow picks it) or beats.</summary>
+    private static int Length(string word) => word == "auto" ? TransitionChoice.AutomaticBeats : int.Parse(word, CultureInfo.InvariantCulture);
+
+    private static Playlist? _playlist;
+    private static List<Track> _tracks = [];
+
+    public static async Task<bool> Run(string command, string arg)
+    {
+        var services = App.Services;
+        var flow = services.Flow;
+        var words = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        switch (command)
+        {
+            case "flow":
+                flow.Flow = arg != "off";
+                flow.Changed?.Invoke();
+                Log.Info($"selftest: flow {(flow.Flow ? "on" : "off")}");
+                return true;
+            case "flow-default":
+                flow.FlowDefault = new TransitionChoice { Style = TransitionStyles.Parse(words[0]) ?? TransitionStyle.Auto, Beats = words.Length > 1 ? Length(words[1]) : 16 };
+                flow.Changed?.Invoke();
+                return true;
+            case "flow-audio":
+            {
+                await PickPlaylistAsync(words.Length);
+                for (var i = 0; i < words.Length && i < _tracks.Count; i++)
+                {
+                    var bpm = double.Parse(words[i], CultureInfo.InvariantCulture);
+                    var (path, seconds) = MockAudioResolver.PathFor(_tracks[i]);
+                    await Task.Run(() => WriteDrums(path, bpm, seconds, seed: i));
+                    Log.Info(FormattableString.Invariant($"selftest: flow-audio {i}: {_tracks[i].Title} ({_tracks[i].Id}) at {bpm} BPM, {seconds:F0} s"));
+                }
+                return true;
+            }
+            case "flow-play":
+            {
+                await PickPlaylistAsync(2);
+                var index = words.Length > 0 ? int.Parse(words[0], CultureInfo.InvariantCulture) : 0;
+                services.Player.Play(_tracks, startAt: index, context: PlaybackContext.ForPlaylist(_playlist!));
+                return true;
+            }
+            case "flow-playlist":
+                await PickPlaylistAsync(2);
+                flow.SetFlow(arg != "off", PlaybackContext.ForPlaylist(_playlist!));
+                return true;
+            case "flow-pair":
+            {
+                await PickPlaylistAsync(2);
+                var i = int.Parse(words[0], CultureInfo.InvariantCulture);
+                if (words.Length < 2 || words[1] == "off") flow.SetTransition(null, _tracks[i].Id, _tracks[i + 1].Id);
+                else
+                    flow.SetTransition(new TransitionChoice
+                    {
+                        Style = TransitionStyles.Parse(words[1]) ?? TransitionStyle.Auto,
+                        Beats = words.Length > 2 ? Length(words[2]) : 16,
+                        OutShift = words.Length > 3 ? int.Parse(words[3], CultureInfo.InvariantCulture) : 0,
+                        InShift = words.Length > 4 ? int.Parse(words[4], CultureInfo.InvariantCulture) : 0,
+                    }, _tracks[i].Id, _tracks[i + 1].Id);
+                return true;
+            }
+            case "flow-after":
+            {
+                // "flow-after <i> off|<style> [beats|auto]": song i's own transition into whatever comes next (its menu's).
+                await PickPlaylistAsync(2);
+                var i = int.Parse(words[0], CultureInfo.InvariantCulture);
+                flow.SetTransition(words.Length < 2 || words[1] == "off" ? null : new TransitionChoice
+                {
+                    Style = TransitionStyles.Parse(words[1]) ?? TransitionStyle.Auto,
+                    Beats = words.Length > 2 ? Length(words[2]) : TransitionChoice.AutomaticBeats,
+                }, _tracks[i].Id);
+                return true;
+            }
+            case "flow-open":
+                await PickPlaylistAsync(2);
+                ShellPage.Current.Navigate("playlist", _playlist!.ProviderID);
+                return true;
+            case "flow-edit":
+            {
+                await PickPlaylistAsync(2);
+                var i = words.Length > 0 ? int.Parse(words[0], CultureInfo.InvariantCulture) : 0;
+                _ = Controls.TransitionEditor.ShowAsync(_tracks[i], _tracks[i + 1], PlaybackContext.ForPlaylist(_playlist!));
+                return true;
+            }
+            case "flow-menu":
+            {
+                // "flow-menu <i>": the song's Transition submenu as it would show, logged.
+                await PickPlaylistAsync(2);
+                var sub = MediaMenus.TransitionMenu(_tracks[int.Parse(arg, CultureInfo.InvariantCulture)]);
+                var items = sub.Items.Select(i => i switch
+                {
+                    Microsoft.UI.Xaml.Controls.RadioMenuFlyoutItem r => (r.IsChecked ? "(x) " : "( ) ") + r.Text,
+                    Microsoft.UI.Xaml.Controls.MenuFlyoutItem m => m.Text,
+                    _ => "---",
+                });
+                Log.Info($"selftest: flow-menu {sub.Text}: {string.Join(" | ", items)}");
+                return true;
+            }
+            case "flow-ratetest":
+            {
+                // "flow-ratetest <rate> <rate> …": the current song's rate changed every 2 s; its position against the
+                // clock logged around each change (how long a change holds the song up).
+                var player = services.Engine.ActivePlayer;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var startPos = player.PlaybackSession.Position.TotalSeconds;
+                var expected = 0.0;
+                var rateNow = player.PlaybackSession.PlaybackRate;
+                var last = 0.0;
+                foreach (var w in words.Append(words[^1]))
+                {
+                    var until = clock.Elapsed.TotalSeconds + 2;
+                    while (clock.Elapsed.TotalSeconds < until)
+                    {
+                        await Task.Delay(100);
+                        var now = clock.Elapsed.TotalSeconds;
+                        expected += (now - last) * rateNow;
+                        last = now;
+                        var pos = player.PlaybackSession.Position.TotalSeconds - startPos;
+                        Log.Info(FormattableString.Invariant($"selftest: ratetest {now:F2} s, rate {rateNow:F3}, moved {pos:F3} s, behind {(expected - pos) * 1000:F0} ms"));
+                    }
+                    rateNow = double.Parse(w, CultureInfo.InvariantCulture);
+                    player.PlaybackSession.PlaybackRate = rateNow;
+                }
+                return true;
+            }
+            case "flow-marker":
+                // Where the progress bar marks the transition now (its song and the next), or that nothing is marked.
+                Log.Info(FlowMarker.TrackId is { } marked
+                    ? FormattableString.Invariant($"selftest: flow-marker {marked} > {FlowMarker.NextId}: {FlowMarker.Start:F2}–{FlowMarker.End:F2} s (now {services.Player.CurrentTime:F2} s, current {services.Player.Current?.Id})")
+                    : FormattableString.Invariant($"selftest: flow-marker none (now {services.Player.CurrentTime:F2} s, current {services.Player.Current?.Id})"));
+                return true;
+            case "flow-editor":
+                // "flow-editor <style>|beats <n>|drag <a|b> <beats>|preview|save|reset": acts on the open editor.
+                if (Controls.TransitionEditor.Current is not { } editor) throw new InvalidOperationException("no transition editor open");
+                await editor.SelfTestAsync(arg.StartsWith("snap ", StringComparison.Ordinal) ? ["snap", arg[5..]] : words);
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>The demo's first playlist with enough songs (the same one every run).</summary>
+    private static async Task PickPlaylistAsync(int count)
+    {
+        if (_playlist is not null && _tracks.Count >= count) return;
+        var mock = App.Services.Mock ?? throw new InvalidOperationException("flow self-test needs --demo");
+        foreach (var p in mock.Catalog.Playlists)
+        {
+            var tracks = mock.Catalog.PlaylistTracks.GetValueOrDefault(p.ProviderID) ?? [];
+            if (tracks.Count < Math.Max(count, 3) || p.Extra.ContainsKey(Playlist.LikedSongsKey)) continue;
+            _playlist = p;
+            _tracks = [.. tracks];
+            Log.Info($"selftest: flow playlist {p.Title} ({p.ProviderID}), {tracks.Count} songs");
+            await Task.Yield();
+            return;
+        }
+        throw new InvalidOperationException("no playlist with enough songs");
+    }
+
+    /// <summary>A drum track at <paramref name="bpm"/>, 44.1 kHz mono: half a second of silence, then a kick on every beat
+    /// (the bar's first one louder), a hat between beats, a bass note per bar and a chord, to the end (faded over 2 s).
+    /// At 0 BPM a chord that only swells (no beat to find).</summary>
+    private static void WriteDrums(string path, double bpm, double seconds, int seed)
+    {
+        const int rate = 44100;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var samples = (int)(seconds * rate);
+        var x = new float[samples];
+        var rng = new Random(seed + 11);
+        var period = 60 / bpm;
+        const double offset = 0.5;
+        var root = 55.0 * Math.Pow(2, seed * 3 / 12.0);
+        if (bpm <= 0)
+        {
+            // No beat at all: a slowly swelling chord.
+            for (var i = 0; i < samples; i++)
+            {
+                var t = (double)i / rate;
+                var swell = 0.6 + 0.4 * Math.Sin(2 * Math.PI * t / 7.3);
+                x[i] = (float)(swell * (0.12 * Math.Sin(2 * Math.PI * root * 2 * t) + 0.06 * Math.Sin(2 * Math.PI * root * 2.52 * t) + 0.05 * Math.Sin(2 * Math.PI * root * 3 * t)));
+            }
+        }
+        else
+        for (var b = 0; ; b++)
+        {
+            var t0 = offset + b * period;
+            if (t0 >= seconds) break;
+            var start = (int)(t0 * rate);
+            var accent = b % 4 == 0 ? 1.0 : 0.7;
+            for (var i = 0; i < (int)(0.15 * rate) && start + i < samples; i++)
+            {
+                var t = (double)i / rate;
+                var f = 48 + 100 * Math.Exp(-t * 35);
+                x[start + i] += (float)(accent * 0.55 * Math.Exp(-t * 22) * Math.Sin(2 * Math.PI * f * t));
+            }
+            var hat = (int)((t0 + period / 2) * rate);
+            for (var i = 0; i < (int)(0.04 * rate) && hat + i < samples; i++)
+                x[hat + i] += (float)(0.12 * Math.Exp(-(double)i / rate * 90) * (rng.NextDouble() * 2 - 1));
+            if (b % 4 != 0) continue;
+            // A bass note and a soft chord for the bar (so the filters have something to take away).
+            var bar = (int)(4 * period * rate);
+            var chord = (b / 4) % 2 == 0 ? new[] { 1.0, 1.26, 1.5 } : new[] { 1.12, 1.41, 1.68 };
+            for (var i = 0; i < bar && start + i < samples; i++)
+            {
+                var t = (double)i / rate;
+                var env = Math.Min(1, t / 0.02) * Math.Exp(-t * 0.8);
+                var v = 0.18 * env * Math.Sin(2 * Math.PI * root * t);
+                foreach (var c in chord) v += 0.035 * env * Math.Sin(2 * Math.PI * root * 4 * c * t);
+                x[start + i] += (float)v;
+            }
+        }
+        var data = new byte[44 + samples * 2];
+        var span = data.AsSpan();
+        "RIFF"u8.CopyTo(span);
+        BinaryPrimitives.WriteInt32LittleEndian(span[4..], 36 + samples * 2);
+        "WAVEfmt "u8.CopyTo(span[8..]);
+        BinaryPrimitives.WriteInt32LittleEndian(span[16..], 16);
+        BinaryPrimitives.WriteInt16LittleEndian(span[20..], 1);
+        BinaryPrimitives.WriteInt16LittleEndian(span[22..], 1);
+        BinaryPrimitives.WriteInt32LittleEndian(span[24..], rate);
+        BinaryPrimitives.WriteInt32LittleEndian(span[28..], rate * 2);
+        BinaryPrimitives.WriteInt16LittleEndian(span[32..], 2);
+        BinaryPrimitives.WriteInt16LittleEndian(span[34..], 16);
+        "data"u8.CopyTo(span[36..]);
+        BinaryPrimitives.WriteInt32LittleEndian(span[40..], samples * 2);
+        for (var i = 0; i < samples; i++)
+        {
+            var t = (double)i / rate;
+            var fade = Math.Min(1, (seconds - t) / 2);
+            BinaryPrimitives.WriteInt16LittleEndian(span[(44 + i * 2)..], (short)Math.Clamp(x[i] * fade * short.MaxValue, short.MinValue, short.MaxValue));
+        }
+        var tmp = path + ".tmp";
+        File.WriteAllBytes(tmp, data);
+        File.Move(tmp, path, overwrite: true);
+    }
+}
+#endif

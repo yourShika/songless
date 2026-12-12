@@ -106,7 +106,7 @@ private struct HeroRow: View {
             .containerRelativeFrame(.horizontal) { width, _ in width - Metrics.gutter * 2 - 24 }
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title).font(.title3.bold()).lineLimit(2)
+                    Text(item.displayTitle).font(.title3.bold()).lineLimit(2)
                     if let subtitle = item.subtitle { Text(subtitle).font(.subheadline).lineLimit(1).opacity(0.85) }
                 }
                 .foregroundStyle(.white)
@@ -222,7 +222,8 @@ struct HomeTab: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { NewPage() } label: { Image(systemName: "sparkles") }
+                    // Named, not just a sparkle: it's the only way to New & Charts.
+                    NavigationLink { NewPage() } label: { Label("New", systemImage: "sparkles").labelStyle(.titleAndIcon) }
                         .accessibilityLabel("New & Charts")
                 }
                 ToolbarItem(placement: .topBarTrailing) { AccountButton() }
@@ -334,7 +335,7 @@ private struct ShelfContent: View {
     @ViewBuilder
     private func cell(_ item: MediaItem) -> some View {
         switch item {
-        case .artist(let a): ArtistCircle(artist: a, size: 150)
+        case .artist(let a): ArtistCircle(artist: a)
         case .album(let a): ReleaseCard(album: a, subtitle: a.artistLine, width: 160)
         default: MediaCard(item: item, width: 160)
         }

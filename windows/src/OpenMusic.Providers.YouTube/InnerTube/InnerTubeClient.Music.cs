@@ -12,6 +12,8 @@ public abstract record PlaylistEdit
 {
     public sealed record Add(string VideoId) : PlaylistEdit;
     public sealed record Remove(string VideoId, string SetVideoId) : PlaylistEdit;
+    /// <summary>The entry goes in front of <paramref name="Before"/> (another entry's <c>setVideoId</c>), or to the end when null.</summary>
+    public sealed record Move(string SetVideoId, string? Before) : PlaylistEdit;
 }
 
 /// <summary>YouTube Music operations (Swift: InnerTubeClient+Music.swift). Raw JSON stays here; only models leave.</summary>
@@ -251,6 +253,8 @@ public sealed partial class InnerTubeClient
             {
                 PlaylistEdit.Add a => new JsonObject { ["action"] = "ACTION_ADD_VIDEO", ["addedVideoId"] = a.VideoId, ["dedupeOption"] = "DEDUPE_OPTION_SKIP" },
                 PlaylistEdit.Remove r => new JsonObject { ["action"] = "ACTION_REMOVE_VIDEO", ["removedVideoId"] = r.VideoId, ["setVideoId"] = r.SetVideoId },
+                PlaylistEdit.Move { Before: { } before } m => new JsonObject { ["action"] = "ACTION_MOVE_VIDEO_BEFORE", ["setVideoId"] = m.SetVideoId, ["movedSetVideoIdSuccessor"] = before },
+                PlaylistEdit.Move m => new JsonObject { ["action"] = "ACTION_MOVE_VIDEO_BEFORE", ["setVideoId"] = m.SetVideoId },
                 _ => throw new ArgumentException("unknown edit", nameof(edits)),
             }));
         }

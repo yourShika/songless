@@ -13,6 +13,7 @@ public sealed partial class ShelfView : UserControl
     public ShelfView()
     {
         InitializeComponent();
+        OpenMusic.App.Services.Strings.Localize(this);
         ListHelpers.AttachContextMenu(Cards, item => item is CardItem card && !card.IsCategory ? Services.MediaMenus.For(card.Item) : null);
         ListHelpers.AttachContextMenu(Songs, item => item is TrackRow row && _shelf is { } shelf
             ? Services.MediaMenus.ForTrack(row.Track, () => (shelf.Tracks.Select(t => t.Track).ToList(), row.Index, Context ?? new PlaybackContext(PlaybackContextKind.Other, shelf.Title)))
@@ -69,6 +70,25 @@ public sealed partial class ShelfView : UserControl
 
     public static Visibility Not(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
 
+    public static Visibility PlayVisibility(MediaItem item) => Services.MediaMenus.CanPlay(item) ? Visibility.Visible : Visibility.Collapsed;
+
+    public static string PlayName(string title) => Services.Strings.F("Play {0}", title);
+
+    private static void ShowPlay(object sender, double opacity)
+    {
+        if (sender is not Panel card || card.Children.FirstOrDefault() is not Grid art) return;
+        if (art.Children.OfType<Button>().FirstOrDefault(b => b.Tag as string == "PlayOnHover") is { } play) play.Opacity = opacity;
+    }
+
+    private void Card_PointerEntered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => ShowPlay(sender, 1);
+
+    private void Card_PointerExited(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e) => ShowPlay(sender, 0);
+
+    private void CardPlay_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is CardItem card) Services.MediaMenus.Play(card.Item);
+    }
+
     public static Brush CategoryBrush(string hex)
     {
         var h = hex.TrimStart('#');
@@ -113,6 +133,8 @@ public sealed partial class ShelfView : UserControl
 
     private void SeeAll_Click(object sender, RoutedEventArgs e)
     {
-        if (_shelf?.Shelf.MoreToken is { } token) ShellPage.Current.Navigate("search", "shelf:" + token);
+        // Home merges services: See All asks the shelf's own service (its first item's, as on the iPhone).
+        if (_shelf?.Shelf.MoreToken is { } token)
+            ShellPage.Current.Navigate("search", "shelf:" + (_shelf.Shelf.Items.FirstOrDefault()?.Provider is { } service ? Services.AppServices.PageId(service, token) : token));
     }
 }

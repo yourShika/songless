@@ -89,9 +89,12 @@ enum CanvasLetterbox {
         let shownH = video.height * fill * (box.bottom - box.top)
         let scale = min(2.4, max(1, view.width / shownW, view.height / shownH))
         guard scale > 1.001 else { return .identity }
-        // Move the lit part's center to the view's center.
-        let dx = (0.5 - (box.left + box.right) / 2) * video.width * fill * scale
-        let dy = (0.5 - (box.top + box.bottom) / 2) * video.height * fill * scale
+        // Move the lit part's center to the view's center, but never so far that the picture's edge comes into view
+        // (a shift past it left an empty strip at the side).
+        let pictureW = video.width * fill * scale, pictureH = video.height * fill * scale
+        let roomX = max(0, (pictureW - view.width) / 2), roomY = max(0, (pictureH - view.height) / 2)
+        let dx = min(roomX, max(-roomX, (0.5 - (box.left + box.right) / 2) * pictureW))
+        let dy = min(roomY, max(-roomY, (0.5 - (box.top + box.bottom) / 2) * pictureH))
         return CGAffineTransform(translationX: dx, y: dy).scaledBy(x: scale, y: scale)
     }
 }

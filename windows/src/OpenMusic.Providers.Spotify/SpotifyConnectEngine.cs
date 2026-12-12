@@ -59,7 +59,7 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         _duration = track.Duration;
         try
         {
-            var device = await PickDeviceAsync(ct).ConfigureAwait(false);
+            var device = await PickDeviceAsync(uri, ct).ConfigureAwait(false);
             await StartAsync(uri, startAt, device, ct).ConfigureAwait(false);
             if (!autoplay) await Api.SendAsync(HttpMethod.Put, "me/player/pause", ct: ct).ConfigureAwait(false);
             await SetVolumeAsync(ct).ConfigureAwait(false);
@@ -77,21 +77,57 @@ public sealed class SpotifyConnectEngine : IPlaybackEngine
         StartPolling();
     }
 
-    /// <summary>The Spotify app on this PC when it's in Connect, else the active device, else any. None: Spotify is
-    /// closed everywhere.</summary>
-    private async Task<string?> PickDeviceAsync(CancellationToken ct)
+    /// <summary>A Connect device as <c>/me/player/devices</c> lists it.</summary>
+    public sealed record Device(string Id, string Name, string Type, bool Active);
+
+    /// <summary>The Spotify app on this PC when it's in Connect, else the active device, else another computer, else any.</summary>
+    public static Device? Pick(IReadOnlyList<Device> devices, string here) =>
+        devices.FirstOrDefault(d => d.Type == "Computer" && string.Equals(d.Name, here, StringComparison.OrdinalIgnoreCase))
+        ?? devices.FirstOrDefault(d => d.Active)
+        ?? devices.FirstOrDefault(d => d.Type == "Computer")
+        ?? devices.FirstOrDefault();
+
+    /// <summary>Nothing plays and this PC's Spotify isn't in Connect: the Spotify app here should be woken first (iOS
+    /// <c>SpotifyWaker</c>; on Windows the app opens on the song's <c>spotify:</c> link).</summary>
+    public static bool NeedsWake(IReadOnlyList<Device> devices, string here) =>
+        !devices.Any(d => d.Active) && !devices.Any(d => d.Type == "Computer" && string.Equals(d.Name, here, StringComparison.OrdinalIgnoreCase));
+
+    private async Task<List<Device>> DevicesAsync(CancellationToken ct)
     {
         var r = await Api.GetAsync("me/player/devices", ct: ct).ConfigureAwait(false);
-        var devices = r.Prop("devices").Lossy(d => d.Str("id") is { } id && d.Bool("is_restricted") != true
-            ? (Id: id, Name: d.Str("name") ?? "", Type: d.Str("type") ?? "", Active: d.Bool("is_active") == true).ToTuple() : null);
-        if (devices.Count == 0) throw ProviderException.Unplayable("Spotify isn't open on any device. Open Spotify on this PC to play Spotify songs here.");
+        return r.Prop("devices").Lossy(d => d.Str("id") is { } id && d.Bool("is_restricted") != true
+            ? new Device(id, d.Str("name") ?? "", d.Str("type") ?? "", d.Bool("is_active") == true) : null);
+    }
+
+    /// <summary>When the Spotify app was last opened to wake it: once a minute at most, so a queue of songs that can't
+    /// play doesn't keep opening it.</summary>
+    private DateTime _lastWake;
+
+    /// <summary>The device to play on. None in Connect (Spotify closed) or none active: opens the Spotify app on this PC
+    /// with the song (<see cref="SpotifyProviderOptions.WakeApp"/>) and waits up to 15 s for it to join Connect.</summary>
+    private async Task<string?> PickDeviceAsync(string uri, CancellationToken ct)
+    {
+        var devices = await DevicesAsync(ct).ConfigureAwait(false);
         var here = Environment.MachineName;
-        var pick = devices.FirstOrDefault(d => d.Item3 == "Computer" && string.Equals(d.Item2, here, StringComparison.OrdinalIgnoreCase))
-                   ?? devices.FirstOrDefault(d => d.Item4)
-                   ?? devices.FirstOrDefault(d => d.Item3 == "Computer")
-                   ?? devices[0];
-        Log($"playing on a {pick.Item3} device{(pick.Item4 ? " (active)" : "")}");
-        return pick.Item1;
+        if (NeedsWake(devices, here) && _provider.WakeApp is { } wake && DateTime.UtcNow - _lastWake > TimeSpan.FromMinutes(1))
+        {
+            _lastWake = DateTime.UtcNow;
+            Log("no active Connect device: opening the Spotify app on this PC");
+            if (await wake(uri).ConfigureAwait(false))
+            {
+                for (var i = 0; i < 15 && NeedsWake(devices, here); i++)
+                {
+                    await Task.Delay(1000, ct).ConfigureAwait(false);
+                    devices = await DevicesAsync(ct).ConfigureAwait(false);
+                }
+                Log(NeedsWake(devices, here) ? "the Spotify app didn't join Connect in time" : "the Spotify app is awake");
+            }
+            else Log("couldn't open the Spotify app (installed?)");
+        }
+        if (Pick(devices, here) is not { } pick)
+            throw ProviderException.Unplayable("Spotify isn't open on any device. Open Spotify on this PC to play Spotify songs here.");
+        Log($"playing on a {pick.Type} device{(pick.Active ? " (active)" : "")}");
+        return pick.Id;
     }
 
     private async Task StartAsync(string uri, double startAt, string? device, CancellationToken ct)

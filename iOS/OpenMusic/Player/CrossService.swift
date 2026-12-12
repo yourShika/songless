@@ -45,11 +45,21 @@ extension AppModel {
             self.show(Toast(text: String(localized: "From YouTube Music. \(why).", bundle: .app), symbol: "arrow.triangle.swap"), seconds: 4)
             return stand
         }
+        // While a Spotify song plays from YouTube Music (Spotify can't play here now), the next Spotify song is matched
+        // ahead of time: the engine then prepares and measures it, so Flow and crossfade reach it, and it starts without
+        // trying Spotify first.
+        player.standInAhead = { [weak self] next, current in
+            guard let self, self.youtubeStandIn, next.provider == .spotify,
+                  current.extra["substituteFrom"] == ProviderID.spotify.rawValue else { return nil }
+            if let song = self.downloads.song(next), song.source != nil { return song.playableTrack }
+            guard !self.downloads.isOffline, let youtube = self.youtube else { return nil }
+            return await youtube.matchSong(next)
+        }
         player.onLoadFailure = { [weak self] track, message in
             guard let self else { return }
             // Offline every song that isn't downloaded fails: one message says why, instead of one per song.
             if self.downloads.isOffline {
-                self.show(Toast(text: String(localized: "You're offline. Only downloaded songs play.", bundle: .app), symbol: "wifi.slash"), seconds: 3)
+                self.show(Toast(text: String(localized: "You're offline. Downloaded songs still play.", bundle: .app), symbol: "wifi.slash"), seconds: 3)
                 return
             }
             if YouTubeBotCheck.note(message) {
@@ -62,7 +72,7 @@ extension AppModel {
                 text = self.youtubeStandIn ? known.noCopyDescription : known.localizedDescription
             }
             let reason = text.count > 90 ? String(text.prefix(87)) + "…" : text
-            self.show(Toast(text: String(localized: "Skipped \(track.title): \(reason)", bundle: .app), symbol: "exclamationmark.triangle.fill"))
+            self.show(Toast(text: String(localized: "Skipped \(track.displayTitle): \(reason)", bundle: .app), symbol: "exclamationmark.triangle.fill"))
         }
     }
 
@@ -101,6 +111,59 @@ extension AppModel {
         }
     }
 
+    /// The song as Flow measures and previews it, and the engine that resolves its stream: itself, or for Spotify
+    /// (no audio of its own on iPhone) the YouTube Music copy, downloaded or matched.
+    func flowPlayable(_ track: Track) async -> (track: Track, engine: AVPlaybackEngine)? {
+        var playable = track
+        if track.provider == .spotify {
+            if let song = downloads.song(track), song.source != nil {
+                playable = song.playableTrack
+            } else if let youtube, let stand = await youtube.matchSong(track) {
+                playable = stand
+            } else {
+                return nil
+            }
+        }
+        guard let engine = player.provider(for: playable.provider)?.playbackEngine as? AVPlaybackEngine else { return nil }
+        return (playable, engine)
+    }
+
+    /// Once per launch, a while after it: every downloaded song's automatic Canvas is read for burnt-in lyrics (on the
+    /// phone, each clip once), and a lyric video is swapped for the song's music video when one can be found now
+    /// (otherwise it goes, and the next play looks again).
+    func replaceLyricCanvases() {
+        guard canvasEnabled else { return }
+        Task(priority: .background) { [weak self] in
+            try? await Task.sleep(for: .seconds(20))
+            guard let self else { return }
+            var replaced = 0, removed = 0
+            for song in self.downloads.songs {
+                guard let name = song.canvasFile else { continue }
+                let track = song.track
+                let key = YouTubeMusicProvider.canvasKey(track)
+                guard CanvasChoices.choice(for: key) == nil else { continue }
+                let url = DownloadStore.shared.fileURL(name)
+                guard FileManager.default.fileExists(atPath: url.path),
+                      await YouTubeMusicProvider.savedClipIsLyricVideo(url) else { continue }
+                self.downloads.setCanvas(nil, for: track)
+                self.canvasCache[track.extra["substituteFor"] ?? track.id] = nil
+                removed += 1
+                guard !self.downloads.isOffline, !YouTubeBotCheck.isPaused, let youtube = self.youtube else { continue }
+                YouTubeMusicProvider.canvasOnExpensiveNetwork = self.downloads.isExpensive
+                if case .file(let clip)? = await youtube.canvasClip(for: track) {
+                    self.downloads.setCanvas(clip, for: track)
+                    replaced += 1
+                }
+                // One song after the other, gently.
+                try? await Task.sleep(for: .seconds(2))
+            }
+            if removed > 0 {
+                diag("canvas", "downloads: \(removed) lyric video(s) found, \(replaced) replaced by a music video")
+                self.canvasRevision += 1
+            }
+        }
+    }
+
     /// A short muted loop of the song's music video, or nil (no video, turned off, Low Power Mode, sample data).
     func canvas(for track: Track) async -> CanvasClip? {
         guard canvasEnabled, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return nil }
@@ -109,7 +172,14 @@ extension AppModel {
         // Saved with a download: kept with it, offline too.
         if let file = downloads.song(track)?.canvasFile {
             let url = DownloadStore.shared.fileURL(file)
-            if FileManager.default.fileExists(atPath: url.path) { return .file(url) }
+            if FileManager.default.fileExists(atPath: url.path) {
+                // One chosen by the listener stays; an automatic one that turns out a lyric video goes.
+                let chosen = CanvasChoices.choice(for: YouTubeMusicProvider.canvasKey(track)) != nil
+                if chosen { return .file(url) }
+                let lyrics = await YouTubeMusicProvider.savedClipIsLyricVideo(url)
+                if !lyrics { return .file(url) }
+                downloads.setCanvas(nil, for: track)
+            }
         }
         guard let youtube else { return nil }
         let key = track.extra["substituteFor"] ?? track.id
@@ -119,6 +189,8 @@ extension AppModel {
         if let missed = canvasMisses[key], Date().timeIntervalSince(missed) < 1800 { return nil }
         // Offline, or YouTube's bot check is on (every request makes it worse): saved clips only.
         guard !downloads.isOffline, !YouTubeBotCheck.isPaused else { return nil }
+        // On cellular the clip is cut from 720p, about half the bytes of 1080p.
+        YouTubeMusicProvider.canvasOnExpensiveNetwork = downloads.isExpensive
         let clip = await youtube.canvasClip(for: track)
         if clip == nil { canvasMisses[key] = Date() }
         // A downloaded song without a Canvas (none found then, or back to automatic) keeps this one for offline.
@@ -137,16 +209,20 @@ struct CanvasVideo: UIViewRepresentable {
     let clip: CanvasClip
     let isPlaying: Bool
     var onReady: () -> Void = {}
+    /// The loop stopped moving and reloading it didn't help: the screen should drop it.
+    var onStuck: () -> Void = {}
 
     func makeUIView(context: Context) -> CanvasPlayerView {
         let view = CanvasPlayerView()
         view.onReady = onReady
+        view.onStuck = onStuck
         view.load(clip)
         return view
     }
 
     func updateUIView(_ view: CanvasPlayerView, context: Context) {
         view.onReady = onReady
+        view.onStuck = onStuck
         if view.clip != clip { view.load(clip) }
         view.setPlaying(isPlaying)
     }
@@ -171,6 +247,15 @@ final class CanvasPlayerView: UIView {
     private var reloads = 0
     private(set) var clip: CanvasClip?
     var onReady: () -> Void = {}
+    var onStuck: () -> Void = {}
+    /// The loop's first frame was on screen once: only then can it be stuck (a reload that never shows counts too).
+    private var displayed = false
+    /// Notices a loop whose picture stopped moving while it should play (a stalled stream, mostly when several songs
+    /// were skipped in a row and their loops all loaded at once).
+    private var watchTask: Task<Void, Never>?
+    private var stalls = 0
+    /// Since when the loop has been moving without a stall: one that played a while has its stalls forgiven.
+    private var movingSince: Date?
     /// Black bars found in the clip's picture, and the picture's size: zoomed away in `layoutSubviews`.
     private var letterbox: CanvasLetterbox.Box?
     private var videoSize: CGSize = .zero
@@ -201,6 +286,7 @@ final class CanvasPlayerView: UIView {
     /// Back from the background or from another screen: play again, and rebuild the loop if it stopped for good.
     private func resume() {
         guard let clip, wantsPlaying else { return }
+        if watchTask == nil { watch() }
         // Only a loop that really stopped: right after `load` the looper hasn't queued its items yet.
         if looper == nil || looper?.status == .failed || player.currentItem?.status == .failed {
             guard reloads < 3 else { return }
@@ -242,8 +328,12 @@ final class CanvasPlayerView: UIView {
     /// Finds black bars once per clip (remembered), then zooms them away.
     private func findLetterbox(_ asset: AVAsset, key: String, times: [Double]) {
         letterboxTask?.cancel()
-        letterbox = nil
-        applyLetterbox(animated: false)
+        // A reload of the same clip keeps its zoom (no jump out and back); a new clip starts unzoomed.
+        if let known = CanvasLetterbox.cached(key), known == letterbox {
+        } else {
+            letterbox = nil
+            applyLetterbox(animated: false)
+        }
         letterboxTask = Task { [weak self] in
             let size: CGSize
             if let track = try? await asset.loadTracks(withMediaType: .video).first,
@@ -302,8 +392,12 @@ final class CanvasPlayerView: UIView {
         // KVO may call from any thread.
         readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { @Sendable [weak self] layer, _ in
             guard layer.isReadyForDisplay else { return }
-            Task { @MainActor in self?.onReady() }
+            Task { @MainActor in
+                self?.displayed = true
+                self?.onReady()
+            }
         }
+        if wantsPlaying { watch() }
         statusObservation = looper?.observe(\.status, options: [.new]) { @Sendable [weak self] looper, _ in
             guard looper.status == .failed else { return }
             let reason = looper.error?.localizedDescription ?? "unknown"
@@ -321,12 +415,74 @@ final class CanvasPlayerView: UIView {
         wantsPlaying = playing
         if playing {
             if changed || player.rate == 0 { resume() }
-        } else if player.rate != 0 {
-            player.pause()
+        } else {
+            watchTask?.cancel()
+            watchTask = nil
+            if player.rate != 0 { player.pause() }
+        }
+    }
+
+    /// Once a second while the loop plays on screen and the app is in front: four seconds without its time moving (a
+    /// loop jumping back to its start counts as moving) is a stall. The loop is loaded again, twice at most; after that
+    /// the screen drops it and the cover comes back.
+    private func watch() {
+        watchTask?.cancel()
+        watchTask = Task { [weak self] in
+            var last = -1.0
+            var still = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled else { return }
+                // Not watched while paused or in the background (`resume` starts it again on the way back).
+                guard self.wantsPlaying, UIApplication.shared.applicationState == .active else {
+                    self.watchTask = nil
+                    return
+                }
+                guard self.displayed, self.window != nil else {
+                    still = 0
+                    last = -1
+                    continue
+                }
+                let now = self.player.currentTime().seconds
+                if now.isFinite, abs(now - last) > 0.05 {
+                    last = now
+                    still = 0
+                    // Half a minute of moving: earlier stalls are forgiven.
+                    if let since = self.movingSince {
+                        if self.stalls > 0, Date().timeIntervalSince(since) > 30 { self.stalls = 0 }
+                    } else {
+                        self.movingSince = Date()
+                    }
+                    continue
+                }
+                self.movingSince = nil
+                still += 1
+                // A reload buffers from scratch: it gets longer before it counts as stuck again.
+                guard still >= (self.stalls == 0 ? 4 : 10) else { continue }
+                still = 0
+                last = -1
+                self.stalled()
+            }
+        }
+    }
+
+    private func stalled() {
+        guard let clip else { return }
+        if stalls < 2 {
+            stalls += 1
+            diag("canvas", "loop stalled, loading it again")
+            load(clip)
+        } else {
+            diag("canvas", "loop stalled for good, dropping it")
+            watchTask?.cancel()
+            watchTask = nil
+            onStuck()
         }
     }
 
     func unload() {
+        watchTask?.cancel()
+        watchTask = nil
         letterboxTask?.cancel()
         lengthTask?.cancel()
         readyObservation = nil

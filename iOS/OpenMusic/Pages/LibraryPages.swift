@@ -77,10 +77,20 @@ private struct SignedOutLibrary: View {
         ScrollView {
             VStack(spacing: 28) {
                 TileUnavailableView(title: "Your Library", symbol: "music.note.house.fill", color: .songless,
-                                    message: Text("Sign in to YouTube Music to see your liked songs, playlists, albums and artists here.")) {
-                    Button("Sign In to YouTube Music") { model.signInProvider = .youtubeMusic }
-                        .buttonStyle(.glassProminent)
-                        .tint(Color.songless)
+                                    message: Text("Sign in to YouTube Music, Spotify or SoundCloud to see your liked songs, playlists, albums and artists here.")) {
+                    // Every service that has a library, not just one.
+                    VStack(spacing: 10) {
+                        ForEach(model.providers.filter { $0.capabilities.contains(.library) }, id: \.id) { provider in
+                            Button {
+                                model.signInProvider = provider.id
+                            } label: {
+                                Label { Text("Sign In to \(provider.id.displayName)") } icon: { ServiceMark(id: provider.id, size: 16) }
+                                    .frame(maxWidth: 260)
+                            }
+                            .buttonStyle(.glassProminent)
+                            .tint(Color.songless)
+                        }
+                    }
                 }
                 .padding(.top, 24)
                 if !model.downloads.songs.isEmpty {
@@ -139,7 +149,11 @@ private struct RecentlyPlayedShelf: View {
         let recent = recentItems
         if !recent.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: String(localized: "Recently Played", bundle: .app))
+                // The albums and playlists heard lately; every single song is in the History tab.
+                SectionHeader(title: String(localized: "Recently Played", bundle: .app)) {
+                    Button("History") { model.tab = .history }
+                        .font(.body.weight(.semibold))
+                }
                 Carousel { ForEach(recent) { MediaCard(item: $0, width: 150) } }
             }
             .padding(.top, 24)
@@ -199,6 +213,11 @@ private struct RecentlyPlayedShelf: View {
 
 /// One library list, merged across signed-in services, loading more pages as it scrolls: a header with the kind's
 /// tile on a wash of its color, songs as rows, albums and playlists as a grid of covers, artists as portraits.
+///
+/// Play, Shuffle and a tapped song take the whole list, not just the pages loaded so far: in the services' order the
+/// loaded part starts at once and the later pages join the queue as they arrive; shuffled, sorted or found, every page
+/// loads first ("Loading the whole list…"). Find and a sort other than Recently Added load every page too, and the
+/// count shows once the list is complete.
 struct LibraryListPage: View {
     let kind: LibraryKind
     @Environment(AppModel.self) private var model
@@ -208,6 +227,25 @@ struct LibraryListPage: View {
     @State private var continuations: [ProviderID: String] = [:]
     @State private var phase: LoadPhase<Void> = .loading
     @State private var loadingMore = false
+    /// Every page is loading (for Find, a sort, Shuffle or a sorted Play).
+    @State private var loadingAll = false
+    /// Pages loaded per service, against `maxPages`.
+    @State private var pages: [ProviderID: Int] = [:]
+    /// Services stopped at `maxPages` with pages left: their part of the list isn't complete, so no count.
+    @State private var cutShort: Set<ProviderID> = []
+    /// Services whose last page failed: scrolling loads the other services' pages first.
+    @State private var failedServices: Set<ProviderID> = []
+    /// Bumped by every reload: a page asked for before it belongs to the old list.
+    @State private var listGeneration = 0
+    /// Find, sort and the one service to show: all on this page, the list itself stays as the service sent it.
+    @State private var filter = ""
+    @State private var sort: LibrarySort = .recent
+    @State private var onlyService: ProviderID?
+
+    enum LibrarySort: Hashable { case recent, title, artist }
+
+    /// Pages per service at most (as many as the downloads' liked songs read): thousands of songs.
+    static let maxPages = 50
 
     var body: some View {
         Group {
@@ -225,22 +263,69 @@ struct LibraryListPage: View {
             }
         }
         .background { ColorWash(color: kind.tint) }
+        .environment(\.isInLibrary, true)
         .navigationTitle(kind.title)
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $filter, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text("Find in \(kind.title)"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("Sort By", selection: $sort) {
+                        Text("Recently Added").tag(LibrarySort.recent)
+                        Text(kind == .artists ? "Name" : "Title").tag(LibrarySort.title)
+                        if kind != .artists && kind != .playlists { Text("Artist").tag(LibrarySort.artist) }
+                    }
+                    if allServices.count > 1 {
+                        Picker("Service", selection: $onlyService) {
+                            Text("All Services").tag(ProviderID?.none)
+                            ForEach(allServices, id: \.self) { Text(verbatim: $0.displayName).tag(Optional($0)) }
+                        }
+                    }
+                } label: {
+                    Image(systemName: sort == .recent && onlyService == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                }
+                .accessibilityLabel("Sort and Filter")
+            }
+        }
         .refreshable { await reload() }
         .task(id: model.refreshTick) { await reload() }
+        // Find and sorting work on the whole list: every page loads while either is in use.
+        .task(id: rearranged) { if rearranged { await loadAll() } }
     }
 
-    private var tracks: [Track] { items.compactMap { if case .track(let t) = $0 { t } else { nil } } }
+    /// Find or a sort other than Recently Added is in use: the shown order isn't the services' own.
+    private var rearranged: Bool {
+        !filter.trimmingCharacters(in: .whitespaces).isEmpty || sort != .recent
+    }
+
+    /// The items as shown: found, from the chosen service, in the chosen order.
+    private var shown: [MediaItem] {
+        let words = filter.trimmingCharacters(in: .whitespaces)
+        var list = items.filter { item in
+            (onlyService == nil || item.provider == onlyService)
+                && (words.isEmpty || item.title.localizedStandardContains(words)
+                    || item.displayTitle.localizedStandardContains(words) || (item.subtitle ?? "").localizedStandardContains(words))
+        }
+        switch sort {
+        case .recent: break
+        case .title: list.sort { $0.displayTitle.localizedStandardCompare($1.displayTitle) == .orderedAscending }
+        case .artist: list.sort { ($0.subtitle ?? "").localizedStandardCompare($1.subtitle ?? "") == .orderedAscending }
+        }
+        return list
+    }
+
+    private var tracks: [Track] { shown.compactMap { if case .track(let t) = $0 { t } else { nil } } }
     private var context: PlaybackContext { PlaybackContext(kind: kind == .likedSongs ? .likedSongs : .library, title: kind.title) }
-    private var services: [ProviderID] { ProviderID.allCases.filter { id in items.contains { $0.provider == id } } }
+    private var allServices: [ProviderID] { ProviderID.allCases.filter { id in items.contains { $0.provider == id } } }
+    private var services: [ProviderID] { onlyService.map { [$0] } ?? allServices }
 
     private var page: some View {
         let tracks = tracks
+        let items = shown
         let tags = services.count > 1
         return ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                header(tracks)
+                header(tracks, count: items.count)
                 switch kind {
                 case .albums, .playlists:
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 16, alignment: .top)], alignment: .leading, spacing: 22) {
@@ -266,7 +351,7 @@ struct LibraryListPage: View {
                             .onAppear { if i == items.count - 1 { Task { await loadMore() } } }
                     }
                 }
-                if loadingMore { ProgressView().frame(maxWidth: .infinity).padding() }
+                if loadingMore, !loadingAll { ProgressView().frame(maxWidth: .infinity).padding() }
             }
             .padding(.bottom, 32)
         }
@@ -274,7 +359,7 @@ struct LibraryListPage: View {
     }
 
     /// The kind's tile, its name large, how many and from where, and Play / Shuffle for song lists.
-    private func header(_ tracks: [Track]) -> some View {
+    private func header(_ tracks: [Track], count: Int) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 16) {
                 ColorTile(symbol: kind.symbol, color: kind.tint, size: 72)
@@ -286,9 +371,18 @@ struct LibraryListPage: View {
                         .accessibilityAddTraits(.isHeader)
                     HStack(spacing: 6) {
                         ForEach(services, id: \.self) { ServiceMark(id: $0, size: 16) }
-                        Text(countLine)
+                        Text(countLine(count))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondaryText)
+                    }
+                    if loadingAll {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.mini)
+                            Text("Loading the whole list…")
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }
@@ -297,9 +391,9 @@ struct LibraryListPage: View {
                     tint: PageTint(palette: nil, scheme: scheme),
                     isCurrentPlaying: model.player.currentContext == context && model.player.isPlaying,
                     play: {
-                        if model.player.currentContext == context { model.player.togglePlayPause() } else { model.play(tracks, from: context) }
+                        if model.player.currentContext == context { model.player.togglePlayPause() } else { playAll() }
                     },
-                    shuffle: { model.play(tracks, shuffled: true, from: context) }
+                    shuffle: { playAll(shuffled: true) }
                 )
             }
         }
@@ -308,10 +402,14 @@ struct LibraryListPage: View {
         .padding(.bottom, 22)
     }
 
-    /// "120 songs", "24 albums", once every page is in.
-    private var countLine: String {
-        guard continuations.isEmpty else { return "" }
-        let n = items.count
+    /// "120 songs", "24 albums": how many the list shows (found, of the chosen service), once every page of the
+    /// services it shows is in.
+    private func countLine(_ n: Int) -> String {
+        if let only = onlyService {
+            guard continuations[only] == nil, !cutShort.contains(only) else { return "" }
+        } else {
+            guard continuations.isEmpty, cutShort.isEmpty else { return "" }
+        }
         switch kind {
         case .likedSongs, .songs, .recentlyPlayed: return String(localized: "\(n) songs", bundle: .app)
         case .albums: return String(localized: "\(n) albums", bundle: .app)
@@ -335,8 +433,7 @@ struct LibraryListPage: View {
         switch item {
         case .track(let track):
             SongRow(track: track, subtitle: track.artistLine, service: tags ? track.provider : nil) {
-                let index = tracks.firstIndex { $0.id == track.id } ?? 0
-                model.play(tracks, startAt: index, from: context)
+                playAll(from: track)
             }
         default:
             if let route = item.route {
@@ -365,6 +462,94 @@ struct LibraryListPage: View {
         }
     }
 
+    /// Plays the whole list as shown, from `track` (or the top), or shuffled. In the services' order the loaded part
+    /// starts at once and `AppModel.playLibrary` appends the later pages as they arrive, while this is still what plays
+    /// (its own progress, so it ends when this page is gone too); shuffled, sorted or found, every page loads first, as
+    /// a sorted playlist does.
+    private func playAll(from track: Track? = nil, shuffled: Bool = false) {
+        Task {
+            if shuffled || rearranged { await loadAll() }
+            let list = tracks
+            guard !list.isEmpty else { return }
+            if shuffled {
+                model.play(list, shuffled: true, from: context)
+                return
+            }
+            let index = track.flatMap { t in list.firstIndex { $0.id == t.id } } ?? 0
+            guard !rearranged else { return model.play(list, startAt: index, from: context) }
+            await model.playLibrary(list, startAt: index, kind: kind, context: context, continuations: continuations,
+                                    pagesDone: pages, only: onlyService, maxPages: Self.maxPages)
+        }
+    }
+
+    /// Loads every page left of every service (at most `maxPages` each). Waits for a load already under way, then
+    /// goes on with whatever it left. A page that fails keeps its token (the list stays incomplete, without a count).
+    /// Its progress is kept here, not only in the page's state, so it ends even if that state stops changing: each
+    /// service at its last page, a token handed out twice, a failure or `maxPages`.
+    private func loadAll() async {
+        while loadingAll {
+            try? await Task.sleep(for: .milliseconds(150))
+            if Task.isCancelled { return }
+        }
+        guard !continuations.isEmpty else { return }
+        loadingAll = true
+        defer { loadingAll = false }
+        let generation = listGeneration
+        var tokens = continuations
+        var loaded = pages
+        let order = ProviderID.allCases.filter { tokens[$0] != nil }
+        for id in order {
+            while !Task.isCancelled, generation == listGeneration, let token = tokens[id] {
+                guard (loaded[id] ?? 1) < Self.maxPages else {
+                    // Pages left past the limit: the list stays without a count.
+                    continuations[id] = nil
+                    cutShort.insert(id)
+                    break
+                }
+                guard let next = await fetchPage(id, token) else { break }
+                loaded[id] = (loaded[id] ?? 1) + 1
+                tokens[id] = next.continuation
+            }
+        }
+    }
+
+    /// One more page of a service's list, added to the list. Nil when it failed (its token kept, the service marked
+    /// failed); otherwise the token after this page (nil at the end, at `maxPages` or for a token handed out twice),
+    /// also when the list was reloaded meanwhile or another load took this page already, so a caller can go on.
+    private func fetchPage(_ id: ProviderID, _ token: String) async -> (added: [MediaItem], continuation: String?)? {
+        guard let provider = model.provider(id) else {
+            continuations[id] = nil
+            return ([], nil)
+        }
+        guard (pages[id] ?? 1) < Self.maxPages else {
+            continuations[id] = nil
+            cutShort.insert(id)
+            return ([], nil)
+        }
+        let generation = listGeneration
+        let page: Page<MediaItem>
+        do {
+            page = try await provider.library(kind, continuation: token)
+        } catch {
+            if !(error is CancellationError) {
+                diag("library", "\(kind) page of \(id.displayName): \(error.localizedDescription)")
+                failedServices.insert(id)
+            }
+            return nil
+        }
+        failedServices.remove(id)
+        // A token handed out twice ends the list.
+        let next = page.continuation == token ? nil : page.continuation
+        // Reloaded meanwhile, or another load took this page already.
+        guard generation == listGeneration, continuations[id] == token else { return ([], next) }
+        let seen = Set(items.map(\.id))
+        let added = page.items.filter { !seen.contains($0.id) }
+        items += added
+        pages[id] = (pages[id] ?? 1) + 1
+        continuations[id] = next
+        return (added, next)
+    }
+
     private func reload() async {
         let providers = model.libraryProviders
         let tasks = providers.map { provider in (provider.id, Task { try await provider.library(kind, continuation: nil) }) }
@@ -384,22 +569,24 @@ struct LibraryListPage: View {
             phase = .failed(firstError.localizedDescription)
             return
         }
+        listGeneration += 1
         items = merged
         continuations = next
+        pages = [:]
+        cutShort = []
+        failedServices = []
         phase = .loaded(())
     }
 
+    /// The next page, as the list scrolls to its end: of a service whose last page didn't fail if there is one (so one
+    /// failing service doesn't hold up the others), otherwise the failed one again. Only the chosen service's when one is.
     private func loadMore() async {
-        guard !loadingMore, let (id, token) = continuations.first, let provider = model.provider(id) else { return }
+        let waiting = continuations.filter { onlyService == nil || $0.key == onlyService }
+        guard !loadingMore, !loadingAll,
+              let (id, token) = waiting.first(where: { !failedServices.contains($0.key) }) ?? waiting.first else { return }
         loadingMore = true
         defer { loadingMore = false }
-        guard let page = try? await provider.library(kind, continuation: token) else {
-            continuations[id] = nil
-            return
-        }
-        let seen = Set(items.map(\.id))
-        items += page.items.filter { !seen.contains($0.id) }
-        continuations[id] = page.continuation
+        _ = await fetchPage(id, token)
     }
 }
 

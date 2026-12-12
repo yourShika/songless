@@ -21,7 +21,7 @@ namespace OpenMusic.App.Services;
 /// UI thread's DispatcherQueue before <see cref="OnEvent"/> fires. Time ticks come from a DispatcherQueueTimer that
 /// runs only while playing, so a paused player costs no CPU.</para>
 /// </summary>
-public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationReportingEngine, IDisposable
+public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationReportingEngine, IDisposable
 {
     private readonly MediaPlayer[] _players = new MediaPlayer[2];
     private int _active;
@@ -40,6 +40,11 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     private bool _ended;
     /// <summary>What the controller last asked for: play or pause. A load in progress follows it when the item opens.</summary>
     private bool _wantsToPlay;
+    /// <summary>The item reported Playing since the last Play, Seek or open: only then is a Paused from the player a pause
+    /// from outside. Before it, a stream still filling its buffer (a quick skip) reports Paused too.</summary>
+    private bool _heardPlaying;
+    /// <summary>Where the song playing now is silent (Skip Silence), once known.</summary>
+    private SilenceInfo? _silence;
     private string? _outputDeviceId;
     private float _volume = 1;
     private Track? _track;
@@ -56,7 +61,7 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     // A fade in progress: the crossfade (two players) or a play/pause ramp (the active one).
     private Fade? _fade;
 
-    private sealed record Standby(string TrackId, MediaPlaybackItem Item, MediaSource Source, double? Duration)
+    private sealed record Standby(string TrackId, MediaPlaybackItem Item, MediaSource Source, double? Duration, Track Track)
     {
         public bool Ready { get; set; }
     }
@@ -76,6 +81,8 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     }
 
     public Action<PlaybackEvent>? OnEvent { get; set; }
+    /// <summary>Measures silent starts and quiet endings (Skip Silence).</summary>
+    public SilenceAnalyzer? Silence { get; set; }
     public Action<string, double>? OnDurationResolved { get; set; }
 
     /// <summary>The player the system media controls belong to (it doesn't change; which player sounds does).</summary>
@@ -97,7 +104,8 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
         set
         {
             _volume = Math.Clamp(value, 0, 1);
-            if (_fade is null) Active.Volume = _volume;
+            // During a Flow transition the next step sets both players' volumes from it.
+            if (_fade is null && _flowRun is null) Active.Volume = _volume;
         }
     }
 
@@ -115,7 +123,7 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     {
         _resolver = resolver;
         _dispatcher = dispatcher;
-        for (var i = 0; i < 2; i++) _players[i] = MakePlayer();
+        for (var i = 0; i < 2; i++) _players[i] = MakePlayer(i);
         _ticker = dispatcher.CreateTimer();
         _ticker.Interval = TimeSpan.FromMilliseconds(250);
         _ticker.IsRepeating = true;
@@ -124,17 +132,25 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
         _fadeTimer.Interval = TimeSpan.FromMilliseconds(33);
         _fadeTimer.IsRepeating = true;
         _fadeTimer.Tick += (_, _) => FadeStep();
+        _flowTimer = dispatcher.CreateTimer();
+        _flowTimer.Interval = TimeSpan.FromMilliseconds(16);
+        _flowTimer.IsRepeating = true;
+        _flowTimer.Tick += (_, _) => FlowStep();
     }
 
-    private MediaPlayer MakePlayer()
+    private MediaPlayer MakePlayer(int slot)
     {
         var player = new MediaPlayer
         {
             AutoPlay = false,
             AudioCategory = MediaPlayerAudioCategory.Media,
             IsLoopingEnabled = false,
+            IsMuted = AppOptions.Silent,
         };
         player.CommandManager.IsEnabled = false;
+        // Settings › Equalizer (and Flow's effects): attached for good (MediaPlayer binds effects when it opens a
+        // source); off, it passes the audio through untouched.
+        EqualizerHost.Attach(player, slot);
         player.MediaEnded += (p, _) =>
         {
             var from = p.Source;
@@ -185,6 +201,7 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
         var gen = ++_generation;
         _handedOffTrackId = null;
         EndFade();
+        AbortFlow();
         _opened = false;
         _ended = false;
         _wantsToPlay = autoplay;
@@ -241,6 +258,14 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     private void Opened(double startAt)
     {
         var session = Active.PlaybackSession;
+        session.PlaybackRate = 1;
+        FlowHost.Control(_active).Set(FlowFX.Neutral);
+        if (_track is { } playing)
+        {
+            MeasureForFlow(playing);
+            startAt = ApplySilence(playing, startAt);
+        }
+        _heardPlaying = false;
         if (startAt > 0) session.Position = TimeSpan.FromSeconds(startAt);
         CurrentTime = startAt;
         Active.Volume = _volume;
@@ -284,7 +309,7 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     /// through <see cref="HttpRangeStream"/>, or for HLS through an AdaptiveMediaSource whose HttpClient sends them; any
     /// other URL (files, the mock's WAVs) opens directly.
     /// </summary>
-    private static async Task<MediaSource> CreateSourceAsync(PlayableStream stream, CancellationToken ct)
+    internal static async Task<MediaSource> CreateSourceAsync(PlayableStream stream, CancellationToken ct)
     {
         if (stream.HttpHeaders.Count == 0 || stream.Url.IsFile || LaunchEnvironment.Get("OPENMUSIC_STREAM_MODE") == "uri") return MediaSource.CreateFromUri(stream.Url);
         if (stream.MimeType?.Contains("mpegurl", StringComparison.OrdinalIgnoreCase) == true)
@@ -296,6 +321,14 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
                 throw ProviderException.Unplayable($"The stream couldn't be opened ({result.Status}).");
             return MediaSource.CreateFromAdaptiveMediaSource(result.MediaSource);
         }
+        var opened = await OpenHttpStreamAsync(stream, ct);
+        return MediaSource.CreateFromStream(opened, opened.ContentType);
+    }
+
+    /// <summary>A direct network stream (not HLS) as a random-access stream: YouTube's fragmented MP4 as its flat view,
+    /// anything else through <see cref="HttpRangeStream"/>. Flow's decoder reads its pieces through it too.</summary>
+    internal static async Task<HttpRandomAccessStream> OpenHttpStreamAsync(PlayableStream stream, CancellationToken ct)
+    {
         // YouTube's direct audio is a fragmented MP4, which Media Foundation's MP4 source ends at once: play its flat view.
         if (stream.MimeType?.StartsWith("audio/mp4", StringComparison.OrdinalIgnoreCase) == true)
         {
@@ -303,7 +336,7 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
             if (await RemuxedStream.OpenAsync(stream.Url, stream.HttpHeaders, ct) is { } flat)
             {
                 Log.Info($"engine: fragmented MP4, {flat.Layout.Segments.Count} fragments, {flat.Length / 1024} kB, {flat.Layout.Seconds:F0}s, indexed in {started.ElapsedMilliseconds} ms");
-                return MediaSource.CreateFromStream(new HttpRandomAccessStream(flat, "audio/mp4"), "audio/mp4");
+                return new HttpRandomAccessStream(flat, "audio/mp4");
             }
         }
         var body = await HttpRangeStream.OpenAsync(stream.Url, stream.HttpHeaders, ct);
@@ -311,7 +344,7 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
         var type = stream.MimeType ?? body.ContentType ?? "audio/mp4";
         var semicolon = type.IndexOf(';');
         var contentType = semicolon > 0 ? type[..semicolon] : type;
-        return MediaSource.CreateFromStream(new HttpRandomAccessStream(body, contentType), contentType);
+        return new HttpRandomAccessStream(body, contentType);
     }
 
     /// <summary>The source playing now; the one it replaces is closed (its HTTP stream with it).</summary>
@@ -333,6 +366,7 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
         // While loading, only the intent changes: the load starts playback when the item opens.
         if (!_opened) return;
         _ended = false;
+        if (resuming) _heardPlaying = false;
         if (_fade is { Outgoing: null } ramp)
         {
             // Play during a pause's fade-out: back up from where the volume is.
@@ -357,6 +391,8 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
         if (!_opened) return; // the load cues it paused when it opens
         // A crossfade in progress ends now: the song fading out stops, the new one stays.
         if (_fade?.Outgoing is not null) EndFade();
+        // So does a Flow transition (the new song goes on alone); one that hasn't begun waits again.
+        StopFlowForTransport();
         _ticker.Stop();
         EmitTime();
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Paused));
@@ -379,6 +415,7 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
         _generation++;
         _handedOffTrackId = null;
         EndFade();
+        AbortFlow();
         DropStandby();
         _item = null;
         _track = null;
@@ -395,9 +432,13 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
 
     public void Seek(double seconds)
     {
+        // A transition start missed before the seek may be on time again (seeking back); one seeked past is planned anew.
+        _flowEarliest = null;
         CurrentTime = seconds;
         _ended = false;
+        _heardPlaying = false;
         if (_fade?.Outgoing is not null) EndFade();
+        StopFlowForTransport();
         if (Active.Source is not null) Active.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(0, seconds));
     }
 
@@ -405,8 +446,17 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     /// opens on the other player as the end comes near.</summary>
     public void PrepareNext(Track? track)
     {
-        if (_next?.Id != track?.Id) DropStandby();
+        if (_next?.Id != track?.Id)
+        {
+            CancelFlowStart();
+            _flowPlanFor = null;
+            // The mark was for the song that followed (as the iPhone's dropFlowPlan); a running transition keeps its own.
+            if (_flowRun is null) FlowMarker.Clear();
+            DropStandby();
+        }
         _next = track;
+        // Skip Silence: the next song measured ahead, so it starts at its first sound.
+        if (track is not null && Style.SkipSilence) _ = Silence?.InfoAsync(track);
         if (track is null || OnDurationResolved is null) return;
         _ = Prepare(track);
     }
@@ -415,7 +465,9 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     {
         try
         {
-            var stream = await _resolver.ResolveStreamAsync(track, false, CancellationToken.None);
+            // Looked up ahead, in the background: it never takes YouTube's one try during a bot-check pause.
+            PlayableStream stream;
+            using (YouTubeBotCheck.Background()) stream = await _resolver.ResolveStreamAsync(track, false, CancellationToken.None);
             if (stream.Duration is { } d) OnDurationResolved?.Invoke(track.Id, d);
         }
         catch (Exception)
@@ -429,16 +481,34 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     private void Tick()
     {
         EmitTime();
-        if (CrossfadeDuration <= 0 || !_opened || !_wantsToPlay || _next is not { } next || _track is not { } current) return;
-        if (Duration is not { } duration) return;
+        if (!_opened || !_wantsToPlay || Duration is not { } length) return;
+        // Skip Silence: the song ends where its long quiet ending starts.
+        var duration = EndOf(length);
+        if (duration < length - 0.5 && CurrentTime >= duration && !_ended && _fade?.Outgoing is null && _flowRun is null)
+        {
+            Log.Info(FormattableString.Invariant($"engine: quiet ending from {duration:F1}s, next song"));
+            Active.Pause();
+            Ended(_item);
+            return;
+        }
+        if (_next is not { } next || _track is not { } current)
+        {
+            // Nothing follows (Repeat One, the last song, the sleep timer at the song's end): no transition to mark.
+            if (_flowRun is null) FlowMarker.Clear();
+            return;
+        }
         var remaining = duration - CurrentTime;
+        // A Flow transition into the next song (instead of the crossfade, which then doesn't run).
+        if (FlowTransition(current, next) is { } choice)
+        {
+            FlowTick(current, next, choice, duration, remaining);
+            return;
+        }
+        if (_flowRun is null) FlowMarker.Clear();
+        if (CrossfadeDuration <= 0) return;
         if (!Style.Blends(current, next, CrossfadeDuration, duration)) return;
         // Open the next song on the other player a while before it's needed (as the iPhone: 30 s, or the fade + 10 s).
-        if (_standby is null && _standbyFor != next.Id && remaining <= Math.Max(30, CrossfadeDuration + 10))
-        {
-            _standbyFor = next.Id;
-            _ = OpenStandby(next);
-        }
+        OpenStandbyIfDue(next, remaining, Math.Max(30, CrossfadeDuration + 10));
         if (remaining <= CrossfadeDuration && _standby is { Ready: true } standby && standby.TrackId == next.Id && _fade is null)
             StartCrossfade(standby, Math.Max(0.5, remaining));
     }
@@ -449,29 +519,40 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
         var player = Other;
         try
         {
-            var stream = await _resolver.ResolveStreamAsync(track, false, CancellationToken.None);
+            // Opened ahead, in the background (the song's own load asks YouTube when it's due).
+            PlayableStream stream;
+            using (YouTubeBotCheck.Background()) stream = await _resolver.ResolveStreamAsync(track, false, CancellationToken.None);
             if (gen != _standbyGeneration) return;
             var source = await CreateSourceAsync(stream, CancellationToken.None);
-            if (gen != _standbyGeneration || !ReferenceEquals(player, Other) || _fade?.Outgoing is not null)
+            if (gen != _standbyGeneration || !ReferenceEquals(player, Other) || _fade?.Outgoing is not null || _flowRun is not null)
             {
                 source.Dispose();
                 return;
             }
             var item = new MediaPlaybackItem(source);
-            var standby = new Standby(track.Id, item, source, stream.Duration);
+            var standby = new Standby(track.Id, item, source, stream.Duration, track);
             _standby = standby;
             player.Volume = 0;
             await OpenAsync(player, item, CancellationToken.None);
             if (!ReferenceEquals(_standby, standby)) return;
             var natural = player.PlaybackSession.NaturalDuration.TotalSeconds;
+            player.PlaybackSession.PlaybackRate = 1;
+            FlowHost.Control(1 - _active).Set(FlowFX.Neutral);
             _standby = standby with { Duration = natural > 0 ? natural : stream.Duration ?? track.Duration, Ready = true };
             Log.Info($"engine: crossfade: next song ready ({track.Title})");
+            MeasureForFlow(track);
         }
         catch (Exception e)
         {
             // No crossfade this time: the song loads as usual when its turn comes.
-            Log.Info($"engine: crossfade: couldn't open the next song early ({e.GetType().Name})");
-            if (gen == _standbyGeneration) _standby = null;
+            Log.Info($"engine: crossfade: couldn't open the next song early ({e.GetType().Name}), trying again in {StandbyRetry.TotalSeconds:F0} s");
+            if (gen == _standbyGeneration)
+            {
+                _standby = null;
+                // Tried again in a while (it used to stay unopened: no transition, no crossfade for it).
+                _standbyFor = null;
+                _standbyRetryAt = DateTime.UtcNow + StandbyRetry;
+            }
         }
     }
 
@@ -481,7 +562,8 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
         _standbyFor = null;
         if (_standby is not { } standby) return;
         _standby = null;
-        if (_fade?.Outgoing is null && ReferenceEquals(Other.Source, standby.Item)) Other.Source = null;
+        CancelFlowStart();
+        if (_fade?.Outgoing is null && _flowRun is null && ReferenceEquals(Other.Source, standby.Item)) Other.Source = null;
         Dispose(standby.Source);
     }
 
@@ -500,6 +582,14 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
         Duration = standby.Duration;
         CurrentTime = 0;
         _ended = false;
+        _heardPlaying = false;
+        // Skip Silence: the new song comes in at its first sound.
+        _silence = Style.SkipSilence && _track is { } incoming ? Silence?.Cached(incoming) : null;
+        if (_silence?.IntroSkip is { } skip)
+        {
+            Active.PlaybackSession.Position = TimeSpan.FromSeconds(skip);
+            CurrentTime = skip;
+        }
         Active.Volume = 0;
         Active.Play();
         Log.Info($"engine: crossfade {seconds:F1}s ({Style.Curve.RawValue()}) from {finishedTrack?.Title} to {_track?.Title}");
@@ -622,6 +712,7 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
                 OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Buffering));
                 break;
             case MediaPlaybackState.Playing when _wantsToPlay:
+                _heardPlaying = true;
                 _ticker.Start();
                 OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Playing));
                 break;
@@ -631,7 +722,7 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
                 // stream also reports a short Paused right after its first Buffering and then plays on, so only a pause
                 // that lasts counts.
                 var item = _item;
-                _ = ConfirmOutsidePause(item);
+                _ = _heardPlaying ? ConfirmOutsidePause(item) : NudgeStalledStart(item);
                 break;
         }
     }
@@ -645,6 +736,52 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
         _wantsToPlay = false;
         _ticker.Stop();
         OnEvent?.Invoke(new PlaybackEvent.StateChanged(PlaybackState.Paused));
+    }
+
+    /// <summary>A song that was told to play but sits paused before it ever played (a stream still loading after quick
+    /// skips): asked to play again, instead of being taken for a pause from outside.</summary>
+    private async Task NudgeStalledStart(MediaPlaybackItem? item)
+    {
+        await Task.Delay(900);
+        if (!ReferenceEquals(item, _item) || !_wantsToPlay || _ended || _heardPlaying) return;
+        if (Active.PlaybackSession.PlaybackState != MediaPlaybackState.Paused) return;
+        Log.Info("engine: start stalled paused, playing again");
+        Active.Play();
+    }
+
+    // MARK: Skip Silence
+
+    /// <summary>Where the song playing now ends: its length, or earlier where a long quiet ending starts.</summary>
+    private double EndOf(double length) =>
+        Style.SkipSilence && _silence?.EndTime(length) is { } end ? Math.Min(length, end) : length;
+
+    /// <summary>The song's silence, known or measured now: a song played from its start begins at its first sound (the
+    /// returned start). Measured after it started, it jumps over the silence it is still in.</summary>
+    private double ApplySilence(Track track, double startAt)
+    {
+        _silence = null;
+        if (!Style.SkipSilence || Silence is not { } analyzer) return startAt;
+        if (analyzer.Cached(track) is { } known)
+        {
+            _silence = known;
+            return startAt <= 0 && known.IntroSkip is { } skip ? skip : startAt;
+        }
+        _ = LateSilence(analyzer, track, _item);
+        return startAt;
+    }
+
+    private async Task LateSilence(SilenceAnalyzer analyzer, Track track, MediaPlaybackItem? item)
+    {
+        var info = await analyzer.InfoAsync(track);
+        if (info is null || !_opened || !ReferenceEquals(item, _item)) return;
+        _silence = info;
+        if (info.IntroSkip is { } skip && CurrentTime < skip - 0.3 && _fade?.Outgoing is null && _flowRun is null)
+        {
+            Log.Info(FormattableString.Invariant($"engine: silent start, from {skip:F2}s"));
+            Active.PlaybackSession.Position = TimeSpan.FromSeconds(skip);
+            CurrentTime = skip;
+            EmitTime();
+        }
     }
 
     private static async Task ApplyOutputDevice(MediaPlayer player, string? id)
@@ -663,6 +800,7 @@ public sealed class MediaPlaybackEngine : IConfigurableAudioEngine, IDurationRep
     {
         _ticker.Stop();
         _fadeTimer.Stop();
+        _flowTimer.Stop();
         foreach (var p in _players) p.Dispose();
     }
 }

@@ -1,23 +1,43 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using OpenMusic.Core.Support;
 
 namespace OpenMusic.App.Services;
 
 /// <summary>
-/// This PC's preferences, in %LOCALAPPDATA%\OpenMusic\settings.json: theme, whether the welcome page was seen, the stream
-/// preference, the device name sync shows, recent searches and recent radio stations. Nothing secret lives here.
-/// Synced settings (autoplay, recent searches…) are also written through OpenMusic Sync when it's on (<see cref="SyncHub"/>).
-/// UI thread only; saves are debounced.
+/// This PC's preferences, in %LOCALAPPDATA%\OpenMusic\settings.json: theme, whether the first-run setup was finished, the
+/// stream preference, the name this PC shows on the Songless Hub, recent searches and recent radio stations. Nothing secret
+/// lives here. UI thread only; saves are debounced.
 /// </summary>
-public sealed class AppSettings
+public sealed partial class AppSettings
 {
-    public sealed class Data
+    public sealed partial class Data
     {
         [JsonPropertyName("theme")] public string Theme { get; set; } = "system";
-        /// <summary>The first run was finished or skipped; it never shows again (an update doesn't reset it).</summary>
+        /// <summary>The dark theme's base: songless (deep blue-black), graphite or black.</summary>
+        [JsonPropertyName("darkBase")] public string DarkBase { get; set; } = "songless";
+        /// <summary>The color scheme over the window: "" none, "custom", or a preset's id (Services/Appearance).</summary>
+        [JsonPropertyName("scheme")] public string Scheme { get; set; } = "";
+        [JsonPropertyName("schemeColors")] public List<string> SchemeColors { get; set; } = ["#FF52127A", "#FFC2185B"];
+        /// <summary>The gradient's direction in degrees (0 = upwards, 90 = to the right).</summary>
+        [JsonPropertyName("schemeAngle")] public int SchemeAngle { get; set; } = 135;
+        /// <summary>How strongly the scheme colors the window, 10...100.</summary>
+        [JsonPropertyName("schemeIntensity")] public int SchemeIntensity { get; set; } = 60;
+        /// <summary>Lyrics type: small, medium, large or huge.</summary>
+        [JsonPropertyName("lyricsSize")] public string LyricsSize { get; set; } = "medium";
+        /// <summary>Lyrics lines: left or center.</summary>
+        [JsonPropertyName("lyricsAlign")] public string LyricsAlign { get; set; } = "left";
+        /// <summary>How the lyrics move from line to line: classic, glow, focus, bounce or wave (iOS "nowPlaying.lyricsStyle").</summary>
+        [JsonPropertyName("lyricsStyle")] public string LyricsStyle { get; set; } = "classic";
+        /// <summary>Full-screen lyrics show the cover, the song and its controls on the left.</summary>
+        [JsonPropertyName("fullscreenCover")] public bool FullscreenCover { get; set; } = true;
+        /// <summary>The first-run setup was finished or skipped, or this install was in use before it existed; it never
+        /// shows again by itself (an update doesn't reset it).</summary>
         [JsonPropertyName("welcomeDone")] public bool WelcomeDone { get; set; }
-        /// <summary>The first-run step to reopen at the next launch ("sync" after restarting to switch servers).</summary>
-        [JsonPropertyName("onboardingResume")] public string? OnboardingResume { get; set; }
+        /// <summary>The first-run setup was shown on a new install and isn't finished yet (the app was closed during
+        /// it): it shows again at the next launch, as on the iPhone, instead of that launch taking the install for an
+        /// existing one.</summary>
+        [JsonPropertyName("firstRunPending")] public bool FirstRunPending { get; set; }
         [JsonPropertyName("streamPreference")] public string StreamPreference { get; set; } = "direct";
         [JsonPropertyName("autoplay")] public bool Autoplay { get; set; } = true;
         [JsonPropertyName("normalize")] public bool Normalize { get; set; } = true;
@@ -33,6 +53,10 @@ public sealed class AppSettings
         [JsonPropertyName("crossfadeCurve")] public string CrossfadeCurve { get; set; } = "smooth";
         [JsonPropertyName("gaplessAlbums")] public bool GaplessAlbums { get; set; } = true;
         [JsonPropertyName("fadeOnPause")] public bool FadeOnPause { get; set; }
+        /// <summary>Songs start where their sound starts and end where a long quiet ending starts.</summary>
+        [JsonPropertyName("skipSilence")] public bool SkipSilence { get; set; } = true;
+        /// <summary>The progress bar marks where Flow's transition into the next song starts and how long it lasts.</summary>
+        [JsonPropertyName("flowMarker")] public bool FlowMarker { get; set; } = true;
         [JsonPropertyName("sleepTimerMinutes")] public int SleepTimerMinutes { get; set; } = 30;
         /// <summary>A song a service can't play (Spotify without a device, a SoundCloud Go+ preview) plays its YouTube
         /// Music match instead (iOS "playback.youtubeStandIn").</summary>
@@ -40,6 +64,9 @@ public sealed class AppSettings
         /// <summary>The looping music-video clip behind Now Playing.</summary>
         [JsonPropertyName("canvas")] public bool Canvas { get; set; } = true;
         [JsonPropertyName("songColoredProgress")] public bool SongColoredProgress { get; set; } = true;
+        /// <summary>Shown song titles drop upload noise such as "(Official Video)" (<c>TitleNoise</c>, iOS
+        /// "nowPlaying.cleanTitles"). Display only; AppServices keeps <c>TitleNoise.Enabled</c> in step.</summary>
+        [JsonPropertyName("cleanTitles")] public bool CleanTitles { get; set; } = true;
         /// <summary>"" follows Windows; else en, de or pl.</summary>
         [JsonPropertyName("language")] public string Language { get; set; } = "";
         /// <summary>Discord status through Overtone: null until the user chooses (on whenever the agent answers).</summary>
@@ -48,12 +75,30 @@ public sealed class AppSettings
         /// <summary>Run the Songless Hub inside this app (Settings › Devices).</summary>
         [JsonPropertyName("hubHost")] public bool HubHost { get; set; }
         [JsonPropertyName("hubPort")] public int HubPort { get; set; } = 7843;
+        /// <summary>Per paired hub (its id): whether this PC shares its Songless playlists and plays with it. Missing:
+        /// a pairing from before the question, which shares (HubService.SharesLibrary).</summary>
+        [JsonPropertyName("hubShareLibrary")] public Dictionary<string, bool> HubShareLibrary { get; set; } = [];
         /// <summary>The user's own Spotify app (developer dashboard), for PKCE sign-in.</summary>
         [JsonPropertyName("spotifyClientId")] public string? SpotifyClientId { get; set; }
         /// <summary>How Spotify songs play: "connect" (Spotify Connect, Premium) or "youtube" (always their YouTube Music
         /// match).</summary>
         [JsonPropertyName("spotifyPlayback")] public string SpotifyPlayback { get; set; } = "connect";
         [JsonPropertyName("outputDevice")] public string? OutputDevice { get; set; }
+        /// <summary>A SoundCloud song only a preview of which plays (Go+) plays its YouTube Music match instead. Null
+        /// follows <see cref="SpotifyFallback"/> (one switch for both before Settings › Playback › When a Song Can't Play
+        /// split them).</summary>
+        [JsonPropertyName("soundCloudPreviewFallback")] public bool? SoundCloudPreviewFallback { get; set; }
+        /// <summary>Where the main window was (physical pixels, its restored size) and whether it was maximized.</summary>
+        [JsonPropertyName("window")] public WindowPlacement? Window { get; set; }
+    }
+
+    public sealed class WindowPlacement
+    {
+        [JsonPropertyName("x")] public int X { get; set; }
+        [JsonPropertyName("y")] public int Y { get; set; }
+        [JsonPropertyName("width")] public int Width { get; set; }
+        [JsonPropertyName("height")] public int Height { get; set; }
+        [JsonPropertyName("maximized")] public bool Maximized { get; set; }
     }
 
     public sealed class RecentStation
@@ -66,10 +111,13 @@ public sealed class AppSettings
     }
 
     public const int MaxRecentSearches = 20;
-    private readonly string _path;
     private bool _savePending;
 
     public Data Values { get; }
+
+    /// <summary>A new install: when this run started there was no settings file and nothing else of the app's in its
+    /// folder but logs (a listener who used the app before has at least a window position or a queue saved).</summary>
+    public bool IsNew { get; }
 
     public event Action? RecentSearchesChanged;
 
@@ -78,21 +126,30 @@ public sealed class AppSettings
 
     public AppSettings(string path)
     {
-        _path = path;
-        Values = Load(path);
+
+        IsNew = !File.Exists(path) && !HasOtherData(Path.GetDirectoryName(path));
+        // A damaged settings.json is set aside (settings.broken-<time>.json) and the last good version
+        // (settings.json.bak) read instead, else the defaults; it is never written over unseen (JsonFileStore).
+        _file = new JsonFileStore<Data>(path, bytes => JsonSerializer.Deserialize(bytes, AppSettingsJson.Default.Data) ?? new Data());
+        Values = _file.Load() ?? new Data();
     }
 
-    private static Data Load(string path)
+    private readonly JsonFileStore<Data> _file;
+
+    /// <summary>What went wrong reading settings.json at launch, for a notice. Null when it read fine or there was none.</summary>
+    public JsonFileProblem? Problem => _file.Problem;
+
+    private static bool HasOtherData(string? directory)
     {
         try
         {
-            if (File.Exists(path)) return JsonSerializer.Deserialize(File.ReadAllText(path), AppSettingsJson.Default.Data) ?? new Data();
+            return directory is not null && Directory.Exists(directory)
+                && Directory.EnumerateFileSystemEntries(directory).Any(e => !string.Equals(Path.GetFileName(e), "logs", StringComparison.OrdinalIgnoreCase));
         }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Log.Error($"settings: couldn't read, using defaults ({e.GetType().Name})");
+            return true;
         }
-        return new Data();
     }
 
     /// <summary>Saves on the next idle turn, once per burst of changes.</summary>
@@ -109,10 +166,7 @@ public sealed class AppSettings
         _savePending = false;
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            var temp = _path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(Values, AppSettingsJson.Default.Data));
-            File.Move(temp, _path, overwrite: true);
+            _file.Save(JsonSerializer.SerializeToUtf8Bytes(Values, AppSettingsJson.Default.Data));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -132,11 +186,11 @@ public sealed class AppSettings
         RecentSearchesChanged?.Invoke();
     }
 
-    /// <summary>Another device's list (OpenMusic Sync). Doesn't echo back.</summary>
-    public void ReplaceRecentSearches(IReadOnlyList<string> list)
+    public void RemoveRecentSearch(string query)
     {
-        Values.RecentSearches = [.. list.Take(MaxRecentSearches)];
+        if (Values.RecentSearches.RemoveAll(s => string.Equals(s, query, StringComparison.OrdinalIgnoreCase)) == 0) return;
         Save();
+        RecentSearchesChanged?.Invoke();
     }
 
     public void ClearRecentSearches()

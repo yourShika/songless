@@ -59,7 +59,7 @@ struct DownloadsPage: View {
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 8, leading: Metrics.gutter, bottom: 14, trailing: Metrics.gutter))
             if downloads.isOffline {
-                Label("You're offline. Only downloaded songs play.", systemImage: "wifi.slash")
+                Label("You're offline. Downloaded songs still play.", systemImage: "wifi.slash")
                     .font(.subheadline)
                     .foregroundStyle(.secondaryText)
                     .listRowBackground(Color.clear)
@@ -77,7 +77,28 @@ struct DownloadsPage: View {
                     Text("Downloading")
                 }
             }
-            if songs.isEmpty && downloads.waiting.isEmpty {
+            if !downloads.failures.isEmpty {
+                Section {
+                    ForEach(downloads.failures, id: \.track.id) { failure in
+                        FailedRow(track: failure.track, message: failure.message)
+                            .listRowBackground(Color.clear)
+                            .swipeActions {
+                                Button("Remove", systemImage: "xmark", role: .destructive) { downloads.dismissFailure(failure.track) }
+                                Button("Try Again", systemImage: "arrow.clockwise") { downloads.download([failure.track]) }
+                                    .tint(.green)
+                            }
+                    }
+                } header: {
+                    HStack {
+                        Text("Couldn't Download")
+                        Spacer()
+                        Button("Try All Again") { downloads.download(downloads.failures.map(\.track)) }
+                            .font(.subheadline.weight(.semibold))
+                            .textCase(nil)
+                    }
+                }
+            }
+            if songs.isEmpty && downloads.waiting.isEmpty && downloads.failures.isEmpty {
                 TileUnavailableView(title: "No Downloads", symbol: "arrow.down.circle.fill", color: .green,
                                     message: Text("Choose Download in a song's menu to save it on this iPhone. Downloaded songs play without a connection."))
                 .frame(minHeight: 320)
@@ -163,7 +184,7 @@ private struct WaitingRow: View {
                 .frame(width: 48, height: 48)
                 .clipShape(.rect(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 4) {
-                Text(track.title).lineLimit(1)
+                Text(track.displayTitle).lineLimit(1)
                 switch model.downloads.phase(track) {
                 case .downloading(let fraction)?:
                     ProgressView(value: fraction).tint(.green)
@@ -171,7 +192,9 @@ private struct WaitingRow: View {
                     Text(message).font(.caption).foregroundStyle(.red).lineLimit(2)
                 default:
                     Group {
-                        if model.downloads.isExpensive && !model.downloads.overCellular {
+                        if let until = model.downloads.pausedUntil, until > .now {
+                            Text("YouTube asked for a break: downloads go on at \(until.formatted(date: .omitted, time: .shortened))")
+                        } else if model.downloads.isExpensive && !model.downloads.overCellular {
                             Text("Waiting for Wi-Fi")
                         } else {
                             Text("Waiting")
@@ -180,6 +203,26 @@ private struct WaitingRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondaryText)
                 }
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A song that couldn't be downloaded, and why. Swipe for Try Again.
+private struct FailedRow: View {
+    let track: Track
+    let message: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ArtworkView(artwork: track.artwork, points: 48, placeholder: "music.note")
+                .frame(width: 48, height: 48)
+                .clipShape(.rect(cornerRadius: 6))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(track.displayTitle).lineLimit(1)
+                Text(message).font(.caption).foregroundStyle(.red).lineLimit(2)
             }
         }
         .padding(.vertical, 4)

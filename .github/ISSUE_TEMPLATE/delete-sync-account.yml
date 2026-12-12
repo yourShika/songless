@@ -9,7 +9,7 @@ body:
         **Don't write your email address or any other personal information in this issue.** It is public.
         A maintainer will reply here and arrange a private way to confirm which account is yours before deleting it.
 
-        Before you submit: sign out of sync on every device (Settings › Account › Sign Out). That already removes your devices and their synced data from the server; this request also deletes your sign-in account (your email address). See [Privacy](https://github.com/opencoredev/openmusic/blob/main/docs/privacy.md#deleting-your-data).
+        Before you submit: sign out of sync on every Mac (Settings › Account › Sign Out). That already removes your devices and their synced data from the server; this request also deletes your sign-in account (your email address). iPhones and Windows PCs can no longer sign out of the hosted sync: remove them from a Mac's device list (Settings › Account › Remove…) first, or, without a Mac, say here that the account's devices should be removed too. See [Privacy](https://github.com/opencoredev/openmusic/blob/main/docs/privacy.md#deleting-your-data).
         This applies only to the hosted beta server. If you run your own server, you manage its accounts yourself.
   - type: checkboxes
     id: confirm
