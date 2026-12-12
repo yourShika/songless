@@ -285,8 +285,13 @@ struct LanguageSettingsPage: View {
 // MARK: About
 
 struct AboutSettingsPage: View {
+    @Environment(AppModel.self) private var model
+    @State private var checking = false
+    @State private var result: UpdateCheck.Result?
+
     var body: some View {
         Form {
+            if let update = model.availableUpdate { UpdateSection(update: update) }
             Section {
                 VStack(spacing: 10) {
                     SonglessSymbol().frame(width: 84, height: 84)
@@ -296,6 +301,34 @@ struct AboutSettingsPage: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
+            }
+            Section {
+                Button(action: check) {
+                    HStack {
+                        SettingsTile(title: "Check for Updates", symbol: "arrow.triangle.2.circlepath", color: .blue)
+                        Spacer()
+                        if checking { ProgressView() }
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .disabled(checking)
+                NavigationLink(value: SettingsRoute.whatsNew) {
+                    SettingsTile(title: "What's New", symbol: "sparkles", color: .purple)
+                }
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    switch result {
+                    case .upToDate?: Text("Songless is up to date.")
+                    case .failed?: Text("Couldn't check for updates")
+                    case .found(let version)?: Text("Songless \(version) is available")
+                    case nil: EmptyView()
+                    }
+                    if let checked = model.updateCheckedAt {
+                        Text("Last checked \(checked.formatted(.dateTime.day().month().hour().minute().locale(model.locale)))")
+                    }
+                }
+                .foregroundStyle(.secondaryText)
             }
             Section {
                 Text("YouTube Music, Spotify and SoundCloud in one player, with your own playlists across all of them. No account of ours, no server of ours: everything stays on your phone, or on a server you run yourself.")
@@ -322,5 +355,18 @@ struct AboutSettingsPage: View {
             }
         }
         .navigationTitle("About")
+    }
+
+    private func check() {
+        checking = true
+        Task {
+            result = await model.checkForUpdate(force: true)
+            checking = false
+            switch result {
+            case .upToDate?: AccessibilityNotification.Announcement(String(localized: "Songless is up to date.", bundle: .app)).post()
+            case .failed?: AccessibilityNotification.Announcement(String(localized: "Couldn't check for updates", bundle: .app)).post()
+            default: break
+            }
+        }
     }
 }

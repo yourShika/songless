@@ -98,6 +98,15 @@ final class DownloadCenter {
         KeptCollection.save(kept)
     }
 
+    /// A restored backup's list joins the one here; what is new downloads, as after turning Keep Downloaded on.
+    func restoreKept(_ restored: [KeptReference]) {
+        let added = restored.compactMap(KeptCollection.init).filter { !isKept($0) }
+        guard !added.isEmpty else { return }
+        for collection in added where !isKept(collection) { kept.append(collection) }
+        KeptCollection.save(kept)
+        syncKept(force: true)
+    }
+
     /// Loads every kept collection again and queues its new songs. `force`: also within ten minutes of the last time.
     func syncKept(force: Bool = false) {
         guard restored, let hooks, !kept.isEmpty, isOnline else { return }
@@ -802,6 +811,16 @@ nonisolated struct KeptCollection: Codable, Hashable, Sendable {
     static func item(_ item: MediaItem) -> KeptCollection { KeptCollection(item: item, mix: nil) }
     static func mix(_ id: UUID) -> KeptCollection { KeptCollection(item: nil, mix: id) }
 
+    /// As a backup names it; `mixTitle` is a Songless playlist's title. Nil for what can't be kept.
+    func reference(mixTitle: (UUID) -> String?) -> KeptReference? {
+        if let mix { return KeptReference(kind: .mix, providerID: mix.uuidString, title: mixTitle(mix) ?? "") }
+        switch item {
+        case .album(let a)?: return KeptReference(kind: .album, provider: a.provider, providerID: a.providerID, title: a.title)
+        case .playlist(let p)?: return KeptReference(kind: .playlist, provider: p.provider, providerID: p.providerID, title: p.title)
+        default: return nil
+        }
+    }
+
     private static let key = "downloads.kept"
 
     static func load() -> [KeptCollection] {
@@ -811,5 +830,17 @@ nonisolated struct KeptCollection: Codable, Hashable, Sendable {
 
     static func save(_ kept: [KeptCollection]) {
         UserDefaults.standard.set(try? JSONEncoder().encode(kept), forKey: key)
+    }
+}
+
+extension KeptCollection {
+    /// From a backup; nil when it names nothing.
+    nonisolated init?(_ kept: KeptReference) {
+        guard kept.isValid else { return nil }
+        switch kept.kind {
+        case .mix: self = .mix(UUID(uuidString: kept.providerID)!)
+        case .album: self = .item(.album(Album(providerID: kept.providerID, provider: kept.provider!, title: kept.title)))
+        case .playlist: self = .item(.playlist(Playlist(providerID: kept.providerID, provider: kept.provider!, title: kept.title)))
+        }
     }
 }

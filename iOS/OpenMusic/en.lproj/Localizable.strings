@@ -1330,3 +1330,18 @@
 "Shuffle & Discover: a new song that fits after every one or two." = "Shuffle & Discover: a new song that fits after every one or two.";
 "Shuffle +" = "Shuffle +";
 "Discovered for you" = "Discovered for you";
+
+/* Updates, sign-in check */
+"YouTube changed something. Songless needs an update." = "YouTube changed something. Songless needs an update.";
+"Check your YouTube Music sign-in" = "Check your YouTube Music sign-in";
+"Check your sign-in" = "Check your sign-in";
+"YouTube didn't confirm this sign-in. It stays saved. Check again, or sign in again if your library doesn't load." = "YouTube didn't confirm this sign-in. It stays saved. Check again, or sign in again if your library doesn't load.";
+"Check Again" = "Check Again";
+"Sign In Again" = "Sign In Again";
+"Last checked %@" = "Last checked %@";
+"Songless is up to date." = "Songless is up to date.";
+"What's New" = "What's New";
+"Show All Changes" = "Show All Changes";
+"Couldn't load the list of changes." = "Couldn't load the list of changes.";
+"Check for Updates" = "Check for Updates";
+"Couldn't check for updates" = "Couldn't check for updates";

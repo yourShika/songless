@@ -72,9 +72,7 @@ struct HubDevicesSheet: View {
                     } actions: {
                         Button("Set Up Devices & Hub") {
                             dismiss()
-                            model.isNowPlayingPresented = false
-                            model.settingsPath = [.hub]
-                            model.isSettingsPresented = true
+                            model.openSettings([.hub])
                         }
                         .buttonStyle(.borderedProminent)
                     }

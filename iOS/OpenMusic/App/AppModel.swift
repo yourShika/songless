@@ -79,6 +79,10 @@ final class AppModel {
     var canvasRevision = 0
     /// A newer Songless in the SideStore source (`UpdateCheck`).
     var availableUpdate: AvailableUpdate?
+    /// When the source was last asked.
+    var updateCheckedAt = UpdateCheck.lastCheck
+    /// The notes of the version running since an update: shown once.
+    var whatsNew: ReleaseNotes?
     #if DEBUG
     /// Snapshot runs: a real YouTube Music provider for the Canvas check, beside the sample-data ones.
     @ObservationIgnored var debugYouTube: YouTubeMusicProvider?
@@ -92,6 +96,8 @@ final class AppModel {
     var nowPlayingMode: NowPlayingMode = .artwork
     var isSettingsPresented = false
     var settingsPath: [SettingsRoute] = []
+    /// Settings was asked for under a full-screen cover (`openSettings`).
+    @ObservationIgnored private var settingsAfterCover = false
     /// The provider whose sign-in sheet is up.
     var signInProvider: ProviderID?
     var toast: Toast?
@@ -280,6 +286,12 @@ final class AppModel {
     /// Restores sessions and the saved queue, then starts Now Playing, the audio session and persistence.
     func launch() async {
         CrashReports.shared.start()
+        YouTubePageCheck.onChange = { [weak self] in
+            Task { @MainActor in
+                self?.show(Toast(text: String(localized: "YouTube changed something. Songless needs an update.", bundle: .app),
+                                 symbol: "exclamationmark.triangle.fill"), seconds: 5)
+            }
+        }
         // iOS volume is the system volume (buttons, Control Center, MPVolumeView); the player stays at full.
         playback.settings.volume = 1
         if options.mock { await playback.persistence.store.clear() }
@@ -301,6 +313,7 @@ final class AppModel {
             self.player.isPrivate = self.privateSession.isOn
             self.discord?.privacyChanged()
         }
+        let usedBefore = FirstRun.wasAnswered()
         // The first-run flow, decided from what is on this iPhone before any network: a fresh install shows it, one
         // that answered it (or the welcome before it) or restored a service sign-in doesn't. Snapshot runs choose
         // their own screen.
@@ -318,7 +331,16 @@ final class AppModel {
         backfillSpotifyHistory()
         startDownloads()
         replaceLyricCanvases()
+        restoreFoundUpdate()
+        showWhatsNew(usedBefore: usedBefore)
         Task { await checkForUpdate() }
+        noteSignInCheck()
+    }
+
+    /// Once per run: YouTube didn't confirm the saved sign-in at launch. It stays; its page in Settings has Check Again.
+    private func noteSignInCheck() {
+        guard firstRun == nil, (provider(.youtubeMusic) as? YouTubeMusicProvider)?.signInNeedsCheck == true else { return }
+        show(Toast(text: String(localized: "Check your YouTube Music sign-in", bundle: .app), symbol: "person.crop.circle.badge.exclamationmark"), seconds: 5)
     }
 
     private func startDiscord() {
@@ -345,8 +367,33 @@ final class AppModel {
     /// The first-run flow finished or was skipped: Home, and the flow never comes back by itself.
     func finishFirstRun() {
         FirstRun.markFinished()
+        hub?.pendingLink = nil
         firstRun = nil
         tab = .home
+    }
+
+    /// Opens Settings at `path`. Now Playing closes first, and Settings comes once the full-screen cover (Now Playing,
+    /// or the first run) has really gone: a sheet asked for under one never shows.
+    func openSettings(_ path: [SettingsRoute]) {
+        settingsPath = path
+        guard isNowPlayingPresented || firstRun != nil else {
+            isSettingsPresented = true
+            return
+        }
+        settingsAfterCover = true
+        isNowPlayingPresented = false
+        // Should the cover go without a word.
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            if !isNowPlayingPresented, firstRun == nil { coverDismissed() }
+        }
+    }
+
+    /// A full-screen cover has gone (`RootView`).
+    func coverDismissed() {
+        guard settingsAfterCover else { return }
+        settingsAfterCover = false
+        isSettingsPresented = true
     }
 
     // MARK: Providers
