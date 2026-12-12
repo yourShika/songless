@@ -45,23 +45,58 @@ public sealed partial class HubService
         if (!IsCurrent(client, library)) return 0;
         try
         {
-            return await library.SendSharedAsync(() => client.ServerNow, async records =>
-            {
-                StillShared(client, library);
-                if (await PutOrRefusedAsync(client, library, records)) return records;
-                // It refuses a message as a whole: the others go on their own.
-                var taken = new List<SharedRecord>();
-                if (records.Count > 1)
-                    foreach (var record in records)
-                        if (await PutOrRefusedAsync(client, library, [record])) taken.Add(record);
-                Log.Info($"hub: library: the hub refused {records.Count - taken.Count} record(s)");
-                return taken;
-            });
+            return await library.SendSharedAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records));
         }
         catch (Exception e)
         {
             Log.Info($"hub: library: sending records: {e.Message}");
             return 0;
+        }
+    }
+
+    /// <summary>Returns the ones the hub took.</summary>
+    private async Task<IReadOnlyList<SharedRecord>> PutTogetherAsync(HubClient client, LibrarySync library, IReadOnlyList<SharedRecord> records)
+    {
+        StillShared(client, library);
+        if (await PutOrRefusedAsync(client, library, records)) return records;
+        // It refuses a message as a whole: the others go on their own.
+        var taken = new List<SharedRecord>();
+        if (records.Count > 1)
+            foreach (var record in records)
+                if (await PutOrRefusedAsync(client, library, [record])) taken.Add(record);
+        Log.Info($"hub: library: the hub refused {records.Count - taken.Count} record(s)");
+        return taken;
+    }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _bulkTimer;
+
+    /// <summary>Measurements (beats, silence) follow everything else a few at a time, and only over the local network; away
+    /// from home they wait on this PC.</summary>
+    private void SendBulkLater(LibrarySync library)
+    {
+        if (!library.HasBulk || _sharedWaits || !LocalNetwork.IsLocal(Address) || _bulkTimer is { IsRunning: true }) return;
+        if (_bulkTimer is null)
+        {
+            _bulkTimer = _ui.CreateTimer();
+            _bulkTimer.Interval = SharedRecordStore.BulkPause;
+            _bulkTimer.IsRepeating = false;
+            _bulkTimer.Tick += (_, _) => _ = SendBulkAsync();
+        }
+        _bulkTimer.Start();
+    }
+
+    private async Task SendBulkAsync()
+    {
+        if (_client is not { State: HubConnectionState.Connected, HasLibrary: true } client || _library is not { } library || !SharesLibrary) return;
+        // Whatever runs now comes first; its end asks again.
+        if (_catchingUp || _pushing || GameMode.HoldsBack(() => SendBulkLater(library))) return;
+        try
+        {
+            if (await library.SendBulkAsync(() => client.ServerNow, records => PutTogetherAsync(client, library, records))) SendBulkLater(library);
+        }
+        catch (Exception e)
+        {
+            Log.Info($"hub: library: sending measurements: {e.Message}");
         }
     }
 

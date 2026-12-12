@@ -745,6 +745,7 @@ public sealed partial class HubService
         var shared = _sharedWaits ? 0 : await PutSharedAsync(client, library);
         if (mixes > 0 || plays > 0 || transitions > 0 || shared > 0)
             Log.Info($"hub: library: sent {mixes} playlist change(s), {plays} play(s), {transitions} transition change(s) and {shared} other change(s)");
+        SendBulkLater(library);
     }
 
     /// <summary>Sends records in order. One the hub refuses is left out and the rest go on. Returns how many it took.</summary>

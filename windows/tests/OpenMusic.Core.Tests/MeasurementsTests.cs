@@ -1,0 +1,210 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using OpenMusic.Core.Library;
+
+namespace OpenMusic.Core.Tests;
+
+/// <summary>What one device measured in a song, for the others (collections <c>beats</c> and <c>silence</c>). Swift twin:
+/// Tests/SonglessHubKitTests/MeasurementsTests.swift; the cases are Tests/SonglessLogicTests/Fixtures/measurements.json.</summary>
+public class MeasurementsTests
+{
+    private static readonly JsonNode Cases = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "swift", "measurements.json")))!;
+
+    private static T Read<T>(JsonNode json, SharedSpec<T> spec) where T : class => json.Deserialize(spec.Type)!;
+    private static GridRecord Grid(JsonNode json) => Read(new JsonObject { ["v"] = 1, ["by"] = "ios", ["intro"] = json.DeepClone() }, MeasurementSharing.Beats).Intro!;
+
+    [Fact]
+    public void ARecordIsReadAsOnTheIPhone()
+    {
+        foreach (var one in Cases["beats"]!.AsArray())
+        {
+            var record = Read(one!["json"]!, MeasurementSharing.Beats);
+            Assert.True((bool)one["usable"]! == (record.Info is not null), (string)one["name"]!);
+            if (one["energy"] is { } energy)
+                foreach (var (expected, actual) in energy.AsArray().Zip(record.Info!.Intro!.Energy)) Assert.Equal((double)expected!, actual, 3);
+            if (record.Info is { } info)
+                Assert.Equal(SharedLedger.Canonical(one["json"]), SharedLedger.Canonical(JsonSerializer.SerializeToNode(BeatsRecord.Of(info, record.By), MeasurementSharing.Beats.Type)));
+        }
+    }
+
+    [Fact]
+    public void TheAppsFindOutHowFarApartTheyAre()
+    {
+        static BeatsRecord Song(JsonNode pair, int at, string by) => BeatsRecord.Of(new FlowInfo
+        {
+            Intro = new BeatGrid { FirstBeat = (double)pair[at]!, Bpm = (double)pair[at + 2]!, Confidence = (double)pair[4]! },
+        }, by);
+        foreach (var one in Cases["offsets"]!.AsArray())
+        {
+            var offsets = BeatOffsets.Between(one!["pairs"]!.AsArray().Select(p => (Song(p!, 0, Measured.IPhone), Song(p!, 1, Measured.Windows))));
+            Assert.Null(offsets.Tail);
+            if (one["offset"] is { } expected) Assert.True(offsets.Intro is { } o && Math.Abs(o - (double)expected) < 0.0002, $"{one["name"]}: {offsets.Intro}");
+            else Assert.Null(offsets.Intro);
+        }
+    }
+
+    [Fact]
+    public void TimesMoveTogether()
+    {
+        foreach (var one in Cases["earlier"]!.AsArray())
+        {
+            var grid = Grid(one!["grid"]!).Earlier((double)one["by"]!).Grid!;
+            Assert.Equal((double)one["firstBeat"]!, grid.FirstBeat, 3);
+            Assert.Equal((int)one["barPhase"]!, grid.BarPhase);
+            Assert.Equal((int)one["beats"]!, grid.Energy.Length);
+        }
+    }
+
+    [Fact]
+    public void SilenceOfTheOtherAppNeverCutsCloser()
+    {
+        foreach (var one in Cases["silence"]!.AsArray())
+        {
+            var info = Read(one!["json"]!, MeasurementSharing.Silences).For((string)one["device"]!);
+            if (one["used"] is not { } used)
+            {
+                Assert.Null(info);
+                continue;
+            }
+            double?[] expected = [.. used.AsArray().Select(v => (double?)v)];
+            foreach (var (a, b) in expected.Zip([info!.Leading, info.Trailing, info.SoundEnd])) Assert.True(a is null == b is null && Math.Abs((a ?? 0) - (b ?? 0)) < 0.0001, (string)one["name"]!);
+        }
+    }
+
+    private static FlowInfo Beat(double first, double bpm = 120) => new()
+    {
+        Intro = new BeatGrid { Bpm = bpm, FirstBeat = first, Confidence = 0.8, Energy = [0.1f, 0.2f] }, Lead = 0.3, Length = 200,
+    };
+
+    private static Track Song(string id, ProviderId provider = ProviderId.YouTubeMusic) => new() { Provider = provider, ProviderID = id, Title = $"Song {id}" };
+
+    private sealed class Device
+    {
+        public readonly Dictionary<string, FlowInfo> Own = [];
+        public readonly SharedRecordStore Store;
+        public readonly MeasurementSharing Sharing;
+        public bool IsPrivate { get; set; }
+
+        public Device(string kind)
+        {
+            Store = new SharedRecordStore(null, now: () => 1_773_518_400_000) { IsPrivate = () => IsPrivate };
+            Sharing = new(Store, kind, run => run(), t => t.Provider == ProviderId.Spotify ? null : t.Id, id => Own.GetValueOrDefault(id));
+            Store.Adopt("hub", seen: 0);
+        }
+
+        public void Measure(Track track, FlowInfo info)
+        {
+            Own[track.Id] = info;
+            Sharing.Share(track, info, null);
+        }
+
+        public void SendTo(Device other)
+        {
+            var records = Store.Pending(1_773_518_400_000, limit: int.MaxValue, bulk: true);
+            other.Store.Apply(records);
+            Store.Sent(records);
+        }
+    }
+
+    [Fact]
+    public void ASongIsMeasuredOnceForAllDevices()
+    {
+        var (phone, tablet, pc) = (new Device(Measured.IPhone), new Device(Measured.IPhone), new Device(Measured.Windows));
+        for (var i = 0; i < 5; i++) phone.Measure(Song($"s{i}"), Beat(0.5 + i * 0.01));
+        Assert.Equal(5, phone.Store.Get(MeasurementSharing.Beats).Count);
+        // They don't go with the rest, which is sent at once and everywhere.
+        Assert.Empty(phone.Store.Pending(1_773_518_400_000));
+        Assert.True(phone.Store.HasBulk);
+        phone.Store.Adopt("hub", 0);
+        phone.SendTo(tablet);
+        var resent = phone.Store.Get(MeasurementSharing.Beats).All.Select(p => new SharedRecord("beats", p.Key, 1_773_518_400_000, false,
+            JsonSerializer.SerializeToNode(p.Value, MeasurementSharing.Beats.Type))).ToList();
+        pc.Store.Apply(resent);
+
+        // The same app: as it is.
+        Assert.Equal(0.5, tablet.Sharing.BeatsOf(Song("s0"))!.Intro!.FirstBeat);
+        // The other app: the tempo can be shown, the beat isn't mixed on until three songs say how far apart the apps are.
+        Assert.Equal(120, pc.Sharing.ShownBeatsOf(Song("s0"))!.Intro!.Bpm);
+        Assert.Null(pc.Sharing.BeatsOf(Song("s4")));
+        for (var i = 0; i < 3; i++) pc.Measure(Song($"s{i}"), Beat(0.454 + i * 0.01));
+        Assert.Equal(0.494, pc.Sharing.BeatsOf(Song("s4"))!.Intro!.FirstBeat, 3);
+        Assert.Equal(0.254, pc.Sharing.BeatsOf(Song("s4"))!.Lead, 3);
+        // What is there isn't replaced, and nothing goes back.
+        Assert.Equal("ios", pc.Store.Get(MeasurementSharing.Beats).Get("youtubeMusic:s0")!.By);
+        Assert.False(pc.Store.HasBulk);
+        Assert.Null(pc.Sharing.BeatsOf(Song("s4", ProviderId.SoundCloud)));
+        Assert.Null(pc.Sharing.BeatsOf(Song("s4", ProviderId.Spotify)));
+    }
+
+    [Fact]
+    public void NothingIsSharedFromAPrivateSession()
+    {
+        var pc = new Device(Measured.Windows) { IsPrivate = true };
+        pc.Measure(Song("a"), Beat(0.5));
+        pc.Sharing.Share(Song("a"), null, new SilenceInfo(1, 2));
+        Assert.Equal(0, pc.Store.Get(MeasurementSharing.Beats).Count + pc.Store.Get(MeasurementSharing.Silences).Count);
+        // Played again later, openly: now it is.
+        pc.IsPrivate = false;
+        pc.Sharing.Share(Song("a"), pc.Own["youtubeMusic:a"], null);
+        Assert.Equal(1, pc.Store.Get(MeasurementSharing.Beats).Count);
+        // In no backup: they can be measured again.
+        Assert.DoesNotContain(pc.Store.Backup()?.Select(p => p.Key) ?? [], name => name is "beats" or "silence");
+    }
+
+    [Fact]
+    public void AWholeFilesSilenceReplacesAStreamsPieces()
+    {
+        var pc = new Device(Measured.Windows);
+        var silences = pc.Store.Get(MeasurementSharing.Silences);
+        pc.Sharing.Share(Song("a"), null, new SilenceInfo(1, 2));
+        pc.Sharing.Share(Song("a"), null, new SilenceInfo(1.1, 2.1));
+        Assert.Equal(1, silences.Get("youtubeMusic:a")!.Leading);
+        pc.Sharing.Share(Song("a"), null, new SilenceInfo(1.1, 2.1, 180, 182.1));
+        Assert.Equal(180, silences.Get("youtubeMusic:a")!.SoundEnd);
+        pc.Sharing.Share(Song("a"), null, new SilenceInfo(1, 2));
+        Assert.Equal(1.1, pc.Sharing.SilenceOf(Song("a"))!.Leading);
+    }
+
+    [Fact]
+    public async Task MeasurementsGoAFewAtATime()
+    {
+        var pc = new Device(Measured.Windows);
+        for (var i = 0; i < 150; i++) pc.Measure(Song($"{i}"), Beat(0.5));
+        var sizes = new List<int>();
+        Task<IReadOnlyList<SharedRecord>> Put(IReadOnlyList<SharedRecord> records)
+        {
+            sizes.Add(records.Count);
+            return Task.FromResult(records);
+        }
+        Assert.Equal(0, await pc.Store.SendAsync(() => 1_773_518_400_000, Put));
+        Assert.True(await pc.Store.SendBulkAsync(() => 1_773_518_400_000, Put));
+        Assert.False(await pc.Store.SendBulkAsync(() => 1_773_518_400_000, Put));
+        Assert.Equal([SharedRecordStore.BulkPerPut, 50], sizes);
+    }
+
+    private sealed class Decoder : IFlowDecoder
+    {
+        public int Asked;
+
+        public Task<FlowAudio?> DecodeAsync(Track track, CancellationToken ct)
+        {
+            Asked++;
+            return Task.FromResult<FlowAudio?>(null);
+        }
+    }
+
+    /// <summary>The analyzer doesn't fetch a song another device measured.</summary>
+    [Fact]
+    public async Task TheAnalyzerTakesWhatOthersMeasured()
+    {
+        var decoder = new Decoder();
+        var analyzer = new FlowAnalyzer(null, decoder) { Others = t => t.ProviderID == "a" ? Beat(0.5) : null, OthersToShow = t => t.ProviderID == "b" ? Beat(0.6) : null };
+        Assert.Equal(0.5, (await analyzer.InfoAsync(Song("a")))!.Intro!.FirstBeat);
+        Assert.Equal(0.5, analyzer.Cached(Song("a"))!.Intro!.FirstBeat);
+        Assert.Equal(0, decoder.Asked);
+        Assert.Equal(0.6, analyzer.Shown(Song("b"))!.Intro!.FirstBeat);
+        Assert.Null(analyzer.Cached(Song("b")));
+        Assert.Null(await analyzer.InfoAsync(Song("b")));
+        Assert.Equal(1, decoder.Asked);
+    }
+}

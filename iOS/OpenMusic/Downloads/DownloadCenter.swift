@@ -594,7 +594,7 @@ final class DownloadCenter {
             if (try? FileManager.default.copyItem(at: clip, to: target)) != nil { canvasFile = name }
         }
         await ArtworkPipeline.shared.pin(job.track.artwork)
-        await SilenceAnalyzer.shared.measureDownloaded(destination)
+        await SilenceAnalyzer.shared.measureDownloaded(destination, audioID: (job.source ?? job.track).id)
         let song = DownloadedSong(track: job.track, source: job.source, file: file, bytes: bytes,
                                   loudnessDB: plan.loudnessDB, duration: plan.duration ?? length,
                                   lyrics: lyrics, lyricsSaved: lyricsSaved, canvasFile: canvasFile)

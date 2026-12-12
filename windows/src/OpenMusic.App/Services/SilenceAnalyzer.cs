@@ -36,7 +36,15 @@ public sealed class SilenceAnalyzer
         }
     }
 
-    public SilenceInfo? Cached(Track track)
+    /// <summary>Another device's measurement of a song that wasn't measured here (<see cref="OpenMusic.Core.Library.MeasurementSharing"/>).</summary>
+    public Func<Track, SilenceInfo?>? Others { get; set; }
+    /// <summary>A song was measured here (on the thread pool).</summary>
+    public Action<Track, SilenceInfo>? OnMeasured { get; set; }
+
+    public SilenceInfo? Cached(Track track) => Own(track) ?? Others?.Invoke(track);
+
+    /// <summary>What was measured on this PC itself.</summary>
+    public SilenceInfo? Own(Track track)
     {
         lock (_lock) return _results.GetValueOrDefault(track.Id);
     }
@@ -44,6 +52,7 @@ public sealed class SilenceAnalyzer
     /// <summary>The song's measurement: kept, or measured now (one measurement per song at a time). Null when it can't be.</summary>
     public Task<SilenceInfo?> InfoAsync(Track track)
     {
+        if (Own(track) is null && Others?.Invoke(track) is { } other) return Task.FromResult<SilenceInfo?>(other);
         lock (_lock)
         {
             if (_results.TryGetValue(track.Id, out var hit)) return Task.FromResult<SilenceInfo?>(hit);
@@ -95,6 +104,7 @@ public sealed class SilenceAnalyzer
         {
             Log.Info(FormattableString.Invariant($"silence: {track.Title}: silent start {info.Leading:F2} s, quiet end {(info.Trailing is { } t ? t.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " s" : "?")}"));
             ScheduleSave();
+            OnMeasured?.Invoke(track, info);
         }
         return info;
     }

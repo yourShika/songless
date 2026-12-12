@@ -1,3 +1,4 @@
+import Foundation
 import OpenMusicCore
 import SonglessHubKit
 import YouTubeMusicKit
@@ -12,6 +13,7 @@ final class SettingSharing {
     var trims: SongRecordSharing<TrimRecord>?
     var canvases: CanvasSharing?
     var equalizer: EqualizerSharing?
+    var measurements: MeasurementSharing?
 }
 
 extension AppModel {
@@ -62,6 +64,7 @@ extension AppModel {
         })
         sharing.equalizer = shared
         equalizer.onChange = { shared.changed() }
+        startMeasurementSharing()
     }
 
     /// Canvases chosen on another device; nil: back to automatic. As a restored backup's, the chosen stretch is cut when the

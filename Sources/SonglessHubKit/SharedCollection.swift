@@ -21,14 +21,18 @@ public struct SharedSpec<Value: Codable & Sendable>: Sendable {
     /// written, except by hand (`set(_:for:byHand:)`).
     public let isAutomatic: Bool
     public let isInBackup: Bool
+    /// Many and never urgent (measurements): sent last, a few at a time, and only while the hub is reached over the local
+    /// network (`SharedRecordStore.sendBulk`).
+    public let isBulk: Bool
 
     /// - Parameter name: at most 32 characters, the same on both apps.
-    public init(_ name: String, cap: Int, whenFull: WhenFull = .dropOldest, isAutomatic: Bool = false, isInBackup: Bool = true) {
+    public init(_ name: String, cap: Int, whenFull: WhenFull = .dropOldest, isAutomatic: Bool = false, isInBackup: Bool = true, isBulk: Bool = false) {
         self.name = name
         self.cap = cap
         self.whenFull = whenFull
         self.isAutomatic = isAutomatic
         self.isInBackup = isInBackup
+        self.isBulk = isBulk
     }
 }
 
@@ -81,6 +85,7 @@ public class AnySharedCollection {
 
     @ObservationIgnored let refusesWhenFull: Bool
     @ObservationIgnored let isAutomatic: Bool
+    @ObservationIgnored let isBulk: Bool
     @ObservationIgnored let url: URL?
     @ObservationIgnored unowned let store: SharedRecordStore
     /// Use `load()` first.
@@ -90,13 +95,14 @@ public class AnySharedCollection {
     @ObservationIgnored private var readProblem: SharedFileProblem?
     @ObservationIgnored private var observers: [UUID: @MainActor (SharedChange) -> Void] = [:]
 
-    fileprivate init(name: String, cap: Int, refusesWhenFull: Bool, isAutomatic: Bool, isInBackup: Bool, store: SharedRecordStore,
+    fileprivate init(name: String, cap: Int, refusesWhenFull: Bool, isAutomatic: Bool, isInBackup: Bool, isBulk: Bool, store: SharedRecordStore,
                      url: URL?, files: any SharedRecordFiles, decodeAll: @escaping @Sendable (SharedLedger) -> any Sendable) {
         self.name = name
         self.cap = cap
         self.refusesWhenFull = refusesWhenFull
         self.isAutomatic = isAutomatic
         self.isInBackup = isInBackup
+        self.isBulk = isBulk
         self.store = store
         self.url = url
         guard let url else { return }
@@ -265,7 +271,7 @@ public final class SharedCollection<Value: Codable & Sendable>: AnySharedCollect
 
     init(_ spec: SharedSpec<Value>, store: SharedRecordStore, url: URL?, files: any SharedRecordFiles) {
         super.init(name: spec.name, cap: spec.cap, refusesWhenFull: spec.whenFull == .refuse, isAutomatic: spec.isAutomatic,
-                   isInBackup: spec.isInBackup, store: store, url: url, files: files) { ledger in
+                   isInBackup: spec.isInBackup, isBulk: spec.isBulk, store: store, url: url, files: files) { ledger in
             ledger.records.compactMapValues { try? $0.data.decode(Value.self) }
         }
     }

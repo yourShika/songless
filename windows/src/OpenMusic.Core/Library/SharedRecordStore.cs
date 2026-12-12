@@ -32,6 +32,8 @@ public sealed class SharedRecordStore
         SongSettings.Speed,
         SongSettings.Canvas,
         SongSettings.Setting,
+        MeasurementSharing.Beats,
+        MeasurementSharing.Silences,
         // shared-collections:end
     ];
 
@@ -192,14 +194,16 @@ public sealed class SharedRecordStore
     /// <see cref="Declared"/>, the oldest change first. Call <see cref="Sent"/> with what it took.</summary>
     /// <param name="hubNow">The hub's clock, Unix ms.</param>
     /// <param name="except">What it refused.</param>
-    internal List<SharedRecord> Pending(long hubNow, IReadOnlySet<(string, string)>? except = null, int limit = RecordsPerPut)
+    /// <param name="bulk">The collections that wait for the local network (<see cref="SharedSpec.IsBulk"/>) instead of the
+    /// others.</param>
+    internal List<SharedRecord> Pending(long hubNow, IReadOnlySet<(string, string)>? except = null, int limit = RecordsPerPut, bool bulk = false)
     {
         var records = new List<SharedRecord>();
         var bytes = 0;
         foreach (var collection in _collections)
         {
             var ledger = collection.Ledger;
-            if (ledger.Pending.Count == 0) continue;
+            if (ledger.Pending.Count == 0 || collection.IsBulk != bulk) continue;
             ledger.CorrectDates(hubNow);
             Touched(collection);
             foreach (var (id, at, json) in ledger.ToSend())
@@ -243,6 +247,25 @@ public sealed class SharedRecordStore
             refused.UnionWith(records.Select(r => (r.Collection, r.Id)).Except(taken.Select(r => (r.Collection, r.Id))));
         }
         return count;
+    }
+
+    /// <summary>So many measurements go at once, with a pause in between (<see cref="BulkPause"/>): a hub on a small
+    /// computer takes them beside everything else.</summary>
+    public const int BulkPerPut = 100;
+    public static readonly TimeSpan BulkPause = TimeSpan.FromSeconds(10);
+
+    /// <summary>Whether measurements wait to be sent.</summary>
+    public bool HasBulk => _collections.Any(c => c.IsBulk && c.Ledger.Pending.Count > 0);
+
+    /// <summary>Sends the next few measurements the hub doesn't have. True when more wait: call it again after
+    /// <see cref="BulkPause"/>. Ones the hub refuses wait for the next connection.</summary>
+    public async Task<bool> SendBulkAsync(Func<long> hubNow, Func<IReadOnlyList<SharedRecord>, Task<IReadOnlyList<SharedRecord>>> put)
+    {
+        var records = Pending(hubNow(), limit: BulkPerPut, bulk: true);
+        if (records.Count == 0) return false;
+        var taken = await put(records);
+        Sent(taken);
+        return taken.Count > 0 && HasBulk;
     }
 
     // MARK: Saving

@@ -1,0 +1,298 @@
+using System.Text.Json.Serialization;
+
+namespace OpenMusic.Core.Library;
+
+// Port of Sources/SonglessHubKit/Measurements.swift: what one device measured in a song (Flow's beats, Skip Silence's
+// silence), as the hub carries it for the others (hub/PROTOCOL.md 7a, collections "beats" and "silence"). Both run the cases
+// in Tests/SonglessLogicTests/Fixtures/measurements.json.
+
+/// <summary>Who measured, and how.</summary>
+public static class Measured
+{
+    /// <summary>Raise these when the analyzers (BeatAnalyzer, Silence) find something else in the same song, on both apps
+    /// together: a measurement of another version isn't used, and an older one is replaced.</summary>
+    public const int BeatsVersion = 1, SilenceVersion = 1;
+    public const string IPhone = "ios", Windows = "windows";
+}
+
+/// <summary>A <see cref="BeatGrid"/>, small enough to share.</summary>
+public sealed record GridRecord
+{
+    [JsonConverter(typeof(SharedNumber))] public double? Bpm { get; init; }
+    [JsonConverter(typeof(SharedNumber))] public double? FirstBeat { get; init; }
+    [JsonConverter(typeof(SharedNumber))] public double? BarPhase { get; init; }
+    [JsonConverter(typeof(SharedNumber))] public double? Confidence { get; init; }
+    /// <summary>One byte a beat, base64: the square root of its loudness (so quiet beats keep their detail), 255 for 1.</summary>
+    public string? Energy { get; init; }
+
+    public static GridRecord? Of(BeatGrid? grid) => grid is null ? null : new()
+    {
+        Bpm = Math.Round(grid.Bpm, 4), FirstBeat = Math.Round(grid.FirstBeat, 4), BarPhase = grid.BarPhase, Confidence = Math.Round(grid.Confidence, 3),
+        Energy = Convert.ToBase64String([.. grid.Energy.Select(e => (byte)Math.Round(Math.Sqrt(Math.Clamp(float.IsFinite(e) ? e : 0, 0, 1)) * 255, MidpointRounding.AwayFromZero))]),
+    };
+
+    /// <summary>Null when it isn't a beat anyone could have measured.</summary>
+    [JsonIgnore]
+    public BeatGrid? Grid
+    {
+        get
+        {
+            if (Bpm is not (>= 30 and <= 400) || FirstBeat is not (>= 0 and <= 86_400) || BarPhase is not (>= 0 and < 4) || Confidence is not (>= 0 and <= 1)
+                || Energy is not { Length: <= 4000 }) return null;
+            var bytes = new byte[Energy.Length];
+            if (!Convert.TryFromBase64String(Energy, bytes, out var count)) return null;
+            return new BeatGrid
+            {
+                Bpm = Bpm.Value, FirstBeat = FirstBeat.Value, BarPhase = (int)BarPhase.Value, Confidence = Confidence.Value,
+                Energy = [.. bytes.Take(count).Select(b => b / 255f * (b / 255f))],
+            };
+        }
+    }
+
+    [JsonIgnore] internal bool IsTrusted => Bpm >= 30 && Confidence >= BeatAnalyzer.MinConfidence;
+
+    /// <summary>Every time <paramref name="offset"/> seconds earlier. A beat that would come before the song goes.</summary>
+    internal GridRecord Earlier(double offset)
+    {
+        if (Grid is not { } grid) return this;
+        var (first, phase, energy) = (grid.FirstBeat - offset, grid.BarPhase, grid.Energy);
+        if (first < 0)
+        {
+            (first, phase) = (first + grid.Period, (phase + 3) % 4);
+            energy = energy.Length > 0 ? energy[1..] : energy;
+        }
+        return Of(grid with { FirstBeat = Math.Max(0, first), BarPhase = phase, Energy = energy })!;
+    }
+}
+
+/// <summary>A song's beats as a device measured them (id: the audio's, `provider:trackId`).</summary>
+public sealed record BeatsRecord
+{
+    public required int V { get; init; }
+    /// <summary><see cref="Measured.IPhone"/> or <see cref="Measured.Windows"/>: their decoders may start a song some
+    /// milliseconds apart (<see cref="BeatOffsets"/>).</summary>
+    public required string By { get; init; }
+    public GridRecord? Intro { get; init; }
+    public GridRecord? Tail { get; init; }
+    [JsonConverter(typeof(SharedNumber))] public double? Lead { get; init; }
+    [JsonConverter(typeof(SharedNumber))] public double? Length { get; init; }
+
+    public static BeatsRecord Of(FlowInfo info, string by) => new()
+    {
+        V = Measured.BeatsVersion, By = by, Intro = GridRecord.Of(info.Intro), Tail = GridRecord.Of(info.Tail), Lead = Math.Round(info.Lead, 4),
+        Length = info.Length is { } length ? Math.Round(length, 3) : null,
+    };
+
+    /// <summary>Null when it can't be used (another version of the analyzer, a beat that can't be one).</summary>
+    [JsonIgnore]
+    public FlowInfo? Info => V != Measured.BeatsVersion || Intro is not null && Intro.Grid is null || Tail is not null && Tail.Grid is null ? null
+        : new FlowInfo { Intro = Intro?.Grid, Tail = Tail?.Grid, Lead = Math.Max(0, Lead ?? 0), Length = Length is > 0 ? Length : null };
+
+    /// <summary>The other app's measurement in this one's time, or null while a beat's offset isn't known: mixed on a beat that
+    /// is off, two songs would gallop.</summary>
+    public BeatsRecord? InTimeOf(BeatOffsets offsets)
+    {
+        if (Intro is { IsTrusted: true } && offsets.Intro is null || Tail is { IsTrusted: true } && offsets.Tail is null) return null;
+        return this with
+        {
+            Intro = Intro?.Earlier(offsets.Intro ?? 0), Tail = Tail?.Earlier(offsets.Tail ?? 0),
+            Lead = Math.Round(Math.Max(0, (Lead ?? 0) - (offsets.Intro ?? 0.05)), 4),
+        };
+    }
+}
+
+/// <summary>
+/// How much later the other app puts a beat than this one, in seconds, at a song's start and at its end. The analysis is the
+/// same on both, but each decoder has its own idea of where the first sample is, and that is the same for every song of a
+/// service: so it is found by comparing songs both have measured, and counts once three of them agree within 12 ms.
+/// </summary>
+public readonly record struct BeatOffsets(double? Intro, double? Tail)
+{
+    public const int Needed = 3;
+    public const double Tolerance = 0.012;
+
+    /// <param name="pairs">The same songs, measured by the other app and by this one.</param>
+    public static BeatOffsets Between(IEnumerable<(BeatsRecord Other, BeatsRecord Own)> pairs)
+    {
+        var all = pairs.Where(p => p.Other.V == Measured.BeatsVersion && p.Own.V == Measured.BeatsVersion).ToList();
+        return new BeatOffsets(Agreed(all.Select(p => Apart(p.Other.Intro, p.Own.Intro))), Agreed(all.Select(p => Apart(p.Other.Tail, p.Own.Tail))));
+    }
+
+    /// <summary>How far the beats are apart, at most half a beat. Null when they can't be compared: no clear beat, or another
+    /// tempo was found.</summary>
+    private static double? Apart(GridRecord? other, GridRecord? own)
+    {
+        if (other is not { IsTrusted: true, Grid: { } a } || own is not { IsTrusted: true, Grid: { } b } || Math.Abs(a.Bpm - b.Bpm) > b.Bpm * 0.001) return null;
+        var apart = a.FirstBeat - b.FirstBeat;
+        return apart - Math.Round(apart / b.Period, MidpointRounding.AwayFromZero) * b.Period;
+    }
+
+    private static double? Agreed(IEnumerable<double?> apart)
+    {
+        var sorted = apart.OfType<double>().Order().ToList();
+        if (sorted.Count < Needed) return null;
+        var middle = sorted[sorted.Count / 2];
+        var near = sorted.Count(a => Math.Abs(a - middle) <= Tolerance);
+        return near >= Needed && near * 4 >= sorted.Count * 3 ? middle : null;
+    }
+}
+
+/// <summary>Where a song is silent as a device measured it (id: the audio's, `provider:trackId`).</summary>
+public sealed record SilenceRecord
+{
+    public required int V { get; init; }
+    public required string By { get; init; }
+    [JsonConverter(typeof(SharedNumber))] public double? Leading { get; init; }
+    [JsonConverter(typeof(SharedNumber))] public double? Trailing { get; init; }
+    /// <summary>Only when the whole song was measured (a downloaded file), as <see cref="Length"/>.</summary>
+    [JsonConverter(typeof(SharedNumber))] public double? SoundEnd { get; init; }
+    [JsonConverter(typeof(SharedNumber))] public double? Length { get; init; }
+
+    public static SilenceRecord Of(SilenceInfo info, string by)
+    {
+        static double? Short(double? seconds) => seconds is { } s ? Math.Round(s, 3) : null;
+        return new() { V = Measured.SilenceVersion, By = by, Leading = Short(info.Leading), Trailing = Short(info.Trailing), SoundEnd = Short(info.SoundEnd), Length = Short(info.Length) };
+    }
+
+    [JsonIgnore] public bool IsWhole => SoundEnd is not null;
+
+    /// <summary>For a device of this kind. The other app's decoder may start the song up to a twentieth of a second apart, and
+    /// Windows listens in mono at a quarter of the rate: its sound counts as starting that much earlier and ending that much
+    /// later, so nothing heard is ever cut. Null when it can't be used.</summary>
+    public SilenceInfo? For(string device)
+    {
+        if (V != Measured.SilenceVersion || Leading is not (>= 0 and <= 86_400) || Trailing is < 0 || SoundEnd is < 0 || Length is < 0) return null;
+        var margin = By == device ? 0 : Silence.Window;
+        return new SilenceInfo(Math.Max(0, Leading.Value - margin), Trailing is { } t ? Math.Max(0, t - margin) : null, SoundEnd + margin, Length);
+    }
+}
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    RespectNullableAnnotations = true)]
+[JsonSerializable(typeof(BeatsRecord))]
+[JsonSerializable(typeof(SilenceRecord))]
+internal sealed partial class MeasurementsJson : JsonSerializerContext;
+
+/// <summary>
+/// The measurements every device shares: a song one of them measured isn't fetched and measured again on the others. What this
+/// PC measured stays in the analyzers' own files and counts first; the rest comes from the collections. Nothing is written
+/// during a Private Session. Safe to ask from any thread.
+/// </summary>
+public sealed class MeasurementSharing
+{
+    public static SharedSpec<BeatsRecord> Beats { get; } = new("beats", MeasurementsJson.Default.BeatsRecord, Cap: 3000, IsAutomatic: true, IsInBackup: false) { IsBulk = true };
+    public static SharedSpec<SilenceRecord> Silences { get; } = new("silence", MeasurementsJson.Default.SilenceRecord, Cap: 4000, IsAutomatic: true, IsInBackup: false) { IsBulk = true };
+
+    private readonly SharedCollection<BeatsRecord> _beats;
+    private readonly SharedCollection<SilenceRecord> _silences;
+    private readonly string _device;
+    private readonly Action<Action> _post;
+    private readonly Func<Track, string?> _audioId;
+    private readonly Func<string, FlowInfo?> _ownBeats;
+    private readonly Lock _lock = new();
+    private IReadOnlyDictionary<string, BeatsRecord> _allBeats;
+    private IReadOnlyDictionary<string, SilenceRecord> _allSilences;
+    /// <summary>Songs this PC and the other app both measured, by service.</summary>
+    private readonly Dictionary<string, Dictionary<string, (BeatsRecord Other, BeatsRecord Own)>> _pairs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, BeatOffsets> _offsets = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, FlowInfo?> _ready = new(StringComparer.Ordinal);
+
+    /// <summary>On the UI thread, as the collections.</summary>
+    /// <param name="device"><see cref="Measured.IPhone"/> or <see cref="Measured.Windows"/>.</param>
+    /// <param name="post">Runs something on the UI thread.</param>
+    /// <param name="audioId">The id of the audio that plays for a track (a stand-in's, a download's); null: nothing to share.</param>
+    /// <param name="ownBeats">What this PC measured itself, by the audio's id.</param>
+    public MeasurementSharing(SharedRecordStore store, string device, Action<Action> post, Func<Track, string?> audioId, Func<string, FlowInfo?> ownBeats)
+    {
+        (_device, _post, _audioId, _ownBeats) = (device, post, audioId, ownBeats);
+        _beats = store.Get(Beats);
+        _silences = store.Get(Silences);
+        _allBeats = _beats.All;
+        _allSilences = _silences.All;
+        foreach (var (id, record) in _allBeats) Compare(id, record, ownBeats(id));
+        _beats.Changed += change =>
+        {
+            lock (_lock)
+            {
+                _allBeats = _beats.All;
+                foreach (var id in change.Ids)
+                {
+                    _ready.Remove(id);
+                    if (_allBeats.GetValueOrDefault(id) is { } record) Compare(id, record, _ownBeats(id));
+                }
+            }
+        };
+        _silences.Changed += _ =>
+        {
+            lock (_lock) _allSilences = _silences.All;
+        };
+    }
+
+    /// <summary>Another device's beats for the song, good enough to mix on; null: none, so it is measured here.</summary>
+    public FlowInfo? BeatsOf(Track track)
+    {
+        if (_audioId(track) is not { } id) return null;
+        lock (_lock)
+        {
+            if (_ready.TryGetValue(id, out var known)) return known;
+            if (_allBeats.GetValueOrDefault(id) is not { } record) return null;
+            return _ready[id] = record.By == _device ? record.Info : record.InTimeOf(_offsets.GetValueOrDefault(Service(id)))?.Info;
+        }
+    }
+
+    /// <summary>Another device's beats to show (the tempo is right even where the beat may be off by some milliseconds).</summary>
+    public FlowInfo? ShownBeatsOf(Track track)
+    {
+        if (_audioId(track) is not { } id) return null;
+        lock (_lock) return _allBeats.GetValueOrDefault(id)?.Info;
+    }
+
+    public SilenceInfo? SilenceOf(Track track)
+    {
+        if (_audioId(track) is not { } id) return null;
+        lock (_lock) return _allSilences.GetValueOrDefault(id)?.For(_device);
+    }
+
+    /// <summary>This PC measured the song, or plays it and measured it before (outside a Private Session then: what is written
+    /// now is what the listener plays now). Only what no device has yet is shared.</summary>
+    public void Share(Track track, FlowInfo? beats, SilenceInfo? silence)
+    {
+        if (beats is null && silence is null || _audioId(track) is not { } id) return;
+        _post(() =>
+        {
+            if (beats is not null)
+            {
+                if (_beats.Get(id) is { } record && record.V >= Measured.BeatsVersion)
+                {
+                    lock (_lock)
+                        if (Compare(id, record, beats)) _ready.Clear();
+                }
+                else _beats.Set(id, BeatsRecord.Of(beats, _device));
+            }
+            if (silence is not null)
+            {
+                var mine = SilenceRecord.Of(silence, _device);
+                // A whole file says more than a stream's two pieces.
+                if (_silences.Get(id) is not { } other || other.V < mine.V || other.V == mine.V && mine.IsWhole && !other.IsWhole) _silences.Set(id, mine);
+            }
+        });
+    }
+
+    private static string Service(string id) => id[..Math.Max(0, id.IndexOf(':', StringComparison.Ordinal))];
+
+    /// <summary>Another pair to learn the offset from. True when it moved.</summary>
+    private bool Compare(string id, BeatsRecord record, FlowInfo? own)
+    {
+        if (own is null || record.By == _device || record.V != Measured.BeatsVersion) return false;
+        var service = Service(id);
+        if (!_pairs.TryGetValue(service, out var pairs)) _pairs[service] = pairs = new(StringComparer.Ordinal);
+        // Enough to know: the rest would say the same.
+        if (pairs.Count >= 60 && !pairs.ContainsKey(id)) return false;
+        pairs[id] = (record, BeatsRecord.Of(own, _device));
+        var before = _offsets.GetValueOrDefault(service);
+        var now = _offsets[service] = BeatOffsets.Between(pairs.Values);
+        if (now == before) return false;
+        _ready.Clear();
+        return true;
+    }
+}

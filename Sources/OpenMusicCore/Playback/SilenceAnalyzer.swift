@@ -68,6 +68,12 @@ public final class SilenceAnalyzer: @unchecked Sendable {
     private var running: [String: Task<SilenceInfo?, Never>] = [:]
     private let file: URL?
     private var saveScheduled = false
+    private var hooks: MeasurementHooks<SilenceInfo>?
+
+    /// Other devices' measurements count where this one has none, and get this one's.
+    public func share(_ hooks: MeasurementHooks<SilenceInfo>) {
+        lock.withLock { self.hooks = hooks }
+    }
 
     init(file: URL? = SilenceAnalyzer.defaultURL) {
         self.file = file
@@ -93,6 +99,17 @@ public final class SilenceAnalyzer: @unchecked Sendable {
         return results[key]
     }
 
+    /// The song's measurement: this device's, else another one's.
+    public func cached(for track: Track, stream: PlayableStream) -> SilenceInfo? {
+        if let own = cached(Self.key(for: track, stream: stream)) { return own }
+        return lock.withLock { hooks }.flatMap { hooks in DownloadStore.shared.audioID(of: track).flatMap(hooks.others) }
+    }
+
+    /// What was measured on this device itself.
+    public func own(_ track: Track) -> SilenceInfo? {
+        cached(DownloadStore.shared.song(playing: track).map { "file:" + $0.file } ?? track.id)
+    }
+
     public func forget(_ key: String) {
         lock.lock()
         results.removeValue(forKey: key)
@@ -103,6 +120,7 @@ public final class SilenceAnalyzer: @unchecked Sendable {
     /// Measures (or returns the kept measurement of) a track's stream. Nil when it can't be measured.
     public func info(for track: Track, stream: PlayableStream) async -> SilenceInfo? {
         let key = Self.key(for: track, stream: stream)
+        if let known = cached(for: track, stream: stream) { return known }
         let url = stream.url
         let source = stream.silenceSource
         let expected = stream.duration ?? track.duration
@@ -128,14 +146,19 @@ public final class SilenceAnalyzer: @unchecked Sendable {
         }
         if let info {
             scheduleSave()
+            if let hooks = lock.withLock({ hooks }), let id = DownloadStore.shared.audioID(of: track) { hooks.onMeasured(id, info) }
             diag("silence", "\(track.title): silent start \(Self.format(info.leading)), quiet end \(info.trailing.map(Self.format) ?? "?")")
         }
         return info
     }
 
     /// Measures a downloaded file and keeps the result under its key.
+    /// - Parameter audioID: the id of the song whose audio it is: not measured when another device measured the whole song.
     @discardableResult
-    public func measureDownloaded(_ url: URL) async -> SilenceInfo? {
+    public func measureDownloaded(_ url: URL, audioID: String? = nil) async -> SilenceInfo? {
+        let hooks = lock.withLock { self.hooks }
+        if let audioID, let known = hooks?.others(audioID), known.soundEnd != nil { return known }
+        defer { if let audioID, let hooks, let info = cached("file:" + url.lastPathComponent) { hooks.onMeasured(audioID, info) } }
         guard let info = try? await Self.measureFile(url) else { return nil }
         lock.withLock { results["file:" + url.lastPathComponent] = info }
         scheduleSave()

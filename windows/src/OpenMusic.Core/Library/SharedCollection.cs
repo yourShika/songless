@@ -24,6 +24,10 @@ public enum WhenFull
 /// Session nothing is written, except by hand (<c>byHand</c>).</param>
 public abstract record SharedSpec(string Name, int Cap, WhenFull WhenFull, bool IsAutomatic, bool IsInBackup)
 {
+    /// <summary>Many and never urgent (measurements): sent last, a few at a time, and only while the hub is reached over the
+    /// local network (<see cref="SharedRecordStore.SendBulkAsync"/>).</summary>
+    public bool IsBulk { get; init; }
+
     internal abstract SharedCollection Make(SharedRecordStore store, string? path);
 }
 
@@ -111,6 +115,7 @@ public abstract class SharedCollection
     public string Name => _spec.Name;
     public int Cap => _spec.Cap;
     public bool IsInBackup => _spec.IsInBackup;
+    internal bool IsBulk => _spec.IsBulk;
     private protected bool IsAutomatic => _spec.IsAutomatic;
     private protected bool RefusesWhenFull => _spec.WhenFull == WhenFull.Refuse;
 

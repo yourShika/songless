@@ -47,5 +47,33 @@ public sealed partial class AppServices
             Settings.Save();
         });
         Settings.Changed += EqualizerSharing.Changed;
+        StartMeasurementSharing();
+    }
+
+    /// <summary>Beats and silence that another device measured aren't fetched and measured again here, and the other way
+    /// round.</summary>
+    private void StartMeasurementSharing()
+    {
+        if (IsDemo || Engine.Silence is not { } silence) return;
+        var sharing = new MeasurementSharing(SharedRecords, Measured.Windows, run => Dispatcher.TryEnqueue(() => run()), AudioId, FlowAnalyzer.Own);
+        FlowAnalyzer.Others = sharing.BeatsOf;
+        FlowAnalyzer.OthersToShow = sharing.ShownBeatsOf;
+        FlowAnalyzer.OnMeasured = (track, info) => sharing.Share(track, info, null);
+        silence.Others = sharing.SilenceOf;
+        silence.OnMeasured = (track, info) => sharing.Share(track, null, info);
+        // What was measured before the others knew of it goes out when the song plays.
+        Player.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PlayerController.Current) && Player.Current is { } track)
+                sharing.Share(track, FlowAnalyzer.Own(FlowAnalyzer.Key(track)), silence.Own(track));
+        };
+    }
+
+    /// <summary>The id of the audio that plays for a song: a download's may come from another service, and Spotify has none
+    /// here.</summary>
+    private static string? AudioId(Track track)
+    {
+        if (DownloadCenter.Shared.Store.Get(DownloadStore.SongId(track))?.Source is { } source) return source.Id;
+        return track.Provider == ProviderId.Spotify ? null : track.Id;
     }
 }

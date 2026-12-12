@@ -30,16 +30,19 @@ final class FlowLab {
         return FlowAnalyzer.shared.cached(track)
     }
 
+    /// What another device measured counts for showing even while its beat isn't known well enough here to mix on.
+    func shown(_ track: Track) -> FlowInfo? { info(track) ?? FlowAnalyzer.shared.shown(track) }
+
     /// The song's tempo: the beat at its end, else at its start (only beats Flow trusts).
     func bpm(_ track: Track) -> Double? {
-        guard let info = info(track) else { return nil }
+        guard let info = shown(track) else { return nil }
         if let tail = info.tail, tail.isTrusted { return tail.bpm }
         if let intro = info.intro, intro.isTrusted { return intro.bpm }
         return nil
     }
 
     func request(_ track: Track, model: AppModel) {
-        guard info(track) == nil, !measuring.contains(track.id), !unmeasurable.contains(track.id),
+        guard shown(track) == nil, !measuring.contains(track.id), !unmeasurable.contains(track.id),
               !queue.contains(where: { $0.id == track.id }),
               notLoaded[track.id].map({ Date().timeIntervalSince($0) >= Self.askAgain }) ?? true else { return }
         queue.append(track)
@@ -198,7 +201,7 @@ struct FlowSongLine: View {
                     Text("\(Int(bpm.rounded())) BPM").monospacedDigit()
                 } else if lab.measuring.contains(track.id) {
                     ProgressView().controlSize(.mini)
-                } else if lab.info(track) != nil {
+                } else if lab.shown(track) != nil {
                     // Measured, and there is none. A song that couldn't be loaded or measured keeps the dash.
                     Text("No steady beat")
                 } else {

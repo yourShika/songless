@@ -24,6 +24,7 @@ final class HubLibrarySync {
     /// A new welcome came while the last catch-up still ran (a quick reconnect): once more after it.
     private var catchUpAgain = false
     private var pushing = false
+    var sendingBulk = false
     private var pushAgain = false
     /// Playlists that came in parts.
     private var inbox = HubMixInbox()
@@ -215,6 +216,11 @@ final class HubLibrarySync {
         if !inbox.incomplete.isEmpty { connected(client) }
     }
 
+    /// The hub is reached over the local network (not from elsewhere, not over a mobile connection).
+    func reachesAtHome(_ client: HubClient) -> Bool {
+        client.address.host().map(HubAddress.isLocal(host:)) == true && model?.downloads.isExpensive == false
+    }
+
     /// A playlist, a play or a transition changed here: sent a moment later (changes in a row go together).
     func localChange(_ client: HubClient?) {
         guard isSharing, let client, client.hasLibrary, client.connectionState == .connected else { return }
@@ -348,6 +354,7 @@ final class HubLibrarySync {
             }
             if let failure { throw failure }
         } while pushAgain
+        sendBulkLater(client)
     }
 
     private func pushMixes(_ client: HubClient) async throws {

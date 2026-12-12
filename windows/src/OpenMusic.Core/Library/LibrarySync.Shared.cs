@@ -109,4 +109,9 @@ public sealed partial class LibrarySync
     /// <summary>Sends what the hub doesn't have of them (<see cref="SharedRecordStore.SendAsync"/>).</summary>
     public Task<int> SendSharedAsync(Func<long> hubNow, Func<IReadOnlyList<SharedRecord>, Task<IReadOnlyList<SharedRecord>>> put) =>
         _shared?.SendAsync(hubNow, put) ?? Task.FromResult(0);
+
+    /// <summary>Whether measurements wait, and the next few of them (<see cref="SharedRecordStore.SendBulkAsync"/>).</summary>
+    public bool HasBulk => _shared?.HasBulk == true;
+    public Task<bool> SendBulkAsync(Func<long> hubNow, Func<IReadOnlyList<SharedRecord>, Task<IReadOnlyList<SharedRecord>>> put) =>
+        _shared?.SendBulkAsync(hubNow, put) ?? Task.FromResult(false);
 }

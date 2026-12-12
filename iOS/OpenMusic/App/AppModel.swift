@@ -364,7 +364,10 @@ final class AppModel {
         }
         // Stats count every play from now on, starting with what History already holds.
         let log = playLog
-        player.onTrackPlayed = { log.record($0) }
+        player.onTrackPlayed = { [weak self] played in
+            log.record(played)
+            self?.shareMeasurements(of: played.track)
+        }
         log.merge(player.recentlyPlayed)
         await resumeSessions()
         playerIsReady()
