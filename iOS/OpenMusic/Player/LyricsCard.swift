@@ -38,7 +38,10 @@ struct LyricsCard: View {
                         .font(.system(size: 14, weight: .bold))
                         .frame(width: 34, height: 34)
                         .background(.black.opacity(0.28), in: .circle)
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
                 }
+                .padding(-5)
                 .buttonStyle(PressScale())
                 .accessibilityLabel("Open Lyrics")
             }
@@ -89,7 +92,8 @@ struct LyricsCard: View {
     }
 }
 
-/// The sung line and the ones around it; sung lines bright, the rest dimmed. Follows the playback time.
+/// The sung line and the ones around it: white, the ones to come at 58 %, the ones sung at 38 %, as in the full lyrics.
+/// Follows the playback time. Only to read: a tap anywhere on the card opens the full lyrics, where a line jumps there.
 private struct SyncedWindow: View {
     let lyrics: Lyrics
     let window: Int
@@ -106,10 +110,7 @@ private struct SyncedWindow: View {
                 Text(line.text.isEmpty ? "♪" : line.text)
                     .font(.title3.weight(.bold))
                     .lineLimit(2)
-                    .foregroundStyle(i == active ? .white : (active.map { i < $0 } ?? false) ? .white.opacity(0.55) : .black.opacity(0.55))
-                    .onTapGesture {
-                        if let time = line.time { model.player.seek(to: time) }
-                    }
+                    .foregroundStyle(.white.opacity(i == active ? 1 : (active.map { i < $0 } ?? false) ? 0.38 : 0.58))
             }
         }
         .animation(.easeInOut(duration: 0.35), value: active)

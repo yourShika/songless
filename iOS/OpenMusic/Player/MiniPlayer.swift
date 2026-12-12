@@ -31,31 +31,35 @@ struct MiniPlayer: View {
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                model.hub?.sendToRemote(playing ? .pause : .play)
-            } label: {
-                Image(systemName: playing ? "pause.fill" : "play.fill")
-                    .font(.title3)
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 36, height: 36)
-                    .contentShape(.rect)
-            }
-            .accessibilityLabel(playing ? "Pause" : "Play")
-            if placement != .inline {
+            // 44 pt each, side by side; the symbols sit where they did.
+            HStack(spacing: 2) {
                 Button {
-                    model.hub?.sendToRemote(.next)
+                    model.hub?.sendToRemote(playing ? .pause : .play)
                 } label: {
-                    Image(systemName: "forward.fill")
+                    Image(systemName: playing ? "pause.fill" : "play.fill")
                         .font(.title3)
-                        .frame(width: 36, height: 36)
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }
-                .accessibilityLabel("Next")
+                .accessibilityLabel(playing ? "Pause" : "Play")
+                if placement != .inline {
+                    Button {
+                        model.hub?.sendToRemote(.next)
+                    } label: {
+                        Image(systemName: "forward.fill")
+                            .font(.title3)
+                            .frame(width: 44, height: 44)
+                            .contentShape(.rect)
+                    }
+                    .accessibilityLabel("Next")
+                }
             }
+            .padding(.leading, -4)
         }
         .buttonStyle(.plain)
         .padding(.leading, 10)
-        .padding(.trailing, 8)
+        .padding(.trailing, 4)
         .contentShape(.rect)
         .onTapGesture { model.presentNowPlaying() }
         .sensoryFeedback(.impact(weight: .light), trigger: playing)
@@ -89,34 +93,38 @@ struct MiniPlayer: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                player.togglePlayPause()
-            } label: {
-                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.title3)
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 36, height: 36)
-                    .contentShape(.rect)
-            }
-            .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
-            .opacity(track == nil ? 0 : 1)
-            .disabled(track == nil)
-            if placement != .inline, track != nil {
+            // 44 pt each, side by side; the symbols sit where they did.
+            HStack(spacing: 2) {
                 Button {
-                    player.next()
+                    player.togglePlayPause()
                 } label: {
-                    Image(systemName: "forward.fill")
+                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                         .font(.title3)
-                        .frame(width: 36, height: 36)
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }
-                .accessibilityLabel("Next")
+                .accessibilityLabel(player.isPlaying ? "Pause" : "Play")
+                .opacity(track == nil ? 0 : 1)
                 .disabled(track == nil)
+                if placement != .inline, track != nil {
+                    Button {
+                        player.next()
+                    } label: {
+                        Image(systemName: "forward.fill")
+                            .font(.title3)
+                            .frame(width: 44, height: 44)
+                            .contentShape(.rect)
+                    }
+                    .accessibilityLabel("Next")
+                    .disabled(track == nil)
+                }
             }
+            .padding(.leading, -4)
         }
         .buttonStyle(.plain)
         .padding(.leading, 10)
-        .padding(.trailing, 8)
+        .padding(.trailing, 4)
         .contentShape(.rect)
         .onTapGesture { model.presentNowPlaying() }
         // Touch and hold: what you'd otherwise open Now Playing for.

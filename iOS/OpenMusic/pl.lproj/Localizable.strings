@@ -1042,7 +1042,6 @@
 "Transition" = "Przejście";
 "Flow" = "Flow";
 "Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next." = "Utwory przechodzą jeden w drugi jak w miksie: Flow znajduje bit na końcu utworu i na początku następnego, nakłada je, lekko dopasowuje tempo i przenika z filtrami. Każdy utwór może mieć własne przejście w „Następne”.";
-"Flow's transitions take the crossfade's place while Flow is on." = "Gdy Flow jest włączony, jego przejścia zastępują przenikanie.";
 "Transition into the Next Song" = "Przejście w następny utwór";
 
 /* Stats and Recap */
@@ -1330,3 +1329,29 @@
 "Shuffle & Discover: a new song that fits after every one or two." = "Losowo i odkrywaj: co jeden lub dwa utwory nowy, który pasuje.";
 "Shuffle +" = "Losowo +";
 "Discovered for you" = "Odkryte dla ciebie";
+"Discard this transfer?" = "Odrzucić to przenoszenie?";
+"Discard" = "Odrzuć";
+"Keep Checking" = "Sprawdzaj dalej";
+"Nothing is created yet. Your choices are kept for the next time." = "Nic jeszcze nie zostało utworzone. Twoje wybory zostaną zapamiętane na następny raz.";
+"Continue on %@" = "Kontynuuj w %@";
+"“%@”: %lld of %lld songs are in" = "„%@”: dodano %lld z %lld utworów";
+"Not Finished" = "Nieukończone";
+"This conversion broke off. The missing songs go into the same playlist." = "To przenoszenie zostało przerwane. Brakujące utwory trafią do tej samej playlisty.";
+"Adding songs on %@…" = "Dodawanie utworów w %@…";
+"Keep Going" = "Kontynuuj";
+"Leave It as It Is" = "Zostaw tak, jak jest";
+"Delete “%@” from %@?" = "Usunąć „%@” z %@?";
+"This can't be undone." = "Tego nie można cofnąć.";
+"%lld of %lld songs are in “%@” on %@." = "%lld z %lld utworów jest na playliście „%@” w %@.";
+"Clear Queue" = "Wyczyść kolejkę";
+"1 s" = "1 s";
+"Crossfade · %lld s" = "Płynne przejście · %lld s";
+"Your Songless playlists and downloads stay." = "Twoje playlisty Songless i pobrane utwory zostają.";
+"Save as Playlist" = "Zapisz jako playlistę";
+"Show All %lld" = "Pokaż wszystkie (%lld)";
+"Stats & Recap" = "Statystyki i podsumowanie";
+"No page found for %@" = "Nie znaleziono strony: %@";
+"Deleting this playlist" = "Usuwanie tej playlisty";
+"The next song starts when this one is over." = "Następny utwór zaczyna się po zakończeniu bieżącego.";
+"The end of one song overlaps the start of the next." = "Koniec jednego utworu nakłada się na początek następnego.";
+"Songs flow into each other like a mix, on the beat." = "Utwory przechodzą w siebie jak w miksie, w rytmie.";

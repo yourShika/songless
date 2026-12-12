@@ -175,7 +175,7 @@ struct FlowSongLine: View {
         .onAppear { lab.request(track, model: model) }
         .onDisappear { lab.cancel(track) }
         .sheet(isPresented: $editing) {
-            if let next { TransitionEditor(a: track, b: next) }
+            if let next { TransitionEditor(a: track, b: next).sheetToasts() }
         }
     }
 }

@@ -101,13 +101,13 @@ struct HubSettingsPage: View {
         .navigationTitle("Devices & Hub")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $isPairing) {
-            HubPairingSheet(link: nil).environment(model).environment(\.locale, model.locale)
+            HubPairingSheet(link: nil).sheetToasts().environment(model).environment(\.locale, model.locale)
         }
         .sheet(item: Binding(get: { model.hub?.pendingLink }, set: { model.hub?.pendingLink = $0 })) { pending in
-            HubPairingSheet(link: pending.link).environment(model).environment(\.locale, model.locale)
+            HubPairingSheet(link: pending.link).sheetToasts().environment(model).environment(\.locale, model.locale)
         }
         .sheet(isPresented: $isInviting) {
-            HubInviteSheet().environment(model).environment(\.locale, model.locale)
+            HubInviteSheet().sheetToasts().environment(model).environment(\.locale, model.locale)
         }
         .confirmationDialog("Disconnect from Hub", isPresented: $confirmDisconnect, titleVisibility: .visible) {
             Button("Remove This iPhone from the Hub", role: .destructive) {

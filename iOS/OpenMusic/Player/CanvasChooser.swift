@@ -36,7 +36,7 @@ struct CanvasChooser: View {
                                         .padding(.horizontal, 14)
                                         .padding(.vertical, 7)
                                         .background(chip == word ? Color.songless : Color.secondary.opacity(0.18), in: .capsule)
-                                        .foregroundStyle(chip == word ? Color.black : Color.primary)
+                                        .foregroundStyle(chip == word ? Color.onAccent : Color.primary)
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityAddTraits(chip == word ? .isSelected : [])
@@ -294,10 +294,10 @@ struct CanvasEditor: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
+                .onAccentLabel()
             }
             .buttonStyle(.borderedProminent)
             .tint(Color.songless)
-            .foregroundStyle(.black)
             .disabled(cutting)
         }
         .padding()

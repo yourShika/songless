@@ -80,6 +80,22 @@ import Testing
         #expect(stats.months.reduce(0, +) == 19)
     }
 
+    /// Some plays name the artist without their page (an upload, a song seen in a list): the page comes from one that does.
+    @Test func theTopArtistsPageComesFromAnyOfTheirPlays() throws {
+        func play(_ id: String?, _ provider: ProviderID, _ hour: Double) -> PlayRecord {
+            var track = song("Song \(hour)", "Artist X", duration: 100, provider: provider)
+            track.artists = [ArtistRef(id: id, name: "Artist X")]
+            return PlayRecord(track: track, at: utc("2026-03-14T00:00:00Z").addingTimeInterval(hour * 3600), seconds: 100)
+        }
+        let log = [play(nil, .youtubeMusic, 1), play("sp1", .spotify, 2), play("yt1", .youtubeMusic, 3)]
+        let top = try #require(ListeningStats.year(2026, log, calendar: utcCalendar).topArtists.first)
+        #expect(top.plays == 3)
+        #expect(top.artistID == "sp1" && top.provider == .spotify)
+        // None knows it: no page, the first play's service.
+        let none = try #require(ListeningStats.year(2026, [log[0]], calendar: utcCalendar).topArtists.first)
+        #expect(none.artistID == nil && none.provider == .youtubeMusic)
+    }
+
     @Test func anEmptyStretch() throws {
         let stats = ListeningStats.year(2024, try log(), calendar: utcCalendar)
         #expect(stats.isEmpty)

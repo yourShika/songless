@@ -73,6 +73,26 @@ public struct AccentShades: Hashable, Sendable {
         return best
     }
 
+    /// Black or white, whichever reads better as text on this color (WCAG contrast).
+    public static func text(on fill: RGB) -> RGB {
+        let l = luminance(fill)
+        return (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) ? RGB(0, 0, 0) : RGB(0xFF, 0xFF, 0xFF)
+    }
+
+    /// WCAG's contrast between two colors, 1 to 21.
+    static func contrast(_ a: RGB, _ b: RGB) -> Double {
+        let x = luminance(a), y = luminance(b)
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+
+    private static func luminance(_ c: RGB) -> Double {
+        func lin(_ v: UInt8) -> Double {
+            let x = Double(v) / 255
+            return x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b)
+    }
+
     private static func chromaAndHue(_ color: RGB) -> (chroma: Double, hue: Double) {
         func lin(_ v: UInt8) -> Double {
             let x = Double(v) / 255

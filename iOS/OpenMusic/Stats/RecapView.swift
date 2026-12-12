@@ -2,7 +2,8 @@ import OpenMusicCore
 import SwiftUI
 
 /// The yearly Recap: the year's listening from every service as a story of full-screen pages that play on their own.
-/// Tap right for the next page, left for the last one, hold to pause.
+/// Tap right for the next page, left for the last one, hold to pause, or stop it with the button at the top. With
+/// VoiceOver nothing turns on its own.
 struct RecapView: View {
     enum Page: Hashable { case intro, minutes, services, topArtist, artists, topSong, songs, clock, discoveries, months, summary }
 
@@ -12,9 +13,13 @@ struct RecapView: View {
     @Environment(AppModel.self) private var model
     @State private var index = 0
     @State private var progress: Double = 0
-    @State private var paused = false
+    /// A finger rests on the page.
+    @State private var held = false
+    /// Stopped with the button, or by playing something from here.
+    @State private var stopped = false
     @State private var shareImage: Image?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     /// Each page's colors, top left first (a 3 × 3 mesh).
     static let palettes: [[Color]] = [
@@ -57,9 +62,20 @@ struct RecapView: View {
                 HStack {
                     Text(verbatim: "Songless · \(year)").font(.footnote.weight(.bold)).opacity(0.8)
                     Spacer()
+                    if !voiceOver {
+                        Button { stopped.toggle() } label: {
+                            Image(systemName: stopped ? "play.fill" : "pause.fill").font(.headline).frame(width: 40, height: 40)
+                                .background(.ultraThinMaterial, in: .circle)
+                                .frame(width: 44, height: 44)
+                                .contentShape(.circle)
+                        }
+                        .accessibilityLabel(stopped ? "Continue" : "Pause")
+                    }
                     Button { dismiss() } label: {
                         Image(systemName: "xmark").font(.headline).frame(width: 40, height: 40)
                             .background(.ultraThinMaterial, in: .circle)
+                            .frame(width: 44, height: 44)
+                            .contentShape(.circle)
                     }
                     .accessibilityLabel("Close")
                 }
@@ -74,14 +90,14 @@ struct RecapView: View {
             let width = UIScreen.main.bounds.width
             if location.x < width * 0.3 { go(-1) } else { go(1) }
         }
-        .onLongPressGesture(minimumDuration: 0.25, perform: {}, onPressingChanged: { paused = $0 })
+        .onLongPressGesture(minimumDuration: 0.25, perform: {}, onPressingChanged: { held = $0 })
         .task(id: index) {
             progress = 0
             let tick = 1.0 / 30
             while progress < 1 {
                 try? await Task.sleep(for: .seconds(tick))
                 guard !Task.isCancelled else { return }
-                if !paused { progress += tick / Self.length }
+                if !held, !stopped, !voiceOver { progress += tick / Self.length }
             }
             if index < pages.count - 1 { go(1) }
         }
@@ -271,6 +287,7 @@ struct RecapView: View {
             }
             Rise(1.3) {
                 Button {
+                    stopped = true
                     model.play([song.track], from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap", bundle: .app)))
                 } label: {
                     Label("Play", systemImage: "play.fill").font(.headline).padding(.horizontal, 22).padding(.vertical, 12)
@@ -302,6 +319,7 @@ struct RecapView: View {
             }
             Rise(1.4) {
                 Button {
+                    stopped = true
                     model.play(stats.topSongs.map(\.track),
                                from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap \(String(year))", bundle: .app)))
                 } label: {
@@ -398,11 +416,24 @@ struct RecapView: View {
                         }
                     }
                     Button {
+                        stopped = true
                         model.play(stats.topSongs.map(\.track),
                                    from: PlaybackContext(kind: .other, id: "recap", title: String(localized: "Recap \(String(year))", bundle: .app)))
                     } label: {
                         Label("Play", systemImage: "play.fill").font(.headline).padding(.horizontal, 20).padding(.vertical, 12)
                             .background(.white.opacity(0.2), in: .capsule)
+                    }
+                    .buttonStyle(PressScale())
+                }
+            }
+            if !stats.topSongs.isEmpty {
+                Rise(0.5) {
+                    Button {
+                        model.saveTopSongs(stats, title: "\(String(localized: "Top Songs", bundle: .app)) \(String(year))")
+                    } label: {
+                        Label("Save as Playlist", systemImage: "text.badge.plus").font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44).padding(.horizontal, 12)
+                            .contentShape(.rect)
                     }
                     .buttonStyle(PressScale())
                 }
@@ -540,16 +571,17 @@ struct Rise<Content: View>: View {
     }
 }
 
-/// The top artist's picture, turning and growing into place.
+/// The top artist's picture, turning and growing into place. With Reduce Motion it only fades in.
 struct Spin<Content: View>: View {
     let delay: Double
     @ViewBuilder let content: Content
     @State private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         content
-            .scaleEffect(shown ? 1 : 0.3)
-            .rotationEffect(.degrees(shown ? 0 : -120))
+            .scaleEffect(shown || reduceMotion ? 1 : 0.3)
+            .rotationEffect(.degrees(shown || reduceMotion ? 0 : -120))
             .opacity(shown ? 1 : 0)
             .onAppear { withAnimation(.spring(duration: 1.1, bounce: 0.35).delay(delay)) { shown = true } }
     }

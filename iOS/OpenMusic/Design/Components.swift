@@ -479,6 +479,7 @@ extension View {
             case .library(let kind): LibraryListPage(kind: kind)
             case .mix(let id): MixPage(id: id)
             case .downloads: DownloadsPage()
+            case .stats: StatsPage()
             }
         }
     }

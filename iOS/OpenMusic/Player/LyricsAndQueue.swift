@@ -371,7 +371,7 @@ struct QueuePane: View {
             if !played.isEmpty {
                 PlayedBefore(entries: played, expanded: $showsPlayed)
             }
-            HStack(alignment: .firstTextBaseline) {
+            HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Playing Next").font(.headline).foregroundStyle(.white)
                     if let context = player.currentContext {
@@ -382,14 +382,13 @@ struct QueuePane: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
-                Spacer()
+                Spacer(minLength: 8)
                 if let current = player.current, !upNext.isEmpty {
                     // How this song goes into the next one (Flow).
-                    TransitionMenu(track: current)
+                    TransitionMenu(track: current, area: 44)
                         .labelStyle(.iconOnly)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white.opacity(0.8))
-                        .frame(width: 36, height: 30)
                         .accessibilityLabel("Transition into the Next Song")
                 }
                 if let current = player.current {
@@ -402,28 +401,28 @@ struct QueuePane: View {
                             let mix = model.mixes.create(title: title, tracks: tracks)
                             model.show(AppModel.Toast(text: String(localized: "Saved as \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
                         }
+                        // In the menu, not a button beside it: a near miss no longer empties the queue.
+                        if !upNext.isEmpty {
+                            Button("Clear Queue", systemImage: "xmark.circle", role: .destructive) {
+                                let cleared = withAnimation { player.clearUpNext(includingAutoplay: true) }
+                                if let cleared {
+                                    model.show(AppModel.Toast(text: String(localized: "Queue cleared", bundle: .app), symbol: "xmark.circle.fill",
+                                                              undo: { [player] in withAnimation { player.restoreUpNext(cleared) } }))
+                                }
+                            }
+                        }
                     } label: {
                         Image(systemName: "ellipsis")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.white.opacity(0.8))
-                            .frame(width: 32, height: 30)
+                            .frame(width: 44, height: 44)
                             .contentShape(.rect)
                     }
                     .accessibilityLabel("Queue Options")
                 }
-                if !upNext.isEmpty {
-                    Button("Clear") {
-                        let cleared = withAnimation { player.clearUpNext(includingAutoplay: true) }
-                        if let cleared {
-                            model.show(AppModel.Toast(text: String(localized: "Queue cleared", bundle: .app), symbol: "xmark.circle.fill",
-                                                      undo: { [player] in withAnimation { player.restoreUpNext(cleared) } }))
-                        }
-                    }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white.opacity(0.8))
-                }
             }
-            .padding(.top, 4)
+            // The menus' symbols end at the edge, their touch area a little past it.
+            .padding(.trailing, -12)
             if upNext.isEmpty {
                 Text(model.playback.settings.autoplay ? "Autoplay picks similar songs when the queue ends." : "Nothing playing next.")
                     .font(.subheadline)

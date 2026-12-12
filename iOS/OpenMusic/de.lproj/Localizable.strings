@@ -1042,7 +1042,6 @@
 "Transition" = "Übergang";
 "Flow" = "Flow";
 "Songs flow into each other like a mix: Flow finds the beat at the end of one song and the start of the next, lines them up, bends the tempo a little and blends with filters. Each song can have its own transition in Playing Next." = "Songs gehen ineinander über wie in einem Mix: Flow findet den Beat am Ende eines Songs und am Anfang des nächsten, legt sie übereinander, passt das Tempo leicht an und blendet mit Filtern über. Jeder Song kann in „Als Nächstes“ seinen eigenen Übergang bekommen.";
-"Flow's transitions take the crossfade's place while Flow is on." = "Solange Flow an ist, ersetzen seine Übergänge das Überblenden.";
 "Transition into the Next Song" = "Übergang in den nächsten Song";
 
 /* Stats and Recap */
@@ -1330,3 +1329,29 @@
 "Shuffle & Discover: a new song that fits after every one or two." = "Zufällig & Entdecken: Nach jedem ein oder zwei Songs kommt ein neuer, der passt.";
 "Shuffle +" = "Zufällig +";
 "Discovered for you" = "Für dich entdeckt";
+"Discard this transfer?" = "Übertragung verwerfen?";
+"Discard" = "Verwerfen";
+"Keep Checking" = "Weiter prüfen";
+"Nothing is created yet. Your choices are kept for the next time." = "Es wurde noch nichts erstellt. Deine Auswahl bleibt für das nächste Mal gespeichert.";
+"Continue on %@" = "Weiter auf %@";
+"“%@”: %lld of %lld songs are in" = "„%@“: %lld von %lld Titeln sind drin";
+"Not Finished" = "Nicht fertig";
+"This conversion broke off. The missing songs go into the same playlist." = "Diese Übertragung ist abgebrochen. Die fehlenden Titel kommen in dieselbe Playlist.";
+"Adding songs on %@…" = "Titel werden auf %@ hinzugefügt …";
+"Keep Going" = "Weitermachen";
+"Leave It as It Is" = "So lassen";
+"Delete “%@” from %@?" = "„%@“ von %@ löschen?";
+"This can't be undone." = "Das lässt sich nicht rückgängig machen.";
+"%lld of %lld songs are in “%@” on %@." = "%lld von %lld Titeln sind in „%@“ auf %@.";
+"Clear Queue" = "Warteschlange leeren";
+"1 s" = "1 s";
+"Crossfade · %lld s" = "Überblenden · %lld s";
+"Your Songless playlists and downloads stay." = "Deine Songless-Playlists und Downloads bleiben.";
+"Save as Playlist" = "Als Playlist sichern";
+"Show All %lld" = "Alle %lld anzeigen";
+"Stats & Recap" = "Statistik & Rückblick";
+"No page found for %@" = "Keine Seite für %@ gefunden";
+"Deleting this playlist" = "Das Löschen dieser Playlist";
+"The next song starts when this one is over." = "Der nächste Titel beginnt, wenn dieser zu Ende ist.";
+"The end of one song overlaps the start of the next." = "Das Ende eines Titels überlappt den Anfang des nächsten.";
+"Songs flow into each other like a mix, on the beat." = "Titel gehen wie in einem Mix im Takt ineinander über.";

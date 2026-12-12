@@ -92,21 +92,24 @@ struct RootView: View {
         }
         .sheet(isPresented: $model.isSettingsPresented) {
             SettingsView()
+                .sheetToasts()
                 .environment(\.locale, model.locale)
         }
         .sheet(item: $model.convertRequest) { request in
             ConvertSheet(request: request)
+                .sheetToasts()
                 .environment(\.locale, model.locale)
         }
         .sheet(item: $model.signInProvider) { id in
             if let provider = model.provider(id) {
                 provider.makeSignInView { model.signInFinished() }
+                    .sheetToasts()
                     .presentationDetents(id == .spotify ? [.medium] : [.large])
             }
         }
         // The first-run flow: Welcome, Your Music, Your other devices. Home loads underneath.
         .fullScreenCover(isPresented: Binding(get: { model.firstRun != nil }, set: { if !$0, model.firstRun != nil { model.finishFirstRun() } })) {
-            if let flow = model.firstRun { FirstRunView(flow: flow).environment(\.locale, model.locale) }
+            if let flow = model.firstRun { FirstRunView(flow: flow).sheetToasts().environment(\.locale, model.locale) }
         }
         // Saved files that couldn't be read at launch: which, under what name the damaged one was kept, what was used
         // instead (AppModel.fileProblems). Once.
@@ -127,12 +130,16 @@ struct RootView: View {
     }
 }
 
-private struct ToastView: View {
+struct ToastView: View {
+    /// The sheet this one is on (`sheetToasts`); nil on the main page and in Now Playing.
+    var sheet: UUID?
     @Environment(AppModel.self) private var model
+
+    private var inFront: Bool { ToastHosts.shared.isInFront(sheet) }
 
     var body: some View {
         ZStack {
-            if let toast = model.toast {
+            if let toast = model.toast, inFront {
                 HStack(spacing: 14) {
                     Label(toast.text, systemImage: toast.symbol)
                         .lineLimit(2)
@@ -155,8 +162,8 @@ private struct ToastView: View {
             }
         }
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: model.toast)
-        .sensoryFeedback(.success, trigger: model.toast) { _, new in new != nil && new?.symbol != "exclamationmark.triangle.fill" && new?.symbol != "wifi.slash" }
-        .sensoryFeedback(.error, trigger: model.toast) { _, new in new?.symbol == "exclamationmark.triangle.fill" }
+        .sensoryFeedback(.success, trigger: model.toast) { _, new in inFront && new != nil && new?.symbol != "exclamationmark.triangle.fill" && new?.symbol != "wifi.slash" }
+        .sensoryFeedback(.error, trigger: model.toast) { _, new in inFront && new?.symbol == "exclamationmark.triangle.fill" }
     }
 }
 

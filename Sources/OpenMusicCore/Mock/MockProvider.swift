@@ -456,6 +456,11 @@ public final class MockProvider: MusicProvider {
         return playlist
     }
 
+    public func deletePlaylist(id playlistID: String) async throws {
+        try requireSignIn()
+        guard catalog.removePlaylist(playlistID) else { throw ProviderError.notFound }
+    }
+
     public func add(_ tracks: [Track], toPlaylist playlistID: String) async throws {
         try await add(tracks, toPlaylist: playlistID, bound: nil)
     }

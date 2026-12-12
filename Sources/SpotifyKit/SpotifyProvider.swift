@@ -459,6 +459,13 @@ public final class SpotifyProvider: MusicProvider {
         return try await service.createPlaylist(title: title, description: description)
     }
 
+    /// Spotify has no deletion: a playlist its owner takes out of the library is gone from the account, as in Spotify's
+    /// own app.
+    public func deletePlaylist(id: String) async throws {
+        try requireSignIn()
+        try await service.setInLibrary(["spotify:playlist:\(id)"], saved: false)
+    }
+
     public func add(_ tracks: [Track], toPlaylist playlistID: String) async throws {
         try requireSignIn()
         guard !tracks.isEmpty else { return }

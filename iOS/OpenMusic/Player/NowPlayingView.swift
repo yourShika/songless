@@ -220,7 +220,7 @@ struct NowPlayingView: View {
         }
         .accessibilityAction(.escape) { dismiss() }
         .sheet(item: $canvasChooser) { song in
-            CanvasChooser(song: song)
+            CanvasChooser(song: song).sheetToasts()
         }
         // Karaoke (and its Reduce Vocals) belongs to the full lyrics: leaving them ends it.
         .onChange(of: model.nowPlayingMode) { _, mode in if mode != .lyrics { model.karaoke = false } }
@@ -940,16 +940,18 @@ struct Scrubber: View {
     /// The played part and the knob.
     var accent: Color = .white
     @Environment(AppModel.self) private var model
-    @State private var dragFraction: Double?
+    /// The finger on the bar. Touching it doesn't move the song yet.
+    @State private var drag: ScrubDrag?
 
     var body: some View {
         let player = model.player
         let duration = player.duration ?? player.current?.duration ?? 0
-        let fraction = dragFraction ?? (duration > 0 ? min(1, max(0, player.currentTime / duration)) : 0)
+        let played = duration > 0 ? min(1, max(0, player.currentTime / duration)) : 0
+        let fraction = drag?.fraction ?? played
         let elapsed = fraction * duration
         VStack(spacing: 6) {
             GeometryReader { geo in
-                let dragging = dragFraction != nil
+                let dragging = drag != nil
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.25))
                     Capsule().fill(accent)
@@ -976,21 +978,9 @@ struct Scrubber: View {
                 .frame(height: dragging ? 6 : 4)
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { value in
-                            guard duration > 0 else { return }
-                            dragFraction = min(1, max(0, value.location.x / geo.size.width))
-                        }
-                        .onEnded { value in
-                            guard duration > 0 else { return }
-                            let f = min(1, max(0, value.location.x / geo.size.width))
-                            player.seek(to: f * duration)
-                            dragFraction = nil
-                        }
-                )
+                .scrubbing($drag, from: played, width: geo.size.width, enabled: duration > 0) { player.seek(to: $0 * duration) }
             }
-            .frame(height: 22)
+            .scrubBarHeight()
             HStack {
                 Text(Self.format(elapsed))
                 Spacer()
@@ -998,12 +988,12 @@ struct Scrubber: View {
             }
             .font(.caption.weight(.medium).monospacedDigit())
             .foregroundStyle(.white.opacity(0.6))
-            .scaleEffect(dragFraction == nil ? 1 : 1.04)
+            .scaleEffect(drag == nil ? 1 : 1.04)
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: dragFraction == nil)
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: drag == nil)
         // The next song's color flows in with the backdrop's.
         .animation(.easeInOut(duration: 0.9), value: accent)
-        .sensoryFeedback(.selection, trigger: dragFraction == nil)
+        .sensoryFeedback(.selection, trigger: drag?.isScrubbing == true)
         .accessibilityElement()
         .accessibilityLabel("Position")
         .accessibilityValue("\(Self.format(elapsed)) of \(Self.format(duration))")
@@ -1037,12 +1027,12 @@ private struct Transport: View {
                                               symbol: "sparkles"))
                 }
             }
-            Spacer()
+            Spacer(minLength: 0)
             Button { player.previous() } label: {
-                Image(systemName: "backward.fill").font(.system(size: 32))
+                Image(systemName: "backward.fill").font(.system(size: 32)).skipButtonArea()
             }
             .accessibilityLabel("Previous")
-            Spacer()
+            Spacer(minLength: 0)
             Button { player.togglePlayPause() } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: 28, weight: .bold))
@@ -1063,12 +1053,12 @@ private struct Transport: View {
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
-            Spacer()
+            Spacer(minLength: 0)
             Button { player.next() } label: {
-                Image(systemName: "forward.fill").font(.system(size: 32))
+                Image(systemName: "forward.fill").font(.system(size: 32)).skipButtonArea()
             }
             .accessibilityLabel("Next")
-            Spacer()
+            Spacer(minLength: 0)
             ModeToggle(symbol: player.repeatMode == .one ? "repeat.1" : "repeat", isOn: player.repeatMode != .off,
                        label: repeatLabel(player.repeatMode)) {
                 player.repeatMode = player.repeatMode.next
@@ -1116,6 +1106,7 @@ private struct ModeToggle: View {
                         .offset(x: 1, y: 2)
                         .animation(.spring(response: 0.32, dampingFraction: 0.55), value: sparkles)
                 }
+                .frame(width: 44, height: 44)
         }
         .sensoryFeedback(.selection, trigger: symbol + "\(isOn)\(sparkles)")
         .accessibilityLabel(label)
@@ -1132,6 +1123,11 @@ struct PressScale: ButtonStyle {
             .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
             .contentShape(.rect)
     }
+}
+
+extension View {
+    /// Previous and Next in the player: the symbol in a touch area of its own, at least 44 pt each way.
+    func skipButtonArea() -> some View { frame(minWidth: 48, minHeight: 52).contentShape(.rect) }
 }
 
 private struct VolumeRow: View {
@@ -1318,7 +1314,7 @@ struct RoutePicker: UIViewRepresentable {
 }
 
 /// Now Playing with the phone turned sideways: the song on the left (cover, title, progress, controls), its lyrics on
-/// the right, over the song's colors.
+/// the right (Playing Next when it has none), over the song's colors.
 private struct LandscapePlayer: View {
     let track: Track
     var accent: Color
@@ -1327,7 +1323,13 @@ private struct LandscapePlayer: View {
 
     var body: some View {
         GeometryReader { geo in
-            let column = min(380, geo.size.width * 0.4)
+            // At least 20 pt to the left and right edge. Phones with a notch or the Dynamic Island have that room (and
+            // more) from the system; one with a Home button has none.
+            let leading = max(0, 20 - geo.safeAreaInsets.leading)
+            let trailing = max(0, 20 - geo.safeAreaInsets.trailing)
+            let width = geo.size.width - leading - trailing
+            // Wide enough for the five transport buttons.
+            let column = min(380, max(268, width * 0.4))
             let side = max(72, min(column, geo.size.height - 200))
             HStack(alignment: .center, spacing: 32) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -1342,23 +1344,36 @@ private struct LandscapePlayer: View {
                                     .font(.system(size: 15, weight: .bold))
                                     .frame(width: 36, height: 36)
                                     .background(.ultraThinMaterial, in: .circle)
+                                    .frame(width: 44, height: 44)
                             }
                             .buttonStyle(PressScale())
                             .accessibilityLabel("Close")
+                            .offset(x: 4, y: -4)
                         }
                     TitleRow(track: track, large: false)
                     Scrubber(accent: progress)
                     Transport(accent: progress)
                 }
                 .frame(width: column)
-                LyricsPane(track: track, accent: accent)
-                    .id(track.id)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Group {
+                    if hasNoLyrics {
+                        QueuePane().transition(.opacity)
+                    } else {
+                        LyricsPane(track: track, accent: accent).id(track.id).transition(.opacity)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .animation(.easeInOut(duration: 0.3), value: hasNoLyrics)
             }
+            .padding(.leading, leading)
+            .padding(.trailing, trailing)
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .padding(.vertical, 8)
     }
+
+    /// The song was looked up and has no lyrics, or its service never has any.
+    private var hasNoLyrics: Bool { model.hasNoLyrics(track) || !model.can(.lyrics, track.provider) }
 }
 
 /// Which ways the phone may turn: portrait, and sideways while Now Playing plays a song here.

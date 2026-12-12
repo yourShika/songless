@@ -24,6 +24,7 @@ struct HubDevicesButton: View {
             .accessibilityLabel("Devices")
             .sheet(isPresented: $isPresented) {
                 HubDevicesSheet()
+                    .sheetToasts()
                     .environment(model)
                     .environment(\.locale, model.locale)
                     .presentationDetents([.medium, .large])
@@ -70,13 +71,16 @@ struct HubDevicesSheet: View {
                     } description: {
                         Text("Pair this iPhone with your Songless Hub to see your other devices and play on them.")
                     } actions: {
-                        Button("Set Up Devices & Hub") {
+                        Button {
                             dismiss()
                             model.isNowPlayingPresented = false
                             model.settingsPath = [.hub]
                             model.isSettingsPresented = true
+                        } label: {
+                            Text("Set Up Devices & Hub").onAccentLabel()
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(Color.songless)
                     }
                 }
             }
@@ -158,11 +162,11 @@ struct HubRemoteBanner: View {
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(.white.opacity(0.22), in: .capsule)
+                    .background(Color.onAccent.opacity(0.22), in: .capsule)
                 }
                 .buttonStyle(.plain)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.onAccent)
             .padding(.leading, 14)
             .padding(.trailing, 6)
             .padding(.vertical, 6)
@@ -172,6 +176,7 @@ struct HubRemoteBanner: View {
             .accessibilityElement(children: .contain)
             .sheet(isPresented: $isDevicesPresented) {
                 HubDevicesSheet()
+                    .sheetToasts()
                     .environment(model)
                     .environment(\.locale, model.locale)
                     .presentationDetents([.medium, .large])
@@ -301,40 +306,31 @@ private struct PlayHereButton: View {
 private struct RemoteScrubber: View {
     let remote: HubSession.Remote
     @Environment(AppModel.self) private var model
-    @State private var dragFraction: Double?
+    @State private var drag: ScrubDrag?
 
     var body: some View {
         let duration = Double(remote.track.durationMs ?? 0) / 1000
         TimelineView(.periodic(from: .now, by: 0.5)) { _ in
             let position = min(duration > 0 ? duration : .greatestFiniteMagnitude, model.hub?.livePosition(remote) ?? 0)
-            let fraction = dragFraction ?? (duration > 0 ? min(1, max(0, position / duration)) : 0)
+            let played = duration > 0 ? min(1, max(0, position / duration)) : 0
+            let fraction = drag?.fraction ?? played
             VStack(spacing: 6) {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(.white.opacity(0.25))
                         Capsule().fill(.white).frame(width: max(0, geo.size.width * fraction))
                         Circle().fill(.white)
-                            .frame(width: dragFraction == nil ? 12 : 16, height: dragFraction == nil ? 12 : 16)
-                            .offset(x: max(0, geo.size.width * fraction - (dragFraction == nil ? 6 : 8)))
+                            .frame(width: drag == nil ? 12 : 16, height: drag == nil ? 12 : 16)
+                            .offset(x: max(0, geo.size.width * fraction - (drag == nil ? 6 : 8)))
                     }
-                    .frame(height: dragFraction == nil ? 4 : 6)
+                    .frame(height: drag == nil ? 4 : 6)
                     .frame(maxHeight: .infinity)
                     .contentShape(.rect)
-                    .gesture(
-                        DragGesture(minimumDistance: 0)
-                            .onChanged { value in
-                                guard duration > 0 else { return }
-                                dragFraction = min(1, max(0, value.location.x / geo.size.width))
-                            }
-                            .onEnded { value in
-                                guard duration > 0 else { return }
-                                let f = min(1, max(0, value.location.x / geo.size.width))
-                                model.hub?.sendToRemote(.seek(Int64(f * duration * 1000)))
-                                dragFraction = nil
-                            }
-                    )
+                    .scrubbing($drag, from: played, width: geo.size.width, enabled: duration > 0) {
+                        model.hub?.sendToRemote(.seek(Int64($0 * duration * 1000)))
+                    }
                 }
-                .frame(height: 22)
+                .scrubBarHeight()
                 HStack {
                     Text(Scrubber.format(fraction * duration))
                     Spacer()
@@ -351,7 +347,7 @@ private struct RemoteScrubber: View {
                 model.hub?.sendToRemote(.seek(Int64(max(0, min(duration, position + step)) * 1000)))
             }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: dragFraction == nil)
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: drag == nil)
     }
 }
 
@@ -364,7 +360,7 @@ private struct RemoteTransport: View {
         HStack {
             Spacer()
             Button { model.hub?.sendToRemote(.previous) } label: {
-                Image(systemName: "backward.fill").font(.system(size: 32))
+                Image(systemName: "backward.fill").font(.system(size: 32)).skipButtonArea()
             }
             .accessibilityLabel("Previous")
             Spacer()
@@ -380,7 +376,7 @@ private struct RemoteTransport: View {
             .accessibilityLabel(playing ? "Pause" : "Play")
             Spacer()
             Button { model.hub?.sendToRemote(.next) } label: {
-                Image(systemName: "forward.fill").font(.system(size: 32))
+                Image(systemName: "forward.fill").font(.system(size: 32)).skipButtonArea()
             }
             .accessibilityLabel("Next")
             Spacer()

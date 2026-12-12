@@ -209,6 +209,10 @@ extension InnerTubeClient {
         return id
     }
 
+    func deletePlaylist(_ playlistId: String) async throws {
+        _ = try await mutate("playlist/delete", body: ["playlistId": ItemParser.playlistID(fromBrowseID: playlistId)])
+    }
+
     /// `binding`: sent only with the cookies of the account it was checked for (`checkWriteBinding`).
     func editPlaylist(_ playlistId: String, edits: [PlaylistEdit], binding: YTMWriteBinding? = nil) async throws {
         let actions: [JSONObject] = edits.map { edit in

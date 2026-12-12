@@ -188,7 +188,7 @@ private struct ScopeChips: View {
                             .lineLimit(1)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 8)
-                            .foregroundStyle(on ? Color.white : Color.primary)
+                            .foregroundStyle(on ? Color.onAccent : Color.primary)
                             .background(on ? AnyShapeStyle(Color.songless.gradient) : AnyShapeStyle(.fill.tertiary), in: .capsule)
                             .contentShape(.capsule)
                     }
@@ -203,7 +203,7 @@ private struct ScopeChips: View {
                         .lineLimit(1)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
-                        .foregroundStyle(mine ? Color.white : Color.primary)
+                        .foregroundStyle(mine ? Color.onAccent : Color.primary)
                         .background(mine ? AnyShapeStyle(Color.songless.gradient) : AnyShapeStyle(.fill.tertiary), in: .capsule)
                         .contentShape(.capsule)
                 }

@@ -92,6 +92,8 @@ public protocol MusicProvider: AnyObject, Observable {
     func isLiked(_ track: Track) async throws -> Bool
     func setSaved(_ item: MediaItem, saved: Bool) async throws
     func createPlaylist(title: String, description: String?) async throws -> Playlist
+    /// Deletes a playlist of the signed-in account for good. The default throws `ProviderError.notSupported`.
+    func deletePlaylist(id: String) async throws
     func add(_ tracks: [Track], toPlaylist playlistID: String) async throws
     func remove(_ tracks: [Track], fromPlaylist playlistID: String) async throws
     /// Adds `tracks` so the first lands at `position` (0-based) in the playlist, the rest after it. Only with
@@ -147,6 +149,10 @@ public extension MusicProvider {
 
     func insert(_ tracks: [Track], intoPlaylist playlistID: String, at position: Int) async throws {
         throw ProviderError.notSupported(String(localized: "Adding songs at a position in a playlist", bundle: .app))
+    }
+
+    func deletePlaylist(id: String) async throws {
+        throw ProviderError.notSupported(String(localized: "Deleting this playlist", bundle: .app))
     }
 
     var playlistEditBatchSize: Int? { nil }

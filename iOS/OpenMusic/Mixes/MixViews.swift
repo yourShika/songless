@@ -209,10 +209,11 @@ struct MixSheets: ViewModifier {
                 MixNameSheet(title: "New Playlist", action: "Create", initial: "") { name in
                     model.createMix(title: name, with: prompt.item)
                 }
+                .sheetToasts()
             }
             .sheet(item: Binding(get: { active ? model.mixEdit.flatMap { model.mixes.mix($0) } : nil },
                                  set: { if $0 == nil { model.mixEdit = nil } })) { mix in
-                MixDetailsSheet(mix: mix)
+                MixDetailsSheet(mix: mix).sheetToasts()
             }
     }
 }

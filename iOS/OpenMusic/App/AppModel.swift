@@ -22,6 +22,8 @@ enum Route: Hashable {
     case mix(UUID)
     /// Library › Downloads.
     case downloads
+    /// Library › Stats & Recap (also from History).
+    case stats
 }
 
 enum NowPlayingMode: Hashable {
