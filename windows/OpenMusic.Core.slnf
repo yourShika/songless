@@ -3,6 +3,7 @@
     "path": "OpenMusic.sln",
     "projects": [
       "src\\OpenMusic.Core\\OpenMusic.Core.csproj",
+      "src\\OpenMusic.LocalApi\\OpenMusic.LocalApi.csproj",
       "src\\OpenMusic.Probe\\OpenMusic.Probe.csproj",
       "src\\OpenMusic.Providers.YouTube\\OpenMusic.Providers.YouTube.csproj",
       "tests\\OpenMusic.Core.Tests\\OpenMusic.Core.Tests.csproj",

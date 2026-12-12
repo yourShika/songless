@@ -17,6 +17,11 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args.Contains(OpenMusic.Core.Support.Autostart.RemoveFlag))
+        {
+            AutostartRegistry.RemoveForUninstall();
+            return 0;
+        }
         WinRT.ComWrappersSupport.InitializeComWrappers();
         var isolated = args.Any(a => a is "--demo" or "--snapshot");
         if (!isolated)

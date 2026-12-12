@@ -42,6 +42,8 @@ public abstract record SonglessCommand
     public sealed record PlaySearch(string Words) : SonglessCommand;
     /// <summary>Auto mode is on the iPhone only; here the link does nothing.</summary>
     public sealed record AutoMode : SonglessCommand;
+    /// <summary>Windows only (on the iPhone the volume belongs to iOS). 0â€¦1.</summary>
+    public sealed record SetVolume(double Level) : SonglessCommand;
 
     /// <summary>The command in <paramref name="link"/>, or null when it isn't one (pairing and sign-in links aren't).</summary>
     public static SonglessCommand? Parse(Uri link)
@@ -97,6 +99,8 @@ public abstract record SonglessCommand
                 return ServiceNamed(wantedService) is { } service ? new PlayMix(name, service, shuffled) : null;
             case "search": return Value("q") is { Length: > 0 } words ? new Search(words) : null;
             case "auto": return new AutoMode();
+            case "volume":
+                return Value("level")?.TrimEnd('%') is { Length: > 0 } level && Number(level) is { } percent ? new SetVolume(Math.Clamp(percent, 0, 100) / 100) : null;
             default:
                 return null;
         }
@@ -136,7 +140,7 @@ public abstract record SonglessCommand
 
     /// <summary>Transport controls, Like and the switches run in the background: the window stays where it is (a Stream
     /// Deck key or a hotkey tool shouldn't pull Songless to the front).</summary>
-    public bool StaysInBackground => this is Control or Like or Sleep or Liked or Downloads or Radio or SetShuffle or SetRepeat or Flow or Private or AutoMode;
+    public bool StaysInBackground => this is Control or Like or Sleep or Liked or Downloads or Radio or SetShuffle or SetRepeat or Flow or Private or AutoMode or SetVolume;
 
     /// <summary>The first <c>songless:</c> (or <c>openmusic:</c>) link in a command line, quoted or not (a quoted one may
     /// hold spaces).</summary>

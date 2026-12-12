@@ -78,6 +78,8 @@ public sealed partial class AppServices
     public BrowseDiskCache DiskCache { get; } = new(Path.Combine(DataDirectory, "cache", "browse"));
     public PlayerViewModel PlayerViewModel { get; }
     public UndoStack Undo { get; } = new();
+    /// <summary>For a Stream Deck, OBS and own programs on this PC: off until switched on.</summary>
+    public LocalInterface LocalInterface { get; }
     public DpapiSecretStore Secrets { get; } = new(Dpapi.SecretsDirectory);
     /// <summary>What plays, for things that show it elsewhere (the local player; a remote device later).</summary>
     public INowPlayingSource NowPlaying { get; }
@@ -262,6 +264,7 @@ public sealed partial class AppServices
         Hub.Follow(PlayerViewModel);
         NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
+        if (!options.IsSnapshot) _ = new SpeechDucker(Player, Engine, Settings, dispatcher);
         Overtone = new OvertoneClient(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo || options.Overtone);
         Updater = new AppUpdater(Settings, options);
         // Private Session (iOS AppModel: player.isPrivate, discord.privacyChanged), and its end on time.
@@ -275,6 +278,7 @@ public sealed partial class AppServices
             Log.Info(Private.IsOn ? $"private session until {Private.Until:u}" : "private session off");
         };
         SchedulePrivateEnd();
+        LocalInterface = new LocalInterface(this, dispatcher, allowed: !options.IsSnapshot);
         _identity = Provider.Session.Identity;
         Provider.PropertyChanged += (_, e) =>
         {

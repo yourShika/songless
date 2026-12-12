@@ -85,6 +85,14 @@
       </DirectorySearch>
     </Property>
 
+    <!-- "Start with Windows" is switched on in the app, so the app takes the entry out again: at a real uninstall only, an
+         update keeps it. An entry of another copy of Songless stays. -->
+    <CustomAction Id="RemoveAutostart" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]Songless.exe&quot; --remove-autostart"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="RemoveAutostart" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+
     <Feature Id="Main" Title="Songless" AllowAbsent="no">
       <ComponentGroupRef Id="AppFiles" />
       <ComponentRef Id="StartMenuShortcut" />

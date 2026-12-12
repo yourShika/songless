@@ -135,6 +135,8 @@ public sealed partial class MainWindow
         _hiddenToTray = false;
         if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
         AppWindow.Show();
+        MaximizeIfWaiting();
+        _firstShow?.TrySetResult();
         UpdateTray();
     }
 

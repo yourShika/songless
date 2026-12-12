@@ -29,6 +29,8 @@ internal sealed partial class TrayIcon : IDisposable
     private IntPtr _icon;
     private string _tip = "";
     private bool _added;
+    /// <summary>It should be there: a taskbar that comes later (right after sign-in) gets it too.</summary>
+    private bool _wanted;
 
     /// <summary>A left click (or Enter on the icon).</summary>
     public event Action? Activated;
@@ -49,6 +51,7 @@ internal sealed partial class TrayIcon : IDisposable
     public void Show(string tip)
     {
         _tip = tip;
+        _wanted = true;
         if (_added)
         {
             Update(tip);
@@ -71,6 +74,7 @@ internal sealed partial class TrayIcon : IDisposable
 
     public void Hide()
     {
+        _wanted = false;
         if (!_added) return;
         var data = Data(0);
         Shell_NotifyIconW(NIM_DELETE, ref data);
@@ -102,9 +106,9 @@ internal sealed partial class TrayIcon : IDisposable
 
     private bool OnMessage(uint msg, IntPtr wParam, IntPtr lParam)
     {
-        if (msg == _taskbarCreated && _added)
+        if (msg == _taskbarCreated && _wanted)
         {
-            // Explorer restarted: its icons are gone, add ours again.
+            // Explorer restarted (or only now came up): its icons are gone, add ours again.
             _added = false;
             Show(_tip);
             return false;

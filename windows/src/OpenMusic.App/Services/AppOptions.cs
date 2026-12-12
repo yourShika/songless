@@ -24,6 +24,7 @@ namespace OpenMusic.App.Services;
 ///   --onboarding             show the first-run setup even when it was finished before
 ///   --device-name &lt;name&gt;   the name this PC shows on the Songless Hub, for this run ("Riley's PC" in a demo run)
 ///   --self-test &lt;file&gt;      Debug builds only: run the steps in this file (UI automation helpers), log to the app log
+///   --autostart              started with Windows: the window stays in the notification area until it's asked for
 ///   --update-check           look for updates on GitHub in a demo run too (they're off there otherwise)
 ///   --update-feed &lt;file&gt;    Debug builds only: read the releases from this JSON file instead of GitHub (implies --update-check)
 /// </code>
@@ -75,6 +76,8 @@ public sealed class AppOptions
     public bool UpdateCheck { get; private set; }
     /// <summary>Debug builds: <c>--update-feed &lt;file&gt;</c>, a GitHub releases answer to read instead of GitHub's.</summary>
     public string? UpdateFeed { get; private set; }
+    /// <summary><c>--autostart</c>: started with Windows (Settings › General), so the window stays in the tray.</summary>
+    public bool Autostart { get; private set; }
     /// <summary>A <c>openmusic://</c> link the app was started with (sign-in callbacks).</summary>
     public Uri? Link { get; private set; }
 
@@ -121,6 +124,7 @@ public sealed class AppOptions
                 case "--device-name": o.DeviceName = Next(); break;
                 case "--onboarding": o.Onboarding = true; break;
                 case "--update-check": o.UpdateCheck = true; break;
+                case OpenMusic.Core.Support.Autostart.Flag: o.Autostart = true; break;
 #if DEBUG
                 case "--self-test": o.SelfTestFile = Path.GetFullPath(Next()); break;
                 case "--update-feed": o.UpdateFeed = Path.GetFullPath(Next()); o.UpdateCheck = true; break;

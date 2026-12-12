@@ -135,6 +135,8 @@ public sealed partial class ShellPage : Page
                 DispatcherQueue.TryEnqueue(UpdateAccount);
                 if (ReferenceEquals(provider, services.Provider)) DispatcherQueue.TryEnqueue(NoteSignInCheck);
             };
+        AutoBackup.Start(DispatcherQueue); // also while waiting in the tray
+        await _window.Seen; // started with Windows: the rest waits until it's opened
         NoteSignInCheck();
         _ = LoadPlaylistsAsync();
         // The first run covers the window from the start (Home loads behind it), so nothing flashes before it.
@@ -151,7 +153,7 @@ public sealed partial class ShellPage : Page
         InitUpdates();
         InitOfflineBar();
         InitFileProblemBar();
-        AutoBackup.Start(DispatcherQueue);
+        RunWaiting();
     }
 
     /// <summary>Opens a screen by its command-line name (<c>--screen</c>): a tag, or <c>album:&lt;id&gt;</c>,
@@ -239,7 +241,7 @@ public sealed partial class ShellPage : Page
     /// <summary>Once per run: YouTube didn't confirm the saved sign-in (it stays; Settings › Services has Check Again).</summary>
     private void NoteSignInCheck()
     {
-        if (_signInCheckNoted || App.Services.YouTube is not { SignInNeedsCheck: true } youtube) return;
+        if (_signInCheckNoted || !_window.Seen.IsCompleted || App.Services.YouTube is not { SignInNeedsCheck: true } youtube) return;
         _signInCheckNoted = true;
         if (youtube.SignInCheckUnreadable)
         {
@@ -553,6 +555,7 @@ public sealed partial class ShellPage : Page
     /// stays marked.</summary>
     private async Task LoadPlaylistsAsync()
     {
+        if (!_window.Seen.IsCompleted) return; // started with Windows: they load when the window first shows
         var generation = ++_playlistsGeneration;
         var services = App.Services;
         PlaylistsHeader.Visibility = Visibility.Visible;

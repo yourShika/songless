@@ -71,6 +71,26 @@ public class SonglessCommandTests
             Assert.False(SonglessCommand.Parse(new Uri("songless://" + link))!.StaysInBackground, link);
     }
 
+    [Theory]
+    [InlineData("40", 0.4)]
+    [InlineData("40%25", 0.4)]
+    [InlineData("12.5", 0.125)]
+    [InlineData("0", 0.0)]
+    [InlineData("250", 1.0)]
+    public void VolumeIsAPercentage(string level, double expected)
+    {
+        var command = SonglessCommand.Parse(new Uri("songless://volume?level=" + level));
+        Assert.Equal(expected, Assert.IsType<SonglessCommand.SetVolume>(command).Level, 6);
+        Assert.True(command!.StaysInBackground);
+    }
+
+    [Theory]
+    [InlineData("volume")]
+    [InlineData("volume?level=")]
+    [InlineData("volume?level=loud")]
+    [InlineData("volume?level=%25")]
+    public void AVolumeWithoutANumberIsNoCommand(string rest) => Assert.Null(SonglessCommand.Parse(new Uri("songless://" + rest)));
+
     [Fact]
     public void RequestsAreTakenApart()
     {

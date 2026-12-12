@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Songless</title>
+  <link rel="stylesheet" href="/overlay.css">
+  <script src="/overlay.js" defer></script>
+</head>
+<body>
+  <main id="overlay" hidden>
+    <div class="cover"><img id="cover" alt=""></div>
+    <div class="text">
+      <div class="line title"><span id="title"></span></div>
+      <div class="line artist"><span id="artist"></span></div>
+      <div class="progress" id="progress">
+        <span class="time" id="position"></span>
+        <span class="track"><span id="bar"></span></span>
+        <span class="time" id="duration"></span>
+      </div>
+      <div class="line next" id="next" hidden><span id="nextsong"></span></div>
+    </div>
+  </main>
+  <p id="hint" hidden></p>
+</body>
+</html>

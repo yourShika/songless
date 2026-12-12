@@ -68,6 +68,7 @@ public sealed partial class ShellPage
                 Say(!session.IsOn ? Strings.T("Private Session off")
                     : PrivateUntilText(session) is { } until ? $"{Strings.T("Private Session")} · {until}" : Strings.T("Private Session on"));
                 break;
+            case SonglessCommand.SetVolume { Level: var level }: Transport.VolumeHere = level; break;
             case SonglessCommand.PlayMix mix: _ = PlayMixAsync(mix); break;
             case SonglessCommand.Search { Words: var words }: Search(words); break;
             case SonglessCommand.PlaySearch { Words: var words }: _ = PlaySearchAsync(words); break;

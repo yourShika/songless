@@ -103,7 +103,8 @@ public sealed partial class MainWindow : Window
         AppWindow.MoveAndResize(rect);
         // The bounds to come back to from maximized, until the window is moved.
         _placement = new AppSettings.WindowPlacement { X = saved.X, Y = saved.Y, Width = saved.Width, Height = saved.Height, Maximized = saved.Maximized };
-        if (saved.Maximized && AppWindow.Presenter is OverlappedPresenter presenter) presenter.Maximize();
+        if (saved.Maximized && App.Services.Options.Autostart) _maximizeOnShow = true;
+        else if (saved.Maximized && AppWindow.Presenter is OverlappedPresenter presenter) presenter.Maximize();
         return true;
     }
 
@@ -130,6 +131,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) =>
         {
             if (_placement is not { Width: > 0 }) return;
+            _placement.Maximized |= _maximizeOnShow; // started with Windows and never shown
             App.Services.Settings.Values.Window = _placement;
             App.Services.Settings.SaveNow();
         };

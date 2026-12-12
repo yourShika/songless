@@ -27,6 +27,8 @@ public sealed partial class SettingsPage
             Body.Children.Add(Header(titles[section]));
             foreach (var (link, what) in SonglessCommand.Help[section]) Body.Children.Add(LinkRow(link, T(what)));
         }
+        // Not in the list both apps share: on the iPhone the volume belongs to iOS.
+        Body.Children.Add(LinkRow("songless://volume?level=40", T("Set the volume, 0 to 100")));
         Body.Children.Add(new TextBlock
         {
             Text = T("Put one of these links in a desktop shortcut, a hotkey tool, a Stream Deck button or a browser bookmark: opening it runs the command in Songless. Controls and switches leave the window where it is. Click a link to copy it."),

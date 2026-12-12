@@ -104,8 +104,8 @@ iPhone-only one in `settings.json` (`backupCarried`) and writes it into its next
 Not in a backup: sign-ins, caches (lyrics, Canvas letterboxing, artwork), the downloaded songs, recent
 searches, the device's name, what the iPhone's display for another device last showed, Windows' own look (theme,
 color scheme, lyrics size and alignment, window and its right pane's width, tray, hotkeys, the overlay at a song
-change, Game Mode), what it does when it is locked or unlocked (it names a device of this PC's hub), and the weekly
-backup's folder and dates (they belong to the device).
+change, Game Mode), and what belongs to one device: the weekly backup's folder and dates, and on Windows what it does
+when it is locked or unlocked, starting with Windows, When Someone Speaks, and Stream Deck & OBS with its keys.
 
 Version 1 Windows backups also had `windows.flowSettings`, Windows' Flow settings as one JSON text
 (`{"flow", "flowDefault", "transitions", "pairTransitions", "flowPlaylists"}`). Both apps still read it (transitions
