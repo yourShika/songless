@@ -254,6 +254,40 @@ import Testing
         }
     }
 
+    /// Takes down what it is asked for.
+    private final class Asked: SyncPlaying, SyncLinking {
+        var log: [String] = []
+        var positionMs: Double? { nil }
+        func load(_ queue: [HubTrack], index: Int, positionMs: Double, plays: Bool, repeat: String) { log.append("load") }
+        func setQueue(_ queue: [HubTrack], index: Int, repeat: String) {}
+        func cue(positionMs: Double, plays: Bool) { log.append("cue") }
+        func start(positionMs: Double, inMs: Double) { log.append("start \(Int(positionMs))") }
+        func bend(_ rate: Double) {}
+        func nudge(_ ms: Double) {}
+        func left(pause: Bool) {}
+        func set(_ data: HubSyncSet) {}
+        func setQueue(_ data: HubSyncQueue) {}
+        func report(_ data: HubSyncReport) {}
+        func leave() {}
+    }
+
+    /// Paused here just before the agreed moment, and the hub didn't take it: the song isn't in place any more.
+    @Test func aRefusedPauseDoesNotStartTheSongAtNoPlace() {
+        let asked = Asked()
+        let follower = SyncFollower(deviceId: "pc", player: asked, link: asked) { 0 }
+        var room = HubSyncState(id: "g", seq: 1, rev: 1, phase: HubSyncPhase.cueing, queueRev: 1, queue: songs(1), lead: "pc", members: [HubSyncMember(deviceId: "pc")])
+        follower.begin(room, delayMs: 0)
+        follower.loaded()
+        follower.localPaused()
+        room.seq = 2
+        room.phase = HubSyncPhase.playing
+        room.at = 400
+        follower.refused(room)
+        #expect(asked.log == ["load", "cue"])
+        follower.loaded()
+        #expect(asked.log.last == "start 300")
+    }
+
     @Test func aLongQueueGoesInPieces() {
         #expect(SyncWindow.of(count: 120, index: 119) == 0..<120)
         #expect(SyncWindow.of(count: 1000, index: 99) == 0..<300)

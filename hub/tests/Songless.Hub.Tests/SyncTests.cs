@@ -303,4 +303,41 @@ public class SyncTests
         Assert.Equal(pc.Queue.Select(t => t.Id), phone.Queue.Select(t => t.Id));
         Assert.Equal(6, pc.Queue.Count);
     }
+
+    /// <summary>Takes down what it is asked for.</summary>
+    private sealed class Asked : ISyncPlayer, ISyncLink
+    {
+        public List<string> Log { get; } = [];
+        public double? PositionMs => null;
+        public void Load(IReadOnlyList<Track> queue, int index, double positionMs, bool plays, string repeat) => Log.Add("load");
+        public void SetQueue(IReadOnlyList<Track> queue, int index, string repeat) { }
+        public void Cue(double positionMs, bool plays) => Log.Add("cue");
+        public void StartAt(double positionMs, double inMs) => Log.Add(FormattableString.Invariant($"start {positionMs}"));
+        public void Bend(double rate) { }
+        public void Nudge(double ms) { }
+        public void Left(bool pause) { }
+        public void Set(SyncSetData data) { }
+        public void SetQueue(SyncQueueData data) { }
+        public void Report(SyncReportData data) { }
+        public void Leave() { }
+    }
+
+    /// <summary>Paused here just before the agreed moment, and the hub didn't take it: the song isn't in place any more.</summary>
+    [Fact]
+    public void ARefusedPauseDoesNotStartTheSongAtNoPlace()
+    {
+        var asked = new Asked();
+        var follower = new SyncFollower("pc", asked, asked, new SyncClock(), () => 0, new SyncLimits());
+        var room = new SyncState
+        {
+            Id = "g", Seq = 1, Rev = 1, Phase = SyncPhases.Cueing, QueueRev = 1, Queue = Songs(1), Lead = "pc", Members = [new SyncMember { DeviceId = "pc" }],
+        };
+        follower.Begin(room, 0);
+        follower.Loaded();
+        follower.LocalPaused();
+        follower.Refused(room with { Seq = 2, Phase = SyncPhases.Playing, At = 400 });
+        Assert.Equal(["load", "cue"], asked.Log);
+        follower.Loaded();
+        Assert.Equal("start 300", asked.Log[^1]);
+    }
 }
