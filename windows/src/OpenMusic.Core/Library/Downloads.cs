@@ -314,6 +314,10 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         /// <summary>Asked for on its own, with nothing else waiting or running: only such a song gets its Canvas with
         /// the download (many at once would each cost a search and a player request).</summary>
         public bool Single { get; init; }
+
+        /// <summary>Saved by itself (<see cref="SmartDownloads"/>): behind whatever the listener asks for, and when it fails
+        /// it is simply left out.</summary>
+        public bool Smart { get; init; }
     }
 
     private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);
@@ -339,19 +343,53 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
     /// (downloaded) are left out. Returns how many were added.</summary>
     public int Enqueue(IEnumerable<Track> tracks, Func<Track, bool>? skip = null)
     {
-        var idle = _waiting.Count == 0 && _running.Count == 0;
+        var idle = _waiting.All(j => j.Smart) && _running.Values.All(j => j.Smart);
         var added = 0;
+        var last = -1;
         foreach (var track in tracks)
         {
             var job = new Job(track);
+            if (Claim(job.Id))
+            {
+                added++;
+                continue;
+            }
             if (IsQueued(job.Id) || skip?.Invoke(track) == true) continue;
             _failed.Remove(job.Id);
-            _waiting.Add(job);
+            var behind = _waiting.FindIndex(j => j.Smart);
+            _waiting.Insert(last = behind < 0 ? _waiting.Count : behind, job);
             added++;
         }
         // One song into an empty queue: downloaded on its own (decided now, so the last song of a batch isn't).
-        if (added == 1 && idle) _waiting[^1] = _waiting[^1] with { Single = true };
+        if (added == 1 && idle && last >= 0) _waiting[last] = _waiting[last] with { Single = true };
         return added;
+    }
+
+    /// <summary>Puts a song in line that is saved by itself (<see cref="Job.Smart"/>), unless it's there already.</summary>
+    public bool EnqueueSmart(Track track)
+    {
+        var job = new Job(track) { Smart = true };
+        if (IsQueued(job.Id)) return false;
+        _waiting.Add(job);
+        return true;
+    }
+
+    /// <summary>The song waiting or running that is saved by itself.</summary>
+    public Job? Smart => _running.Values.Concat(_waiting).FirstOrDefault(j => j.Smart);
+
+    public bool IsSmart(string songId) => Smart?.Id == songId;
+
+    /// <summary>The listener wants the song that was being saved by itself: it's a download like any other from now on.</summary>
+    private bool Claim(string songId)
+    {
+        if (_running.TryGetValue(songId, out var running) && running.Smart)
+        {
+            _running[songId] = running with { Smart = false };
+            return true;
+        }
+        var at = _waiting.FindIndex(j => j.Smart && j.Id == songId);
+        if (at >= 0) _waiting[at] = _waiting[at] with { Smart = false };
+        return at >= 0;
     }
 
     /// <summary>The next song to start, if one may start now (fewer than <see cref="MaxRunning"/> running, no bot pause).</summary>
@@ -419,7 +457,7 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
         if (IsBotCheck(message))
         {
             YouTubeBotCheck.Note(message);
-            if (job is not null) _waiting.Insert(0, job);
+            if (job is { Smart: false }) _waiting.Insert(0, job);
             PausedUntil ??= _clock() + BotPause;
             return Outcome.Paused;
         }
@@ -428,13 +466,13 @@ public sealed class DownloadQueue(Func<DateTimeOffset>? clock = null)
             var failures = _networkFailures[songId] = _networkFailures.GetValueOrDefault(songId) + 1;
             if (failures < NetworkTries)
             {
-                _waiting.Insert(0, job);
+                _waiting.Insert(job.Smart ? _waiting.Count : 0, job);
                 RetryAt = _clock() + TimeSpan.FromSeconds(failures == 1 ? 5 : 30);
                 return Outcome.Retrying;
             }
         }
         _networkFailures.Remove(songId);
-        _failed[songId] = message;
+        if (job is not { Smart: true }) _failed[songId] = message;
         return Outcome.Failed;
     }
 
