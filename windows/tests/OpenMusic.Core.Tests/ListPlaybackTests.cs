@@ -136,9 +136,10 @@ public class PlaylistPlaybackTests
         await playing;
         Assert.Equal(100, player.Queue.Count);
         Assert.Contains(player.Queue.Take(30), e => !e.Track.ProviderID.StartsWith("s0-", StringComparison.Ordinal));
-        // Shuffle off puts every song back in the playlist's order (the playing one stays where it is).
+        // Shuffle off puts every song back in the playlist's order and goes on after the playing one.
         player.Shuffle = false;
-        Assert.Equal(pager.Tracks.Where(t => t.ProviderID != "s0-7").Select(t => t.Id), player.UpNext.Select(e => e.Track.Id));
+        Assert.Equal(pager.Tracks.Select(t => t.Id), player.Queue.Select(e => e.Track.Id));
+        Assert.Equal(pager.Tracks.Skip(8).Select(t => t.Id), player.UpNext.Select(e => e.Track.Id));
         await player.SettleAsync();
     });
 
