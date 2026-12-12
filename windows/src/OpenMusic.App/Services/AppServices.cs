@@ -433,7 +433,7 @@ public sealed partial class AppServices
         if (!allowed) return null;
         if (error is ProviderException { Kind: ProviderErrorKind.NotSignedIn or ProviderErrorKind.Network }) return null;
         Track? stand;
-        if (YouTube is { } youtube) stand = await youtube.MatchSongAsync(track);
+        if (YouTube is { } youtube) stand = await youtube.MatchSongAsync(track, throwOffline: true);
         else
         {
             // The demo: the mock catalog's best match, the same way.
