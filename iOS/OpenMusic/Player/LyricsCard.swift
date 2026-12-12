@@ -9,7 +9,13 @@ struct LyricsCard: View {
     let open: () -> Void
     @Environment(AppModel.self) private var model
     /// nil while loading; .some(nil) when the song has none.
-    @State private var lyrics: Lyrics??
+    @State private var loaded: Lyrics??
+
+    /// What is known goes first: it moves with the timing the listener sets.
+    private var lyrics: Lyrics?? {
+        guard let known = model.cachedLyrics(track) else { return loaded }
+        return .some(known?.lines.isEmpty == false ? known : nil)
+    }
 
     /// Lines shown at a time.
     private static let window = 7
@@ -25,7 +31,7 @@ struct LyricsCard: View {
             }
         }
         .animation(.smooth(duration: 0.4), value: lyrics == nil)
-        .task(id: track.id) { await load() }
+        .task(id: model.lyricsID(track)) { await load() }
     }
 
     private var card: some View {
@@ -80,14 +86,14 @@ struct LyricsCard: View {
     }
 
     private func load() async {
-        if let hit = model.cachedLyrics(track) { lyrics = .some(hit); return }
-        lyrics = nil
+        if model.cachedLyrics(track) != nil { return }
+        loaded = nil
         do {
-            let loaded = try await model.lyrics(for: track)
-            lyrics = .some(loaded?.lines.isEmpty == false ? loaded : nil)
+            let found = try await model.lyrics(for: track)
+            loaded = .some(found?.lines.isEmpty == false ? found : nil)
         } catch is CancellationError {
         } catch {
-            lyrics = .some(nil)
+            loaded = .some(nil)
         }
     }
 }

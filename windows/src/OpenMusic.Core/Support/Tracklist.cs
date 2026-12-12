@@ -121,7 +121,7 @@ public sealed partial record Tracklist([property: JsonPropertyName("entries")] I
     // MARK: Reading a line
 
     /// <summary>The line's first time, and the line without it (and without the end, in "00:00 - 03:45").</summary>
-    private static (double Start, string Rest)? TimeIn(string line)
+    private static (double Start, string Others)? TimeIn(string line)
     {
         foreach (Match found in Clock.Matches(line))
         {

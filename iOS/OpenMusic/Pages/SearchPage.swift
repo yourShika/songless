@@ -154,8 +154,12 @@ private struct SearchContent: View {
                 try await model.search(model.submittedQuery, scope: model.searchScope)
             } content: { results in
                 if results.isEmpty {
-                    TileUnavailableView(title: "No Results for “\(model.submittedQuery)”", symbol: "magnifyingglass",
-                                        message: Text("Check the spelling or try a new search."))
+                    ScrollView {
+                        TileUnavailableView(title: "No Results for “\(model.submittedQuery)”", symbol: "magnifyingglass",
+                                            message: Text("Check the spelling or try a new search."))
+                            .padding(.vertical, 40)
+                        LyricsHitsSection(query: model.submittedQuery)
+                    }
                 } else if model.searchScope == .all {
                     TopResults(results: results)
                 } else {
@@ -353,6 +357,7 @@ private struct TopResults: View {
                         Carousel { ForEach(results.playlists) { MediaCard(item: .playlist($0)) } }
                     }
                 }
+                LyricsHitsSection(query: model.submittedQuery)
             }
             .padding(.top, 16)
             .padding(.bottom, 28)

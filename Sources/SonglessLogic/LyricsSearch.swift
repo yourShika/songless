@@ -69,18 +69,26 @@ public enum LyricsSearch {
     public static func isWorthIt(_ query: String) -> Bool {
         let words = fold(query).split(separator: " ")
         let letters = words.reduce(0) { $0 + $1.unicodeScalars.count }
-        if words.contains(where: { $0.unicodeScalars.contains { $0.value >= 0x0E00 && $0.value < 0x0E80 || $0.value >= 0x3040 } }) { return letters >= 4 }
+        if words.contains(where: { $0.unicodeScalars.contains(where: isSpaceless) }) { return letters >= 4 }
         return words.count >= 3 || (words.count == 2 && letters >= 9)
+    }
+
+    /// A letter of a script written without spaces (Thai, Japanese, Chinese, Korean): a word may start anywhere there.
+    private static func isSpaceless(_ scalar: Unicode.Scalar) -> Bool { (0x0E00..<0x0E80).contains(scalar.value) || scalar.value >= 0x3040 }
+
+    /// What to look for: the text at the start of a word.
+    private static func needle(_ text: String) -> [UInt8] {
+        Array(((text.unicodeScalars.first.map(isSpaceless) ?? false ? "" : " ") + text).utf8)
     }
 
     /// Where the lyrics hold the query: its first line. First as it was typed (it may run over into the next line; the
     /// last word may be unfinished), then with all its words in any order within two lines.
     static func line(of words: [String], in entry: LyricsSearchEntry) -> (line: Int, exact: Bool)? {
         guard !words.isEmpty else { return nil }
-        if let offset = find(Array((" " + words.joined(separator: " ")).utf8), in: entry.text[...]) {
+        if let offset = find(needle(words.joined(separator: " ")), in: entry.text[...]) {
             return (entry.line(at: offset + 1), true)
         }
-        let needles = words.map { Array((" " + $0).utf8) }
+        let needles = words.map(needle)
         for (i, start) in entry.starts.enumerated() {
             let end = i + 2 < entry.starts.count ? entry.starts[i + 2].offset : entry.text.count
             let two = entry.text[(start.offset - 1)..<end]

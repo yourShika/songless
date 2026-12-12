@@ -94,6 +94,8 @@ struct SCTrack: Decodable, Sendable {
     let genre: String?
     /// The song's page, soundcloud.com/<user>/<song>.
     let permalinkUrl: String?
+    /// What the uploader wrote, where long sets list their songs (`Tracklist`).
+    let description: String?
 
     var isStub: Bool { title == nil }
 }

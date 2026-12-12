@@ -113,9 +113,16 @@ public static class LyricsSearch
     {
         var words = Words(query);
         var letters = words.Sum(w => w.EnumerateRunes().Count());
-        if (words.Any(w => w.EnumerateRunes().Any(r => r.Value is >= 0x0E00 and < 0x0E80 or >= 0x3040))) return letters >= 4;
+        if (words.Any(w => w.EnumerateRunes().Any(IsSpaceless))) return letters >= 4;
         return words.Length >= 3 || words.Length == 2 && letters >= 9;
     }
+
+    /// <summary>A letter of a script written without spaces (Thai, Japanese, Chinese, Korean): a word may start anywhere
+    /// there.</summary>
+    private static bool IsSpaceless(Rune rune) => rune.Value is >= 0x0E00 and < 0x0E80 or >= 0x3040;
+
+    /// <summary>What to look for: the text at the start of a word.</summary>
+    private static byte[] Needle(string text) => Encoding.UTF8.GetBytes(text.EnumerateRunes().FirstOrDefault() is var first && IsSpaceless(first) ? text : " " + text);
 
     /// <summary>Where the lyrics hold the query: its first line. First as it was typed (it may run over into the next line;
     /// the last word may be unfinished), then with all its words in any order within two lines.</summary>
@@ -146,8 +153,8 @@ public static class LyricsSearch
     {
         if (!IsWorthIt(query)) return [];
         var words = Words(query);
-        var phrase = Encoding.UTF8.GetBytes(" " + string.Join(' ', words));
-        var needles = words.Select(w => Encoding.UTF8.GetBytes(" " + w)).ToArray();
+        var phrase = Needle(string.Join(' ', words));
+        var needles = words.Select(Needle).ToArray();
         List<Hit> exact = [], loose = [];
         foreach (var entry in entries)
         {

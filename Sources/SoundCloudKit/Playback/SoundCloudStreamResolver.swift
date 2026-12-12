@@ -77,6 +77,8 @@ public actor SoundCloudStreamResolver: StreamResolver, DownloadPlanning {
         } catch ProviderError.notFound {
             throw unavailable(.missing, id, "the track answers 404")
         }
+        // A long set lists its songs there: nothing more is asked for.
+        TracklistStore.note(full.description, duration: full.duration.map { Double($0) / 1000 }, for: "\(ProviderID.soundcloud.rawValue):\(id)")
         let transcodings = full.media?.transcodings ?? []
         let streams = Self.playable(transcodings)
         let facts = "policy=\(full.policy ?? "?") monetization=\(full.monetizationModel ?? "?")"

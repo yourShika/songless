@@ -196,6 +196,8 @@ final class AppModel {
     private var likeAnswers: [String: (liked: Bool, date: Date)] = [:]
     /// See `hasNoLyrics`.
     private(set) var tracksWithoutLyrics: Set<String> = []
+    /// The listener's own timing and version of lyrics, what is kept of them, and their translation.
+    let lyricsTools: LyricsTools
     /// Like state the provider answered for this session, so Now Playing asks once per track.
     @ObservationIgnored private var likeChecked: Set<String> = []
     /// Lyrics by track id (nil: the song has none), most recent 60.
@@ -286,6 +288,7 @@ final class AppModel {
         mixes = MixStore(url: options.mock ? nil : MixStore.defaultURL)
         sharedRecords = SharedRecordStore(directory: options.mock ? nil : SharedRecordStore.defaultDirectory, files: SafeRecordFiles())
         folders = PlaylistFolders(sharedRecords)
+        lyricsTools = LyricsTools(directory: options.mock || options.demo ? nil : LyricsTools.defaultDirectory)
         recentSearches = options.demo ? ["Olivia Rodrigo", "Tate McRae", "the cure"] : options.mock
             ? ["Mara Vale", "Glass Harbor", "Night drive"]
             : UserDefaults.standard.stringArray(forKey: Keys.recentSearches) ?? []
@@ -324,6 +327,7 @@ final class AppModel {
     func dropCaches() {
         cache.removeAll()
         lyricsCache.removeAll()
+        lyricsTools.forgetIndex()
     }
 
     private enum Keys {
@@ -347,11 +351,15 @@ final class AppModel {
         if options.mock { await playback.persistence.store.clear() }
         // Before anything can play: what starts in a Private Session is private from its first song on.
         player.isPrivate = privateSession.isOn
+        TracklistStore.shared.isPrivate = { [weak self] in self?.privateSession.isOn == true }
         privateSession.onChange = { [weak self] in
             guard let self else { return }
             self.player.isPrivate = self.privateSession.isOn
             self.discord?.privacyChanged()
-            if self.privateSession.isOn { self.hideFromSearch() }
+            if self.privateSession.isOn { self.hideFromSearch() } else {
+                self.lyricsTools.dropUnsaved()
+                TracklistStore.shared.dropPrivate()
+            }
         }
         let extraProblems = await startPlayerExtras()
         await playback.start()
@@ -1528,21 +1536,26 @@ final class AppModel {
 
     // MARK: Lyrics
 
-    func cachedLyrics(_ track: Track) -> Lyrics?? { lyricsCache.peek(track.id) }
+    /// What is known of the lyrics Songless finds by itself, or of the version the listener chose (`key`), as their
+    /// source times them. What is shown is `cachedLyrics` (AppModel+Lyrics.swift).
+    func peekLyrics(_ key: String) -> Lyrics?? { lyricsCache.peek(key) }
+
+    func rememberLyrics(_ lyrics: Lyrics?, for key: String) { lyricsCache.set(lyrics, for: key) }
 
     #if DEBUG
     /// `PerfSelfTest` gives a song realistic (long) lyrics.
     func seedLyricsForTesting(_ lyrics: Lyrics?, for track: Track) { lyricsCache.set(lyrics, for: track.id) }
     #endif
 
-    func lyrics(for track: Track) async throws -> Lyrics? {
+    /// The lyrics Songless finds by itself, as their source times them.
+    func foundLyrics(for track: Track) async throws -> Lyrics? {
         if let hit = lyricsCache.value(for: track.id) { return hit }
         // Saved with a download: works offline and needs no lookup.
         if let saved = downloads.song(track), saved.lyricsSaved {
-            lyricsCache.set(saved.lyrics, for: track.id)
-            if saved.lyrics?.lines.isEmpty ?? true { tracksWithoutLyrics.insert(track.id) } else { tracksWithoutLyrics.remove(track.id) }
-            return saved.lyrics
+            return noteLyrics(saved.lyrics, for: track)
         }
+        // Heard here before: kept on this iPhone.
+        if let kept = await lyricsTools.kept(track) { return noteLyrics(kept, for: track) }
         guard let provider = provider(track.provider), provider.capabilities.contains(.lyrics) else { return nil }
         // One request per song: the pane opening while Now Playing's prefetch runs waits for that one. The request
         // is cancelled once every caller waiting on it is cancelled (skipping songs quickly), so abandoned songs
@@ -1565,14 +1578,16 @@ final class AppModel {
         } onCancel: {
             Task { @MainActor in request.waiterCancelled() }
         }
-        lyricsCache.set(lyrics, for: id)
-        // Observed by Now Playing's lyrics button (crossed out when a song has none).
-        if lyrics?.lines.isEmpty ?? true { tracksWithoutLyrics.insert(id) } else { tracksWithoutLyrics.remove(id) }
-        return lyrics
+        keepLyrics(lyrics, of: track)
+        return noteLyrics(lyrics, for: track)
     }
 
-    /// Songs whose lyrics were looked up and the service has none. A failed lookup (no network) doesn't count.
-    func hasNoLyrics(_ track: Track) -> Bool { tracksWithoutLyrics.contains(track.id) }
+    private func noteLyrics(_ lyrics: Lyrics?, for track: Track) -> Lyrics? {
+        lyricsCache.set(lyrics, for: track.id)
+        // Observed by Now Playing's lyrics button (crossed out when a song has none).
+        if lyrics?.lines.isEmpty ?? true { tracksWithoutLyrics.insert(track.id) } else { tracksWithoutLyrics.remove(track.id) }
+        return lyrics
+    }
 
     /// A lyrics request shared by everyone waiting for the same song.
     @MainActor private final class LyricsRequest {

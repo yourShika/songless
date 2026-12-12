@@ -11,7 +11,9 @@ struct YourMusicResults {
     var unanswered: Set<ProviderID> = []
     /// Services whose liked songs are still being read for the first time.
     var reading: Set<ProviderID> = []
-    var isEmpty: Bool { mixes.isEmpty && tracks.isEmpty && items.isEmpty }
+    /// Songs found by a line of their lyrics.
+    var lines: [LyricsLibrary.Found] = []
+    var isEmpty: Bool { mixes.isEmpty && tracks.isEmpty && items.isEmpty && lines.isEmpty }
 
     /// What may be missing from the results, and why. Nil when everything was searched.
     var missing: String? {
@@ -214,10 +216,16 @@ struct YourMusicContent: View {
         }
         // Again when more liked songs are known.
         .task(id: "\(query)#\(model.likedSongs.revision)#\(tries)") {
-            let found = await model.yourSongs(query)
+            var found = await model.yourSongs(query)
             guard !Task.isCancelled else { return }
-            songs = found
-            searched = query
+            func show() {
+                songs = found
+                searched = query
+            }
+            // What is found by name is there at once.
+            if !found.isEmpty { show() }
+            found.lines = await model.songsByLyrics(query)
+            if !Task.isCancelled { show() }
         }
         // Again when the sign-ins changed.
         .task(id: "\(query)#\(model.refreshTick)#\(tries)") {
@@ -271,6 +279,10 @@ struct YourMusicContent: View {
                         .padding(.vertical, 6)
                         .padding(.horizontal, Metrics.gutter)
                     }
+                }
+                if !results.lines.isEmpty {
+                    SectionTitle("In the Lyrics")
+                    LyricsHits(found: results.lines, query: query)
                 }
                 if let missing = results.missing {
                     VStack(alignment: .leading, spacing: 8) {
