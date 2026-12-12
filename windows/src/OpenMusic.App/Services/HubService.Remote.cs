@@ -31,6 +31,32 @@ public sealed partial class HubService
         }
     }
 
+    /// <summary>Completes with true when what this PC knows about the other devices is current: at once while the hub
+    /// answers, else after connecting again. False without a hub, or when <paramref name="stop"/> came first.</summary>
+    internal async Task<bool> EnsureConnectedAsync(CancellationToken stop)
+    {
+#if DEBUG
+        if (_testRemote is not null) return true;
+#endif
+        if (_client is not { } client) return false;
+        try
+        {
+            await client.EnsureConnectedAsync(TimeSpan.FromSeconds(3), stop);
+            return true;
+        }
+        catch (Exception e) when (e is HubException or OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
+    /// <inheritdoc cref="HubClient.MayComeBack"/>
+    internal bool MayComeBack(string deviceId) => _client?.MayComeBack(deviceId) == true;
+
+    /// <summary>The device, when the hub knows a song of it: also one that left, whose music can still be brought here.</summary>
+    internal H.DeviceView? DeviceWithSong(string? deviceId) =>
+        deviceId is not null && StateOf(deviceId)?.Track is not null ? OtherDevices.FirstOrDefault(d => d.Id == deviceId) : null;
+
     /// <summary>The heart the other devices show is this PC's.</summary>
     public void Follow(PlayerViewModel player)
     {
@@ -119,6 +145,9 @@ public sealed partial class HubService
     /// <summary>Why the last command failed, in the user's language; null when it worked.</summary>
     public string? LastProblem { get; private set; }
 
+    /// <summary>The other device's reason (<see cref="H.CommandFailureReasons"/>).</summary>
+    private string? LastReason { get; set; }
+
     /// <summary>Whether <paramref name="device"/> runs this command: nothing else is sent, and no button shows for it.</summary>
     public bool Runs(H.DeviceView device, string kind) => device.Online && device.Runs(kind);
 
@@ -126,25 +155,41 @@ public sealed partial class HubService
     public async Task<bool> AskAsync(H.DeviceView device, H.HubCommand command)
     {
         if (await RemoteAsync(device.Id, command)) return true;
-        ShellPage.Current?.ShowNotice(LastProblem ?? Strings.T("Not connected to your hub."), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning);
+        ShowProblem();
         return false;
     }
+
+    private void ShowProblem() =>
+        ShellPage.Current?.ShowNotice(LastProblem ?? Strings.T("Not connected to your hub."), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Warning);
 
     /// <summary>"Play Next on …" and "Add to Queue on …" for songs of any list.</summary>
     public async Task QueueOnAsync(H.DeviceView device, IReadOnlyList<Track> tracks, bool next)
     {
         if (tracks.Count == 0) return;
-        var command = new H.HubCommand
+        var some = false;
+        // In pieces the hub takes; nothing is left out of a long list.
+        foreach (var (start, count) in H.QueuePlaces.Pieces(tracks.Count, next))
         {
-            Kind = next ? H.CommandKinds.QueueNext : H.CommandKinds.QueueAdd,
-            Tracks = [.. tracks.Take(MaxSongsAtOnce).Select(HubTracks.ToHub)],
-        };
-        if (!await AskAsync(device, command)) return;
+            var sent = await RemoteAsync(device.Id, new H.HubCommand
+            {
+                Kind = next ? H.CommandKinds.QueueNext : H.CommandKinds.QueueAdd,
+                Tracks = [.. tracks.Skip(start).Take(count).Select(HubTracks.ToHub)],
+            });
+            some |= sent;
+            // Songs the device can't play are left out there; a whole piece of them doesn't end it.
+            if (!sent && LastReason != H.CommandFailureReasons.ProviderUnavailable)
+            {
+                ShowProblem();
+                return;
+            }
+        }
+        if (!some)
+        {
+            ShowProblem();
+            return;
+        }
         ShellPage.Current?.ShowNotice(Strings.F(next ? "Playing Next on {0}" : "Added to the queue on {0}", device.Name), Microsoft.UI.Xaml.Controls.InfoBarSeverity.Success);
     }
-
-    /// <summary>The hub's limit for one command.</summary>
-    private const int MaxSongsAtOnce = 500;
 
     /// <summary>What went wrong, for the user (HubSession.message on the iPhone).</summary>
     internal static string Explain(Exception e, string? device)
@@ -168,6 +213,14 @@ public sealed partial class HubService
     }
 
 #if DEBUG
+    /// <summary>The same over a slow network.</summary>
+    private async Task<bool> TestSlowAsync(H.HubCommand command)
+    {
+        await Task.Delay(2000);
+        if (_testRemote is { } test) TestRemote = (test.Device, TestRun(test.State, command));
+        return true;
+    }
+
     /// <summary>The self-test's other device: what a command does to its state.</summary>
     private static H.PlaybackState TestRun(H.PlaybackState state, H.HubCommand command)
     {

@@ -80,6 +80,8 @@ struct RemoteQueuePane: View {
     let remote: HubSession.Remote
     @Environment(AppModel.self) private var model
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 58
+    /// Asked to be removed and still there: dimmed, and without a second tap that would take the song's next copy.
+    @State private var going = HubPendingRemovals()
 
     /// The song and which one of its kind in the list: the same row while the queue moves on.
     private struct Row: Identifiable {
@@ -96,6 +98,8 @@ struct RemoteQueuePane: View {
         }
     }
 
+    private var songs: [String] { remote.state.upcoming.map { "\($0.track.provider):\($0.track.id)" } }
+
     var body: some View {
         let rows = rows
         VStack(alignment: .leading, spacing: 10) {
@@ -110,7 +114,7 @@ struct RemoteQueuePane: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(rows) { item in row(item.song) }
+                        ForEach(rows) { item in row(item) }
                         if remote.state.upcomingBeyond > 0 {
                             Text("and \(remote.state.upcomingBeyond) more")
                                 .font(.subheadline)
@@ -126,9 +130,13 @@ struct RemoteQueuePane: View {
             }
         }
         .frame(maxHeight: .infinity)
+        .onChange(of: songs) { _, songs in going.update(songs) }
+        .onChange(of: remote.device.id) { _, _ in going = HubPendingRemovals() }
     }
 
-    private func row(_ song: HubPlaybackState.Upcoming) -> some View {
+    private func row(_ item: Row) -> some View {
+        let song = item.song
+        let isGoing = going.contains(item.id)
         let canPlay = song.index != nil && model.hub?.remoteRuns(HubCommandKind.playIndex) == true
         let canRemove = song.index != nil && model.hub?.remoteRuns(HubCommandKind.queueRemove) == true
         return HStack(spacing: 0) {
@@ -150,14 +158,14 @@ struct RemoteQueuePane: View {
             .buttonStyle(.plain)
             .contextMenu {
                 if canPlay { Button("Play Now", systemImage: "play") { play(song) } }
-                if canRemove { Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) { remove(song) } }
+                if canRemove { Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) { remove(item) } }
                 if let track = Track(hub: song.track) {
                     Divider()
                     TrackMenu(track: track)
                 }
             }
             if canRemove {
-                Button { remove(song) } label: {
+                Button { remove(item) } label: {
                     Image(systemName: "minus.circle")
                         .font(.body)
                         .foregroundStyle(.white.opacity(0.6))
@@ -170,6 +178,8 @@ struct RemoteQueuePane: View {
             }
         }
         .frame(height: rowHeight)
+        .opacity(isGoing ? 0.4 : 1)
+        .disabled(isGoing)
         .transition(.opacity)
     }
 
@@ -178,9 +188,18 @@ struct RemoteQueuePane: View {
         model.hub?.sendToRemote(.playIndex(index, song.track))
     }
 
-    private func remove(_ song: HubPlaybackState.Upcoming) {
-        guard let index = song.index else { return }
-        model.hub?.sendToRemote(.queueRemove(index, song.track))
+    private func remove(_ item: Row) {
+        guard let hub = model.hub, let index = item.song.index,
+              going.add(item.id, song: "\(item.song.track.provider):\(item.song.track.id)", queue: songs) else { return }
+        let device = remote.device.id
+        Task {
+            // The queue without it usually comes first. If it doesn't, the button works again.
+            if await hub.ask(device, .queueRemove(index, item.song.track)) {
+                guard going.contains(item.id) else { return }
+                try? await Task.sleep(for: .seconds(3))
+            }
+            going.drop(item.id)
+        }
     }
 }
 

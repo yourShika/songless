@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Controls;
@@ -28,6 +29,8 @@ internal sealed class LockWatcher
     private bool _registered;
     private int _tries;
     private bool _locked;
+    /// <summary>The unlock that waits for the hub; locking again ends it.</summary>
+    private CancellationTokenSource? _deciding;
 
     public static LockWatcher? Current { get; private set; }
 
@@ -56,10 +59,19 @@ internal sealed class LockWatcher
         });
         services.Hub.Changed += () =>
         {
-            if (_locked && services.Hub.ActiveRemote is { } device && services.Hub.StateOf(device.Id)?.IsPlaying == true) PlaysAgain();
+            if (!_locked || !HubIsThere || services.Hub.ActiveRemote is not { } device || services.Hub.StateOf(device.Id)?.IsPlaying != true) return;
+            _handover.PlaysOn(device.Id);
+            services.Hub.OffersPlayback = false;
         };
         Register();
     }
+
+    /// <summary>Without a connection the hub's last picture may be hours old.</summary>
+    private bool HubIsThere =>
+#if DEBUG
+        _services.Hub.TestRemote is not null ||
+#endif
+        _services.Hub.IsConnected;
 
     private LockAction OnLock => LockHandover.ParseLock(_services.Settings.Values.WhenLocked);
     private UnlockAction OnUnlock => LockHandover.ParseUnlock(_services.Settings.Values.WhenUnlocked);
@@ -100,13 +112,14 @@ internal sealed class LockWatcher
     {
         var (player, hub) = (_services.Player, _services.Hub);
         _locked = true;
+        _deciding?.Cancel();
         var target = OnLock == LockAction.Move ? hub.OtherDevices.FirstOrDefault(d => d.Id == _services.Settings.Values.WhenLockedDevice) : null;
         var step = _handover.Locked(OnLock, player.IsPlaying, target is { Online: true } && hub.IsConnected && hub.DeviceId is not null);
         Log.Info($"lock: locked, {step}");
         if (step == LockHandover.Step.Move)
         {
             var ok = await hub.TransferAsync(hub.DeviceId!, target!.Id);
-            step = _handover.Moved(ok, player.IsPlaying);
+            step = _handover.Moved(ok, player.IsPlaying, target.Id);
             Log.Info($"lock: moving the music {(ok ? "worked" : $"failed, {step}")}");
             // Unlocked while the other device took its time: nothing to pause any more.
             if (!_locked) return;
@@ -117,16 +130,15 @@ internal sealed class LockWatcher
     }
 
     /// <summary>The PC was unlocked (also the self-test's "unlock").</summary>
-    internal void Unlocked()
+    internal async void Unlocked()
     {
         if (!_locked && OnUnlock == UnlockAction.Nothing) return;
         var (player, hub) = (_services.Player, _services.Hub);
         _locked = false;
         hub.OffersPlayback = false;
-        var remote = hub.DeviceId is null ? null : hub.ActiveRemote;
-#if DEBUG
-        remote ??= hub.TestRemote?.Device;
-#endif
+        // Locked again meanwhile: the next unlock decides.
+        if (await HubSettlesAsync() is not { } known) return;
+        var remote = known ? hub.ActiveRemote ?? hub.DeviceWithSong(_handover.TakenBy) : null;
         var step = _handover.Unlocked(OnUnlock, player.IsPlaying, player.Current is not null, remote is null ? null : hub.StateOf(remote.Id)?.IsPlaying == true);
         Log.Info($"lock: unlocked, {step}");
         switch (step)
@@ -146,6 +158,40 @@ internal sealed class LockWatcher
             case LockHandover.Step.AskTakeBack:
                 Ask(hub.StateOf(remote!.Id)?.IsPlaying == true ? Strings.F("Playing on {0}", remote.Name) : Strings.F("Paused on {0}", remote.Name), () => _ = TakeAsync(remote));
                 break;
+        }
+    }
+
+    /// <summary>Waits until the hub's picture is current and the device that took the music is back, as long as that
+    /// matters (<see cref="LockHandover.Waits"/>). False: the hub can't say; null: the PC was locked again.</summary>
+    private async Task<bool?> HubSettlesAsync()
+    {
+        _deciding?.Cancel();
+        if (OnUnlock == UnlockAction.Nothing) return false;
+        var deciding = _deciding = new CancellationTokenSource();
+        var hub = _services.Hub;
+        var check = hub.EnsureConnectedAsync(deciding.Token);
+        var since = Stopwatch.StartNew();
+        TimeSpan? vanished = null;
+        bool MayComeBack()
+        {
+            if (!HubIsThere || hub.ActiveRemote is not null || _handover.TakenBy is not { } device) return false;
+            if (hub.MayComeBack(device)) vanished = since.Elapsed;
+            // Back on the hub, it says a moment later what it plays.
+            return since.Elapsed - vanished < TimeSpan.FromSeconds(1);
+        }
+        try
+        {
+            while (_handover.Waits(OnUnlock, _services.Player.IsPlaying, !check.IsCompleted || check.Result && !HubIsThere, MayComeBack(), since.Elapsed))
+                await Task.Delay(100, deciding.Token);
+            return check is { IsCompleted: true, Result: true } && HubIsThere;
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        finally
+        {
+            deciding.Cancel();
         }
     }
 

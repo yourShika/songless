@@ -18,6 +18,38 @@ import Testing
         #expect(HubQueuePlaces.find(queue.split(separator: " ").map(String.init), index: index, song: song) == expected)
     }
 
+    // The same cases as the hub's AnnouncedCommandTests.
+    @Test(arguments: [
+        (0, false, []),
+        (1, true, [0..<1]),
+        (500, false, [0..<500]),
+        (1200, false, [0..<500, 500..<1000, 1000..<1200]),
+        (1200, true, [1000..<1200, 500..<1000, 0..<500]),
+    ] as [(Int, Bool, [Range<Int>])])
+    func aLongListGoesInPieces(count: Int, next: Bool, expected: [Range<Int>]) {
+        #expect(HubQueuePlaces.pieces(count, next: next) == expected)
+    }
+
+    // The same steps as the hub's AnnouncedCommandTests.
+    @Test func anEntryIsRemovedOnce() {
+        func queue(_ songs: String) -> [String] { songs.split(separator: " ").map(String.init) }
+        var removals = HubPendingRemovals()
+        let first = removals.add("a#1", song: "a", queue: queue("b a c a"))
+        #expect(first)
+        let twice = removals.add("a#1", song: "a", queue: queue("b a c a"))
+        #expect(!twice)
+        removals.update(queue("b a c a")) // something else changed there
+        #expect(removals.contains("a#1"))
+        removals.update(queue("a c a"))
+        #expect(removals.contains("a#1"))
+        removals.update(queue("c a")) // gone: what is first now is the other copy
+        #expect(!removals.contains("a#1"))
+        let other = removals.add("a#1", song: "a", queue: queue("c a"))
+        #expect(other)
+        removals.drop("a#1") // it failed
+        #expect(!removals.contains("a#1"))
+    }
+
     private func track(_ id: String) -> HubTrack { HubTrack(id: id, provider: "spotify", title: id.uppercased()) }
 
     @Test func upcomingSongsKnowTheirPlaceInTheWholeQueue() {

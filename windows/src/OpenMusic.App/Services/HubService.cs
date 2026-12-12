@@ -876,6 +876,7 @@ public sealed partial class HubService
         if (_testRemote is { } test)
         {
             Log.Info($"selftest: remote got {command.Kind} {command.PositionMs}{command.Volume:F2}{command.Index}{command.Tracks?.Count}");
+            if (test.Device.Model == "slow") return TestSlowAsync(command);
             TestRemote = (test.Device, TestRun(test.State, command));
             return Task.FromResult(true);
         }
@@ -896,7 +897,7 @@ public sealed partial class HubService
 
     private async Task<bool> Try(Func<Task> action, string what, string? device = null)
     {
-        LastProblem = null;
+        LastProblem = LastReason = null;
         if (_client is null) return false;
         LastError = null;
         try
@@ -909,6 +910,7 @@ public sealed partial class HubService
         {
             LastError = e is HubException h ? h.Message : e.Message;
             LastProblem = Explain(e, device);
+            LastReason = (e as HubException)?.Reason;
             Log.Info($"hub: {what} failed: {LastError}");
             RaiseChanged();
             return false;

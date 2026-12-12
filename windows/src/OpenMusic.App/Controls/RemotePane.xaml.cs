@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using OpenMusic.App.Services;
 using OpenMusic.App.ViewModels;
 using OpenMusic.Core;
@@ -11,7 +12,7 @@ using H = Songless.Hub.Protocol;
 namespace OpenMusic.App.Controls;
 
 /// <summary>A song another device plays next.</summary>
-public sealed partial class RemoteQueueRow
+public sealed partial class RemoteQueueRow : INotifyPropertyChanged
 {
     internal RemoteQueueRow(H.Track track, string key, int? index, bool canRemove)
     {
@@ -31,6 +32,21 @@ public sealed partial class RemoteQueueRow
     /// <summary>The entry's place in the device's whole queue; null from an older app. Follows the queue.</summary>
     internal int? Index { get; set; }
     internal bool CanRemove { get; }
+
+    /// <summary>The other device was asked to remove it; dimmed until its queue comes without it.</summary>
+    internal bool IsGoing
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RowOpacity)));
+        }
+    }
+
+    public double RowOpacity => IsGoing ? 0.4 : 1;
+    public event PropertyChangedEventHandler? PropertyChanged;
     public string Title { get; }
     public string Artist { get; }
     public Uri? Artwork { get; }
@@ -47,6 +63,7 @@ public sealed partial class RemotePane : UserControl
     private readonly ObservableCollection<RemoteQueueRow> _rows = [];
     private readonly LyricsView _lyricsView;
     private (H.DeviceView Device, H.PlaybackState State)? _remote;
+    private readonly H.PendingRemovals _going = new();
     private bool _shown;
     /// <summary>The tab last chosen, for the rest of this run. Playing Next first: lyrics are asked for only once wanted.</summary>
     private static bool _lyricsTab;
@@ -99,6 +116,7 @@ public sealed partial class RemotePane : UserControl
 
     internal void Show((H.DeviceView Device, H.PlaybackState State)? remote)
     {
+        if (_remote?.Device.Id != remote?.Device.Id) _going.Clear();
         _remote = remote;
         Lyrics.Show(remote);
         if (remote is not { } r)
@@ -121,7 +139,12 @@ public sealed partial class RemotePane : UserControl
         ListSync.Apply(_rows, wanted, row => row.Key, item => item.Key,
             (row, item) => row.CanRemove == (canRemove && item.Index is not null) && row.Track.Title == item.Track.Title,
             (item, _) => new RemoteQueueRow(item.Track, item.Key, item.Index, canRemove));
-        for (var i = 0; i < _rows.Count; i++) _rows[i].Index = wanted[i].Index;
+        _going.Update([.. wanted.Select(item => HubTracks.Key(item.Track))]);
+        for (var i = 0; i < _rows.Count; i++)
+        {
+            _rows[i].Index = wanted[i].Index;
+            _rows[i].IsGoing = _going.Contains(_rows[i].Key);
+        }
         var more = queue is { Start: { } start, Total: { } total } ? total - start - queue.Tracks.Count : 0;
         MoreText.Text = more > 0 ? Strings.F("and {0} more", more) : "";
         MoreText.Visibility = more > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -133,14 +156,28 @@ public sealed partial class RemotePane : UserControl
         if (e.ClickedItem is RemoteQueueRow row) Play(row);
     }
 
-    private void Play(RemoteQueueRow row) => Send(row, H.CommandKinds.PlayIndex);
+    private void Play(RemoteQueueRow row) => _ = SendAsync(row, H.CommandKinds.PlayIndex);
 
-    private void Remove(RemoteQueueRow row) => Send(row, H.CommandKinds.QueueRemove);
-
-    private void Send(RemoteQueueRow row, string kind)
+    /// <summary>Once per entry: a second click would take the next copy of the song.</summary>
+    private async void Remove(RemoteQueueRow row)
     {
-        if (_remote is not { } r || row.Index is not { } index || !App.Services.Hub.Runs(r.Device, kind)) return;
-        _ = App.Services.Hub.AskAsync(r.Device, new H.HubCommand { Kind = kind, Index = index, Track = row.Track });
+        if (!_going.Add(row.Key, HubTracks.Key(row.Track), _rows.Select(r => HubTracks.Key(r.Track)))) return;
+        row.IsGoing = true;
+        if (await SendAsync(row, H.CommandKinds.QueueRemove))
+        {
+            // The queue without it usually comes first. If it doesn't, the button works again.
+            if (!_going.Contains(row.Key)) return;
+            await Task.Delay(TimeSpan.FromSeconds(3));
+        }
+        _going.Drop(row.Key);
+        row.IsGoing = false;
+    }
+
+    private async Task<bool> SendAsync(RemoteQueueRow row, string kind)
+    {
+        if (row.IsGoing && kind == H.CommandKinds.PlayIndex) return false;
+        if (_remote is not { } r || row.Index is not { } index || !App.Services.Hub.Runs(r.Device, kind)) return false;
+        return await App.Services.Hub.AskAsync(r.Device, new H.HubCommand { Kind = kind, Index = index, Track = row.Track });
     }
 
     private void Remove_Click(object sender, RoutedEventArgs e)

@@ -9,7 +9,8 @@ struct LyricsPane: View {
     let track: Track
     /// The song's color (`ArtworkPalette.accent`): Glow and karaoke use it.
     var accent: Color = .white
-    /// Karaoke and Share at the top: hidden with the other controls of the remote display.
+    /// Karaoke and Share at the top, and a tap on a line seeks: off while the remote display's controls are hidden (a
+    /// tap then only brings them back).
     var showsButtons = true
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -30,7 +31,7 @@ struct LyricsPane: View {
                                 .padding(.top, 44)
                                 .transition(.opacity)
                         } else {
-                            SyncedLyrics(lyrics: lyrics, style: model.lyricsStyle.calmed(reduceMotion), accent: accent)
+                            SyncedLyrics(lyrics: lyrics, style: model.lyricsStyle.calmed(reduceMotion), accent: accent, seeks: showsButtons)
                                 .transition(.opacity)
                         }
                     }
@@ -89,6 +90,8 @@ private struct SyncedLyrics: View {
     let lyrics: Lyrics
     let style: LyricsStyle
     let accent: Color
+    /// A tap on a line plays from there.
+    let seeks: Bool
     /// Each timed line's index and time, in order, for the clock's lookup.
     private let cues: [LyricCue]
     @Environment(AppModel.self) private var model
@@ -100,10 +103,11 @@ private struct SyncedLyrics: View {
     /// The first line is placed by `onAppear`; its `onChange` must not glide there again during the transition.
     @State private var placedInstantly = false
 
-    init(lyrics: Lyrics, style: LyricsStyle, accent: Color) {
+    init(lyrics: Lyrics, style: LyricsStyle, accent: Color, seeks: Bool) {
         self.lyrics = lyrics
         self.style = style
         self.accent = accent
+        self.seeks = seeks
         cues = lyrics.lines.enumerated().compactMap { i, line in line.time.map { LyricCue(index: i, time: $0) } }
     }
 
@@ -124,6 +128,8 @@ private struct SyncedLyrics: View {
                             }
                         }
                         .equatable()
+                        // Outside `equatable`, so it counts at once; the tap then reaches the view around the lyrics.
+                        .allowsHitTesting(seeks)
                         .id(i)
                     }
                     if let source = lyrics.source {

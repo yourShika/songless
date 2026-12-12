@@ -290,24 +290,34 @@ final class HubSession {
 
     /// A transport control for the remote (play, pause, skip, seek, volume).
     func sendToRemote(_ command: HubCommand) {
-        guard let client, let remote else { return }
-        let target = remote.device.id
-        Task {
-            do {
-                try await client.send(command, to: target)
-            } catch {
-                self.report(error, device: target)
-            }
+        guard let target = remote?.device.id else { return }
+        Task { await ask(target, command) }
+    }
+
+    /// Sends a command and waits until the device ran it; false when it didn't (the listener was told why).
+    @discardableResult
+    func ask(_ target: String, _ command: HubCommand) async -> Bool {
+        guard let client else { return false }
+        do {
+            try await client.send(command, to: target)
+            return true
+        } catch {
+            report(error, device: target)
+            return false
         }
     }
 
-    /// Plays on `target`: moves what plays here (or on the remote) there, or brings the remote's playback here.
-    func play(on target: String) async {
-        guard let client, let model, busyDevice == nil else { return }
+    /// Plays on `target`: moves what plays here (or on the remote) there, or brings the remote's playback here; with
+    /// `device`, that device's. True when it plays there now; a failure was told.
+    @discardableResult
+    func play(on target: String, from device: String? = nil) async -> Bool {
+        guard let client, let model, busyDevice == nil else { return false }
         let me = client.deviceId
         let source: String
-        if target == me {
-            guard let remote = remoteCandidate else { selectedRemote = nil; return }
+        if let device {
+            source = device
+        } else if target == me {
+            guard let remote = remoteCandidate else { selectedRemote = nil; return false }
             source = remote.device.id
         } else if let remote {
             source = remote.device.id
@@ -319,12 +329,12 @@ final class HubSession {
             source = candidate.device.id
         } else {
             model.show(AppModel.Toast(text: String(localized: "Nothing is playing", bundle: .app), symbol: "music.note"), seconds: 2)
-            return
+            return false
         }
         guard source != target else {
             // Already playing there: just control it from here.
             selectedRemote = target == me ? nil : target
-            return
+            return true
         }
         busyDevice = target
         defer { busyDevice = nil }
@@ -335,8 +345,10 @@ final class HubSession {
             if target != me {
                 model.show(AppModel.Toast(text: String(localized: "Playing on \(name(of: target))", bundle: .app), symbol: "hifispeaker.fill"), seconds: 2)
             }
+            return true
         } catch {
             report(error, device: target)
+            return false
         }
     }
 

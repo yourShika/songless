@@ -62,7 +62,8 @@ struct RemoteDisplay: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 8)
         .contentShape(.rect)
-        // Beside the buttons and the lines, not instead of them.
+        // Beside the buttons and the lines, not instead of them. While the controls are hidden there is nothing else a tap
+        // could do (`LyricsPane.showsButtons`).
         .simultaneousGesture(TapGesture().onEnded { touched() })
         .statusBarHidden(!showsControls)
         .persistentSystemOverlays(showsControls ? .automatic : .hidden)

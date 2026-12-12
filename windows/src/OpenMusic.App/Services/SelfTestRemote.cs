@@ -6,7 +6,7 @@ namespace OpenMusic.App.Services;
 
 internal static class SelfTestRemote
 {
-    /// <summary>"remote queue [seconds] [paused]": an iPhone that announces every command and has this PC's queue, at that position.</summary>
+    /// <summary>"remote queue [seconds] [paused|slow]": an iPhone that announces every command and has this PC's queue, at that position; slow: it answers after 2 s.</summary>
     public static (H.DeviceView, H.PlaybackState) Queue(string arg)
     {
         var player = App.Services.Player;
@@ -17,7 +17,7 @@ internal static class SelfTestRemote
         var songs = player.Queue.Select(e => Song(e.Track)).ToList();
         var index = player.CurrentIndex ?? 0;
         player.Pause();
-        return (new() { Id = "test-phone", Name = "iPhone", Kind = H.DeviceKinds.IPhone, Online = true, Commands = [.. H.CommandKinds.Announced] },
+        return (new() { Id = "test-phone", Name = "iPhone", Kind = H.DeviceKinds.IPhone, Online = true, Model = arg.EndsWith(" slow", StringComparison.Ordinal) ? "slow" : null, Commands = [.. H.CommandKinds.Announced] },
             new()
             {
                 Track = songs.ElementAtOrDefault(index) ?? new() { Title = "Remote Song", DurationMs = 200000 },

@@ -11,6 +11,40 @@ public enum HubQueuePlaces {
         }
         return best
     }
+
+    /// A list of `count` songs in pieces a `queueNext` or `queueAdd` can carry, in the order to send them: each
+    /// `queueNext` goes before the songs of the last one, so its pieces start from the end.
+    public static func pieces(_ count: Int, next: Bool, limit: Int = HubProtocol.maxQueueTracks) -> [Range<Int>] {
+        let pieces = stride(from: 0, to: count, by: limit).map { $0..<min(count, $0 + limit) }
+        return next ? pieces.reversed() : pieces
+    }
+}
+
+/// The entries a `queueRemove` was sent for and that still show, until the other device's queue comes without them. A
+/// second tap would find the next copy of the same song (`HubQueuePlaces.find`). The hub's protocol library has the same
+/// rule (PendingRemovals).
+public struct HubPendingRemovals: Sendable {
+    /// The row, its song and how often the song was in the queue then.
+    private var rows: [String: (song: String, copies: Int)] = [:]
+
+    public init() {}
+
+    public func contains(_ row: String) -> Bool { rows[row] != nil }
+
+    /// Removes `row` from `queue` (song ids); false when that is under way.
+    public mutating func add(_ row: String, song: String, queue: [String]) -> Bool {
+        guard rows[row] == nil else { return false }
+        rows[row] = (song, queue.count { $0 == song })
+        return true
+    }
+
+    /// The queue as the device published it: a song with fewer entries than before was removed.
+    public mutating func update(_ queue: [String]) {
+        rows = rows.filter { _, removal in queue.count { $0 == removal.song } >= removal.copies }
+    }
+
+    /// It failed, or the queue never showed it.
+    public mutating func drop(_ row: String) { rows[row] = nil }
 }
 
 public extension HubPlaybackState {

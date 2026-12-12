@@ -52,14 +52,21 @@ public sealed class LockHandover
     private bool _played;
     /// <summary>Locking paused it, and nothing played here since.</summary>
     private bool _paused;
+    /// <summary>It was offered to the other devices.</summary>
+    private bool _offered;
+
+    /// <summary>The device the music went to while the PC was locked: locking moved it there, or it took the offer.</summary>
+    public string? TakenBy { get; private set; }
 
     /// <summary>The PC was locked.</summary>
     /// <param name="playing">Music plays here.</param>
     /// <param name="reachable">The chosen device is online.</param>
     public Step Locked(LockAction action, bool playing, bool reachable)
     {
+        // Locked again before the last unlock was decided (Waits): what locking did stays known.
+        if (!playing && (_paused || TakenBy is not null)) return _paused && _offered ? Step.PauseAndOffer : Step.None;
+        Forget();
         _played = playing;
-        _paused = false;
         if (!playing) return Step.None;
         switch (action)
         {
@@ -69,33 +76,60 @@ public sealed class LockHandover
             case LockAction.Move when reachable:
                 return Step.Move;
             case LockAction.Offer or LockAction.Move:
-                _paused = true;
+                _paused = _offered = true;
                 return Step.PauseAndOffer;
             default:
                 return Step.None;
         }
     }
 
-    /// <summary>Moving to the other device ended; <paramref name="playing"/>: music still plays here.</summary>
-    public Step Moved(bool ok, bool playing)
+    /// <summary>Moving to <paramref name="device"/> ended; <paramref name="playing"/>: music still plays here.</summary>
+    public Step Moved(bool ok, bool playing, string device)
     {
+        // Unlocked meanwhile: nothing to bring back any more.
+        if (!_played) return Step.None;
+        if (ok) TakenBy = device;
         if (ok || !playing) return Step.None;
-        _paused = true;
+        _paused = _offered = true;
         return Step.PauseAndOffer;
     }
 
-    /// <summary>Music plays again, here (a media key on the lock screen) or on the device that took it: nothing is left to
-    /// resume here.</summary>
-    public void PlaysAgain() => _paused = false;
+    /// <summary>Music plays again here (a media key on the lock screen): nothing is left to bring back.</summary>
+    public void PlaysAgain() => (_paused, _offered, TakenBy) = (false, false, null);
+
+    /// <summary>Another device plays while this PC is locked: the music locking stopped isn't waiting here any more.</summary>
+    public void PlaysOn(string device)
+    {
+        if (!_paused && TakenBy is null) return;
+        (_paused, _offered, TakenBy) = (false, false, device);
+    }
+
+    /// <summary>
+    /// Whether to wait with <see cref="Unlocked"/> for the hub: after the PC slept, its connection is dead or the other
+    /// device is still connecting again, and deciding on the old picture brings nothing back. Asked again and again.
+    /// </summary>
+    /// <param name="playing">Music plays here.</param>
+    /// <param name="connecting">It isn't known yet whether the connection works.</param>
+    /// <param name="mayComeBack">The device that took the music vanished a moment ago while it played.</param>
+    /// <param name="waited">How long ago the PC was unlocked.</param>
+    public bool Waits(UnlockAction action, bool playing, bool connecting, bool mayComeBack, TimeSpan waited)
+    {
+        if (action == UnlockAction.Nothing || playing) return false;
+        if (TakenBy is not null) return (connecting || mayComeBack) && waited < TimeSpan.FromSeconds(30);
+        // The music is still here: only as long as it takes to see whether somebody took it, or plays something.
+        return connecting && waited < TimeSpan.FromSeconds(_paused && !_offered ? 3 : 15);
+    }
+
+    private void Forget() => (_played, _paused, _offered, TakenBy) = (false, false, false, null);
 
     /// <summary>The PC was unlocked.</summary>
     /// <param name="playing">Music plays here.</param>
     /// <param name="canResume">A song is still loaded here.</param>
-    /// <param name="elsewhere">Another device is where the music is; whether it plays. Null: none.</param>
+    /// <param name="elsewhere">Another device is where the music is; whether it plays. Null: none, or the hub can't say.</param>
     public Step Unlocked(UnlockAction action, bool playing, bool canResume, bool? elsewhere)
     {
-        var (played, paused) = (_played, _paused);
-        _played = _paused = false;
+        var (played, paused, taken) = (_played, _paused, TakenBy is not null);
+        Forget();
         if (action == UnlockAction.Nothing || playing) return Step.None;
         if (elsewhere is { } playsThere)
         {
@@ -103,7 +137,10 @@ public sealed class LockHandover
             if (playsThere && played && action == UnlockAction.Continue) return Step.TakeBack;
             return playsThere || played ? Step.AskTakeBack : Step.None;
         }
-        if (!paused || !canResume) return Step.None;
+        if (!canResume) return Step.None;
+        // The other device is gone, and with it what it did with the music since: never by itself.
+        if (taken) return Step.AskResume;
+        if (!paused) return Step.None;
         return action == UnlockAction.Continue ? Step.Resume : Step.AskResume;
     }
 

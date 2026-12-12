@@ -24,11 +24,11 @@ public class LockHandoverTests
     {
         var handover = new LockHandover();
         handover.Locked(LockAction.Move, playing: true, reachable: true);
-        Assert.Equal(Step.PauseAndOffer, handover.Moved(ok: false, playing: true));
+        Assert.Equal(Step.PauseAndOffer, handover.Moved(ok: false, playing: true, "phone"));
         Assert.Equal(Step.Resume, handover.Unlocked(UnlockAction.Continue, playing: false, canResume: true, elsewhere: null));
 
         handover.Locked(LockAction.Move, playing: true, reachable: true);
-        Assert.Equal(Step.None, handover.Moved(ok: true, playing: false));
+        Assert.Equal(Step.None, handover.Moved(ok: true, playing: false, "phone"));
         Assert.Equal(Step.TakeBack, handover.Unlocked(UnlockAction.Continue, playing: false, canResume: true, elsewhere: true));
     }
 
@@ -59,6 +59,96 @@ public class LockHandoverTests
         // Nothing left to play.
         handover.Locked(LockAction.Pause, playing: true, reachable: false);
         Assert.Equal(Step.None, handover.Unlocked(UnlockAction.Continue, playing: false, canResume: false, elsewhere: null));
+    }
+
+    [Theory]
+    // Moved to the phone, paused there, and the phone put away: it isn't on the hub any more.
+    [InlineData(false, UnlockAction.Ask, Step.AskResume)]
+    [InlineData(false, UnlockAction.Continue, Step.AskResume)]
+    // The phone took the offer instead.
+    [InlineData(true, UnlockAction.Ask, Step.AskResume)]
+    [InlineData(true, UnlockAction.Continue, Step.AskResume)]
+    [InlineData(true, UnlockAction.Nothing, Step.None)]
+    public void MusicAnotherDeviceTookIsAskedForWhenThatDeviceIsGone(bool offered, UnlockAction action, Step expected)
+    {
+        var handover = new LockHandover();
+        handover.Locked(offered ? LockAction.Offer : LockAction.Move, playing: true, reachable: true);
+        if (offered) handover.PlaysOn("phone");
+        else handover.Moved(ok: true, playing: false, "phone");
+        Assert.Equal("phone", handover.TakenBy);
+        Assert.Equal(expected, handover.Unlocked(action, playing: false, canResume: true, elsewhere: null));
+        // Once.
+        Assert.Null(handover.TakenBy);
+        Assert.Equal(Step.None, handover.Unlocked(action, playing: false, canResume: true, elsewhere: null));
+    }
+
+    [Fact]
+    public void AnotherDevicesOwnMusicTakesNothing()
+    {
+        var handover = new LockHandover();
+        // Nothing played here.
+        handover.Locked(LockAction.Offer, playing: false, reachable: true);
+        handover.PlaysOn("phone");
+        Assert.Null(handover.TakenBy);
+        // It came here again before the unlock.
+        handover.Locked(LockAction.Move, playing: true, reachable: true);
+        handover.Moved(ok: true, playing: false, "phone");
+        handover.PlaysAgain();
+        Assert.Equal(Step.None, handover.Unlocked(UnlockAction.Ask, playing: false, canResume: true, elsewhere: null));
+        // Unlocked while it was still moving.
+        handover.Locked(LockAction.Move, playing: true, reachable: true);
+        handover.Unlocked(UnlockAction.Ask, playing: true, canResume: true, elsewhere: null);
+        Assert.Equal(Step.None, handover.Moved(ok: true, playing: false, "phone"));
+        Assert.Null(handover.TakenBy);
+    }
+
+    private static readonly TimeSpan Now = TimeSpan.Zero;
+
+    [Fact]
+    public void TheUnlockWaitsForTheHub()
+    {
+        // The PC slept: the hub isn't connected yet.
+        var handover = new LockHandover();
+        handover.Locked(LockAction.Move, playing: true, reachable: true);
+        handover.Moved(ok: true, playing: false, "phone");
+        Assert.True(handover.Waits(UnlockAction.Continue, playing: false, connecting: true, mayComeBack: false, Now));
+        Assert.True(handover.Waits(UnlockAction.Ask, playing: false, connecting: true, mayComeBack: false, TimeSpan.FromSeconds(25)));
+        Assert.False(handover.Waits(UnlockAction.Ask, playing: false, connecting: true, mayComeBack: false, TimeSpan.FromSeconds(30)));
+        // Connected, and the phone comes back a few seconds later.
+        Assert.True(handover.Waits(UnlockAction.Continue, playing: false, connecting: false, mayComeBack: true, TimeSpan.FromSeconds(5)));
+        Assert.False(handover.Waits(UnlockAction.Continue, playing: false, connecting: false, mayComeBack: false, TimeSpan.FromSeconds(9)));
+        Assert.Equal(Step.TakeBack, handover.Unlocked(UnlockAction.Continue, playing: false, canResume: true, elsewhere: true));
+    }
+
+    [Fact]
+    public void NothingWaitsWhereTheHubDoesNotMatter()
+    {
+        var handover = new LockHandover();
+        handover.Locked(LockAction.Pause, playing: true, reachable: true);
+        Assert.False(handover.Waits(UnlockAction.Nothing, playing: false, connecting: true, mayComeBack: false, Now));
+        Assert.False(handover.Waits(UnlockAction.Continue, playing: true, connecting: true, mayComeBack: false, Now));
+        Assert.False(handover.Waits(UnlockAction.Continue, playing: false, connecting: false, mayComeBack: false, Now));
+        // Only paused: a hub that can't be reached doesn't hold it up for long.
+        Assert.True(handover.Waits(UnlockAction.Continue, playing: false, connecting: true, mayComeBack: false, Now));
+        Assert.False(handover.Waits(UnlockAction.Continue, playing: false, connecting: true, mayComeBack: false, TimeSpan.FromSeconds(3)));
+        // Offered: somebody may have taken it.
+        handover.Locked(LockAction.Offer, playing: true, reachable: true);
+        Assert.True(handover.Waits(UnlockAction.Continue, playing: false, connecting: true, mayComeBack: false, TimeSpan.FromSeconds(3)));
+        Assert.False(handover.Waits(UnlockAction.Continue, playing: false, connecting: true, mayComeBack: false, TimeSpan.FromSeconds(15)));
+    }
+
+    [Fact]
+    public void LockingAgainWhileItWaitsKeepsWhatHappened()
+    {
+        var handover = new LockHandover();
+        handover.Locked(LockAction.Move, playing: true, reachable: true);
+        handover.Moved(ok: true, playing: false, "phone");
+        Assert.Equal(Step.None, handover.Locked(LockAction.Move, playing: false, reachable: true));
+        Assert.Equal(Step.TakeBack, handover.Unlocked(UnlockAction.Continue, playing: false, canResume: true, elsewhere: true));
+        // Still offered.
+        handover.Locked(LockAction.Offer, playing: true, reachable: true);
+        Assert.Equal(Step.PauseAndOffer, handover.Locked(LockAction.Offer, playing: false, reachable: true));
+        Assert.Equal(Step.Resume, handover.Unlocked(UnlockAction.Continue, playing: false, canResume: true, elsewhere: null));
     }
 
     [Fact]

@@ -9,7 +9,7 @@
 
     <UserControl.Resources>
         <DataTemplate x:Key="RowTemplate" x:DataType="controls:RemoteQueueRow">
-            <Grid Height="52" ColumnSpacing="12">
+            <Grid Height="52" ColumnSpacing="12" Opacity="{x:Bind RowOpacity, Mode=OneWay}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="40" />
                     <ColumnDefinition Width="*" />

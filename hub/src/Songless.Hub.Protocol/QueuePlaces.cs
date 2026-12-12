@@ -18,6 +18,19 @@ public static class QueuePlaces
         return best;
     }
 
+    /// <summary>A list of <paramref name="count"/> songs in pieces a <c>queueNext</c> or <c>queueAdd</c> can carry, in the
+    /// order to send them: each <c>queueNext</c> goes before the songs of the last one, so its pieces start from the end.</summary>
+    public static IReadOnlyList<(int Start, int Count)> Pieces(int count, bool next, int limit = MaxTracks)
+    {
+        var pieces = new List<(int, int)>();
+        for (var start = 0; start < count; start += limit) pieces.Add((start, Math.Min(limit, count - start)));
+        if (next) pieces.Reverse();
+        return pieces;
+    }
+
+    /// <summary>The hub's limit for the songs of one command.</summary>
+    public const int MaxTracks = 500;
+
     /// <summary>The part of a queue of <paramref name="count"/> songs that goes out with a state: some songs before the
     /// current one and more after it.</summary>
     public static (int Start, int Count) Window(int count, int index, int before, int after)

@@ -135,6 +135,36 @@ public class AnnouncedCommandTests
     public void An_entry_is_found_by_place_and_song(string queue, int index, string song, int? expected) =>
         Assert.Equal(expected, QueuePlaces.Find(queue.Split(' ', StringSplitOptions.RemoveEmptyEntries), index, song));
 
+    // The same cases as SonglessHubKit's HubQueuePlacesTests.
+    [Theory]
+    [InlineData(0, false, "")]
+    [InlineData(1, true, "0+1")]
+    [InlineData(500, false, "0+500")]
+    [InlineData(1200, false, "0+500 500+500 1000+200")]
+    [InlineData(1200, true, "1000+200 500+500 0+500")]
+    public void A_long_list_goes_in_pieces(int count, bool next, string expected) =>
+        Assert.Equal(expected, string.Join(' ', QueuePlaces.Pieces(count, next).Select(p => $"{p.Start}+{p.Count}")));
+
+    // The same steps as SonglessHubKit's HubQueuePlacesTests.
+    [Fact]
+    public void An_entry_is_removed_once()
+    {
+        var removals = new PendingRemovals();
+        Assert.True(removals.Add("a#1", "a", ["b", "a", "c", "a"]));
+        Assert.False(removals.Add("a#1", "a", ["b", "a", "c", "a"])); // tapped twice
+        removals.Update(["b", "a", "c", "a"]); // something else changed there
+        Assert.True(removals.Contains("a#1"));
+        removals.Update(["a", "c", "a"]);
+        Assert.True(removals.Contains("a#1"));
+        removals.Update(["c", "a"]); // gone: what is first now is the other copy
+        Assert.False(removals.Contains("a#1"));
+        Assert.True(removals.Add("a#1", "a", ["c", "a"]));
+        removals.Drop("a#1"); // it failed
+        Assert.True(removals.Add("a#1", "a", ["c", "a"]));
+        removals.Clear();
+        Assert.False(removals.Contains("a#1"));
+    }
+
     [Theory]
     [InlineData(0, 0, 0, 0)]
     [InlineData(3, 1, 0, 3)]

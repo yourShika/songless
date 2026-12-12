@@ -81,7 +81,20 @@ extension HubSession {
         // A stand-in's original travels: the other device finds its own way to play it.
         let songs = tracks.map { HubTrack($0.chosen) }
         do {
-            _ = try await client.send(next ? .queueNext(songs) : .queueAdd(songs), to: device.id)
+            var refused: HubError?
+            var took = false
+            // In pieces the hub takes; nothing is left out of a long list.
+            for piece in HubQueuePlaces.pieces(songs.count, next: next) {
+                let part = Array(songs[piece])
+                do {
+                    _ = try await client.send(next ? .queueNext(part) : .queueAdd(part), to: device.id)
+                    took = true
+                } catch let error as HubError where error.reason == HubCommandFailure.providerUnavailable {
+                    // Songs the device can't play are left out there; a whole piece of them doesn't end it.
+                    refused = error
+                }
+            }
+            if !took, let refused { throw refused }
             let text = next ? String(localized: "Playing Next on \(device.name)", bundle: .app)
                 : String(localized: "Added to the queue on \(device.name)", bundle: .app)
             model.show(AppModel.Toast(text: note(text), symbol: next ? "text.line.first.and.arrowtriangle.forward" : "text.line.last.and.arrowtriangle.forward"))
@@ -119,15 +132,9 @@ extension HubSession {
 
     /// Brings the offered music here.
     func take(_ offer: Remote) async {
-        guard let client, busyDevice == nil else { return }
-        selectedRemote = offer.device.id
-        await play(on: client.deviceId)
-        if selectedRemote == offer.device.id {
-            // It didn't come over (the listener was told why): the offer stays.
-            selectedRemote = nil
-        } else {
-            answeredOffer = Self.key(offer)
-        }
+        guard let client else { return }
+        // When it doesn't come over (the listener was told why), the offer stays.
+        if await play(on: client.deviceId, from: offer.device.id) { answeredOffer = Self.key(offer) }
     }
 
     /// The same offer after the device reconnects: its song and where it stopped.

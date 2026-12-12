@@ -451,6 +451,11 @@ The queue may have moved on since: the target takes the entry at `index` when it
 to it, else it answers `notInQueue` (`QueuePlaces.Find`, `HubQueuePlaces.find`). Songs of a service the target doesn't
 know are left out; when none is left it answers `providerUnavailable`.
 
+A list longer than 500 songs goes in several commands, each after the last one's answer: `queueAdd` from the first piece
+to the last, `queueNext` from the last to the first, so the songs end up in order (`QueuePlaces.Pieces`,
+`HubQueuePlaces.pieces`). A sender doesn't repeat a `queueRemove` before it has seen the queue without the entry
+(`PendingRemovals`, `HubPendingRemovals`): the second one would find the next copy of the song.
+
 Starting position of a `playTrack`: `positionMs + max(0, hubNow − positionAt)` when `positionAt` is present and `play` is
 not `false`, else `positionMs` (else 0), clamped to the duration. Compute it **when the stream is ready**, so loading time
 doesn't cost position (`HubClient.StartPositionMs`).
@@ -490,7 +495,7 @@ that wants exclusive playback sends `pause` itself.
   `presenceTimeoutSeconds` (45). After that the hub closes the connection with `4408`.
 - When a device goes offline (close or timeout) the others get `device.updated` with `online: false` and `lastSeenAt`.
   If it was playing, its state is frozen: `isPlaying: false` at the position it had reached when it was last heard from,
-  and the others get `state.changed`. If it was the active device, `active.changed` to `null` follows.
+  with `positionAt` and `updatedAt` both the moment of the freeze, and the others get `state.changed`. If it was the active device, `active.changed` to `null` follows.
 - If a ping isn't answered within two intervals, the client drops the connection and reconnects.
 - The hub also sends WebSocket pings every 20 seconds; clients only need to answer them (every WebSocket stack does).
 
