@@ -64,8 +64,12 @@ targets:
             CFBundleURLSchemes: [discord-1580950426822647970]
         # Sign in through the Discord app when it's installed, instead of a web page.
         LSApplicationQueriesSchemes: [discord]
-        # Songless playlists offered to Siri Suggestions and Shortcuts (App/SiriSuggestions.swift).
-        NSUserActivityTypes: [dev.songless.play-playlist]
+        # What was played, offered to Siri Suggestions and Shortcuts (App/SiriSuggestions.swift).
+        NSUserActivityTypes: [dev.songless.play-playlist, dev.songless.play-link]
+        # What Siri may hear instead of "Songless" ("play music in …", OpenMusic/Intents).
+        INAlternativeAppNames:
+          - INAlternativeAppName: Song Less
+          - INAlternativeAppName: Songles
         # Plain http only to the listener's own Songless Hub on the local network; the app refuses http anywhere else
         # (HubAddress.isAllowed). Asked before the first connection to a local address or the first Bonjour search for
         # hubs (_songless._tcp). Texts in OpenMusic/*.lproj/InfoPlist.strings.

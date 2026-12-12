@@ -28,6 +28,7 @@ struct OpenMusicMobileApp: App {
                 .overlay { LaunchCurtain(ready: model.homeShown) }
                 .onOpenURL { model.handle(url: $0) }
                 .onContinueUserActivity(AppModel.playPlaylistActivity) { model.continueActivity($0) }
+                .onContinueUserActivity(AppModel.playLinkActivity) { model.continueActivity($0) }
                 // The hub connection only while in the foreground or playing; coming back reconnects at once.
                 .onChange(of: scenePhase) { _, phase in
                     model.hub?.setForeground(phase == .active)

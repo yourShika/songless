@@ -19,6 +19,7 @@ Start with the [README](../README.md) for what Songless is and how to get it.
 - [Maintainer notes](maintainers.md): releases, the IPA on Linux, the MSI, keeping private text out, screenshots.
 - [Hub protocol](../hub/PROTOCOL.md): the wire format between the hub and the apps.
 - [Backup file](backup.md): the format both apps write and read, and the settings it carries.
+- [Siri and Shortcuts](siri.md): what Siri can do in a sideloaded app, and the index the Linux build needs for it.
 - [First run](onboarding.md): the steps a new install shows.
 - [SECURITY.md](../SECURITY.md) and the [Code of Conduct](../CODE_OF_CONDUCT.md).
 

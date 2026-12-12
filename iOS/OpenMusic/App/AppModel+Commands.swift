@@ -111,7 +111,8 @@ extension AppModel {
             }
             guard let request = MusicRequest(words) else { return nil }
             return await play(request)
-        case .autoMode, .control, .like, .playlist, .open, .search:
+        case .autoMode: return nil
+        case .control, .like, .playlist, .open, .search:
             _ = handle(command)
             return nil
         }

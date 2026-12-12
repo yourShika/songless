@@ -620,6 +620,7 @@ final class AppModel {
         guard !tracks.isEmpty else { return }
         playGeneration += 1
         hideLoadingHint()
+        donate(context)
         player.play(tracks, startAt: index, shuffled: PlayStart.shuffle(asked: shuffled, index: index, count: tracks.count), from: context)
     }
 
