@@ -57,6 +57,11 @@ public final class PlaybackSettings {
         didSet { defaults.set(skipSilence, forKey: Key.skipSilence); changed() }
     }
 
+    /// Next blends into the next song when it is ready, instead of cutting to it.
+    public var softNext: Bool {
+        didSet { defaults.set(softNext, forKey: Key.softNext); changed() }
+    }
+
     public var crossfadeStyle: CrossfadeStyle {
         CrossfadeStyle(curve: crossfadeCurve, gaplessAlbums: gaplessAlbums, fadeOnPause: fadeOnPause, skipSilence: skipSilence)
     }
@@ -198,6 +203,7 @@ public final class PlaybackSettings {
         static let gaplessAlbums = "playback.gaplessAlbums"
         static let fadeOnPause = "playback.fadeOnPause"
         static let skipSilence = "playback.skipSilence"
+        static let softNext = "playback.softNext"
         static let flowMarker = "playback.flowMarker"
         static let flow = "playback.flow"
         static let flowDefault = "playback.flowDefault"
@@ -219,6 +225,7 @@ public final class PlaybackSettings {
         gaplessAlbums = s.gaplessAlbums
         fadeOnPause = s.fadeOnPause
         skipSilence = s.skipSilence
+        softNext = s.softNext
         flowMarker = s.flowMarker
         flow = s.flow
         flowDefault = s.flowDefault
@@ -241,6 +248,7 @@ public final class PlaybackSettings {
         if gaplessAlbums != s.gaplessAlbums { gaplessAlbums = s.gaplessAlbums }
         if fadeOnPause != s.fadeOnPause { fadeOnPause = s.fadeOnPause }
         if skipSilence != s.skipSilence { skipSilence = s.skipSilence }
+        if softNext != s.softNext { softNext = s.softNext }
         if flowMarker != s.flowMarker { flowMarker = s.flowMarker }
         if flow != s.flow { flow = s.flow }
         if flowDefault != s.flowDefault { flowDefault = s.flowDefault }
@@ -262,6 +270,7 @@ public final class PlaybackSettings {
         var gaplessAlbums: Bool
         var fadeOnPause: Bool
         var skipSilence: Bool
+        var softNext: Bool
         var flowMarker: Bool
         var flow: Bool
         var flowDefault: TransitionChoice
@@ -280,6 +289,7 @@ public final class PlaybackSettings {
             gaplessAlbums = defaults.object(forKey: Key.gaplessAlbums) as? Bool ?? true
             fadeOnPause = defaults.object(forKey: Key.fadeOnPause) as? Bool ?? false
             skipSilence = defaults.object(forKey: Key.skipSilence) as? Bool ?? false
+            softNext = defaults.object(forKey: Key.softNext) as? Bool ?? false
             flowMarker = defaults.object(forKey: Key.flowMarker) as? Bool ?? true
             flow = defaults.object(forKey: Key.flow) as? Bool ?? false
             flowDefault = defaults.data(forKey: Key.flowDefault).flatMap { try? JSONDecoder().decode(TransitionChoice.self, from: $0) } ?? TransitionChoice()

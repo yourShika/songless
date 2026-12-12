@@ -46,16 +46,22 @@ struct SongAdjustmentTests {
 
     @Test func recordsKeepTheirTimesAndRemovals() throws {
         var records = SongRecords<SongTrim>()
-        #expect(records.set(SongTrim(startMs: 1000), for: "spotify:a", now: 100))
-        #expect(!records.set(SongTrim(startMs: 1000), for: "spotify:a", now: 200))
+        let set1 = records.set(SongTrim(startMs: 1000), for: "spotify:a", now: 100)
+        #expect(set1)
+        let set2 = records.set(SongTrim(startMs: 1000), for: "spotify:a", now: 200)
+        #expect(!set2)
         // A clock that went back still makes the change the later one.
-        #expect(records.set(SongTrim(startMs: 2000), for: "spotify:a", now: 50))
+        let set3 = records.set(SongTrim(startMs: 2000), for: "spotify:a", now: 50)
+        #expect(set3)
         #expect(records.records["spotify:a"]?.at == 101)
-        #expect(records.set(nil, for: "spotify:a", now: 300))
-        #expect(!records.set(nil, for: "spotify:a", now: 400))
+        let set4 = records.set(nil, for: "spotify:a", now: 300)
+        #expect(set4)
+        let set5 = records.set(nil, for: "spotify:a", now: 400)
+        #expect(!set5)
         #expect(records["spotify:a"] == nil)
         #expect(records.removed == ["spotify:a": 300])
-        #expect(records.set(SongTrim(endMs: 9000), for: "spotify:a", now: 10))
+        let set6 = records.set(SongTrim(endMs: 9000), for: "spotify:a", now: 10)
+        #expect(set6)
         #expect(records.records["spotify:a"]?.at == 301)
         #expect(records.removed.isEmpty)
     }

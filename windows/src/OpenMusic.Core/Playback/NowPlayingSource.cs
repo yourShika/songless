@@ -9,6 +9,8 @@ public sealed record NowPlayingSnapshot
     public double Position { get; init; }
     public double? Duration { get; init; }
     public bool IsPlaying { get; init; }
+    /// <summary>How fast the position moves while it plays (Tempo &amp; Pitch).</summary>
+    public double Rate { get; init; } = 1;
     public bool IsBuffering { get; init; }
     public bool Repeats { get; init; }
     /// <summary>Which device plays it ("This PC", or a remote device's name).</summary>
@@ -51,6 +53,7 @@ public sealed class LocalNowPlayingSource : INowPlayingSource
         Position = _player.CurrentTime,
         Duration = _player.Duration ?? track.Duration,
         IsPlaying = _player.IsPlaying,
+        Rate = _player.Rate,
         IsBuffering = _player.State is PlaybackState.Buffering or PlaybackState.Loading,
         Repeats = _player.RepeatMode == RepeatMode.One,
         Device = "This PC",
@@ -63,12 +66,13 @@ public sealed class LocalNowPlayingSource : INowPlayingSource
             case nameof(PlayerController.Current):
             case nameof(PlayerController.State):
             case nameof(PlayerController.RepeatMode):
+            case nameof(PlayerController.Rate):
                 Changed?.Invoke();
                 break;
             case nameof(PlayerController.CurrentTime):
                 // Only a jump counts (a seek): playing moves the position about as fast as the clock.
                 var now = DateTime.UtcNow;
-                var expected = _lastPosition + (_player.IsPlaying ? (now - _lastPositionAt).TotalSeconds : 0);
+                var expected = _lastPosition + (_player.IsPlaying ? (now - _lastPositionAt).TotalSeconds * _player.Rate : 0);
                 var jumped = Math.Abs(_player.CurrentTime - expected) > 2.5;
                 _lastPosition = _player.CurrentTime;
                 _lastPositionAt = now;

@@ -417,11 +417,12 @@ final class HubSession {
         let playing = player.state == .playing || player.state == .buffering
         let state = HubPlaybackState(
             track: HubTrack(entry.track), positionMs: Int64((player.currentTime * 1000).rounded()), positionAt: client.hubNow(),
-            isPlaying: playing, volume: Double(AVAudioSession.sharedInstance().outputVolume), shuffle: player.shuffle,
+            isPlaying: playing, rate: player.rate == 1 ? nil : player.rate,
+            volume: Double(AVAudioSession.sharedInstance().outputVolume), shuffle: player.shuffle,
             repeat: Self.repeatName(player.repeatMode),
             queue: HubQueueSnapshot(tracks: window, index: index - lower, total: player.queue.count))
         if !force, let last = client.publishedState, last.track == state.track, last.isPlaying == state.isPlaying,
-           last.shuffle == state.shuffle, last.repeat == state.repeat, last.queue == state.queue,
+           last.rate == state.rate, last.shuffle == state.shuffle, last.repeat == state.repeat, last.queue == state.queue,
            abs(client.livePositionMs(last) - state.positionMs) < 1500 {
             return
         }

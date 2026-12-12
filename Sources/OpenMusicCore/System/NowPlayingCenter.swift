@@ -81,6 +81,7 @@ public final class NowPlayingCenter {
             elapsed: player.currentTime,
             duration: player.duration,
             isPlaying: player.state == .playing,
+            rate: player.rate,
             queueIndex: player.currentIndex,
             queueCount: player.queue.count
         )
@@ -100,13 +101,13 @@ public final class NowPlayingCenter {
     }
 
     /// The `nowPlayingInfo` dictionary for a track, without artwork.
-    static func makeInfo(track: Track, elapsed: TimeInterval, duration: TimeInterval?, isPlaying: Bool, queueIndex: Int?, queueCount: Int) -> [String: Any] {
+    static func makeInfo(track: Track, elapsed: TimeInterval, duration: TimeInterval?, isPlaying: Bool, rate: Double = 1, queueIndex: Int?, queueCount: Int) -> [String: Any] {
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: shownTitle(track),
             MPMediaItemPropertyArtist: track.artistLine,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed,
-            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
-            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? rate : 0.0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: rate,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
             MPNowPlayingInfoPropertyExternalContentIdentifier: track.id,
         ]

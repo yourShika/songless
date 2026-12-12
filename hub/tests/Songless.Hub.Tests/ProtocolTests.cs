@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Songless.Hub.Client;
 using Songless.Hub.Discovery;
+using Songless.Hub.Engine;
 using Songless.Hub.Protocol;
 using Songless.Hub.Protocol.Dns;
 using Songless.Hub.Tests.Support;
@@ -81,6 +82,19 @@ public class ProtocolTests
         Assert.Equal(10_000, state.LivePositionMs(60_000)); // clamped to the duration
         Assert.Equal(2_000, state.LivePositionMs(500));     // never runs backwards
         Assert.Equal(2_000, (state with { IsPlaying = false }).LivePositionMs(9_000));
+    }
+
+    [Fact]
+    public void Live_position_moves_at_the_songs_tempo()
+    {
+        var state = Envelope.Parse("""{"type":"state.changed","data":{"deviceId":"a","state":{"positionMs":2000,"positionAt":1000,"isPlaying":true,"rate":1.5}}}""")
+            .Data<StateChangedData>().State!;
+        Assert.Equal(5_000, state.LivePositionMs(3_000));
+        Assert.Equal(2_000, (state with { IsPlaying = false }).LivePositionMs(3_000));
+        Assert.Equal(4_000, (state with { Rate = null }).LivePositionMs(3_000));
+        Assert.Equal(1.5, Validation.State(state, 3_000).Rate);
+        Assert.Throws<HubRequestException>(() => Validation.State(state with { Rate = 0 }, 3_000));
+        Assert.Throws<HubRequestException>(() => Validation.State(state with { Rate = double.NaN }, 3_000));
     }
 
     [Fact]

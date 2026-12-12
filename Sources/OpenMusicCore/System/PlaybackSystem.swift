@@ -65,6 +65,7 @@ public final class PlaybackSystem {
     private func applySettings() {
         player.normalizationEnabled = settings.normalizeVolume
         player.crossfadeDuration = settings.crossfadeSeconds
+        player.softNext = settings.softNext
         AVPlaybackEngine.style = settings.crossfadeStyle
         // Flow on: every song gets the default unless it has its own; off: only songs given one.
         let settings = settings

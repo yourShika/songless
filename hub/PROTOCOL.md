@@ -244,15 +244,17 @@ From the Swift `Track`: `id` = `providerID`, `durationMs` = `duration × 1000`, 
 | `positionMs` | int ≥ 0 | Position at `positionAt` |
 | `positionAt` | int? | Hub time at which `positionMs` was true. The client may set it (`hubNow` at the moment it read the position); the hub clamps it into `[now − 10 s, now]` and fills in `now` when missing. |
 | `isPlaying` | bool | |
+| `rate` | number 0.25…4? | How fast the position moves while playing, when the song plays at another tempo (Tempo & Pitch). Missing: 1. A device that doesn't know it is corrected by the next publish. |
 | `volume` | number 0…1? | |
 | `shuffle` | bool? | |
 | `repeat` | `off` \| `all` \| `one`? | |
 | `queue` | `QueueSnapshot`? | Optional; needed for a transfer to carry the queue |
 | `updatedAt` | int | Set by the hub |
 
-**Live position** while playing: `min(durationMs, positionMs + max(0, hubNow − positionAt))`; while paused, `positionMs`.
-Publish on changes (track, play/pause, seek, volume, queue), not as a stream of ticks; a playing device need not publish
-while nothing changes.
+**Live position** while playing: `min(durationMs, positionMs + max(0, hubNow − positionAt) × rate)`; while paused,
+`positionMs`.
+Publish on changes (track, play/pause, seek, tempo, volume, queue), not as a stream of ticks; a playing device need not
+publish while nothing changes.
 
 ### `QueueSnapshot`
 
