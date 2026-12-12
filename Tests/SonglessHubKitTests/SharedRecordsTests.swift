@@ -204,6 +204,7 @@ import Testing
         let collection = step.in ?? "test"
         if let who = step.expect {
             let records = who == "hub" ? world.hub.live(collection) : world.device(who).collection(collection).ledger.records.mapValues(\.data)
+            if records != step.records { print("✘ \(at): \(who) has \(records)") }
             #expect(records == step.records, at)
             if who != "hub" {
                 let typed = world.device(who).collection(collection)

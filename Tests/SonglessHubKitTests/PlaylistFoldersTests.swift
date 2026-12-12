@@ -11,7 +11,7 @@ import Testing
         private(set) var folders: PlaylistFolders!
 
         init() {
-            store = SharedRecordStore(directory: nil, now: { [unowned self] in now })
+            store = SharedRecordStore(directory: nil, now: { [weak self] in self?.now ?? 0 })
             folders = PlaylistFolders(store)
             _ = store.adopt(hub: "hub")
         }
@@ -67,7 +67,7 @@ import Testing
     }
 
     @Test func playlistsOfAnyServiceGoIntoAFolder() throws {
-        let folders = Device().folders!
+        let device = Device(), folders = device.folders!
         let a = try #require(folders.create("A")), b = try #require(folders.create("B"))
         #expect(folders.put([mix, spotify, youtube], into: a.id,
                             about: [spotify: ("Zzz", "https://i.scdn.co/x"), youtube: ("abc", "data:image/png;base64,xx")]))
@@ -82,7 +82,7 @@ import Testing
     }
 
     @Test func servicePlaylistsArePinnedInOrder() throws {
-        let folders = Device().folders!
+        let device = Device(), folders = device.folders!
         let a = try #require(folders.create("A"))
         #expect(folders.setPinned(youtube, true, title: "Y") && folders.setPinned(spotify, true))
         #expect(folders.pinned == [youtube, spotify])
