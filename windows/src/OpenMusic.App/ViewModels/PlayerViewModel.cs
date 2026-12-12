@@ -79,6 +79,8 @@ public sealed partial class PlayerViewModel : ObservableObject
     [ObservableProperty] public partial bool HasLyrics { get; set; }
     /// <summary>The song has no lyrics at all (looked up and none found): Now Playing drops its lyrics card.</summary>
     [ObservableProperty] public partial bool NoLyrics { get; set; }
+    /// <summary>The lyrics couldn't be asked for (offline, the service is down): "Try Again" instead of "no lyrics".</summary>
+    [ObservableProperty] public partial bool LyricsFailed { get; set; }
     [ObservableProperty] public partial string LyricsStatus { get; set; } = "";
     [ObservableProperty] public partial int CurrentLyricIndex { get; set; } = -1;
     [ObservableProperty] public partial string UpNextHeader { get; set; } = Strings.T("Playing Next");
@@ -425,6 +427,7 @@ public sealed partial class PlayerViewModel : ObservableObject
         CurrentLyricIndex = -1;
         HasLyrics = false;
         NoLyrics = false;
+        LyricsFailed = false;
         if (track is null)
         {
             LyricsStatus = "";
@@ -434,6 +437,12 @@ public sealed partial class PlayerViewModel : ObservableObject
         LyricsStatus = cached is null ? Strings.T("Loading lyrics…") : "";
         var lyrics = cached ?? await _lyrics.LoadAsync(track);
         if (request != _lyricsRequest) return;
+        if (lyrics is null && _lyrics.Failed(track))
+        {
+            LyricsStatus = Strings.T("Lyrics couldn't be loaded");
+            LyricsFailed = true;
+            return;
+        }
         _currentLyrics = lyrics;
         if (lyrics is null || lyrics.Lines.Count == 0)
         {
@@ -445,6 +454,12 @@ public sealed partial class PlayerViewModel : ObservableObject
         HasLyrics = true;
         LyricsStatus = lyrics.IsSynced ? "" : Strings.T("These lyrics aren't synced");
         UpdateLyricIndex();
+    }
+
+    /// <summary>Asks for the song's lyrics again after a failure (Try Again, or the connection is back).</summary>
+    public void RetryLyrics()
+    {
+        if (LyricsFailed) _ = LoadLyrics(_player.Current);
     }
 
     private void UpdateLyricIndex()

@@ -6,6 +6,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:OpenMusic.App.Controls"
+    xmlns:local="using:OpenMusic.App.Controls"
     xmlns:svc="using:OpenMusic.App.Services">
 
     <Grid
@@ -22,7 +23,7 @@
         </Grid.ColumnDefinitions>
 
         <!-- Song, and its heart -->
-        <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Left" VerticalAlignment="Center">
+        <StackPanel x:Name="SongSide" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Left" VerticalAlignment="Center" ContextRequested="SongSide_ContextRequested">
         <Button
             x:Name="TrackButton"
             Padding="4"
@@ -57,7 +58,12 @@
                                           ToolTipService.ToolTip="{x:Bind ViewModel.ServiceName, Mode=OneWay}"
                                           AutomationProperties.Name="{x:Bind ViewModel.ServiceName, Mode=OneWay}" />
                         <controls:DiscoveryBadge x:Name="Discovery" Grid.Column="1" Margin="0,0,6,0" Visibility="{x:Bind ViewModel.IsDiscovery, Mode=OneWay}" />
-                        <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.Artist, Mode=OneWay}" Style="{StaticResource CardSubtitleTextStyle}" VerticalAlignment="Center" />
+                        <!-- The artist's name opens the artist's page (the rest of the tile opens Now Playing). -->
+                        <HyperlinkButton x:Name="ArtistLink" Grid.Column="2" Padding="2,0" Margin="-2,0,0,0" MinWidth="0" MinHeight="0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                         Click="ArtistLink_Click" Visibility="{x:Bind local:NowPlayingBar.HasText(ViewModel.Artist), Mode=OneWay}"
+                                         AutomationProperties.AutomationId="BarArtist">
+                            <TextBlock Text="{x:Bind ViewModel.Artist, Mode=OneWay}" Style="{StaticResource CardSubtitleTextStyle}" VerticalAlignment="Center" />
+                        </HyperlinkButton>
                     </Grid>
                 </StackPanel>
             </Grid>
@@ -76,6 +82,15 @@
                 <FontIcon Glyph="&#xEB52;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Visibility="{x:Bind ViewModel.IsLiked, Mode=OneWay}" />
             </Grid>
         </Button>
+        <!-- The song's menu (also on right-click), where the title keeps enough room. -->
+        <Button
+            x:Name="MoreButton"
+            Style="{StaticResource BarIconButtonStyle}"
+            Content="&#xE712;"
+            VerticalAlignment="Center"
+            Visibility="Collapsed"
+            Click="MoreButton_Click"
+            AutomationProperties.AutomationId="BarMore" />
         </StackPanel>
 
         <!-- Transport and scrubber -->
@@ -150,6 +165,20 @@
                 Content="&#xE8FD;"
                 Click="QueueButton_Click"
                 AutomationProperties.AutomationId="QueueButton" />
+            <!-- The sleep timer: the moon, and the time left while it runs. -->
+            <Button
+                x:Name="SleepButton"
+                Style="{StaticResource BarIconButtonStyle}"
+                AutomationProperties.AutomationId="SleepButton">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Grid>
+                        <FontIcon x:Name="SleepOffIcon" Glyph="&#xE708;" FontSize="15" />
+                        <FontIcon x:Name="SleepOnIcon" Glyph="&#xE708;" FontSize="15" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Visibility="Collapsed" />
+                    </Grid>
+                    <TextBlock x:Name="SleepText" FontSize="12" FontFamily="Segoe UI Variable" VerticalAlignment="Center" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" Visibility="Collapsed"
+                               AutomationProperties.AutomationId="SleepRemaining" />
+                </StackPanel>
+            </Button>
             <Button
                 x:Name="DevicesButton"
                 Style="{StaticResource BarIconButtonStyle}"

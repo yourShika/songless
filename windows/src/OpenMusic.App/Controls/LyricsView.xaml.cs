@@ -58,6 +58,9 @@ public sealed partial class LyricsView : UserControl
         if (_scroller is not null && FadesEdges) _scroller.ViewChanged += (_, _) => FadeEdges();
     }
 
+    /// <summary>The Karaoke and Share buttons, which full screen fades with its own controls.</summary>
+    internal FrameworkElement ToolButtons => Tools;
+
     /// <summary>Where the current line sits, as a fraction of the visible height.</summary>
     public double Anchor { get; set; } = 0.3;
 
@@ -78,6 +81,7 @@ public sealed partial class LyricsView : UserControl
     public LyricsView()
     {
         InitializeComponent();
+        RetryButton.Content = Strings.T("Try Again");
         IdPrefix = "";
         var karaoke = Strings.T("Karaoke");
         AutomationProperties.SetName(KaraokeButton, karaoke);
@@ -141,6 +145,8 @@ public sealed partial class LyricsView : UserControl
         KaraokeStage.Rebuild();
         DispatcherQueue.TryEnqueue(() => ScrollTo(ViewModel.CurrentLyricIndex, animate: false));
     }
+
+    private void Retry_Click(object sender, RoutedEventArgs e) => ViewModel.RetryLyrics();
 
     private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {

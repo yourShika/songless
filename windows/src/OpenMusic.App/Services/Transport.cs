@@ -86,15 +86,35 @@ public static class Transport
     /// <summary>Mutes, or brings the volume back to where it was before.</summary>
     public static void ToggleMute()
     {
-        var remote = IsRemote;
-        if (IsMuted)
+        if (!IsRemote)
         {
-            SetVolume(remote ? _remoteUnmuted : _unmuted);
+            ToggleMuteHere();
             return;
         }
-        if (remote) _remoteUnmuted = Volume;
-        else _unmuted = Volume;
+        if (IsMuted)
+        {
+            SetVolume(_remoteUnmuted);
+            return;
+        }
+        _remoteUnmuted = Volume;
         SetVolume(0);
+    }
+
+    /// <summary>This PC's own volume, whatever the bar controls: for full screen, which shows this PC's song.</summary>
+    public static double VolumeHere
+    {
+        get => Player.Volume;
+        set => Player.Volume = (float)Math.Clamp(value, 0, 1);
+    }
+
+    public static void ToggleMuteHere()
+    {
+        if (VolumeHere > 0.001)
+        {
+            _unmuted = VolumeHere;
+            VolumeHere = 0;
+        }
+        else VolumeHere = _unmuted;
     }
 
     private static void Send(H.DeviceView device, string kind) => _ = Hub.RemoteAsync(device.Id, kind);

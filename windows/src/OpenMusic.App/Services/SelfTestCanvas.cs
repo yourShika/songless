@@ -47,7 +47,16 @@ internal static class SelfTestCanvas
             case "canvas-open":
                 OpenMusic.App.Controls.CanvasChooser.Current?.OpenResult(int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture));
                 return true;
+            case "window-state":
+                // "window-state minimized|restored": as the taskbar does it.
+                if (App.MainWindow?.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+                {
+                    if (arg == "minimized") presenter.Minimize();
+                    else presenter.Restore(false);
+                }
+                return true;
             case "canvas-state":
+                Log.Info($"selftest: canvas layer in Now Playing: {ShellPage.Current.NowPlayingCanvas.DebugState}");
                 var current = App.Services.Player.Current;
                 Log.Info($"selftest: canvas choice {(current is null ? "-" : System.Text.Encoding.UTF8.GetString(CanvasChoices.Encode(new Dictionary<string, CanvasChoice> { ["song"] = CanvasVideos.Choice(current) ?? new CanvasChoice.Off() })))} " +
                          $"(automatic: {(current is not null && CanvasVideos.Choice(current) is null)}), canvas setting {App.Services.Settings.Values.Canvas}");

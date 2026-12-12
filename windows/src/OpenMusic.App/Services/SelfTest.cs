@@ -57,6 +57,10 @@ public static class SelfTest
                 var wh = arg.Split('x');
                 window.ResizeClient(int.Parse(wh[0], System.Globalization.CultureInfo.InvariantCulture), int.Parse(wh[1], System.Globalization.CultureInfo.InvariantCulture));
                 break;
+            // "nav-again <tag>": the navigation item pressed while it's selected.
+            case "playlists-group": shell.ExpandPlaylists(arg != "off"); break;
+            case "problem": shell.ShowNotice(arg, InfoBarSeverity.Error); break;
+            case "nav-again": shell.OpenItemAgain(arg); break;
             case "pane": shell.ShowPane(arg switch { "lyrics" => SidePaneTab.Lyrics, "queue" => SidePaneTab.UpNext, _ => null }); break;
             case "nowplaying": shell.ShowNowPlaying(arg != "off"); break;
             case "navpane": shell.SetNavigationOpen(arg != "off"); break;

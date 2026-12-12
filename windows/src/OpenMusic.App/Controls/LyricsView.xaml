@@ -47,16 +47,22 @@
             ScrollViewer.VerticalScrollBarVisibility="Hidden"
             AutomationProperties.Name="Lyrics" />
         <local:KaraokeView x:Name="KaraokeStage" Visibility="Collapsed" Margin="0,48,0,0" />
-        <TextBlock
-            x:Name="Status"
+        <StackPanel
             Margin="24"
+            Spacing="12"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
-            Text="{x:Bind ViewModel.LyricsStatus, Mode=OneWay}"
-            Style="{StaticResource SecondaryBodyTextStyle}"
-            TextWrapping="Wrap"
-            TextAlignment="Center"
-            Visibility="{x:Bind local:LyricsView.StatusVisibility(ViewModel.HasLyrics, ViewModel.LyricsStatus), Mode=OneWay}" />
+            Visibility="{x:Bind local:LyricsView.StatusVisibility(ViewModel.HasLyrics, ViewModel.LyricsStatus), Mode=OneWay}">
+            <TextBlock
+                x:Name="Status"
+                Text="{x:Bind ViewModel.LyricsStatus, Mode=OneWay}"
+                Style="{StaticResource SecondaryBodyTextStyle}"
+                TextWrapping="Wrap"
+                TextAlignment="Center" />
+            <!-- The lyrics couldn't be asked for (offline, the service is down): not the same as a song without any. -->
+            <Button x:Name="RetryButton" Content="Try Again" HorizontalAlignment="Center" Click="Retry_Click"
+                    Visibility="{x:Bind ViewModel.LyricsFailed, Mode=OneWay}" />
+        </StackPanel>
         <!-- Karaoke and Share Lyrics, at the top right (iOS: over the full lyrics). -->
         <StackPanel x:Name="Tools" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,2,0" Spacing="2"
                     Visibility="{x:Bind ViewModel.HasLyrics, Mode=OneWay}">
