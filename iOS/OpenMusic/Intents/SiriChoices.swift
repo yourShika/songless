@@ -95,7 +95,9 @@ enum SiriSources {
 
     /// Siri learns every phrase with every name, and takes 1000 in all: 40 playlists, 30 artists and 30 songs.
     static var choices: [SiriChoice] {
-        let most = MostPlayed(model.playLog.plays, artists: 40, songs: 40)
+        // Nothing of a service the listener signed out of.
+        let allowed = model.systemSearch.services(of: model)
+        let most = MostPlayed(model.playLog.plays.filter { allowed.contains($0.track.provider) }, artists: 40, songs: 40)
         let playlists = playlists.map { SiriChoice(id: "playlist:" + $0.id, name: $0.name, detail: String(localized: "Playlist", bundle: .app)) }
         let artists = most.artists.map { SiriChoice(id: "artist:" + $0.name, name: $0.name, detail: String(localized: "Artist", bundle: .app)) }
         let songs = most.songs.map { SiriChoice(id: "song:" + $0.id, name: $0.displayTitle, detail: $0.artistLine) }

@@ -106,15 +106,8 @@ final class AutoMode {
             known = Array(([current] + known.filter { $0.id != current.id }).prefix(12))
         }
         guard let model else { return }
-        let rules = AutoModeTrigger.Rules(opens: opens, resumes: resumes, closes: closes)
         let connected = current.map(isChosen) ?? false
-        for action in trigger.update(connected: connected, inFront: inFront, busy: model.isBusyForAutoMode, rules: rules) {
-            switch action {
-            case .open: model.showAutoMode()
-            case .resume: if model.player.current != nil, !model.player.isPlaying { model.player.resume() }
-            case .close: isPresented = false
-            }
-        }
+        act(trigger.update(connected: connected, inFront: inFront, busy: model.isBusyForAutoMode, rules: rules), model)
         // A car that is really gone, and not just taking a call, is only known after a while.
         later?.cancel()
         guard !connected, isPresented else { return }
@@ -124,7 +117,30 @@ final class AutoMode {
         }
     }
 
+    private var rules: AutoModeTrigger.Rules { .init(opens: opens, resumes: resumes, closes: closes) }
+
+    private func act(_ actions: [AutoModeTrigger.Action], _ model: AppModel) {
+        for action in actions {
+            switch action {
+            case .open: model.showAutoMode()
+            case .resume: if model.player.current != nil, !model.player.isPlaying { model.player.resume() }
+            case .close: isPresented = false
+            }
+        }
+    }
+
     func changedByHand() { trigger.changedByHand() }
+
+    func openedByLink(_ model: AppModel) { act(trigger.openedByLink(rules: rules), model) }
+
+    /// Settings or a sign-in closed: what waited for it comes now, once the sheet has really gone.
+    func noLongerBusy() {
+        guard observer != nil else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            routeChanged()
+        }
+    }
 
     private static func output(_ port: AVAudioSessionPortDescription) -> Output? {
         switch port.portType {
@@ -139,6 +155,12 @@ extension AppModel {
     /// Opens Auto Mode because the listener asked for it.
     func openAutoMode() {
         autoMode.changedByHand()
+        showAutoMode()
+    }
+
+    /// songless://auto and the Shortcuts action: usually an automation for the car.
+    func openAutoModeFromLink() {
+        autoMode.openedByLink(self)
         showAutoMode()
     }
 
@@ -178,7 +200,13 @@ private struct AutoModeHost: ViewModifier {
                     .overlay(alignment: .top) { ToastView() }
                     .environment(\.locale, model.locale)
             }
-            .task { if !model.options.isSnapshot { model.autoMode.start(model) } }
+            .task {
+                guard !model.options.isSnapshot else { return }
+                // Going on playing needs the saved queue and the sign-ins.
+                await model.readyToPlay()
+                model.autoMode.start(model)
+            }
+            .onChange(of: model.isBusyForAutoMode) { _, busy in if !busy { model.autoMode.noLongerBusy() } }
             .onChange(of: scenePhase, initial: true) { _, phase in model.autoMode.setInFront(phase == .active) }
     }
 }

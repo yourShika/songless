@@ -51,6 +51,27 @@ public struct LikedIndex: Codable, Hashable, Sendable {
     }
 }
 
+/// What "Play my liked songs" starts with: the lists kept on this device. Only a service whose list isn't known in full is
+/// asked, and without a connection what was found of it so far has to do.
+public struct LikedStart: Sendable {
+    public private(set) var songs: [Track] = []
+    /// Services to ask for their first page.
+    public private(set) var ask: [ProviderID] = []
+    /// A service's songs aren't known and can't be asked for now.
+    public private(set) var isCutOff = false
+
+    public init(_ lists: [(id: ProviderID, songs: [Track], isComplete: Bool)], online: Bool) {
+        for list in lists {
+            if list.isComplete || !online {
+                songs += list.songs
+                if !list.isComplete, list.songs.isEmpty { isCutOff = true }
+            } else {
+                ask.append(list.id)
+            }
+        }
+    }
+}
+
 /// Reading one service's liked songs, page by page from the newest. The whole list when nothing is known yet, when the
 /// last try stopped halfway, or a week after the last time (songs unliked elsewhere); otherwise only until the pages
 /// meet what is known already, which is usually the first one.

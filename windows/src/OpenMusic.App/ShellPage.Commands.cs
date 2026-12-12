@@ -94,15 +94,18 @@ public sealed partial class ShellPage
         Say(SleepTimerMenu.Status() ?? Strings.T("Sleep timer off"));
     }
 
+    /// <summary>"Loading the songs…" after half a second, while <paramref name="start"/> is still the newest choice.</summary>
+    private static DispatcherTimerLite LoadingHint(int start) => DispatcherTimerLite.After(TimeSpan.FromSeconds(0.5), () =>
+    {
+        if (App.Services.Player.IsLatestStart(start)) Say(Strings.T("Loading the songs…"));
+    });
+
     /// <summary>Loads songs and plays them, unless something else was started meanwhile.</summary>
     private static async Task PlayLoadedAsync(Func<Task<List<Track>>> load, bool shuffled, PlaybackContext context, string nothing)
     {
         var player = App.Services.Player;
         var start = player.BeginStart();
-        var hint = DispatcherTimerLite.After(TimeSpan.FromSeconds(0.5), () =>
-        {
-            if (player.IsLatestStart(start)) Say(Strings.T("Loading the songs…"));
-        });
+        var hint = LoadingHint(start);
         try
         {
             var tracks = await load();
@@ -137,22 +140,86 @@ public sealed partial class ShellPage
                 return;
             }
         }
+        var player = App.Services.Player;
+        var start = player.BeginStart();
+        var hint = LoadingHint(start);
+        Playlist? found = null;
+        try
+        {
+            found = await FindPlaylistAsync(wanted, () => player.IsLatestStart(start));
+        }
+        finally
+        {
+            hint.Cancel();
+        }
+        if (!player.IsLatestStart(start)) return;
+        if (found is null) Warn(Strings.F("No playlist called “{0}”", wanted.Name));
+        else await MediaMenus.PlayPlaylistAsync(found, wanted.Shuffle);
+    }
+
+    /// <summary>The playlist a mix link names. The lists already loaded come first; the services' later pages, and Home when
+    /// it hasn't loaded yet (a link that started the app), are only asked for when the name isn't there.</summary>
+    private static async Task<Playlist?> FindPlaylistAsync(SonglessCommand.PlayMix wanted, Func<bool> goOn)
+    {
         var found = new List<Playlist>();
-        foreach (var service in LibraryPlaylists.Services.Where(s => wanted.Service is null || s.Id == wanted.Service))
+        Playlist? Match() => SonglessCommand.MatchPlaylist([.. found.Select(p => p.Title)], wanted.Name) is >= 0 and var i ? found[i] : null;
+        var services = LibraryPlaylists.Services.Where(s => wanted.Service is null || s.Id == wanted.Service).ToList();
+        foreach (var service in services) found.AddRange(await Ask(service, LibraryPlaylists.LoadAsync));
+        found.AddRange(HomePlaylists(ShelvesViewModel.KnownHomePlaylists()));
+        if (Match() is { } known) return known;
+        foreach (var service in services)
+        {
+            if (!goOn()) return null;
+            found.AddRange(await Ask(service, LibraryPlaylists.LoadMoreAsync));
+        }
+        if (Match() is null && goOn() && !ShelvesViewModel.IsHomeKnown) found.AddRange(HomePlaylists(await ShelvesViewModel.AskHomePlaylistsAsync()));
+        return Match();
+
+        IEnumerable<Playlist> HomePlaylists(IReadOnlyList<Playlist> all) => all.Where(p => wanted.Service is null || p.Provider == wanted.Service);
+
+        static async Task<IEnumerable<Playlist>> Ask(IMusicProvider service, Func<IMusicProvider, Task<IReadOnlyList<MediaItem.PlaylistItem>>> load)
         {
             try
             {
-                found.AddRange((await LibraryPlaylists.LoadAsync(service)).Select(p => p.Playlist));
+                return (await load(service)).Select(p => p.Playlist);
             }
             catch (Exception e)
             {
                 Log.Info($"link: playlists of {service.Id.RawValue()}: {Log.Redact(e.Message)}");
+                return [];
             }
         }
-        found.AddRange(ShelvesViewModel.KnownHomePlaylists().Where(p => wanted.Service is null || p.Provider == wanted.Service));
-        var index = SonglessCommand.MatchPlaylist([.. found.Select(p => p.Title)], wanted.Name);
-        if (index < 0) Warn(Strings.F("No playlist called “{0}”", wanted.Name));
-        else await MediaMenus.PlayPlaylistAsync(found[index], wanted.Shuffle);
+    }
+
+    /// <summary>"Play something": goes on with the queue, else the liked songs, else the downloads, shuffled (iOS
+    /// <c>playAnything</c>).</summary>
+    private async Task PlayAnythingAsync()
+    {
+        var player = App.Services.Player;
+        if (player.Current is { } track)
+        {
+            player.Resume();
+            Say(Strings.F("Playing {0}", track.DisplayTitle));
+            return;
+        }
+        var start = player.BeginStart();
+        var hint = LoadingHint(start);
+        var liked = new List<Track>();
+        try
+        {
+            liked = await LibraryViewModel.LikedSongsAsync();
+        }
+        catch (Exception e)
+        {
+            Log.Info($"link: liked songs: {Log.Redact(e.Message)}");
+        }
+        finally
+        {
+            hint.Cancel();
+        }
+        if (!player.IsLatestStart(start)) return;
+        if (liked.Any(t => t.IsPlayable)) player.Play(liked, shuffled: true, context: new PlaybackContext(PlaybackContextKind.LikedSongs, Strings.T("Liked Songs")));
+        else RunMore(new SonglessCommand.Downloads(true));
     }
 
     /// <summary>Searches the service Search asks and plays the best match: a Songless playlist of that name too.</summary>
@@ -169,6 +236,7 @@ public sealed partial class ShellPage
         {
             case MusicRequest.Kind.Liked: RunMore(new SonglessCommand.Liked(true)); return;
             case MusicRequest.Kind.Downloads: RunMore(new SonglessCommand.Downloads(true)); return;
+            case MusicRequest.Kind.Anything: await PlayAnythingAsync(); return;
         }
         var start = player.BeginStart();
         var mixes = App.Services.Mixes.All.Where(m => m.Tracks.Count > 0).ToList();

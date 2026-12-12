@@ -90,7 +90,7 @@ struct StartRadioIntent: AudioPlaybackIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        .result(dialog: await Siri.run(.radio))
+        .result(dialog: await Siri.play { await $0.run(.radio) })
     }
 }
 
@@ -110,7 +110,12 @@ enum Siri {
         let model = AppModel.shared
         await model.readyToPlay()
         let answer = await start(model)
-        if answer?.worked != false { await waitForSound() }
+        guard answer?.worked != false else { return said(answer) }
+        await waitForSound()
+        // Chosen, but it doesn't play: why.
+        if model.player.state == .failed || model.player.isWaitingForConnection, let error = model.player.lastError, !error.isEmpty {
+            return dialog(error)
+        }
         return said(answer)
     }
 
@@ -118,12 +123,20 @@ enum Siri {
         dialog(answer?.text ?? String(localized: "Done", bundle: .app))
     }
 
-    private static func waitForSound() async {
-        for _ in 0..<30 {
-            switch AppModel.shared.player.state {
-            case .playing, .paused, .failed, .ended: return
-            default: try? await Task.sleep(for: .milliseconds(200))
+    static func waitForSound() async {
+        let model = AppModel.shared
+        let began = ContinuousClock.now
+        var wait = SoundWait()
+        while !Task.isCancelled {
+            // Nothing comes before the network does.
+            if model.player.isWaitingForConnection, !model.downloads.isOnline { return }
+            let sound: SoundWait.Sound = switch model.player.state {
+            case .playing: .plays
+            case .loading, .buffering: .loads
+            case .idle, .paused, .ended, .failed: .quiet
             }
+            if wait.isOver(sound, after: (ContinuousClock.now - began) / .seconds(1)) { return }
+            try? await Task.sleep(for: .milliseconds(200))
         }
     }
 }

@@ -72,8 +72,7 @@ extension AppModel {
         case .downloads(let shuffle): return playDownloads(shuffled: shuffle)
         case .radio:
             guard let track = player.current else { return .failed(String(localized: "Nothing is playing", bundle: .app), symbol: "music.note") }
-            startRadio(track)
-            return CommandAnswer(text: String(localized: "Radio from “\(track.displayTitle)”", bundle: .app), symbol: "dot.radiowaves.left.and.right")
+            return await playRadio(from: track)
         case .shuffle(let wanted):
             player.shuffleMode = switch wanted {
             case .on: .on
@@ -113,7 +112,7 @@ extension AppModel {
             guard let request = MusicRequest(words) else { return nil }
             return await play(request)
         case .autoMode:
-            openAutoMode()
+            openAutoModeFromLink()
             return nil
         case .control, .like, .playlist, .open, .search:
             _ = handle(command)
@@ -152,15 +151,68 @@ extension AppModel {
 
     // MARK: Playing
 
-    /// The liked songs of every signed-in service.
+    /// The liked songs of every signed-in service: the lists kept on this iPhone, at once and also without a connection.
+    /// A service whose list isn't known yet starts with its first page, and the rest follows while it plays.
     func playLiked(shuffled: Bool) async -> CommandAnswer? {
         let ticket = takePlayTicket()
-        let songs = await withLoadingHint(ticket) { await allLikedSongs() }.filter(\.isPlayable)
+        await likedSongs.restored()
+        let known = LikedStart(libraryProviders.filter { $0.capabilities.contains(.like) }.map {
+            (id: $0.id, songs: likedSongs.tracks($0.id), isComplete: likedSongs.isComplete($0.id))
+        }, online: downloads.isOnline)
+        var songs = known.songs
+        var continuations: [ProviderID: String] = [:]
+        var failure: (any Error)?
+        if !known.ask.isEmpty {
+            await withLoadingHint(ticket) {
+                let asks = known.ask.compactMap { provider($0) }.map { service in
+                    (service.id, Task { try await service.library(.likedSongs, continuation: nil) })
+                }
+                for (id, ask) in asks {
+                    do {
+                        let page = try await ask.value
+                        for case .track(let track) in page.items { songs.append(track) }
+                        continuations[id] = page.continuation
+                    } catch {
+                        failure = failure ?? error
+                        songs += likedSongs.tracks(id)
+                    }
+                }
+            }
+        }
         guard isCurrent(ticket) else { return nil }
-        guard !songs.isEmpty else { return .failed(String(localized: "No Liked Songs", bundle: .app), symbol: "heart") }
+        guard songs.contains(where: \.isPlayable) else {
+            if let failure { return .failed(failure.localizedDescription) }
+            if known.isCutOff { return .failed(String(localized: "You're Offline", bundle: .app), symbol: "wifi.slash") }
+            return .failed(String(localized: "No Liked Songs", bundle: .app), symbol: "heart")
+        }
         let title = String(localized: "Liked Songs", bundle: .app)
-        play(songs, shuffled: shuffled, from: PlaybackContext(kind: .likedSongs, title: title))
+        let context = PlaybackContext(kind: .likedSongs, title: title)
+        play(songs, shuffled: shuffled, from: context)
+        if !continuations.isEmpty {
+            let generation = playGeneration
+            Task { [songs, continuations] in
+                guard generation == playGeneration else { return }
+                await appendLibraryPages(after: songs, kind: .likedSongs, context: context, continuations: continuations, maxPages: 50)
+            }
+        }
         return playing(title)
+    }
+
+    /// Songs like this one. As `startRadio`, but it returns once they play and says whether it worked.
+    private func playRadio(from track: Track) async -> CommandAnswer? {
+        guard let provider = provider(track.provider) else {
+            return .failed(String(localized: "\(track.provider.displayName) isn't set up.", bundle: .app))
+        }
+        let ticket = takePlayTicket()
+        do {
+            let tracks = try await withLoadingHint(ticket) { try await provider.radio(seed: track) }
+            guard isCurrent(ticket) else { return nil }
+            play([track] + tracks.filter { $0.id != track.id }, from: .radio(title: track.title, seedID: track.providerID, provider: track.provider))
+            return CommandAnswer(text: String(localized: "Radio from “\(track.displayTitle)”", bundle: .app), symbol: "dot.radiowaves.left.and.right")
+        } catch {
+            guard isCurrent(ticket), !(error is CancellationError) else { return nil }
+            return .failed(error.localizedDescription)
+        }
     }
 
     /// Everything downloaded: also without a connection.
@@ -179,20 +231,29 @@ extension AppModel {
             return play(own: mixes.mixes[index], shuffled: shuffled)
         }
         let ticket = takePlayTicket()
-        let known: [Playlist] = await withLoadingHint(ticket) {
-            var found: [Playlist] = []
+        let wanted: Playlist? = await withLoadingHint(ticket) {
+            var known: [Playlist] = []
             for provider in libraryProviders where service == nil || provider.id == service {
-                found += await libraryPlaylists(provider)
+                known += await libraryPlaylists(provider)
             }
-            let home: [Shelf] = cachedValue("home") ?? []
-            for case .playlist(let p) in home.flatMap(\.items) where service == nil || p.provider == service { found.append(p) }
-            return found
+            func add(_ home: [Shelf]) {
+                for case .playlist(let p) in home.flatMap(\.items) where service == nil || p.provider == service { known.append(p) }
+            }
+            let shown: [Shelf]? = cachedValue("home")
+            add(shown ?? [])
+            var index = SonglessCommand.match(name, in: known.map(\.title))
+            // A link that starts the app is here before Home has loaded.
+            if index == nil, shown == nil, isCurrent(ticket), let home = try? await loadShelves(self, .home) {
+                add(home)
+                index = SonglessCommand.match(name, in: known.map(\.title))
+            }
+            return index.map { known[$0] }
         }
         guard isCurrent(ticket) else { return nil }
-        guard let index = SonglessCommand.match(name, in: known.map(\.title)) else {
+        guard let wanted else {
             return .failed(String(localized: "No playlist called “\(name)”", bundle: .app), symbol: "music.note.list")
         }
-        return await start(.playlist(known[index]), shuffled: shuffled)
+        return await start(.playlist(wanted), shuffled: shuffled)
     }
 
     func play(own mix: Mix, shuffled: Bool) -> CommandAnswer {
@@ -285,20 +346,28 @@ extension AppModel {
                     try await cached("playlist:\(p.id)") { try await provider.playlist(id: p.providerID) }
                 }
                 guard isCurrent(ticket) else { return nil }
-                guard !detail.tracks.isEmpty else { return nothing }
-                let filling = Task {
-                    await playPlaylist(detail.tracks, continuation: detail.continuation, playlist: p.title.isEmpty ? detail.playlist : p,
-                                       shuffled: shuffled, ticket: ticket)
-                }
+                guard detail.tracks.contains(where: \.isPlayable) else { return nothing }
+                let playlist = p.title.isEmpty ? detail.playlist : p
                 // Shuffled, all of it loads first; in order, it plays at once and the rest follows.
-                if shuffled { await filling.value }
-                return playing(p.title.isEmpty ? detail.playlist.title : p.title)
+                if shuffled {
+                    await playPlaylist(detail.tracks, continuation: detail.continuation, playlist: playlist, shuffled: true, ticket: ticket)
+                } else {
+                    play(detail.tracks, shuffled: false, from: .playlist(playlist))
+                    if let next = detail.continuation {
+                        let generation = playGeneration
+                        Task {
+                            guard generation == playGeneration else { return }
+                            await appendPlaylistPages(after: detail.tracks, continuation: next, playlist: playlist)
+                        }
+                    }
+                }
+                return playing(playlist.title)
             case .album(let a):
                 let detail: AlbumDetail = try await withLoadingHint(ticket) {
                     try await cached("album:\(a.id)") { try await provider.album(id: a.providerID) }
                 }
                 guard isCurrent(ticket) else { return nil }
-                guard !detail.tracks.isEmpty else { return nothing }
+                guard detail.tracks.contains(where: \.isPlayable) else { return nothing }
                 let album = a.title.isEmpty ? detail.album : a
                 play(detail.tracks, shuffled: shuffled, from: .album(album))
                 return playing(album.title)
@@ -307,7 +376,7 @@ extension AppModel {
                     try await cached("artist:\(a.id)") { try await provider.artist(id: a.providerID) }
                 }
                 guard isCurrent(ticket) else { return nil }
-                guard !detail.topTracks.isEmpty else { return nothing }
+                guard detail.topTracks.contains(where: \.isPlayable) else { return nothing }
                 let artist = a.name.isEmpty ? detail.artist : a
                 play(detail.topTracks, shuffled: shuffled, from: .artist(artist))
                 return playing(artist.name)

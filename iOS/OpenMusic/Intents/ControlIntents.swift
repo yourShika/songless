@@ -21,6 +21,7 @@ struct NextSongIntent: AudioPlaybackIntent {
     func perform() async throws -> some IntentResult {
         await AppModel.shared.readyToPlay()
         AppModel.shared.player.next()
+        if AppModel.shared.player.current != nil { await Siri.waitForSound() }
         return .result()
     }
 }
@@ -32,6 +33,7 @@ struct PreviousSongIntent: AudioPlaybackIntent {
     func perform() async throws -> some IntentResult {
         await AppModel.shared.readyToPlay()
         AppModel.shared.player.previous()
+        if AppModel.shared.player.current != nil { await Siri.waitForSound() }
         return .result()
     }
 }
@@ -48,7 +50,10 @@ struct LikeSongIntent: AppIntent {
         guard model.canLike(track) else {
             return .result(dialog: Siri.dialog(String(localized: "Sign in to \(track.chosen.provider.displayName) to like its songs.", bundle: .app)))
         }
-        if !model.isLiked(track) { model.toggleLike(track) }
+        // The service has to know it before iOS puts the app to sleep again.
+        if !model.isLiked(track), let error = await model.toggleLike(track)?.value {
+            return .result(dialog: Siri.dialog(error.localizedDescription))
+        }
         return .result(dialog: Siri.dialog(String(localized: "“\(track.displayTitle)” is in your liked songs.", bundle: .app)))
     }
 }
@@ -97,7 +102,10 @@ struct TurnOnIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        .result(dialog: await Siri.run(feature.command(on: true)))
+        let answer = await Siri.run(feature.command(on: true))
+        // A Private Session empties the iPhone's search, also in the background.
+        if feature == .privateSession { await AppModel.shared.systemSearch.settled() }
+        return .result(dialog: answer)
     }
 }
 

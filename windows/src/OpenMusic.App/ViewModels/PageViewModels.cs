@@ -111,6 +111,22 @@ public sealed partial class ShelvesViewModel : PageViewModel
             ? shelves.SelectMany(s => s.Shelf.Items).OfType<MediaItem.PlaylistItem>().Select(p => p.Playlist).ToList()
             : [];
 
+    /// <summary>Home was shown before in this run.</summary>
+    internal static bool IsHomeKnown => Services.Cache.TryGet<List<ShelfModel>>(Key("home"), out _);
+
+    /// <summary>The playlists on Home, asked for now (a link that started the app is here before Home is). A service that
+    /// doesn't answer is left out.</summary>
+    internal static async Task<IReadOnlyList<Playlist>> AskHomePlaylistsAsync()
+    {
+        var found = new List<Playlist>();
+        foreach (var ask in ServicesFor("home").Select(p => p.HomeAsync()).ToList())
+        {
+            try { found.AddRange((await ask).SelectMany(s => s.Items).OfType<MediaItem.PlaylistItem>().Select(p => p.Playlist)); }
+            catch (Exception e) when (e is not OperationCanceledException) { Log.Info($"home playlists: {Log.Redact(e.Message)}"); }
+        }
+        return found;
+    }
+
     /// <summary>Changes when the merged services or any of their accounts do: the page loads again then.</summary>
     public static string Signature(string kind) => ServiceSets.Accounts(ServicesFor(kind == "browse" ? "new" : kind));
 

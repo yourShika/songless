@@ -31,6 +31,10 @@ public struct AutoModeTrigger: Sendable {
     /// Auto Mode came up by itself, so it may go by itself.
     private var openedItself = false
     private var started = false
+    /// songless://auto came before the car did.
+    private var linkedAt: Date?
+    /// The Shortcuts automation and the sound of the same connection come this close together.
+    private static let linkReach: TimeInterval = 30
 
     public init() {}
 
@@ -44,6 +48,8 @@ public struct AutoModeTrigger: Sendable {
             if now {
                 let wasFlicker = leftAt.map { date.timeIntervalSince($0) < Self.flicker } ?? false
                 leftAt = nil
+                if let linkedAt, date.timeIntervalSince(linkedAt) < Self.linkReach { openedItself = true }
+                linkedAt = nil
                 if !wasFlicker {
                     owed = true
                     // Connected while Songless runs in the background: the music can start at once. Found connected as
@@ -80,6 +86,22 @@ public struct AutoModeTrigger: Sendable {
     public mutating func changedByHand() {
         owed = false
         openedItself = false
+        linkedAt = nil
+    }
+
+    /// Opened by songless://auto or the Shortcuts action, which is how an automation opens it for the car: the same as
+    /// opening by itself when a chosen output is connected (or connects right after), otherwise as by hand.
+    public mutating func openedByLink(rules: Rules, at date: Date = Date()) -> [Action] {
+        guard connected else {
+            changedByHand()
+            linkedAt = date
+            return []
+        }
+        let resumes = owed && resumeOwed && rules.resumes
+        owed = false
+        resumeOwed = false
+        openedItself = true
+        return resumes ? [.resume] : []
     }
 
     /// The same for a device however it is connected: a car's music and hands-free outputs share one address

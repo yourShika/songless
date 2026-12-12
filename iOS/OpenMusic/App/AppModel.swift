@@ -330,6 +330,7 @@ final class AppModel {
             guard let self else { return }
             self.player.isPrivate = self.privateSession.isOn
             self.discord?.privacyChanged()
+            if self.privateSession.isOn { self.hideFromSearch() }
         }
         await resumeSessions()
         playerIsReady()
@@ -714,6 +715,13 @@ final class AppModel {
             return
         }
         play(loaded, startAt: index, shuffled: shuffled, from: context)
+        await appendPlaylistPages(after: loaded, continuation: continuation, playlist: playlist)
+    }
+
+    /// The later pages of a playlist whose loaded part just started, while it is still what plays.
+    func appendPlaylistPages(after loaded: [Track], continuation: String, playlist: Playlist) async {
+        guard let provider = provider(playlist.provider) else { return }
+        let context = PlaybackContext.playlist(playlist)
         let generation = playGeneration, queue = player.queueGeneration
         var seen = Set(loaded.map(\.id))
         var token: String? = continuation
@@ -742,6 +750,12 @@ final class AppModel {
     func playLibrary(_ loaded: [Track], startAt index: Int? = nil, kind: LibraryKind, context: PlaybackContext,
                      continuations: [ProviderID: String], pagesDone: [ProviderID: Int], only: ProviderID?, maxPages: Int) async {
         play(loaded, startAt: index, from: context)
+        await appendLibraryPages(after: loaded, kind: kind, context: context, continuations: continuations, pagesDone: pagesDone, only: only, maxPages: maxPages)
+    }
+
+    /// The later pages of a Library list whose loaded part just started (`playLibrary`).
+    func appendLibraryPages(after loaded: [Track], kind: LibraryKind, context: PlaybackContext, continuations: [ProviderID: String],
+                            pagesDone: [ProviderID: Int] = [:], only: ProviderID? = nil, maxPages: Int) async {
         let generation = playGeneration, queue = player.queueGeneration
         var seen = Set(loaded.map(\.id))
         let order = ProviderID.allCases.filter { id in continuations[id] != nil && (only == nil || only == id) }
@@ -1166,23 +1180,27 @@ final class AppModel {
         return provider.isSignedIn && provider.capabilities.contains(.like)
     }
 
-    func toggleLike(_ playing: Track) {
+    /// The heart changes at once. The task ends with the service's answer: nil, or what went wrong (a toast said it already).
+    @discardableResult
+    func toggleLike(_ playing: Track) -> Task<(any Error)?, Never>? {
         let track = playing.chosen
-        guard canLike(track), let provider = provider(track.provider) else { return }
+        guard canLike(track), let provider = provider(track.provider) else { return nil }
         let liked = !isLiked(track)
         likeAnswers[track.id] = (liked, Date())
         syncLikeCommand()
-        Task {
+        return Task {
             do {
                 try await provider.setLiked(track, liked: liked)
                 noteLibraryEdit(.track(track), added: liked)
                 likedSongs.note(track, liked: liked)
                 // Download Liked Songs: a new like is saved too.
                 if liked, downloads.downloadLiked { downloads.download([playing], liked: true) }
+                return nil
             } catch {
                 likeAnswers[track.id] = (!liked, Date())
                 syncLikeCommand()
                 report(error)
+                return error
             }
         }
     }
@@ -1367,7 +1385,7 @@ final class AppModel {
             // `trySignOut` deletes the saved sign-in first and throws (staying signed in) if that fails.
             do {
                 try await provider.trySignOut()
-                systemSearch.signedOut(of: id)
+                signedOutInSearch(id)
             } catch { report(error) }
             await refreshLibraryState()
             systemSearch.refreshSoon(self, after: .seconds(1))
