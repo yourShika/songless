@@ -1582,5 +1582,21 @@
   "kind": "fix",
   "commit": "",
   "text": "Lyrics: lines glide to the next one, and no line fades away on the way"
+ },
+ {
+  "app": "ios",
+  "version": "1.72.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Flow: when two tempos don't fit, the song leaves through a filter instead of repeating its last beat"
+ },
+ {
+  "app": "windows",
+  "version": "1.45.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Flow: when two tempos don't fit, the song leaves through a filter instead of repeating its last beat"
  }
 ]

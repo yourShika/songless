@@ -2,7 +2,8 @@ import Foundation
 
 /// How one song goes into the next.
 public enum TransitionStyle: String, Codable, CaseIterable, Sendable, Hashable {
-    /// Flow picks: Blend when the beats can be matched, Echo Out when they can't, a plain fade without a beat.
+    /// Flow picks: Blend when the beats can be matched, Filter Sweep when they can't, a plain fade without a beat. (Echo
+    /// Out only when picked: unasked, the last beat coming back sounds as if the song got stuck.)
     case auto
     /// Beats matched, the next song's bass held back, then swapped in on a bar: a DJ's mix.
     case blend
@@ -189,7 +190,7 @@ public enum FlowPlanner {
             if let r = ratios.min(by: { abs(log($0)) < abs(log($1)) }), abs(r - 1) <= maxBend { rate = r }
         }
         var style = choice.style
-        if style == .auto { style = rate != nil ? .blend : (gridA != nil ? .echo : .fade) }
+        if style == .auto { style = rate != nil ? .blend : (gridA != nil ? .filter : .fade) }
         if style == .blend, rate == nil { style = gridA != nil ? .filter : .fade }
         // Without effects the filter and the echo become a plain mix (beat-matched when it can be).
         if !effects, style == .filter || style == .echo { style = rate != nil ? .blend : .fade }
@@ -278,6 +279,7 @@ public enum FlowPlanner {
     /// - Seconds: over 20 s hardly ever, over 14 s a little less, under 3 s less (Echo: under 1.5 s or over 6 s).
     /// - Tempo: bent 2 % or less, 32 a little more; up to 5 %, 32 less; more, 32 and 16 less and 8 more (a bent tempo is
     ///   audible over a long mix).
+    /// - Filter with beats that don't match: 16 less (two beats apart are heard side by side no longer than needed).
     /// - A quiet outro of k beats: as long as it (the longest length up to k).
     /// - B's build-up of u beats before its drop: the longest length up to u, so the drop arrives as A leaves.
     /// - Blend or Filter: both songs at full loudness where they meet (drop into drop), 8 beats; else (Blend) both
@@ -316,6 +318,8 @@ public enum FlowPlanner {
         }
         if let bend {
             if bend <= 0.02 { add(32, 1) } else if bend <= 0.05 { add(32, -2) } else { add(32, -4); add(16, -3); add(8, 1) }
+        } else if style == .filter {
+            add(16, -2)
         }
         if let outro = outroStart(gridA, last: last), outro >= 0 { add(upTo(last - outro), 4) }
         if let gridB, let drop = dropStart(gridB, from: firstB) { add(upTo(drop - firstB), 4) }

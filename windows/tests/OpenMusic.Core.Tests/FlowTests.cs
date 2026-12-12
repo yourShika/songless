@@ -151,11 +151,12 @@ public class FlowTests
     {
         var (a, b) = Pair();
         Assert.Equal(TransitionStyle.Blend, FlowPlanner.Plan(a, b, 180, new TransitionChoice())!.Style);
-        // Tempos too far apart (120 into 150): an echo, no bend.
+        // Tempos too far apart (120 into 150): a filter sweep, no bend (never an echo unasked).
         var far = b with { Intro = Grid(150, 0.1, 110) };
-        var echo = FlowPlanner.Plan(a, far, 180, new TransitionChoice())!;
-        Assert.Equal(TransitionStyle.Echo, echo.Style);
-        Assert.Equal(1, echo.Rate);
+        var sweep = FlowPlanner.Plan(a, far, 180, new TransitionChoice())!;
+        Assert.Equal(TransitionStyle.Filter, sweep.Style);
+        Assert.Equal(8, sweep.Beats);
+        Assert.Equal(1, sweep.Rate);
         // Half or double tempo counts: 120 into 61 BPM is 120 into 122.
         var half = FlowPlanner.Plan(a, b with { Intro = Grid(61, 0.1, 50) }, 180, new TransitionChoice())!;
         Assert.Equal(TransitionStyle.Blend, half.Style);
@@ -263,8 +264,8 @@ public class FlowTests
         var loose = a with { Tail = null };
         Assert.Equal<(double, double)?>((172.0, 180.0), Window(loose, new TransitionChoice()));
         Assert.Null(Window(loose, new TransitionChoice { Style = TransitionStyle.Echo }));
-        // B unmeasured still gets a plan on A's beat (an echo for Auto).
-        Assert.Equal(TransitionStyle.Echo, FlowPlanner.Plan(a, FlowPlanner.Unmeasured, 180, new TransitionChoice())!.Style);
+        // B unmeasured still gets a plan on A's beat (a filter sweep for Auto).
+        Assert.Equal(TransitionStyle.Filter, FlowPlanner.Plan(a, FlowPlanner.Unmeasured, 180, new TransitionChoice())!.Style);
     }
 
     [Fact]

@@ -208,7 +208,8 @@ public class FlowAutoBeatsTests
         // Echo stays within 4 and 8, Filter within 8 and 16.
         Assert.Equal(8, FlowPlanner.AutoBeats(TransitionStyle.Echo, steadyA, 119, null, 0, null));
         Assert.Equal(4, FlowPlanner.AutoBeats(TransitionStyle.Echo, Grid(75, 75), 74, null, 0, null));
-        Assert.Equal(16, FlowPlanner.AutoBeats(TransitionStyle.Filter, a, 119, null, 0, null));
+        Assert.Equal(8, FlowPlanner.AutoBeats(TransitionStyle.Filter, a, 119, null, 0, null));
+        Assert.Equal(16, FlowPlanner.AutoBeats(TransitionStyle.Filter, a, 119, null, 0, 0.01));
         // A quiet outro of 39 beats: 32 (an Echo: 8, as long as it can).
         var outro = Grid(120, 120, 0.5f, parts: [(76, 120, 0.05f)]);
         Assert.Equal(32, FlowPlanner.AutoBeats(TransitionStyle.Blend, outro, 119, Grid(124, 92), 0, 0.032));
@@ -259,7 +260,7 @@ public class FlowAutoBeatsTests
         Assert.Equal(0.1 + 4 * 60.0 / 124, moved.InStart, 6);
         // A length picked on top of that wins.
         Assert.Equal(32, FlowPlanner.Plan(a, b, 180, new TransitionChoice { Beats = 32 })!.Beats);
-        // Without effects the Echo it would have picked becomes a fade: Flow still picks the fade's length.
+        // Without effects the Filter Sweep it would have picked becomes a fade: Flow still picks the fade's length.
         var far = b with { Intro = Grid(150, 110) with { FirstBeat = 0.1 } };
         var fade = FlowPlanner.Plan(a, far, 180, new TransitionChoice(), effects: false)!;
         Assert.Equal(TransitionStyle.Fade, fade.Style);

@@ -1025,7 +1025,7 @@
 "Filter Sweep" = "Filter Sweep";
 "Echo Out" = "Echo Out";
 "Cut on the Beat" = "Cut on the Beat";
-"Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes." = "Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes.";
+"Picks for every pair of songs: a blend when their beats fit, a filter sweep when they don't, and how many beats it takes." = "Picks for every pair of songs: a blend when their beats fit, a filter sweep when they don't, and how many beats it takes.";
 "The beats line up, the next song comes in without its bass, and the bass lines swap on a bar." = "The beats line up, the next song comes in without its bass, and the bass lines swap on a bar.";
 "The song closes through a falling filter while the next one opens from thin to full." = "The song closes through a falling filter while the next one opens from thin to full.";
 "The last beat echoes away while the next song starts on the bar." = "The last beat echoes away while the next song starts on the bar.";

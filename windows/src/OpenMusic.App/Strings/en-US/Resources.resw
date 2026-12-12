@@ -1224,10 +1224,6 @@
     <value>Gray</value>
     <comment>Gray</comment>
   </data>
-  <data name="T_3B67E484" xml:space="preserve">
-    <value>Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes.</value>
-    <comment>Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes.</comment>
-  </data>
   <data name="T_3B776649" xml:space="preserve">
     <value>You're offline, and this song isn't downloaded.</value>
     <comment>You're offline, and this song isn't downloaded.</comment>
@@ -1351,6 +1347,10 @@
   <data name="T_4288323C" xml:space="preserve">
     <value>Close the Highs at the End</value>
     <comment>Close the Highs at the End</comment>
+  </data>
+  <data name="T_42C7278F" xml:space="preserve">
+    <value>Picks for every pair of songs: a blend when their beats fit, a filter sweep when they don't, and how many beats it takes.</value>
+    <comment>Picks for every pair of songs: a blend when their beats fit, a filter sweep when they don't, and how many beats it takes.</comment>
   </data>
   <data name="T_42D52B26" xml:space="preserve">
     <value>{0} (active)</value>

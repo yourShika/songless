@@ -1025,7 +1025,7 @@
 "Filter Sweep" = "Filterfahrt";
 "Echo Out" = "Echo-Ausklang";
 "Cut on the Beat" = "Schnitt auf den Beat";
-"Picks for every pair of songs: a blend when their beats fit, an echo when they don't, and how many beats it takes." = "Wählt für jedes Song-Paar: Mischen, wenn die Beats passen, sonst ein Echo, und wie viele Beats der Übergang dauert.";
+"Picks for every pair of songs: a blend when their beats fit, a filter sweep when they don't, and how many beats it takes." = "Wählt für jedes Song-Paar: Mischen, wenn die Beats passen, sonst eine Filterfahrt, und wie viele Beats der Übergang dauert.";
 "The beats line up, the next song comes in without its bass, and the bass lines swap on a bar." = "Die Beats laufen gleich, der nächste Song kommt ohne Bass herein, und die Basslinien tauschen auf einem Takt.";
 "The song closes through a falling filter while the next one opens from thin to full." = "Der Song schließt sich durch einen fallenden Filter, während der nächste von dünn zu voll aufgeht.";
 "The last beat echoes away while the next song starts on the bar." = "Der letzte Beat hallt als Echo aus, während der nächste Song auf dem Takt beginnt.";
