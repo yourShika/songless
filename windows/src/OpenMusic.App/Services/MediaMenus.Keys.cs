@@ -1,10 +1,21 @@
 using OpenMusic.Core;
+using Microsoft.UI.Xaml.Controls;
 
 namespace OpenMusic.App.Services;
 
-/// <summary>Add to Playlist from the keyboard (Ctrl+Shift+P in a list, the command palette).</summary>
+/// <summary>Add to Playlist from the keyboard (Ctrl+Shift+P in a list, the command palette), and the playing song's
+/// Stream Info.</summary>
 public static partial class MediaMenus
 {
+    /// <summary>Stream Info, in the menu of the song that plays.</summary>
+    private static MenuFlyoutItem? StreamInfoItem(Track track)
+    {
+        if (S.Player.Current is not { } now || MediaPlaybackEngine.FlowId(now) != MediaPlaybackEngine.FlowId(track)) return null;
+        var item = Item(T("Stream Info"), "\uE946", "MenuStreamInfo", () => _ = Controls.StreamInfoDialog.ShowAsync());
+        item.KeyboardAcceleratorTextOverride = Shortcuts.KeysFor("streaminfo");
+        return item;
+    }
+
     /// <summary>The dialog with every playlist the songs can go into, as Add to Playlist › All Playlists…; without one to
     /// pick, a new Songless playlist.</summary>
     public static async Task AddToPlaylistAsync(IReadOnlyList<Track> tracks)

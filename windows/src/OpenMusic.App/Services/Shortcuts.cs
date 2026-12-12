@@ -47,6 +47,7 @@ public static partial class Shortcuts
             new("queue", "View", "Playing Next", VirtualKey.U, Ctrl, "Ctrl+U", () => Shell().TogglePane(Controls.SidePaneTab.UpNext), WhileTyping: true),
             new("mini", "View", "Mini Player", VirtualKey.M, Ctrl, "Ctrl+M", () => App.MainWindow?.ShowMiniPlayer(), WhileTyping: true),
             new("devices", "View", "Devices", VirtualKey.D, Ctrl, "Ctrl+D", () => Shell().ShowDevices(), WhileTyping: true),
+            new("streaminfo", "View", "Stream Info", VirtualKey.I, Ctrl, "Ctrl+I", () => _ = Controls.StreamInfoDialog.ShowAsync(), WhileTyping: true),
             new("fullscreenlyrics", "View", "Full-Screen Lyrics", VirtualKey.F11, None, "F11", () => Shell().ToggleFullscreenLyrics(), WhileTyping: true),
             new("close", "View", "Close Now Playing or the Pane", VirtualKey.Escape, None, "Esc", () => Shell().CloseTopmost()),
             new("goback", "Go", "Back", VirtualKey.Left, VirtualKeyModifiers.Menu, "Alt+Left", () => Shell().GoBack(), WhileTyping: true),
