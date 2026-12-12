@@ -1,0 +1,38 @@
+{
+  "requests": [
+    {"text": "Bohemian Rhapsody", "kind": "any", "name": "Bohemian Rhapsody"},
+    {"text": "Bohemian Rhapsody von Queen", "kind": "any", "name": "Bohemian Rhapsody", "by": "Queen"},
+    {"text": "Stand by Me by Ben E. King", "kind": "any", "name": "Stand by Me", "by": "Ben E. King"},
+    {"text": "Stand by Me", "kind": "any", "name": "Stand", "by": "Me"},
+    {"text": "das Album Discovery von Daft Punk", "kind": "album", "name": "Discovery", "by": "Daft Punk"},
+    {"text": "Musik von Queen", "kind": "artist", "name": "Queen"},
+    {"text": "songs by Queen", "kind": "artist", "name": "Queen"},
+    {"text": "piosenki Sanah", "kind": "artist", "name": "Sanah"},
+    {"text": "Song 2", "kind": "any", "name": "Song 2"},
+    {"text": "den Song Atemlos", "kind": "song", "name": "Atemlos"},
+    {"text": "Playlist Road Trip", "kind": "playlist", "name": "Road Trip"},
+    {"text": "Meine Lieblingssongs", "kind": "liked", "name": "Meine Lieblingssongs"},
+    {"text": "downloads", "kind": "downloads", "name": "downloads"},
+    {"text": "irgendwas", "kind": "anything", "name": "irgendwas"},
+    {"text": "Play Hard", "kind": "any", "name": "Play Hard"},
+    {"text": "play Hello by Adele", "spoken": true, "kind": "any", "name": "Hello", "by": "Adele"},
+    {"text": "kannst du mir auf Songless 99 Luftballons von Nena abspielen", "spoken": true, "kind": "any", "name": "99 Luftballons", "by": "Nena"},
+    {"text": "Spiele Queen auf Songless.", "spoken": true, "kind": "any", "name": "Queen"},
+    {"text": "włącz mi Małomiasteczkowy autorstwa Dawid Podsiadło", "spoken": true, "kind": "any", "name": "Małomiasteczkowy", "by": "Dawid Podsiadło"},
+    {"text": "  ???  ", "kind": null}
+  ],
+  "picks": [
+    {"name": "a title and its artist before a cover", "text": "Hallelujah von Jeff Buckley", "of": [{"kind": "song", "title": "Hallelujah", "artists": "Leonard Cohen", "top": true}, {"kind": "song", "title": "Hallelujah", "artists": "Jeff Buckley"}], "best": 1},
+    {"name": "an artist by name before a song of that name", "text": "Queen", "of": [{"kind": "song", "title": "Queen", "artists": "Janelle Monáe"}, {"kind": "artist", "title": "Queen"}], "best": 1},
+    {"name": "the service's first choice settles a tie", "text": "Hello", "of": [{"kind": "artist", "title": "Hello"}, {"kind": "song", "title": "Hello", "artists": "Adele", "top": true}], "best": 1},
+    {"name": "a title with by in it", "text": "Stand by Me", "of": [{"kind": "song", "title": "Stand", "artists": "Me"}, {"kind": "song", "title": "Stand by Me", "artists": "Ben E. King"}], "best": 1},
+    {"name": "the album when an album was asked for", "text": "das Album Discovery", "of": [{"kind": "song", "title": "Discovery", "artists": "Someone", "top": true}, {"kind": "album", "title": "Discovery", "artists": "Daft Punk"}], "best": 1},
+    {"name": "songs of an artist without an artist entry", "text": "Musik von Queen", "of": [{"kind": "playlist", "title": "Best of 80s"}, {"kind": "song", "title": "Radio Ga Ga", "artists": "Queen"}], "best": 1},
+    {"name": "an own playlist by its name", "text": "Road Trip", "of": [{"kind": "playlist", "title": "Road Trip", "own": true}, {"kind": "song", "title": "Road Trip", "artists": "Someone"}], "best": 0},
+    {"name": "an own playlist that has nothing to do with it", "text": "Atemlos", "of": [{"kind": "playlist", "title": "Road Trip", "own": true}, {"kind": "song", "title": "Atemlos durch die Nacht", "artists": "Helene Fischer"}], "best": 1},
+    {"name": "nothing fits by name: the service knows better", "text": "bohemien rapsodi", "of": [{"kind": "playlist", "title": "Gym", "own": true}, {"kind": "album", "title": "Something"}, {"kind": "song", "title": "Bohemian Rhapsody", "artists": "Queen", "top": true}], "best": 2},
+    {"name": "an own playlist alone isn't a match", "text": "bohemien rapsodi", "of": [{"kind": "playlist", "title": "Gym", "own": true}], "best": null},
+    {"name": "accents don't matter", "text": "malomiasteczkowy", "of": [{"kind": "song", "title": "Małomiasteczkowy", "artists": "Dawid Podsiadło"}], "best": 0},
+    {"name": "nothing", "text": "x", "of": [], "best": null}
+  ]
+}
