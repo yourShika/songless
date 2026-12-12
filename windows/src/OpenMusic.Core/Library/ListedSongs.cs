@@ -49,6 +49,16 @@ public static class ListedSongs
         /// <summary>The song's id on its service, when the list's link names one.</summary>
         public string? ListedId => track.IsListed ? track.Extra.GetValueOrDefault(LinkedKey) : null;
 
+        /// <summary>Only a name so far, from a list or an imported history: it has to be looked up before it can play or go
+        /// into a playlist.</summary>
+        public bool IsNameOnly => track.IsListed || ImportedSong.IsNameOnly(track);
+
+        /// <summary>The song as <see cref="ConvertSession"/> gets it: one of an imported history that has only a name is
+        /// looked up like a list's, first on <paramref name="service"/>; any other is on its service already and stays as it
+        /// is.</summary>
+        public Track LookedUpOn(ProviderId service) =>
+            ImportedSong.IsNameOnly(track) ? Of(PlaylistFileEntry.Of(track) with { Link = "" }, service) : track;
+
         /// <summary>The list only has a link for it: there is nothing to search with.</summary>
         public bool IsOnlyLink => track.IsListed && track.Artists.Count == 0 && track.Title.StartsWith("http", StringComparison.OrdinalIgnoreCase);
     }

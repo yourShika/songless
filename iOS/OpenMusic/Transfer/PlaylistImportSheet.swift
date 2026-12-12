@@ -26,14 +26,20 @@ struct PlaylistImportSheet: View {
     @State private var shared: SharedPlaylist?
     @FocusState private var writing: Bool
 
+    /// Something here would be lost with the sheet: a file opened meanwhile waits until it closes.
+    private var holdsWork: Bool { !text.isEmpty || readingPictures || readingFile || list != nil || request != nil || shared != nil }
+
     var body: some View {
-        if let request {
-            ConvertSheet(request: request)
-        } else if let shared {
-            SongFileSheet(file: shared)
-        } else {
-            form
+        Group {
+            if let request {
+                ConvertSheet(request: request)
+            } else if let shared {
+                SongFileSheet(file: shared)
+            } else {
+                form
+            }
         }
+        .onChange(of: holdsWork, initial: true) { _, holds in model.transfer.holdsWork = holds }
     }
 
     private var form: some View {

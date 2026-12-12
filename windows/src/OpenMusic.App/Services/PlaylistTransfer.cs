@@ -204,21 +204,23 @@ public static class PlaylistTransfer
 
     /// <summary>Songs of a text or a picture (<see cref="SongListImport"/>): looked up on <paramref name="target"/> and, for
     /// those it doesn't have, on the <paramref name="others"/>; the review page then makes the playlist.</summary>
-    internal static async Task ReviewListAsync(string title, IReadOnlyList<PlaylistFileEntry> songs, IMusicProvider target, IReadOnlyList<IMusicProvider> others)
+    internal static Task ReviewListAsync(string title, IReadOnlyList<PlaylistFileEntry> songs, IMusicProvider target, IReadOnlyList<IMusicProvider> others) =>
+        ReviewAsync(title, [.. songs.Select(s => ListedSongs.Of(s, target.Id))], target, others);
+
+    private static async Task ReviewAsync(string title, IReadOnlyList<Track> tracks, IMusicProvider target, IReadOnlyList<IMusicProvider> others)
     {
-        var tracks = songs.Select(s => ListedSongs.Of(s, target.Id)).ToList();
         var session = new ConvertSession(title, $"list:{Guid.NewGuid()}", tracks, target, Memory, Jobs, LogLine) { Others = others, SaveAsMix = true };
         if (await ProgressAsync(F("Importing “{0}”", title), tracks.Count, n => F("Looking up {0} of {1}…", n, tracks.Count), session.MatchAsync))
             Shell.Navigate("convert", session);
     }
 
-    /// <summary>Songs of which some are only names (Stats with an imported history): looked up on the main service first.</summary>
+    /// <summary>Songs of which some are only names (Stats with an imported history): those are looked up, on the main service
+    /// first; the others stay as they are.</summary>
     internal static async Task ReviewNamesAsync(string title, IReadOnlyList<Track> tracks)
     {
         var searchable = S.Providers.Where(p => p.Capabilities.HasFlag(ProviderCapabilities.Search)).ToList();
         if (searchable.Count == 0) return;
-        var songs = tracks.Select(t => ImportedSong.IsNameOnly(t) ? PlaylistFileEntry.Of(t) with { Link = "" } : PlaylistFileEntry.Of(t)).ToList();
-        await ReviewListAsync(title, songs, searchable[0], searchable.Skip(1).ToList());
+        await ReviewAsync(title, [.. tracks.Select(t => t.LookedUpOn(searchable[0].Id))], searchable[0], searchable.Skip(1).ToList());
     }
 
     /// <summary>Whether a converted playlist can be made on the service itself.</summary>

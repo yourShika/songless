@@ -408,6 +408,19 @@ extension Track {
     /// The song's id on its service, when the list's link names one.
     public var listedID: String? { isListed ? extra[Self.linkedKey] : nil }
 
+    /// Only a name so far, from a list or an imported history: it has to be looked up before it can play or go into a
+    /// playlist.
+    public var isNameOnly: Bool { isListed || isImportedName }
+
+    /// The song as Convert Playlist gets it: one of an imported history that has only a name is looked up like a list's,
+    /// first on `service`; any other is on its service already and stays as it is.
+    public func lookedUp(on service: ProviderID) -> Track {
+        guard isImportedName else { return self }
+        var entry = PlaylistFileEntry(self)
+        entry.link = ""
+        return Track(listed: entry, service: service)
+    }
+
     /// The list only has a link for it: there is nothing to search with.
     public var isOnlyLink: Bool { isListed && title.hasPrefix("http") && artists.isEmpty }
 }

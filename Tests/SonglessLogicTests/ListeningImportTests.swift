@@ -156,6 +156,27 @@ import Testing
         #expect(read.imports.first?.plays == [ImportedPlay(song: 0, start: 1_600_000_000, seconds: 50), ImportedPlay(song: 0, start: 1_700_000_000, seconds: 40)])
     }
 
+    private struct Reads: Decodable {
+        struct Case: Decodable { var name: String; var json: String; var added: Int64?; var plays: [Int64]?; var joined: Int? }
+        var read: [Case]
+    }
+
+    /// A damaged or made-up file: what can't be a time is left out, so counting with the rest can't overflow.
+    @Test func timesOutOfRange() throws {
+        for c in try JSONDecoder().decode(Reads.self, from: fixture("imported-history")).read {
+            let read = try ImportedHistories.decode(Data(c.json.utf8))
+            guard let plays = c.plays else {
+                #expect(read.imports.isEmpty && read.skipped == 1, "\(c.name)")
+                continue
+            }
+            let history = try #require(read.imports.first)
+            #expect(history.plays.map(\.start) == plays, "\(c.name)")
+            #expect(history.added == c.added, "\(c.name)")
+            let joined = ImportedHistory.joined([], read.imports)
+            #expect(joined.plays.count == c.joined, "\(c.name)")
+        }
+    }
+
     // MARK: Zip
 
     private struct Zips: Decodable {
@@ -169,6 +190,10 @@ import Testing
             }
         }
         struct Case: Decodable { var name: String; var files: [File]; var expect: [String] }
+        struct Damaged: Decodable { var zip: Data; var unread: [String]; var plays: [String] }
+        var damaged: Damaged
+        /// Sizes and places near the largest number there is.
+        var huge: [Data]
         var small: Data
         var wide: Data
         var names: [Case]
@@ -198,6 +223,28 @@ import Testing
         for c in zips.names {
             let names = ZipFiles.histories(c.files, name: { $0.name }, size: { $0.size }).map { $0.name }
             #expect(names == c.expect, "\(c.name)")
+        }
+    }
+
+    @Test func oneDamagedFileInAZipDoesntCostTheOthers() throws {
+        let c = try JSONDecoder().decode(Zips.self, from: fixture("zip-files")).damaged
+        let zip = try open(c.zip)
+        var reading = ListeningImport()
+        var unread: [String] = []
+        for entry in zip.histories {
+            if let data = try? zip.data(entry, limit: 10_000) { _ = reading.add(data) } else { unread.append(entry.name.split(separator: "/").last.map(String.init) ?? "") }
+        }
+        #expect(unread == c.unread)
+        let history = try #require(reading.history(name: "x"))
+        #expect(history.plays.map { history.songs[$0.song].title } == c.plays)
+    }
+
+    @Test func hugeNumbersInAZipAreDamage() throws {
+        for (i, data) in try JSONDecoder().decode(Zips.self, from: fixture("zip-files")).huge.enumerated() {
+            #expect(throws: ZipFiles.ReadError.self, "\(i)") {
+                let zip = try open(data)
+                for entry in zip.entries { _ = try zip.data(entry, limit: .max) }
+            }
         }
     }
 

@@ -14,12 +14,15 @@ import OpenMusicCore
     /// Counts every change, so what was worked out from the imports is worked out again.
     private(set) var version = 0
     @ObservationIgnored private let file: URL?
-    @ObservationIgnored private var loading: Task<(list: [ImportedHistory], isBlocked: Bool), Never>?
+    @ObservationIgnored private var loading: Task<(list: [ImportedHistory], problem: SafeJSONFile.Problem?), Never>?
     /// The file couldn't be read nor put aside: it isn't written over until the next launch.
     @ObservationIgnored private var isBlocked = false
     @ObservationIgnored private var isLoaded = false
     @ObservationIgnored private var writing: Task<Void, Never>?
     @ObservationIgnored private var isWriting = false
+    /// Told when the file couldn't be read in full: it is only read when something asks for it, so after the launch's own
+    /// check of the other files.
+    @ObservationIgnored var onProblem: ((SafeJSONFile.Problem) -> Void)?
 
     init(file: URL?) {
         self.file = file
@@ -39,17 +42,20 @@ import OpenMusicCore
                 let list = try ImportedHistories.decode(data)
                 return (list.imports, list.skipped)
             }
-            if let problem = read.problem { diag("files", "\(problem.file) couldn't be read in full (\(problem.error))") }
-            return (read.value ?? [], read.problem?.savesBlocked == true)
+            return (read.value ?? [], read.problem)
         }
         loading = task
-        let (list, isBlocked) = await task.value
+        let (list, problem) = await task.value
         guard !isLoaded else { return }
         isLoaded = true
         loading = nil
-        self.isBlocked = isBlocked
+        isBlocked = problem?.savesBlocked == true
         all = list.sorted { $0.added < $1.added }
         isEmpty = all.isEmpty
+        guard let problem else { return }
+        // What was read is written back, so the next launch doesn't tell again.
+        if problem.partlyRead { save(isRepair: true) }
+        onProblem?(problem)
     }
 
     /// The play log and every import as one log, with what each import adds; worked out off the main thread.
@@ -96,17 +102,22 @@ import OpenMusicCore
         all = list.sorted { $0.added < $1.added }
         isEmpty = all.isEmpty
         version += 1
+        save()
+    }
+
+    /// - Parameter isRepair: the file could be read only in part; as it was it stays as the .bak.
+    private func save(isRepair: Bool = false) {
         guard let file, !isBlocked else { return }
         let before = writing, snapshot = all, version = version
         isWriting = true
         writing = Task.detached(priority: .utility) { [weak self] in
             await before?.value
-            if snapshot.isEmpty {
+            if snapshot.isEmpty, !isRepair {
                 try? FileManager.default.removeItem(at: file)
                 try? FileManager.default.removeItem(at: SafeJSONFile.backupURL(for: file))
             } else if let data = try? ImportedHistories(snapshot).encoded() {
                 // Also as the .bak: what was taken out doesn't come back from there.
-                do { try SafeJSONFile.write(data, to: file, alsoAsBackup: true) } catch { diag("files", "couldn't save the imported plays: \(error.localizedDescription)") }
+                do { try SafeJSONFile.write(data, to: file, alsoAsBackup: !isRepair) } catch { diag("files", "couldn't save the imported plays: \(error.localizedDescription)") }
             }
             await self?.written(version)
         }
@@ -154,6 +165,10 @@ nonisolated enum HistoryFiles {
         var history: ImportedHistory?
         /// Names of files that couldn't be read or aren't a listening history.
         var failed: [String]
+        /// Names of histories in a .zip that are damaged or too large.
+        var unread: [String]
+        /// Plays under 30 seconds, YouTube's skipped ones with them.
+        var short = 0
     }
 
     /// One file unpacked. A file that isn't packed is read from the disk as it goes, so that one may be larger.
@@ -163,7 +178,7 @@ nonisolated enum HistoryFiles {
     /// - Parameter progress: 0…1, on any thread.
     @concurrent static func read(_ urls: [URL], progress: @Sendable (Double) -> Void) async -> Reading {
         var reading = ListeningImport()
-        var names: [String] = [], failed: [String] = []
+        var names: [String] = [], failed: [String] = [], unread: [String] = []
         for (i, url) in urls.enumerated() where !reading.isFull && !Task.isCancelled {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -172,7 +187,7 @@ nonisolated enum HistoryFiles {
             NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordination) { url in
                 let files = contents(url)
                 for (j, file) in files.enumerated() where !reading.isFull && !Task.isCancelled {
-                    add(file, to: &reading) { progress((Double(i) + (Double(j) + $0) / Double(files.count)) / Double(urls.count)) }
+                    add(file, to: &reading, unread: &unread) { progress((Double(i) + (Double(j) + $0) / Double(files.count)) / Double(urls.count)) }
                 }
             }
             if reading.files > before { names.append(url.lastPathComponent) } else { failed.append(url.lastPathComponent) }
@@ -180,7 +195,8 @@ nonisolated enum HistoryFiles {
         }
         // Spotify hands out a dozen files for a dozen years.
         let name = names.count <= 2 ? names.joined(separator: ", ") : "\(names[0]) (+\(names.count - 1))"
-        return Reading(counts: reading, history: Task.isCancelled ? nil : reading.history(name: name), failed: failed)
+        guard !Task.isCancelled else { return Reading(counts: reading, history: nil, failed: failed, unread: unread) }
+        return Reading(counts: reading, history: reading.history(name: name), failed: failed, unread: unread, short: reading.short + reading.skippedSoon)
     }
 
     /// The file itself, or what a folder holds.
@@ -190,7 +206,7 @@ nonisolated enum HistoryFiles {
         return ZipFiles.histories(all, name: \.path) { (try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0 }
     }
 
-    private static func add(_ url: URL, to reading: inout ListeningImport, progress: (Double) -> Void) {
+    private static func add(_ url: URL, to reading: inout ListeningImport, unread: inout [String], progress: (Double) -> Void) {
         do {
             let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
             guard url.pathExtension.lowercased() == "zip" else {
@@ -207,7 +223,11 @@ nonisolated enum HistoryFiles {
             let entries = zip.histories
             for (i, entry) in entries.enumerated() where !reading.isFull && !Task.isCancelled {
                 // One that is damaged or too large doesn't cost the others.
-                if let data = try? zip.data(entry, limit: maxUnpacked) { _ = reading.add(data) }
+                if let data = try? zip.data(entry, limit: maxUnpacked) {
+                    _ = reading.add(data)
+                } else {
+                    unread.append(entry.name.split(separator: "/").last.map(String.init) ?? entry.name)
+                }
                 progress(Double(i + 1) / Double(entries.count))
             }
         } catch {

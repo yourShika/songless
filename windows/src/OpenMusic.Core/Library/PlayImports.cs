@@ -31,8 +31,8 @@ public sealed class PlayImports
     /// <summary>Nothing was imported: Stats shows the play log as it is.</summary>
     public bool IsEmpty { get; private set; }
 
-    /// <summary>What went wrong reading the file, once it was read.</summary>
-    public JsonFileProblem? Problem => _file?.Problem;
+    /// <summary>Raised when the file couldn't be read in full, on any thread. It is only read when something asks for it.</summary>
+    public event Action<JsonFileProblem>? ProblemFound;
 
     /// <summary>Raised after an import came or went.</summary>
     public event Action? Changed;
@@ -43,7 +43,24 @@ public sealed class PlayImports
     /// <summary>The imports as they are now, oldest import first.</summary>
     public async Task<IReadOnlyList<ImportedHistory>> AllAsync() => [.. (await LoadAsync()).OrderBy(h => h.Added)];
 
-    private Task<List<ImportedHistory>> LoadAsync() => _loading ??= _file is null || IsEmpty ? Task.FromResult(new List<ImportedHistory>()) : Task.Run(() => _file.Load() ?? []);
+    private Task<List<ImportedHistory>> LoadAsync() => _loading ??= _file is null || IsEmpty ? Task.FromResult(new List<ImportedHistory>()) : Task.Run(() => Load(_file));
+
+    private List<ImportedHistory> Load(JsonFileStore<List<ImportedHistory>> file)
+    {
+        var all = file.Load() ?? [];
+        if (file.Problem is not { } problem) return all;
+        try
+        {
+            // What was read is written back, so the next start doesn't tell again.
+            if (problem.PartlyRead) file.Save(ImportedHistories.Encode(all));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            SaveError?.Invoke(e.Message);
+        }
+        ProblemFound?.Invoke(problem);
+        return all;
+    }
 
     /// <summary>The play log and every import as one log, with what each import adds. Worked out off the caller's thread and
     /// kept until a play or an import comes or goes.</summary>

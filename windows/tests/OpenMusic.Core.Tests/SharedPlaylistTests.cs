@@ -77,6 +77,49 @@ public sealed class SharedPlaylistTests
         Assert.Equal(mix.Id, file.Id);
     }
 
+    /// <summary>Never more than the app keeps, and never one of the listener's own to make room for them.</summary>
+    [Fact]
+    public void TransitionsTakenBesideOnesOwn()
+    {
+        var take = Root["take"]!;
+        static Dictionary<string, TransitionChoice> Choices(JsonNode? list) => list!.AsObject().ToDictionary(p => string.Join('>', p.Key.Split('>').Select(id => "youtubeMusic:" + id)),
+            p => new TransitionChoice { Style = Enum.Parse<TransitionStyle>((string)p.Value!, ignoreCase: true), Beats = 4 });
+        var file = new SharedPlaylist
+        {
+            Id = Guid.NewGuid(), Title = "T", Transitions = Choices(take["file"]),
+            Tracks = [.. take["songs"]!.AsArray().Select(s => new Track { ProviderID = (string)s!, Provider = ProviderId.YouTubeMusic, Title = (string)s! })],
+        };
+        foreach (var c in take["cases"]!.AsArray())
+        {
+            var taken = file.TransitionsBeside(Choices(c!["own"]), (bool)c["replaced"]!, (int)c["limit"]!);
+            Assert.Equal(c["expect"]!.AsArray().Select(k => (string)k!), taken.Keys.Select(k => k.Replace("youtubeMusic:", "", StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+            Assert.All(taken.Values, t => Assert.Equal(TransitionStyle.Echo, t.Style));
+        }
+    }
+
+    /// <summary>Every pair of 80 songs has one: the ones between neighbours and as many others as the app keeps come in.</summary>
+    [Fact]
+    public void TooManyTransitions()
+    {
+        var ids = Enumerable.Range(0, 80).Select(i => $"s{i}").ToList();
+        var tracks = ids.Select(id => $$"""{"providerID":"{{id}}","provider":"youtubeMusic","title":"{{id}}","artists":[],"isExplicit":false,"isPlayable":true,"extra":{ } }""");
+        var pairs = ids.SelectMany(a => ids.Where(b => b != a).Select(b => $$"""  "youtubeMusic:{{a}}>youtubeMusic:{{b}}":{"style":"echo","beats":4}""")).ToList();
+        var file = SharedPlaylist.Read(Encoding.UTF8.GetBytes("{\"songless\":\"playlist\",\"title\":\"T\",\"tracks\":[" + string.Join(',', tracks) + "],\"transitions\":{" + string.Join(',', pairs) + "}}"));
+        Assert.Equal((6320, SharedPlaylist.MaxTransitions), (pairs.Count, file.Transitions.Count));
+        Assert.All(ids.Zip(ids.Skip(1)), p => Assert.True(file.Transitions.ContainsKey($"youtubeMusic:{p.First}>youtubeMusic:{p.Second}")));
+    }
+
+    /// <summary>Bytes that aren't UTF-8 only show when a text is read: never anything but a SharedPlaylistException.</summary>
+    [Theory]
+    [InlineData("\"title\":\"?\",\"tracks\":[]", SharedPlaylistError.NoSongs)]
+    [InlineData("\"?\":1,\"tracks\":[]", SharedPlaylistError.NotAPlaylist)]
+    [InlineData("\"tracks\":[{\"providerID\":\"a\",\"provider\":\"?\",\"title\":\"?\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}}]", SharedPlaylistError.NoSongs)]
+    public void BytesThatArentTextAreRefused(string text, SharedPlaylistError reason)
+    {
+        var bytes = Encoding.ASCII.GetBytes("{\"songless\":\"playlist\"," + text + "}").Select(b => b == (byte)'?' ? (byte)0xFF : b).ToArray();
+        Assert.Equal(reason, Assert.Throws<SharedPlaylistException>(() => SharedPlaylist.Read(bytes)).Reason);
+    }
+
     [Fact]
     public void TooLarge() =>
         Assert.Equal(SharedPlaylistError.TooLarge, Assert.Throws<SharedPlaylistException>(() => SharedPlaylist.Read(new byte[SharedPlaylist.MaxBytes + 1])).Reason);

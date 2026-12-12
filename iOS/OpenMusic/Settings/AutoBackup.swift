@@ -197,8 +197,9 @@ private nonisolated enum AutoBackupWriter {
 
 /// The Backup page's part for it: the one-time offer, or the switch with the folder and the last backup.
 struct AutoBackupSection: View {
+    /// Asks for a folder, which then goes to `AutoBackup.choose` (the page has the picker).
+    let chooseFolder: () -> Void
     @Environment(AppModel.self) private var model
-    @State private var choosing = false
 
     private var auto: AutoBackup { model.autoBackup }
 
@@ -212,7 +213,7 @@ struct AutoBackupSection: View {
                             .font(.subheadline).foregroundStyle(.secondaryText)
                     }
                     .accessibilityElement(children: .combine)
-                    Button("Choose Folder…") { choosing = true }
+                    Button("Choose Folder…", action: chooseFolder)
                     Button("Not Now") { withAnimation { auto.answerOffer() } }
                 }
             }
@@ -220,15 +221,12 @@ struct AutoBackupSection: View {
                 Toggle(isOn: Binding(get: { auto.isOn }, set: turn)) {
                     SettingsTile(title: "Back Up Every Week", symbol: "clock.arrow.circlepath", color: .teal)
                 }
-                .fileImporter(isPresented: $choosing, allowedContentTypes: [.folder]) { result in
-                    if case .success(let folder) = result { withAnimation { auto.choose(folder, in: model) } }
-                }
                 if auto.isOn {
                     if let problem = auto.problem {
                         Label(AutoBackup.text(problem), systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
                     }
-                    Button { choosing = true } label: {
+                    Button(action: chooseFolder) {
                         LabeledContent("Folder", value: auto.folderName ?? "")
                     }
                     .foregroundStyle(.primary)
@@ -254,6 +252,6 @@ struct AutoBackupSection: View {
 
     /// On without a folder asks for one first; closing the picker leaves it off.
     private func turn(_ on: Bool) {
-        if !on { withAnimation { auto.turnOff() } } else if auto.hasFolder { withAnimation { auto.turnOn(in: model) } } else { choosing = true }
+        if !on { withAnimation { auto.turnOff() } } else if auto.hasFolder { withAnimation { auto.turnOn(in: model) } } else { chooseFolder() }
     }
 }

@@ -50,6 +50,35 @@ import Testing
         #expect(SongListText.joined(songs, Array(songs.dropFirst())).count == 4)
     }
 
+    /// Stats with an imported history: what only has a name is looked up, the rest stays; and no name without a song gets
+    /// into a playlist.
+    @Test func onlyNamesAreLookedUp() {
+        let named = ImportedSong(provider: .spotify, trackID: nil, title: "Regen", artist: "Anna", album: nil).track
+        let known = song("Paper Moon", "Blue Foxes", id: "y1")
+        #expect(known.lookedUp(on: .spotify) == known)
+        let listed = named.lookedUp(on: .youtubeMusic)
+        #expect(listed.isListed && listed.listedID == nil && listed.title == "Regen" && listed.artistLine == "Anna")
+        #expect(Mix.songs([named, known, listed, known]) == [known])
+    }
+
+    /// Only the copy iOS made in the app's own Documents/Inbox may be deleted, never a file of the listener's.
+    @Test func onlyTheAppsOwnInboxHoldsCopies() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let documents = base.appendingPathComponent("App/Documents", isDirectory: true)
+        let drive = base.appendingPathComponent("Drive/Inbox", isDirectory: true)
+        for folder in [documents.appendingPathComponent("Inbox/Mine"), drive] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let link = base.appendingPathComponent("Link", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: base.appendingPathComponent("App", isDirectory: true))
+        func isCopy(_ folder: URL) -> Bool { PlaylistFiles.isHandedCopy(folder.appendingPathComponent("a.songless"), documents: documents) }
+        #expect(isCopy(documents.appendingPathComponent("Inbox")))
+        #expect(isCopy(link.appendingPathComponent("Documents/Inbox")))
+        #expect(!isCopy(documents))
+        #expect(!isCopy(documents.appendingPathComponent("Inbox/Mine")))
+        #expect(!isCopy(drive))
+        #expect(!isCopy(documents.appendingPathComponent("Inbox/../../../Drive/Inbox")))
+    }
+
     @Test func listedSongsAreTold() {
         let track = Track(listed: PlaylistFileEntry(title: "Paper Moon", artist: "Blue Foxes, Anna & Kim"), service: .spotify)
         #expect(track.isListed)

@@ -39,6 +39,8 @@ public sealed record SharedPlaylist
 
     public const int MaxBytes = 24 * 1024 * 1024;
     public const int MaxSongs = 10_000;
+    /// <summary>What the app keeps of transitions for two songs, and so the most taken from a file.</summary>
+    public const int MaxTransitions = TransitionLedger.MaxPairs;
     private const int MaxCoverBytes = 3 * 1024 * 1024;
     private const int MaxTextLength = 500;
     private const int MaxAboutLength = 5000;
@@ -118,7 +120,7 @@ public sealed record SharedPlaylist
             // The object's keys are only looked at on first use; a key given twice is refused then.
             _ = root?.Count;
         }
-        catch (Exception e) when (e is JsonException or ArgumentException)
+        catch (Exception e) when (IsDamage(e))
         {
             root = null;
         }
@@ -134,10 +136,12 @@ public sealed record SharedPlaylist
             foreach (var (key, node) in root["transitions"] as JsonObject ?? [])
                 if (node is not null && Pair(key) is var (a, b) && seen.Contains(a) && seen.Contains(b) && ReadChoice(node) is { } choice) transitions[key] = choice;
         }
-        catch (ArgumentException)
+        catch (Exception e) when (IsDamage(e))
         {
-            // A pair given twice: the songs still come.
+            // A pair given twice, or a name that is no text: the songs still come.
         }
+        if (transitions.Count > MaxTransitions)
+            transitions = InOrder(transitions, tracks).Take(MaxTransitions).ToDictionary(StringComparer.Ordinal);
         var title = Clean(Text(root, "title") ?? "", MaxTextLength);
         var about = Clean(Text(root, "about") ?? "", MaxAboutLength, lines: true);
         return new SharedPlaylist
@@ -153,7 +157,54 @@ public sealed record SharedPlaylist
         };
     }
 
-    private static string? Text(JsonObject root, string key) => root[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+    /// <summary>What JsonNode throws for a file that isn't what it should be: half a character ("\ud800") or bytes that
+    /// aren't UTF-8 only show when a text is read, and not as a JsonException.</summary>
+    private static bool IsDamage(Exception e) => e is JsonException or InvalidOperationException or ArgumentException or NotSupportedException or FormatException;
+
+    private static string? Text(JsonObject root, string key)
+    {
+        try
+        {
+            return root[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+        }
+        catch (Exception e) when (IsDamage(e))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The transitions as the playlist goes: first the ones between neighbours, then the others.</summary>
+    private static IEnumerable<KeyValuePair<string, TransitionChoice>> InOrder(IEnumerable<KeyValuePair<string, TransitionChoice>> transitions, IReadOnlyList<Track> tracks)
+    {
+        var places = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var i = 0; i < tracks.Count; i++) places.TryAdd(tracks[i].Id, i);
+        return transitions.Select(t => (Transition: t, Places: Pair(t.Key) is var (a, b) && places.TryGetValue(a, out var from) && places.TryGetValue(b, out var to) ? (from, to) : (-1, -1)))
+            .Where(t => t.Places.Item1 >= 0)
+            .OrderBy(t => t.Places.Item2 == t.Places.Item1 + 1 ? 0 : 1).ThenBy(t => t.Places.Item1).ThenBy(t => t.Places.Item2)
+            .Select(t => t.Transition);
+    }
+
+    /// <summary>The file's transitions to take beside the listener's <paramref name="own"/>. The listener's for the same two
+    /// songs stay unless the playlist is <paramref name="replaced"/> on purpose, and no other one goes to make room: with
+    /// <paramref name="limit"/> of them there, new ones stay out.</summary>
+    public IReadOnlyDictionary<string, TransitionChoice> TransitionsBeside(IReadOnlyDictionary<string, TransitionChoice> own, bool replaced, int limit = MaxTransitions)
+    {
+        var room = Math.Max(0, limit - own.Count);
+        var taken = new Dictionary<string, TransitionChoice>(StringComparer.Ordinal);
+        foreach (var (key, choice) in InOrder(Transitions, Tracks))
+        {
+            if (own.ContainsKey(key))
+            {
+                if (replaced) taken[key] = choice;
+            }
+            else if (room > 0)
+            {
+                taken[key] = choice;
+                room--;
+            }
+        }
+        return taken;
+    }
 
     private static Track? ReadTrack(JsonNode? node)
     {
@@ -163,7 +214,7 @@ public sealed record SharedPlaylist
             if (node is not JsonObject o || o["artists"] is not JsonArray || o["isExplicit"] is null || o["isPlayable"] is null || o["extra"] is not JsonObject) return null;
             return OpenMusicJson.Deserialize(o.ToJsonString(), OpenMusicJsonContext.Default.Track) is { } track ? Clean(track) : null;
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException or NotSupportedException or FormatException)
+        catch (Exception e) when (IsDamage(e))
         {
             return null;
         }
@@ -177,7 +228,7 @@ public sealed record SharedPlaylist
             return o.Deserialize(FlowJsonContext.Default.TransitionChoice) is { } c && TransitionChoice.LengthOptions.Contains(c.Beats)
                 && Math.Abs((long)c.OutShift) <= 64 && Math.Abs((long)c.InShift) <= 64 ? c : null;
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentException or NotSupportedException)
+        catch (Exception e) when (IsDamage(e))
         {
             return null;
         }

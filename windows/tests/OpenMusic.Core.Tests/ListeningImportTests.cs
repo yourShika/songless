@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
 using OpenMusic.Core.Library;
+using OpenMusic.Core.Support;
 using Xunit;
 
 namespace OpenMusic.Core.Tests;
@@ -119,6 +120,88 @@ public sealed class ListeningImportTests
         var (imports, skipped) = ImportedHistories.Decode(Encoding.UTF8.GetBytes(text));
         Assert.Equal(2, skipped);
         Assert.Equal([new ImportedPlay(0, 1_600_000_000, 50), new ImportedPlay(0, 1_700_000_000, 40)], Assert.Single(imports).Plays);
+    }
+
+    /// <summary>A damaged or made-up file: what can't be a time is left out.</summary>
+    [Fact]
+    public void Times_out_of_range()
+    {
+        foreach (var c in Json("imported-history")["read"]!.AsArray())
+        {
+            var name = (string)c!["name"]!;
+            var (imports, skipped) = ImportedHistories.Decode(Encoding.UTF8.GetBytes((string)c["json"]!));
+            if (c["plays"] is not { } plays)
+            {
+                Assert.Equal((name, 0, 1), (name, imports.Count, skipped));
+                continue;
+            }
+            var history = Assert.Single(imports);
+            Assert.Equal(plays.AsArray().Select(n => (long)n!), history.Plays.Select(p => p.Start));
+            Assert.Equal((name, (long)c["added"]!, (int)c["joined"]!), (name, history.Added, ImportedHistory.Join([], imports, new PlayRemovals()).Plays.Count));
+        }
+    }
+
+    [Fact]
+    public void One_damaged_file_in_a_zip_doesnt_cost_the_others()
+    {
+        var folder = Directory.CreateTempSubdirectory("songless-zip").FullName;
+        try
+        {
+            var c = Json("zip-files")["damaged"]!;
+            var zip = Path.Combine(folder, "data.zip");
+            File.WriteAllBytes(zip, Convert.FromBase64String((string)c["zip"]!));
+            var reading = ListeningFiles.Read([zip], null, default);
+            Assert.Equal(Strings(c["unread"]), reading.Unread);
+            Assert.Empty(reading.Failed);
+            var history = reading.Import.History("x")!;
+            Assert.Equal(Strings(c["plays"]), history.Plays.Select(p => history.Songs[p.Song].Title));
+
+            // Sizes and places near the largest number there is.
+            foreach (var huge in Json("zip-files")["huge"]!.AsArray())
+            {
+                File.WriteAllBytes(zip, Convert.FromBase64String((string)huge!));
+                Assert.Equal(["data.zip"], ListeningFiles.Read([zip], null, default).Failed);
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    /// <summary>A file that can't be read (in full) is told, the damaged one is kept, and the next start doesn't tell again.</summary>
+    [Fact]
+    public async Task A_damaged_file_is_told_once()
+    {
+        var folder = Directory.CreateTempSubdirectory("songless-imports").FullName;
+        try
+        {
+            var log = new PlayLog(null);
+            var file = Path.Combine(folder, "play-imports.json");
+            async Task<List<JsonFileProblem>> Problems(int plays)
+            {
+                var found = new List<JsonFileProblem>();
+                var store = new PlayImports(file, log);
+                store.ProblemFound += found.Add;
+                Assert.Equal(plays, (await store.JoinedAsync()).Plays.Count);
+                return found;
+            }
+            var good = Encoding.UTF8.GetString(ImportedHistories.Encode([Sample()]));
+            File.WriteAllText(file, good.Replace("[{", "[{\"id\":\"nope\"},{", StringComparison.Ordinal));
+            var problem = Assert.Single(await Problems(2));
+            Assert.True(problem.PartlyRead && File.Exists(problem.BrokenCopy));
+            Assert.Empty(await Problems(2));
+
+            File.Delete(file + ".bak");
+            File.WriteAllText(file, "{\"imports\":");
+            problem = Assert.Single(await Problems(0));
+            Assert.True(!problem.PartlyRead && File.Exists(problem.BrokenCopy) && !File.Exists(file));
+            Assert.Empty(await Problems(0));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 
     [Fact]

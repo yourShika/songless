@@ -90,7 +90,7 @@ final class MixStore {
     @discardableResult
     func create(title: String, tracks: [Track] = []) -> Mix {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let mix = Mix(title: name.isEmpty ? "New Playlist" : name, tracks: Mix.unique(tracks))
+        let mix = Mix(title: name.isEmpty ? "New Playlist" : name, tracks: Mix.songs(tracks))
         mixes.append(mix)
         save()
         return mix
@@ -101,7 +101,7 @@ final class MixStore {
     func add(_ tracks: [Track], to id: UUID) -> Int {
         guard let i = index(id) else { return 0 }
         var seen = Set(mixes[i].tracks.map(\.id))
-        let fresh = tracks.filter { seen.insert($0.id).inserted }
+        let fresh = Mix.songs(tracks).filter { seen.insert($0.id).inserted }
         guard !fresh.isEmpty else { return 0 }
         mixes[i].tracks += fresh
         touch(i)

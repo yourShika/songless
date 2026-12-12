@@ -79,7 +79,8 @@ public static class HistoryImport
                 });
                 if (history is null)
                 {
-                    problem.Message = reading.Import.Files > 0 ? T("There are no plays in it that Songless can count.") : T("That isn't a listening history from Spotify or YouTube Music.");
+                    problem.Message = reading.Import.Files > 0 ? T("There are no plays in it that Songless can count.")
+                        : reading.Unread.Count > 0 ? F("Couldn't read {0}.", reading.Unread[0]) : T("That isn't a listening history from Spotify or YouTube Music.");
                     problem.Visibility = Visibility.Visible;
                     return;
                 }
@@ -168,17 +169,23 @@ public static class HistoryImport
         if (fresh < history.Plays.Count) Row(panel, T("Counted Already"), history.Plays.Count - fresh);
         panel.Children.Add(PageParts.Secondary(T("A play Songless counted itself, or one from another import, counts once.")));
         var import = reading.Import;
-        (string, int)[] left = [(T("Under 30 Seconds"), import.Short + import.SkippedSoon), (T("Podcasts and Videos"), import.NotSongs), (T("From Private Sessions"), import.Hidden), (T("Not Readable"), import.Unreadable)];
+        (string, int)[] left = [(T("Under 30 Seconds"), reading.Short), (T("Podcasts and Videos"), import.NotSongs), (T("From Private Sessions"), import.Hidden), (T("Not Readable"), import.Unreadable)];
         if (left.Any(l => l.Item2 > 0))
         {
             Line(panel);
             panel.Children.Add(new TextBlock { Text = T("Left Out"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
             foreach (var (name, count) in left.Where(l => l.Item2 > 0)) Row(panel, name, count);
         }
-        if (reading.Failed.Count == 0) return;
+        Names(panel, T("Not Readable"), reading.Unread);
+        Names(panel, T("Files without a Listening History"), reading.Failed);
+    }
+
+    private static void Names(StackPanel panel, string title, IReadOnlyList<string> names)
+    {
+        if (names.Count == 0) return;
         Line(panel);
-        panel.Children.Add(new TextBlock { Text = T("Files without a Listening History"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        foreach (var name in reading.Failed.Take(20)) panel.Children.Add(new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis });
+        panel.Children.Add(new TextBlock { Text = title, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        foreach (var name in names.Take(20)) panel.Children.Add(new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis });
     }
 
     private static void Line(StackPanel panel) => panel.Children.Add(new Border

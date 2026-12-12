@@ -217,6 +217,22 @@ public sealed record ImportedHistory
     /// <summary>Null when it isn't an import this version can read.</summary>
     internal static ImportedHistory? Read(JsonElement json)
     {
+        try
+        {
+            return ReadAll(json);
+        }
+        catch (InvalidOperationException)
+        {
+            // A name with half a character in it.
+            return null;
+        }
+    }
+
+    /// <summary>The times a date can have. A file with others is damaged.</summary>
+    private const long Earliest = -61_999_999_999, Latest = 249_999_999_999;
+
+    private static ImportedHistory? ReadAll(JsonElement json)
+    {
         if (json.ValueKind != JsonValueKind.Object
             || !json.TryGetProperty("id", out var idJson) || idJson.ValueKind != JsonValueKind.String || !Guid.TryParse(idJson.GetString(), out var id)
             || !json.TryGetProperty("added", out var addedJson) || addedJson.ValueKind != JsonValueKind.Number || !addedJson.TryGetInt64(out var added)
@@ -238,12 +254,12 @@ public sealed record ImportedHistory
             if (number.ValueKind != JsonValueKind.Number || !number.TryGetInt64(out triple[at])) return null;
             if (++at < 3) continue;
             at = 0;
-            if (triple[0] >= 0 && triple[0] < songs.Count && triple[1] is > -62_000_000_000 and < 250_000_000_000 && triple[2] is >= 0 and <= 600)
+            if (triple[0] >= 0 && triple[0] < songs.Count && triple[1] is >= Earliest and <= Latest && triple[2] is >= 0 and <= 600)
                 plays.Add(new ImportedPlay((int)triple[0], triple[1], (int)triple[2]));
         }
         return new ImportedHistory
         {
-            Id = id, Added = added, Name = json.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString()! : "",
+            Id = id, Added = Math.Clamp(added, Earliest, Latest), Name = json.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString()! : "",
             Songs = songs, Plays = [.. plays.OrderBy(p => p.Start)],
         };
     }

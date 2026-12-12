@@ -11,6 +11,14 @@ nonisolated struct SongList: Hashable, Sendable {
     let id = UUID()
     var name: String
     var entries: [PlaylistFileEntry]
+    /// Songs of which some are on a service already and stay as they are (Stats with an imported history), instead of
+    /// `entries`.
+    var tracks: [Track]?
+
+    /// The songs as `ConvertSession` takes them.
+    func songs(on service: ProviderID) -> [Track] {
+        tracks?.map { $0.lookedUp(on: service) } ?? entries.map { Track(listed: $0, service: service) }
+    }
 }
 
 /// Playlists in and out as files: `.songless` (docs/songless-file.md), M3U8 and CSV, the same as on Windows
@@ -37,7 +45,11 @@ nonisolated struct SongList: Hashable, Sendable {
         }
     }
 
-    var sheet: Sheet?
+    var sheet: Sheet? {
+        didSet { if sheet?.id != oldValue?.id { holdsWork = false } }
+    }
+    /// The import sheet has something that would be lost with it: a text, pictures being read, songs being checked.
+    @ObservationIgnored var holdsWork = false
     @ObservationIgnored private var opening: Task<Void, Never>?
 
     /// A file opened in Files, Mail or a messenger.
@@ -45,7 +57,7 @@ nonisolated struct SongList: Hashable, Sendable {
         opening?.cancel()
         opening = Task {
             let next: Sheet
-            switch await PlaylistFileReader.read(url) {
+            switch await PlaylistFileReader.read(url, wasOpened: true) {
             case .shared(let file): next = .file(file)
             case .list(let list): next = .list(list)
             case .problem(let text):
@@ -61,11 +73,15 @@ nonisolated struct SongList: Hashable, Sendable {
     /// Now Playing and Settings give way; what the listener is in the middle of is waited for.
     private func clearTheWay(in model: AppModel) async {
         func isBusy() -> Bool {
-            model.firstRun != nil || model.convertRequest != nil || model.signInProvider != nil || model.whatsNew != nil || !model.fileProblems.isEmpty
+            (sheet != nil && holdsWork) || model.firstRun != nil || model.convertRequest != nil || model.signInProvider != nil || model.whatsNew != nil || !model.fileProblems.isEmpty
                 || model.mixPrompt != nil || model.mixEdit != nil || model.addSongsTo != nil || model.songSelection != nil
         }
-        while isBusy(), !Task.isCancelled { try? await Task.sleep(for: .milliseconds(500)) }
-        guard model.isNowPlayingPresented || model.isSettingsPresented || sheet != nil else { return }
+        var waited = false
+        while isBusy(), !Task.isCancelled {
+            waited = true
+            try? await Task.sleep(for: .milliseconds(500))
+        }
+        guard !Task.isCancelled, waited || model.isNowPlayingPresented || model.isSettingsPresented || sheet != nil else { return }
         model.isNowPlayingPresented = false
         model.isSettingsPresented = false
         sheet = nil
@@ -89,8 +105,7 @@ nonisolated struct SongList: Hashable, Sendable {
         model.mixes.restore([mix])
         if transitions {
             let settings = model.playback.settings
-            // The listener's own for the same two songs stay, unless the playlist was replaced on purpose.
-            let pairs = file.transitions.filter { replace || settings.pairTransitions[$0.key] == nil }
+            let pairs = file.transitions(beside: settings.pairTransitions, replacing: replace)
             settings.setTransitions(songs: [:], pairs: pairs.mapValues { Optional($0) })
             if file.flow { settings.setFlow(true, for: mix.context) }
         }
@@ -113,7 +128,8 @@ nonisolated enum PlaylistFileReader {
         case problem(String)
     }
 
-    @concurrent static func read(_ url: URL) async -> Outcome {
+    /// - Parameter wasOpened: another app handed the file over, so it may be a copy made for Songless.
+    @concurrent static func read(_ url: URL, wasOpened: Bool = false) async -> Outcome {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let isShared = url.pathExtension.lowercased() == SharedPlaylist.fileExtension
@@ -125,8 +141,8 @@ nonisolated enum PlaylistFileReader {
             tooLarge = size > (isShared ? SharedPlaylist.maxBytes : PlaylistFiles.maxBytes)
             if !tooLarge { data = try? Data(contentsOf: url) }
         }
-        // A copy iOS made for Songless isn't needed any more.
-        if url.deletingLastPathComponent().lastPathComponent == "Inbox" { try? FileManager.default.removeItem(at: url) }
+        // A copy iOS made for Songless isn't needed any more. A file opened in place is the listener's own and stays.
+        if wasOpened, PlaylistFiles.isHandedCopy(url, documents: .documentsDirectory) { try? FileManager.default.removeItem(at: url) }
         if tooLarge { return .problem(String(localized: "This file is too large.", bundle: .app)) }
         let name = url.lastPathComponent
         guard let data else { return .problem(String(localized: "Couldn't read \(name).", bundle: .app)) }

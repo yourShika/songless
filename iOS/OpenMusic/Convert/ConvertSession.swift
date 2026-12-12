@@ -135,8 +135,10 @@ final class ConvertSession {
 
     // MARK: Matching
 
-    /// Starts converting to a service (match, then review) or into a Songless Playlist (copied as it is).
+    /// Starts converting to a service (match, then review) or into a Songless Playlist (copied as it is; the songs of a
+    /// list have to be looked up first).
     func start(_ target: ProviderID?) {
+        let target = target ?? (isList ? model.browseProviders(.search).first?.id : nil)
         work?.cancel()
         self.target = target
         hasChanges = false
@@ -149,8 +151,13 @@ final class ConvertSession {
             }
             guard let target else {
                 // A Songless Playlist holds songs from every service: nothing to match.
-                let mix = model.mixes.create(title: finalName, tracks: tracks)
-                diag("convert", "\(tracks.count) songs copied into Songless playlist \(mix.id.uuidString.prefix(8))")
+                let songs = Mix.songs(tracks)
+                guard !songs.isEmpty else {
+                    phase = .failed(String(localized: "This playlist has no songs Songless can use.", bundle: .app))
+                    return
+                }
+                let mix = model.mixes.create(title: finalName, tracks: songs)
+                diag("convert", "\(songs.count) songs copied into Songless playlist \(mix.id.uuidString.prefix(8))")
                 finish(.mix(mix.id), text: String(localized: "Created \(mix.title)", bundle: .app))
                 return
             }
@@ -178,7 +185,7 @@ final class ConvertSession {
         case .mix(let id):
             return model.mixes.mix(id)?.tracks
         case .list(let list):
-            return list.entries.map { Track(listed: $0, service: target ?? .youtubeMusic) }
+            return list.songs(on: target ?? .youtubeMusic)
         case .item(let item):
             guard let list = await model.allTracks(for: item) else {
                 guard !Task.isCancelled else { return nil }
@@ -223,10 +230,12 @@ final class ConvertSession {
         return nextRow
     }
 
+    /// Nothing to look for, nor to remember: the song is on the target already, or it is a list's that has its service.
+    private func isThere(_ song: Track, on target: ProviderID) -> Bool { !song.isListed && (isList || song.provider == target) }
+
     private func matchRow(_ i: Int, on target: ProviderID) async {
         let song = rows[i].source
-        // Already on the target: nothing to look for.
-        if song.provider == target, !song.isListed {
+        if isThere(song, on: target) {
             rows[i].choice = song
             rows[i].confidence = .confident
             return
@@ -346,7 +355,7 @@ final class ConvertSession {
     /// Every pick and every skip is saved at once, so nothing is lost when the sheet closes before the playlist is made.
     private func keep(_ row: ConvertRow) {
         hasChanges = true
-        guard let target, row.source.isListed || row.source.provider != target else { return }
+        guard let target, !isThere(row.source, on: target) else { return }
         if row.skipped {
             ConvertMemory.shared.note(row.source, nil, on: target)
         } else if let choice = row.choice, row.picked || row.remembered {
@@ -541,7 +550,7 @@ final class ConvertSession {
 
     private func remember(on target: ProviderID) {
         var choices: [(song: Track, choice: Track?)] = []
-        for row in rows where row.source.isListed || row.source.provider != target {
+        for row in rows where !isThere(row.source, on: target) {
             if row.skipped {
                 choices.append((song: row.source, choice: nil))
             } else if let choice = row.choice {

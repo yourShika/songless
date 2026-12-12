@@ -31,7 +31,8 @@ File type: extension `.songless`, MIME type `application/x-songless-playlist`, o
 - At most 24 MB, 10,000 songs and a 3 MB cover. Names are cut at 500 characters, the description at 5,000.
 - Songs of an unknown service, without a name or with an id that isn't one are left out and counted; the rest is used.
 - Cover addresses are kept only when they lead to the music services, and of a song's extra values only its web page.
-- Transitions are kept only for songs that are in the file, with their numbers brought into range.
+- Transitions are kept only for songs that are in the file and with numbers the editor allows, at most 5,000: first the
+  ones between neighbours. Adding them never pushes out one of the receiver's own.
 - Both apps show the playlist first. One with the same id is never replaced without asking; the replaced version stays in
   Earlier Versions for 30 days. The receiver's own transitions for the same two songs stay, unless the playlist is replaced.
 - The cover is drawn anew, so only its pixels are kept.

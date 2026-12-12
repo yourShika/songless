@@ -238,6 +238,7 @@ public sealed partial class AppServices
         // and Statistics take them out (HistoryPage), their Undo (and a restored backup) brings them back.
         PlayLog = new OpenMusic.Core.Library.PlayLog(options.IsDemo ? null : Path.Combine(DataDirectory, "play-log.json"), TimeSpan.FromSeconds(2));
         PlayImports = new OpenMusic.Core.Library.PlayImports(options.IsDemo ? null : Path.Combine(DataDirectory, "play-imports.json"), PlayLog);
+        PlayImports.ProblemFound += problem => ReportFileProblem("Imported Listening History", problem);
         PlayImports.SaveError += message => Log.Info($"couldn't save the imported plays: {message}");
         PlayLog.SaveError += message => Log.Info($"couldn't save the play log: {message}");
         ReportFileProblem("Stats", PlayLog.Problem);

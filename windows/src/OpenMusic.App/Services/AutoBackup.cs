@@ -74,13 +74,13 @@ public static class AutoBackup
         var folder = Values.AutoBackupFolder;
         if (IsRunning || folder.Length == 0) return;
         IsRunning = true;
-        Changed?.Invoke();
-        // Copies: the lists go on changing while the file is made.
-        var backup = SettingsPage.MakeBackup();
-        backup = backup with { Playlists = [.. backup.Playlists], History = [.. backup.History], Plays = [.. backup.Plays] };
         string? problem = null;
         try
         {
+            Changed?.Invoke();
+            // Copies: the lists go on changing while the file is made.
+            var backup = SettingsPage.MakeBackup();
+            backup = backup with { Playlists = [.. backup.Playlists], History = [.. backup.History], Plays = [.. backup.Plays] };
             var now = DateTimeOffset.Now;
             var path = await Task.Run(() => AutoBackupPlan.Write(folder, backup.Encode(), now));
             Values.AutoBackupLast = now.ToUnixTimeSeconds();
@@ -91,11 +91,16 @@ public static class AutoBackup
         {
             problem = Strings.T("The backup folder is gone. Choose a folder again.");
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception e)
         {
+            // Whatever it is, it is a backup that wasn't made: the page says so and the next one is tried again.
+            if (e is not (IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)) Log.Error("automatic backup", e);
             problem = Strings.F("The last backup couldn't be saved. {0}", e.Message);
         }
-        IsRunning = false;
+        finally
+        {
+            IsRunning = false;
+        }
         Problem = problem;
         if (problem is null) _told = null;
         Changed?.Invoke();

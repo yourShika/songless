@@ -153,6 +153,19 @@
       "name": "nothing",
       "text": "",
       "expect": []
+    },
+    {
+      "name": "a length nothing has",
+      "text": "#EXTM3U\n#EXTINF:1e300,A - B\nhttps://open.spotify.com/track/x\n",
+      "expect": [
+        {
+          "title": "B",
+          "artist": "A",
+          "album": "",
+          "service": "",
+          "link": "https://open.spotify.com/track/x"
+        }
+      ]
     }
   ],
   "fileNames": {
@@ -190,6 +203,18 @@
     [
       "0:00",
       null
+    ],
+    [
+      "1e300",
+      null
+    ],
+    [
+      "9999999999:00",
+      null
+    ],
+    [
+      "999999",
+      999999
     ]
   ],
   "links": [

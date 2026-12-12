@@ -796,6 +796,56 @@
         "transitions": [],
         "cover": false
       }
+    },
+    {
+      "name": "half a character in a song's title",
+      "raw": "{\"songless\":\"playlist\",\"title\":\"T\",\"tracks\":[{\"providerID\":\"x\",\"provider\":\"youtubeMusic\",\"title\":\"\\ud800\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}},{\"providerID\":\"a\",\"provider\":\"youtubeMusic\",\"title\":\"A\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}},{\"providerID\":\"b\",\"provider\":\"youtubeMusic\",\"title\":\"B\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}}]}",
+      "expect": {
+        "title": "T",
+        "tracks": [
+          "youtubeMusic:a",
+          "youtubeMusic:b"
+        ],
+        "skipped": 1,
+        "flow": false,
+        "transitions": [],
+        "cover": false
+      }
+    },
+    {
+      "name": "half a character in the playlist's name",
+      "raw": "{\"songless\":\"playlist\",\"title\":\"\\ud800\",\"about\":\"\\udc00\",\"tracks\":[{\"providerID\":\"a\",\"provider\":\"youtubeMusic\",\"title\":\"A\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}},{\"providerID\":\"b\",\"provider\":\"youtubeMusic\",\"title\":\"B\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}}]}",
+      "expect": {
+        "title": "Playlist",
+        "tracks": [
+          "youtubeMusic:a",
+          "youtubeMusic:b"
+        ],
+        "skipped": 0,
+        "flow": false,
+        "transitions": [],
+        "cover": false
+      }
+    },
+    {
+      "name": "half a character among the transitions",
+      "raw": "{\"songless\":\"playlist\",\"title\":\"T\",\"tracks\":[{\"providerID\":\"a\",\"provider\":\"youtubeMusic\",\"title\":\"A\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}},{\"providerID\":\"b\",\"provider\":\"youtubeMusic\",\"title\":\"B\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}}],\"transitions\":{\"youtubeMusic:a>youtubeMusic:b\":{\"style\":\"echo\",\"beats\":4,\"outShift\":0,\"inShift\":0},\"\\ud800\":{\"style\":\"echo\",\"beats\":4,\"outShift\":0,\"inShift\":0}}}",
+      "expect": {
+        "title": "T",
+        "tracks": [
+          "youtubeMusic:a",
+          "youtubeMusic:b"
+        ],
+        "skipped": 0,
+        "flow": false,
+        "transitions": [],
+        "cover": false
+      }
+    },
+    {
+      "name": "half a character as a key",
+      "raw": "{\"songless\":\"playlist\",\"\\ud800\":1,\"title\":\"T\",\"tracks\":[{\"providerID\":\"a\",\"provider\":\"youtubeMusic\",\"title\":\"A\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}},{\"providerID\":\"b\",\"provider\":\"youtubeMusic\",\"title\":\"B\",\"artists\":[],\"isExplicit\":false,\"isPlayable\":true,\"extra\":{}}]}",
+      "error": "notAPlaylist"
     }
   ],
   "clean": [
@@ -919,5 +969,103 @@
       "youtubeMusic:c>youtubeMusic:d": "echo",
       "youtubeMusic:d>youtubeMusic:a": "filter"
     }
+  },
+  "take": {
+    "songs": [
+      "a",
+      "b",
+      "c"
+    ],
+    "file": {
+      "a>b": "echo",
+      "b>c": "echo",
+      "a>c": "echo"
+    },
+    "cases": [
+      {
+        "name": "nothing of one's own",
+        "own": {},
+        "replaced": false,
+        "limit": 5,
+        "expect": [
+          "a>b",
+          "a>c",
+          "b>c"
+        ]
+      },
+      {
+        "name": "one's own for the same two songs stays",
+        "own": {
+          "a>b": "fade",
+          "x>y": "fade"
+        },
+        "replaced": false,
+        "limit": 5,
+        "expect": [
+          "a>c",
+          "b>c"
+        ]
+      },
+      {
+        "name": "unless the playlist is replaced",
+        "own": {
+          "a>b": "fade",
+          "x>y": "fade"
+        },
+        "replaced": true,
+        "limit": 5,
+        "expect": [
+          "a>b",
+          "a>c",
+          "b>c"
+        ]
+      },
+      {
+        "name": "room for two more: neighbours first",
+        "own": {
+          "x>y": "fade",
+          "y>z": "fade"
+        },
+        "replaced": false,
+        "limit": 4,
+        "expect": [
+          "a>b",
+          "b>c"
+        ]
+      },
+      {
+        "name": "full: nothing of one's own goes",
+        "own": {
+          "x>y": "fade",
+          "y>z": "fade"
+        },
+        "replaced": false,
+        "limit": 2,
+        "expect": []
+      },
+      {
+        "name": "full, and replaced on purpose",
+        "own": {
+          "b>c": "fade",
+          "y>z": "fade"
+        },
+        "replaced": true,
+        "limit": 2,
+        "expect": [
+          "b>c"
+        ]
+      },
+      {
+        "name": "over the limit already",
+        "own": {
+          "x>y": "fade",
+          "y>z": "fade",
+          "z>x": "fade"
+        },
+        "replaced": false,
+        "limit": 2,
+        "expect": []
+      }
+    ]
   }
 }

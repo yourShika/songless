@@ -16,6 +16,9 @@ public struct SharedPlaylist: Sendable, Equatable {
 
     public static let maxBytes = 24 * 1024 * 1024
     public static let maxSongs = 10_000
+    /// What the app keeps of transitions for two songs (`PlaybackSettings`, TransitionLedger on Windows), and so the most
+    /// taken from a file.
+    public static let maxTransitions = 5000
     static let maxCoverBytes = 3 * 1024 * 1024
     static let maxTextLength = 500
     static let maxAboutLength = 5000
@@ -129,6 +132,9 @@ public struct SharedPlaylist: Sendable, Equatable {
             guard let choice = choice.value.flatMap(clean), let (a, b) = pair(key), ids.contains(a), ids.contains(b) else { continue }
             transitions[key] = choice
         }
+        if transitions.count > maxTransitions {
+            transitions = Dictionary(uniqueKeysWithValues: inOrder(transitions, of: tracks).prefix(maxTransitions).map { ($0.key, $0.value) })
+        }
         let title = clean(file.title?.value ?? "", max: maxTextLength)
         let about = clean(file.about?.value ?? "", max: maxAboutLength, lines: true)
         var cover = file.cover?.value.flatMap { $0.utf8.count <= maxCoverBytes * 4 / 3 + 4 ? Data(base64Encoded: $0) : nil }
@@ -138,6 +144,33 @@ public struct SharedPlaylist: Sendable, Equatable {
                                       transitions: transitions)
         playlist.skipped = entries.count - tracks.count
         return playlist
+    }
+
+    /// The transitions as the playlist goes: first the ones between neighbours, then the others.
+    private static func inOrder(_ transitions: [String: TransitionChoice], of tracks: [Track]) -> [(key: String, value: TransitionChoice)] {
+        let places = Dictionary(tracks.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
+        return transitions.compactMap { key, choice -> (far: Bool, a: Int, b: Int, key: String, value: TransitionChoice)? in
+            guard let (from, to) = pair(key), let a = places[from], let b = places[to] else { return nil }
+            return (b != a + 1, a, b, key, choice)
+        }
+        .sorted { x, y in x.far != y.far ? !x.far : x.a != y.a ? x.a < y.a : x.b < y.b }
+        .map { ($0.key, $0.value) }
+    }
+
+    /// The file's transitions to take beside the listener's `own`. The listener's for the same two songs stay unless the
+    /// playlist is `replaced` on purpose, and no other one goes to make room: with `limit` of them there, new ones stay out.
+    public func transitions(beside own: [String: TransitionChoice], replacing replaced: Bool, limit: Int = SharedPlaylist.maxTransitions) -> [String: TransitionChoice] {
+        var room = max(0, limit - own.count)
+        var taken: [String: TransitionChoice] = [:]
+        for (key, choice) in Self.inOrder(transitions, of: tracks) {
+            if own[key] != nil {
+                if replaced { taken[key] = choice }
+            } else if room > 0 {
+                taken[key] = choice
+                room -= 1
+            }
+        }
+        return taken
     }
 
     // MARK: Cleaning

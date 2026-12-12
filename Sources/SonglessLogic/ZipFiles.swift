@@ -14,6 +14,8 @@ public struct ZipFiles: Sendable {
     public enum ReadError: Error { case notAZip, damaged, unsupported, tooLarge }
 
     public let entries: [Entry]
+    /// The whole file's.
+    private let size: Int
     /// Bytes at an offset, at most that many (fewer at the end).
     private let bytes: @Sendable (_ offset: Int, _ count: Int) throws -> Data
     /// Raw deflate, into at most `size` bytes.
@@ -23,6 +25,7 @@ public struct ZipFiles: Sendable {
 
     public init(size: Int, bytes: @escaping @Sendable (_ offset: Int, _ count: Int) throws -> Data,
                 inflate: @escaping @Sendable (_ data: Data, _ size: Int) -> Data?) throws {
+        self.size = size
         self.bytes = bytes
         self.inflate = inflate
         // The end record is the last thing in the file, before a comment of at most 64 KB.
@@ -38,7 +41,7 @@ public struct ZipFiles: Sendable {
             guard record.count == 56, Self.number(record, 0, 4) == 0x0606_4B50 else { throw ReadError.damaged }
             (count, length, start) = (Self.number(record, 32, 8), Self.number(record, 40, 8), Self.number(record, 48, 8))
         }
-        guard count <= Self.maxEntries, length >= 0, start >= 0, length <= 64 * 1024 * 1024, start + length <= size else { throw ReadError.damaged }
+        guard count <= Self.maxEntries, length >= 0, start >= 0, length <= min(size, 64 * 1024 * 1024), start <= size - length else { throw ReadError.damaged }
         let list = [UInt8](try bytes(start, length))
         guard list.count == length else { throw ReadError.damaged }
 
@@ -90,6 +93,7 @@ public struct ZipFiles: Sendable {
     public func data(_ entry: Entry, limit: Int) throws -> Data {
         guard entry.size >= 0, entry.packed >= 0, entry.offset >= 0 else { throw ReadError.damaged }
         guard entry.size <= limit, entry.packed <= limit else { throw ReadError.tooLarge }
+        guard entry.packed <= size, entry.offset <= size - entry.packed else { throw ReadError.damaged }
         let header = [UInt8](try bytes(entry.offset, 30))
         guard header.count == 30, Self.number(header, 0, 4) == 0x0403_4B50 else { throw ReadError.damaged }
         let start = entry.offset + 30 + Self.number(header, 26, 2) + Self.number(header, 28, 2)

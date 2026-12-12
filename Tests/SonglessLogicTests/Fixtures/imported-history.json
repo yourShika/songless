@@ -242,5 +242,48 @@
    ],
    "plays": []
   }
+ ],
+ "read": [
+  {
+   "name": "times no date has are left out",
+   "json": "{\"imports\":[{\"id\":\"8B3E3C2A-0000-4000-8000-000000000001\",\"added\":5,\"songs\":[[\"spotify\",\"\",\"Paper Moon\",\"Blue Foxes\",\"\"]],\"plays\":[0,9223372036854775806,100,0,1700000000,100,0,-9223372036854775808,100,0,250000000000,100,0,-62000000000,100]}]}",
+   "added": 5,
+   "plays": [
+    1700000000
+   ],
+   "joined": 1
+  },
+  {
+   "name": "the last and the first one",
+   "json": "{\"imports\":[{\"id\":\"8B3E3C2A-0000-4000-8000-000000000001\",\"added\":5,\"songs\":[[\"spotify\",\"\",\"Paper Moon\",\"Blue Foxes\",\"\"]],\"plays\":[0,249999999999,600,0,-61999999999,600]}]}",
+   "added": 5,
+   "plays": [
+    -61999999999,
+    249999999999
+   ],
+   "joined": 2
+  },
+  {
+   "name": "imported far in the future",
+   "json": "{\"imports\":[{\"id\":\"8B3E3C2A-0000-4000-8000-000000000001\",\"added\":9223372036854775807,\"songs\":[[\"spotify\",\"\",\"Paper Moon\",\"Blue Foxes\",\"\"]],\"plays\":[0,1700000000,100]}]}",
+   "added": 249999999999,
+   "plays": [
+    1700000000
+   ],
+   "joined": 1
+  },
+  {
+   "name": "imported before time began",
+   "json": "{\"imports\":[{\"id\":\"8B3E3C2A-0000-4000-8000-000000000001\",\"added\":-9223372036854775808,\"songs\":[[\"spotify\",\"\",\"Paper Moon\",\"Blue Foxes\",\"\"]],\"plays\":[0,1700000000,100]}]}",
+   "added": -61999999999,
+   "plays": [
+    1700000000
+   ],
+   "joined": 1
+  },
+  {
+   "name": "half a character in a song's name",
+   "json": "{\"imports\":[{\"id\":\"8B3E3C2A-0000-4000-8000-000000000001\",\"added\":5,\"songs\":[[\"spotify\",\"\",\"\\ud800\",\"B\",\"\"]],\"plays\":[0,1700000000,100]}]}"
+  }
  ]
 }

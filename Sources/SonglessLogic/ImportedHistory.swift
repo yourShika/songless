@@ -208,6 +208,11 @@ public struct ImportedHistory: Identifiable, Hashable, Sendable {
 extension ImportedHistory: Codable {
     private enum CodingKeys: String, CodingKey { case id, added, name, songs, plays }
 
+    /// The times a date can have on both apps. A file with others is damaged, and counting with them could overflow.
+    private static let times: ClosedRange<Int64> = -61_999_999_999...249_999_999_999
+
+    private static func added(_ seconds: Int64) -> Int64 { min(max(seconds, times.lowerBound), times.upperBound) }
+
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let songs = try values.decode([[String]].self, forKey: .songs).map { parts in
@@ -220,10 +225,11 @@ extension ImportedHistory: Codable {
         let numbers = try values.decode([Int64].self, forKey: .plays)
         var plays: [ImportedPlay] = []
         plays.reserveCapacity(numbers.count / 3)
-        for i in stride(from: 0, to: numbers.count - 2, by: 3) where numbers[i] >= 0 && numbers[i] < songs.count && (0...600).contains(numbers[i + 2]) {
+        for i in stride(from: 0, to: numbers.count - 2, by: 3) where numbers[i] >= 0 && numbers[i] < songs.count
+            && Self.times.contains(numbers[i + 1]) && (0...600).contains(numbers[i + 2]) {
             plays.append(ImportedPlay(song: Int(numbers[i]), start: numbers[i + 1], seconds: Int(numbers[i + 2])))
         }
-        self.init(id: try values.decode(UUID.self, forKey: .id), added: try values.decode(Int64.self, forKey: .added),
+        self.init(id: try values.decode(UUID.self, forKey: .id), added: Self.added(try values.decode(Int64.self, forKey: .added)),
                   name: (try? values.decode(String.self, forKey: .name)) ?? "", songs: songs, plays: plays.sorted { $0.start < $1.start })
     }
 

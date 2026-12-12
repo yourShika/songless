@@ -71,6 +71,13 @@ public enum PlaylistFiles {
     /// A playlist file is text; more than this isn't one.
     public static let maxBytes = 16 * 1024 * 1024
 
+    /// Whether `file` is the copy iOS makes of a file that another app hands over: it lies in the app's own
+    /// `Documents/Inbox` and nobody else knows it. A folder of the listener's that is called Inbox isn't that.
+    public static func isHandedCopy(_ file: URL, documents: URL) -> Bool {
+        func path(_ url: URL) -> String { url.standardizedFileURL.resolvingSymlinksInPath().path }
+        return file.isFileURL && path(file.deletingLastPathComponent()) == path(documents.appendingPathComponent("Inbox", isDirectory: true))
+    }
+
     // MARK: Writing
 
     public static func writeM3U8(name: String, entries: [PlaylistFileEntry]) -> String {
@@ -106,6 +113,9 @@ public enum PlaylistFiles {
         return total >= 3600 ? "\(total / 3600):\(two(total / 60 % 60)):\(two(total % 60))" : "\(total / 60):\(two(total % 60))"
     }
 
+    /// No song lasts weeks: a number like that isn't a length, and too large for what shows it.
+    private static func length(_ seconds: Double) -> TimeInterval? { seconds > 0 && seconds <= 1_000_000 ? seconds : nil }
+
     /// "3:07", "1:02:03", "187" (seconds) or "187000" with `milliseconds`.
     public static func parseDuration(_ text: String, milliseconds: Bool = false) -> TimeInterval? {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -116,10 +126,9 @@ public enum PlaylistFiles {
                 guard let value = Double(part.trimmingCharacters(in: .whitespaces)), value >= 0, value.isFinite else { return nil }
                 total = total * 60 + value
             }
-            return total > 0 && total.isFinite ? total : nil
+            return length(total)
         }
-        guard let n = Double(text), n > 0, n.isFinite else { return nil }
-        return milliseconds ? n / 1000 : n
+        return Double(text).flatMap { length(milliseconds ? $0 / 1000 : $0) }
     }
 
     private static func quote(_ field: String) -> String {
@@ -198,7 +207,7 @@ public enum PlaylistFiles {
                 let comma = body.firstIndex(of: ",")
                 // "#EXTINF:187 tvg-id=…,Name": the length is the first token.
                 let head = (comma.map { String(body[..<$0]) } ?? body).split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
-                duration = Double(head).flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
+                duration = Double(head).flatMap(length)
                 info = comma.map { body[body.index(after: $0)...].trimmingCharacters(in: .whitespaces) }
                 continue
             }

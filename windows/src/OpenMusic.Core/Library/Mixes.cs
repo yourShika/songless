@@ -115,7 +115,7 @@ public sealed class MixStore
     {
         var name = title.Trim();
         var now = Now();
-        var mix = new Mix { Id = Guid.NewGuid(), Title = name.Length == 0 ? "New Playlist" : name, Tracks = Unique(tracks ?? []), Created = now, Updated = now };
+        var mix = new Mix { Id = Guid.NewGuid(), Title = name.Length == 0 ? "New Playlist" : name, Tracks = Unique(Songs(tracks ?? [])), Created = now, Updated = now };
         _mixes.Add(mix);
         Save();
         return mix;
@@ -127,7 +127,7 @@ public sealed class MixStore
         var i = Index(id);
         if (i < 0) return 0;
         var seen = _mixes[i].Tracks.Select(t => t.Id).ToHashSet();
-        var fresh = tracks.Where(t => seen.Add(t.Id)).ToList();
+        var fresh = Songs(tracks).Where(t => seen.Add(t.Id)).ToList();
         if (fresh.Count == 0) return 0;
         Touch(i, _mixes[i] with { Tracks = [.. _mixes[i].Tracks, .. fresh] });
         return fresh.Count;
@@ -421,6 +421,9 @@ public sealed class MixStore
     /// <summary>Now, but at least a second after <paramref name="previous"/>: the hub compares whole seconds, and an
     /// edit in the same second as the version it has would not count as newer.</summary>
     private DateTimeOffset Later(DateTimeOffset previous) => MixMerge.Later(previous, _clock());
+
+    /// <summary>What may go into a playlist: none that is only a name still to be looked up.</summary>
+    private static IEnumerable<Track> Songs(IEnumerable<Track> tracks) => tracks.Where(t => !t.IsNameOnly);
 
     private static List<Track> Unique(IEnumerable<Track> tracks)
     {

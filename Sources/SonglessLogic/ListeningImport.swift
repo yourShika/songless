@@ -313,8 +313,9 @@ public struct ListeningImport: Sendable {
     private static func offset(_ name: String) -> Int? {
         guard name.hasPrefix("GMT") || name.hasPrefix("UTC"), let sign = name.dropFirst(3).first, sign == "+" || sign == "-" || sign == "\u{2212}" else { return nil }
         let parts = name.dropFirst(4).split(separator: ":").map { Int($0) }
-        guard let hours = parts.first ?? nil, hours <= 14 else { return nil }
+        guard let hours = parts.first ?? nil, (0...14).contains(hours) else { return nil }
         let minutes = parts.count > 1 ? parts[1] ?? 0 : 0
+        guard (0...99).contains(minutes) else { return nil }
         return (hours * 3600 + minutes * 60) * (sign == "+" ? 1 : -1)
     }
 

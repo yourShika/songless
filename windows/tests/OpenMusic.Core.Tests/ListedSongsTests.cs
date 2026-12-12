@@ -41,6 +41,30 @@ public class ListedSongsTests
         Assert.Equal(3, session.Included.Count);
     }
 
+    /// <summary>Stats with an imported history: what only has a name is looked up; the other songs stay on their service,
+    /// nothing is searched for them and nothing is remembered. A name never gets into a playlist.</summary>
+    [Fact]
+    public async Task SongsThatHaveAServiceStayBesideNames()
+    {
+        var youTube = Service(ProviderId.YouTubeMusic, Song("y9", "Regen", "Anna", ProviderId.YouTubeMusic));
+        var known = Song("s1", "Paper Moon", "Blue Foxes", ProviderId.Spotify);
+        var named = new ImportedSong(ProviderId.Spotify, null, "Regen", "Anna", null).ToTrack();
+        Assert.Same(known, known.LookedUpOn(ProviderId.YouTubeMusic));
+        var memory = new ConvertMemory(null);
+        var session = new ConvertSession("Top Songs", "list", [known, named.LookedUpOn(ProviderId.YouTubeMusic)], youTube, memory, new ConvertJobs(null)) { SaveAsMix = true };
+        Assert.True(session.IsList);
+        await session.MatchAsync();
+        Assert.Equal(["s1", "y9"], session.Included.Select(t => t.ProviderID));
+        Assert.Equal(1, youTube.Searches);
+        session.Remember();
+        Assert.Null(memory.Choice(known, ProviderId.YouTubeMusic));
+
+        var mixes = new MixStore(null);
+        var mix = mixes.Create("T", [named, known, session.Rows[1].Source]);
+        Assert.Equal(0, mixes.Add([named, session.Rows[1].Source], mix.Id));
+        Assert.Equal(["s1"], mixes.Get(mix.Id)!.Tracks.Select(t => t.ProviderID));
+    }
+
     [Fact]
     public async Task ALinkAloneIsOpenedOnItsServiceOnly()
     {

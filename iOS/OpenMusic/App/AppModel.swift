@@ -204,7 +204,7 @@ final class AppModel {
 
     /// A file that couldn't be read at launch, and what it holds.
     struct FileProblem: Identifiable {
-        enum Kind { case playlists, stats, history, downloads }
+        enum Kind { case playlists, stats, history, downloads, imports }
         let id = UUID()
         let kind: Kind
         let problem: SafeJSONFile.Problem
@@ -216,6 +216,7 @@ final class AppModel {
             case .stats: String(localized: "Stats", bundle: .app)
             case .history: String(localized: "History", bundle: .app)
             case .downloads: String(localized: "Downloads", bundle: .app)
+            case .imports: String(localized: "Imported Listening History", bundle: .app)
             }
             if problem.wasMissing {
                 return String(localized: "\(label): the file was missing. Songless went back to the last good copy.", bundle: .app)
@@ -277,6 +278,8 @@ final class AppModel {
         }
         installStandIns()
         installDownloads()
+        // Read when Stats asks for them, not at launch.
+        playImports.onProblem = { [weak self] in self?.report([FileProblem(kind: .imports, problem: $0)]) }
     }
 
     /// The stores' launch problems, logged and kept for RootView's alert (not in screenshot runs).
@@ -286,11 +289,15 @@ final class AppModel {
         if let problem = playLog.loadProblem { problems.append(FileProblem(kind: .stats, problem: problem)) }
         if let problem = await playback.persistence.store.loadProblem { problems.append(FileProblem(kind: .history, problem: problem)) }
         if let problem = DownloadStore.shared.loadProblem { problems.append(FileProblem(kind: .downloads, problem: problem)) }
+        report(problems)
+    }
+
+    private func report(_ problems: [FileProblem]) {
         for item in problems {
             let problem = item.problem
             diag("files", "\(problem.file) couldn't be read in full (\(problem.error)); set aside: \(problem.brokenCopy ?? (problem.wasMissing ? "nothing, it was missing" : "nothing, left as it is")); from the .bak: \(problem.fromBackup)")
         }
-        if !options.isSnapshot { fileProblems = problems }
+        if !options.isSnapshot { fileProblems += problems }
     }
 
     /// Low memory: pages and lyrics reload on demand.

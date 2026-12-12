@@ -132,9 +132,11 @@ struct HistoryImportSheet: View {
             if let history = result.history {
                 let new = await model.playImports.newPlays(history, with: model.playLog)
                 guard !Task.isCancelled else { return }
-                preview = HistoryPreview(history: history, counts: result.counts, new: new, failed: result.failed)
+                preview = HistoryPreview(history: history, counts: result.counts, new: new, failed: result.failed, unread: result.unread, short: result.short)
             } else if result.counts.files > 0 {
                 problem = String(localized: "There are no plays in it that Songless can count.", bundle: .app)
+            } else if let name = result.unread.first {
+                problem = String(localized: "Couldn't read \(name).", bundle: .app)
             } else {
                 problem = String(localized: "That isn't a listening history from Spotify or YouTube Music.", bundle: .app)
             }
@@ -155,6 +157,10 @@ nonisolated struct HistoryPreview: Identifiable, Hashable {
     /// Plays that aren't in the statistics yet.
     let new: Int
     let failed: [String]
+    /// Damaged files in a .zip.
+    let unread: [String]
+    /// Under 30 seconds, worked out once: it goes through everything that was read.
+    let short: Int
 
     var id: UUID { history.id }
 
@@ -198,19 +204,14 @@ struct HistoryPreviewPage: View {
             }
             if leftOut > 0 {
                 Section("Left Out") {
-                    if short > 0 { row("Under 30 Seconds", short) }
+                    if preview.short > 0 { row("Under 30 Seconds", preview.short) }
                     if preview.counts.notSongs > 0 { row("Podcasts and Videos", preview.counts.notSongs) }
                     if preview.counts.hidden > 0 { row("From Private Sessions", preview.counts.hidden) }
                     if preview.counts.unreadable > 0 { row("Not Readable", preview.counts.unreadable) }
                 }
             }
-            if !preview.failed.isEmpty {
-                Section("Files without a Listening History") {
-                    ForEach(Array(preview.failed.prefix(20).enumerated()), id: \.offset) { _, name in
-                        Text(verbatim: name).font(.subheadline).lineLimit(1).truncationMode(.middle)
-                    }
-                }
-            }
+            if !preview.unread.isEmpty { Section("Not Readable") { names(preview.unread) } }
+            if !preview.failed.isEmpty { Section("Files without a Listening History") { names(preview.failed) } }
         }
         .safeAreaInset(edge: .bottom) {
             Button(action: add) {
@@ -226,8 +227,13 @@ struct HistoryPreviewPage: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var short: Int { preview.counts.short + preview.counts.skippedSoon }
-    private var leftOut: Int { short + preview.counts.notSongs + preview.counts.hidden + preview.counts.unreadable }
+    private var leftOut: Int { preview.short + preview.counts.notSongs + preview.counts.hidden + preview.counts.unreadable }
+
+    private func names(_ files: [String]) -> some View {
+        ForEach(Array(files.prefix(20).enumerated()), id: \.offset) { _, name in
+            Text(verbatim: name).font(.subheadline).lineLimit(1).truncationMode(.middle)
+        }
+    }
 
     private func row(_ title: LocalizedStringKey, _ value: Int) -> some View {
         LabeledContent(title) { Text(value.formatted(.number.locale(model.locale))).monospacedDigit() }
@@ -299,11 +305,8 @@ extension AppModel {
     /// Stats' Save as Playlist: songs an import only names are looked up first, like a list's (`ConvertSheet`).
     func saveTopSongsLookingUp(_ stats: ListeningStats, title: String) {
         let tracks = stats.topSongs.map(\.track)
-        guard tracks.contains(where: \.isImportedName) else { return saveTopSongs(stats, title: title) }
-        convertRequest = ConvertRequest(source: .list(SongList(name: title, entries: tracks.map { track in
-            var entry = PlaylistFileEntry(track)
-            if track.isImportedName { entry.link = "" }
-            return entry
-        })))
+        // Without a service to search on there are only the songs that have one.
+        guard tracks.contains(where: \.isImportedName), let service = browseProviders(.search).first?.id else { return saveTopSongs(stats, title: title) }
+        convertRequest = ConvertRequest(source: .list(SongList(name: title, entries: [], tracks: tracks)), target: service)
     }
 }

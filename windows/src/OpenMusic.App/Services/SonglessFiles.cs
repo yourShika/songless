@@ -78,6 +78,13 @@ public static class SonglessFiles
             Shell.ShowNotice(F("Couldn't read {0}. {1}", Path.GetFileName(path), e.Message), InfoBarSeverity.Error);
             return;
         }
+        catch (Exception e)
+        {
+            // Never nothing: Songless came to the front for this file.
+            Log.Error($"songless file: can't be read, {e.GetType().Name}");
+            Shell.ShowNotice(Text(SharedPlaylistError.NotAPlaylist), InfoBarSeverity.Warning);
+            return;
+        }
         Log.Info($"songless file: {file.Tracks.Count} songs, {file.Skipped} left out, {file.Transitions.Count} transitions");
         await ShowAsync(file);
     }
@@ -172,14 +179,11 @@ public static class SonglessFiles
         return S.Mixes.Get(mix.Id) ?? mix;
     }
 
-    /// <summary>Flow on for the playlist when it was, and the transitions between its songs. The listener's own for the
-    /// same two songs stay, unless the playlist was replaced on purpose.</summary>
+    /// <summary>Flow on for the playlist when it was, and the transitions between its songs.</summary>
     private static void TakeTransitions(SharedPlaylist file, Mix mix, bool replace)
     {
         var flow = S.Flow;
-        foreach (var (key, choice) in file.Transitions)
-            if ((replace || !flow.PairTransitions.ContainsKey(key)) && (flow.PairTransitions.Count < TransitionLedger.MaxPairs || flow.PairTransitions.ContainsKey(key)))
-                flow.PairTransitions[key] = choice;
+        foreach (var (key, choice) in file.TransitionsBeside(flow.PairTransitions, replace)) flow.PairTransitions[key] = choice;
         if (file.Flow) flow.SetFlow(true, mix.Context);
         else flow.Changed?.Invoke();
     }

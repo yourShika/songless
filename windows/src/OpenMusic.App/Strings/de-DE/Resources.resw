@@ -5348,6 +5348,10 @@
     <value>Keine Songs gefunden.</value>
     <comment>No songs found.</comment>
   </data>
+  <data name="T_A474CA48" xml:space="preserve">
+    <value>Importierter Hörverlauf</value>
+    <comment>Imported Listening History</comment>
+  </data>
   <data name="T_A4B74DD7" xml:space="preserve">
     <value>Code erneut senden</value>
     <comment>Resend code</comment>

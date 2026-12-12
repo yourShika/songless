@@ -19,6 +19,9 @@ struct BackupSettingsPage: View {
     @Environment(AppModel.self) private var model
     @State private var exporting: BackupFile?
     @State private var importing = false
+    /// What is picked: the folder of the automatic backup, else a backup to restore. One picker for both, as SwiftUI may
+    /// leave out the second one in a page.
+    @State private var picksFolder = false
     @State private var message: String?
     @State private var pending: SonglessBackup?
 
@@ -30,7 +33,7 @@ struct BackupSettingsPage: View {
                 } label: {
                     SettingsTile(title: "Save Backup…", symbol: "square.and.arrow.up", color: .orange)
                 }
-                Button { importing = true } label: {
+                Button { pick(folder: false) } label: {
                     SettingsTile(title: "Restore from Backup…", symbol: "square.and.arrow.down", color: .blue)
                 }
             } footer: {
@@ -39,7 +42,7 @@ struct BackupSettingsPage: View {
             if let message {
                 Section { Text(message) }
             }
-            AutoBackupSection()
+            AutoBackupSection { pick(folder: true) }
         }
         .navigationTitle("Backup")
         .fileExporter(isPresented: Binding(get: { exporting != nil }, set: { if !$0 { exporting = nil } }),
@@ -47,8 +50,9 @@ struct BackupSettingsPage: View {
                       defaultFilename: "Songless Backup \(Date().formatted(.iso8601.year().month().day()))") { result in
             if case .failure(let error) = result { message = error.localizedDescription } else { message = String(localized: "Backup saved.", bundle: .app) }
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+        .fileImporter(isPresented: $importing, allowedContentTypes: picksFolder ? [.folder] : [.json]) { result in
             switch result {
+            case .success(let folder) where picksFolder: withAnimation { model.autoBackup.choose(folder, in: model) }
             case .success(let url): read(url)
             case .failure(let error): message = error.localizedDescription
             }
@@ -59,6 +63,11 @@ struct BackupSettingsPage: View {
         } message: { backup in
             Text("From \(backup.created.formatted(date: .abbreviated, time: .shortened)): \(backup.playlists.count) playlists, \(backup.history.count) songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.")
         }
+    }
+
+    private func pick(folder: Bool) {
+        picksFolder = folder
+        importing = true
     }
 
     private func makeBackup() throws -> Data { try BackupService.make(from: model) }
