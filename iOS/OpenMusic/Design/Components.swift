@@ -12,6 +12,8 @@ extension EnvironmentValues {
     @Entry var isShortScreen = false
     /// Items shown in Library's lists are in the listener's library: their menus offer Remove from Library / Unfollow.
     @Entry var isInLibrary = false
+    /// The playlist whose page this is: its songs' menus don't offer to add them to it again.
+    @Entry var openPlaylist: AppModel.AddTarget? = nil
 }
 
 extension ShapeStyle where Self == Color {

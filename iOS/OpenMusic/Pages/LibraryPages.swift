@@ -238,6 +238,11 @@ struct LibraryListPage: View {
     @State private var failedServices: Set<ProviderID> = []
     /// Bumped by every reload: a page asked for before it belongs to the old list.
     @State private var listGeneration = 0
+    /// What the list was loaded for: coming back to the page loads it again only when this changed.
+    @State private var loadedTick: Int?
+    @State private var loadedAccounts: [ProviderID: String] = [:]
+    /// How many of `AppModel.libraryEdits` the list has in it.
+    @State private var editsSeen = 0
     /// Find, sort and the one service to show: all on this page, the list itself stays as the service sent it.
     @State private var filter = ""
     @State private var sort: LibrarySort = .recent
@@ -282,6 +287,9 @@ struct LibraryListPage: View {
                             ForEach(allServices, id: \.self) { Text(verbatim: $0.displayName).tag(Optional($0)) }
                         }
                     }
+                    if kind == .likedSongs || kind == .songs, !items.isEmpty {
+                        Button("Select Songs…", systemImage: "checkmark.circle") { selectSongs() }
+                    }
                 } label: {
                     Image(systemName: sort == .recent && onlyService == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
                 }
@@ -289,7 +297,10 @@ struct LibraryListPage: View {
             }
         }
         .refreshable { await reload() }
-        .task(id: model.refreshTick) { await reload() }
+        .task(id: model.refreshTick) {
+            // Back from a page or another tab: the list stays as it is, where it is, with what was changed meanwhile.
+            if loadedTick == model.refreshTick, case .loaded = phase { applyEdits() } else { await reload() }
+        }
         // Find and sorting work on the whole list: every page loads while either is in use.
         .task(id: rearranged) { if rearranged { await loadAll() } }
     }
@@ -484,11 +495,36 @@ struct LibraryListPage: View {
         }
     }
 
+    /// Select Songs for the whole list as shown: the sheet opens at once and the pages left load in it.
+    private func selectSongs() {
+        model.songSelection = SongSelection(title: kind.title, source: .list {
+            await loadAll(retries: 2)
+            guard !Task.isCancelled else { return nil }
+            return AppModel.TrackList(tracks: tracks, isPartial: isPartial, total: likedTotal)
+        })
+    }
+
+    /// Songs of the services shown are missing: pages left, or a service that didn't answer.
+    private var isPartial: Bool {
+        let missing = Set(continuations.keys).union(cutShort).union(failedServices)
+        return onlyService.map(missing.contains) ?? !missing.isEmpty
+    }
+
+    /// How many songs are liked on the services shown, as the liked songs' index knows. Nil for other lists, while
+    /// finding, and when a service isn't known in full.
+    private var likedTotal: Int? {
+        guard kind == .likedSongs, filter.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        let ids = onlyService.map { [$0] } ?? model.libraryProviders.map(\.id)
+        guard ids.allSatisfy({ model.likedSongs.isComplete($0) }) else { return nil }
+        return ids.reduce(0) { $0 + model.likedSongs.tracks($1).count }
+    }
+
     /// Loads every page left of every service (at most `maxPages` each). Waits for a load already under way, then
     /// goes on with whatever it left. A page that fails keeps its token (the list stays incomplete, without a count).
     /// Its progress is kept here, not only in the page's state, so it ends even if that state stops changing: each
-    /// service at its last page, a token handed out twice, a failure or `maxPages`.
-    private func loadAll() async {
+    /// service at its last page, a token handed out twice, a failure or `maxPages`. `retries`: how often a page that
+    /// fails is asked for again.
+    private func loadAll(retries: Int = 0) async {
         while loadingAll {
             try? await Task.sleep(for: .milliseconds(150))
             if Task.isCancelled { return }
@@ -508,7 +544,7 @@ struct LibraryListPage: View {
                     cutShort.insert(id)
                     break
                 }
-                guard let next = await fetchPage(id, token) else { break }
+                guard let next = await fetchPage(id, token, retries: retries) else { break }
                 loaded[id] = (loaded[id] ?? 1) + 1
                 tokens[id] = next.continuation
             }
@@ -518,7 +554,7 @@ struct LibraryListPage: View {
     /// One more page of a service's list, added to the list. Nil when it failed (its token kept, the service marked
     /// failed); otherwise the token after this page (nil at the end, at `maxPages` or for a token handed out twice),
     /// also when the list was reloaded meanwhile or another load took this page already, so a caller can go on.
-    private func fetchPage(_ id: ProviderID, _ token: String) async -> (added: [MediaItem], continuation: String?)? {
+    private func fetchPage(_ id: ProviderID, _ token: String, retries: Int = 0) async -> (added: [MediaItem], continuation: String?)? {
         guard let provider = model.provider(id) else {
             continuations[id] = nil
             return ([], nil)
@@ -531,9 +567,9 @@ struct LibraryListPage: View {
         let generation = listGeneration
         let page: Page<MediaItem>
         do {
-            page = try await provider.library(kind, continuation: token)
+            page = try await Retry.run(retries) { try await provider.library(kind, continuation: token) }
         } catch {
-            if !(error is CancellationError) {
+            if !(error is CancellationError), !Task.isCancelled {
                 diag("library", "\(kind) page of \(id.displayName): \(error.localizedDescription)")
                 failedServices.insert(id)
                 YouTubePageCheck.tell(ifIn: [error])
@@ -553,33 +589,101 @@ struct LibraryListPage: View {
         return (added, next)
     }
 
+    /// Likes, saves and new playlists made in the app since the list loaded.
+    private func applyEdits() {
+        let edits = model.libraryEdits
+        for edit in edits.dropFirst(editsSeen) where edit.belongs(in: kind) { items = edit.applied(to: items) }
+        editsSeen = edits.count
+    }
+
+    /// One service's part of the list while it loads.
+    private struct Part {
+        var items: [MediaItem] = []
+        var next: String?
+        var pages = 1
+        var cutShort = false
+        var failed = false
+    }
+
+    /// Loads the list again. The one on screen stays until the new one is there in full: with Find or a sort in use
+    /// that is every page, otherwise the first of each service. A service that doesn't answer keeps its part.
     private func reload() async {
+        await model.resumeSessions()
+        let tick = model.refreshTick
+        let accounts = model.signedInAccounts
+        let edits = model.libraryEdits.count
         let providers = model.libraryProviders
-        let tasks = providers.map { provider in (provider.id, Task { try await provider.library(kind, continuation: nil) }) }
-        var merged: [MediaItem] = []
-        var next: [ProviderID: String] = [:]
+        let kind = kind
+        let whole = rearranged
+        let tasks = providers.map { provider in (provider.id, Task { try await Self.part(of: provider, kind: kind, whole: whole) }) }
+        var parts: [ProviderID: Part] = [:]
         var errors: [any Error] = []
         for (id, task) in tasks {
-            do {
-                let page = try await task.value
-                merged += page.items
-                if let c = page.continuation { next[id] = c }
-            } catch {
-                errors.append(error)
-            }
+            do { parts[id] = try await task.value } catch { errors.append(error) }
         }
-        if merged.isEmpty, let first = errors.first, !(first is CancellationError) {
-            phase = .failed(first.localizedDescription)
+        let keeps = loadedAccounts == accounts && !items.isEmpty
+        if parts.values.allSatisfy(\.items.isEmpty), let firstError = errors.first {
+            guard !(firstError is CancellationError) else { return }
+            if keeps { model.report(firstError) } else { phase = .failed(firstError.localizedDescription) }
             return
         }
         YouTubePageCheck.tell(ifIn: errors)
+        var merged: [MediaItem] = []
+        var next: [ProviderID: String] = [:]
+        var loaded: [ProviderID: Int] = [:]
+        var cut: Set<ProviderID> = []
+        var failed: Set<ProviderID> = []
+        for id in providers.map(\.id) {
+            if let part = parts[id] {
+                merged += part.items
+                next[id] = part.next
+                loaded[id] = part.pages
+                if part.cutShort { cut.insert(id) }
+                if part.failed { failed.insert(id) }
+            } else if keeps {
+                merged += items.filter { $0.provider == id }
+                next[id] = continuations[id]
+                loaded[id] = pages[id]
+                if cutShort.contains(id) { cut.insert(id) }
+                if failedServices.contains(id) { failed.insert(id) }
+            } else {
+                // None of its songs are in the list: Select Songs says so.
+                failed.insert(id)
+            }
+        }
         listGeneration += 1
         items = merged
         continuations = next
-        pages = [:]
-        cutShort = []
-        failedServices = []
+        pages = loaded
+        cutShort = cut
+        failedServices = failed
+        loadedTick = tick
+        loadedAccounts = accounts
+        editsSeen = edits
+        applyEdits()
         phase = .loaded(())
+        // Find or a sort came into use meanwhile.
+        if rearranged, !whole { await loadAll() }
+    }
+
+    /// A service's first page, or with `whole` every page of its list.
+    private static func part(of provider: any MusicProvider, kind: LibraryKind, whole: Bool) async throws -> Part {
+        let first = try await provider.library(kind, continuation: nil)
+        var part = Part(items: first.items, next: first.continuation)
+        guard whole, first.continuation != nil else { return part }
+        var loaded = 1
+        let rest = await PagedLoad<MediaItem>.rest(after: first.continuation, maxPages: maxPages - 1) { token in
+            let page = try await provider.library(kind, continuation: token)
+            loaded += 1
+            return (page.items, page.continuation)
+        }
+        var seen = Set(part.items.map(\.id))
+        part.items += rest.items.filter { seen.insert($0.id).inserted }
+        part.pages = loaded
+        part.cutShort = rest.end == .limit
+        part.failed = rest.end == .failed
+        part.next = rest.end == .failed ? rest.next : nil
+        return part
     }
 
     /// The next page, as the list scrolls to its end: of a service whose last page didn't fail if there is one (so one

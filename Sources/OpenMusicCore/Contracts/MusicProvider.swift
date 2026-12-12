@@ -36,6 +36,9 @@ public protocol MusicProvider: AnyObject, Observable {
     // MARK: Account
 
     var authStatus: AuthStatus { get }
+    /// Takes the saved sign-in (credentials and the account they belong to) as signed in, without asking the service,
+    /// so the first pages load for the right account. `restoreSession()` checks it afterwards. The default does nothing.
+    func resumeSavedSession() async
     /// Restore a saved session at launch (Keychain). Must not show UI.
     func restoreSession() async
     /// The view shown in a sheet to sign in. Call `onFinish` when the sheet should close.
@@ -136,6 +139,8 @@ public extension MusicProvider {
     func richSearchSuggestions(_ query: String) async throws -> SearchSuggestions {
         SearchSuggestions(queries: try await searchSuggestions(query))
     }
+
+    func resumeSavedSession() async {}
 
     func linkedTrack(_ track: Track) async throws -> Track { track }
 

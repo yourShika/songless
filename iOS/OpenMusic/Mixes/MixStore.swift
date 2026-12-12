@@ -122,6 +122,13 @@ final class MixStore {
         touch(i)
     }
 
+    /// Undo of `remove(at:)`: the songs back where they were.
+    func putBack(_ songs: [(offset: Int, track: Track)], in id: UUID) {
+        guard let i = index(id) else { return }
+        mixes[i].tracks = Mix.puttingBack(songs, into: mixes[i].tracks)
+        touch(i)
+    }
+
     func move(from source: IndexSet, to destination: Int, in id: UUID) {
         guard let i = index(id) else { return }
         mixes[i].tracks = Mix.moving(mixes[i].tracks, from: source, to: destination)

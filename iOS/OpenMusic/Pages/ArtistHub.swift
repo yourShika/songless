@@ -394,8 +394,17 @@ final class ArtistHub {
         for gone in slots.keys where !order.contains(gone) { slots.removeValue(forKey: gone) }
         if force { followOverride = [:] }
         // Main-actor tasks side by side: each publishes as it finishes.
-        let tasks = [Task { await self.loadDetail(origin, model: model, force: force) }]
-            + ordered.map { service in Task { await self.link(service, model: model, force: force) } }
+        let first = Task { await self.loadDetail(origin, model: model, force: force) }
+        let tasks = [first] + ordered.map { service in
+            Task {
+                // Opened from a link, the artist has no name to look for until the page is there.
+                if origin.name.isEmpty { await first.value }
+                guard let named = origin.name.isEmpty ? self.originDetail?.artist : origin, !named.name.isEmpty else {
+                    return self.set(service, .missing)
+                }
+                await self.link(service, name: named.name, model: model, force: force)
+            }
+        }
         await withTaskCancellationHandler {
             for task in tasks { await task.value }
         } onCancel: {
@@ -425,14 +434,14 @@ final class ArtistHub {
         }
     }
 
-    private func link(_ service: ProviderID, model: AppModel, force: Bool) async {
+    private func link(_ service: ProviderID, name: String, model: AppModel, force: Bool) async {
         guard let provider = model.provider(service) else { return }
         var lookup: ArtistLinks.Lookup = force ? .unknown : ArtistLinks.lookup(origin, on: service)
         if lookup == .unknown {
             if detail(service) == nil { set(service, .searching) }
             do {
-                let results = try await provider.search(origin.name, scope: .artists)
-                let match = ArtistLinks.best(results.artists, for: origin.name)
+                let results = try await provider.search(name, scope: .artists)
+                let match = ArtistLinks.best(results.artists, for: name)
                 ArtistLinks.save(match, for: origin, on: service)
                 lookup = match.map { .found($0.artist, score: $0.score) } ?? .missing
             } catch is CancellationError {
@@ -460,7 +469,7 @@ final class ArtistHub {
                 var updated = detail
                 updated.isFollowed = follow
                 if let key = cacheKeys[service] { model.cache.set(updated, for: key) }
-                model.cache.invalidate(prefix: "library")
+                model.noteLibraryEdit(.artist(detail.artist), added: follow)
                 let name = detail.artist.name
                 model.show(AppModel.Toast(text: follow ? String(localized: "Following \(name)", bundle: .app)
                                                        : String(localized: "Unfollowed \(name)", bundle: .app),

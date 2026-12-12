@@ -150,11 +150,17 @@ final class ConvertSession {
         case .mix(let id):
             return model.mixes.mix(id)?.tracks
         case .item(let item):
-            guard let (tracks, _) = await model.tracks(for: item) else {
+            guard let list = await model.allTracks(for: item) else {
+                guard !Task.isCancelled else { return nil }
                 phase = .failed(String(localized: "Couldn't load the songs.", bundle: .app))
                 return nil
             }
-            return tracks
+            guard await model.confirmed(list) else {
+                guard !Task.isCancelled else { return nil }
+                phase = .choosing
+                return nil
+            }
+            return list.tracks
         }
     }
 
@@ -303,7 +309,7 @@ final class ConvertSession {
                     try await provider.add(Array(tracks[start..<min(tracks.count, start + size)]), toPlaylist: playlist.providerID)
                 }
                 diag("convert", "created \(target.displayName) playlist with \(tracks.count) songs")
-                model.cache.invalidate(prefix: "library")
+                model.noteLibraryEdit(.playlist(playlist), added: true)
                 var shown = playlist
                 shown.trackCount = tracks.count
                 finish(.playlist(shown), text: String(localized: "Created \(playlist.title) on \(target.displayName)", bundle: .app))

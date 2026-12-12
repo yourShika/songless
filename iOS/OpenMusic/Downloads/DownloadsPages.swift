@@ -49,6 +49,8 @@ struct DownloadsRow: View {
 struct DownloadsPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
+    /// Cancel All was tapped, but a setting that is on would download the songs again: asks what to do with it.
+    @State private var askCancelAll = false
 
     var body: some View {
         let downloads = model.downloads
@@ -74,7 +76,18 @@ struct DownloadsPage: View {
                             }
                     }
                 } header: {
-                    Text("Downloading")
+                    HStack {
+                        Text("Downloading")
+                        Spacer()
+                        if downloads.waiting.count > 1 {
+                            Button("Cancel All") {
+                                let again = downloads.queueAgain
+                                if again.kept.isEmpty, !again.liked { cancelAll() } else { askCancelAll = true }
+                            }
+                                .font(.subheadline.weight(.semibold))
+                                .textCase(nil)
+                        }
+                    }
                 }
             }
             if !downloads.failures.isEmpty {
@@ -130,6 +143,25 @@ struct DownloadsPage: View {
         .collapsingTitle(String(localized: "Downloads", bundle: .app), after: 70)
         .navigationTitle("Downloads")
         .navigationBarTitleDisplayMode(.inline)
+        .alert("Cancel All Downloads?", isPresented: $askCancelAll) {
+            Button("Cancel and Turn Off", role: .destructive) { cancelAll(turnOff: true) }
+            Button("Cancel Downloads Only") { cancelAll() }
+            Button("Keep Downloading", role: .cancel) {}
+        } message: {
+            Text("This is on, so the songs would download again later: \(stillOn)")
+        }
+    }
+
+    /// The settings that would queue the waiting songs again.
+    private var stillOn: String {
+        let again = model.downloads.queueAgain
+        var names = again.kept.map { collection in
+            let title = collection.item?.title ?? collection.mix.flatMap { model.mixes.mix($0)?.title } ?? ""
+            let setting = String(localized: "Keep Downloaded", bundle: .app)
+            return title.isEmpty ? setting : "\(setting) (\(title))"
+        }
+        if again.liked { names.append(String(localized: "Download Liked Songs", bundle: .app)) }
+        return names.joined(separator: ", ")
     }
 
     /// The green tile, "Downloads" large, how many and how big, and Play / Shuffle.
@@ -169,6 +201,20 @@ struct DownloadsPage: View {
         PlaybackContext(kind: .library, id: "downloads", title: String(localized: "Downloads", bundle: .app))
     }
 
+    /// Stops every waiting download; Undo puts them back. `turnOff`: also what would queue them again.
+    private func cancelAll(turnOff: Bool = false) {
+        let downloads = model.downloads
+        let again: (kept: [KeptCollection], liked: Bool) = turnOff ? downloads.queueAgain : ([], false)
+        for collection in again.kept { downloads.stopKeeping(collection) }
+        if again.liked { downloads.downloadLiked = false }
+        let stopped = downloads.cancelAll()
+        model.show(AppModel.Toast(text: String(localized: "Downloads cancelled", bundle: .app), symbol: "xmark.circle", undo: {
+            downloads.putBack(stopped)
+            for collection in again.kept { downloads.keep(collection, tracks: []) }
+            if again.liked { downloads.downloadLiked = true }
+        }))
+    }
+
     private func play(_ songs: [DownloadedSong], from index: Int? = nil, shuffled: Bool? = nil) {
         model.play(songs.map(\.track), startAt: index, shuffled: shuffled, from: Self.context)
     }
@@ -204,16 +250,39 @@ private struct WaitingRow: View {
                     .foregroundStyle(.secondaryText)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            RowButton(symbol: "xmark", label: String(localized: "Cancel download of \(track.displayTitle)", bundle: .app)) { model.downloads.cancel(track) }
         }
         .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
     }
 }
 
-/// A song that couldn't be downloaded, and why. Swipe for Try Again.
+/// The button at the end of a Downloads row, so cancelling and trying again need no swipe.
+private struct RowButton: View {
+    let symbol: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.secondaryText)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        // Only the button itself reacts, not the whole row.
+        .buttonStyle(.borderless)
+        .accessibilityLabel(Text(verbatim: label))
+    }
+}
+
+/// A song that couldn't be downloaded, and why, with Try Again.
 private struct FailedRow: View {
     let track: Track
     let message: String
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         HStack(spacing: 12) {
@@ -224,9 +293,13 @@ private struct FailedRow: View {
                 Text(track.displayTitle).lineLimit(1)
                 Text(message).font(.caption).foregroundStyle(.red).lineLimit(2)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            RowButton(symbol: "arrow.clockwise", label: String(localized: "Try downloading \(track.displayTitle) again", bundle: .app)) {
+                model.downloads.download([track])
+            }
         }
         .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
     }
 }
 

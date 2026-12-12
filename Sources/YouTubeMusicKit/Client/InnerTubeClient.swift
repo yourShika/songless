@@ -131,6 +131,9 @@ actor InnerTubeClient {
         return true
     }
 
+    /// How many answers are kept (for tests).
+    var cachedPages: Int { cache.count }
+
     func clearCache() {
         cache.removeAll()
         cacheOrder.removeAll()
@@ -269,7 +272,8 @@ actor InnerTubeClient {
             for (k, v) in credentials.headers() { request.setValue(v, forHTTPHeaderField: k) }
         }
 
-        let key = cacheable ? "\(useAuth)|\(components.url!.absoluteString)|\(String(decoding: request.httpBody ?? Data(), as: UTF8.self))" : nil
+        let generation = credentialGeneration
+        let key = cacheable ? "\(generation)|\(useAuth)|\(components.url!.absoluteString)|\(String(decoding: request.httpBody ?? Data(), as: UTF8.self))" : nil
         if let key, let hit = cache[key], hit.expires > Date() {
             return try Self.object(hit.data)
         }
@@ -277,10 +281,11 @@ actor InnerTubeClient {
         if LaunchEnvironment.current["OPENMUSIC_YTM_DEBUG"] != nil, let body = request.httpBody {
             FileHandle.standardError.write(Data("→ \(components.url!.absoluteString)\n\(String(decoding: body, as: UTF8.self).prefix(600))\n".utf8))
         }
-        let data = try await send(request, authenticated: useAuth, generation: credentialGeneration, refusalIsSignOut: refusalIsSignOut)
+        let data = try await send(request, authenticated: useAuth, generation: generation, refusalIsSignOut: refusalIsSignOut)
         let json = try Self.object(data)
         if self.visitorData == nil, sendVisitor, let v = json.s("responseContext", "visitorData") { self.visitorData = v }
-        if let key { store(key, data) }
+        // Not once the account changed while the request was out: the answer is the old account's.
+        if let key, generation == credentialGeneration { store(key, data) }
         return json
     }
 

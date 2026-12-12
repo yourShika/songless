@@ -42,6 +42,7 @@ extension AppModel {
             guard let self, self.downloads.kept.contains(where: { $0.mix != nil }) else { return }
             self.downloads.syncKept(force: true)
         }
+        downloads.onReconnect = { [weak self] in self?.cameOnline() }
         downloads.start(hooks: DownloadCenter.Hooks(
             plan: { [weak self] track in
                 guard let self else { throw CancellationError() }
@@ -100,6 +101,8 @@ extension AppModel {
     private func allLikedSongs() async -> [Track] {
         var all: [Track] = []
         for provider in libraryProviders where provider.capabilities.contains(.like) {
+            // The hearts' index just read them.
+            if let known = await likedSongs.current(provider.id) { all += known; continue }
             var continuation: String?
             var pages = 0
             repeat {
@@ -144,7 +147,8 @@ extension AppModel {
     /// Downloads the tracks behind an album, playlist or artist (its top songs).
     func download(_ item: MediaItem) {
         Task {
-            guard let (tracks, _) = await tracks(for: item), !tracks.isEmpty else { return }
+            guard let list = await allTracks(for: item), !list.tracks.isEmpty, await confirmed(list) else { return }
+            let tracks = list.tracks
             downloads.download(tracks)
             show(Toast(text: tracks.count == 1 ? String(localized: "Downloading 1 song", bundle: .app)
                                                : String(localized: "Downloading \(tracks.count) songs", bundle: .app),
@@ -161,43 +165,82 @@ struct CollectionDownloadRow: View {
     let tracks: [Track]
     /// The album or playlist, for Keep Downloaded (new songs download by themselves).
     var collection: KeptCollection? = nil
+    /// Pages of the list aren't loaded yet: Download loads them first (`rest`).
+    var isPartial = false
+    /// The songs the service counts in the whole list.
+    var total: Int? = nil
+    /// Loads the pages left and returns every song; nil when they can't be had. With `asking`, the listener may take the
+    /// part that loaded.
+    var rest: ((_ asking: Bool) async -> [Track]?)? = nil
     @Environment(AppModel.self) private var model
     @State private var confirmRemove = false
+    /// The pages left are loading, for Download or Keep Downloaded.
+    @State private var loadingRest = false
+    @State private var lookedFurther = false
 
     var body: some View {
         let downloads = model.downloads
         let playable = tracks.filter(\.isPlayable)
-        let done = playable.filter(downloads.isDownloaded).count
-        let busy = playable.filter { downloads.phase($0) != nil && !downloads.isDownloaded($0) }.count
+        let row = CollectionDownloads(playable.map(downloads.standing), isPartial: isPartial, total: total)
+        let done = row.done
         if !playable.isEmpty {
           VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                if done == playable.count {
+                if loadingRest {
+                    ProgressView().controlSize(.small)
+                    Text("Loading the whole list…").foregroundStyle(.secondaryText)
+                    Spacer()
+                } else if row.state == .downloaded {
                     Label("Downloaded", systemImage: "arrow.down.circle.fill").foregroundStyle(Color.songless)
                     Spacer()
                     Button("Remove Downloads", role: .destructive) { confirmRemove = true }
                         .font(.subheadline)
-                } else if busy > 0 {
+                } else if row.state == .downloading {
                     ProgressView().controlSize(.small)
-                    Text("Downloading: \(done) of \(playable.count)").foregroundStyle(.secondaryText)
+                    Text("Downloading: \(done) of \(row.count ?? playable.count)").foregroundStyle(.secondaryText)
                     Spacer()
                 } else {
-                    Button {
-                        downloads.download(playable)
-                    } label: {
-                        Label(done == 0 ? "Download" : "Download the Rest", systemImage: "arrow.down.circle")
+                    if row.state == .open {
+                        Button {
+                            withEverySong { downloads.download($0.filter(\.isPlayable)) }
+                        } label: {
+                            Label(done == 0 ? "Download" : "Download the Rest", systemImage: "arrow.down.circle")
+                        }
                     }
                     if done > 0 {
-                        Text("\(done) of \(playable.count) on this iPhone").foregroundStyle(.secondaryText)
+                        Group {
+                            if !isPartial {
+                                Text("\(done) of \(playable.count) on this iPhone")
+                            } else if let count = row.count {
+                                Text("\(done) of about \(count) on this iPhone")
+                            } else {
+                                Text("\(done) on this iPhone so far")
+                            }
+                        }
+                        .foregroundStyle(.secondaryText)
                     }
                     Spacer()
                 }
             }
             .font(.subheadline.weight(.semibold))
+            if row.failed > 0 {
+                HStack(spacing: 8) {
+                    Label(row.failed == 1 ? String(localized: "1 song couldn't be downloaded", bundle: .app)
+                                          : String(localized: "\(row.failed) songs couldn't be downloaded", bundle: .app),
+                          systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.secondaryText)
+                    Spacer()
+                    Button("Try Again") { downloads.download(playable.filter { downloads.standing($0) == .failed }) }
+                        .fontWeight(.semibold)
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .font(.subheadline)
+            }
             if let collection {
                 let kept = downloads.isKept(collection)
                 Toggle(isOn: Binding(get: { kept }, set: { on in
-                    if on { downloads.keep(collection, tracks: tracks) } else { downloads.stopKeeping(collection) }
+                    if on { withEverySong { downloads.keep(collection, tracks: $0) } } else { downloads.stopKeeping(collection) }
                 })) {
                     Label("Keep Downloaded", systemImage: "arrow.down.circle.dotted")
                 }
@@ -205,6 +248,12 @@ struct CollectionDownloadRow: View {
                 .tint(Color.songless)
             }
           }
+            // Every song so far is saved, so the rest probably is too: load it, to say Downloaded when that's true.
+            .task(id: isPartial && done == row.loaded) {
+                guard isPartial, done == row.loaded, !lookedFurther, !loadingRest else { return }
+                lookedFurther = true
+                _ = await rest?(false)
+            }
             .confirmationDialog("Remove these downloads?", isPresented: $confirmRemove, titleVisibility: .visible) {
                 Button("Remove Downloads", role: .destructive) {
                     if let collection { downloads.stopKeeping(collection) }
@@ -213,6 +262,18 @@ struct CollectionDownloadRow: View {
             } message: {
                 Text("The songs stay in the album or playlist and play online.")
             }
+        }
+    }
+
+    /// Runs `action` with every song of the list, loading the pages left first.
+    private func withEverySong(_ action: @escaping @MainActor ([Track]) -> Void) {
+        guard isPartial, let rest else { return action(tracks) }
+        guard !loadingRest else { return }
+        loadingRest = true
+        Task {
+            let all = await rest(true)
+            loadingRest = false
+            if let all { action(all) }
         }
     }
 }

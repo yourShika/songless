@@ -39,11 +39,21 @@ public final class SoundCloudProvider: MusicProvider {
 
     public var capabilities: ProviderCapabilities {
         var caps: ProviderCapabilities = [.search, .home, .explore, .radio, .lyrics, .playback]
-        if authStatus.isSignedIn { caps.formUnion([.library, .like, .follow, .playlistEditing]) }
+        if authStatus.isSignedIn { caps.formUnion([.library, .like, .follow, .playlistEditing, .playlistInsert]) }
         return caps
     }
 
     // MARK: Account
+
+    public func resumeSavedSession() async {
+        guard authStatus == .signedOut, let token = SoundCloudCredentials.loadToken(),
+              let saved = Keychain.codable(AccountInfo.self, for: SoundCloudCredentials.accountKey) else { return }
+        let generation = signInGeneration
+        await client.setToken(token)
+        guard generation == signInGeneration, authStatus == .signedOut else { return }
+        userID = saved.id
+        authStatus = .signedIn(saved)
+    }
 
     public func restoreSession() async {
         let refused: @Sendable () -> Void = { [weak self] in
@@ -58,12 +68,16 @@ public final class SoundCloudProvider: MusicProvider {
             userID = cached.id
             authStatus = .signedIn(cached)
         }
+        let generation = signInGeneration
         do {
             let info = Self.account(try await client.me())
+            // Signed out or in as someone else while the answer was out.
+            guard generation == signInGeneration else { return }
             userID = info.id
             Keychain.setCodable(info, for: SoundCloudCredentials.accountKey)
             authStatus = .signedIn(info)
         } catch ProviderError.notSignedIn {
+            guard generation == signInGeneration else { return }
             // The session ended on SoundCloud (signed out on the web, password changed).
             diag("soundcloud", "the saved sign-in was refused at launch; signed out")
             await forgetSignIn()
@@ -452,6 +466,16 @@ public final class SoundCloudProvider: MusicProvider {
         let current = try await client.playlistTrackIDs(playlistID)
         guard current.contains(where: gone.contains) else { throw ProviderError.notFound }
         try await client.setPlaylistTracks(playlistID, trackIDs: current.filter { !gone.contains($0) })
+    }
+
+    public func insert(_ tracks: [Track], intoPlaylist playlistID: String, at position: Int) async throws {
+        let current = try await client.playlistTrackIDs(playlistID)
+        var seen = Set(current)
+        let fresh = tracks.map(\.providerID).filter { seen.insert($0).inserted }
+        guard !fresh.isEmpty else { return }
+        var ids = current
+        ids.insert(contentsOf: fresh, at: max(0, min(current.count, position)))
+        try await client.setPlaylistTracks(playlistID, trackIDs: ids)
     }
 
     /// One request sets the whole list; batches keep each one a sensible size.

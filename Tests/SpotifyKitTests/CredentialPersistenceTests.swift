@@ -32,6 +32,24 @@ import Testing
         return provider
     }
 
+    /// At launch the saved account counts as signed in at once, without a request; the check follows.
+    @Test func theSavedSignInIsTakenWithoutAskingSpotify() async throws {
+        let store = FlakyTokenStore()
+        try store.save(SpotifySignInTransferTests.fresh)
+        let transport = FakeTransport(SignInCancellationTests.routes)
+        let p = provider(store, transport: transport)
+        p.savedAccount = { AccountInfo(name: "Ada Listener", id: "ada.listener") }
+        await p.resumeSavedSession()
+        #expect(p.authStatus == .signedIn(AccountInfo(name: "Ada Listener", id: "ada.listener")))
+        #expect(p.session.identity == .account(id: "ada.listener"))
+        #expect(transport.requests.isEmpty)
+
+        let without = provider(FlakyTokenStore())
+        without.savedAccount = { AccountInfo(name: "Ada Listener", id: "ada.listener") }
+        await without.resumeSavedSession()
+        #expect(without.authStatus == .signedOut, "an account without its token is no sign-in")
+    }
+
     @Test func aSignInTheKeychainRefusedIsReportedAndNotUsed() async {
         let store = FlakyTokenStore()
         store.failing = true

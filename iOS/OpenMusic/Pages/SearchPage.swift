@@ -24,13 +24,19 @@ struct SearchTab: View {
         .searchSuggestions {
             if model.searchText != model.submittedQuery {
                 ForEach(suggestions.queries, id: \.self) { query in
-                    // Color.primary, not the hierarchical .primary: inside a suggestion that resolves to the tint.
-                    Label {
-                        Text(query).foregroundStyle(Color.primary)
-                    } icon: {
-                        Image(systemName: "magnifyingglass").foregroundStyle(.secondaryText)
+                    // A button, not `.searchCompletion`: that only fills the field, which looks the same as typing a
+                    // word that happens to be a suggestion.
+                    Button {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        model.submitSearch(query)
+                    } label: {
+                        // Color.primary, not the hierarchical .primary: inside a suggestion that resolves to the tint.
+                        Label {
+                            Text(query).foregroundStyle(Color.primary)
+                        } icon: {
+                            Image(systemName: "magnifyingglass").foregroundStyle(.secondaryText)
+                        }
                     }
-                    .searchCompletion(query)
                 }
                 ForEach(suggestions.items.prefix(4)) { item in
                     SuggestedItemRow(item: item)
@@ -45,8 +51,6 @@ struct SearchTab: View {
                 model.open(link: link)
                 return
             }
-            // Picking a completion fills the field with it: treat that as a submit.
-            if suggestions.queries.contains(text) { model.submitSearch() }
             if text.isEmpty { model.submittedQuery = "" }
         }
         .task(id: model.searchText) {

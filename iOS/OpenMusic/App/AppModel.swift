@@ -160,6 +160,10 @@ final class AppModel {
     /// The "Rename Playlist" sheet's playlist.
     /// The Songless playlist whose Edit Details sheet is up.
     var mixEdit: UUID?
+    /// The Songless playlist the "Add Songs" sheet fills.
+    var addSongsTo: UUID?
+    /// The "Select Songs" sheet's list.
+    var songSelection: SongSelection?
     /// The "Convert Playlist" sheet's source.
     var convertRequest: ConvertRequest?
     /// Bumped when sign-in state changes, so library pages reload.
@@ -167,10 +171,13 @@ final class AppModel {
 
     // MARK: Library
 
-    private(set) var likedTrackIDs: Set<String> = []
+    /// Every liked song of the signed-in services, kept on this iPhone (the hearts, Search › Your Music).
+    let likedSongs = LikedSongsIndex()
+    /// Hearts known better than from `likedSongs`: songs asked about one by one, and the listener's own taps.
+    private var likeAnswers: [String: (liked: Bool, date: Date)] = [:]
     /// See `hasNoLyrics`.
     private(set) var tracksWithoutLyrics: Set<String> = []
-    /// Like state already asked of the provider this session, so Now Playing asks once per track.
+    /// Like state the provider answered for this session, so Now Playing asks once per track.
     @ObservationIgnored private var likeChecked: Set<String> = []
     /// Lyrics by track id (nil: the song has none), most recent 60.
     @ObservationIgnored private var lyricsCache = LRUCache<String, Lyrics?>(limit: 60)
@@ -285,6 +292,7 @@ final class AppModel {
 
     private enum Keys {
         static let recentSearches = "recentSearches"
+        static let lastPlaylist = "playlists.lastUsed"
     }
 
     /// Restores sessions and the saved queue, then starts Now Playing, the audio session and persistence.
@@ -299,7 +307,10 @@ final class AppModel {
         // iOS volume is the system volume (buttons, Control Center, MPVolumeView); the player stays at full.
         playback.settings.volume = 1
         if options.mock { await playback.persistence.store.clear() }
-        for provider in providers { await provider.restoreSession() }
+        await resumeSessions()
+        // All at once: one slow service doesn't hold up the others.
+        let checks = providers.map { provider in Task { await provider.restoreSession() } }
+        for check in checks { await check.value }
         await playback.start()
         await collectFileProblems()
         // The lock screen and Control Center heart follow every track change, not only Now Playing.
@@ -331,7 +342,7 @@ final class AppModel {
         let queued = pendingURLs
         pendingURLs = []
         for url in queued { handle(url: url) }
-        await refreshLibraryState()
+        await refreshLibraryState(atLaunch: true)
         backfillSpotifyHistory()
         startDownloads()
         replaceLyricCanvases()
@@ -346,6 +357,26 @@ final class AppModel {
         guard firstRun == nil, let youtube = provider(.youtubeMusic) as? YouTubeMusicProvider, youtube.signInNeedsCheck else { return }
         guard !youtube.signInCheckUnreadable else { return YouTubePageCheck.tell() }
         show(Toast(text: String(localized: "Check your YouTube Music sign-in", bundle: .app), symbol: "person.crop.circle.badge.exclamationmark"), seconds: 5)
+    }
+
+    @ObservationIgnored private var resuming: Task<Void, Never>?
+
+    /// Takes the saved sign-ins as they are (no network), once: the pages that load at launch wait for it, so Home loads
+    /// for the right accounts the first time. `launch()` checks the sign-ins afterwards.
+    func resumeSessions() async {
+        if resuming == nil {
+            resuming = Task { [weak self] in
+                guard let self else { return }
+                for provider in self.providers { await provider.resumeSavedSession() }
+                self.pagesSignIn = self.signedInAccounts
+                self.likedSongs.use(self.signedInAccounts)
+            }
+            if !options.mock {
+                let likedSongs = likedSongs
+                Task { await likedSongs.restore(from: LikedSongsIndex.defaultURL) }
+            }
+        }
+        await resuming?.value
     }
 
     private func startDiscord() {
@@ -506,6 +537,8 @@ final class AppModel {
             var track = track
             if track.album?.id == nil, let provider = provider(track.provider) {
                 track = (try? await provider.linkedTrack(track)) ?? track
+                // A song kept without links (from a stand-in): the service's own entry has them.
+                if track.album?.id == nil { track = (try? await provider.track(id: track.providerID)) ?? track }
             }
             guard let ref = track.album, let id = ref.id else {
                 return show(Toast(text: String(localized: "No album for this song", bundle: .app), symbol: "square.stack"))
@@ -519,6 +552,7 @@ final class AppModel {
             var track = track
             if !track.artists.contains(where: { $0.id != nil }), let provider = provider(track.provider) {
                 track = (try? await provider.linkedTrack(track)) ?? track
+                if !track.artists.contains(where: { $0.id != nil }) { track = (try? await provider.track(id: track.providerID)) ?? track }
             }
             guard let ref = track.artists.first(where: { $0.id != nil }), let id = ref.id else {
                 return show(Toast(text: String(localized: "No artist page for this song", bundle: .app), symbol: "music.mic"))
@@ -645,7 +679,8 @@ final class AppModel {
                         try await cached("playlist:\(p.id)") { try await provider.playlist(id: p.providerID) }
                     }
                     guard isCurrent(ticket) else { return }
-                    await playPlaylist(detail.tracks, continuation: detail.continuation, playlist: p, shuffled: shuffled ? true : nil, ticket: ticket)
+                    // Opened from a link, the item has no name of its own.
+                    await playPlaylist(detail.tracks, continuation: detail.continuation, playlist: p.title.isEmpty ? detail.playlist : p, shuffled: shuffled ? true : nil, ticket: ticket)
                 } catch {
                     if isCurrent(ticket) { report(error) }
                 }
@@ -670,7 +705,9 @@ final class AppModel {
                 await remainingPlaylistTracks(after: loaded, continuation: continuation, provider: provider)
             }
             guard isCurrent(ticket) else { return }
-            return play(loaded + rest, shuffled: true, from: context)
+            play(loaded + rest.items, shuffled: true, from: context)
+            if !rest.isComplete { show(Toast(text: TrackList.note(loaded: loaded.count + rest.items.count, total: playlist.trackCount), symbol: "exclamationmark.triangle.fill"), seconds: 4) }
+            return
         }
         play(loaded, startAt: index, shuffled: shuffled, from: context)
         let generation = playGeneration, queue = player.queueGeneration
@@ -678,12 +715,18 @@ final class AppModel {
         var token: String? = continuation
         var pages = 0
         while let t = token, pages < Self.maxPlaylistPages {
-            guard let page = try? await provider.playlistTracks(continuation: t) else { return }
+            let page = try? await Retry.run { try await provider.playlistTracks(continuation: t) }
             guard generation == playGeneration, queue == player.queueGeneration, player.currentIndex != nil else { return }
+            guard let page else {
+                return show(Toast(text: TrackList.note(loaded: seen.count, total: playlist.trackCount), symbol: "exclamationmark.triangle.fill"), seconds: 4)
+            }
             let fresh = page.items.filter { seen.insert($0.id).inserted }
             if !fresh.isEmpty { player.appendToContext(fresh, from: context) }
             token = page.continuation
             pages += 1
+        }
+        if token != nil {
+            show(Toast(text: TrackList.note(loaded: seen.count, total: playlist.trackCount), symbol: "exclamationmark.triangle.fill"), seconds: 4)
         }
     }
 
@@ -723,25 +766,23 @@ final class AppModel {
         }
     }
 
-    private func remainingPlaylistTracks(after loaded: [Track], continuation: String?, provider: any MusicProvider) async -> [Track] {
-        var seen = Set(loaded.map(\.id))
-        var out: [Track] = []
-        var token = continuation
-        var pages = 0
-        while let t = token, pages < Self.maxPlaylistPages {
-            guard let page = try? await provider.playlistTracks(continuation: t) else { break }
-            out += page.items.filter { seen.insert($0.id).inserted }
-            token = page.continuation
-            pages += 1
+    /// The pages after the loaded ones, each song once, and whether they are all there. A page that fails is tried again.
+    private func remainingPlaylistTracks(after loaded: [Track], continuation: String?, provider: any MusicProvider) async -> PagedLoad<Track> {
+        var rest = await PagedLoad<Track>.rest(after: continuation, maxPages: Self.maxPlaylistPages) { token in
+            let page = try await provider.playlistTracks(continuation: token)
+            return (page.items, page.continuation)
         }
-        return out
+        var seen = Set(loaded.map(\.id))
+        rest.items = rest.items.filter { seen.insert($0.id).inserted }
+        if !rest.isComplete { diag("library", "a long playlist stopped after \(loaded.count + rest.items.count) songs (\(rest.end))") }
+        return rest
     }
 
     func playNext(_ item: MediaItem) {
         Task {
-            guard let (tracks, context) = await tracks(for: item) else { return }
-            let added: [UUID] = player.playNext(tracks, from: context)
-            var toast = Toast(text: String(localized: "Playing Next", bundle: .app), symbol: "text.line.first.and.arrowtriangle.forward")
+            guard let list = await allTracks(for: item) else { return }
+            let added: [UUID] = player.playNext(list.tracks, from: list.context)
+            var toast = Toast(text: list.noted(String(localized: "Playing Next", bundle: .app)), symbol: "text.line.first.and.arrowtriangle.forward")
             if !added.isEmpty { toast.undo = unqueueAction(added) }
             show(toast)
         }
@@ -749,12 +790,25 @@ final class AppModel {
 
     func addToQueue(_ item: MediaItem) {
         Task {
-            guard let (tracks, context) = await tracks(for: item) else { return }
-            let added: [UUID] = player.addToQueue(tracks, from: context)
-            var toast = Toast(text: String(localized: "Added to Queue", bundle: .app), symbol: "text.line.last.and.arrowtriangle.forward")
+            guard let list = await allTracks(for: item) else { return }
+            let added: [UUID] = player.addToQueue(list.tracks, from: list.context)
+            var toast = Toast(text: list.noted(String(localized: "Added to Queue", bundle: .app)), symbol: "text.line.last.and.arrowtriangle.forward")
             if !added.isEmpty { toast.undo = unqueueAction(added) }
             show(toast)
         }
+    }
+
+    /// Play Next for songs picked one by one, in their order.
+    func playNext(_ tracks: [Track]) {
+        let added: [UUID] = player.playNext(tracks, from: nil)
+        show(Toast(text: String(localized: "Playing Next", bundle: .app), symbol: "text.line.first.and.arrowtriangle.forward",
+                   undo: added.isEmpty ? nil : unqueueAction(added)))
+    }
+
+    func addToQueue(_ tracks: [Track]) {
+        let added: [UUID] = player.addToQueue(tracks, from: nil)
+        show(Toast(text: String(localized: "Added to Queue", bundle: .app), symbol: "text.line.last.and.arrowtriangle.forward",
+                   undo: added.isEmpty ? nil : unqueueAction(added)))
     }
 
     /// Undo for Play Next / Add to Queue.
@@ -803,20 +857,29 @@ final class AppModel {
         play(playable, startAt: start, shuffled: shuffled, from: mix.context)
     }
 
-    /// Adds a song, or everything behind an album, playlist or artist, to one of the listener's own playlists.
     /// Adds the item's songs to one of the listener's playlists on its own service.
     func add(_ item: MediaItem, toServicePlaylist playlist: Playlist) {
         Task {
-            guard let provider = provider(playlist.provider), let (tracks, _) = await tracks(for: item), !tracks.isEmpty else { return }
-            do {
-                try await provider.add(tracks, toPlaylist: playlist.providerID)
-                cache.invalidate(prefix: "playlist:\(playlist.id)")
-                show(Toast(text: tracks.count == 1 ? String(localized: "Added to \(playlist.title)", bundle: .app)
-                                                   : String(localized: "Added \(tracks.count) songs to \(playlist.title)", bundle: .app),
-                           symbol: "text.badge.plus"))
-            } catch {
-                report(error)
-            }
+            guard let list = await allTracks(for: item), !list.tracks.isEmpty, await confirmed(list) else { return }
+            await add(list.tracks.map(\.chosen), toServicePlaylist: playlist)
+        }
+    }
+
+    /// Adds songs of the playlist's service to it. Returns whether they went in.
+    @discardableResult
+    func add(_ tracks: [Track], toServicePlaylist playlist: Playlist) async -> Bool {
+        guard let provider = provider(playlist.provider), !tracks.isEmpty else { return false }
+        do {
+            try await provider.add(tracks, toPlaylist: playlist.providerID)
+            lastPlaylist = .service(playlist.id)
+            cache.invalidate(prefix: "playlist:\(playlist.id)")
+            show(Toast(text: tracks.count == 1 ? String(localized: "Added to \(playlist.title)", bundle: .app)
+                                               : String(localized: "Added \(tracks.count) songs to \(playlist.title)", bundle: .app),
+                       symbol: "text.badge.plus"))
+            return true
+        } catch {
+            report(error)
+            return false
         }
     }
 
@@ -838,13 +901,17 @@ final class AppModel {
         provider(playlist.provider)?.capabilities.contains(.playlistReorder) == true
     }
 
-    /// Takes a song out of one of the listener's playlists on its service. Returns whether it went.
-    func remove(_ track: Track, fromServicePlaylist playlist: Playlist) async -> Bool {
+    /// Takes a song out of one of the listener's playlists on its service, with Undo. Returns whether it went.
+    /// `place`: where it was in the whole playlist (0-based), for Undo; `restored` runs once Undo put it back.
+    func remove(_ track: Track, fromServicePlaylist playlist: Playlist, at place: Int? = nil,
+                restored: @escaping @MainActor () -> Void = {}) async -> Bool {
         guard let provider = provider(playlist.provider) else { return false }
         do {
             try await provider.remove([track], fromPlaylist: playlist.providerID)
             cache.invalidate(prefix: "playlist:\(playlist.id)")
-            show(Toast(text: String(localized: "Removed from \(playlist.title)", bundle: .app), symbol: "minus.circle"))
+            show(Toast(text: String(localized: "Removed from \(playlist.title)", bundle: .app), symbol: "minus.circle", undo: { [weak self] in
+                Task { if await self?.putBack(track, inServicePlaylist: playlist, at: place) == true { restored() } }
+            }))
             return true
         } catch {
             report(error)
@@ -852,56 +919,217 @@ final class AppModel {
         }
     }
 
+    /// Undo of a removal: the song back where it was. A service that only adds at the end (YouTube Music) adds it there
+    /// and moves it. Returns whether it is in the playlist again.
+    private func putBack(_ track: Track, inServicePlaylist playlist: Playlist, at place: Int?) async -> Bool {
+        guard let provider = provider(playlist.provider) else { return false }
+        defer { cache.invalidate(prefix: "playlist:\(playlist.id)") }
+        do {
+            if let place, provider.capabilities.contains(.playlistInsert) {
+                try await provider.insert([track], intoPlaylist: playlist.providerID, at: place)
+                return true
+            }
+            try await provider.add([track], toPlaylist: playlist.providerID)
+        } catch {
+            report(error)
+            return false
+        }
+        var moved = false
+        if let place, provider.capabilities.contains(.playlistReorder) {
+            do {
+                let first = try await provider.uncachedPlaylist(id: playlist.providerID)
+                // YouTube caps a playlist at 5,000 songs, 100 a page.
+                let rest = await PagedLoad<Track>.rest(after: first.continuation, maxPages: 60) { token in
+                    let page = try await provider.uncachedPlaylistTracks(continuation: token)
+                    return (page.items, page.continuation)
+                }
+                let entries = first.tracks + rest.items
+                if rest.isComplete, let from = entries.lastIndex(where: { $0.id == track.id }) {
+                    if from != place { try await provider.move(track, inPlaylist: playlist.providerID, from: from, to: place) }
+                    moved = true
+                }
+            } catch {
+                diag("library", "putting a removed song back in its place failed: \(error.localizedDescription)")
+            }
+        }
+        if !moved { show(Toast(text: String(localized: "Added back at the end of \(playlist.title)", bundle: .app), symbol: "text.badge.plus")) }
+        return true
+    }
+
+    /// Takes songs out of a Songless playlist, with Undo. They are looked up as the playlist is now: it may have changed
+    /// since the row or menu was drawn (another device on the hub).
+    func remove(_ tracks: [Track], fromMix id: UUID) {
+        guard let mix = mixes.mix(id) else { return }
+        let gone = mix.places(of: tracks)
+        guard !gone.isEmpty else { return }
+        mixes.remove(at: IndexSet(gone.map(\.offset)), from: id)
+        let mixes = mixes
+        show(Toast(text: String(localized: "Removed from \(mix.title)", bundle: .app), symbol: "minus.circle",
+                   undo: { mixes.putBack(gone, in: id) }))
+    }
+
+    /// Adds a song, or everything behind an album, playlist or artist, to one of the listener's own playlists.
     func add(_ item: MediaItem, toMix id: UUID) {
         Task {
-            guard let (tracks, _) = await tracks(for: item), let mix = mixes.mix(id) else { return }
-            let added = mixes.add(tracks, to: id)
-            if added == 0 {
-                show(Toast(text: tracks.count == 1 ? String(localized: "Already in \(mix.title)", bundle: .app)
-                                    : String(localized: "Already all in \(mix.title)", bundle: .app), symbol: "checkmark.circle"))
-            } else {
-                show(Toast(text: added == 1 ? String(localized: "Added to \(mix.title)", bundle: .app)
-                                    : String(localized: "Added \(added) songs to \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
-            }
+            guard let list = await allTracks(for: item), await confirmed(list) else { return }
+            add(list.tracks, toMix: id)
         }
     }
 
-    /// Opens the "New Playlist" sheet; the item's songs go into the new playlist.
-    func newMix(with item: MediaItem? = nil) {
-        mixPrompt = MixPrompt(item: item)
+    func add(_ tracks: [Track], toMix id: UUID) {
+        guard !tracks.isEmpty, let mix = mixes.mix(id) else { return }
+        lastPlaylist = .mix(id)
+        let added = mixes.add(tracks.map(\.chosen), to: id)
+        if added == 0 {
+            show(Toast(text: tracks.count == 1 ? String(localized: "Already in \(mix.title)", bundle: .app)
+                                : String(localized: "Already all in \(mix.title)", bundle: .app), symbol: "checkmark.circle"))
+        } else {
+            show(Toast(text: added == 1 ? String(localized: "Added to \(mix.title)", bundle: .app)
+                                : String(localized: "Added \(added) songs to \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
+        }
+    }
+
+    // MARK: The playlist last added to
+
+    /// A playlist songs are added to: one of Songless's own, or one on a service (`Playlist.id`).
+    enum AddTarget: Equatable {
+        case mix(UUID)
+        case service(String)
+    }
+
+    /// Where songs were added last: offered first in every "…" menu.
+    var lastPlaylist: AddTarget? = AppModel.savedLastPlaylist {
+        didSet {
+            guard lastPlaylist != oldValue, !options.mock else { return }
+            let saved = switch lastPlaylist {
+            case .mix(let id)?: "mix:\(id.uuidString)"
+            case .service(let id)?: "service:\(id)"
+            case nil: String?.none
+            }
+            UserDefaults.standard.set(saved, forKey: Keys.lastPlaylist)
+        }
+    }
+
+    private static var savedLastPlaylist: AddTarget? {
+        guard let saved = UserDefaults.standard.string(forKey: Keys.lastPlaylist) else { return nil }
+        if saved.hasPrefix("mix:") { return UUID(uuidString: String(saved.dropFirst(4))).map(AddTarget.mix) }
+        return saved.hasPrefix("service:") ? .service(String(saved.dropFirst(8))) : nil
+    }
+
+    /// Opens the "New Playlist" sheet; the item's songs (or `tracks`) go into the new playlist.
+    func newMix(with item: MediaItem? = nil, tracks: [Track] = []) {
+        mixPrompt = MixPrompt(item: item, tracks: tracks)
     }
 
     /// The sheet's Create: makes the playlist, fills it, and offers it.
-    func createMix(title: String, with item: MediaItem?) {
+    func createMix(title: String, with item: MediaItem?, tracks: [Track] = []) {
         Task {
-            var tracks: [Track] = []
-            if let item, let (resolved, _) = await self.tracks(for: item) { tracks = resolved }
+            var tracks = tracks
+            if let item, let list = await allTracks(for: item) {
+                guard await confirmed(list) else { return }
+                tracks = list.tracks
+            }
+            tracks = tracks.map(\.chosen)
             let mix = mixes.create(title: title, tracks: tracks)
+            if !tracks.isEmpty { lastPlaylist = .mix(mix.id) }
             show(Toast(text: tracks.isEmpty ? String(localized: "Created \(mix.title)", bundle: .app)
                                 : String(localized: "Added to \(mix.title)", bundle: .app), symbol: "text.badge.plus"))
         }
     }
 
-    /// The tracks behind any item, for play and queue commands.
+    /// The tracks behind any item, for play and queue commands. Says so when part of a long playlist didn't load.
     func tracks(for item: MediaItem) async -> ([Track], PlaybackContext?)? {
+        guard let list = await allTracks(for: item) else { return nil }
+        if list.isPartial { show(Toast(text: TrackList.note(loaded: list.tracks.count, total: list.total), symbol: "exclamationmark.triangle.fill"), seconds: 4) }
+        return (list.tracks, list.context)
+    }
+
+    /// The songs behind an item, and whether they are all of them.
+    struct TrackList {
+        var tracks: [Track]
+        var context: PlaybackContext?
+        /// Pages of a long playlist didn't load, also when tried again.
+        var isPartial = false
+        /// The songs the service counts in it.
+        var total: Int?
+
+        /// "Only 300 of 800 songs could be loaded."
+        static func note(loaded: Int, total: Int?) -> String {
+            if let total, total > loaded { return String(localized: "Only \(loaded) of \(total) songs could be loaded.", bundle: .app) }
+            return String(localized: "Only the first \(loaded) songs could be loaded.", bundle: .app)
+        }
+
+        /// `text` for a message, with the note behind it when songs are missing.
+        func noted(_ text: String) -> String {
+            isPartial ? "\(text). \(Self.note(loaded: tracks.count, total: total))" : text
+        }
+    }
+
+    /// Part of a playlist is about to be added, converted or downloaded as if it were all of it: "Continue anyway?"
+    struct PartialQuestion: Identifiable {
+        let id: UUID
+        let loaded: Int
+        let total: Int?
+        let answer: PartialAnswer
+    }
+
+    /// Answers once; a question that goes away unanswered is a no.
+    final class PartialAnswer {
+        private var waiting: CheckedContinuation<Bool, Never>?
+        init(_ waiting: CheckedContinuation<Bool, Never>) { self.waiting = waiting }
+        func callAsFunction(_ yes: Bool) {
+            waiting?.resume(returning: yes)
+            waiting = nil
+        }
+        deinit { waiting?.resume(returning: false) }
+    }
+
+    /// The question on screen (`PartialListAlert`).
+    var partialQuestion: PartialQuestion?
+
+    /// True when the list is whole, or the listener takes the part that loaded. Cancelled work isn't asked about, and
+    /// its open question goes away.
+    func confirmed(_ list: TrackList) async -> Bool {
+        guard !Task.isCancelled else { return false }
+        guard list.isPartial else { return true }
+        partialQuestion?.answer(false)
+        let id = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { waiting in
+                partialQuestion = PartialQuestion(id: id, loaded: list.tracks.count, total: list.total, answer: PartialAnswer(waiting))
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                guard let self, self.partialQuestion?.id == id else { return }
+                self.partialQuestion?.answer(false)
+                self.partialQuestion = nil
+            }
+        }
+    }
+
+    /// Every song behind an item. Nil when it couldn't be loaded (the listener is told), or when the work was cancelled.
+    func allTracks(for item: MediaItem) async -> TrackList? {
         guard let provider = provider(item.provider) else { return nil }
         do {
             switch item {
             case .track(let t):
-                return ([t], nil)
+                return TrackList(tracks: [t])
             case .album(let a):
                 let detail: AlbumDetail = try await cached("album:\(a.id)") { try await provider.album(id: a.providerID) }
-                return (detail.tracks, .album(a))
+                return TrackList(tracks: detail.tracks, context: .album(a.title.isEmpty ? detail.album : a))
             case .playlist(let p):
                 let detail: PlaylistDetail = try await cached("playlist:\(p.id)") { try await provider.playlist(id: p.providerID) }
                 let rest = await remainingPlaylistTracks(after: detail.tracks, continuation: detail.continuation, provider: provider)
-                return (detail.tracks + rest, .playlist(p))
+                guard !Task.isCancelled else { return nil }
+                return TrackList(tracks: detail.tracks + rest.items, context: .playlist(p.title.isEmpty ? detail.playlist : p),
+                                 isPartial: !rest.isComplete, total: detail.playlist.trackCount ?? p.trackCount)
             case .artist(let a):
                 let detail: ArtistDetail = try await cached("artist:\(a.id)") { try await provider.artist(id: a.providerID) }
-                return (detail.topTracks, .artist(a))
+                return TrackList(tracks: detail.topTracks, context: .artist(a.name.isEmpty ? detail.artist : a))
             }
         } catch {
-            report(error)
+            // A cancelled request may come back as a network error.
+            if !Task.isCancelled { report(error) }
             return nil
         }
     }
@@ -921,26 +1149,34 @@ final class AppModel {
 
     // MARK: Library
 
-    func isLiked(_ track: Track) -> Bool { likedTrackIDs.contains(track.id) }
+    // A stand-in's heart, like its playlists and download, is the chosen song's (`Track.chosen`), not the copy's.
+
+    func isLiked(_ track: Track) -> Bool {
+        let id = track.chosen.id
+        return likeAnswers[id]?.liked ?? likedSongs.ids.contains(id)
+    }
 
     func canLike(_ track: Track) -> Bool {
+        let track = track.chosen
         guard let provider = provider(track.provider) else { return false }
         return provider.isSignedIn && provider.capabilities.contains(.like)
     }
 
-    func toggleLike(_ track: Track) {
+    func toggleLike(_ playing: Track) {
+        let track = playing.chosen
         guard canLike(track), let provider = provider(track.provider) else { return }
         let liked = !isLiked(track)
-        if liked { likedTrackIDs.insert(track.id) } else { likedTrackIDs.remove(track.id) }
+        likeAnswers[track.id] = (liked, Date())
         syncLikeCommand()
         Task {
             do {
                 try await provider.setLiked(track, liked: liked)
-                cache.invalidate(prefix: "library")
+                noteLibraryEdit(.track(track), added: liked)
+                likedSongs.note(track, liked: liked)
                 // Download Liked Songs: a new like is saved too.
-                if liked, downloads.downloadLiked { downloads.download([track], liked: true) }
+                if liked, downloads.downloadLiked { downloads.download([playing], liked: true) }
             } catch {
-                if liked { likedTrackIDs.remove(track.id) } else { likedTrackIDs.insert(track.id) }
+                likeAnswers[track.id] = (!liked, Date())
                 syncLikeCommand()
                 report(error)
             }
@@ -973,12 +1209,20 @@ final class AppModel {
     /// Asks the provider once whether the current track is liked (for the Now Playing heart).
     func checkLiked(_ track: Track) async {
         syncLikeCommand()
+        let track = track.chosen
         guard !likeChecked.contains(track.id), canLike(track), let provider = provider(track.provider) else { return }
+        let asked = Date()
+        let account = signedInAccounts[track.provider]
+        // Checked only once there is an answer: a failed lookup is asked again with the next chance. One for the account
+        // before says nothing about this one.
+        guard let liked = try? await provider.isLiked(track), signedInAccounts[track.provider] == account else { return }
         likeChecked.insert(track.id)
-        if let liked = try? await provider.isLiked(track) {
-            if liked { likedTrackIDs.insert(track.id) } else { likedTrackIDs.remove(track.id) }
-            syncLikeCommand()
-        }
+        // Tapped while the answer was out: the tap counts.
+        if let known = likeAnswers[track.id], known.date > asked { return }
+        likeAnswers[track.id] = (liked, Date())
+        // Liked or unliked elsewhere: the list kept here learns it too.
+        likedSongs.correct(track, liked: liked)
+        syncLikeCommand()
     }
 
     /// What the listener added to or removed from a library in this session (`MediaItem.id`), so menus offer the
@@ -986,6 +1230,10 @@ final class AppModel {
     var savedOverrides: [String: Bool] = [:]
     /// The playlists the listener can add songs to on each service (loaded with the library state).
     var editablePlaylists: [ProviderID: [Playlist]] = [:]
+    /// What the listener liked, saved or removed here, in order: an open library list shows it without loading again.
+    private(set) var libraryEdits: [LibraryEdit] = []
+    /// Lists being read for Search › Your Music right now: the next search waits for the same reading (`savedThings`).
+    @ObservationIgnored var savedReads: [String: SavedRead] = [:]
 
     func setSaved(_ item: MediaItem, saved: Bool) {
         guard let provider = provider(item.provider) else { return }
@@ -993,42 +1241,120 @@ final class AppModel {
             do {
                 try await provider.setSaved(item, saved: saved)
                 savedOverrides[item.id] = saved
-                cache.invalidate(prefix: "library")
+                noteLibraryEdit(item, added: saved)
                 show(Toast(text: saved ? String(localized: "Added to Library", bundle: .app) : String(localized: "Removed from Library", bundle: .app), symbol: saved ? "plus.circle.fill" : "minus.circle.fill"))
             } catch { report(error) }
         }
     }
 
-    /// Reloads liked songs after sign-in changes, so hearts show without asking per track.
-    func refreshLibraryState() async {
+    /// The listener added something to a library on its service (or took it out): open lists show it when they come
+    /// back, and what the page cache holds of the libraries is loaded again.
+    func noteLibraryEdit(_ item: MediaItem, added: Bool) {
         cache.invalidate(prefix: "library")
-        cache.invalidate(prefix: "home")
-        cache.invalidate(prefix: "new")
+        let edit = LibraryEdit(item, added: added)
+        libraryEdits.append(edit)
+        noteSavedThings(edit)
+    }
+
+    /// Whose account each service is signed in with now (its id, else its name).
+    var signedInAccounts: [ProviderID: String] {
+        var accounts: [ProviderID: String] = [:]
+        for provider in providers {
+            guard case .signedIn(let account) = provider.authStatus else { continue }
+            accounts[provider.id] = account.id ?? "name:\(account.name)"
+        }
+        return accounts
+    }
+
+    /// The accounts the pages on screen were loaded for.
+    @ObservationIgnored private var pagesSignIn: [ProviderID: String]?
+    /// Home's shelves from before the sign-in changed: the reload keeps their order (`loadHome`).
+    @ObservationIgnored var homeBefore: [Shelf] = []
+    /// Home didn't load: it is tried again once the library answers or the connection is back.
+    @ObservationIgnored var homeFailed = false
+    /// Services whose playlists didn't load the last time.
+    @ObservationIgnored private var playlistsFailed: Set<ProviderID> = []
+    /// Whose playlists `editablePlaylists` holds.
+    @ObservationIgnored private var playlistsOf: [ProviderID: String] = [:]
+
+    /// Brings the liked songs and own playlists up to date, after a sign-in change and at launch. A service that doesn't
+    /// answer keeps what was known. The pages load again when they belong to other accounts than the ones signed in now
+    /// (`atLaunch`, where they were loaded for the saved sign-ins already), or when Home couldn't load.
+    func refreshLibraryState(atLaunch: Bool = false) async {
+        let accounts = signedInAccounts
+        let changed = !atLaunch || accounts != pagesSignIn
+        cache.invalidate(prefix: "library")
+        if changed {
+            if let shown: [Shelf] = cachedValue("home") { homeBefore = shown }
+            cache.invalidate(prefix: "home")
+            cache.invalidate(prefix: "new")
+            forgetSavedThings()
+        }
+        pagesSignIn = accounts
         likeChecked = []
-        var liked: Set<String> = []
-        for provider in libraryProviders {
-            if let page = try? await provider.library(.likedSongs, continuation: nil) {
-                for case .track(let t) in page.items { liked.insert(t.id) }
-            }
-        }
-        likedTrackIDs = liked
-        // The listener's own playlists on each service, offered in Add to Playlist next to Songless Playlists.
-        var editable: [ProviderID: [Playlist]] = [:]
-        for provider in libraryProviders where provider.capabilities.contains(.playlistEditing) {
-            var found: [Playlist] = []
-            var continuation: String?
-            var pages = 0
-            repeat {
-                guard let page = try? await provider.library(.playlists, continuation: continuation) else { break }
-                for case .playlist(let p) in page.items where p.isEditable { found.append(p) }
-                continuation = page.continuation
-                pages += 1
-            } while continuation != nil && pages < 5
-            if !found.isEmpty { editable[provider.id] = found }
-        }
-        editablePlaylists = editable
+        // Hearts on record belong to the accounts they were asked of.
+        if changed { likeAnswers = [:] }
+        likedSongs.use(accounts)
+        refreshLikedSongs()
         currentTrackChanged()
-        refreshTick += 1
+        if changed { refreshTick += 1 }
+        await refreshEditablePlaylists()
+        if !changed, homeFailed { refreshTick += 1 }
+    }
+
+    /// Brings the liked songs' index up to date in the background.
+    func refreshLikedSongs() {
+        likedSongs.refresh(libraryProviders.filter { $0.capabilities.contains(.like) }) { [weak self] id, asked in
+            // The list is newer than these answers.
+            guard let self, self.likedSongs.isComplete(id) else { return }
+            self.likeAnswers = self.likeAnswers.filter { !$0.key.hasPrefix(id.rawValue + ":") || $0.value.date > asked }
+            self.syncLikeCommand()
+        }
+    }
+
+    /// The listener's own playlists on each service, offered in Add to Playlist next to Songless Playlists.
+    private func refreshEditablePlaylists() async {
+        let services = libraryProviders.filter { $0.capabilities.contains(.playlistEditing) }
+        let accounts = signedInAccounts
+        let tasks = services.map { provider in (provider.id, Task { await Self.ownPlaylists(provider) }) }
+        var editable: [ProviderID: [Playlist]] = [:]
+        playlistsFailed = []
+        for (id, task) in tasks {
+            let (found, whole) = await task.value
+            if !whole { playlistsFailed.insert(id) }
+            // Kept when the service didn't answer, unless they are another account's.
+            let known = playlistsOf[id] == accounts[id] ? editablePlaylists[id] ?? [] : []
+            let lists = whole || found.count > known.count ? found : known
+            if !lists.isEmpty { editable[id] = lists }
+        }
+        playlistsOf = accounts
+        editablePlaylists = editable
+    }
+
+    /// One service's playlists the listener can add songs to (at most five pages), and whether every page answered.
+    private static func ownPlaylists(_ provider: any MusicProvider) async -> (found: [Playlist], whole: Bool) {
+        var found: [Playlist] = []
+        var continuation: String?
+        var pages = 0
+        repeat {
+            guard let page = try? await provider.library(.playlists, continuation: continuation) else { return (found, false) }
+            for case .playlist(let p) in page.items where p.isEditable { found.append(p) }
+            continuation = page.continuation
+            pages += 1
+        } while continuation != nil && pages < 5
+        return (found, true)
+    }
+
+    /// The connection is back: whatever didn't load for the lack of it is tried again, once.
+    func cameOnline() {
+        Task {
+            // The route is there a moment before requests go through.
+            try? await Task.sleep(for: .seconds(1))
+            currentTrackChanged()
+            if !likedSongs.failed.isEmpty { refreshLikedSongs() }
+            if !playlistsFailed.isEmpty { await refreshEditablePlaylists() }
+            if homeFailed { refreshTick += 1 }
+        }
     }
 
     func signOut(_ id: ProviderID) {
@@ -1341,4 +1667,6 @@ struct LaunchOptions {
 struct MixPrompt: Identifiable {
     let id = UUID()
     var item: MediaItem?
+    /// Songs picked one by one, instead of an item.
+    var tracks: [Track] = []
 }

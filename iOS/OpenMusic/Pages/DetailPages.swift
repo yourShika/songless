@@ -117,12 +117,15 @@ private struct CoverColors: ViewModifier {
 struct AlbumPage: View {
     let album: Album
     @Environment(AppModel.self) private var model
+    /// The title as loaded, for an album opened from a link (it comes without one).
+    @State private var loadedTitle = ""
 
     var body: some View {
         Loader(key: "album:\(album.id)") { try await load() } content: { detail in
             AlbumContent(origin: detail)
+                .onAppear { loadedTitle = detail.album.title }
         }
-        .navigationTitle(album.title)
+        .navigationTitle(album.title.isEmpty ? loadedTitle : album.title)
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -298,16 +301,22 @@ private struct AlbumContent: View {
 struct PlaylistPage: View {
     let playlist: Playlist
     @Environment(AppModel.self) private var model
+    /// The playlist as loaded, for one opened from a link (it comes without a name).
+    @State private var loaded: Playlist?
 
     var body: some View {
+        let shown = playlist.title.isEmpty ? loaded ?? playlist : playlist
         Loader(key: "playlist:\(playlist.id)") { try await load() } content: { detail in
             PlaylistContent(detail: detail)
+                .onAppear { loaded = detail.playlist }
         }
-        .navigationTitle(playlist.title)
+        .navigationTitle(shown.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu { ItemMenu(item: .playlist(playlist)) } label: { Label("More", systemImage: "ellipsis") }
+            if !shown.title.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu { ItemMenu(item: .playlist(shown)) } label: { Label("More", systemImage: "ellipsis") }
+                }
             }
         }
     }
@@ -325,8 +334,13 @@ private struct PlaylistContent: View {
     @Environment(\.colorScheme) private var scheme
     @State private var palette: ArtworkPalette?
     @State private var more: [Track] = []
+    /// Where the songs in `more` are in the whole playlist, and how many entries the pages so far listed.
+    @State private var morePlaces: [String: Int] = [:]
+    @State private var entries = 0
     @State private var continuation: String?
     @State private var loadingMore = false
+    /// The next page didn't load, also when asked for again: the page's end says so and offers Try Again.
+    @State private var restFailed = false
     /// Songs taken out of the playlist here (the page doesn't load again for it).
     @State private var removed: Set<String> = []
     @State private var reordering = false
@@ -335,7 +349,7 @@ private struct PlaylistContent: View {
 
     var body: some View {
         let playlist = detail.playlist
-        let tracks = (reordered ?? (detail.tracks + more)).filter { !removed.contains($0.id) }
+        let tracks = self.tracks
         let own = model.editablePlaylists[playlist.provider]?.contains { $0.id == playlist.id } == true
         let tint = PageTint(palette: palette, scheme: scheme)
         let context = PlaybackContext.playlist(playlist)
@@ -360,8 +374,8 @@ private struct PlaylistContent: View {
                 )
                 .padding(.horizontal, Metrics.gutter)
                 .padding(.bottom, 12)
-                // The songs loaded so far; Download in the ⋯ menu fetches every page.
-                CollectionDownloadRow(tracks: tracks, collection: .item(.playlist(playlist)))
+                CollectionDownloadRow(tracks: tracks, collection: .item(.playlist(playlist)), isPartial: continuation != nil,
+                                      total: playlist.trackCount, rest: { await loadRest(asking: $0) })
                     .padding(.horizontal, Metrics.gutter)
                     .padding(.bottom, 4)
                 HStack(spacing: 22) {
@@ -389,6 +403,7 @@ private struct PlaylistContent: View {
                         }
                         .padding(.vertical, 5)
                         .padding(.horizontal, Metrics.gutter)
+                        .modifier(SwipeToRemove(remove: own ? { remove(track, from: playlist) } : nil))
                         if flowOn {
                             FlowSongLine(track: track, next: i + 1 < tracks.count ? tracks[i + 1] : nil)
                                 .padding(.leading, Metrics.gutter + 60)
@@ -398,14 +413,36 @@ private struct PlaylistContent: View {
                     }
                     .onAppear { if i == tracks.count - 1 { loadMore() } }
                 }
-                if loadingMore { ProgressView().frame(maxWidth: .infinity).padding() }
+                if loadingMore {
+                    ProgressView().frame(maxWidth: .infinity).padding()
+                } else if restFailed, continuation != nil {
+                    VStack(spacing: 10) {
+                        Text("The rest couldn't be loaded.").foregroundStyle(.secondaryText)
+                        Button("Try Again") {
+                            restFailed = false
+                            loadMore()
+                        }
+                        .buttonStyle(.glass)
+                    }
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity)
+                    .padding()
+                }
             }
             .padding(.bottom, 32)
         }
         .modifier(CoverColors(artwork: playlist.artwork, palette: $palette))
+        .environment(\.openPlaylist, .service(playlist.id))
         .tint(tint.accent)
         .collapsingTitle(playlist.title, after: CoverHeader.artworkSide(short: isShortScreen) + 60)
-        .onAppear { if continuation == nil, more.isEmpty { continuation = detail.continuation } }
+        .onAppear { if continuation == nil, more.isEmpty, reordered == nil { continuation = detail.continuation } }
+        // Loaded again: the first page is the new one, and the pages after it stay.
+        .onChange(of: detail) { _, new in
+            let first = Set(new.tracks.map(\.id))
+            more.removeAll { first.contains($0.id) }
+            restFailed = false
+            if more.isEmpty, reordered == nil { continuation = new.continuation }
+        }
         .sheet(isPresented: $reordering) {
             ServicePlaylistOrderSheet(playlist: playlist) { order in
                 reordered = order
@@ -415,29 +452,84 @@ private struct PlaylistContent: View {
         }
     }
 
+    /// The songs loaded so far, without the ones removed here.
+    private var tracks: [Track] {
+        (reordered ?? (detail.tracks + more)).filter { !removed.contains($0.id) }
+    }
 
     private func remove(_ track: Track, from playlist: Playlist) {
+        let place = place(of: track)
         withAnimation { _ = removed.insert(track.id) }
         Task {
-            if await !model.remove(track, fromServicePlaylist: playlist) {
+            let gone = await model.remove(track, fromServicePlaylist: playlist, at: place) {
                 withAnimation { _ = removed.remove(track.id) }
             }
+            if !gone { withAnimation { _ = removed.remove(track.id) } }
         }
     }
 
+    /// The song's place in the playlist as it is now on the service, entries the page leaves out and songs removed here
+    /// counted, so Undo puts it back there.
+    private func place(of track: Track) -> Int? {
+        var places = morePlaces
+        if let reordered {
+            places = Dictionary(reordered.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        } else {
+            for (i, song) in detail.tracks.enumerated() {
+                places[song.id] = detail.positions.flatMap { $0.indices.contains(i) ? $0[i] : nil } ?? i
+            }
+        }
+        guard let place = places[track.id] else { return nil }
+        return place - removed.filter { id in places[id].map { $0 < place } ?? false }.count
+    }
+
+    /// The next page, as the list scrolls to its end.
     private func loadMore() {
-        guard let token = continuation, !loadingMore, let provider = model.provider(detail.playlist.provider) else { return }
+        guard continuation != nil, !loadingMore, !restFailed else { return }
         loadingMore = true
         Task {
-            if let page = try? await provider.playlistTracks(continuation: token) {
-                let seen = Set((detail.tracks + more).map(\.id))
-                more += page.items.filter { !seen.contains($0.id) }
-                continuation = page.continuation
-            } else {
-                continuation = nil
-            }
+            _ = await loadPage()
             loadingMore = false
         }
+    }
+
+    /// Loads one more page into the list, trying again when it fails. Its token stays when it keeps failing.
+    private func loadPage() async -> Bool {
+        guard let token = continuation, let provider = model.provider(detail.playlist.provider) else { return false }
+        do {
+            let page = try await Retry.run { try await provider.playlistTracks(continuation: token) }
+            guard continuation == token else { return true }
+            let seen = Set((detail.tracks + more).map(\.id))
+            let base = max(entries, detail.entryCount ?? detail.tracks.count)
+            for (i, song) in page.items.enumerated() where !seen.contains(song.id) {
+                more.append(song)
+                morePlaces[song.id] = page.positions.flatMap { $0.indices.contains(i) ? $0[i] : nil } ?? base + i
+            }
+            entries = base + (page.entryCount ?? page.items.count)
+            continuation = page.continuation == token ? nil : page.continuation
+            restFailed = false
+            return true
+        } catch {
+            if !Task.isCancelled, continuation == token { restFailed = true }
+            return false
+        }
+    }
+
+    /// Loads every page left into the list and returns all its songs. When that fails: nil, or with `asking` the part
+    /// that loaded if the listener takes it.
+    private func loadRest(asking: Bool) async -> [Track]? {
+        while loadingMore {
+            try? await Task.sleep(for: .milliseconds(150))
+            if Task.isCancelled { return nil }
+        }
+        loadingMore = true
+        var pages = 0
+        while continuation != nil, pages < AppModel.maxPlaylistPages, await loadPage() { pages += 1 }
+        loadingMore = false
+        guard continuation != nil else { return tracks }
+        guard asking else { return nil }
+        let part = AppModel.TrackList(tracks: tracks, isPartial: true, total: detail.playlist.trackCount)
+        return await model.confirmed(part) ? part.tracks : nil
     }
 }
 
