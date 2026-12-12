@@ -26,6 +26,19 @@ public sealed class LibraryTwoDevicesTests : IDisposable
         private readonly Dictionary<(string, string), (long Revision, SharedRecord Record)> _records = [];
         private long _revision;
 
+        /// <summary>Its library is started again: library.json was lost.</summary>
+        public void Reset()
+        {
+            _records.Clear();
+            _revision = 0;
+            if (Id is not null) Id += "'";
+        }
+
+        /// <summary>Null: a hub from before.</summary>
+        public string? Id { get; set; } = "library";
+
+        public int Count(string collection) => _records.Keys.Count(k => k.Item1 == collection);
+
         public void Put(string device, IEnumerable<SharedRecord> records)
         {
             foreach (var r in records)
@@ -59,7 +72,14 @@ public sealed class LibraryTwoDevicesTests : IDisposable
         /// <summary>Gets what's new and sends what the hub lacks, like HubService.</summary>
         public Device Meet()
         {
-            var (revision, records) = test._hub.Since(Sync.Revision);
+            var since = Sync.Revision;
+            var (revision, records) = test._hub.Since(since);
+            if (revision < since) (revision, records) = test._hub.Since(0);
+            if (Sync.Answered(since, revision, test._hub.Id))
+            {
+                (revision, records) = test._hub.Since(0);
+                Assert.False(Sync.Answered(0, revision, test._hub.Id));
+            }
             Sync.Apply(records);
             if (Sync.NeedsEverything)
             {
@@ -68,6 +88,7 @@ public sealed class LibraryTwoDevicesTests : IDisposable
             }
             Assert.Equal(0, Sync.GiveUpOnParts());
             Sync.SetRevision(revision);
+            Sync.CaughtUp();
             foreach (var batch in Sync.PendingMixes(out _, test.HubNow).Concat(Sync.PendingPlays()))
             {
                 test._hub.Put(name, batch);
@@ -185,6 +206,55 @@ public sealed class LibraryTwoDevicesTests : IDisposable
         c.Sync.Apply(records);
         Assert.False(c.Sync.NeedsEverything);
         Assert.Equal(9001, c.Mixes.Get(id)!.Tracks.Count);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AHubThatStartedAgainGetsEverythingOnceMore(bool tellsItsId)
+    {
+        if (!tellsItsId) _hub.Id = null;
+        var a = Open("a");
+        var b = Open("b");
+        var road = a.Mixes.Create("Road", List("1 2 3")).Id;
+        var gone = a.Mixes.Create("Gone", List("9")).Id;
+        var large = a.Mixes.Create("Everything", T.MakeTracks(9000, "s")).Id;
+        a.Plays.Record(new PlayedTrack(Song("p"), _now));
+        a.Plays.Record(new PlayedTrack(Song("q"), _now.AddHours(1)));
+        a.Meet();
+        b.Meet();
+        Later();
+        a.Mixes.Delete(gone);
+        a.Plays.Forget([new PlayedTrack(Song("q"), _now.AddHours(1).AddSeconds(-60))]);
+        a.Meet();
+        Assert.Empty(a.Sync.PendingMixes(out _).Concat(a.Sync.PendingPlays()));
+        var (plays, parts) = (_hub.Count("play"), _hub.Count(MixRecords.PartCollection));
+
+        _hub.Reset();
+        Later();
+        // Both changed the playlist in the meantime: still merged, whatever the hub lost.
+        a.Mixes.Add([Song("x")], road);
+        Later();
+        b.Mixes.Add([Song("y")], road);
+        // Songless was closed between the catch-up and sending: the next start finds out again.
+        var (since, all) = (a.Sync.Revision, _hub.Since(0));
+        a.Sync.Answered(since, all.Revision, _hub.Id);
+        a.Sync.SetRevision(all.Revision);
+        a = a.Start();
+        // A hub that doesn't tell its library's id has to be met before its revisions pass the old ones.
+        if (!tellsItsId) b.Sync.SetRevision(b.Sync.Revision + 100);
+        a.Meet();
+        Assert.Equal(3, _hub.Count("mix"));
+        Assert.Equal((plays, parts), (_hub.Count("play"), _hub.Count(MixRecords.PartCollection)));
+        b.Meet();
+        a.Meet();
+        Assert.Equal("1 2 3 x y", a.Songs(road));
+        Assert.Equal("1 2 3 x y", b.Songs(road));
+        Assert.Null(b.Mixes.Get(gone));
+        Assert.Single(b.Plays.Plays);
+        Assert.Equal(9000, Open("c").Meet().Mixes.Get(large)!.Tracks.Count);
+        Assert.Empty(a.Meet().Sync.PendingMixes(out _).Concat(a.Sync.PendingPlays()));
+        Assert.Empty(b.Meet().Sync.PendingMixes(out _).Concat(b.Sync.PendingPlays()));
     }
 
     /// <summary>A change as an app from before parts sends it: without <c>base</c>, from the copy it has.</summary>

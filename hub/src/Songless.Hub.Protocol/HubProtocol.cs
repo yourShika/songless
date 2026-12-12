@@ -90,6 +90,9 @@ public static class LibraryRecords
     /// <summary>The record in <see cref="Plays"/> that clears the statistics: every play up to its data's
     /// <c>before</c> (Unix ms) is gone, on the hub too.</summary>
     public const string ClearedId = "cleared";
+    /// <summary>What a device measured in a song and any other can measure again: the first to go when the hub is
+    /// full.</summary>
+    public static readonly IReadOnlySet<string> Measurements = new HashSet<string>(StringComparer.Ordinal) { "beats", "silence" };
 }
 
 /// <summary>Error codes carried in <c>error</c> messages and HTTP error bodies.</summary>

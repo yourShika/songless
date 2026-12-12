@@ -390,7 +390,7 @@ internal sealed class HubEngine
             if (record.UpdatedAt <= 0) throw Validation.Bad("updatedAt is required");
             if (!record.Deleted && record.Data is not { ValueKind: JsonValueKind.Object or JsonValueKind.Array })
                 throw Validation.Bad("data is required unless deleted");
-            if (record.Data is { } element && element.GetRawText().Length > LibraryStore.MaxRecordBytes)
+            if (record.Data is { } element && LibraryStore.DataBytes(element) > LibraryStore.MaxRecordBytes)
                 throw Validation.Bad("a record's data is too large");
         }
         var applied = _library.Apply(data.Records, session.DeviceId!, Now);

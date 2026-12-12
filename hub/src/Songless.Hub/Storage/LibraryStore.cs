@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Songless.Hub.Protocol;
@@ -7,6 +8,8 @@ namespace Songless.Hub.Storage;
 internal sealed class LibraryFile
 {
     public int Version { get; set; } = 1;
+    /// <summary>Which library this is (<see cref="LibrarySyncResult.Library"/>). A file from before gets one.</summary>
+    public string? Id { get; set; }
     public long Revision { get; set; }
     public List<LibraryRecord> Records { get; set; } = [];
 }
@@ -18,9 +21,10 @@ internal sealed class LibraryFile
 internal sealed class LibraryStore
 {
     public const string FileName = "library.json";
-    /// <summary>Records kept at most (removals included); past it the oldest removals go first, then the oldest records.</summary>
+    /// <summary>Records kept at most (removals included); past it the oldest removals go first, then the oldest measurements
+    /// (<see cref="LibraryRecords.Measurements"/>), then the oldest records.</summary>
     public const int MaxRecords = 200_000;
-    /// <summary>One record's data, serialised.</summary>
+    /// <summary>One record's data, serialised, in bytes.</summary>
     public const int MaxRecordBytes = 512 * 1024;
     public const int MaxCollectionLength = 32;
     public const int MaxIdLength = 256;
@@ -34,6 +38,7 @@ internal sealed class LibraryStore
     /// <summary>Plays up to this second were cleared (the marker <see cref="LibraryRecords.ClearedId"/>); 0 for never.</summary>
     private long _playsCleared;
 
+    public string Id { get; private set; } = Guid.NewGuid().ToString("N");
     public long Revision { get; private set; }
     public bool Dirty { get; private set; }
 
@@ -47,6 +52,8 @@ internal sealed class LibraryStore
         {
             var file = JsonSerializer.Deserialize(File.ReadAllText(store._path), LibraryJsonContext.Default.LibraryFile) ?? new LibraryFile();
             store.Revision = file.Revision;
+            if (file.Id is { Length: > 0 } id) store.Id = id;
+            else store.Dirty = true;
             foreach (var record in file.Records) store._records[(record.Collection, record.Id)] = record;
             // A hub from before only stored the marker, as it came.
             if (store._records.TryGetValue((LibraryRecords.Plays, LibraryRecords.ClearedId), out var marker))
@@ -161,6 +168,7 @@ internal sealed class LibraryStore
             Records = page,
             Revision = page.Count > 0 ? page[^1].Revision : since,
             More = newer.Count > page.Count,
+            Library = Id,
         };
     }
 
@@ -174,7 +182,7 @@ internal sealed class LibraryStore
         var bytes = 0;
         foreach (var record in records)
         {
-            var size = 200 + record.Collection.Length + record.Id.Length + (record.Data?.GetRawText().Length ?? 0);
+            var size = SentBytes(record);
             if (page.Count > 0 && (page.Count >= limit || bytes + size > PageBytes))
             {
                 yield return page;
@@ -187,16 +195,24 @@ internal sealed class LibraryStore
         if (page.Count > 0) yield return page;
     }
 
+    /// <summary>The bytes a record takes in a message. Not its characters: a Japanese or Cyrillic text is up to three times as
+    /// long in UTF-8, and devices close the connection over a message of more than 1 MiB.</summary>
+    private static int SentBytes(LibraryRecord record) => JsonSerializer.SerializeToUtf8Bytes(record, HubProtocol.Json).Length + 1;
+
+    /// <summary>The bytes of a record's data.</summary>
+    public static int DataBytes(JsonElement data) => Encoding.UTF8.GetByteCount(data.GetRawText());
+
     private void Trim()
     {
         if (_records.Count <= MaxRecords) return;
-        var drop = _records.Values.Where(r => r is not { Collection: LibraryRecords.Plays, Id: LibraryRecords.ClearedId }).OrderBy(r => r.Deleted ? 0 : 1).ThenBy(r => r.Revision).Take(_records.Count - MaxRecords).ToList();
+        var drop = _records.Values.Where(r => r is not { Collection: LibraryRecords.Plays, Id: LibraryRecords.ClearedId })
+            .OrderBy(r => r.Deleted ? 0 : LibraryRecords.Measurements.Contains(r.Collection) ? 1 : 2).ThenBy(r => r.Revision).Take(_records.Count - MaxRecords).ToList();
         foreach (var record in drop) _records.Remove((record.Collection, record.Id));
     }
 
     public void Save()
     {
-        var file = new LibraryFile { Revision = Revision, Records = _records.Values.OrderBy(r => r.Revision).ToList() };
+        var file = new LibraryFile { Id = Id, Revision = Revision, Records = _records.Values.OrderBy(r => r.Revision).ToList() };
         HubStore.WritePrivateFile(_path, JsonSerializer.SerializeToUtf8Bytes(file, LibraryJsonContext.Default.LibraryFile));
         Dirty = false;
     }

@@ -634,7 +634,12 @@ public sealed partial class HubService
             {
                 var page = await client.LibrarySyncAsync(since);
                 if (!IsCurrent(client, library)) return;
-                library.Answered(since, page.Revision);
+                if (library.Answered(since, page.Revision, page.Library))
+                {
+                    Log.Info("hub: library: the hub started over");
+                    since = 0;
+                    continue;
+                }
                 library.Apply(page.Records.Select(FromHub));
                 received += page.Records.Count;
                 since = page.Revision;
@@ -645,6 +650,7 @@ public sealed partial class HubService
                 everything = true;
                 since = 0;
             }
+            library.CaughtUp();
             if (library.GiveUpOnParts() is > 0 and var missing) Log.Info($"hub: library: {missing} playlist(s) without all of their parts");
             if (received > 0) Log.Info($"hub: library: took {received} change(s) from the other devices");
             await PushLibraryAsync(afterCatchUp: true);

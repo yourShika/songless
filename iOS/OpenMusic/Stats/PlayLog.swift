@@ -83,6 +83,20 @@ final class PlayLog {
         save()
     }
 
+    /// The hub's library was started again: plays, removals and a clear it hasn't got wait to be sent once more.
+    /// - Parameter has: whether the hub has the record with this id.
+    func hubStartedOver(has: (String) -> Bool) {
+        var changed = false
+        for i in plays.indices where plays[i].synced == true && !has(plays[i].id) {
+            plays[i].synced = nil
+            changed = true
+        }
+        if changed { save() }
+        let before = removals
+        removals.hubStartedOver(has: has)
+        if removals != before { saveRemovals() }
+    }
+
     /// Plays from another device (already on the hub). One that was taken out here stays out, unless it was put back
     /// after that.
     func mergeRemote(_ remote: [Play]) {

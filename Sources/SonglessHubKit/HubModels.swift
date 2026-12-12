@@ -456,6 +456,9 @@ public struct HubLibraryPage: Decodable, Sendable {
     public var records: [HubLibraryRecord]
     public var revision: Int64
     public var more: Bool?
+    /// This library's id: another one than before means it was started again, also when the new one's revisions have passed
+    /// the old ones. Nil from a hub from before.
+    public var library: String?
 }
 
 public struct HubLibraryPutResult: Decodable, Sendable {

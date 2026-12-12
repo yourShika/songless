@@ -347,7 +347,7 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 
 | Type | `data` | Reply `ok` data |
 | --- | --- | --- |
-| `library.sync` | `{ since: revision, limit?: 1–500 }` | `{ records, revision, more }` |
+| `library.sync` | `{ since: revision, limit?: 1–500 }` | `{ records, revision, more, library? }` |
 | `library.put` | `{ records: LibraryRecord[] (≤ 500) }` | `{ revision, applied }` |
 | `library.changed` (hub to client) | `{ records, revision }` | |
 
@@ -357,6 +357,10 @@ LibraryRecord = { collection: string(1–32), id: string(1–256), updatedAt: un
 - **Catching up.** After `welcome`, a device sends `library.sync` with the last `revision` it saw (0 the first time)
   and repeats from the reply's `revision` while `more` is true; then it puts what changed on it while it was away.
   A `since` past the hub's counter (the hub's data was reset) returns everything from the start.
+- **A library that was started again** (its file was lost): `library` is the id of the hub's library, a new one for a new
+  library. A device that sees another id than before, or a `revision` lower than the `since` it asked for (hubs from before
+  send no id), reads everything from 0 and then puts the playlists, removals, plays and transitions that didn't come. Until
+  that is done it keeps the old `revision` and id, so one that was closed in between finds out again.
 - **Live.** Every applied put goes to the other online devices as `library.changed` (not back to the sender), in
   pieces under the message limit. Its `revision` is the hub's counter after the put.
 - Collections used by Songless: `mix` (id: the playlist's UUID; data `{ title, tracks: Track[], created, updated,

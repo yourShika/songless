@@ -312,6 +312,8 @@ public sealed partial class LibrarySync
         var knownChanged = false;
         foreach (var record in records)
         {
+            if (_hubHas is { } has && record.Collection is SharedRecords.MixCollection or SharedRecords.PlayCollection or TransitionLedger.Collection)
+                has[(record.Collection, record.Collection == SharedRecords.MixCollection ? record.Id.ToUpperInvariant() : record.Id)] = record.UpdatedAt;
             switch (record.Collection)
             {
                 case MixRecords.PartCollection:
@@ -530,7 +532,7 @@ public sealed partial class LibrarySync
         if (removedPlays.Count > 0 || cleared is not null) _plays.MarkRemovalsSynced(removedPlays, cleared);
     }
 
-    // MARK: State file: { "revision": n, "mixes": { "UUID": unix seconds }, "transitions": { "song:…": unix ms },
+    // MARK: State file: { "revision": n, "library": "the hub's id of it", "mixes": { "UUID": unix seconds }, "transitions": { "song:…": unix ms },
     // "bases": { "UUID": MixSnapshot }, "parts": { "UUID": { "songs": n, "cover": bool } } }
 
     private void Load()
@@ -540,6 +542,7 @@ public sealed partial class LibrarySync
         {
             if (JsonNode.Parse(File.ReadAllText(_statePath)) is not JsonObject root) return;
             if (root["revision"] is JsonValue r && r.TryGetValue<long>(out var revision)) Revision = _keptRevision = revision;
+            _libraryId = _keptLibraryId = SharedRecords.String(root["library"]);
             if (root["mixes"] is JsonObject mixes)
                 foreach (var (key, value) in mixes)
                     if (value is JsonValue v && v.TryGetValue<long>(out var version)) _known[key.ToUpperInvariant()] = version;
@@ -566,7 +569,8 @@ public sealed partial class LibrarySync
         if (_statePath is null) return;
         var mixes = new JsonObject();
         foreach (var (key, version) in _known.OrderBy(p => p.Key, StringComparer.Ordinal)) mixes[key] = version;
-        var root = new JsonObject { ["revision"] = _shared is null ? Revision : _keptRevision, ["mixes"] = mixes };
+        var root = new JsonObject { ["revision"] = _keptRevision, ["mixes"] = mixes };
+        if (_keptLibraryId is not null) root["library"] = _keptLibraryId;
         if (_transitions is not null)
         {
             // Only what the ledger still keeps: a forgotten removal needs no time.

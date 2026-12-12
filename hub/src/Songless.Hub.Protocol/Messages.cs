@@ -306,6 +306,9 @@ public sealed record LibrarySyncResult
     public long Revision { get; init; }
     /// <summary>More records follow: ask again from <c>revision</c>.</summary>
     public bool More { get; init; }
+    /// <summary>This library's id: another one than before means it was started again (its file was lost), also when the new
+    /// one's revisions have passed the old ones. Null from a hub from before.</summary>
+    public string? Library { get; init; }
 }
 
 public sealed record LibraryPutData

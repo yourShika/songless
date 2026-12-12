@@ -96,14 +96,27 @@ final class HubLibrarySync {
         get { seen ?? (UserDefaults.standard.object(forKey: defaultsPrefix + "revision") as? NSNumber)?.int64Value ?? 0 }
         set {
             seen = newValue
+            // Started over and not sent again yet: the old one stays, so the next start finds out once more.
+            guard restart == nil else { return }
             shared.whenSaved { [weak self] in
-                guard let self else { return }
+                guard let self, self.restart == nil else { return }
                 UserDefaults.standard.set(NSNumber(value: newValue), forKey: self.defaultsPrefix + "revision")
             }
         }
     }
     /// `revision` as this run knows it.
     private var seen: Int64?
+    /// The hub's library, as it said last. Kept like `revision`.
+    private var library: String? {
+        get { seenLibrary ?? UserDefaults.standard.string(forKey: defaultsPrefix + "library") }
+        set {
+            seenLibrary = newValue
+            if restart == nil { UserDefaults.standard.set(newValue, forKey: defaultsPrefix + "library") }
+        }
+    }
+    private var seenLibrary: String?
+    /// The hub's library was started again: what came from it since, until the catch-up is through (`caughtUp`).
+    private var restart: HubRestart?
 
     /// The version (seconds) of each playlist the hub has from here or sent here: a playlist newer than that is sent.
     private var known: [String: Int64] {
@@ -133,7 +146,18 @@ final class HubLibrarySync {
                 var since = revision, everything = false
                 while true {
                     let page = try await client.librarySync(since: since)
-                    if page.revision < since { shared.hubStartedOver() }
+                    let other = page.library != nil && library != nil && page.library != library
+                    if other || page.revision < since {
+                        shared.hubStartedOver()
+                        restart = HubRestart()
+                        memory.parts = [:]
+                    }
+                    library = page.library ?? library
+                    // This page left out what is older in the new library.
+                    if other, page.revision >= since, since > 0 {
+                        since = 0
+                        continue
+                    }
                     apply(page.records, me: client.deviceId)
                     since = page.revision
                     // While everything is fetched once more, what was seen before stays seen.
@@ -149,6 +173,7 @@ final class HubLibrarySync {
                     diag("hub", "library: \(inbox.incomplete.count) playlist(s) without all of their parts")
                     inbox.giveUp()
                 }
+                caughtUp()
                 try await push(client)
             } catch {
                 diag("hub", "library sync: \(error.localizedDescription)")
@@ -160,6 +185,23 @@ final class HubLibrarySync {
             }
             if sharedWaits { await readShared(client) }
         }
+    }
+
+    /// Everything the hub has is here. After its library was started again, the playlists, plays and transitions that
+    /// didn't come from it are sent once more; it drops what it has already, so nothing is there twice.
+    private func caughtUp() {
+        guard let restart else { return }
+        self.restart = nil
+        diag("hub", "library: the hub started over; sending what it doesn't have")
+        let before = memory
+        let mixes = restart.stillKnown(known, in: HubMixRecords.collection, unit: 1000)
+        memory.bases = memory.bases.filter { mixes[$0.key] == known[$0.key] }
+        known = mixes
+        saveMemory(since: before)
+        knownTransitions = restart.stillKnown(knownTransitions, in: TransitionLedger.collection)
+        model?.playLog.hubStartedOver { restart.has("play", id: $0) }
+        library = seenLibrary
+        revision = seen ?? 0
     }
 
     /// Another device changed something.
@@ -197,6 +239,10 @@ final class HubLibrarySync {
         var knownTransitions = self.knownTransitions
         let before = memory
         for record in records {
+            if restart != nil {
+                restart?.took(record.collection, id: record.collection == HubMixRecords.collection ? record.id.uppercased() : record.id,
+                              at: record.updatedAt)
+            }
             switch record.collection {
             case HubMixRecords.partCollection:
                 if let (mix, key) = HubMixRecords.part(record) {
@@ -446,7 +492,7 @@ extension Mix {
 
 /// Every play up to then was taken out of the statistics (Clear › History and Statistics): a `play` record of its own.
 private struct SharedPlaysCleared: Codable {
-    static let id = "cleared"
+    static let id = PlayRemovals.clearedID
     /// Unix ms.
     var before: Int64
 }

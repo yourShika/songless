@@ -1,0 +1,27 @@
+import Foundation
+
+/// The hub's library was started again (its revision is lower than the one seen before): what came from it since, so what
+/// it doesn't have any more is sent once more. Until the catch-up is through, the versions known before stay: a playlist
+/// changed on two devices is still merged with them. Windows: `LibrarySync.CaughtUp`.
+public struct HubRestart: Sendable, Equatable {
+    private var times: [String: Int64] = [:]
+
+    public init() {}
+
+    public mutating func took(_ collection: String, id: String, at time: Int64) {
+        times["\(collection)/\(id)"] = time
+    }
+
+    public func has(_ collection: String, id: String) -> Bool { times["\(collection)/\(id)"] != nil }
+
+    /// What the hub is known to have of a collection after all: the time (or version) of each record that came, when it is
+    /// earlier than the one known before. One that didn't come isn't there.
+    /// - Parameter unit: the milliseconds one step of `known` stands for (1000 for versions in seconds).
+    public func stillKnown(_ known: [String: Int64], in collection: String, unit: Int64 = 1) -> [String: Int64] {
+        var still: [String: Int64] = [:]
+        for (id, version) in known {
+            if let time = times["\(collection)/\(id)"] { still[id] = min(version, time / unit) }
+        }
+        return still
+    }
+}

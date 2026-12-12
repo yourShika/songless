@@ -247,6 +247,36 @@ private func date(_ seconds: Int64) -> Date { Date(timeIntervalSince1970: TimeIn
 
     private func short(_ id: String) -> String { id.replacingOccurrences(of: "youtubeMusic:", with: "") }
 
+    @Test func aHubThatStartedAgainGetsRemovalsItDoesNotHave() {
+        var removals = PlayRemovals()
+        let log = [play("a@1000"), play("b@2000")]
+        removals.remove([log[0]], now: date(5000))
+        removals.remove([log[1]], now: date(5000))
+        removals.markSynced(removals.unsynced)
+        #expect(removals.unsynced.isEmpty)
+        let there = log[0].id
+        removals.hubStartedOver { $0 == there }
+        #expect(removals.unsynced.map(\.id) == [log[1].id])
+        #expect(removals.unsyncedClear == nil)
+
+        removals.clear([], now: date(6000))
+        removals.markClearSynced(6000)
+        removals.hubStartedOver { _ in true }
+        #expect(removals.unsyncedClear == nil)
+        removals.hubStartedOver { _ in false }
+        #expect(removals.unsyncedClear == 6000)
+    }
+
+    @Test func whatTheNewLibraryHasIsStillKnown() {
+        var restart = HubRestart()
+        restart.took("mix", id: "A", at: 5_000)
+        restart.took("mix", id: "B", at: 4_000)
+        restart.took("play", id: "C", at: 4_000)
+        #expect(restart.stillKnown(["A": 5, "B": 9, "C": 7], in: "mix", unit: 1000) == ["A": 5, "B": 4])
+        #expect(restart.has("play", id: "C"))
+        #expect(!restart.has("mix", id: "C"))
+    }
+
     @Test func removalsAsTheSharedCasesSay() throws {
         let cases = try JSONDecoder().decode(Cases.self, from: fixture("play-removals")).cases
         #expect(cases.count >= 12)

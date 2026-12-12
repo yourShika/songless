@@ -209,6 +209,21 @@ public sealed class PlayLog
         if (Removals.Unsynced.Count > 0) LocalChanged?.Invoke();
     }
 
+    /// <summary>The hub's library was started again: plays, removals and a clear it hasn't got wait to be sent once more.</summary>
+    /// <param name="has">Whether the hub has the record with this id.</param>
+    public void HubStartedOver(Func<string, bool> has)
+    {
+        var changed = false;
+        for (var i = 0; i < _plays.Count; i++)
+        {
+            if (_plays[i].Synced != true || has(_plays[i].Id)) continue;
+            _plays[i] = _plays[i] with { Synced = null };
+            changed = true;
+        }
+        if (changed) Save();
+        if (Removals.HubStartedOver(has)) SaveRemovals();
+    }
+
     /// <summary>The hub has these removals now (ids and when they were removed), and the clear up to <paramref name="clear"/>.</summary>
     public void MarkRemovalsSynced(IEnumerable<(string Id, long At)> removed, long? clear)
     {
