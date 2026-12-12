@@ -251,6 +251,8 @@ public final class PlayerController {
     @ObservationIgnored private var syncAtEnd = false
     /// The song is to play, but waits, silent, for the moment it starts everywhere.
     @ObservationIgnored private var syncWaits = false
+    /// Stopped on this device alone (`pauseHere`): silent through the group's next songs too, until Play.
+    @ObservationIgnored private var syncHeld = false
     /// The song is loading or being put in place, and where it was asked for meanwhile.
     @ObservationIgnored private var syncLoads = false
     @ObservationIgnored private var syncPlace: TimeInterval?
@@ -755,7 +757,10 @@ public final class PlayerController {
             if !queue.isEmpty { startEntry(at: 0) }
             return
         }
-        if let syncGate { return syncGate.resumes() }
+        if let syncGate {
+            syncHeld = false
+            return syncGate.resumes()
+        }
         if pendingRadioAdvance != nil {
             // The listener already moved past this track; play the next one once radio delivers it.
             pendingRadioAdvance = true
@@ -1951,6 +1956,7 @@ extension PlayerController {
         syncGate = nil
         let waited = syncWaits, loads = syncLoads
         syncWaits = false
+        syncHeld = false
         syncLoads = false
         let place = syncPlace ?? currentTime
         syncPlace = nil
@@ -1988,7 +1994,7 @@ extension PlayerController {
         currentIndex = nil
         if repeatMode != mode { repeatMode = mode }
         notify(.queue)
-        ordered { startEntry(at: index, startAt: max(0, position), autoplay: plays) }
+        ordered { startEntry(at: index, startAt: max(0, position), autoplay: plays && !syncHeld) }
     }
 
     /// The group's queue around the song that stays.
@@ -2003,6 +2009,7 @@ extension PlayerController {
     /// The loaded song ready at another place, silent.
     public func syncCue(at position: TimeInterval, plays: Bool) {
         guard let i = currentIndex else { return }
+        let plays = plays && !syncHeld
         syncWaits = plays
         loadAutoplays = plays
         if syncLoads || pendingLoad != nil || searchesStandIn {
@@ -2032,7 +2039,7 @@ extension PlayerController {
 
     /// The song cued at `position` is heard in `delay` seconds.
     public func syncStart(at position: TimeInterval, in delay: TimeInterval) {
-        guard !syncLoads, let engine = activeEngine as? any TimedPlaybackEngine else { return }
+        guard !syncHeld, !syncLoads, let engine = activeEngine as? any TimedPlaybackEngine else { return }
         waitHere(plays: true)
         engine.play(at: position, in: delay)
     }
@@ -2056,6 +2063,7 @@ extension PlayerController {
     /// Without a group the same as `pause()`.
     public func pauseHere() {
         guard syncGate != nil else { return pause() }
+        syncHeld = true
         syncWaits = false
         loadAutoplays = false
         activeEngine?.pause()
@@ -2095,7 +2103,9 @@ extension PlayerController {
         syncLoads = syncGate != nil
         guard let syncGate else { return }
         syncWaits = plays
-        if !syncOrdered { syncGate.starts(index, position: position, plays: plays, atEnd: syncAtEnd) }
+        guard !syncOrdered else { return }
+        syncHeld = false
+        syncGate.starts(index, position: position, plays: plays, atEnd: syncAtEnd)
     }
 
     private func checkSync(_ engine: any PlaybackEngine, _ track: Track) throws {

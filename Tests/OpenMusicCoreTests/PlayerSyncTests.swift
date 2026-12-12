@@ -97,6 +97,14 @@ import Testing
         player.syncStart(at: 60, in: 0.4)
         player.pauseHere()
         #expect(player.state == .paused && gate.log.last == "resumes")
+        // Nor does the group's next song start here meanwhile, until Play.
+        player.syncCue(at: 90, plays: true)
+        await settle()
+        player.syncStart(at: 90, in: 0.4)
+        #expect(player.state == .paused && engine.starts == [60, 60] && gate.log.last == "loaded")
+        player.resume()
+        player.syncStart(at: 90, in: 0.4)
+        #expect(player.state == .playing && engine.starts.last == 90)
     }
 
     @Test func theGroupsSongsAreTakenWithoutTellingIt() async {
