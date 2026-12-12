@@ -7,6 +7,9 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.117.04** · 2026-12-12 · Fix: German: the sleep timer's "End of Song" now reads "Ende des Songs"
+- **1.117.03** · 2026-12-12 · Fix: The Lock Screen shows the right position when Skip Silence starts a song later
+- **1.117.02** · 2026-12-12 · Fix: Music started by a link before the hub is connected now pauses the device that was playing
 - **1.117.01** · 2026-12-12 · Fix: Saving a shared lyrics picture to Photos now has the permission text iOS asks for
 - **1.117.00** · 2026-12-12 · New: Share as Picture: a card with a song's cover, title, artist and colors, as a story or a square, from the song's menu
 - **1.116.00** · 2026-12-12 · New: Your Songless playlists, downloaded albums and most played artists show up in the iPhone's search (can be switched off)
@@ -235,6 +238,8 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.103.02** · 2026-12-12 · Fix: German: the sleep timer's "End of Song" now reads "Ende des Songs"
+- **1.103.01** · 2026-12-12 · Fix: The keys for Like, Shuffle and Repeat, also the global hotkeys, act on the song in the bar when it shows another device, instead of this PC's hidden song
 - **1.103.00** · 2026-12-12 · New: songless://volume?level=40 sets the volume from a shortcut or a Stream Deck
 - **1.102.00** · 2026-12-12 · New: Share as Picture: a card with a song's cover, title, artist and colors, as a story or a square, from the song's menu
 - **1.101.00** · 2026-12-12 · New: Many more songless:// links: sleep timer, liked songs, downloads, radio, shuffle, repeat, Flow, Private Session and play by name, with recipes on the help page

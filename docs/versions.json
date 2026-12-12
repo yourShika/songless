@@ -3318,5 +3318,45 @@
   "kind": "feature",
   "commit": "",
   "text": "songless://volume?level=40 sets the volume from a shortcut or a Stream Deck"
+ },
+ {
+  "app": "windows",
+  "version": "1.103.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The keys for Like, Shuffle and Repeat, also the global hotkeys, act on the song in the bar when it shows another device, instead of this PC's hidden song"
+ },
+ {
+  "app": "ios",
+  "version": "1.117.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Music started by a link before the hub is connected now pauses the device that was playing"
+ },
+ {
+  "app": "ios",
+  "version": "1.117.03",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The Lock Screen shows the right position when Skip Silence starts a song later"
+ },
+ {
+  "app": "ios",
+  "version": "1.117.04",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "German: the sleep timer's \"End of Song\" now reads \"Ende des Songs\""
+ },
+ {
+  "app": "windows",
+  "version": "1.103.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "German: the sleep timer's \"End of Song\" now reads \"Ende des Songs\""
  }
 ]
