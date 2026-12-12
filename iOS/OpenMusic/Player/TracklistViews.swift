@@ -206,7 +206,7 @@ private struct TracklistSongPage: View {
             if let length = track.duration { Text(verbatim: Scrubber.format(length)).font(.footnote.monospacedDigit()).foregroundStyle(.secondaryText) }
             Menu {
                 AddToMixMenu(item: .track(track))
-                Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.player.playNext([track]) }
+                Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { model.playNext(.track(track)) }
             } label: {
                 Image(systemName: "plus.circle").font(.title3).frame(width: 44, height: 44).contentShape(.rect)
             }
