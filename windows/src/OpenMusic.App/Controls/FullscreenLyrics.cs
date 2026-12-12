@@ -12,8 +12,8 @@ namespace OpenMusic.App.Controls;
 
 /// <summary>
 /// Full-screen lyrics (F11, or the button in Now Playing): the cover, the song and its progress and controls on the
-/// left, the synced lyrics in big type on the right, over the song's colors and, when it has one, its Canvas clip. A
-/// song without lyrics has the middle to itself.
+/// left, the synced lyrics in big type on the right, over the song's colors and, when it has one, its Canvas clip. The
+/// cover stays on the left for a song without lyrics too.
 /// Esc or F11 leaves. The shell puts it over everything and switches the window to full screen while it shows.
 /// </summary>
 internal sealed partial class FullscreenLyrics : Grid
@@ -41,6 +41,7 @@ internal sealed partial class FullscreenLyrics : Grid
     private readonly StackPanel _side = new() { VerticalAlignment = VerticalAlignment.Center, Spacing = 4 };
     private Uri? _coverUrl;
     private bool _alone;
+    private Button? _play;
     private readonly CanvasLayer _canvas;
     private readonly PlayerViewModel _player = App.Services.PlayerViewModel;
 
@@ -114,6 +115,7 @@ internal sealed partial class FullscreenLyrics : Grid
         };
         AutomationProperties.SetAutomationId(play, "FullscreenPlayPause");
         transport.Children.Add(play);
+        _play = play;
         transport.Children.Add(Transport("\uE893", Strings.T("Next"), _player.NextCommand));
         _repeat.Click += (_, _) => _player.CycleRepeat();
         AutomationProperties.SetAutomationId(_repeat, "FullscreenRepeat");
@@ -200,6 +202,13 @@ internal sealed partial class FullscreenLyrics : Grid
         DispatcherQueue.TryEnqueue(() => _lyrics.ScrollTo(_player.CurrentLyricIndex, animate: false));
     }
 
+    /// <summary>The keyboard starts at Play (Space plays and pauses), without a focus ring until Tab is used; not at the
+    /// first button, which is shuffle.</summary>
+    public void FocusPlay()
+    {
+        if (_side.Visibility != Visibility.Visible || _play?.Focus(FocusState.Pointer) != true) Focus(FocusState.Programmatic);
+    }
+
     public void Close()
     {
         Visibility = Visibility.Collapsed;
@@ -243,7 +252,7 @@ internal sealed partial class FullscreenLyrics : Grid
     }
 
     /// <summary>The song beside the lyrics, or the lyrics alone (Settings › Appearance › Lyrics); without lyrics the
-    /// song in the middle.</summary>
+    /// song alone, still on the left.</summary>
     private void Arrange()
     {
         var queue = HasRoomForQueue && App.Services.Settings.Values.FullscreenQueue;
@@ -254,14 +263,13 @@ internal sealed partial class FullscreenLyrics : Grid
         _layout.Padding = queue ? new Thickness(72, 64, 32, 48) : new Thickness(88, 64, 72, 48);
         var side = App.Services.Settings.Values.FullscreenCover;
         _side.Visibility = side || _alone ? Visibility.Visible : Visibility.Collapsed;
-        Grid.SetColumnSpan(_side, _alone ? 2 : 1);
         _lyrics.Visibility = _alone ? Visibility.Collapsed : Visibility.Visible;
         Grid.SetColumn(_lyrics, side ? 1 : 0);
         Grid.SetColumnSpan(_lyrics, side ? 1 : 2);
         _lyrics.MaxWidth = side ? double.PositiveInfinity : 1400;
     }
 
-    /// <summary>The next song's lyrics are there, or it has none: the song slides beside them or into the middle. While
+    /// <summary>The next song's lyrics are there, or it has none: the song stays on the left either way. While
     /// they load, everything stays where it is.</summary>
     private void LyricsChanged()
     {
@@ -270,27 +278,20 @@ internal sealed partial class FullscreenLyrics : Grid
         _alone = alone;
         if (!IsOpen) return;
         var shown = _side.Visibility == Visibility.Visible;
-        var before = _side.TransformToVisual(this).TransformPoint(default).X;
+        var focused = XamlRoot is null ? null : Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) as DependencyObject;
+        while (focused is not null && focused != _lyrics) focused = VisualTreeHelper.GetParent(focused);
         Arrange();
         UpdateLayout();
+        if (_alone && focused is not null) FocusPlay();
         if (!_alone) _lyrics.ScrollTo(_player.CurrentLyricIndex, animate: false);
-        if (_side.Visibility != Visibility.Visible || !Motion.Enabled) return;
+        // The cover is off in Settings, but shows for a song without lyrics: it fades in.
+        if (shown || _side.Visibility != Visibility.Visible || !Motion.Enabled) return;
         var visual = ElementCompositionPreview.GetElementVisual(_side);
-        if (!shown)
-        {
-            var fade = visual.Compositor.CreateScalarKeyFrameAnimation();
-            fade.InsertKeyFrame(0, 0);
-            fade.InsertKeyFrame(1, 1);
-            fade.Duration = TimeSpan.FromMilliseconds(350);
-            visual.StartAnimation("Opacity", fade);
-            return;
-        }
-        ElementCompositionPreview.SetIsTranslationEnabled(_side, true);
-        var slide = visual.Compositor.CreateVector3KeyFrameAnimation();
-        slide.InsertKeyFrame(0, new Vector3((float)(before - _side.TransformToVisual(this).TransformPoint(default).X), 0, 0));
-        slide.InsertKeyFrame(1, Vector3.Zero, visual.Compositor.CreateCubicBezierEasingFunction(new Vector2(0.2f, 0), new Vector2(0, 1)));
-        slide.Duration = TimeSpan.FromMilliseconds(550);
-        visual.StartAnimation("Translation", slide);
+        var fade = visual.Compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(0, 0);
+        fade.InsertKeyFrame(1, 1);
+        fade.Duration = TimeSpan.FromMilliseconds(350);
+        visual.StartAnimation("Opacity", fade);
     }
 
     private void Player_PropertyChanged(object? sender, PropertyChangedEventArgs e)

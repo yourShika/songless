@@ -1605,7 +1605,7 @@
   "date": "2026-12-12",
   "kind": "feature",
   "commit": "",
-  "text": "Shuffle + at discovered songs, a Canvas found for more songs, volume, repeat and the queue in full screen, lyrics back to the top"
+  "text": "Shuffle + at discovered songs, also in the queue; a Canvas found for more songs; lyrics back to the top"
  },
  {
   "app": "windows",
@@ -1613,6 +1613,6 @@
   "date": "2026-12-12",
   "kind": "feature",
   "commit": "",
-  "text": "Shuffle + at discovered songs, a Canvas found for more songs, volume, repeat and the queue in full screen, lyrics back to the top"
+  "text": "Shuffle + at discovered songs, also in the queue; a Canvas found for more songs; volume, repeat and the queue in full screen, the cover always on its left; lyrics back to the top"
  }
 ]

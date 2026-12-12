@@ -55,7 +55,7 @@ public sealed partial class ShellPage
                 _presenterBeforeFullscreen = _window.AppWindow.Presenter;
                 _window.AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
             }
-            _fullscreenLyrics.Focus(FocusState.Programmatic);
+            _fullscreenLyrics.FocusPlay();
         }
         else
         {
