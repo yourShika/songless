@@ -47,17 +47,26 @@ import Testing
             var reading = ListeningImport()
             var found = 0
             for file in c.files where reading.add(Data(file.utf8), zone: utc) { found += 1 }
-            #expect(found == c.files_found ?? c.files.count, "\(c.name)")
+            let expected = c.files_found ?? c.files.count
+            #expect(found == expected, "\(c.name)")
             #expect(reading.files == found, "\(c.name)")
-            #expect([reading.short, reading.notSongs, reading.hidden, reading.unreadable] == [c.short, c.notSongs, c.hidden, c.unreadable], "\(c.name)")
-            #expect(reading.skippedSoon == c.skippedSoon ?? 0, "\(c.name)")
-            #expect(reading.history(name: "x").map(text) ?? [] == c.plays, "\(c.name)")
+            let left = [reading.short, reading.notSongs, reading.hidden, reading.unreadable], soon = c.skippedSoon ?? 0
+            #expect(left == [c.short, c.notSongs, c.hidden, c.unreadable], "\(c.name)")
+            #expect(reading.skippedSoon == soon, "\(c.name)")
+            let plays = reading.history(name: "x").map(text) ?? []
+            #expect(plays == c.plays, "\(c.name)")
         }
     }
 
     @Test func times() throws {
-        for c in try files().times { #expect(ListeningImport.seconds(c.text) == c.seconds, "\(c.text)") }
-        for c in try files().words { #expect(ListeningImport.seconds(words: c.text, zone: utc) == c.seconds, "\(c.text)") }
+        for c in try files().times {
+            let seconds = ListeningImport.seconds(c.text)
+            #expect(seconds == c.seconds, "\(c.text)")
+        }
+        for c in try files().words {
+            let seconds = ListeningImport.seconds(words: c.text, zone: utc)
+            #expect(seconds == c.seconds, "\(c.text)")
+        }
     }
 
     // MARK: Together with the play log
@@ -107,8 +116,10 @@ import Testing
             }
             if c.cleared == true { removals.clear([], now: Date(timeIntervalSince1970: 1_800_000_010)) }
             let joined = ImportedHistory.joined(log, imports, removals: removals)
-            #expect(joined.plays.map { "\($0.second)|\($0.track.id)|\(Int($0.seconds))" } == c.plays, "\(c.name)")
-            #expect(imports.map { joined.added[$0.id] } == c.added, "\(c.name)")
+            let plays = joined.plays.map { play in "\(Int64(play.at.timeIntervalSince1970.rounded(.down)))|\(play.track.id)|\(Int(play.seconds))" }
+            #expect(plays == c.plays, "\(c.name)")
+            let added = imports.map { joined.added[$0.id] ?? -1 }
+            #expect(added == c.added, "\(c.name)")
         }
     }
 
@@ -129,8 +140,10 @@ import Testing
         let read = try ImportedHistories.decode(try ImportedHistories([history]).encoded())
         #expect(read.imports == [history] && read.skipped == 0)
         var all = read
-        #expect(all.join([history]) == 0)
-        #expect(all.join([ImportedHistory(id: UUID(), added: 1, name: "", songs: [], plays: [])]) == 1)
+        let again = all.join([history])
+        #expect(again == 0)
+        let other = all.join([ImportedHistory(id: UUID(), added: 1, name: "", songs: [], plays: [])])
+        #expect(other == 1)
     }
 
     @Test func oneBadImportDoesntCostTheRest() throws {
@@ -184,7 +197,10 @@ import Testing
             let cut = try open(Data(zips.small.dropFirst(20)))
             _ = try cut.data(cut.entries[0], limit: 100)
         }
-        for c in zips.names { #expect(ZipFiles.histories(c.files, name: \.name, size: \.size).map(\.name) == c.expect, "\(c.name)") }
+        for c in zips.names {
+            let names = ZipFiles.histories(c.files, name: { $0.name }, size: { $0.size }).map { $0.name }
+            #expect(names == c.expect, "\(c.name)")
+        }
     }
 
     // MARK: Many
@@ -208,7 +224,8 @@ import Testing
         let clock = ContinuousClock()
         let began = clock.now
         var reading = ListeningImport()
-        #expect(reading.add(data, zone: utc))
+        let isRead = reading.add(data, zone: utc)
+        #expect(isRead)
         let history = try #require(reading.history(name: "x"))
         #expect(history.plays.count == 200_000 && history.songs.count == 5000)
         let saved = try ImportedHistories.decode(try ImportedHistories([history]).encoded())
