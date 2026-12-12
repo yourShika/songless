@@ -56,6 +56,8 @@ internal static class SelfTestPlayer
                 return true;
             case "player-state":
                 Log.Info($"selftest: tempo {player.Tempo}, trim {player.CurrentTrim}, soft next {player.SoftNext}");
+                var engine = App.Services.Engine;
+                Log.Info(FormattableString.Invariant($"selftest: engine plays at x{engine.ActivePlayer.PlaybackSession.PlaybackRate:F3}, moves the pitch by x{engine.ActivePitch:F3}"));
                 Log.Info($"selftest: player {player.State} {player.Current?.Title} at {player.CurrentTime.ToString("F1", CultureInfo.InvariantCulture)} ({player.CurrentIndex + 1} of {player.Queue.Count}), "
                     + $"earlier: {string.Join("; ", player.EarlierQueues.Select(q => Controls.SidePane.Describe(q)))}");
                 return true;

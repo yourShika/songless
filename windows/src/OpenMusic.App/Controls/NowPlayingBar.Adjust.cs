@@ -30,6 +30,7 @@ public sealed partial class NowPlayingBar
 
     public void ShowTempo()
     {
+        if (RemoteDevice is not null) return;
         _tempoPanel ??= TempoPanel.Build();
         _tempoPanel.ShowAt(PlayPauseButton, new FlyoutShowOptions { Placement = FlyoutPlacementMode.Top });
     }

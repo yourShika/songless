@@ -44,6 +44,9 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
         if (session.PlaybackRate != tempo.Rate) session.PlaybackRate = tempo.Rate;
     }
 
+    /// <summary>How far the pitch of the song playing is moved (the self-test).</summary>
+    internal double ActivePitch => PitchHost.Factor(_active);
+
     private MediaPlaybackItem? _endsSoon;
 
     /// <summary>The end set for a song is met to a few milliseconds, not only at the next tick.</summary>

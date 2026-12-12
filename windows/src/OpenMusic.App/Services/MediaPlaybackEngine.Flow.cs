@@ -479,11 +479,10 @@ public sealed partial class MediaPlaybackEngine
         Log.Info(FormattableString.Invariant($"flow: transition done{(why is null ? "" : $" ({why})")}: volume {run.B.Volume:F2}, rate ×{run.B.PlaybackSession.PlaybackRate:F4}; beat offset at the start {(run.ErrorAtStart ?? double.NaN) * 1000:+0;-0} ms, while heard mean {heard * 1000:F1} ms, max {run.MaxHeardError * 1000:F1} ms"));
         WatchSoundAfterFlow(run.SlotB);
         // Back to its own tempo in one step (each change holds the song up for a moment, see the class).
-        if (run.B.PlaybackSession.PlaybackRate != RateOf(run.Standby.Track))
-        {
-            run.B.PlaybackSession.PlaybackRate = RateOf(run.Standby.Track);
-            Log.Info("flow: back to the song's own tempo");
-        }
+        // With its pitch: the listener may have changed either while both songs played.
+        var bent = run.B.PlaybackSession.PlaybackRate != RateOf(run.Standby.Track);
+        ApplyTempo(run.SlotB, run.Standby.Track);
+        if (bent) Log.Info("flow: back to the song's own tempo");
     }
 
     /// <summary>A pause or a seek: a running transition ends (the new song goes on alone, at its own tempo); one that
