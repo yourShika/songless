@@ -59,6 +59,7 @@ public abstract partial class PageViewModel : ObservableObject
     {
         ProviderException { Kind: ProviderErrorKind.Network } or HttpRequestException => Strings.T("Check your internet connection."),
         ProviderException { Kind: ProviderErrorKind.RateLimited } => Strings.F("YouTube Music asked {0} to slow down. Try again in a minute.", ProductInfo.Name),
+        YouTubeChangedException => Strings.T("YouTube changed something. Songless needs an update."),
         _ => e.Message,
     };
 
@@ -113,18 +114,20 @@ public sealed partial class ShelvesViewModel : PageViewModel
             // Side by side: each service's answer (or failure) on its own.
             var asks = services.Select(p => kind == "new" ? p.ExploreAsync() : p.HomeAsync()).ToList();
             var fresh = new IReadOnlyList<Shelf>?[services.Count];
-            Exception? failure = null;
+            Exception? failure = null, changed = null;
             for (var i = 0; i < asks.Count; i++)
             {
                 try { fresh[i] = await asks[i]; }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
                     failure ??= e;
+                    if (e is YouTubeChangedException) changed = e;
                     Log.Error($"shelves ({kind}, {services[i].Id.DisplayName()}): {e.GetType().Name}: {e.Message}");
                 }
             }
             if (request != _request) return;
-            if (failure is not null && fresh.All(f => f is null)) throw failure;
+            if (failure is not null && fresh.All(f => f is null)) throw changed ?? failure;
+            YouTubePageCheck.TellIf(changed);
             // Keep only what came back for accounts that are still current; a service that failed shows what was saved.
             var shown = new List<IReadOnlyList<Shelf>?>();
             var complete = failure is null;
@@ -148,10 +151,11 @@ public sealed partial class ShelvesViewModel : PageViewModel
                 });
             }
         }
-        catch (Exception) when (saved.Any(s => s is not null))
+        catch (Exception e) when (saved.Any(s => s is not null))
         {
-            // Offline with something saved: keep showing it, and say it may be old.
-            ShellPage.Current?.ShowPageError(Strings.F("Couldn't refresh {0}", kind == "new" ? Strings.T("New Releases") : Strings.T("Home")), Strings.T("Showing what was saved. Check your internet connection."), Strings.T("Try Again"), Retry);
+            // Offline (or YouTube changed) with something saved: keep showing it, and say it may be old.
+            ShellPage.Current?.ShowPageError(Strings.F("Couldn't refresh {0}", kind == "new" ? Strings.T("New Releases") : Strings.T("Home")),
+                e is YouTubeChangedException ? Friendly(e) : Strings.T("Showing what was saved. Check your internet connection."), Strings.T("Try Again"), Retry);
             throw new OperationCanceledException();
         }
         finally
@@ -405,7 +409,7 @@ public sealed partial class LibraryViewModel : PageViewModel
         // Side by side; one service failing leaves the others' items showing.
         var asks = services.Select(p => LoadAll(p, kind)).ToList();
         var merged = new List<MediaItem>();
-        Exception? failure = null;
+        Exception? failure = null, changed = null;
         var answered = false;
         for (var i = 0; i < asks.Count; i++)
         {
@@ -419,10 +423,12 @@ public sealed partial class LibraryViewModel : PageViewModel
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 failure ??= e;
+                if (e is YouTubeChangedException) changed = e;
                 Log.Error($"library ({kind}, {services[i].Id.DisplayName()}): {e.GetType().Name}: {e.Message}");
             }
         }
-        if (!answered && failure is not null) throw failure;
+        if (!answered && failure is not null) throw changed ?? failure;
+        YouTubePageCheck.TellIf(changed);
         _items = merged;
         if (OnlyService is { } only && !_items.Any(i => i.Provider == only)) OnlyService = null;
         Apply();

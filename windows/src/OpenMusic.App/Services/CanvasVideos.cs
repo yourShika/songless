@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices.WindowsRuntime;
+using System.Text;
+using System.Text.Json.Nodes;
 using OpenMusic.Core;
 using OpenMusic.Providers.YouTube;
 using Microsoft.UI.Xaml.Media;
@@ -72,6 +74,21 @@ internal static class CanvasVideos
             _ => Strings.T("Automatic Canvas"),
         };
         ShellPage.Current?.ShowNotice(text, Microsoft.UI.Xaml.Controls.InfoBarSeverity.Success);
+    }
+
+    /// <summary>The choices as a backup carries them, each song's JSON as the iPhone writes it.</summary>
+    public static Dictionary<string, JsonObject> BackupChoices() =>
+        (JsonNode.Parse(CanvasChoices.Encode(Choices.All)) as JsonObject ?? []).Where(p => p.Value is JsonObject)
+            .ToDictionary(p => p.Key, p => (JsonObject)p.Value!.DeepClone(), StringComparer.Ordinal);
+
+    /// <summary>Takes a restored backup's choices; what plays shows its Canvas at once.</summary>
+    public static void TakeBackupChoices(Dictionary<string, JsonObject> choices)
+    {
+        var all = new JsonObject(choices.Select(p => KeyValuePair.Create(p.Key, (JsonNode?)p.Value.DeepClone())));
+        var changed = Choices.Merge(CanvasChoices.Decode(Encoding.UTF8.GetBytes(all.ToJsonString())));
+        if (changed == 0) return;
+        Log.Info($"canvas: {changed} choices from the backup");
+        ChoicesChanged?.Invoke();
     }
 
     /// <summary>Writes <paramref name="length"/> seconds from <paramref name="start"/> of <paramref name="source"/> to

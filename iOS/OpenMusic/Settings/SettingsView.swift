@@ -1,11 +1,14 @@
 import OpenMusicCore
 import SwiftUI
+import YouTubeMusicKit
 
 /// The pages Settings opens (`AppModel.settingsPath`).
 enum SettingsRoute: Hashable {
     case provider(ProviderID)
     case diagnostics
     case playback, crossfade, nowPlaying, about, backup, language, downloads, lyricsStyle, shortcuts, equalizer, accent
+    /// What each version changed (About, or the update's "Show All Changes").
+    case whatsNew
     /// Settings › Devices & Hub (Songless Hub).
     case hub
     /// Settings › Discord (status on the listener's Discord profile).
@@ -122,6 +125,7 @@ struct SettingsView: View {
                 case .crossfade: CrossfadeSettingsPage()
                 case .nowPlaying: NowPlayingSettingsPage()
                 case .about: AboutSettingsPage()
+                case .whatsNew: ReleaseNotesPage()
                 case .backup: BackupSettingsPage()
                 case .language: LanguageSettingsPage()
                 case .downloads: DownloadsSettingsPage()
@@ -174,8 +178,16 @@ private struct AccountRow: View {
                 Text(id.displayName)
                 status.font(.subheadline).foregroundStyle(.secondaryText).lineLimit(1)
             }
+            if needsCheck {
+                Spacer()
+                Image(systemName: "exclamationmark.circle.fill")
+                    .foregroundStyle(.orange)
+                    .accessibilityLabel("Check your sign-in")
+            }
         }
     }
+
+    private var needsCheck: Bool { (model.provider(id) as? YouTubeMusicProvider)?.signInNeedsCheck == true }
 
     private var status: Text {
         switch model.provider(id)?.authStatus ?? .signedOut {
@@ -191,6 +203,7 @@ private struct ProviderSettingsPage: View {
     let id: ProviderID
     let signIn: () -> Void
     @Environment(AppModel.self) private var model
+    @State private var checking = false
 
     var body: some View {
         if let provider = model.provider(id) {
@@ -216,6 +229,37 @@ private struct ProviderSettingsPage: View {
                     }
                     if case .failed(let message) = provider.authStatus {
                         Text(message).font(.footnote).foregroundStyle(.secondaryText)
+                    }
+                }
+                // The sign-in stays after an answer that says nothing about it.
+                if let youtube = provider as? YouTubeMusicProvider, youtube.signInNeedsCheck {
+                    Section {
+                        Button {
+                            checking = true
+                            Task {
+                                await youtube.checkSignInAgain()
+                                checking = false
+                            }
+                        } label: {
+                            HStack {
+                                Text("Check Again")
+                                if checking { Spacer(); ProgressView() }
+                            }
+                        }
+                        .disabled(checking)
+                        if !youtube.signInCheckUnreadable { Button("Sign In Again", action: signIn) }
+                    } header: {
+                        Text("Check your sign-in").foregroundStyle(.secondaryText)
+                    } footer: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            if youtube.signInCheckUnreadable {
+                                Text("YouTube changed something. Songless needs an update.")
+                                Text("Your sign-in stays saved.")
+                            } else {
+                                Text("YouTube didn't confirm this sign-in. It stays saved. Check again, or sign in again if your library doesn't load.")
+                            }
+                        }
+                        .foregroundStyle(.secondaryText)
                     }
                 }
                 provider.makeSettingsView()

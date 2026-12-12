@@ -53,6 +53,7 @@ public sealed partial class SettingsPage
                 AppUpdater.Phase.Checking => T("Checking for updates…"),
                 AppUpdater.Phase.Downloading => F("Downloading… {0}%", (int)Math.Floor(updater.Progress * 100)),
                 AppUpdater.Phase.Installing => F("Installing… {0} closes and opens again when it's done.", ProductInfo.Name),
+                _ when updater.Available is { } failed && updater.FailedInstall == failed.Version => F("The update to {0} didn't work", failed.Version),
                 _ when updater.Available is { } r => F("{0} {1} is available", ProductInfo.Name, r.Version),
                 _ when _manualCheck == AppUpdater.CheckResult.Failed => T("Couldn't check for updates"),
                 _ when _manualCheck == AppUpdater.CheckResult.UpToDate => F("{0} is up to date", ProductInfo.Name),
@@ -72,7 +73,7 @@ public sealed partial class SettingsPage
         updater.Changed += Refresh;
 
         Body.Children.Add(Card("\uE895", T("Check for updates automatically"),
-            F("When {0} starts, at most every six hours. It asks GitHub for the list of releases, nothing else.", ProductInfo.Name),
+            F("When {0} starts or comes to the front, at most every six hours. It asks GitHub for the list of releases, nothing else.", ProductInfo.Name),
             Toggle(values.AutoUpdateCheck, on => { values.AutoUpdateCheck = on; S.Settings.Save(); }, "AutoUpdateCheckSwitch")));
         Body.Children.Add(Card("\uE7C1", T("Include Prereleases"), T("Also offer test versions published before a release."),
             Toggle(values.UpdatePrereleases, on => { values.UpdatePrereleases = on; S.Settings.Save(); }, "UpdatePrereleasesSwitch")));

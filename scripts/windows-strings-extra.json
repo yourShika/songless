@@ -530,7 +530,6 @@
     "{0} is up to date": "{0} ist auf dem neuesten Stand",
     "Last checked {0}": "Zuletzt geprüft: {0}",
     "Check for updates automatically": "Automatisch nach Updates suchen",
-    "When {0} starts, at most every six hours. It asks GitHub for the list of releases, nothing else.": "Beim Start von {0}, höchstens alle sechs Stunden. GitHub wird dabei nur nach der Liste der Versionen gefragt.",
     "Include Prereleases": "Vorabversionen einbeziehen",
     "Also offer test versions published before a release.": "Auch Testversionen anbieten, die vor einer Veröffentlichung erscheinen.",
     "{0} beats": "{0} Beats",
@@ -689,7 +688,11 @@
     "Adding {0} of {1}…": "Füge {0} von {1} hinzu …",
     "Couldn't delete “{0}”. {1}": "„{0}“ konnte nicht gelöscht werden. {1}",
     "Too large for the hub, only on this PC: {0}": "Zu groß für den Hub, nur auf diesem PC: {0}",
-    "Cleared Statistics": "Statistik gelöscht"
+    "Cleared Statistics": "Statistik gelöscht",
+    "When {0} starts or comes to the front, at most every six hours. It asks GitHub for the list of releases, nothing else.": "Wenn {0} startet oder wieder nach vorne kommt, höchstens alle sechs Stunden. GitHub wird dabei nur nach der Liste der Versionen gefragt.",
+    "The update to {0} didn't work": "Das Update auf {0} hat nicht geklappt",
+    "The hub on this PC is off.": "Der Hub auf diesem PC ist aus.",
+    "Songless tries again shortly.": "Songless versucht es gleich noch einmal."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1222,7 +1225,6 @@
     "{0} is up to date": "Masz najnowszą wersję {0}",
     "Last checked {0}": "Ostatnio sprawdzono: {0}",
     "Check for updates automatically": "Sprawdzaj aktualizacje automatycznie",
-    "When {0} starts, at most every six hours. It asks GitHub for the list of releases, nothing else.": "Przy uruchomieniu aplikacji {0}, najwyżej co sześć godzin. GitHub dostaje tylko pytanie o listę wydań.",
     "Include Prereleases": "Uwzględniaj wersje przedpremierowe",
     "Also offer test versions published before a release.": "Proponuj też wersje testowe publikowane przed wydaniem.",
     "{0} beats": "{0} bitów",
@@ -1382,6 +1384,10 @@
     "Adding {0} of {1}…": "Dodawanie {0} z {1}…",
     "Couldn't delete “{0}”. {1}": "Nie udało się usunąć „{0}”. {1}",
     "Too large for the hub, only on this PC: {0}": "Za duże dla huba, tylko na tym komputerze: {0}",
-    "Cleared Statistics": "Wyczyszczono statystyki"
+    "Cleared Statistics": "Wyczyszczono statystyki",
+    "When {0} starts or comes to the front, at most every six hours. It asks GitHub for the list of releases, nothing else.": "Gdy {0} się uruchamia lub wraca na wierzch, najwyżej co sześć godzin. GitHub dostaje tylko pytanie o listę wydań.",
+    "The update to {0} didn't work": "Aktualizacja do {0} nie powiodła się",
+    "The hub on this PC is off.": "Hub na tym komputerze jest wyłączony.",
+    "Songless tries again shortly.": "Songless wkrótce spróbuje ponownie."
   }
 }

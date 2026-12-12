@@ -127,8 +127,11 @@ public sealed partial class ShellPage : Page
         OpenMusic.Core.Support.TitleNoise.EnabledChanged += OnTitleNoiseChanged;
         services.Provider.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName == nameof(IMusicProvider.AuthStatus)) DispatcherQueue.TryEnqueue(UpdateAccount);
+            if (args.PropertyName != nameof(IMusicProvider.AuthStatus)) return;
+            DispatcherQueue.TryEnqueue(UpdateAccount);
+            DispatcherQueue.TryEnqueue(NoteSignInCheck);
         };
+        NoteSignInCheck();
         _ = LoadPlaylistsAsync();
         // The first run covers the window from the start (Home loads behind it), so nothing flashes before it.
         if (ShowsOnboardingAtLaunch()) ShowOnboarding();
@@ -228,6 +231,21 @@ public sealed partial class ShellPage : Page
         ContentFrame.Tag = null;
         ContentFrame.Navigate(page.GetType(), parameter, new SuppressNavigationTransitionInfo());
         if (ContentFrame.BackStack.Count > 0) ContentFrame.BackStack.RemoveAt(ContentFrame.BackStack.Count - 1);
+    }
+
+    private bool _signInCheckNoted;
+
+    /// <summary>Once per run: YouTube didn't confirm the saved sign-in (it stays; Settings › Services has Check Again).</summary>
+    private void NoteSignInCheck()
+    {
+        if (_signInCheckNoted || App.Services.YouTube is not { SignInNeedsCheck: true } youtube) return;
+        _signInCheckNoted = true;
+        if (youtube.SignInCheckUnreadable)
+        {
+            YouTubePageCheck.Tell();
+            return;
+        }
+        ShowNotice(Strings.T("Check your YouTube Music sign-in"), InfoBarSeverity.Informational, Strings.T("Settings"), () => Navigate("settings", "services"));
     }
 
     private void AccountMenu_Opening(object? sender, object e)
@@ -549,6 +567,7 @@ public sealed partial class ShellPage : Page
             catch (Exception e)
             {
                 Log.Error($"playlists ({service.Id.DisplayName()}): {e.Message}");
+                YouTubePageCheck.TellIf(e);
             }
             if (generation != _playlistsGeneration) return;
         }

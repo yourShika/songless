@@ -21,6 +21,11 @@ enum FirstRun {
     /// The keys earlier builds set once their welcome sheets were answered. Either one means this isn't a first run.
     static let legacyKeys = ["didShowAccountWelcome", "didOnboard"]
 
+    /// Whether the flow, or the welcome before it, was answered on this iPhone: Songless was used here before.
+    static func wasAnswered(defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: finishedKey) || legacyKeys.contains { defaults.bool(forKey: $0) }
+    }
+
     /// Whether to show the flow at this launch. `anyServiceSignedIn`: a service sign-in was restored (an install that
     /// has been used, or a reinstall whose Keychain survived).
     static func shouldShow(defaults: UserDefaults = .standard, anyServiceSignedIn: Bool) -> Bool {
@@ -113,13 +118,15 @@ final class FirstRunFlow {
     /// Set Up the Hub: Home, with Settings › Devices & Hub open to pair (the flow is done either way).
     func setUpHub() {
         guard let model else { return }
+        // Settings waits until the flow has gone.
+        model.openSettings([.hub])
         finish()
-        model.settingsPath = [.hub]
-        // After the full-screen cover has gone: a sheet asked for while it is still leaving doesn't show.
-        Task {
-            try? await Task.sleep(for: .milliseconds(600))
-            model.isSettingsPresented = true
-        }
+    }
+
+    /// A pairing link arrived (`HubSession.pendingLink`): its step, whatever the flow was showing.
+    func showDevices() {
+        signingIn = nil
+        if step != .devices { path = [.music, .devices] }
     }
 
     // MARK: Done

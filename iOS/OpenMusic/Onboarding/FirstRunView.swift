@@ -423,6 +423,9 @@ private struct SoundCloudCard: View {
 /// listener reads off their computer), or Not Now.
 private struct DevicesStep: View {
     let flow: FirstRunFlow
+    @Environment(AppModel.self) private var model
+    /// The pairing link that arrived, once its sheet shows.
+    @State private var pairing: HubSession.PendingLink?
 
     var body: some View {
         let paired = flow.isHubPaired
@@ -455,8 +458,20 @@ private struct DevicesStep: View {
             if paired {
                 PrimaryButton(title: "Done") { flow.finish() }
             } else {
-                PrimaryButton(title: "Set Up the Hub") { flow.setUpHub() }
+                PrimaryButton(title: "Set Up the Hub") {
+                    if let link = model.hub?.pendingLink { pairing = link } else { flow.setUpHub() }
+                }
             }
+        }
+        // A pairing link opened during the first run: its sheet comes when the page has settled (the cover may still be
+        // coming up, or a sign-in sheet leaving), and pairs only by tapping Pair.
+        .task(id: model.hub?.pendingLink?.id) {
+            guard let link = model.hub?.pendingLink else { return }
+            try? await Task.sleep(for: .milliseconds(800))
+            if !Task.isCancelled { pairing = link }
+        }
+        .sheet(item: $pairing, onDismiss: { model.hub?.pendingLink = nil }) { pending in
+            HubPairingSheet(link: pending.link).environment(model).environment(\.locale, model.locale)
         }
     }
 }

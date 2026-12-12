@@ -31,6 +31,32 @@ public enum CanvasChoices {
         if let data = try? JSONEncoder().encode(choices) { UserDefaults.standard.set(data, forKey: key) }
     }
 
+    /// Every choice, by song (for a backup).
+    public static var saved: [String: CanvasChoice] {
+        lock.lock(); defer { lock.unlock() }
+        return all()
+    }
+
+    /// The choices in a backup's JSON, by song; entries this version can't read are left out, nil when it isn't one.
+    public static func read(_ json: String) -> [String: CanvasChoice]? {
+        guard let entries = (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] else { return nil }
+        return entries.compactMapValues { entry in
+            guard let entry = entry as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: entry) else { return nil }
+            return try? JSONDecoder().decode(CanvasChoice.self, from: data)
+        }
+    }
+
+    /// A restored backup's choices join the ones here and win for the same song. Returns the songs whose choice changed.
+    public static func merge(_ restored: [String: CanvasChoice]) -> Set<String> {
+        lock.lock(); defer { lock.unlock() }
+        var choices = all()
+        let changed = Set(restored.filter { choices[$0.key] != $0.value }.keys)
+        guard !changed.isEmpty else { return [] }
+        choices.merge(restored) { _, new in new }
+        if let data = try? JSONEncoder().encode(choices) { UserDefaults.standard.set(data, forKey: key) }
+        return changed
+    }
+
     private static func all() -> [String: CanvasChoice] {
         UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode([String: CanvasChoice].self, from: $0) } ?? [:]
     }

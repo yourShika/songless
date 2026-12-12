@@ -111,6 +111,21 @@ extension AppModel {
         }
     }
 
+    /// A restored backup's Canvases, chosen by hand: they join the ones here. A changed song's saved clip goes, and the
+    /// chosen stretch is cut when the song plays.
+    func restoreCanvasChoices(_ choices: [String: CanvasChoice]) {
+        let changed = CanvasChoices.merge(choices)
+        guard !changed.isEmpty else { return }
+        for key in changed {
+            canvasCache[key] = nil
+            canvasMisses[key] = nil
+        }
+        for song in downloads.songs where song.canvasFile != nil && changed.contains(YouTubeMusicProvider.canvasKey(song.track)) {
+            downloads.setCanvas(nil, for: song.track)
+        }
+        canvasRevision += 1
+    }
+
     /// The song as Flow measures and previews it, and the engine that resolves its stream: itself, or for Spotify
     /// (no audio of its own on iPhone) the YouTube Music copy, downloaded or matched.
     func flowPlayable(_ track: Track) async -> (track: Track, engine: AVPlaybackEngine)? {

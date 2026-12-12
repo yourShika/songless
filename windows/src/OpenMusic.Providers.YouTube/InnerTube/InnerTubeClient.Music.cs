@@ -25,39 +25,59 @@ public sealed partial class InnerTubeClient
     {
         var root = await BrowseAsync("FEmusic_home", cancellationToken: ct).ConfigureAwait(false);
         var shelves = PageParser.Shelves(root);
+        var unreadable = YouTubePageCheck.IsUnreadable(root, shelves.Count, "home");
         var token = PageParser.SectionsContinuation(root);
         var pages = 0;
         // Signed-out home is short; signed-in home pages in more shelves on scroll. Load a few pages up front.
         while (token != null && pages < 4 && shelves.Count < 18)
         {
             root = await BrowseContinuationAsync(token, cancellationToken: ct).ConfigureAwait(false);
-            shelves.AddRange(PageParser.Shelves(root));
+            var more = PageParser.Shelves(root);
+            unreadable |= YouTubePageCheck.IsUnreadable(root, more.Count, "home");
+            shelves.AddRange(more);
             token = PageParser.SectionsContinuation(root);
             pages++;
         }
+        if (shelves.Count == 0 && unreadable) throw new YouTubeChangedException();
         return UniqueIds(shelves, "home");
     }
 
     public async Task<IReadOnlyList<Shelf>> ExploreAsync(CancellationToken ct = default)
     {
-        var explorePage = ShelvesAsync("FEmusic_explore", ct);
-        var chartsPage = ShelvesAsync("FEmusic_charts", ct);
+        var explorePage = ShelvesAsync("FEmusic_explore", Skip, ct);
+        var chartsPage = ShelvesAsync("FEmusic_charts", Skip, ct);
         static bool Skip(Shelf shelf)
         {
             var t = shelf.Title.ToLowerInvariant();
             // The untitled grid at the top only links to New releases / Charts / Moods / Podcasts.
             return t.Length == 0 || t.Contains("podcast", StringComparison.Ordinal) || t.Contains("episode", StringComparison.Ordinal);
         }
-        List<Shelf> charts;
+        (List<Shelf> Shelves, bool Unreadable) charts;
         try { charts = await chartsPage.ConfigureAwait(false); }
-        catch (Exception e) when (e is not OperationCanceledException) { charts = []; }
-        var shelves = (await explorePage.ConfigureAwait(false)).Where(s => !Skip(s)).ToList();
-        shelves.AddRange(charts.Where(s => !Skip(s)));
+        catch (Exception e) when (e is not OperationCanceledException) { charts = ([], false); }
+        var (shelves, unreadable) = await explorePage.ConfigureAwait(false);
+        shelves.AddRange(charts.Shelves);
+        if (unreadable || charts.Unreadable)
+        {
+            if (shelves.Count == 0) throw new YouTubeChangedException();
+            // One of the two pages still reads: shown, and said that the other is missing.
+            YouTubePageCheck.Tell();
+        }
         return UniqueIds(shelves, "explore");
     }
 
-    async Task<List<Shelf>> ShelvesAsync(string browseId, CancellationToken ct) =>
-        PageParser.Shelves(await BrowseAsync(browseId, cancellationToken: ct).ConfigureAwait(false));
+    async Task<(List<Shelf> Shelves, bool Unreadable)> ShelvesAsync(string browseId, Predicate<Shelf> skip, CancellationToken ct)
+    {
+        var root = await BrowseAsync(browseId, cancellationToken: ct).ConfigureAwait(false);
+        var shelves = PageParser.Shelves(root).Where(s => !skip(s)).ToList();
+        return (shelves, YouTubePageCheck.IsUnreadable(root, shelves.Count, browseId));
+    }
+
+    /// <summary>Throws when YouTube sent content and none of it could be read: an error, not an empty page.</summary>
+    static void Check(JsonObject root, int read, string page)
+    {
+        if (YouTubePageCheck.IsUnreadable(root, read, page)) throw new YouTubeChangedException();
+    }
 
     public async Task<Shelf> ShelfAsync(string moreToken, CancellationToken ct = default)
     {
@@ -69,7 +89,9 @@ public sealed partial class InnerTubeClient
                 detail.Tracks.Select(t => (MediaItem)new MediaItem.TrackItem(t)).ToList());
         }
         var root = await BrowseAsync(token.BrowseId, token.Params, cancellationToken: ct).ConfigureAwait(false);
-        return PageParser.ExpandedShelf(root, moreToken);
+        var shelf = PageParser.ExpandedShelf(root, moreToken);
+        Check(root, shelf.Items.Count, "see all");
+        return shelf;
     }
 
     internal static List<Shelf> UniqueIds(IReadOnlyList<Shelf> shelves, string prefix) =>
@@ -91,7 +113,9 @@ public sealed partial class InnerTubeClient
         var body = new JsonObject { ["query"] = query };
         if (SearchParams(scope) is { } p) body["params"] = p;
         var root = await PostAsync("search", body, cacheable: true, cancellationToken: ct).ConfigureAwait(false);
-        return PageParser.Search(root, scope);
+        var results = PageParser.Search(root, scope);
+        Check(root, results.IsEmpty ? 0 : 1, "search");
+        return results;
     }
 
     public async Task<SearchSuggestions> SuggestionsAsync(string query, CancellationToken ct = default)
@@ -126,7 +150,7 @@ public sealed partial class InnerTubeClient
         var cacheable = !uncached && !IsSignedIn;
         if (!playlistId.StartsWith("RD", StringComparison.Ordinal))
         {
-            return PageParser.Playlist(await BrowseAsync("VL" + playlistId, cacheable: cacheable, cancellationToken: ct).ConfigureAwait(false), playlistId);
+            return PlaylistPage(await BrowseAsync("VL" + playlistId, cacheable: cacheable, cancellationToken: ct).ConfigureAwait(false), playlistId);
         }
         // Generated mixes (RDTMAK…, RDCLAK…) sometimes come back empty for a given visitor id; retry once without it,
         // then fall back to reading the mix as a watch queue.
@@ -164,11 +188,57 @@ public sealed partial class InnerTubeClient
         return await PlaylistAsync(first.ProviderID, ct: ct).ConfigureAwait(false);
     }
 
+    /// <summary>A playlist's first page, checked: songs Songless can't read are an error, and the pages after it are
+    /// counted.</summary>
+    PlaylistDetail PlaylistPage(JsonObject root, string playlistId)
+    {
+        var detail = PageParser.Playlist(root, playlistId);
+        // The header's own number; without one ("No songs") there is nothing to compare with.
+        var total = PageParser.TrackCount(detail.Playlist.Extra.GetValueOrDefault("stats"));
+        if (total > 0 || detail.Tracks.Count > 0) Check(root, detail.Tracks.Count, "playlist");
+        if (total is { } count) NotePlaylistPage(detail.Tracks.Count, 0, count, detail.Continuation);
+        return detail;
+    }
+
+    /// <summary>For the next page of a playlist, by its continuation token: how many songs came before it and how many the
+    /// playlist counts. The newest 50. Under itself.</summary>
+    readonly Dictionary<string, (int Loaded, int Total)> _playlistProgress = new(StringComparer.Ordinal);
+    readonly Queue<string> _playlistProgressOrder = new();
+
+    /// <summary>A page of a playlist was read: remembers the count for the next one, or checks it at the end.</summary>
+    void NotePlaylistPage(int songs, int loaded, int total, string? next)
+    {
+        if (next == null)
+        {
+            YouTubePageCheck.NoteEnd(songs, loaded + songs, total);
+            return;
+        }
+        lock (_playlistProgress)
+        {
+            if (!_playlistProgress.ContainsKey(next)) _playlistProgressOrder.Enqueue(next);
+            _playlistProgress[next] = (loaded + songs, total);
+            while (_playlistProgressOrder.Count > 50) _playlistProgress.Remove(_playlistProgressOrder.Dequeue());
+        }
+    }
+
+    void NotePlaylistPageAfter(string continuation, int songs, string? next)
+    {
+        (int Loaded, int Total) before;
+        lock (_playlistProgress)
+        {
+            if (!_playlistProgress.TryGetValue(continuation, out before)) return;
+        }
+        NotePlaylistPage(songs, before.Loaded, before.Total, next);
+    }
+
     public async Task<Page<Track>> PlaylistTracksAsync(string continuation, bool uncached = false, CancellationToken ct = default)
     {
         var root = await BrowseContinuationAsync(continuation, cacheable: !uncached && !IsSignedIn, cancellationToken: ct).ConfigureAwait(false);
         var (items, next) = PageParser.ContinuationItems(root);
-        return new Page<Track>(items.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList()) { Continuation = next };
+        Check(root, items.Count, "playlist, next page");
+        var tracks = items.OfType<MediaItem.TrackItem>().Select(t => t.Track).ToList();
+        NotePlaylistPageAfter(continuation, tracks.Count, next);
+        return new Page<Track>(tracks) { Continuation = next };
     }
 
     // MARK: Library
@@ -191,15 +261,18 @@ public sealed partial class InnerTubeClient
         {
             var croot = await BrowseContinuationAsync(continuation, cacheable: false, cancellationToken: ct).ConfigureAwait(false);
             var (items, next) = PageParser.ContinuationItems(croot);
+            Check(croot, items.Count, "library, next page");
+            if (kind == LibraryKind.LikedSongs) NotePlaylistPageAfter(continuation, items.Count, next);
             return new Page<MediaItem>(items) { Continuation = next };
         }
         var root = await BrowseAsync(LibraryBrowseId(kind), cacheable: false, cancellationToken: ct).ConfigureAwait(false);
         if (kind == LibraryKind.LikedSongs)
         {
-            var detail = PageParser.Playlist(root, "LM");
+            var detail = PlaylistPage(root, "LM");
             return new Page<MediaItem>(detail.Tracks.Select(t => (MediaItem)new MediaItem.TrackItem(t)).ToList()) { Continuation = detail.Continuation };
         }
         var page = PageParser.LibraryPage(root);
+        Check(root, page.Items.Count, $"library, {kind}");
         if (kind == LibraryKind.Playlists)
         {
             // Drop the "New playlist" tile and keep real playlists.
@@ -330,6 +403,38 @@ public sealed partial class InnerTubeClient
         var root = await PostAsync("account/account_menu", new JsonObject(), cancellationToken: ct).ConfigureAwait(false);
         return PageParser.Account(root) ?? throw ProviderException.NotSignedIn();
     }
+
+    /// <summary>What YouTube says about the saved sign-in: an account, a clear sign-out, or neither
+    /// (<paramref name="Unclear"/>, the reason for the log). <paramref name="Unreadable"/>: it answered, but not with an
+    /// account Songless finds, so signing in again would end the same way.</summary>
+    internal sealed record AccountCheck(AccountInfo? Account, bool SignedOut = false, string? Unclear = null, bool Unreadable = false);
+
+    /// <summary>
+    /// Asks for the account the saved sign-in belongs to. Unlike <see cref="AccountAsync"/> it tells a sign-out (401, or an
+    /// answer that itself says nobody is signed in, asked twice) from an answer that is none (403, not readable), so one
+    /// refused request never costs the sign-in. Throws when nothing answered (offline, a 5xx, a 429).
+    /// </summary>
+    internal async Task<AccountCheck> CheckAccountAsync(CancellationToken ct = default)
+    {
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            JsonObject root;
+            try
+            {
+                root = await PostAsync("account/account_menu", new JsonObject(), refusalIsSignOut: false, cancellationToken: ct).ConfigureAwait(false);
+            }
+            catch (ProviderException e) when (e.Kind == ProviderErrorKind.NotSignedIn) { return new(null, SignedOut: true); }
+            catch (ProviderException e) when (e is { Kind: ProviderErrorKind.Server, StatusCode: 403 }) { return new(null, Unclear: "HTTP 403"); }
+            catch (Exception e) when (e is JsonException or ProviderException { Kind: ProviderErrorKind.Decoding }) { return new(null, Unclear: "no JSON object"); }
+            if (PageParser.Account(root) is { } info) return new(info);
+            if (!SignInAnswer.SaysSignedOut(root)) return new(null, Unclear: "no account in the answer", Unreadable: true);
+            if (attempt == 0) await Task.Delay(SignedOutRetryDelay, ct).ConfigureAwait(false);
+        }
+        return new(null, SignedOut: true);
+    }
+
+    /// <summary>Between the two answers that say nobody is signed in. A seam for tests.</summary>
+    internal TimeSpan SignedOutRetryDelay { get; set; } = TimeSpan.FromSeconds(1);
 
     // MARK: Diagnostics
 

@@ -195,11 +195,12 @@ func loadShelves(_ model: AppModel, _ capability: ProviderCapabilities) async th
         Task { capability == .home ? try await provider.home() : try await provider.explore() }
     }
     var shelves: [Shelf] = []
-    var firstError: (any Error)?
+    var errors: [any Error] = []
     for task in tasks {
-        do { shelves += try await task.value } catch { firstError = firstError ?? error }
+        do { shelves += try await task.value } catch { errors.append(error) }
     }
-    if shelves.isEmpty, let firstError { throw firstError }
+    if shelves.isEmpty, let first = errors.first { throw first }
+    YouTubePageCheck.tell(ifIn: errors)
     return shelves.filter { !$0.items.isEmpty }
 }
 

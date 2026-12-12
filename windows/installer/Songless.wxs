@@ -62,7 +62,8 @@
     </StandardDirectory>
 
     <StandardDirectory Id="DesktopFolder">
-      <Component Id="DesktopShortcut" Condition="DESKTOPSHORTCUT">
+      <Component Id="DesktopShortcut"
+                 Condition="DESKTOPSHORTCUT = &quot;1&quot; OR (NOT DESKTOPSHORTCUT AND (NOT PREVIOUSINSTALL OR PREVIOUSDESKTOP))">
         <Shortcut Id="Desktop" Name="Songless" Description="Songless"
                   Target="[INSTALLFOLDER]Songless.exe" WorkingDirectory="INSTALLFOLDER" Icon="Songless.ico">
           <ShortcutProperty Key="System.AppUserModel.ID" Value="Songless" />
@@ -70,8 +71,17 @@
         <RegistryValue Root="HKCU" Key="Software\Songless" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>
-    <!-- A desktop shortcut unless installed with DESKTOPSHORTCUT=0. -->
-    <Property Id="DESKTOPSHORTCUT" Value="1" />
+    <!-- A desktop shortcut on the first install. An update keeps it when it is still on the desktop and doesn't bring
+         back one that was deleted (or renamed). DESKTOPSHORTCUT=0 installs without one, DESKTOPSHORTCUT=1 always with. -->
+    <Property Id="DESKTOPSHORTCUT" Secure="yes" />
+    <Property Id="PREVIOUSINSTALL" Secure="yes">
+      <RegistrySearch Id="PreviousInstall" Root="HKCU" Key="Software\Songless" Name="InstallDir" Type="raw" />
+    </Property>
+    <Property Id="PREVIOUSDESKTOP" Secure="yes">
+      <DirectorySearch Id="PreviousDesktop" Path="[DesktopFolder]" Depth="0">
+        <FileSearch Id="PreviousDesktopShortcut" Name="Songless.lnk" />
+      </DirectorySearch>
+    </Property>
 
     <Feature Id="Main" Title="Songless" AllowAbsent="no">
       <ComponentGroupRef Id="AppFiles" />

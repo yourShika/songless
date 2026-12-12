@@ -50,8 +50,13 @@ extension AppModel {
         // Saved things on each service (their first page, kept a while in the page cache).
         for provider in providers where provider.isSignedIn {
             for kind in [LibraryKind.likedSongs, .playlists, .albums, .artists] {
-                guard let page = try? await cached("yours:\(provider.id.rawValue):\(kind.rawValue)", { try await provider.library(kind, continuation: nil) })
-                else { continue }
+                let page: Page<MediaItem>
+                do {
+                    page = try await cached("yours:\(provider.id.rawValue):\(kind.rawValue)", { try await provider.library(kind, continuation: nil) })
+                } catch {
+                    YouTubePageCheck.tell(ifIn: [error])
+                    continue
+                }
                 for item in page.items {
                     switch item {
                     case .track(let t): add([t])

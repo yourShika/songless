@@ -71,7 +71,12 @@ public static partial class AppUpdates
     /// <summary>The only installer there is (it runs on arm64 PCs too, emulated).</summary>
     public const string Architecture = "x64";
 
-    public static readonly Uri ReleasesUrl = new($"https://api.github.com/repos/{Owner}/{Repository}/releases?per_page=30");
+    /// <summary>The most GitHub gives at once. The iPhone's releases are in the same list, so a Windows one can be far down.</summary>
+    internal const int PageSize = 100;
+    /// <summary>Where looking for a Windows release ends: a thousand releases.</summary>
+    internal const int MaxPages = 10;
+
+    public static readonly Uri ReleasesUrl = new($"https://api.github.com/repos/{Owner}/{Repository}/releases?per_page={PageSize}");
 
     /// <summary>The automatic check runs at most this often (launches in between don't ask).</summary>
     public static readonly TimeSpan CheckInterval = TimeSpan.FromHours(6);
@@ -230,10 +235,37 @@ public static partial class AppUpdates
     [GeneratedRegex(@"\n{3,}")]
     private static partial Regex MultipleBlankLines();
 
-    /// <summary>Reads the releases list. <paramref name="feed"/> is the API (or, for tests, a <c>file:</c> URL).</summary>
-    public static async Task<IReadOnlyList<UpdateRelease>> FetchAsync(HttpClient http, Uri feed, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Reads the releases list, page after page until one has a Windows release that could be offered (not only
+    /// prereleases, unless <paramref name="includePrereleases"/>). Throws when the whole list has no Windows release: that
+    /// says nothing about whether this version is the newest. <paramref name="feed"/> is the API (or, for tests, a
+    /// <c>file:</c> URL).
+    /// </summary>
+    public static async Task<IReadOnlyList<UpdateRelease>> FetchAsync(HttpClient http, Uri feed, bool includePrereleases = false, CancellationToken cancellationToken = default)
     {
-        if (feed.IsFile) return ParseReleases(await File.ReadAllTextAsync(feed.LocalPath, cancellationToken).ConfigureAwait(false));
+        var found = new List<UpdateRelease>();
+        if (feed.IsFile) found.AddRange(ParseReleases(await File.ReadAllTextAsync(feed.LocalPath, cancellationToken).ConfigureAwait(false)));
+        else
+        {
+            for (var page = 1; page <= MaxPages; page++)
+            {
+                var url = page == 1 ? feed : new Uri($"{feed}{(feed.Query.Length > 0 ? "&" : "?")}page={page}");
+                var json = await FetchPageAsync(http, url, cancellationToken).ConfigureAwait(false);
+                found.AddRange(ParseReleases(json));
+                if (found.Any(r => includePrereleases || !r.Prerelease) || EntryCount(json) < PageSize) break;
+            }
+        }
+        return found.Count > 0 ? found : throw new UpdateException("No Windows release in the list.");
+    }
+
+    private static int EntryCount(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.ValueKind == JsonValueKind.Array ? doc.RootElement.GetArrayLength() : 0;
+    }
+
+    private static async Task<string> FetchPageAsync(HttpClient http, Uri feed, CancellationToken cancellationToken)
+    {
         if (feed.Scheme != Uri.UriSchemeHttps) throw new UpdateException("Updates are only read over https.");
         using var request = new HttpRequestMessage(HttpMethod.Get, feed);
         request.Headers.UserAgent.ParseAdd(UserAgent);
@@ -241,9 +273,43 @@ public static partial class AppUpdates
         request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) throw new UpdateException($"GitHub answered {(int)response.StatusCode}.");
-        var json = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        return ParseReleases(json);
+        return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    // An install that was started
+
+    /// <summary>What became of an update the installer was started for.</summary>
+    public enum InstallOutcome { None, Installed, Cancelled, Failed }
+
+    /// <summary>
+    /// At the next launch: whether the update to <paramref name="target"/> (remembered before the installer started) went
+    /// through, from the version running now; if not, the installer's exit status
+    /// (<see cref="InstallerStatus"/>) tells a cancelled one from a failed one.
+    /// </summary>
+    public static InstallOutcome Outcome(string? target, AppVersion current, int? status) =>
+        AppVersion.Parse(target) is not { } version ? InstallOutcome.None
+        : version <= current ? InstallOutcome.Installed
+        : status == InstallerCancelled ? InstallOutcome.Cancelled
+        : InstallOutcome.Failed;
+
+    /// <summary>ERROR_INSTALL_USEREXIT: Cancel in the installer's window.</summary>
+    internal const int InstallerCancelled = 1602;
+
+    /// <summary>The status Windows Installer ended with, from its log (<c>/l*</c>): 0, 3010 (restart needed) or an error from
+    /// 1600 on; null when the log has none. Its sentences are in Windows's language, so only the number at a line's end
+    /// counts.</summary>
+    public static int? InstallerStatus(string log)
+    {
+        int? status = null;
+        foreach (Match m in InstallerStatusLine().Matches(log))
+        {
+            if (int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n is 0 or 3010 or >= 1600 and < 1660) status = n;
+        }
+        return status;
+    }
+
+    [GeneratedRegex(@"^(?:MSI \([cs]\)|===).*\s(\d{1,4})\.?(?: ===)?[ \t]*\r?$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex InstallerStatusLine();
 
     /// <summary>
     /// Downloads the installer into <paramref name="directory"/> (as <c>name.part</c>, renamed when complete) and

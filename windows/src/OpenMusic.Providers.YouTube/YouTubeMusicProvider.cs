@@ -224,6 +224,7 @@ public sealed partial class YouTubeMusicProvider : IMusicProvider, IDisposable
             Client.SetCredentials(creds);
             _session = _session.Next(creds != null ? SessionIdentity.ForAccount(AccountIdOf(creds)) : SessionIdentity.SignedOut);
             _installedSaved = saved && creds != null;
+            _signInNeedsCheck = _signInCheckUnreadable = false;
             _likes = new Dictionary<string, bool>(StringComparer.Ordinal);
             _committed = status;
         }
@@ -347,12 +348,64 @@ public sealed partial class YouTubeMusicProvider : IMusicProvider, IDisposable
         // A summary that names another account (its write didn't land before a crash) isn't shown for these cookies.
         var cached = saved != null && (saved.Id == null || saved.Id == AccountIdOf(creds)) ? Identified(saved, creds) : null;
         Commit(ticket, () => Install(creds, saved: true, AuthStatus.SignedIn(cached ?? Placeholder(creds))));
-        AccountInfo info;
+        return await CheckSignInAsync(ticket, creds).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// YouTube refused the saved sign-in's check or answered something unreadable, without saying it is signed out: the
+    /// sign-in stays, and Settings offers to check again or sign in anew. Changes with <see cref="AuthStatus"/>'s event.
+    /// </summary>
+    public bool SignInNeedsCheck { get { lock (_lock) return _signInNeedsCheck; } }
+    bool _signInNeedsCheck;
+
+    /// <summary>With <see cref="SignInNeedsCheck"/>: YouTube answered, but Songless didn't find the account in it. Signing in
+    /// again would fail the same way, so Settings doesn't offer it.</summary>
+    public bool SignInCheckUnreadable { get { lock (_lock) return _signInCheckUnreadable; } }
+    bool _signInCheckUnreadable;
+
+    /// <summary>Takes the reason of an unclear check; set by the app.</summary>
+    public Action<string>? Log { get; set; }
+
+    /// <summary>Asks YouTube again whether the saved sign-in still works (Settings, after <see cref="SignInNeedsCheck"/>).</summary>
+    public async Task CheckSignInAgainAsync(CancellationToken ct = default)
+    {
+        bool revoked;
         try
         {
-            info = Identified(await Client.AccountAsync(ticket.Token).ConfigureAwait(false), creds);
+            revoked = await _operations.RunAsync("check sign-in", AccountOperations.Kind.Ordinary, ticket =>
+                Client.CurrentCredentials is { } creds && CommittedSignedIn ? CheckSignInAsync(ticket, creds) : Task.FromResult(false), ct).ConfigureAwait(false);
         }
-        catch (ProviderException e) when (e.Kind == ProviderErrorKind.NotSignedIn)
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return; // superseded: the newer operation decided
+        }
+        finally
+        {
+            FlushSummary();
+        }
+        if (revoked) AccountChanged();
+    }
+
+    /// <summary>Inside an operation: checks the installed <paramref name="creds"/>. Only a clear sign-out deletes them
+    /// (then true).</summary>
+    async Task<bool> CheckSignInAsync(AccountOperations.Ticket ticket, YouTubeMusicCredentials creds)
+    {
+        InnerTubeClient.AccountCheck answer;
+        try
+        {
+            answer = await Client.CheckAccountAsync(ticket.Token).ConfigureAwait(false);
+        }
+        catch (Exception) when (!ticket.Token.IsCancellationRequested)
+        {
+            return false; // offline at launch: keep the cached account so the library stays available
+        }
+        if (answer.Unclear is { } reason)
+        {
+            Log?.Invoke($"youtube: sign-in check unclear ({reason}); the sign-in stays");
+            Commit(ticket, () => { lock (_lock) (_signInNeedsCheck, _signInCheckUnreadable) = (true, answer.Unreadable); });
+            return false;
+        }
+        if (answer.SignedOut)
         {
             // Cookies expired or were revoked: stop using them. If the store refuses to delete them, still sign out here;
             // the next launch finds them revoked again.
@@ -365,13 +418,11 @@ public sealed partial class YouTubeMusicProvider : IMusicProvider, IDisposable
             });
             return true;
         }
-        catch (Exception) when (!ticket.Token.IsCancellationRequested)
-        {
-            return false; // offline at launch: keep the cached account so the library stays available
-        }
+        var info = Identified(answer.Account!, creds);
         Commit(ticket, () =>
         {
             SetCommitted(AuthStatus.SignedIn(info));
+            lock (_lock) _signInNeedsCheck = _signInCheckUnreadable = false;
             WantSummary(info);
         });
         return false;

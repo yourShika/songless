@@ -59,6 +59,9 @@ public class BackupTests
         Assert.False(state.SongColoredProgress);
         Assert.False(state.CleanTitles);
         Assert.True(state.DownloadLiked);
+        Assert.Equal(["album:spotify:alb1", "playlist:youtubeMusic:PL123", "mix:6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162"], state.Kept.Select(k => k.Id));
+        Assert.Equal("vid12345678", (string?)state.CanvasChoices["youtubeMusic:yt1"]["video"]!["id"]);
+        Assert.NotNull(state.CanvasChoices["spotify:sp1"]["off"]);
         Assert.Equal("de", state.Language);
         Assert.Equal(1795514400, state.HistoryForgetting.ClearedAt);
         Assert.Equal(2, state.HistoryForgetting.Forgotten.Count);
@@ -133,6 +136,36 @@ public class BackupTests
         Assert.True(state.Flow.Transitions.ContainsKey("spotify:mine"));
         Assert.True(state.Flow.Transitions.ContainsKey("youtubeMusic:a"));
         Assert.Contains("spotify|PL9", state.Flow.FlowPlaylists);
+    }
+
+    /// <summary>Chosen Canvases and Keep Downloaded join what is here: the backup's Canvas wins for the same song, nothing
+    /// is kept twice, and what can't be read is left out.</summary>
+    [Fact]
+    public void CanvasesAndKeptDownloadsJoinTheOnesHere()
+    {
+        var state = new BackupState();
+        state.CanvasChoices["spotify:mine"] = new JsonObject { ["off"] = new JsonObject() };
+        state.CanvasChoices["youtubeMusic:a"] = new JsonObject { ["off"] = new JsonObject() };
+        // Windows keeps its own playlists' ids in lowercase.
+        state.Kept.Add(new KeptCollection { Kind = "mix", ProviderID = "6a1f3c2e-0b7d-4e59-9c4a-1d2e3f405162", Title = "Mine" });
+        var settings = new Dictionary<string, object>
+        {
+            ["canvas.choices.v1"] = """{"youtubeMusic:a":{"video":{"id":"v1","start":1,"length":8,"pan":0}},"spotify:b":{"someday":{}},"spotify:c":{"video":{"start":1}},"spotify:d":7}""",
+            ["downloads.kept"] = """[{"kind":"mix","providerID":"6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162","title":"Mixed"},{"kind":"playlist","provider":"spotify","providerID":"p1","title":"P"},{"kind":"playlist","provider":"tape","providerID":"p2","title":"T"},{"kind":"album","providerID":"a1","title":"No service"},{"kind":"mix","providerID":"nope","title":""},5]""",
+        };
+        Assert.Empty(BackupSettings.Read(settings, state));
+        Assert.Equal(["spotify:mine", "youtubeMusic:a"], state.CanvasChoices.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("v1", (string?)state.CanvasChoices["youtubeMusic:a"]["video"]!["id"]);
+        Assert.Equal(["mix:6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162", "playlist:spotify:p1"], state.Kept.Select(k => k.Id));
+        var written = BackupSettings.Write(state);
+        Assert.Equal("""[{"kind":"mix","providerID":"6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162","title":"Mine"},{"kind":"playlist","provider":"spotify","providerID":"p1","title":"P"}]""", written["downloads.kept"]);
+        // Nothing chosen and nothing kept: the keys stay out, as on the iPhone.
+        var empty = BackupSettings.Write(new BackupState());
+        Assert.False(empty.ContainsKey("canvas.choices.v1"));
+        Assert.False(empty.ContainsKey("downloads.kept"));
+        // Not JSON at all: left alone and named.
+        Assert.Equal(["canvas.choices.v1", "downloads.kept"], BackupSettings.Read(new Dictionary<string, object> { ["canvas.choices.v1"] = "[]", ["downloads.kept"] = "{" }, state));
+        Assert.Equal(2, state.Kept.Count);
     }
 
     /// <summary>The equalizer's gains and preset go together, as on the iPhone (BackupService.applyEqualizer).</summary>

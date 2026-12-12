@@ -233,14 +233,12 @@ final class HubSession {
     }
 
     /// `songless://pair?…` (and `openmusic://pair?…`): opens Settings › Devices & Hub with it, where the listener sees
-    /// the hub's address and pairs only by tapping Pair.
+    /// the hub's address and pairs only by tapping Pair. During the first run, its last step shows it instead.
     private func handle(_ url: URL) -> Bool {
         guard url.host() == "pair", let link = HubPairingLink(url.absoluteString) else { return false }
         guard let model else { return false }
-        model.isNowPlayingPresented = false
-        model.settingsPath = [.hub]
-        model.isSettingsPresented = true
         pendingLink = PendingLink(link: link)
+        if let flow = model.firstRun { flow.showDevices() } else { model.openSettings([.hub]) }
         return true
     }
 

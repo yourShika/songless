@@ -14,6 +14,7 @@ namespace OpenMusic.App;
 public sealed partial class ShellPage
 {
     private StackPanel? _updateActions;
+    private Button? _updateInstall;
     private Grid? _updateProgressRow;
     private ProgressBar? _updateProgress;
     private string? _updateShownFor;
@@ -51,7 +52,11 @@ public sealed partial class ShellPage
             return;
         }
         BuildUpdateBar();
-        UpdateBar.Title = Strings.F("{0} {1} is available", ProductInfo.Name, release.Version);
+        // The installer ran before this launch and this is still the old version.
+        var failed = !busy && updater.FailedInstall == release.Version;
+        UpdateBar.Title = failed ? Strings.F("The update to {0} didn't work", release.Version) : Strings.F("{0} {1} is available", ProductInfo.Name, release.Version);
+        UpdateBar.Severity = failed ? InfoBarSeverity.Warning : InfoBarSeverity.Informational;
+        _updateInstall!.Content = failed ? Strings.T("Try Again") : Strings.T("Update");
         UpdateBar.Message = updater.State switch
         {
             AppUpdater.Phase.Downloading => Strings.F("Downloading… {0}%", (int)Math.Floor(updater.Progress * 100)),
@@ -68,7 +73,7 @@ public sealed partial class ShellPage
     private void BuildUpdateBar()
     {
         if (_updateActions is not null) return;
-        var update = new Button { Content = Strings.T("Update"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        var update = _updateInstall = new Button { Content = Strings.T("Update"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
         AutomationProperties.SetAutomationId(update, "UpdateInstall");
         update.Click += (_, _) => _ = StartUpdateAsync();
         var notes = new Button { Content = Strings.T("What's New") };

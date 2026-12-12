@@ -82,7 +82,7 @@ struct RootView: View {
         .tabViewBottomAccessory {
             MiniPlayer(namespace: transition)
         }
-        .fullScreenCover(isPresented: $model.isNowPlayingPresented) {
+        .fullScreenCover(isPresented: $model.isNowPlayingPresented, onDismiss: { model.coverDismissed() }) {
             NowPlayingView()
                 .mixSheets(inNowPlaying: true)
                 // Now Playing covers the root, and its toasts (a YouTube stand-in, a skipped song) belong on top.
@@ -92,6 +92,11 @@ struct RootView: View {
         }
         .sheet(isPresented: $model.isSettingsPresented) {
             SettingsView()
+                .environment(\.locale, model.locale)
+        }
+        // Once after an update: what it changed.
+        .sheet(item: $model.whatsNew, onDismiss: { model.coverDismissed() }) { notes in
+            WhatsNewSheet(notes: notes)
                 .environment(\.locale, model.locale)
         }
         .sheet(item: $model.convertRequest) { request in
@@ -105,7 +110,8 @@ struct RootView: View {
             }
         }
         // The first-run flow: Welcome, Your Music, Your other devices. Home loads underneath.
-        .fullScreenCover(isPresented: Binding(get: { model.firstRun != nil }, set: { if !$0, model.firstRun != nil { model.finishFirstRun() } })) {
+        .fullScreenCover(isPresented: Binding(get: { model.firstRun != nil }, set: { if !$0, model.firstRun != nil { model.finishFirstRun() } }),
+                         onDismiss: { model.coverDismissed() }) {
             if let flow = model.firstRun { FirstRunView(flow: flow).environment(\.locale, model.locale) }
         }
         // Saved files that couldn't be read at launch: which, under what name the damaged one was kept, what was used

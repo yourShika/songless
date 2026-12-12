@@ -1,5 +1,6 @@
 import Foundation
 import OpenMusicCore
+import YouTubeMusicKit
 
 /// One file with everything Songless keeps on the phone: playlists, history, every play (Stats) and settings. Sign-ins
 /// are not in it (they stay in the Keychain), so the file can be kept anywhere without giving access to an account.
@@ -36,6 +37,8 @@ struct BackupKey {
         case numbers
         /// `[String: Double]`, unix seconds by UUID; in the backup, a JSON object as text.
         case secondsByID
+        /// Keep Downloaded; in the backup, a JSON array of `KeptReference` as text.
+        case kept
     }
 
     /// The app a key means something to when it isn't both. The iPhone neither writes nor takes a Windows-only key (the
@@ -75,6 +78,7 @@ enum BackupService {
         .init("playback.soundCloudStandIn", .bool),
         .init("playback.keepScreenOn", .number),
         .init("playback.canvas", .bool),
+        .init("canvas.choices.v1", .data),
         .init("playback.flow", .bool),
         .init("playback.flowMarker", .bool),
         .init("playback.flowDefault", .data),
@@ -89,6 +93,7 @@ enum BackupService {
         .init("eq.preset", .text),
         .init("eq.gains", .numbers),
         .init("downloads.liked", .bool),
+        .init("downloads.kept", .kept),
         .init("downloads.cellular", .bool, only: .iPhone),
         .init("app.language", .text),
         .init("history.clearedAt", .number),
@@ -126,7 +131,7 @@ enum BackupService {
     /// The settings of `keys` as this iPhone uses them: each one from the store that holds it, with its default when it
     /// was never changed, so iPhone → Windows → iPhone gives back what the iPhone had (a key left out would keep the
     /// other app's value, and come back with it). Only what joins on a restore (History's clears and removals, deleted
-    /// playlists) is left out when there is none, and `eq.preset` when the gains were set by hand.
+    /// playlists, chosen Canvases, Keep Downloaded) is left out when there is none, and `eq.preset` when the gains were set by hand.
     static func settings(of model: AppModel, defaults: UserDefaults = .standard) -> [String: SonglessBackup.SettingValue] {
         let playback = model.playback.settings
         let eq = Equalizer.shared
@@ -159,6 +164,10 @@ enum BackupService {
         settings["playback.pairTransitions"] = encoded(playback.pairTransitions)
         settings["playback.flowPlaylists"] = encoded(playback.flowPlaylists.sorted())
         settings["eq.gains"] = encoded(eq.gains)
+        let canvases = CanvasChoices.saved
+        if !canvases.isEmpty { settings["canvas.choices.v1"] = encoded(canvases) }
+        let kept = model.downloads.kept.compactMap { $0.reference { model.mixes.mix($0)?.title } }
+        if !kept.isEmpty { settings["downloads.kept"] = encoded(kept) }
         if let preset = eq.preset { settings["eq.preset"] = .text(preset.rawValue) }
         if let cleared = defaults.object(forKey: "history.clearedAt") as? NSNumber, cleared.doubleValue > 0 {
             settings["history.clearedAt"] = .number(cleared.doubleValue)
@@ -192,6 +201,10 @@ enum BackupService {
         var skipped: [String] = []
         /// The backup's deleted playlists, for `MixStore.mergeRemoved`.
         var removedMixes: [UUID: Date] = [:]
+        /// The Canvases chosen by hand, by song, for `CanvasChoices.merge`.
+        var canvases: [String: CanvasChoice] = [:]
+        /// Keep Downloaded, for `DownloadCenter.restoreKept`.
+        var kept: [KeptReference] = []
     }
 
     /// Restores a backup: playlists replace the ones with the same id and join the rest, history and plays join (no
@@ -205,12 +218,14 @@ enum BackupService {
         model.mixes.mergeRemoved(applied.removedMixes)
         for key in applied.skipped { diag("backup", "\(key) unreadable, kept") }
         model.reloadSettings(defaults)
+        model.restoreCanvasChoices(applied.canvases)
+        model.downloads.restoreKept(applied.kept)
         diag("backup", "restored \(backup.playlists.count) playlists, \(backup.history.count) history entries, \(plays) new plays, \(backup.settings.count) settings (version \(backup.version))")
         return plays
     }
 
     /// Writes a backup's settings into `defaults`. Keys that aren't in it keep their values; Flow's transitions and
-    /// playlists, forgotten history and deleted playlists join what is here (the backup's wins for the same song, pair
+    /// playlists, chosen Canvases, Keep Downloaded, forgotten history and deleted playlists join what is here (the backup's wins for the same song, pair
     /// or playlist) and the later Clear History wins. Windows-only keys are left out.
     static func apply(_ settings: [String: SonglessBackup.SettingValue], to defaults: UserDefaults) -> Applied {
         var applied = Applied()
@@ -248,7 +263,10 @@ enum BackupService {
             defaults.set(text, forKey: key.name)
         case (.data, .text(let json)):
             let data = Data(json.utf8)
-            if key.name == "playback.flowDefault" {
+            if key.name == "canvas.choices.v1" {
+                guard let choices = CanvasChoices.read(json) else { return false }
+                applied.canvases = choices
+            } else if key.name == "playback.flowDefault" {
                 guard (try? JSONDecoder().decode(TransitionChoice.self, from: data)) != nil else { return false }
                 defaults.set(data, forKey: key.name)
             } else {
@@ -274,6 +292,9 @@ enum BackupService {
                 guard let uuid = UUID(uuidString: id), value.isFinite else { continue }
                 applied.removedMixes[uuid] = Date(timeIntervalSince1970: value)
             }
+        case (.kept, .text(let json)):
+            guard let kept = KeptReference.list(json) else { return false }
+            applied.kept = kept
         default:
             return false
         }

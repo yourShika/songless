@@ -677,7 +677,9 @@ public sealed partial class SettingsPage : Page
     {
         var services = App.Services;
         var status = services.Provider.AuthStatus;
-        var shape = $"{status.State}|{status.Account?.Id}|{status.Account?.Name}";
+        var check = services.YouTube?.SignInNeedsCheck == true;
+        var unreadable = services.YouTube?.SignInCheckUnreadable == true;
+        var shape = $"{status.State}|{status.Account?.Id}|{status.Account?.Name}|{check}|{unreadable}";
         if (shape == _youtubeShape) return;
         _youtubeShape = shape;
         var section = YouTubeSection;
@@ -695,6 +697,26 @@ public sealed partial class SettingsPage : Page
             buttons.Children.Add(Plain(T("Switch Account…"), "SettingsSwitchYouTube", () => ShellPage.Current.SwitchYouTubeAccountAsync()));
             buttons.Children.Add(Plain(T("Sign Out…"), "SettingsSignOutYouTube", () => ShellPage.Current.SignOutOfYouTubeAsync()));
             section.Children.Add(Card(picture, account.Name, account.Detail ?? T("Signed in"), buttons, "YouTubeAccountCard"));
+            if (check && services.YouTube is { } youtube)
+            {
+                var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                actions.Children.Add(Plain(T("Check Again"), "SettingsCheckYouTube", () => youtube.CheckSignInAgainAsync()));
+                if (unreadable)
+                {
+                    section.Children.Add(Card("\uE7BA", T("YouTube changed something. Songless needs an update."),
+                        T("Your sign-in stays saved."), actions, "YouTubeCheckCard"));
+                }
+                else
+                {
+                    actions.Children.Add(Plain(T("Sign In"), "SettingsSignInYouTubeAgain", () =>
+                    {
+                        ShellPage.Current.SignInToYouTube();
+                        return Task.CompletedTask;
+                    }));
+                    section.Children.Add(Card("\uE7BA", T("Check your sign-in"),
+                        T("YouTube didn't confirm this sign-in. It stays saved. Check again, or sign in again if your library doesn't load."), actions, "YouTubeCheckCard"));
+                }
+            }
         }
         else
         {

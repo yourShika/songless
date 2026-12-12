@@ -1353,3 +1353,17 @@
 "Clear your statistics?" = "Deine Statistik löschen?";
 "Clear Statistics" = "Statistik löschen";
 "Every play counted so far is removed, also on the devices that share a hub with this one. Your playlists, likes and downloads stay." = "Alle bisher gezählten Wiedergaben werden entfernt, auch auf den Geräten, die sich einen Hub mit diesem teilen. Playlists, Likes und Downloads bleiben.";
+"YouTube changed something. Songless needs an update." = "YouTube hat etwas geändert. Songless braucht ein Update.";
+"Check your YouTube Music sign-in" = "Prüf deine Anmeldung bei YouTube Music";
+"Check your sign-in" = "Prüf deine Anmeldung";
+"YouTube didn't confirm this sign-in. It stays saved. Check again, or sign in again if your library doesn't load." = "YouTube hat diese Anmeldung nicht bestätigt. Sie bleibt gespeichert. Prüf sie noch mal, oder melde dich neu an, wenn deine Bibliothek nicht lädt.";
+"Check Again" = "Noch mal prüfen";
+"Sign In Again" = "Neu anmelden";
+"Last checked %@" = "Zuletzt geprüft: %@";
+"Songless is up to date." = "Songless ist aktuell.";
+"What's New" = "Was ist neu";
+"Show All Changes" = "Alle Änderungen zeigen";
+"Couldn't load the list of changes." = "Die Liste der Änderungen konnte nicht geladen werden.";
+"Check for Updates" = "Nach Updates suchen";
+"Couldn't check for updates" = "Suche nach Updates fehlgeschlagen";
+"Your sign-in stays saved." = "Deine Anmeldung bleibt gespeichert.";

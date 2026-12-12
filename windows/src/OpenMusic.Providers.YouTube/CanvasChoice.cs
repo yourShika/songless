@@ -55,6 +55,40 @@ public sealed class CanvasChoices(string path)
         }
     }
 
+    /// <summary>Every choice, by song (for a backup).</summary>
+    public Dictionary<string, CanvasChoice> All
+    {
+        get { lock (Gate) return Read(); }
+    }
+
+    /// <summary>A restored backup's choices join the ones here, and win for the same song. Returns how many are new or
+    /// different.</summary>
+    public int Merge(IReadOnlyDictionary<string, CanvasChoice> restored)
+    {
+        lock (Gate)
+        {
+            var all = Read();
+            var changed = 0;
+            foreach (var (song, choice) in restored)
+            {
+                if (all.TryGetValue(song, out var known) && known == choice) continue;
+                all[song] = choice;
+                changed++;
+            }
+            if (changed == 0) return 0;
+            try
+            {
+                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
+                File.WriteAllBytes(Path, Encode(all));
+            }
+            catch (IOException)
+            {
+                return 0;
+            }
+            return changed;
+        }
+    }
+
     private Dictionary<string, CanvasChoice> Read()
     {
         try

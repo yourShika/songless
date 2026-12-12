@@ -18,7 +18,9 @@ the look is each platform's own. The macOS app's older flow, with the hosted syn
    says so; Windows: the footer reads **Use without an account** and chooses it).
 3. **Your other devices** (Windows: "Connect to your iPhone"), optional. What a Songless Hub does (each device sees
    what the other plays, controls it, moves playback), that it is a small relay the listener runs at home with nothing
-   going through a cloud, and **Set Up the Hub**, which finishes the flow and opens Settings › Devices & Hub. Already paired, the card says so and the step's button is **Done**; otherwise
+   going through a cloud, and **Set Up the Hub**, which finishes the flow and opens Settings › Devices & Hub (iPhone)
+   or Settings › Devices (Windows). A `songless://pair` link opened during the flow goes to this step on the iPhone and
+   shows its pairing sheet there; it pairs only by tapping Pair. Already paired, the card says so and the step's button is **Done**; otherwise
    **Not Now** goes to Home.
 4. **Done.** Home, already loading underneath.
 

@@ -67,6 +67,10 @@ actor InnerTubeClient {
     private var cacheOrder: [String] = []
     private let cacheTTL: TimeInterval = 300
     private let cacheLimit = 48
+    /// For the next page of a playlist, by its continuation token: how many songs came before it and how many the
+    /// playlist counts (`YouTubePageCheck`). The newest 50.
+    private var playlistProgress: [String: (loaded: Int, total: Int)] = [:]
+    private var playlistProgressOrder: [String] = []
     var hl = "en"
     var gl = "US"
 
@@ -222,7 +226,8 @@ actor InnerTubeClient {
         authenticated: Bool = true,
         cacheable: Bool = false,
         sendVisitor: Bool = true,
-        binding: YTMWriteBinding? = nil
+        binding: YTMWriteBinding? = nil,
+        refusalIsSignOut: Bool = true
     ) async throws -> JSONObject {
         await bootstrap()
         // A bound write: the cookies are picked below, and nothing suspends between this check and the send.
@@ -272,7 +277,7 @@ actor InnerTubeClient {
         if LaunchEnvironment.current["OPENMUSIC_YTM_DEBUG"] != nil, let body = request.httpBody {
             FileHandle.standardError.write(Data("→ \(components.url!.absoluteString)\n\(String(decoding: body, as: UTF8.self).prefix(600))\n".utf8))
         }
-        let data = try await send(request, authenticated: useAuth, generation: credentialGeneration)
+        let data = try await send(request, authenticated: useAuth, generation: credentialGeneration, refusalIsSignOut: refusalIsSignOut)
         let json = try Self.object(data)
         if self.visitorData == nil, sendVisitor, let v = json.s("responseContext", "visitorData") { self.visitorData = v }
         if let key { store(key, data) }
@@ -280,7 +285,8 @@ actor InnerTubeClient {
     }
 
     /// `generation`: the credentials the request was sent with (`credentialGeneration` when it was built).
-    private func send(_ request: URLRequest, authenticated: Bool, generation: Int) async throws -> Data {
+    /// `refusalIsSignOut`: a 403 to a signed-in request reads as "sign in again"; false tells it apart from a 401.
+    private func send(_ request: URLRequest, authenticated: Bool, generation: Int, refusalIsSignOut: Bool = true) async throws -> Data {
         let (data, response): (Data, URLResponse)
         do {
             (data, response) = try await session.data(for: request)
@@ -297,7 +303,7 @@ actor InnerTubeClient {
         switch http.statusCode {
         case 200..<300: return data
         case 401: throw ProviderError.notSignedIn
-        case 403: throw authenticated ? ProviderError.notSignedIn : ProviderError.server(403, Self.errorMessage(data))
+        case 403: throw authenticated && refusalIsSignOut ? ProviderError.notSignedIn : ProviderError.server(403, Self.errorMessage(data))
         case 404: throw ProviderError.notFound
         case 429: throw ProviderError.rateLimited
         default: throw ProviderError.server(http.statusCode, Self.errorMessage(data))
@@ -321,6 +327,16 @@ actor InnerTubeClient {
             cache.removeValue(forKey: cacheOrder.removeFirst())
         }
     }
+
+    /// A page of a playlist was read: remembers the count for the next one, or checks it at the end.
+    func notePlaylistPage(_ songs: Int, after loaded: Int, of total: Int, next: String?) {
+        guard let next else { return YouTubePageCheck.noteEnd(onPage: songs, loaded: loaded + songs, total: total) }
+        if playlistProgress[next] == nil { playlistProgressOrder.append(next) }
+        playlistProgress[next] = (loaded + songs, total)
+        while playlistProgressOrder.count > 50 { playlistProgress.removeValue(forKey: playlistProgressOrder.removeFirst()) }
+    }
+
+    func playlistProgress(before token: String) -> (loaded: Int, total: Int)? { playlistProgress[token] }
 
     // MARK: Convenience
 

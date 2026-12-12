@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
+using OpenMusic.Core.Support;
 using Songless.Hub;
 using Songless.Hub.Client;
 using H = Songless.Hub.Protocol;
@@ -43,6 +44,13 @@ public sealed class HubService
     private HubClient? _client;
     private HubCredentials? _credentials;
     private SonglessHub? _host;
+    /// <summary>Starts the hub again after it couldn't start (<see cref="HubHostRetry"/>).</summary>
+    private readonly DispatcherQueueTimer _hostRetryTimer;
+    private int _hostFailures;
+    private string? _ownHubId;
+    /// <summary>Looks for the hub of this PC while this app doesn't run it (<see cref="FindOwnHubAsync"/>).</summary>
+    private readonly DispatcherQueueTimer _ownHubTimer;
+    private bool _findingOwnHub;
     private bool _changeQueued;
     private string _lastPublished = "";
 
@@ -65,6 +73,12 @@ public sealed class HubService
         _publishTimer.Interval = TimeSpan.FromMilliseconds(300);
         _publishTimer.IsRepeating = false;
         _publishTimer.Tick += (_, _) => _ = PublishAsync();
+        _hostRetryTimer = ui.CreateTimer();
+        _hostRetryTimer.IsRepeating = false;
+        _hostRetryTimer.Tick += (_, _) => _ = StartHostAsync();
+        _ownHubTimer = ui.CreateTimer();
+        _ownHubTimer.Interval = TimeSpan.FromMinutes(1);
+        _ownHubTimer.Tick += (_, _) => _ = FindOwnHubAsync();
         _libraryTimer = ui.CreateTimer();
         _libraryTimer.Interval = TimeSpan.FromSeconds(1.5);
         _libraryTimer.IsRepeating = false;
@@ -85,6 +99,10 @@ public sealed class HubService
     public SonglessHub? Host => _host;
     public string? HostError { get; private set; }
     public bool IsStartingHost { get; private set; }
+    /// <summary>The hub couldn't start and is started again by itself in a moment.</summary>
+    public bool WillRetryHost => _hostRetryTimer.IsRunning;
+    /// <summary>Paired with the hub this app runs, not with one elsewhere.</summary>
+    private bool IsPairedWithOwnHub => _credentials is { HubId.Length: > 0 } c && c.HubId == OwnHubId;
     /// <summary>Why the last command or transfer failed, for the Devices list.</summary>
     public string? LastError { get; private set; }
 
@@ -130,6 +148,8 @@ public sealed class HubService
 
     public string StatusText => !IsAllowed ? Strings.T("Off in demo runs.")
         : _credentials is null ? Strings.T("Not paired with a hub.")
+        : IsPairedWithOwnHub && !_settings.Values.HubHost && _client is null ? Strings.T("The hub on this PC is off.")
+        : IsPairedWithOwnHub && _client is null && HostError is { } failed ? failed
         : State switch
         {
             HubConnectionState.Connected => Strings.F("Connected to {0}.", HubName),
@@ -167,7 +187,61 @@ public sealed class HubService
         _transitions.LocalChanged += ScheduleLibraryPush;
         _credentials = Load();
         if (_settings.Values.HubHost) _ = StartHostAsync();
+        else if (IsPairedWithOwnHub)
+        {
+            _ = FindOwnHubAsync();
+            _ownHubTimer.Start();
+        }
         else if (_credentials is not null) Connect(_credentials);
+    }
+
+    /// <summary>This app's own hub is off here, but the hub server may run it from the same folder: connects when it
+    /// answers at the address this PC is paired with.</summary>
+    private async Task FindOwnHubAsync()
+    {
+        bool Wanted() => !_settings.Values.HubHost && _client is null && _host is null && IsPairedWithOwnHub;
+        if (_findingOwnHub || !Wanted() || _credentials is not { } credentials) return;
+        _findingOwnHub = true;
+        try
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var info = await HubPairing.GetInfoAsync(credentials.HubUrl, credentials.Fingerprint, limit.Token);
+            if (info.Id != credentials.HubId || !Wanted() || !ReferenceEquals(_credentials, credentials)) return;
+            Log.Info("hub: the hub of this PC runs outside this app");
+            Connect(credentials);
+            RaiseChanged();
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or HubException or JsonException or NotSupportedException)
+        {
+            // Off: nobody answers.
+        }
+        finally
+        {
+            _findingOwnHub = false;
+        }
+    }
+
+    /// <summary>The id of the hub this app runs, from its folder; null when it never ran here.</summary>
+    private string? OwnHubId
+    {
+        get
+        {
+            if (_ownHubId is not null) return _ownHubId;
+            try
+            {
+                var file = Path.Combine(_hostDirectory, "hub.json");
+                if (!File.Exists(file)) return null;
+                using var doc = JsonDocument.Parse(File.ReadAllBytes(file));
+                foreach (var property in doc.RootElement.EnumerateObject())
+                    if (property.Name.Equals("hubId", StringComparison.OrdinalIgnoreCase)) return _ownHubId = property.Value.GetString();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+            {
+                Log.Info($"hub: couldn't read the id of the hub on this PC ({e.GetType().Name})");
+                _ownHubId = "";
+            }
+            return _ownHubId;
+        }
     }
 
     /// <summary>Pairs with a hub (an address and code, or a <c>songless://pair</c> link) and connects, once the user
@@ -287,6 +361,8 @@ public sealed class HubService
 
     public async Task StopAsync()
     {
+        _hostRetryTimer.Stop();
+        _ownHubTimer.Stop();
         await DisconnectAsync();
         if (_host is { } host)
         {
@@ -299,14 +375,21 @@ public sealed class HubService
     // Hosting
 
     /// <summary>Starts the hub in this app (the first start makes Windows ask about the firewall) and pairs this PC with
-    /// it. Turning it off stops the hub; this PC stays paired with it for the next start.</summary>
+    /// it. Turning it off stops the hub and the connection to it; this PC stays paired with it for the next start.</summary>
     public async Task SetHostingAsync(bool on)
     {
         _settings.Values.HubHost = on;
         _settings.Save();
+        _hostRetryTimer.Stop();
+        _hostFailures = 0;
+        HostError = null;
+        if (on) _ownHubTimer.Stop();
+        else _ownHubTimer.Start();
         if (on) await StartHostAsync();
         else
         {
+            // Otherwise the connection would keep looking for a hub that isn't there.
+            if (IsPairedWithOwnHub) await DisconnectAsync();
             if (_host is { } host)
             {
                 _host = null;
@@ -317,11 +400,18 @@ public sealed class HubService
         }
     }
 
+    /// <summary>Try Again after <see cref="HostError"/>.</summary>
+    public Task RetryHostAsync()
+    {
+        _hostRetryTimer.Stop();
+        _hostFailures = 0;
+        return _settings.Values.HubHost ? StartHostAsync() : Task.CompletedTask;
+    }
+
     private async Task StartHostAsync()
     {
         if (_host is not null || IsStartingHost) return;
         IsStartingHost = true;
-        HostError = null;
         RaiseChanged();
         try
         {
@@ -339,6 +429,9 @@ public sealed class HubService
             }, new LogBridge()));
             // Another network: the address shown and the pairing link follow.
             _host.PublicUrlChanged += _ => RaiseChanged();
+            _ownHubId = _host.Info.Id;
+            _hostFailures = 0;
+            HostError = null;
             Log.Info($"hub: hosting {_host.Info.Name} on port {_host.Port}, pairing links point to {_host.PublicUrl?.ToString() ?? "(loopback only)"}");
             // This PC joins its own hub (over loopback), unless it's already paired with it.
             if (_credentials is { } c && c.HubId == _host.Info.Id && _host.Devices.Any(d => d.Id == c.DeviceId))
@@ -365,6 +458,12 @@ public sealed class HubService
             {
                 _host = null;
                 await failed.DisposeAsync();
+            }
+            if (HubHostRetry.DelayAfter(++_hostFailures) is { } delay && _settings.Values.HubHost)
+            {
+                Log.Info($"hub: trying again in {delay.TotalSeconds:0} s");
+                _hostRetryTimer.Interval = delay;
+                _hostRetryTimer.Start();
             }
         }
         finally

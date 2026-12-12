@@ -41,7 +41,7 @@ public sealed partial class SettingsPage
         Body.Children.Add(_devicesStatus);
         void Refresh()
         {
-            var shape = $"{hub.IsPaired}|{hub.SharesLibrary}|{hub.State}|{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{string.Join(",", hub.Devices.Select(d => d.Id + d.Online + d.Name))}|{hub.Address}|{string.Join("\n", hub.TooLargeToShare)}";
+            var shape = $"{hub.IsPaired}|{hub.SharesLibrary}|{hub.State}|{hub.StatusText}|{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{string.Join(",", hub.Devices.Select(d => d.Id + d.Online + d.Name))}|{hub.Address}|{string.Join("\n", hub.TooLargeToShare)}";
             if (shape == _devicesShape) return;
             _devicesShape = shape;
             BuildDevicesStatus();
@@ -352,7 +352,19 @@ public sealed partial class SettingsPage
             };
             panel.Children.Add(firewall);
             if (hub.HostError is { } why)
-                panel.Children.Add(new InfoBar { Severity = InfoBarSeverity.Error, IsClosable = false, IsOpen = true, Title = T("The hub didn't start"), Message = why });
+            {
+                var again = Plain(T("Try Again"), "HubHostRetry", hub.RetryHostAsync);
+                again.IsEnabled = !hub.IsStartingHost;
+                panel.Children.Add(new InfoBar
+                {
+                    Severity = InfoBarSeverity.Error,
+                    IsClosable = false,
+                    IsOpen = true,
+                    Title = T("The hub didn't start"),
+                    Message = hub.WillRetryHost ? $"{why} {T("Songless tries again shortly.")}" : why,
+                    ActionButton = again,
+                });
+            }
             if (hub.Host is { } host)
             {
                 var details = new StackPanel { Spacing = 2 };
@@ -375,7 +387,7 @@ public sealed partial class SettingsPage
         var shape = "";
         void Refresh()
         {
-            var now = $"{hub.Host?.PublicUrl}|{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{string.Join(",", hub.Host?.Devices.Select(d => d.Id + d.Online) ?? [])}";
+            var now = $"{hub.Host?.PublicUrl}|{hub.Host is not null}|{hub.IsStartingHost}|{hub.HostError}|{hub.WillRetryHost}|{string.Join(",", hub.Host?.Devices.Select(d => d.Id + d.Online) ?? [])}";
             if (now == shape) return;
             shape = now;
             Build();
