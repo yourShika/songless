@@ -277,6 +277,35 @@ struct AVPlaybackEngineTests {
         #expect(abs(engine.activeGain - 0.501) < 0.001)
         engine.stop()
     }
+
+    /// A player can't go past full volume: what a quiet song gets on top is applied to the sound itself.
+    @Test func aQuietSongIsTurnedUpInItsSound() async throws {
+        let url = try AudioFixture.tone(seconds: 3)
+        let engine = AVPlaybackEngine(resolver: FakeResolver([.success(PlayableStream(url: url, loudnessDB: -4))]))
+        try await engine.load(track, startAt: 0, autoplay: true)
+        #expect(abs(engine.activeGain - 1.585) < 0.001)
+        #expect(await waitUntil { engine.activeTapGain.map { abs($0 - 1.585) < 0.001 } == true })
+        // Turned down to half, the player has room for it.
+        engine.volume = 0.5
+        #expect(await waitUntil { engine.activeTapGain.map { abs($0 - 1) < 0.001 } ?? true })
+        #expect(await waitUntil { engine.currentTime > 0.5 })
+        engine.stop()
+    }
+
+    @Test func aSeekWhileTheSongLoadsIsKept() async throws {
+        let url = try AudioFixture.tone(seconds: 6)
+        let resolver = FakeResolver(urls: [url])
+        resolver.delay = 0.3
+        let engine = AVPlaybackEngine(resolver: resolver)
+        let track = track
+        let loading = Task { try await engine.load(track, startAt: 0, autoplay: false) }
+        #expect(await waitUntil { resolver.calls == 1 })
+        engine.seek(to: 4)
+        try await loading.value
+        #expect(abs(engine.currentTime - 4) < 0.1)
+        #expect(engine.restart() == 0)
+        engine.stop()
+    }
 }
 
 /// End-to-end through `PlayerController` with the real engine.

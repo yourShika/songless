@@ -109,6 +109,8 @@ public final class AudioSessionController {
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     /// Plays silence, mixed with other apps, while a Spotify song plays for Songless (see `updateKeepAlive`).
     private var keepAlive: AVAudioPlayer?
+    /// Plays silence while a song waits for the connection (see `updateWaiting`).
+    private var waiting: AVAudioPlayer?
 
     public private(set) var isActive = false
     /// True while an interruption that paused playback may still resume it.
@@ -253,6 +255,7 @@ public final class AudioSessionController {
     private func update() {
         guard let player else { return }
         if updateKeepAlive() { return }
+        updateWaiting()
         switch policy.sessionAction(isPlaying: player.isPlaying, isLocal: isLocal, isActive: isActive, inBackground: inBackground) {
         case .activate: activate()
         case .deactivate: deactivate()
@@ -356,6 +359,26 @@ public final class AudioSessionController {
     private func dropKeepAlive() {
         keepAlive?.stop()
         keepAlive = nil
+        waiting?.stop()
+        waiting = nil
+    }
+
+    /// A song waiting for the connection makes no sound, and iOS suspends a silent app in the background: the song would
+    /// never go on when the network is back. So silence plays for that time, in Songless's usual session (the player
+    /// gives up after `ConnectionWait.limit`).
+    private func updateWaiting() {
+        guard let player else { return }
+        guard player.isWaitingForConnection, player.isPlaying, isLocal, !policy.isInterrupted else {
+            waiting?.stop()
+            waiting = nil
+            return
+        }
+        guard waiting == nil else { return }
+        activate()
+        guard let silence = try? AVAudioPlayer(data: Self.silentWAV) else { return }
+        silence.numberOfLoops = -1
+        silence.volume = 0
+        if silence.play() { waiting = silence }
     }
 
     /// One second of 16-bit mono silence at 8 kHz as a WAV file.
@@ -382,6 +405,8 @@ public final class AudioSessionController {
             // The system deactivated the session.
             isActive = false
             cancelDeactivation()
+            waiting?.stop()
+            waiting = nil
             if keepAlive != nil {
                 dropKeepAlive()
                 configure()

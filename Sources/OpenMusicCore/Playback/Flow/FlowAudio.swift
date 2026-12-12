@@ -18,10 +18,12 @@ public final class FlowAnalyzer: @unchecked Sendable {
 
     private let lock = NSLock()
     private var results: [String: FlowInfo] = [:]
-    private var running: [String: Task<FlowInfo?, Never>] = [:]
+    private var running: [String: Task<(info: FlowInfo?, reached: Bool), Never>] = [:]
     /// Songs that couldn't be measured, and when: not tried again for `failedFor`.
     private var failed: [String: Date] = [:]
     static let failedFor: TimeInterval = 30 * 60
+    /// Those of them whose audio couldn't be fetched because the connection failed: measured when asked again.
+    private var unreached: Set<String> = []
     private let file: URL?
     private var saveScheduled = false
 
@@ -50,6 +52,11 @@ public final class FlowAnalyzer: @unchecked Sendable {
         lock.withLock { failed[Self.key(for: track)].map { Date().timeIntervalSince($0) < Self.failedFor } ?? false }
     }
 
+    /// The last try failed at the connection, not at the song: it says nothing about its beat.
+    public func wasUnreached(_ track: Track) -> Bool {
+        lock.withLock { unreached.contains(Self.key(for: track)) }
+    }
+
     /// Whether the song can be measured at all (a file, or a stream with pieces to fetch).
     public static func canMeasure(_ stream: PlayableStream) -> Bool { stream.url.isFileURL || stream.silenceSource != nil }
 
@@ -58,18 +65,18 @@ public final class FlowAnalyzer: @unchecked Sendable {
         let length = stream.duration ?? track.duration
         let title = track.title
         // `withLock`: plain lock()/unlock() aren't allowed in async code.
-        let found: (hit: FlowInfo?, task: Task<FlowInfo?, Never>?) = lock.withLock {
+        let found: (hit: FlowInfo?, task: Task<(info: FlowInfo?, reached: Bool), Never>?) = lock.withLock {
             if let hit = results[key] { return (hit, nil) }
             if let existing = running[key] { return (nil, existing) }
-            if let at = failed[key], Date().timeIntervalSince(at) < Self.failedFor { return (nil, nil) }
-            let task = Task.detached(priority: .utility) { () -> FlowInfo? in
+            if let at = failed[key], !unreached.contains(key), Date().timeIntervalSince(at) < Self.failedFor { return (nil, nil) }
+            let task = Task.detached(priority: .utility) { () -> (info: FlowInfo?, reached: Bool) in
                 do {
-                    if stream.url.isFileURL { return try await Self.measureFile(stream.url) }
-                    guard let source = stream.silenceSource else { return nil }
-                    return try await Self.measure(source, length: length)
+                    if stream.url.isFileURL { return (try await Self.measureFile(stream.url), true) }
+                    guard let source = stream.silenceSource else { return (nil, true) }
+                    return (try await Self.measure(source, length: length), true)
                 } catch {
                     diag("flow", "couldn't measure \(title): \(error.localizedDescription)")
-                    return nil
+                    return (nil, !ConnectionErrors.isConnection(error))
                 }
             }
             running[key] = task
@@ -77,9 +84,10 @@ public final class FlowAnalyzer: @unchecked Sendable {
         }
         if let hit = found.hit { return hit }
         guard let task = found.task else { return nil }
-        let info = await task.value
+        let (info, reached) = await task.value
         lock.withLock {
             running[key] = nil
+            if reached { unreached.remove(key) } else { unreached.insert(key) }
             if let info {
                 results[key] = info
                 failed[key] = nil
@@ -203,6 +211,8 @@ final class FlowFXControl: Sendable {
     private let echoDelay = Atomic<UInt32>(0)
     private let dry = Atomic<UInt32>(Float(1).bitPattern)
     private let rendered = Atomic<UInt64>(0)
+    /// What the tap turns the song up by, for Sound Check.
+    let gain = TapGain()
 
     /// Frames the tap has seen: it stops counting when AVPlayer stops sending the song's sound.
     var renderedFrames: UInt64 { rendered.load(ordering: .relaxed) }
@@ -272,6 +282,7 @@ final class FlowTapState {
     private var delay: [[Float]] = []
     private var writeIndex = 0
     private var eq = EQState()
+    private var booster = TapBooster()
 
     init(control: FlowFXControl) { self.control = control }
 
@@ -286,11 +297,18 @@ final class FlowTapState {
         delay = Array(repeating: [Float](repeating: 0, count: Int(rate * 2.2)), count: channels)
         writeIndex = 0
         eq.prepare(sampleRate: rate, channels: channels)
+        booster.prepare(sampleRate: rate, gain: control.gain.value)
     }
 
     func process(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int) {
         control.countFrames(frames)
         guard usable, frames > 0 else { return }
+        shape(buffers, frames: frames)
+        booster.run(buffers, frames: frames, interleaved: interleaved, channels: channels, gain: control.gain.value)
+    }
+
+    /// The transition's filters and echo, and the equalizer.
+    private func shape(_ buffers: UnsafeMutableAudioBufferListPointer, frames: Int) {
         let fx = control.current
         let echoOn = fx.echoSend > 0 || fx.echoFeedback > 0.01
         eq.update()

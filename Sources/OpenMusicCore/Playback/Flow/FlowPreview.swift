@@ -41,7 +41,11 @@ public final class FlowPreview {
             self.a = pa; self.b = pb; self.fxA = controlA; self.fxB = controlB
             pa.volume = volume
             pb.volume = 0
-            guard await Self.ready(itemA), await Self.ready(itemB), !Task.isCancelled else { return self.stop() }
+            let ready = await Self.ready(itemA)
+            let bothReady = await Self.ready(itemB) && ready
+            // Stopped meanwhile, or started over: the newer preview isn't this one's to stop.
+            guard !Task.isCancelled else { return }
+            guard bothReady else { return self.stop() }
             let startA = max(0, plan.outStart - before)
             await pa.seek(to: CMTime(seconds: startA, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
             await pb.seek(to: CMTime(seconds: plan.inStart, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)

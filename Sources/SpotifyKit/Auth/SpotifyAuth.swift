@@ -33,6 +33,7 @@ public struct URLSessionTransport: SpotifyTransport {
         do {
             (data, response) = try await (uncached ? uncachedSession : session).data(for: request)
         } catch {
+            ConnectionErrors.note(error)
             throw ProviderError.network(error.localizedDescription)
         }
         guard let http = response as? HTTPURLResponse else {

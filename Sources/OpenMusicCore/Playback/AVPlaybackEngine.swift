@@ -11,6 +11,10 @@ private final class Slot {
     var gain: Float = 1
     /// Crossfade multiplier, 0...1.
     var fade: Float = 1
+    /// What the item's tap turns the song up by (Sound Check). Nil without a tap: AVPlayer only turns down.
+    var tapGain: TapGain?
+    /// The item's tap is only there for that, so a tap that does more may replace it.
+    var tapOnlyForGain = false
     /// Re-resolves spent on the current track.
     var recoveries = 0
     /// Last position known to have played, used to resume after a re-resolve.
@@ -62,6 +66,8 @@ private final class Slot {
         vocalTask?.cancel()
         vocalTask = nil
         vocalTap = false
+        tapGain = nil
+        tapOnlyForGain = false
         flowTask?.cancel()
         flowTask = nil
         flowInfo = nil
@@ -81,7 +87,7 @@ private final class Slot {
 /// - The periodic time observer is attached only while the active player is playing or buffering,
 ///   so a paused or idle engine schedules no work at all.
 @MainActor
-public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, DurationReportingEngine {
+public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, ConfigurableAudioEngine, DurationReportingEngine {
     /// Curve, gapless albums and play/pause fades. One for the app; `PlaybackSystem` keeps it in step with settings.
     public static var style = CrossfadeStyle()
     /// Flow: the transition after a song (nil: the crossfade setting as before). Set by `PlaybackSystem`.
@@ -200,6 +206,8 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     private var wantsToPlay = false
     private var loadGeneration = 0
     private var isLoading = false
+    /// A seek asked for while the song loads: it starts there.
+    private var seekWhileLoading: TimeInterval?
     private var failureDuringLoad: String?
     private var isRecovering = false
     /// Set once the engine gave up on the current item, so late AVPlayer callbacks don't overwrite `.failed`.
@@ -234,6 +242,8 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     var standbyTrackID: String? { standby?.track?.id }
     var isCrossfading: Bool { fading != nil }
     var activeGain: Float { active.gain }
+    /// What the playing song's tap turns it up by, nil without a tap.
+    var activeTapGain: Float? { active.tapGain?.value }
 
     public init(resolver: any StreamResolver) {
         self.resolver = resolver
@@ -297,6 +307,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         finishFade()
         dropFlowPlan()
         isLoading = true
+        seekWhileLoading = nil
         failureDuringLoad = nil
         wantsToPlay = autoplay
         emit(.state(.loading))
@@ -332,12 +343,24 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         active.recoveries = 0
         // Skip Silence: a song played from its start begins where its sound does.
         var start = startAt
-        if startAt == 0, Self.style.skipSilence, let skip = active.silence?.introSkip { start = skip }
+        if startAt == 0 { start = introStart(of: active) }
+        if let asked = seekWhileLoading { start = asked }
         active.lastGoodTime = start
 
         // A standby set ready for a transition waits where the next song comes in, not at its start.
         let at = active.player.currentTime().seconds
         if start > 0 || (at.isFinite && abs(at - start) > 0.25) {
+            await active.player.seek(to: Self.cmTime(start), toleranceBefore: .zero, toleranceAfter: .zero)
+            try ensureCurrent()
+        }
+        if active.tapOnlyForGain, active.stream?.url.isFileURL == true, let attaching = active.vocalTask {
+            // A quiet download turned up by its tap: on before the first sound, so its volume doesn't jump.
+            await attaching.value
+            try ensureCurrent()
+        }
+        while let asked = seekWhileLoading, asked != start {
+            start = asked
+            active.lastGoodTime = start
             await active.player.seek(to: Self.cmTime(start), toleranceBefore: .zero, toleranceAfter: .zero)
             try ensureCurrent()
         }
@@ -439,8 +462,22 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         flowEarliest = nil
         let target = max(0, seconds)
         active.lastGoodTime = target
+        if isLoading { seekWhileLoading = target }
         guard !isLoading, !isRecovering else { return }
         active.player.seek(to: Self.cmTime(target), toleranceBefore: .zero, toleranceAfter: .zero)
+    }
+
+    /// Repeat One: from the song's start again, which Skip Silence puts at its first sound.
+    public func restart() -> TimeInterval {
+        let start = introStart(of: active)
+        seek(to: start)
+        play()
+        return start
+    }
+
+    /// Where a song played from its start begins: with Skip Silence, where its sound does.
+    private func introStart(of slot: Slot) -> TimeInterval {
+        Self.style.skipSilence ? slot.silence?.introSkip ?? 0 : 0
     }
 
     public func prepareNext(_ track: Track?) {
@@ -493,8 +530,23 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
     private func applyVolumes() {
         for slot in slots {
             let gain = normalizationEnabled ? slot.gain : 1
-            slot.player.volume = max(0, min(1, userVolume * gain * slot.fade))
+            if let tapGain = slot.tapGain {
+                // AVPlayer can't go above 1: what is missing for a quiet song, its tap adds (kept from clipping).
+                tapGain.value = max(1, userVolume * gain)
+                slot.player.volume = max(0, min(1, userVolume * gain) * slot.fade)
+            } else {
+                slot.player.volume = max(0, min(1, userVolume * gain * slot.fade))
+            }
         }
+    }
+
+    /// The quietest boost worth a tap of its own: half a decibel.
+    static let smallestBoost: Float = 1.06
+
+    /// Sound Check wants the slot's song louder than AVPlayer can play it, and a tap can reach it. Never asks for
+    /// another stream just for this: what only streams as HLS stays as loud as it is.
+    private func wantsTapGain(_ slot: Slot) -> Bool {
+        normalizationEnabled && slot.gain >= Self.smallestBoost && slot.stream.map(VocalReduction.canTap) == true
     }
 
     // MARK: Items
@@ -568,7 +620,15 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         slot.vocalTask?.cancel()
         slot.vocalTask = nil
         slot.vocalTap = false
-        if Self.soundTapWanted { applyVocalFilter(to: slot) }
+        slot.tapGain = nil
+        slot.tapOnlyForGain = false
+        if Self.soundTapWanted {
+            applyVocalFilter(to: slot)
+        } else if wantsTapGain(slot), !Self.flowWanted {
+            // (Flow's effects tap turns the song up as well.)
+            slot.tapOnlyForGain = true
+            applyVocalFilter(to: slot)
+        }
         prepareFlow(slot)
     }
 
@@ -579,12 +639,19 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         let on = Self.soundTapWanted
         for slot in slots {
             if on {
+                slot.tapOnlyForGain = false
                 if !slot.vocalTap { applyVocalFilter(to: slot) }
+            } else if slot.vocalTap, slot.tapGain != nil || slot.tapOnlyForGain, wantsTapGain(slot) {
+                // It still turns a quiet song up.
+                slot.tapOnlyForGain = true
             } else if slot.vocalTap {
                 slot.vocalTask?.cancel()
                 slot.vocalTask = nil
                 slot.vocalTap = false
+                slot.tapGain = nil
+                slot.tapOnlyForGain = false
                 slot.item?.audioMix = nil
+                applyVolumes()
                 if let id = slot.track?.id { VocalReduction.shared.set(.off, for: id) }
             }
         }
@@ -613,14 +680,20 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         slot.vocalTask = Task { [weak self, weak slot] in
             let audio = try? await asset.loadTracks(withMediaType: .audio).first
             guard !Task.isCancelled, let self, let slot, slot.item === item, slot.vocalTap else { return }
-            guard let audio, let mix = VocalTap.audioMix(for: audio) else {
+            let gain = TapGain()
+            guard let audio, let mix = VocalTap.audioMix(for: audio, gain: gain) else {
                 diag("player", "vocal filter: no audio track to tap for \(track.title)")
                 VocalReduction.shared.set(.unavailable, for: track.id)
                 return
             }
+            slot.tapGain = gain
+            self.applyVolumes()
             item.audioMix = mix
             VocalReduction.shared.set(.filtering, for: track.id)
-            if slot === self.active { diag("player", "vocal filter on for \(track.title)") }
+            if slot === self.active {
+                diag("player", slot.tapOnlyForGain ? "Sound Check turns \(track.title) up (\(String(format: "%.1f", gain.value))x)"
+                     : "vocal filter on for \(track.title)")
+            }
         }
     }
 
@@ -761,7 +834,9 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
                 }
             },
             center.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { [weak self, weak slot, weak item] note in
-                let message = (note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error)?.localizedDescription ?? "Playback failed"
+                let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+                if let error { ConnectionErrors.note(error) }
+                let message = error?.localizedDescription ?? "Playback failed"
                 MainActor.assumeIsolated {
                     guard let self, let slot, let item, slot.item === item else { return }
                     self.itemFailed(slot, message: message)
@@ -778,6 +853,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         ]
         slot.statusObservation = item.observe(\.status, options: [.new]) { [weak self, weak slot] item, _ in
             let status = item.status
+            if let error = item.error { ConnectionErrors.note(error) }
             let message = item.error?.localizedDescription ?? "Playback failed"
             let itemID = ObjectIdentifier(item)
             DispatchQueue.main.async {
@@ -983,11 +1059,18 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
         // The effects need a stream a tap can reach, and the Reduce Vocals tap isn't on it.
         let tappable = effects && VocalReduction.canTap(stream) && VocalReduction.shared.amount == 0
         let asset = item.asset
-        slot.flowTask = Task { [weak slot] in
+        slot.flowTask = Task { [weak self, weak slot] in
             if tappable, let audio = try? await asset.loadTracks(withMediaType: .audio).first,
-               let slot, slot.item === item, !slot.vocalTap {
+               let slot, slot.item === item, !slot.vocalTap || slot.tapOnlyForGain {
                 let control = FlowFXControl()
                 if let mix = FlowFXControl.audioMix(for: audio, control: control) {
+                    // It also turns the song up for Sound Check, so a tap only for that isn't needed.
+                    slot.vocalTask?.cancel()
+                    slot.vocalTask = nil
+                    slot.vocalTap = false
+                    slot.tapOnlyForGain = false
+                    slot.tapGain = control.gain
+                    self?.applyVolumes()
                     item.audioMix = mix
                     slot.fx = control
                 }
@@ -1523,6 +1606,7 @@ public final class AVPlaybackEngine: PlaybackEngine, ConfigurableAudioEngine, Du
             } catch {
                 guard generation == self.loadGeneration, !Task.isCancelled else { return }
                 self.isRecovering = false
+                ConnectionErrors.note(error)
                 self.fail(error.localizedDescription)
             }
         }

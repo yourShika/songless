@@ -118,6 +118,7 @@ actor SoundCloudClient {
             return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
         } catch {
             diag("soundcloud", "\(request.httpMethod ?? "GET") \(Self.logPath(request)) failed: \(error.localizedDescription)")
+            ConnectionErrors.note(error)
             throw ProviderError.network(error.localizedDescription)
         }
     }

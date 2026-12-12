@@ -37,6 +37,14 @@ public protocol PlaybackEngine: AnyObject {
     func prepareNext(_ track: Track?)
 }
 
+/// Engines that know where the current song starts for the listener (Skip Silence leaves out a silent intro), for
+/// Repeat One. Others are sent back to 0 and told to play.
+@MainActor
+public protocol RestartingEngine: PlaybackEngine {
+    /// Plays the current song from its start again and returns where that is.
+    func restart() -> TimeInterval
+}
+
 /// A resolved, directly playable stream.
 public struct PlayableStream: Sendable, Hashable {
     public var url: URL
