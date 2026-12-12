@@ -44,6 +44,9 @@ public sealed partial class LyricLineView : Grid
     private Compositor? _compositor;
     private SpriteVisual? _spriteA, _spriteB;
     private DropShadow? _shadowA, _shadowB;
+    /// <summary>What shows of the line now, or will once the change is through: the sharp text, and its two shadows.</summary>
+    private (float Text, float A, float B) _layers = (1, 0, 0);
+    private const double LayerChange = 450;
 
     /// <summary>For the Settings preview: the style and color to show, not the setting's and the song's.</summary>
     internal string? StyleOverride { get; set; }
@@ -57,7 +60,6 @@ public sealed partial class LyricLineView : Grid
         OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(400) };
         ScaleTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(400) };
         TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(220) };
-        _textHost.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(400) };
         Kind = "pane";
         DataContextChanged += (_, args) => Bind(args.NewValue as LyricRow);
         Loaded += (_, _) => Subscribe(true);
@@ -185,7 +187,7 @@ public sealed partial class LyricLineView : Grid
         var became = _emphasis is { } before && before != Emphasis.Active && emphasis == Emphasis.Active;
         _emphasis = emphasis;
         ApplyState();
-        ApplyEffects();
+        ApplyEffects(animate);
         if (_style == "wave") Rise(emphasis != Emphasis.Upcoming, animate && Motion.Enabled);
         if (_style == "bounce" && became && animate && Motion.Enabled) Hop();
     }
@@ -272,13 +274,6 @@ public sealed partial class LyricLineView : Grid
         shadow.SourcePolicy = CompositionDropShadowSourcePolicy.Default;
         sprite.Shadow = shadow;
         sprite.Opacity = 0;
-        var fade = compositor.CreateScalarKeyFrameAnimation();
-        fade.Target = "Opacity";
-        fade.InsertExpressionKeyFrame(1, "this.FinalValue");
-        fade.Duration = TimeSpan.FromMilliseconds(400);
-        var implicitAnimations = compositor.CreateImplicitAnimationCollection();
-        implicitAnimations["Opacity"] = fade;
-        sprite.ImplicitAnimations = implicitAnimations;
         return (sprite, shadow);
     }
 
@@ -296,13 +291,14 @@ public sealed partial class LyricLineView : Grid
         _spriteA.Offset = _spriteB.Offset = offset;
     }
 
-    private void ApplyEffects()
+    private void ApplyEffects(bool animate = true)
     {
         // Wave's words have no single shape to shade.
         var glow = _style == "glow" && _emphasis == Emphasis.Active && !_hover && _style != "wave";
         var blur = _blur > 0 && !_hover && _style != "wave";
         if (!glow && !blur && _compositor is null) return;
         EnsureEffects();
+        animate &= Motion.Enabled;
         if (glow)
         {
             var accent = Accent;
@@ -310,25 +306,58 @@ public sealed partial class LyricLineView : Grid
             _shadowA.BlurRadius = 7;
             _shadowB!.Color = Windows.UI.Color.FromArgb(0xB3, accent.R, accent.G, accent.B);
             _shadowB.BlurRadius = 22;
-            _spriteA!.Opacity = 1;
-            _spriteB!.Opacity = 1;
-            _textHost.Opacity = 1;
+            ShowLayers(1, 1, 1, animate);
         }
         else if (blur)
         {
             // The text itself steps back and its blurred shape shows instead.
             var ink = (_ink as SolidColorBrush)?.Color ?? (_text.ActualTheme == ElementTheme.Light ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White);
             _shadowA!.Color = ink;
-            _shadowA.BlurRadius = (float)(_blur * 2);
-            _spriteA!.Opacity = 1;
-            _spriteB!.Opacity = 0;
-            _textHost.Opacity = 0.01;
+            _shadowA.StopAnimation("BlurRadius");
+            if (animate && _layers.A > 0)
+            {
+                var soften = _compositor!.CreateScalarKeyFrameAnimation();
+                soften.InsertKeyFrame(1, (float)(_blur * 2));
+                soften.Duration = TimeSpan.FromMilliseconds(LayerChange);
+                _shadowA.StartAnimation("BlurRadius", soften);
+            }
+            else _shadowA.BlurRadius = (float)(_blur * 2);
+            ShowLayers(0.01f, 1, 0, animate);
         }
         else
         {
-            _spriteA!.Opacity = 0;
-            _spriteB!.Opacity = 0;
-            _textHost.Opacity = 1;
+            ShowLayers(1, 0, 0, animate);
+        }
+    }
+
+    /// <summary>Sharp text and blurred shape take turns, and the line stays as bright as it is throughout: what goes
+    /// fades by just as much as what comes adds. (Faded evenly, the line all but vanished halfway.)</summary>
+    private void ShowLayers(float text, float a, float b, bool animate)
+    {
+        var before = _layers;
+        _layers = (text, a, b);
+        Fade(ElementCompositionPreview.GetElementVisual(_textHost), before.Text, text);
+        Fade(_spriteA!, before.A, a);
+        Fade(_spriteB!, before.B, b);
+
+        void Fade(Visual layer, float from, float to)
+        {
+            if (from == to && animate) return;
+            layer.StopAnimation("Opacity");
+            layer.Opacity = to;
+            if (!animate) return;
+            var linear = _compositor!.CreateLinearEasingFunction();
+            var fade = _compositor.CreateScalarKeyFrameAnimation();
+            fade.InsertKeyFrame(0, from);
+            for (var i = 1; i < 8; i++)
+            {
+                // Two layers of a line at 0.6 cover 1 - (1 - 0.6 x)(1 - 0.6 y), which stays 0.6.
+                var comes = i / 8f;
+                fade.InsertKeyFrame(comes, to > from ? Math.Max(from, comes) : Math.Max(to, (1 - 0.4f / (1 - 0.6f * comes)) / 0.6f), linear);
+            }
+            fade.InsertKeyFrame(1, to, linear);
+            fade.Duration = TimeSpan.FromMilliseconds(LayerChange);
+            layer.StartAnimation("Opacity", fade);
         }
     }
 

@@ -1574,5 +1574,13 @@
   "kind": "feature",
   "commit": "",
   "text": "Full screen: title, progress and buttons are centered under the cover, and a song without lyrics glides into the middle of the screen instead of saying that there are none."
+ },
+ {
+  "app": "windows",
+  "version": "1.45.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Lyrics: lines glide to the next one, and no line fades away on the way"
  }
 ]
