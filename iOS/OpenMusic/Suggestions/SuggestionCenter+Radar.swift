@@ -137,7 +137,7 @@ extension SuggestionCenter {
     }
 }
 
-/// The notification of Release Radar, off unless the listener turned it on. A tap on it opens the page.
+/// The notification of Release Radar, off unless the listener turned it on. While Songless is on screen a toast says it.
 final class ReleaseNotices: NSObject {
     private static let id = "release-radar"
 

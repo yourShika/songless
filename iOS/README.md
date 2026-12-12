@@ -50,6 +50,7 @@ Open the project as above, pick an iPhone simulator and press Run. Launch argume
 | `OpenMusic/Convert/` | Convert Playlist: matching, the review page, remembered choices. |
 | `OpenMusic/Downloads/` | Downloads and the offline banner. |
 | `OpenMusic/Stats/` | The play log, Stats and the Recap. |
+| `OpenMusic/Suggestions/` | Continue Listening, Your Mix, Finds, Release Radar, Don't Suggest Again. |
 | `OpenMusic/Discord/` | Discord status (only in builds with Discord's SDK). |
 | `OpenMusic/Settings/` | Settings, equalizer, backup, diagnostics log. |
 | `OpenMusic/Hub/` | The Songless Hub: `HubSession` (pairing, presence, remote control, moving playback), Settings › Devices & Hub, the devices views. |
