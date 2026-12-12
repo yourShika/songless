@@ -154,7 +154,7 @@ struct StreamInfoSheet: View {
         guard let track = model.player.current else { return }
         UIPasteboard.general.string = ([track.displayTitle + " – " + track.artistLine] + lines.map { $0.title + ": " + $0.value })
             .joined(separator: "\n")
-        model.show(Toast(text: String(localized: "Copied", bundle: .app), symbol: "doc.on.doc"))
+        model.show(AppModel.Toast(text: String(localized: "Copied", bundle: .app), symbol: "doc.on.doc"))
     }
 }
 

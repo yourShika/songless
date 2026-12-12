@@ -1,7 +1,6 @@
 using System.Globalization;
 using OpenMusic.Core;
 using OpenMusic.Core.Library;
-using OpenMusic.Core.Playback;
 using OpenMusic.Core.Support;
 using static OpenMusic.App.Services.Strings;
 
