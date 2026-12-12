@@ -573,9 +573,9 @@ struct TransitionEditor: View {
 
     private var currentPlan: FlowPlan? {
         guard let infoA, let infoB else { return nil }
-        let length = infoA.length ?? a.duration ?? 0
-        guard length > 0 else { return nil }
-        let end = model.player.trim(of: a).fitted(to: length).end ?? length
+        let whole = infoA.length ?? a.duration ?? 0
+        guard whole > 0 else { return nil }
+        let end = model.player.trim(of: a).fitted(to: whole).end ?? whole
         if let plan = FlowPlanner.plan(a: infoA, b: infoB, aEnd: end, choice: choice) { return plan }
         // No beat to time it by: a plain fade over the last seconds, as in playback.
         let length = min(6, max(1, end / 4))
