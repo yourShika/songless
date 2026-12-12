@@ -7,6 +7,74 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for iPhone
 
+- **1.96.04** · 2026-12-12 · Fix: Convert Playlist finds songs whose title starts with the artist, such as "Daft Punk - Get Lucky"
+- **1.96.03** · 2026-12-12 · Fix: Crossfade starts again between two songs when no Flow transition applies to them
+- **1.96.02** · 2026-12-12 · Fix: When YouTube changes its pages, Songless says it needs an update instead of showing an empty page or silently leaving YouTube's part out.
+- **1.96.01** · 2026-12-12 · Fix: A single refused or unreadable answer from YouTube at start no longer signs you out; Songless keeps the sign-in and offers to check it again.
+- **1.96.00** · 2026-12-12 · New: Backups now include the Canvases you chose yourself and your Keep Downloaded list.
+- **1.95.00** · 2026-12-12 · New: The update notice shows what changed in every version since yours, in German or Polish when a translation exists.
+- **1.94.00** · 2026-12-12 · New: What's New: shown once after an update, and any time under About.
+- **1.93.00** · 2026-12-12 · New: About has a Check for Updates button with the time of the last check.
+- **1.92.09** · 2026-12-12 · Fix: A found update stays visible in Settings after a restart until it is installed.
+- **1.92.08** · 2026-12-12 · Fix: A pairing link for the Songless Hub now works during the first setup and while Now Playing is open.
+- **1.92.07** · 2026-12-12 · Fix: Changes from the hub are no longer skipped when catching up was interrupted.
+- **1.92.06** · 2026-12-12 · Fix: A device whose clock is wrong no longer overrides later playlist changes or swallows new plays on the other devices.
+- **1.92.05** · 2026-12-12 · Fix: The hub is found again on the local network when its address has changed.
+- **1.92.04** · 2026-12-12 · Fix: A restored backup is no longer undone by the hub.
+- **1.92.03** · 2026-12-12 · Fix: Plays removed from the statistics are removed on the hub and the other devices too, and don't come back.
+- **1.92.02** · 2026-12-12 · Fix: Very large playlists reach the other devices through the hub, and one that is still too large is named in the hub settings.
+- **1.92.01** · 2026-12-12 · Fix: A playlist changed on two devices is merged song by song instead of one device's changes being lost.
+- **1.92.00** · 2026-12-12 · New: Clear History asks whether the statistics should go too, and statistics can be cleared even when the History is already empty.
+- **1.91.00** · 2026-12-12 · New: Restore Earlier Version: when another device or a backup replaces a playlist, the version before is kept for 30 days.
+- **1.90.00** · 2026-12-12 · New: Recently Deleted: deleted playlists stay in the Library for 30 days and can be restored.
+- **1.89.04** · 2026-12-12 · Fix: The last queue and History are back right after the start, also on a slow network, and no longer replace a song you already started.
+- **1.89.03** · 2026-12-12 · Fix: The start screen goes away after about 1.5 seconds at the latest.
+- **1.89.02** · 2026-12-12 · Fix: Short messages now appear on top of open sheets instead of behind them.
+- **1.89.01** · 2026-12-12 · Fix: Sideways, the player keeps a margin on every iPhone and shows Playing Next when a song has no lyrics.
+- **1.89.00** · 2026-12-12 · New: The Recap has a pause button, and with VoiceOver its pages no longer turn on their own.
+- **1.88.05** · 2026-12-12 · Fix: Sign Out is at the end of a service's settings and asks first.
+- **1.88.04** · 2026-12-12 · Fix: Buttons in the mini player, the player and Playing Next have larger touch areas; Clear Queue moved into the menu there.
+- **1.88.03** · 2026-12-12 · Fix: Text on colored buttons and chips stays readable with every accent color.
+- **1.88.02** · 2026-12-12 · Fix: Upcoming lines on the small lyrics card are readable, and a tap on the card opens the full lyrics instead of jumping in the song.
+- **1.88.01** · 2026-12-12 · Fix: Touching the progress bar no longer makes the song jump: drag it sideways to move. It is also easier to grab.
+- **1.88.00** · 2026-12-12 · New: Transitions are one choice now: None, Crossfade or Flow. Settings shows which one is on.
+- **1.87.01** · 2026-12-12 · Fix: Converting a playlist keeps every choice you made, and Cancel asks first when you changed something.
+- **1.87.00** · 2026-12-12 · New: A playlist conversion that breaks off or is cancelled can go on where it stopped, even after restarting the app, or its playlist can be deleted.
+- **1.86.00** · 2026-12-12 · New: In Stats, artists open their page, songs have the usual menu, and your top songs can be saved as a playlist.
+- **1.85.00** · 2026-12-12 · New: Stats and the yearly Recap now have their own row at the top of the Library.
+- **1.84.00** · 2026-12-12 · New: Select Songs: pick several songs of a list and add them to a playlist, queue them or download them.
+- **1.83.00** · 2026-12-12 · New: The playlist you used last is at the top of the song menu, so adding a song takes two taps.
+- **1.82.00** · 2026-12-12 · New: Add Songs on your Songless playlists: search or pick from recently played and liked songs, one tap each.
+- **1.81.01** · 2026-12-12 · Fix: Albums, playlists and artists opened from a link show their name.
+- **1.81.00** · 2026-12-12 · New: Downloads has a button to cancel or retry each song, and Cancel All with Undo; it asks first when a setting would download the songs again.
+- **1.80.00** · 2026-12-12 · New: Remove songs from any of your playlists by swipe or menu, with Undo that puts them back where they were.
+- **1.79.01** · 2026-12-12 · Fix: After you switch YouTube Music accounts, pages of the old account no longer show up.
+- **1.79.00** · 2026-12-12 · New: Your Music shows your songs at once and says when a service didn't answer and something may be missing.
+- **1.78.00** · 2026-12-12 · New: Songless knows all your liked songs, so hearts are right everywhere and Your Music searches all of them.
+- **1.77.20** · 2026-12-12 · Fix: Hearts and playlists stay known when a service doesn't answer, and are loaded again when the connection is back.
+- **1.77.19** · 2026-12-12 · Fix: Tapping a search suggestion always searches for it, and typing the same words no longer searches by itself.
+- **1.77.18** · 2026-12-12 · Fix: Home loads once at launch instead of changing a moment later.
+- **1.77.17** · 2026-12-12 · Fix: Library lists stay as they are, at the same place, when you come back to them.
+- **1.77.16** · 2026-12-12 · Fix: The heart and Add to Playlist use the song you chose, even when a copy from YouTube Music is playing in its place.
+- **1.77.15** · 2026-12-12 · Fix: A song that can't be downloaded no longer leaves the playlist stuck on Downloading; it gets its own line with Try Again.
+- **1.77.14** · 2026-12-12 · Fix: Download on a playlist page saves the whole playlist, and Downloaded only shows when every song is really there.
+- **1.77.13** · 2026-12-12 · Fix: Long playlists no longer end silently when a page fails: Songless tries again, says what is missing, and asks before it adds, converts or downloads only a part.
+- **1.77.12** · 2026-12-12 · Fix: A song sent to the iPhone from another device is only moved to its position when it is the song that plays.
+- **1.77.11** · 2026-12-12 · Fix: Flow shows "No steady beat" only for songs that were really measured.
+- **1.77.10** · 2026-12-12 · Fix: The Flow preview shows that it is loading, can be stopped while it does, and no longer starts after the editor is closed.
+- **1.77.09** · 2026-12-12 · Fix: Sound Check now also turns quiet songs up when they are downloaded, or when the equalizer or Flow is on.
+- **1.77.08** · 2026-12-12 · Fix: Repeat One skips the silent start of a song every time when Skip Silence is on.
+- **1.77.07** · 2026-12-12 · Fix: Going back into the last song after pressing Next is no longer cut off when Autoplay's songs arrive.
+- **1.77.06** · 2026-12-12 · Fix: Autoplay tries again after a network problem instead of stopping the music, and offers Try Again if it still can't load.
+- **1.77.05** · 2026-12-12 · Fix: A weak or short-lived connection no longer skips through the list: the same song is tried again a few times first.
+- **1.77.04** · 2026-12-12 · Fix: Pausing or moving in a song while it is still loading is no longer forgotten.
+- **1.77.03** · 2026-12-12 · Fix: An album, playlist, radio or link that loads slowly no longer replaces the song you picked in the meantime.
+- **1.77.02** · 2026-12-12 · Fix: Songs of long playlists that load later are shuffled in with the rest instead of counting as added to the queue.
+- **1.77.01** · 2026-12-12 · Fix: The Shuffle button starts with a random song instead of always the first one.
+- **1.77.00** · 2026-12-12 · New: Albums, playlists and radios that take a moment to load say so after the tap.
+- **1.76.00** · 2026-12-12 · New: Turning shuffle off goes back to the original order and continues after the current song.
+- **1.75.00** · 2026-12-12 · New: Tapping a song keeps Shuffle and Shuffle & Discover on: that song plays first, the rest is shuffled.
+- **1.74.00** · 2026-12-12 · New: Without a connection, the next downloaded song plays, or the song waits with "Waiting for connection" and goes on by itself where it stopped.
 - **1.73.01** · 2026-12-12 · Fix: Shuffle & Discover also puts songs between Autoplay's, and shuffle reorders a queue that is only Autoplay
 - **1.73.00** · 2026-12-12 · New: Shuffle + at discovered songs, also in the queue; a Canvas found for more songs; lyrics back to the top
 - **1.72.02** · 2026-12-12 · Fix: Flow: when two tempos don't fit, the song leaves through a filter instead of repeating its last beat
@@ -145,6 +213,92 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.73.01** · 2026-12-12 · Fix: The pairing text on the PC names the right place: Settings > Devices & Hub > Pair with a Hub
+- **1.73.00** · 2026-12-12 · New: A playlist conversion that broke off can be continued where it stopped, its half-filled playlist deleted, or left alone for a new one
+- **1.72.00** · 2026-12-12 · New: Convert Playlist shows its matches first: check uncertain songs, pick another match, search, listen to a preview or skip, and your choices are remembered
+- **1.71.16** · 2026-12-12 · Fix: The diagnostics log is shorter and never contains a pairing code or link.
+- **1.71.15** · 2026-12-12 · Fix: The settings pages Now Playing and About are tidied, and paused downloads are worded clearly in German.
+- **1.71.14** · 2026-12-12 · Fix: Long album and playlist names under the song in Now Playing end with dots and show in full on hover.
+- **1.71.13** · 2026-12-12 · Fix: Albums say Keep Offline instead of New songs download by themselves, and cards no longer say Artist in German and Polish.
+- **1.71.12** · 2026-12-12 · Fix: Key names are right in German and Polish, and the shortcuts list and search hint fit narrow windows.
+- **1.71.11** · 2026-12-12 · Fix: The search box shows what the results on screen are for and is empty on other pages.
+- **1.71.10** · 2026-12-12 · Fix: Choosing an equalizer preset turns the equalizer on.
+- **1.71.09** · 2026-12-12 · Fix: Playing Next that came from full screen closes together with Now Playing.
+- **1.71.08** · 2026-12-12 · Fix: Canvas pauses while the window is minimized, in the tray or covered by full screen.
+- **1.71.07** · 2026-12-12 · Fix: The buttons, volume and playback keys in full screen always control this PC.
+- **1.71.06** · 2026-12-12 · Fix: Back and Esc close the large view of another device and full screen.
+- **1.71.05** · 2026-12-12 · Fix: The open playlist stays marked in the navigation when a playlist changes.
+- **1.71.04** · 2026-12-12 · Fix: More Playlists is no longer cut off, and its playlists have the same menu and take dropped songs.
+- **1.71.03** · 2026-12-12 · Fix: Pressing Library, Search or History again goes back to its main page.
+- **1.71.02** · 2026-12-12 · Fix: Opening an album or artist from full screen leaves full screen, and messages and Undo show above it.
+- **1.71.01** · 2026-12-12 · Fix: Lyrics that couldn't be loaded say so, can be tried again and load by themselves once you're back online.
+- **1.71.00** · 2026-12-12 · New: Leaving the first setup for Spotify shows Continue Setup, also after a restart, so connecting your iPhone isn't skipped.
+- **1.70.00** · 2026-12-12 · New: The account menu shows YouTube Music, SoundCloud and Spotify, each with Sign In or Sign Out.
+- **1.69.00** · 2026-12-12 · New: The mouse wheel over the volume slider or the speaker changes the volume.
+- **1.68.00** · 2026-12-12 · New: The song in the player has its menu (right click or the ... button), and the artist's name opens the artist.
+- **1.67.00** · 2026-12-12 · New: Full screen: click or drag the progress line to seek; the buttons and the mouse pointer fade while you listen and come back when you move.
+- **1.66.00** · 2026-12-12 · New: A moon button in the player and an entry in the tray menu set the sleep timer and show the time left.
+- **1.65.00** · 2026-12-12 · New: Stats are in the navigation and the library; your top artists open their page, top songs have the usual menu, and Save as Playlist keeps them.
+- **1.64.00** · 2026-12-12 · New: Delete also removes songs from your own playlists at the services.
+- **1.63.00** · 2026-12-12 · New: Add to Playlist shows the playlists used last first, with a search through all of them.
+- **1.62.00** · 2026-12-12 · New: Song lists show which songs are on this PC and which you like, and dim what can't play offline.
+- **1.61.00** · 2026-12-12 · New: A play button appears on a song's cover or number when you point at it.
+- **1.60.00** · 2026-12-12 · New: Artist and album in song lists are links.
+- **1.59.00** · 2026-12-12 · New: F5 and a Refresh button load a page again, and lists older than 20 minutes refresh by themselves.
+- **1.58.00** · 2026-12-12 · New: Ctrl+F finds songs in the list you are looking at; pressed again it goes to the search box.
+- **1.57.00** · 2026-12-12 · New: Sort playlists, Songs and Liked Songs by clicking a column heading; playing follows that order.
+- **1.56.21** · 2026-12-12 · Fix: Errors while adding an album to a playlist are shown.
+- **1.56.20** · 2026-12-12 · Fix: Messages about signing in or slowing down name the right service.
+- **1.56.19** · 2026-12-12 · Fix: The list of running downloads no longer rebuilds several times a second.
+- **1.56.18** · 2026-12-12 · Fix: Adding or removing a song no longer redraws the whole playlist.
+- **1.56.17** · 2026-12-12 · Fix: The Library keeps its place when you go back to it.
+- **1.56.16** · 2026-12-12 · Fix: Search shows that it is loading, and Back returns to the same tab and place.
+- **1.56.15** · 2026-12-12 · Fix: Songs still waiting to download go on after a restart, and cancelled ones stay cancelled.
+- **1.56.14** · 2026-12-12 · Fix: Downloads wait for the connection when it is lost and then try again.
+- **1.56.13** · 2026-12-12 · Fix: When only part of a playlist could be loaded, Songless says so and Try Again continues.
+- **1.56.12** · 2026-12-12 · Fix: Shuffle mixes all songs of a playlist, not only the ones loaded so far.
+- **1.56.11** · 2026-12-12 · Fix: Play on a playlist now plays the whole playlist: it starts at once and the rest follows.
+- **1.56.10** · 2026-12-12 · Fix: The queue shows at once when a song plays as a copy from another service.
+- **1.56.09** · 2026-12-12 · Fix: Songs and downloads no longer hang when the connection silently dies.
+- **1.56.08** · 2026-12-12 · Fix: A simple Flow fade no longer leaves a short silence.
+- **1.56.07** · 2026-12-12 · Fix: The volume slider works right up to a Flow transition.
+- **1.56.06** · 2026-12-12 · Fix: Repeat One also skips silence at the start when Skip Silence is on.
+- **1.56.05** · 2026-12-12 · Fix: Going back at the end of the queue stays on the song you went back to.
+- **1.56.04** · 2026-12-12 · Fix: A song added at the end of the queue starts at once while Autoplay is still loading.
+- **1.56.03** · 2026-12-12 · Fix: Autoplay tries again when it couldn't load and then offers Try Again.
+- **1.56.02** · 2026-12-12 · Fix: Pause and jumping within a song also count while it is still loading.
+- **1.56.01** · 2026-12-12 · Fix: A list or radio that loads late no longer replaces what you picked in the meantime.
+- **1.56.00** · 2026-12-12 · New: Turning shuffle off goes on after the current song in the original order.
+- **1.55.00** · 2026-12-12 · New: Play Next and Add to Queue can be undone.
+- **1.54.04** · 2026-12-12 · Fix: After another song was picked in Spotify, Play in Songless goes on with its own song.
+- **1.54.03** · 2026-12-12 · Fix: Spotify no longer keeps playing over the next song.
+- **1.54.02** · 2026-12-12 · Fix: A damaged download is streamed instead and can be downloaded again.
+- **1.54.01** · 2026-12-12 · Fix: When YouTube blocks requests for a while, the player stops after two songs instead of running through the queue.
+- **1.54.00** · 2026-12-12 · New: When a song can't be played, a notice says which one and why.
+- **1.53.01** · 2026-12-12 · Fix: Playback no longer stops because Windows wrongly reports that there is no internet.
+- **1.53.00** · 2026-12-12 · New: Without internet the player goes on with the next downloaded song, or waits and continues by itself where it was.
+- **1.52.01** · 2026-12-12 · Fix: Sound Check works now: loud songs play quieter and quiet ones louder, also in crossfades and Flow.
+- **1.52.00** · 2026-12-12 · New: Songs follow each other without a gap, also without crossfade and inside albums.
+- **1.51.04** · 2026-12-12 · Fix: Windows updates are found even when many iPhone releases come before them.
+- **1.51.03** · 2026-12-12 · Fix: Turning off the hub on this PC also ends its own connection, and Settings says the hub is off.
+- **1.51.02** · 2026-12-12 · Fix: If the hub's port is busy, the hub tries again by itself, and Settings has a Try Again button.
+- **1.51.01** · 2026-12-12 · Fix: If an update didn't install, Songless says so at the next start and offers Try Again.
+- **1.51.00** · 2026-12-12 · New: Songless also looks for updates when its window comes to the front, at most every six hours.
+- **1.50.03** · 2026-12-12 · Fix: Updates no longer bring back a desktop shortcut you deleted.
+- **1.50.02** · 2026-12-12 · Fix: When YouTube changes its pages, Songless says it needs an update instead of showing an empty page or silently leaving YouTube's part out.
+- **1.50.01** · 2026-12-12 · Fix: A single refused or unreadable answer from YouTube at start no longer signs you out; Songless keeps the sign-in and offers to check it again.
+- **1.50.00** · 2026-12-12 · New: Backups now include the Canvases you chose yourself and your Keep Downloaded list.
+- **1.49.07** · 2026-12-12 · Fix: Undo after clearing the History also puts the plays back into the statistics.
+- **1.49.06** · 2026-12-12 · Fix: A device whose clock is wrong no longer overrides later playlist changes or swallows new plays on the other devices.
+- **1.49.05** · 2026-12-12 · Fix: The hub is found again on the local network when its address has changed.
+- **1.49.04** · 2026-12-12 · Fix: A restored backup is no longer undone by the hub.
+- **1.49.03** · 2026-12-12 · Fix: Plays removed from the statistics are removed on the hub and the other devices too, and don't come back.
+- **1.49.02** · 2026-12-12 · Fix: Very large playlists reach the other devices through the hub, and one that is still too large is named in the hub settings.
+- **1.49.01** · 2026-12-12 · Fix: A playlist changed on two devices is merged song by song instead of one device's changes being lost.
+- **1.49.00** · 2026-12-12 · New: Clear History asks whether the statistics should go too, and statistics can be cleared even when the History is already empty.
+- **1.48.00** · 2026-12-12 · New: Restore Earlier Version: when another device or a backup replaces a playlist, the version before is kept for 30 days.
+- **1.47.00** · 2026-12-12 · New: Recently Deleted: deleted playlists stay in the Library for 30 days and can be restored.
+- **1.46.04** · 2026-12-12 · Fix: After you switch YouTube Music accounts, pages of the old account no longer show up.
 - **1.46.03** · 2026-12-12 · Fix: Songs YouTube cuts off with "The stream answered 403" play again: the link is checked to its end, a refused one is asked for anew once (then over HLS), also in the middle of a song
 - **1.46.02** · 2026-12-12 · Fix: Leaving full screen keeps the lyrics and Playing Next on screen in Now Playing
 - **1.46.01** · 2026-12-12 · Fix: Shuffle & Discover also puts songs between Autoplay's, shuffle reorders a queue that is only Autoplay, Clear empties it, and the queue no longer blinks on every change

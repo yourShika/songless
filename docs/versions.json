@@ -1646,5 +1646,1237 @@
   "kind": "fix",
   "commit": "",
   "text": "Songs YouTube cuts off with \"The stream answered 403\" play again: the link is checked to its end, a refused one is asked for anew once (then over HLS), also in the middle of a song"
+ },
+ {
+  "app": "ios",
+  "version": "1.74.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Without a connection, the next downloaded song plays, or the song waits with \"Waiting for connection\" and goes on by itself where it stopped."
+ },
+ {
+  "app": "ios",
+  "version": "1.75.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Tapping a song keeps Shuffle and Shuffle & Discover on: that song plays first, the rest is shuffled."
+ },
+ {
+  "app": "ios",
+  "version": "1.76.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Turning shuffle off goes back to the original order and continues after the current song."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Albums, playlists and radios that take a moment to load say so after the tap."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The Shuffle button starts with a random song instead of always the first one."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Songs of long playlists that load later are shuffled in with the rest instead of counting as added to the queue."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.03",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "An album, playlist, radio or link that loads slowly no longer replaces the song you picked in the meantime."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.04",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Pausing or moving in a song while it is still loading is no longer forgotten."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.05",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A weak or short-lived connection no longer skips through the list: the same song is tried again a few times first."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.06",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Autoplay tries again after a network problem instead of stopping the music, and offers Try Again if it still can't load."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.07",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Going back into the last song after pressing Next is no longer cut off when Autoplay's songs arrive."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.08",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Repeat One skips the silent start of a song every time when Skip Silence is on."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.09",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Sound Check now also turns quiet songs up when they are downloaded, or when the equalizer or Flow is on."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.10",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The Flow preview shows that it is loading, can be stopped while it does, and no longer starts after the editor is closed."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.11",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Flow shows \"No steady beat\" only for songs that were really measured."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.12",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A song sent to the iPhone from another device is only moved to its position when it is the song that plays."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.13",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Long playlists no longer end silently when a page fails: Songless tries again, says what is missing, and asks before it adds, converts or downloads only a part."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.14",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Download on a playlist page saves the whole playlist, and Downloaded only shows when every song is really there."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.15",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A song that can't be downloaded no longer leaves the playlist stuck on Downloading; it gets its own line with Try Again."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.16",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The heart and Add to Playlist use the song you chose, even when a copy from YouTube Music is playing in its place."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.17",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Library lists stay as they are, at the same place, when you come back to them."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.18",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Home loads once at launch instead of changing a moment later."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.19",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Tapping a search suggestion always searches for it, and typing the same words no longer searches by itself."
+ },
+ {
+  "app": "ios",
+  "version": "1.77.20",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Hearts and playlists stay known when a service doesn't answer, and are loaded again when the connection is back."
+ },
+ {
+  "app": "ios",
+  "version": "1.78.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Songless knows all your liked songs, so hearts are right everywhere and Your Music searches all of them."
+ },
+ {
+  "app": "ios",
+  "version": "1.79.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Your Music shows your songs at once and says when a service didn't answer and something may be missing."
+ },
+ {
+  "app": "ios",
+  "version": "1.79.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "After you switch YouTube Music accounts, pages of the old account no longer show up."
+ },
+ {
+  "app": "windows",
+  "version": "1.46.04",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "After you switch YouTube Music accounts, pages of the old account no longer show up."
+ },
+ {
+  "app": "ios",
+  "version": "1.80.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Remove songs from any of your playlists by swipe or menu, with Undo that puts them back where they were."
+ },
+ {
+  "app": "ios",
+  "version": "1.81.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Downloads has a button to cancel or retry each song, and Cancel All with Undo; it asks first when a setting would download the songs again."
+ },
+ {
+  "app": "ios",
+  "version": "1.81.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Albums, playlists and artists opened from a link show their name."
+ },
+ {
+  "app": "ios",
+  "version": "1.82.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Add Songs on your Songless playlists: search or pick from recently played and liked songs, one tap each."
+ },
+ {
+  "app": "ios",
+  "version": "1.83.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "The playlist you used last is at the top of the song menu, so adding a song takes two taps."
+ },
+ {
+  "app": "ios",
+  "version": "1.84.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Select Songs: pick several songs of a list and add them to a playlist, queue them or download them."
+ },
+ {
+  "app": "ios",
+  "version": "1.85.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Stats and the yearly Recap now have their own row at the top of the Library."
+ },
+ {
+  "app": "ios",
+  "version": "1.86.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "In Stats, artists open their page, songs have the usual menu, and your top songs can be saved as a playlist."
+ },
+ {
+  "app": "ios",
+  "version": "1.87.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "A playlist conversion that breaks off or is cancelled can go on where it stopped, even after restarting the app, or its playlist can be deleted."
+ },
+ {
+  "app": "ios",
+  "version": "1.87.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Converting a playlist keeps every choice you made, and Cancel asks first when you changed something."
+ },
+ {
+  "app": "ios",
+  "version": "1.88.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Transitions are one choice now: None, Crossfade or Flow. Settings shows which one is on."
+ },
+ {
+  "app": "ios",
+  "version": "1.88.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Touching the progress bar no longer makes the song jump: drag it sideways to move. It is also easier to grab."
+ },
+ {
+  "app": "ios",
+  "version": "1.88.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Upcoming lines on the small lyrics card are readable, and a tap on the card opens the full lyrics instead of jumping in the song."
+ },
+ {
+  "app": "ios",
+  "version": "1.88.03",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Text on colored buttons and chips stays readable with every accent color."
+ },
+ {
+  "app": "ios",
+  "version": "1.88.04",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Buttons in the mini player, the player and Playing Next have larger touch areas; Clear Queue moved into the menu there."
+ },
+ {
+  "app": "ios",
+  "version": "1.88.05",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Sign Out is at the end of a service's settings and asks first."
+ },
+ {
+  "app": "ios",
+  "version": "1.89.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "The Recap has a pause button, and with VoiceOver its pages no longer turn on their own."
+ },
+ {
+  "app": "ios",
+  "version": "1.89.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Sideways, the player keeps a margin on every iPhone and shows Playing Next when a song has no lyrics."
+ },
+ {
+  "app": "ios",
+  "version": "1.89.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Short messages now appear on top of open sheets instead of behind them."
+ },
+ {
+  "app": "ios",
+  "version": "1.89.03",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The start screen goes away after about 1.5 seconds at the latest."
+ },
+ {
+  "app": "ios",
+  "version": "1.89.04",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The last queue and History are back right after the start, also on a slow network, and no longer replace a song you already started."
+ },
+ {
+  "app": "ios",
+  "version": "1.90.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Recently Deleted: deleted playlists stay in the Library for 30 days and can be restored."
+ },
+ {
+  "app": "windows",
+  "version": "1.47.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Recently Deleted: deleted playlists stay in the Library for 30 days and can be restored."
+ },
+ {
+  "app": "ios",
+  "version": "1.91.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Restore Earlier Version: when another device or a backup replaces a playlist, the version before is kept for 30 days."
+ },
+ {
+  "app": "windows",
+  "version": "1.48.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Restore Earlier Version: when another device or a backup replaces a playlist, the version before is kept for 30 days."
+ },
+ {
+  "app": "ios",
+  "version": "1.92.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Clear History asks whether the statistics should go too, and statistics can be cleared even when the History is already empty."
+ },
+ {
+  "app": "windows",
+  "version": "1.49.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Clear History asks whether the statistics should go too, and statistics can be cleared even when the History is already empty."
+ },
+ {
+  "app": "ios",
+  "version": "1.92.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A playlist changed on two devices is merged song by song instead of one device's changes being lost."
+ },
+ {
+  "app": "windows",
+  "version": "1.49.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A playlist changed on two devices is merged song by song instead of one device's changes being lost."
+ },
+ {
+  "app": "ios",
+  "version": "1.92.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Very large playlists reach the other devices through the hub, and one that is still too large is named in the hub settings."
+ },
+ {
+  "app": "windows",
+  "version": "1.49.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Very large playlists reach the other devices through the hub, and one that is still too large is named in the hub settings."
+ },
+ {
+  "app": "ios",
+  "version": "1.92.03",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Plays removed from the statistics are removed on the hub and the other devices too, and don't come back."
+ },
+ {
+  "app": "windows",
+  "version": "1.49.03",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Plays removed from the statistics are removed on the hub and the other devices too, and don't come back."
+ },
+ {
+  "app": "ios",
+  "version": "1.92.04",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A restored backup is no longer undone by the hub."
+ },
+ {
+  "app": "windows",
+  "version": "1.49.04",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A restored backup is no longer undone by the hub."
+ },
+ {
+  "app": "ios",
+  "version": "1.92.05",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The hub is found again on the local network when its address has changed."
+ },
+ {
+  "app": "windows",
+  "version": "1.49.05",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The hub is found again on the local network when its address has changed."
+ },
+ {
+  "app": "ios",
+  "version": "1.92.06",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A device whose clock is wrong no longer overrides later playlist changes or swallows new plays on the other devices."
+ },
+ {
+  "app": "windows",
+  "version": "1.49.06",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A device whose clock is wrong no longer overrides later playlist changes or swallows new plays on the other devices."
+ },
+ {
+  "app": "ios",
+  "version": "1.92.07",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Changes from the hub are no longer skipped when catching up was interrupted."
+ },
+ {
+  "app": "windows",
+  "version": "1.49.07",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Undo after clearing the History also puts the plays back into the statistics."
+ },
+ {
+  "app": "ios",
+  "version": "1.92.08",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A pairing link for the Songless Hub now works during the first setup and while Now Playing is open."
+ },
+ {
+  "app": "ios",
+  "version": "1.92.09",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A found update stays visible in Settings after a restart until it is installed."
+ },
+ {
+  "app": "ios",
+  "version": "1.93.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "About has a Check for Updates button with the time of the last check."
+ },
+ {
+  "app": "ios",
+  "version": "1.94.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "What's New: shown once after an update, and any time under About."
+ },
+ {
+  "app": "ios",
+  "version": "1.95.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "The update notice shows what changed in every version since yours, in German or Polish when a translation exists."
+ },
+ {
+  "app": "ios",
+  "version": "1.96.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Backups now include the Canvases you chose yourself and your Keep Downloaded list."
+ },
+ {
+  "app": "windows",
+  "version": "1.50.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Backups now include the Canvases you chose yourself and your Keep Downloaded list."
+ },
+ {
+  "app": "ios",
+  "version": "1.96.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A single refused or unreadable answer from YouTube at start no longer signs you out; Songless keeps the sign-in and offers to check it again."
+ },
+ {
+  "app": "windows",
+  "version": "1.50.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A single refused or unreadable answer from YouTube at start no longer signs you out; Songless keeps the sign-in and offers to check it again."
+ },
+ {
+  "app": "ios",
+  "version": "1.96.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "When YouTube changes its pages, Songless says it needs an update instead of showing an empty page or silently leaving YouTube's part out."
+ },
+ {
+  "app": "windows",
+  "version": "1.50.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "When YouTube changes its pages, Songless says it needs an update instead of showing an empty page or silently leaving YouTube's part out."
+ },
+ {
+  "app": "windows",
+  "version": "1.50.03",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Updates no longer bring back a desktop shortcut you deleted."
+ },
+ {
+  "app": "windows",
+  "version": "1.51.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Songless also looks for updates when its window comes to the front, at most every six hours."
+ },
+ {
+  "app": "windows",
+  "version": "1.51.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "If an update didn't install, Songless says so at the next start and offers Try Again."
+ },
+ {
+  "app": "windows",
+  "version": "1.51.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "If the hub's port is busy, the hub tries again by itself, and Settings has a Try Again button."
+ },
+ {
+  "app": "windows",
+  "version": "1.51.03",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Turning off the hub on this PC also ends its own connection, and Settings says the hub is off."
+ },
+ {
+  "app": "windows",
+  "version": "1.51.04",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Windows updates are found even when many iPhone releases come before them."
+ },
+ {
+  "app": "windows",
+  "version": "1.52.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Songs follow each other without a gap, also without crossfade and inside albums."
+ },
+ {
+  "app": "windows",
+  "version": "1.52.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Sound Check works now: loud songs play quieter and quiet ones louder, also in crossfades and Flow."
+ },
+ {
+  "app": "windows",
+  "version": "1.53.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Without internet the player goes on with the next downloaded song, or waits and continues by itself where it was."
+ },
+ {
+  "app": "windows",
+  "version": "1.53.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Playback no longer stops because Windows wrongly reports that there is no internet."
+ },
+ {
+  "app": "windows",
+  "version": "1.54.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "When a song can't be played, a notice says which one and why."
+ },
+ {
+  "app": "windows",
+  "version": "1.54.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "When YouTube blocks requests for a while, the player stops after two songs instead of running through the queue."
+ },
+ {
+  "app": "windows",
+  "version": "1.54.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A damaged download is streamed instead and can be downloaded again."
+ },
+ {
+  "app": "windows",
+  "version": "1.54.03",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Spotify no longer keeps playing over the next song."
+ },
+ {
+  "app": "windows",
+  "version": "1.54.04",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "After another song was picked in Spotify, Play in Songless goes on with its own song."
+ },
+ {
+  "app": "windows",
+  "version": "1.55.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Play Next and Add to Queue can be undone."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Turning shuffle off goes on after the current song in the original order."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A list or radio that loads late no longer replaces what you picked in the meantime."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Pause and jumping within a song also count while it is still loading."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.03",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Autoplay tries again when it couldn't load and then offers Try Again."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.04",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A song added at the end of the queue starts at once while Autoplay is still loading."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.05",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Going back at the end of the queue stays on the song you went back to."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.06",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Repeat One also skips silence at the start when Skip Silence is on."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.07",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The volume slider works right up to a Flow transition."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.08",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "A simple Flow fade no longer leaves a short silence."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.09",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Songs and downloads no longer hang when the connection silently dies."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.10",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The queue shows at once when a song plays as a copy from another service."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.11",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Play on a playlist now plays the whole playlist: it starts at once and the rest follows."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.12",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Shuffle mixes all songs of a playlist, not only the ones loaded so far."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.13",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "When only part of a playlist could be loaded, Songless says so and Try Again continues."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.14",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Downloads wait for the connection when it is lost and then try again."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.15",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Songs still waiting to download go on after a restart, and cancelled ones stay cancelled."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.16",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Search shows that it is loading, and Back returns to the same tab and place."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.17",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The Library keeps its place when you go back to it."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.18",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Adding or removing a song no longer redraws the whole playlist."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.19",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The list of running downloads no longer rebuilds several times a second."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.20",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Messages about signing in or slowing down name the right service."
+ },
+ {
+  "app": "windows",
+  "version": "1.56.21",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Errors while adding an album to a playlist are shown."
+ },
+ {
+  "app": "windows",
+  "version": "1.57.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Sort playlists, Songs and Liked Songs by clicking a column heading; playing follows that order."
+ },
+ {
+  "app": "windows",
+  "version": "1.58.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Ctrl+F finds songs in the list you are looking at; pressed again it goes to the search box."
+ },
+ {
+  "app": "windows",
+  "version": "1.59.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "F5 and a Refresh button load a page again, and lists older than 20 minutes refresh by themselves."
+ },
+ {
+  "app": "windows",
+  "version": "1.60.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Artist and album in song lists are links."
+ },
+ {
+  "app": "windows",
+  "version": "1.61.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "A play button appears on a song's cover or number when you point at it."
+ },
+ {
+  "app": "windows",
+  "version": "1.62.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Song lists show which songs are on this PC and which you like, and dim what can't play offline."
+ },
+ {
+  "app": "windows",
+  "version": "1.63.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Add to Playlist shows the playlists used last first, with a search through all of them."
+ },
+ {
+  "app": "windows",
+  "version": "1.64.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Delete also removes songs from your own playlists at the services."
+ },
+ {
+  "app": "windows",
+  "version": "1.65.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Stats are in the navigation and the library; your top artists open their page, top songs have the usual menu, and Save as Playlist keeps them."
+ },
+ {
+  "app": "windows",
+  "version": "1.66.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "A moon button in the player and an entry in the tray menu set the sleep timer and show the time left."
+ },
+ {
+  "app": "windows",
+  "version": "1.67.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Full screen: click or drag the progress line to seek; the buttons and the mouse pointer fade while you listen and come back when you move."
+ },
+ {
+  "app": "windows",
+  "version": "1.68.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "The song in the player has its menu (right click or the ... button), and the artist's name opens the artist."
+ },
+ {
+  "app": "windows",
+  "version": "1.69.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "The mouse wheel over the volume slider or the speaker changes the volume."
+ },
+ {
+  "app": "windows",
+  "version": "1.70.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "The account menu shows YouTube Music, SoundCloud and Spotify, each with Sign In or Sign Out."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Leaving the first setup for Spotify shows Continue Setup, also after a restart, so connecting your iPhone isn't skipped."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Lyrics that couldn't be loaded say so, can be tried again and load by themselves once you're back online."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Opening an album or artist from full screen leaves full screen, and messages and Undo show above it."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.03",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Pressing Library, Search or History again goes back to its main page."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.04",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "More Playlists is no longer cut off, and its playlists have the same menu and take dropped songs."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.05",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The open playlist stays marked in the navigation when a playlist changes."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.06",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Back and Esc close the large view of another device and full screen."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.07",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The buttons, volume and playback keys in full screen always control this PC."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.08",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Canvas pauses while the window is minimized, in the tray or covered by full screen."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.09",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Playing Next that came from full screen closes together with Now Playing."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.10",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Choosing an equalizer preset turns the equalizer on."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.11",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The search box shows what the results on screen are for and is empty on other pages."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.12",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Key names are right in German and Polish, and the shortcuts list and search hint fit narrow windows."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.13",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Albums say Keep Offline instead of New songs download by themselves, and cards no longer say Artist in German and Polish."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.14",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Long album and playlist names under the song in Now Playing end with dots and show in full on hover."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.15",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The settings pages Now Playing and About are tidied, and paused downloads are worded clearly in German."
+ },
+ {
+  "app": "windows",
+  "version": "1.71.16",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The diagnostics log is shorter and never contains a pairing code or link."
+ },
+ {
+  "app": "windows",
+  "version": "1.72.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "Convert Playlist shows its matches first: check uncertain songs, pick another match, search, listen to a preview or skip, and your choices are remembered"
+ },
+ {
+  "app": "windows",
+  "version": "1.73.00",
+  "date": "2026-12-12",
+  "kind": "feature",
+  "commit": "",
+  "text": "A playlist conversion that broke off can be continued where it stopped, its half-filled playlist deleted, or left alone for a new one"
+ },
+ {
+  "app": "windows",
+  "version": "1.73.01",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "The pairing text on the PC names the right place: Settings > Devices & Hub > Pair with a Hub"
+ },
+ {
+  "app": "ios",
+  "version": "1.96.03",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Crossfade starts again between two songs when no Flow transition applies to them"
+ },
+ {
+  "app": "ios",
+  "version": "1.96.04",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Convert Playlist finds songs whose title starts with the artist, such as \"Daft Punk - Get Lucky\""
  }
 ]
