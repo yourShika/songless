@@ -1630,5 +1630,13 @@
   "kind": "fix",
   "commit": "",
   "text": "Shuffle & Discover also puts songs between Autoplay's, shuffle reorders a queue that is only Autoplay, Clear empties it, and the queue no longer blinks on every change"
+ },
+ {
+  "app": "windows",
+  "version": "1.46.02",
+  "date": "2026-12-12",
+  "kind": "fix",
+  "commit": "",
+  "text": "Leaving full screen keeps the lyrics and Playing Next on screen in Now Playing"
  }
 ]

@@ -59,7 +59,14 @@ public sealed partial class ShellPage
         }
         else
         {
+            var (lyrics, queue) = (_fullscreenLyrics?.ShowsLyrics == true, _fullscreenLyrics?.ShowsQueue == true);
             _fullscreenLyrics?.Close();
+            // What was on screen stays there: Now Playing goes on with the lyrics and Playing Next.
+            if (IsNowPlayingOpen)
+            {
+                if (lyrics) ShowLyrics(true);
+                if (queue) ShowPane(SidePaneTab.UpNext);
+            }
             if (_presenterBeforeFullscreen is { } before)
             {
                 _window.AppWindow.SetPresenter(before);
