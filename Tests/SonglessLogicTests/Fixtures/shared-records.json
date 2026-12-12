@@ -1,0 +1,392 @@
+{
+  "about": "Devices and hubs sharing small records (hub/PROTOCOL.md 7a, Further collections). Swift: Tests/SonglessHubKitTests/SharedRecordsTests.swift, C#: windows/tests/OpenMusic.Core.Tests/SharedRecordStoreTests.cs. Collections: test (3 records, the oldest makes room), full (2 records, refuses), auto (written by Songless itself). A step names its device (on) and what it does; times are ms after the start; an expected device or hub lists every live record of a collection.",
+  "cases": [
+    {
+      "name": "two devices share, change and remove",
+      "steps": [
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "one" }, "gives": "saved" },
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "one" }, "gives": "unchanged" },
+        { "on": "a", "do": "sync", "sent": 1 },
+        { "on": "b", "do": "sync", "sent": 0 },
+        { "expect": "b", "records": { "x": { "name": "one" } } },
+        { "do": "wait", "ms": 1000 },
+        { "on": "b", "do": "set", "id": "x", "data": { "name": "two", "level": 2.5 } },
+        { "on": "b", "do": "set", "id": "y", "data": { "name": "why" } },
+        { "on": "b", "do": "sync", "sent": 2 },
+        { "on": "a", "do": "sync", "sent": 0 },
+        { "expect": "a", "records": { "x": { "name": "two", "level": 2.5 }, "y": { "name": "why" } } },
+        { "do": "wait", "ms": 1000 },
+        { "on": "a", "do": "remove", "id": "x" },
+        { "on": "a", "do": "sync", "sent": 1 },
+        { "on": "b", "do": "sync", "sent": 0 },
+        { "expect": "b", "records": { "y": { "name": "why" } } },
+        { "expect": "hub", "records": { "y": { "name": "why" } } },
+        { "on": "a", "do": "sync", "sent": 0 }
+      ]
+    },
+    {
+      "name": "a device that was away: its later change wins over the earlier one, its earlier one loses",
+      "steps": [
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "old" } },
+        { "on": "a", "do": "set", "id": "y", "data": { "name": "old" } },
+        { "on": "a", "do": "sync" },
+        { "on": "b", "do": "sync" },
+        { "do": "wait", "ms": 1000 },
+        { "on": "b", "do": "set", "id": "y", "data": { "name": "away, earlier" } },
+        { "do": "wait", "ms": 1000 },
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "a" } },
+        { "on": "a", "do": "set", "id": "y", "data": { "name": "a" } },
+        { "on": "a", "do": "sync", "sent": 2 },
+        { "do": "wait", "ms": 1000 },
+        { "on": "b", "do": "set", "id": "x", "data": { "name": "away, later" } },
+        { "on": "b", "do": "restart" },
+        { "on": "b", "do": "sync", "sent": 1 },
+        { "on": "a", "do": "sync", "sent": 0 },
+        { "expect": "a", "records": { "x": { "name": "away, later" }, "y": { "name": "a" } } },
+        { "expect": "b", "records": { "x": { "name": "away, later" }, "y": { "name": "a" } } }
+      ]
+    },
+    {
+      "name": "removed on one device, changed on the other: the later one wins either way",
+      "steps": [
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "x" } },
+        { "on": "a", "do": "set", "id": "y", "data": { "name": "y" } },
+        { "on": "a", "do": "sync" },
+        { "on": "b", "do": "sync" },
+        { "do": "wait", "ms": 1000 },
+        { "on": "a", "do": "remove", "id": "x" },
+        { "on": "b", "do": "set", "id": "y", "data": { "name": "changed, then removed" } },
+        { "do": "wait", "ms": 1000 },
+        { "on": "a", "do": "remove", "id": "y" },
+        { "on": "b", "do": "set", "id": "x", "data": { "name": "removed, then changed" } },
+        { "on": "a", "do": "sync" },
+        { "on": "b", "do": "sync" },
+        { "on": "a", "do": "sync" },
+        { "expect": "a", "records": { "x": { "name": "removed, then changed" } } },
+        { "expect": "b", "records": { "x": { "name": "removed, then changed" } } },
+        { "expect": "hub", "records": { "x": { "name": "removed, then changed" } } }
+      ]
+    },
+    {
+      "name": "an older copy doesn't bring back what was removed",
+      "steps": [
+        { "do": "hubPut", "id": "x", "at": 500, "deleted": true },
+        { "on": "a", "do": "sync" },
+        { "on": "a", "do": "restart" },
+        { "do": "hub", "hub": "other" },
+        { "do": "hubPut", "id": "x", "at": 400, "data": { "name": "old copy" } },
+        { "on": "a", "do": "sync", "sent": 1 },
+        { "expect": "a", "records": {} },
+        { "expect": "hub", "records": {} }
+      ]
+    },
+    {
+      "name": "on a tie the removal wins, and the hub's copy over this device's",
+      "steps": [
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "a" } },
+        { "on": "a", "do": "set", "id": "y", "data": { "name": "a" } },
+        { "do": "hubPut", "id": "x", "at": 0, "deleted": true },
+        { "do": "hubPut", "id": "y", "at": 0, "data": { "name": "hub" } },
+        { "on": "a", "do": "sync", "sent": 0 },
+        { "expect": "a", "records": { "y": { "name": "hub" } } }
+      ]
+    },
+    {
+      "name": "a clock that is behind still wins with a later change",
+      "steps": [
+        { "on": "b", "do": "ahead", "ms": -3600000 },
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "a" } },
+        { "on": "a", "do": "sync" },
+        { "on": "b", "do": "sync" },
+        { "do": "wait", "ms": 1000 },
+        { "on": "b", "do": "set", "id": "x", "data": { "name": "b" } },
+        { "on": "b", "do": "sync", "sent": 1 },
+        { "on": "a", "do": "sync" },
+        { "expect": "a", "records": { "x": { "name": "b" } } },
+        { "on": "b", "do": "remove", "id": "x" },
+        { "on": "b", "do": "sync", "sent": 1 },
+        { "on": "a", "do": "sync" },
+        { "expect": "a", "records": {} }
+      ]
+    },
+    {
+      "name": "a clock days ahead doesn't win over everyone's later changes",
+      "steps": [
+        { "on": "a", "do": "ahead", "ms": 864000000 },
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "from the future" } },
+        { "on": "a", "do": "sync", "sent": 1 },
+        { "on": "b", "do": "sync" },
+        { "do": "wait", "ms": 1000 },
+        { "on": "b", "do": "set", "id": "x", "data": { "name": "b" } },
+        { "on": "b", "do": "sync", "sent": 1 },
+        { "on": "a", "do": "sync", "sent": 0 },
+        { "expect": "a", "records": { "x": { "name": "b" } } },
+        { "do": "wait", "ms": 1000 },
+        { "on": "a", "do": "remove", "id": "x" },
+        { "on": "a", "do": "sync", "sent": 1 },
+        { "on": "b", "do": "sync" },
+        { "expect": "b", "records": {} },
+        { "do": "wait", "ms": 1000 },
+        { "on": "b", "do": "set", "id": "x", "data": { "name": "again" } },
+        { "on": "b", "do": "sync", "sent": 1 },
+        { "on": "a", "do": "sync", "sent": 0 },
+        { "expect": "a", "records": { "x": { "name": "again" } } }
+      ]
+    },
+    {
+      "name": "a version that is ahead already (an app that doesn't correct) is still replaced by a later change",
+      "steps": [
+        { "do": "hubPut", "id": "x", "at": 864000000, "data": { "name": "ahead" } },
+        { "on": "a", "do": "sync" },
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "a" } },
+        { "on": "a", "do": "sync", "sent": 1 },
+        { "on": "b", "do": "sync" },
+        { "expect": "b", "records": { "x": { "name": "a" } } },
+        { "expect": "hub", "records": { "x": { "name": "a" } } }
+      ]
+    },
+    {
+      "name": "the hub lost its library: it gets everything again",
+      "steps": [
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "x" } },
+        { "on": "a", "do": "set", "id": "y", "data": { "name": "y" } },
+        { "on": "a", "do": "sync" },
+        { "on": "a", "do": "remove", "id": "y" },
+        { "on": "a", "do": "sync" },
+        { "on": "b", "do": "sync" },
+        { "do": "hubReset" },
+        { "on": "a", "do": "sync", "sent": 2 },
+        { "expect": "a", "records": { "x": { "name": "x" } } },
+        { "expect": "hub", "records": { "x": { "name": "x" } } },
+        { "on": "b", "do": "sync" },
+        { "expect": "b", "records": { "x": { "name": "x" } } },
+        { "on": "a", "do": "sync", "sent": 0 }
+      ]
+    },
+    {
+      "name": "another hub gets everything, and the first one again what changed there",
+      "steps": [
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "x" } },
+        { "on": "a", "do": "sync" },
+        { "on": "b", "do": "sync" },
+        { "do": "hub", "hub": "second" },
+        { "on": "a", "do": "sync", "sent": 1 },
+        { "do": "wait", "ms": 1000 },
+        { "on": "a", "do": "set", "id": "y", "data": { "name": "y" } },
+        { "on": "a", "do": "remove", "id": "x" },
+        { "on": "a", "do": "sync", "sent": 2 },
+        { "do": "hub", "hub": "first" },
+        { "on": "b", "do": "set", "id": "z", "data": { "name": "z" } },
+        { "on": "b", "do": "sync", "sent": 1 },
+        { "on": "a", "do": "restart" },
+        { "on": "a", "do": "sync" },
+        { "on": "b", "do": "sync" },
+        { "expect": "a", "records": { "y": { "name": "y" }, "z": { "name": "z" } } },
+        { "expect": "b", "records": { "y": { "name": "y" }, "z": { "name": "z" } } },
+        { "expect": "hub", "records": { "y": { "name": "y" }, "z": { "name": "z" } } }
+      ]
+    },
+    {
+      "name": "sharing off: nothing goes either way; on again catches up both ways",
+      "steps": [
+        { "on": "a", "do": "share", "is": false },
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "x" } },
+        { "on": "a", "do": "sync", "sent": 0 },
+        { "on": "b", "do": "set", "id": "y", "data": { "name": "y" } },
+        { "on": "b", "do": "sync" },
+        { "on": "a", "do": "sync" },
+        { "expect": "a", "records": { "x": { "name": "x" } } },
+        { "expect": "hub", "records": { "y": { "name": "y" } } },
+        { "on": "a", "do": "share", "is": true },
+        { "on": "a", "do": "sync", "sent": 1 },
+        { "on": "b", "do": "sync" },
+        { "on": "a", "do": "share", "is": false },
+        { "do": "wait", "ms": 1000 },
+        { "on": "b", "do": "remove", "id": "y" },
+        { "on": "b", "do": "sync" },
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "changed while off" } },
+        { "on": "a", "do": "sync", "sent": 0 },
+        { "expect": "a", "records": { "x": { "name": "changed while off" }, "y": { "name": "y" } } },
+        { "on": "a", "do": "share", "is": true },
+        { "on": "a", "do": "sync", "sent": 1 },
+        { "on": "b", "do": "sync" },
+        { "expect": "a", "records": { "x": { "name": "changed while off" } } },
+        { "expect": "b", "records": { "x": { "name": "changed while off" } } }
+      ]
+    },
+    {
+      "name": "a private session keeps out what Songless writes by itself, not what the listener does or other devices send",
+      "steps": [
+        { "on": "a", "do": "private", "is": true },
+        { "on": "a", "do": "set", "in": "auto", "id": "x", "data": { "name": "heard" }, "gives": "paused" },
+        { "on": "a", "do": "set", "in": "auto", "id": "y", "data": { "name": "kept" }, "byHand": true, "gives": "saved" },
+        { "on": "a", "do": "set", "id": "z", "data": { "name": "made" }, "gives": "saved" },
+        { "on": "b", "do": "set", "in": "auto", "id": "b", "data": { "name": "b" } },
+        { "on": "b", "do": "sync" },
+        { "on": "a", "do": "sync", "sent": 2 },
+        { "expect": "a", "in": "auto", "records": { "y": { "name": "kept" }, "b": { "name": "b" } } },
+        { "on": "a", "do": "remove", "in": "auto", "id": "y" },
+        { "on": "a", "do": "private", "is": false },
+        { "on": "a", "do": "set", "in": "auto", "id": "x", "data": { "name": "heard" }, "gives": "saved" },
+        { "expect": "a", "in": "auto", "records": { "x": { "name": "heard" }, "b": { "name": "b" } } }
+      ]
+    },
+    {
+      "name": "an old hub without a library: everything stays here until there is one",
+      "steps": [
+        { "do": "hubLibrary", "is": false },
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "x" } },
+        { "on": "a", "do": "sync", "sent": 0 },
+        { "on": "a", "do": "restart" },
+        { "expect": "a", "records": { "x": { "name": "x" } } },
+        { "do": "hubLibrary", "is": true },
+        { "on": "a", "do": "sync", "sent": 1 }
+      ]
+    },
+    {
+      "name": "a device updated to a version that knows the collection gets what came before",
+      "steps": [
+        { "on": "b", "do": "knows", "is": false },
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "x" } },
+        { "on": "a", "do": "set", "in": "full", "id": "f", "data": { "name": "f" } },
+        { "on": "a", "do": "set", "in": "auto", "id": "g", "data": { "name": "g" } },
+        { "on": "a", "do": "sync", "sent": 3 },
+        { "on": "b", "do": "sync" },
+        { "on": "b", "do": "knows", "is": true },
+        { "on": "b", "do": "set", "id": "y", "data": { "name": "y" } },
+        { "on": "b", "do": "sync", "sent": 1 },
+        { "expect": "b", "records": { "x": { "name": "x" }, "y": { "name": "y" } } },
+        { "expect": "b", "in": "full", "records": { "f": { "name": "f" } } },
+        { "expect": "b", "in": "auto", "records": { "g": { "name": "g" } } },
+        { "on": "b", "do": "restart" },
+        { "on": "b", "do": "sync", "sent": 0, "fetched": 1 }
+      ]
+    },
+    {
+      "name": "broken records change nothing and hold nothing up",
+      "steps": [
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "x" } },
+        { "on": "a", "do": "sync" },
+        { "do": "wait", "ms": 1000 },
+        { "do": "hubPut", "id": "x", "at": 1000, "data": ["not", "an", "object"] },
+        { "do": "hubPut", "id": "y", "at": 1000, "data": { "wrong": true } },
+        { "do": "hubPut", "id": "z", "at": 1000, "data": { "name": "fine" } },
+        { "on": "a", "do": "sync", "sent": 0 },
+        { "expect": "a", "records": { "x": { "name": "x" }, "y": { "wrong": true }, "z": { "name": "fine" } }, "readable": ["x", "z"] },
+        { "on": "a", "do": "restart" },
+        { "expect": "a", "records": { "x": { "name": "x" }, "y": { "wrong": true }, "z": { "name": "fine" } }, "readable": ["x", "z"] }
+      ]
+    },
+    {
+      "name": "fields of a newer version stay when this one writes the record",
+      "steps": [
+        { "do": "hubPut", "id": "x", "at": 1, "data": { "name": "x", "level": 1, "newer": { "deep": [1, 2.5] } } },
+        { "on": "a", "do": "sync" },
+        { "do": "wait", "ms": 1000 },
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "y" }, "gives": "saved" },
+        { "expect": "a", "records": { "x": { "name": "y", "newer": { "deep": [1, 2.5] } } } },
+        { "on": "a", "do": "sync", "sent": 1 },
+        { "expect": "hub", "records": { "x": { "name": "y", "newer": { "deep": [1, 2.5] } } } }
+      ]
+    },
+    {
+      "name": "full: the oldest makes room here and stays elsewhere",
+      "steps": [
+        { "on": "a", "do": "set", "id": "1", "data": { "name": "1" } },
+        { "do": "wait", "ms": 1000 },
+        { "on": "a", "do": "set", "id": "2", "data": { "name": "2" } },
+        { "do": "wait", "ms": 1000 },
+        { "on": "a", "do": "set", "id": "3", "data": { "name": "3" } },
+        { "on": "a", "do": "sync", "sent": 3 },
+        { "do": "wait", "ms": 1000 },
+        { "on": "a", "do": "set", "id": "4", "data": { "name": "4" }, "gives": "saved" },
+        { "expect": "a", "records": { "2": { "name": "2" }, "3": { "name": "3" }, "4": { "name": "4" } } },
+        { "on": "a", "do": "sync", "sent": 1 },
+        { "expect": "hub", "records": { "1": { "name": "1" }, "2": { "name": "2" }, "3": { "name": "3" }, "4": { "name": "4" } } },
+        { "on": "b", "do": "sync", "sent": 0 },
+        { "expect": "b", "records": { "2": { "name": "2" }, "3": { "name": "3" }, "4": { "name": "4" } } }
+      ]
+    },
+    {
+      "name": "full: what the listener made isn't pushed out; another device's still comes in",
+      "steps": [
+        { "on": "a", "do": "set", "in": "full", "id": "1", "data": { "name": "1" } },
+        { "on": "a", "do": "set", "in": "full", "id": "2", "data": { "name": "2" } },
+        { "on": "a", "do": "set", "in": "full", "id": "3", "data": { "name": "3" }, "gives": "full" },
+        { "on": "a", "do": "set", "in": "full", "id": "2", "data": { "name": "two" }, "gives": "saved" },
+        { "on": "b", "do": "set", "in": "full", "id": "4", "data": { "name": "4" } },
+        { "on": "b", "do": "sync" },
+        { "on": "a", "do": "sync", "sent": 2 },
+        { "expect": "a", "in": "full", "records": { "1": { "name": "1" }, "2": { "name": "two" }, "4": { "name": "4" } } },
+        { "on": "a", "do": "remove", "in": "full", "id": "1" },
+        { "on": "a", "do": "remove", "in": "full", "id": "2" },
+        { "on": "a", "do": "set", "in": "full", "id": "3", "data": { "name": "3" }, "gives": "saved" }
+      ]
+    },
+    {
+      "name": "a restored backup joins, wins, and reaches the other devices",
+      "steps": [
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "x" } },
+        { "on": "a", "do": "set", "id": "y", "data": { "name": "y" } },
+        { "on": "a", "do": "backup" },
+        { "on": "a", "do": "sync" },
+        { "on": "b", "do": "sync" },
+        { "do": "wait", "ms": 1000 },
+        { "on": "b", "do": "remove", "id": "x" },
+        { "on": "b", "do": "set", "id": "y", "data": { "name": "changed" } },
+        { "on": "b", "do": "set", "id": "z", "data": { "name": "z" } },
+        { "on": "b", "do": "sync" },
+        { "on": "a", "do": "sync" },
+        { "do": "wait", "ms": 1000 },
+        { "on": "a", "do": "restore", "changes": 2 },
+        { "on": "a", "do": "restore", "changes": 0 },
+        { "expect": "a", "records": { "x": { "name": "x" }, "y": { "name": "y" }, "z": { "name": "z" } } },
+        { "on": "a", "do": "sync", "sent": 2 },
+        { "on": "b", "do": "sync" },
+        { "expect": "b", "records": { "x": { "name": "x" }, "y": { "name": "y" }, "z": { "name": "z" } } }
+      ]
+    },
+    {
+      "name": "a damaged file: the hub fills in what was lost, and nothing is removed there",
+      "steps": [
+        { "on": "a", "do": "set", "id": "x", "data": { "name": "x" } },
+        { "on": "b", "do": "set", "id": "y", "data": { "name": "y" } },
+        { "on": "b", "do": "sync" },
+        { "on": "a", "do": "sync" },
+        { "on": "a", "do": "damage" },
+        { "expect": "a", "records": {} },
+        { "on": "a", "do": "sync", "sent": 0 },
+        { "expect": "a", "records": { "x": { "name": "x" }, "y": { "name": "y" } } },
+        { "expect": "hub", "records": { "x": { "name": "x" }, "y": { "name": "y" } } }
+      ]
+    },
+    {
+      "name": "closed before it was saved: the hub's records are fetched again",
+      "steps": [
+        { "on": "b", "do": "set", "id": "y", "data": { "name": "y" } },
+        { "on": "b", "do": "sync" },
+        { "on": "a", "do": "sync" },
+        { "on": "a", "do": "restart" },
+        { "do": "wait", "ms": 1000 },
+        { "on": "b", "do": "set", "id": "y", "data": { "name": "later" } },
+        { "on": "b", "do": "sync" },
+        { "on": "a", "do": "sync" },
+        { "on": "a", "do": "crash" },
+        { "expect": "a", "records": { "y": { "name": "y" } } },
+        { "on": "a", "do": "sync" },
+        { "expect": "a", "records": { "y": { "name": "later" } } }
+      ]
+    },
+    {
+      "name": "ids and data the hub wouldn't take aren't written",
+      "steps": [
+        { "on": "a", "do": "set", "id": "", "data": { "name": "x" }, "gives": "invalid" },
+        { "on": "a", "do": "set", "idLength": 257, "data": { "name": "x" }, "gives": "invalid" },
+        { "on": "a", "do": "set", "idLength": 256, "data": { "name": "x" }, "gives": "saved" },
+        { "on": "a", "do": "set", "id": "big", "nameLength": 520000, "gives": "invalid" },
+        { "on": "a", "do": "set", "id": "big", "nameLength": 500000, "gives": "saved" },
+        { "on": "a", "do": "sync", "sent": 2 }
+      ]
+    }
+  ]
+}

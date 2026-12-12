@@ -1,0 +1,146 @@
+import Foundation
+import Testing
+@testable import SonglessHubKit
+
+/// Folders in Library and pinned service playlists (collections `folder` and `place`). C# twin: PlaylistFoldersTests.cs.
+@MainActor
+@Suite struct PlaylistFoldersTests {
+    final class Device {
+        var now: Int64 = 1_773_518_400_000
+        private(set) var store: SharedRecordStore!
+        private(set) var folders: PlaylistFolders!
+
+        init() {
+            store = SharedRecordStore(directory: nil, now: { [unowned self] in now })
+            folders = PlaylistFolders(store)
+            _ = store.adopt(hub: "hub")
+        }
+
+        /// Both get what the other has and they haven't.
+        func meet(_ other: Device) {
+            let mine = store.pending(hubNow: now, limit: .max), theirs = other.store.pending(hubNow: now, limit: .max)
+            other.store.apply(mine)
+            store.apply(theirs)
+            store.sent(mine)
+            other.store.sent(theirs)
+        }
+    }
+
+    private let mix = PlaylistRef.mix(UUID(uuidString: "6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162")!)
+    private let spotify = PlaylistRef.service("spotify", "37i9dQ:x")
+    private let youtube = PlaylistRef.service("youtubeMusic", "PL123")
+
+    @Test func aPlaylistsIdNamesItsService() {
+        #expect(mix.id == "mix:6A1F3C2E-0B7D-4E59-9C4A-1D2E3F405162")
+        #expect(mix.mixID != nil && mix.service == nil)
+        #expect(spotify.id == "spotify:37i9dQ:x")
+        #expect(spotify.service?.provider == "spotify" && spotify.service?.playlistID == "37i9dQ:x")
+        #expect(PlaylistRef(id: "spotify:").service == nil && PlaylistRef(id: "x").service == nil)
+    }
+
+    @Test func foldersAreMadeRenamedAndOrdered() throws {
+        let device = Device(), folders = device.folders!
+        #expect(folders.create("  ") == nil)
+        let a = try #require(folders.create(" A ")), b = try #require(folders.create("B"))
+        device.now += 60_000
+        let c = try #require(folders.create("C"))
+        #expect(folders.folders.map(\.name) == ["A", "B", "C"])
+        #expect(folders.rename(b.id, to: "Bee") && !folders.rename(b.id, to: "") && !folders.rename("gone", to: "x"))
+
+        #expect(folders.move(c.id, to: 0))
+        #expect(folders.folders.map(\.name) == ["C", "A", "Bee"])
+        #expect(folders.move(c.id, to: 2))
+        #expect(folders.folders.map(\.name) == ["A", "Bee", "C"])
+        // Between two often enough that the room between them is used up.
+        for i in 0..<60 {
+            let last = folders.folders[2]
+            #expect(folders.move(last.id, to: 1), "\(i)")
+            #expect(folders.folders[1].id == last.id, "\(i)")
+        }
+        // A new one still comes last, also after a folder from a clock that is ahead.
+        _ = folders.create("New")
+        #expect(folders.folders.last?.name == "New")
+        device.store[.folder].set(FolderRecord(name: "Future", created: device.now + 900_000), for: "F")
+        _ = folders.create("Newer")
+        #expect(folders.folders.suffix(2).map(\.name) == ["Future", "Newer"])
+        _ = a
+    }
+
+    @Test func playlistsOfAnyServiceGoIntoAFolder() throws {
+        let folders = Device().folders!
+        let a = try #require(folders.create("A")), b = try #require(folders.create("B"))
+        #expect(folders.put([mix, spotify, youtube], into: a.id,
+                            about: [spotify: ("Zzz", "https://i.scdn.co/x"), youtube: ("abc", "data:image/png;base64,xx")]))
+        #expect(folders.playlists(in: a.id) == [mix, youtube, spotify])
+        #expect(folders.place(of: spotify)?.title == "Zzz" && folders.place(of: spotify)?.cover == "https://i.scdn.co/x")
+        #expect(folders.place(of: youtube)?.cover == nil)
+        // In one folder at a time; out of it, nothing is kept.
+        #expect(folders.put(mix, into: b.id))
+        #expect(folders.folder(of: mix) == b.id && folders.playlists(in: a.id) == [youtube, spotify])
+        #expect(folders.put(mix, into: nil) && folders.place(of: mix) == nil)
+        #expect(!folders.put(mix, into: "gone") && folders.folder(of: mix) == nil)
+    }
+
+    @Test func servicePlaylistsArePinnedInOrder() throws {
+        let folders = Device().folders!
+        let a = try #require(folders.create("A"))
+        #expect(folders.setPinned(youtube, true, title: "Y") && folders.setPinned(spotify, true))
+        #expect(folders.pinned == [youtube, spotify])
+        #expect(!folders.setPinned(mix, true))  // a Songless playlist's pin is its own
+        // A pin and a folder are kept apart.
+        #expect(folders.put(youtube, into: a.id))
+        #expect(folders.setPinned(youtube, false) && folders.pinned == [spotify] && folders.folder(of: youtube) == a.id)
+        #expect(folders.pinnedAt(youtube) == nil && folders.pinnedAt(spotify) != nil)
+        #expect(folders.place(of: youtube)?.title == "Y")
+    }
+
+    @Test func aFolderDeletedOnAnotherDevice() throws {
+        let a = Device(), b = Device()
+        let folder = try #require(a.folders.create("Road"))
+        a.folders.put([mix, spotify], into: folder.id)
+        a.meet(b)
+        #expect(b.folders.playlists(in: folder.id).count == 2)
+
+        // Deleted on one, a playlist put into it on the other meanwhile: no folder, and the playlists are in none.
+        a.now += 1000
+        let deleted = try #require(a.folders.delete(folder.id))
+        b.now += 2000
+        b.folders.put(youtube, into: folder.id)
+        a.meet(b)
+        for device in [a, b] {
+            #expect(device.folders.folders.isEmpty && device.folders.folder(of: youtube) == nil && device.folders.folder(of: mix) == nil)
+            #expect(device.folders.playlists(in: folder.id).isEmpty)
+        }
+
+        // Undo: everything is in it again, on both.
+        a.now += 5000
+        #expect(a.folders.restore(deleted))
+        a.meet(b)
+        #expect(b.folders.folders.map(\.name) == ["Road"])
+        #expect(Set(b.folders.playlists(in: folder.id)) == [mix, spotify, youtube])
+
+        // Deleted on one, renamed later on the other: it stays, with what is in it.
+        a.now += 1000
+        b.now = a.now + 1000
+        a.folders.delete(folder.id)
+        b.folders.rename(folder.id, to: "Road Trip")
+        a.meet(b)
+        #expect(a.folders.folders.map(\.name) == ["Road Trip"] && a.folders.playlists(in: folder.id).count == 3)
+    }
+
+    @Test func aFullListMakesRoomFromDeletedFolders() throws {
+        let device = Device(), folders = device.folders!
+        let gone = try #require(folders.create("Gone")), kept = try #require(folders.create("Kept"))
+        let many = (0..<SharedSpec<PlaceRecord>.place.cap).map { PlaylistRef.service("spotify", "\($0)") }
+        #expect(folders.put(many, into: gone.id))
+        #expect(!folders.put(youtube, into: kept.id))
+        folders.setPinned(many[7], true)
+        folders.delete(gone.id)
+        #expect(folders.put(youtube, into: kept.id))
+        #expect(folders.playlists(in: kept.id) == [youtube] && folders.pinned == [many[7]])
+        #expect(device.store[.place].count == 2)
+
+        for i in 0..<600 { folders.create("\(i)") }
+        #expect(folders.folders.count == 500 && !folders.canCreate && folders.create("one more") == nil)
+    }
+}
