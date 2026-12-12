@@ -112,6 +112,8 @@ def stripes(rng, p, x, y):
 
 
 STYLES = [silk, dunes, rings, mesh, stripes]
+# The album of the song in most of the pictures, and its neighbours.
+PICKED = {"yt-al0": (dunes, 1), "yt-al1": (silk, 5), "yt-al2": (rings, 2), "sp-al0": (silk, 2), "sp-al1": (dunes, 8)}
 
 
 def draw(seed, index):
@@ -120,7 +122,9 @@ def draw(seed, index):
     x, y = np.meshgrid(g, g)
     portrait = "-ar" in seed
     style = mesh if portrait and index % 2 else silk if portrait else STYLES[index % len(STYLES)]
-    img = style(rng, PALETTES[rng.integers(len(PALETTES))], x, y)
+    palette = rng.integers(len(PALETTES))
+    style, palette = PICKED.get(seed, (style, palette))
+    img = style(rng, PALETTES[palette], x, y)
     grain = rng.normal(0, .016, (N, N, 1))
     vignette = 1 - .22 * np.clip(np.hypot(x - .5, y - .5) * 1.3, 0, 1)[..., None] ** 2
     out = Image.fromarray((np.clip(img * vignette + grain, 0, 1) * 255).astype("uint8"))

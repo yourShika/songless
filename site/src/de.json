@@ -1,0 +1,106 @@
+{
+ "title": "Songless: YouTube Music, Spotify und SoundCloud in einem Player",
+ "description": "Songless ist ein kostenloser, offener Player für iPhone und Windows. Er spielt YouTube Music, Spotify und SoundCloud nebeneinander. Ohne Konto, ohne Tracking.",
+ "skip": "Zum Inhalt",
+ "nav": {"features": "Funktionen", "install": "Installation", "updates": "Updates", "get": "Laden"},
+ "hero": {
+  "h": "Deine ganze Musik. Ein Player.",
+  "p": "Songless spielt YouTube Music, Spotify und SoundCloud nebeneinander, auf iPhone und Windows. Kostenlos und offen.",
+  "ios": "Für iPhone laden", "win": "Für Windows laden",
+  "alt": "Songless für Windows mit der Startseite", "phone": "Songless auf dem iPhone: Jetzt läuft"
+ },
+ "say": "Deine Lieblingssongs liegen bei drei Diensten. Deiner Playlist kann das egal sein. Songless bringt sie zusammen, findet einen Song woanders, wenn ein Dienst ihn nicht spielt, und merkt sich alles, was du gehört hast.",
+ "mix": {
+  "h": "Eine Playlist. Drei Dienste.",
+  "p": "Ein Song von Spotify neben einem Remix von SoundCloud und einer Live-Version von YouTube. Gib der Playlist ein Cover, sortiere sie, nimm sie offline mit. Deine vorhandenen Playlists wandelst du um oder hältst sie mit dem Original verbunden.",
+  "alt": "Eine Songless-Playlist mit Songs aus drei Diensten"
+ },
+ "look": {
+  "h": "Zum Hören gemacht. Und zum Hinsehen.",
+  "full": ["Vollbild", "Der Songtext läuft mit, daneben das Cover, dahinter eine Schleife aus dem Musikvideo. Auf Wunsch mit Karaoke.", "Vollbild mit Songtext"],
+  "flow": ["Flow", "Songs gehen ineinander über wie bei einem DJ-Set: auf den Takt, mit Filter oder Echo. Oder du zeichnest den Übergang selbst."],
+  "discover": ["Shuffle & Discover", "Mischt neue Songs in deine Playlist, die dazwischen passen. Was dir nicht gefällt, kommt nicht wieder."],
+  "eq": ["Equalizer, Tempo und Tonhöhe", "Zehn Bänder mit Voreinstellungen. Mach einen Song langsamer oder schneller, oder schneide sein Intro für immer weg."],
+  "stats": ["Statistik und Rückblick", "Deine Woche, dein Monat und dein Jahr in Musik, über alle Dienste gezählt.", "Die Statistik mit dem Jahresrückblick"]
+ },
+ "devices": {
+  "h": "Am PC anfangen. Am iPhone weiterhören.",
+  "p": "Sieh, was auf dem anderen Gerät läuft, steuere es und nimm den Song auf die Sekunde genau mit. Playlists, Statistik und Übergänge sind auf beiden gleich. Das läuft über einen kleinen Hub auf deinem eigenen PC, nicht über eine Cloud.",
+  "alt": "Die Mediathek unter Windows"
+ },
+ "more": {
+  "h": "Und da ist noch mehr.",
+  "cards": [
+   ["Dein Mix", "Jeden Tag eine neue Mischung aus dem, was du liebst, und dem, was du noch nicht kennst. Aus allen drei Diensten."],
+   ["Schlaue Playlists", "Regeln statt Sortieren: die Top-Songs der letzten 30 Tage, lange nicht gehört, 120 bis 128 BPM."],
+   ["Hey Siri", "Spiel eine Playlist, deine Lieblingssongs oder deine Downloads per Sprache oder aus der Kurzbefehle-App."],
+   ["Auto-Modus", "Großes Cover und sehr große Tasten fürs Auto. Öffnet sich auf Wunsch von selbst, wenn sich dein Auto verbindet."],
+   ["Party", "Gäste scannen einen Code und wünschen sich Songs. Du entscheidest, was in die Warteschlange kommt."],
+   ["Release-Radar", "Neue Alben und Singles von den Künstlern, die du wirklich hörst."],
+   ["Songtexte übersetzt", "Eine Übersetzung unter jeder Zeile, direkt auf deinem Gerät erstellt."],
+   ["Für Streamer und Spieler", "Stream Deck, ein Overlay für OBS und eine kurze Einblendung über deinem Spiel."]
+  ]
+ },
+ "private": {
+  "h": "Hier hört niemand mit.",
+  "facts": [
+   ["Kein Konto bei uns", "Es gibt keins. Melde dich bei den Diensten an, die du nutzt, oder lass es: YouTube Music und SoundCloud gehen auch ohne."],
+   ["Kein Tracking", "Songless schickt keine Nutzungsdaten an irgendwen. Auch diese Website setzt keine Cookies."],
+   ["Deine Daten bleiben bei dir", "Playlists, Verlauf und Statistik liegen auf deinen Geräten. Eine Sicherung ist eine Datei, die beide Apps lesen."],
+   ["Offener Code", "Alles liegt auf GitHub unter der MIT-Lizenz. Schau hinein oder baue es selbst."]
+  ]
+ },
+ "get": {
+  "h": "Hol dir Songless.",
+  "ios": ["iPhone", "Für iOS 26. Installiert mit SideStore, Sideloadly oder AltStore und deiner eigenen Apple-ID, eine kostenlose reicht.", "IPA laden"],
+  "win": ["Windows", "Für Windows 10 (ab Version 2004) und 11, 64 Bit. Installiert ohne Admin-Rechte und aktualisiert sich selbst.", "Installer laden"],
+  "how": "So geht die Installation"
+ },
+ "faq": {
+  "h": "Fragen",
+  "items": [
+   ["Was kostet Songless?", "Nichts. Es gibt keine Werbung von uns, kein Abo und keine Bezahlversion."],
+   ["Brauche ich Spotify Premium?", "Für Songs von Spotify ja, dazu eine eigene Client-ID, die du einmal in zwei Minuten anlegst. Geht ein Song dort nicht, spielt Songless denselben Song von YouTube Music."],
+   ["Warum gibt es Songless nicht im App Store?", "Songless verbindet Dienste auf eine Art, die der App Store nicht erlaubt. Deshalb installierst du es selbst mit deiner eigenen Apple-ID."],
+   ["Warum warnt Windows mich?", "Der Installer ist nicht signiert, denn ein Zertifikat kostet ein paar hundert Euro im Jahr. Wähle „Weitere Informationen“, dann „Trotzdem ausführen“. Der Code ist offen, du kannst ihn prüfen."],
+   ["Gehört Songless zu YouTube, Spotify oder SoundCloud?", "Nein. Es ist ein unabhängiges Projekt ohne Verbindung zu ihnen. Ihre Namen und Marken gehören ihnen."]
+  ]
+ },
+ "install": {
+  "title": "Songless installieren", "h": "Songless installieren", "p": "Etwa fünf Minuten am iPhone, eine Minute unter Windows.",
+  "ios": "iPhone mit SideStore", "iosp": "SideStore hält Songless am Laufen und zeigt Updates von selbst. Einen Computer brauchst du nur einmal zum Einrichten.",
+  "iossteps": [
+   ["SideStore einrichten", "Folge der Anleitung auf sidestore.io. Du brauchst eine Apple-ID, eine kostenlose reicht.", ["https://sidestore.io", "sidestore.io öffnen"]],
+   ["Songless als Quelle hinzufügen", "Öffne in SideStore „Sources“, tippe auf das Plus und füge diese Adresse ein.", "source"],
+   ["Songless installieren", "Tippe in der Quelle auf Songless und dann auf „Free“. Nach einer Minute liegt es auf deinem Home-Bildschirm."],
+   ["Frisch halten", "Apple lässt so installierte Apps sieben Tage laufen. SideStore erneuert sie von selbst, wenn du die Aktion „Refresh All“ in eine Automation der Kurzbefehle-App legst."]
+  ],
+  "alt": "iPhone mit Sideloadly oder AltStore", "altp": "Lade die neueste IPA, öffne sie am Computer in Sideloadly oder AltStore, verbinde das iPhone und melde dich mit deiner Apple-ID an. Vertraue dir danach auf dem iPhone unter Einstellungen, Allgemein, VPN und Geräteverwaltung.",
+  "win": "Windows", "winp": "Songless wird nur für dein Benutzerkonto installiert.",
+  "winsteps": [
+   ["Installer laden", "Eine einzige MSI-Datei von GitHub."],
+   ["Öffnen", "Windows meldet vielleicht, dass es den Herausgeber nicht kennt. Wähle „Weitere Informationen“, dann „Trotzdem ausführen“."],
+   ["Fertig", "Ab jetzt findet Songless seine Updates selbst und installiert sie, wenn du zustimmst."]
+  ],
+  "spotify": "Spotify verbinden", "spotifyp": "YouTube Music und SoundCloud gehen sofort. Spotify braucht Premium und eine eigene Client-ID. Die Anleitung zeigt jeden Klick (auf Englisch).", "spotifylink": "Spotify-Anleitung öffnen",
+  "link": "iPhone und PC verbinden", "linkp": "Öffne am PC Einstellungen, Geräte & Hub und schalte den Hub ein. Ein Code erscheint. Scanne ihn mit der Kamera des iPhones und bestätige. Beim ersten Mal müssen beide im selben WLAN sein.",
+  "help": "Etwas geht nicht?", "helpp": "Die meisten Probleme sind in zwei Minuten gelöst (auf Englisch).", "helplink": "Hilfe öffnen",
+  "copy": "Adresse kopieren", "done": "Kopiert", "add": "In SideStore hinzufügen"
+ },
+ "updates": {
+  "title": "Neu in Songless", "h": "Neu in Songless", "p": "Songless wird fast jede Woche besser. Beide Apps sagen dir, wenn es eine neue Version gibt.",
+  "now": "Aktuelle Versionen", "list": "Alle Änderungen", "listp": "Jede Version mit Datum, auf Englisch.", "listlink": "Änderungsliste öffnen",
+  "how": "So kommen Updates an", "howp": "Auf dem iPhone bietet SideStore die neue Version an. Songless zeigt auch selbst einen Hinweis und was sich geändert hat. Unter Windows lädt Songless den neuen Installer im Hintergrund und fragt, bevor es neu startet. Deine Playlists, Downloads und Einstellungen bleiben.",
+  "news": [
+   ["Songs und Playlists", "Schlaue Playlists mit Regeln, Ordner, verbundene Playlists, frühere Warteschlangen, Fundstücke, Dein Mix und Release-Radar. Teile eine Playlist samt Übergängen als Datei, oder mach eine aus einem Screenshot."],
+   ["Klang", "Tempo und Tonhöhe, eigener Anfang und Schluss pro Song, ein weiches Weiter, gleich laute Songs unter Windows und Starts ohne Lücke."],
+   ["Zusammen", "Die Fernbedienung zeigt Warteschlange und Songtext des anderen Geräts. Dazu Party-Warteschlange, gemeinsam hören auf mehreren Geräten und Songs vom PC per WLAN aufs iPhone."],
+   ["iPhone", "Siri und Kurzbefehle, Auto-Modus, Songless in der iPhone-Suche, intelligente Downloads mit Speicherlimit und automatische Sicherungen."],
+   ["Windows", "Strg+K für alles, eine Einblendung im Spiel, Start mit Windows, Spielmodus, Stream Deck und OBS, und Musik, die leiser wird, wenn jemand spricht."]
+  ]
+ },
+ "footer": {
+  "code": "Quellcode", "changelog": "Änderungsliste", "privacy": "Datenschutz", "report": "Problem melden",
+  "note": "Songless ist ein unabhängiges Open-Source-Projekt unter der MIT-Lizenz und basiert auf OpenMusic. Es hat keine Verbindung zu YouTube, Google, Spotify, SoundCloud, Apple oder Microsoft. Namen und Marken gehören ihren Inhabern. Die Bilder zeigen erfundene Künstler und gezeichnete Cover."
+ }
+}
