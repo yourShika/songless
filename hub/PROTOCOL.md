@@ -480,7 +480,7 @@ a new kind of data is a new collection there and needs nothing from the hub. Bot
 | `next` / `previous` | | Skip |
 | `seek` | `positionMs` (required) | Seek |
 | `setVolume` | `volume` 0…1 (required) | Set its own volume |
-| `playTrack` | `track` (required), `queue`?, `index`? (required with `queue`, inside it), `positionMs`?, `positionAt`?, `play`? (default true), `transferId`? | Load the queue (or just the track) at `index`, cue at the position, play unless `play` is `false` |
+| `playTrack` | `track` (required), `queue`?, `index`? (required with `queue`, inside it), `positionMs`?, `positionAt`?, `rate`? (0.25…4), `play`? (default true), `transferId`? | Load the queue (or just the track) at `index`, cue at the position, play unless `play` is `false` |
 
 Every device runs these seven, or refuses one itself with `unsupported`. The following ones are **announced**: a device
 runs them only when they are in its `DeviceView.commands`. Never send one to a device that doesn't announce it, and don't
@@ -506,8 +506,8 @@ to the last, `queueNext` from the last to the first, so the songs end up in orde
 `HubQueuePlaces.pieces`). A sender doesn't repeat a `queueRemove` before it has seen the queue without the entry
 (`PendingRemovals`, `HubPendingRemovals`): the second one would find the next copy of the song.
 
-Starting position of a `playTrack`: `positionMs + max(0, hubNow − positionAt)` when `positionAt` is present and `play` is
-not `false`, else `positionMs` (else 0), clamped to the duration. Compute it **when the stream is ready**, so loading time
+Starting position of a `playTrack`: `positionMs + max(0, hubNow − positionAt) × rate` (`rate` missing: 1) when `positionAt`
+is present and `play` is not `false`, else `positionMs` (else 0), clamped to the duration. Compute it **when the stream is ready**, so loading time
 doesn't cost position (`HubClient.StartPositionMs`).
 
 The target runs each command and answers **once** with `command.result`:
@@ -526,7 +526,7 @@ goes offline fails its pending commands with `targetOffline`. Commands are never
 1. The hub checks: both exist, they differ, `to` is online, `from` has a state with a track (`from` may be offline: then
    the transfer continues from where it was last seen).
 2. It sends `to` a `playTrack` with `from`'s track and queue window, `positionMs` = `from`'s live position (or the
-   request's `positionMs`), `positionAt` = now, `play` = the request's `play` (default true), and a `transferId`.
+   request's `positionMs`), `positionAt` = now, `rate` = `from`'s, `play` = the request's `play` (default true), and a `transferId`.
 3. If `to` fails or times out, the request fails with `to`'s error and **`from` keeps playing**.
 4. Otherwise `to` becomes the active device, and if `from` is online and playing the hub sends it `pause` (same
    `transferId`) and waits for that too.

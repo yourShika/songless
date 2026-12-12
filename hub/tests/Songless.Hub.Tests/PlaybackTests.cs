@@ -176,6 +176,27 @@ public class PlaybackTests
     }
 
     [Fact]
+    public async Task A_transfer_tells_the_songs_tempo()
+    {
+        using var hub = new EngineHarness();
+        var phone = await hub.ConnectAsync("Phone");
+        var pc = await hub.ConnectAsync("PC", DeviceKinds.Pc);
+        phone.Send(MessageTypes.StatePublish, new StatePublishData { State = Samples.Playing(position: 30_000) with { Rate = 2 } });
+        hub.Time.Advance(TimeSpan.FromSeconds(5));
+
+        pc.Send(MessageTypes.Transfer, new TransferData { From = phone.Id, To = pc.Id }, "x");
+        var start = (await pc.NextAsync(MessageTypes.Command)).Data<CommandData>().Command;
+        Assert.Equal(40_000, start.PositionMs);
+        // The song moves on at that tempo while the PC loads it.
+        Assert.Equal(2, start.Rate);
+        Assert.Equal(8_000, PlaybackState.Moved(4_000, start.Rate));
+        Assert.Equal(4_000, PlaybackState.Moved(4_000, null));
+        Assert.Equal(0, PlaybackState.Moved(-4_000, 2));
+        Assert.Throws<HubRequestException>(() => Validation.Command(new HubCommand { Kind = CommandKinds.PlayTrack, Track = Samples.Track(), Rate = 9 }));
+        Assert.Equal(0.5, Validation.Command(new HubCommand { Kind = CommandKinds.PlayTrack, Track = Samples.Track(), Rate = 0.5 }).Rate);
+    }
+
+    [Fact]
     public async Task A_failed_transfer_leaves_the_source_playing()
     {
         using var hub = new EngineHarness();

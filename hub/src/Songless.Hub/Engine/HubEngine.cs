@@ -548,6 +548,7 @@ internal sealed class HubEngine
             Index = queue?.Index,
             PositionMs = position,
             PositionAt = now,
+            Rate = state.Rate,
             Play = data.Play ?? true,
             TransferId = transferId,
         };

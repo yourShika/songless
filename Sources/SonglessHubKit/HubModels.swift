@@ -141,11 +141,16 @@ public struct HubPlaybackState: Codable, Sendable, Hashable {
     public func livePositionMs(at hubNow: Int64) -> Int64 {
         var position = positionMs
         if isPlaying, let at = positionAt {
-            let passed = max(0, hubNow - at)
-            position += rate.map { Int64(Double(passed) * min(4, max(0.25, $0))) } ?? passed
+            position += Self.moved(hubNow - at, rate: rate)
         }
         if let duration = track?.durationMs, duration > 0 { position = min(position, duration) }
         return max(0, position)
+    }
+
+    /// How far a song playing at `rate` gets in that many milliseconds.
+    static func moved(_ milliseconds: Int64, rate: Double?) -> Int64 {
+        let passed = max(0, milliseconds)
+        return rate.map { Int64(Double(passed) * min(4, max(0.25, $0))) } ?? passed
     }
 }
 
@@ -244,6 +249,8 @@ public struct HubCommand: Codable, Sendable, Hashable {
     public var index: Int?
     public var play: Bool?
     public var transferId: String?
+    /// `playTrack`: how fast the position moved on since `positionAt` (the hub adds it on transfers). Nil: 1.
+    public var rate: Double?
     /// `setShuffle`
     public var shuffle: Bool?
     /// `setRepeat`: `off`, `all` or `one`.
@@ -255,7 +262,7 @@ public struct HubCommand: Codable, Sendable, Hashable {
 
     public init(kind: String, positionMs: Int64? = nil, positionAt: Int64? = nil, volume: Double? = nil, track: HubTrack? = nil,
                 queue: [HubTrack]? = nil, index: Int? = nil, play: Bool? = nil, transferId: String? = nil,
-                shuffle: Bool? = nil, repeat: String? = nil, liked: Bool? = nil, tracks: [HubTrack]? = nil) {
+                shuffle: Bool? = nil, repeat: String? = nil, liked: Bool? = nil, tracks: [HubTrack]? = nil, rate: Double? = nil) {
         self.kind = kind
         self.positionMs = positionMs
         self.positionAt = positionAt
@@ -269,6 +276,7 @@ public struct HubCommand: Codable, Sendable, Hashable {
         self.repeat = `repeat`
         self.liked = liked
         self.tracks = tracks
+        self.rate = rate
     }
 
     public static let play = HubCommand(kind: HubCommandKind.play)

@@ -163,6 +163,7 @@ internal static class Validation
                 if (queue is not null && (command.Index is not { } index || index < 0 || index >= queue.Count))
                     throw Bad("playTrack with a queue needs index inside it");
                 if (command.PositionMs is < 0) throw Bad("positionMs must not be negative");
+                if (command.Rate is { } rate && !(rate >= 0.25 && rate <= 4)) throw Bad("rate must be between 0.25 and 4");
                 return new HubCommand
                 {
                     Kind = command.Kind,
@@ -171,6 +172,7 @@ internal static class Validation
                     Index = queue is null ? null : command.Index,
                     PositionMs = command.PositionMs,
                     PositionAt = command.PositionAt,
+                    Rate = command.Rate,
                     Play = command.Play,
                 };
             case CommandKinds.SetShuffle:

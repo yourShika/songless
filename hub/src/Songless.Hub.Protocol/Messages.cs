@@ -105,13 +105,16 @@ public sealed record PlaybackState
     public long LivePositionMs(long hubNow)
     {
         var position = PositionMs;
-        if (IsPlaying && PositionAt is { } at)
-        {
-            var passed = Math.Max(0, hubNow - at);
-            position += Rate is { } rate ? (long)(passed * Math.Clamp(rate, 0.25, 4)) : passed;
-        }
+        if (IsPlaying && PositionAt is { } at) position += Moved(hubNow - at, Rate);
         if (Track?.DurationMs is { } duration && duration > 0) position = Math.Min(position, duration);
         return Math.Max(0, position);
+    }
+
+    /// <summary>How far a song playing at <paramref name="rate"/> gets in that much time.</summary>
+    public static long Moved(long milliseconds, double? rate)
+    {
+        var passed = Math.Max(0, milliseconds);
+        return rate is { } tempo ? (long)(passed * Math.Clamp(tempo, 0.25, 4)) : passed;
     }
 }
 
@@ -163,6 +166,8 @@ public sealed record HubCommand
     public long? PositionMs { get; init; }
     /// <summary><c>playTrack</c>: hub time at which <see cref="PositionMs"/> was true (added by the hub on transfers).</summary>
     public long? PositionAt { get; init; }
+    /// <summary><c>playTrack</c>: how fast the position moved on since (0.25…4; added by the hub on transfers). Missing: 1.</summary>
+    public double? Rate { get; init; }
     /// <summary><c>setVolume</c>: 0…1.</summary>
     public double? Volume { get; init; }
     /// <summary><c>playTrack</c>: the track to play. <c>like</c>: the song. <c>playIndex</c>, <c>queueRemove</c>: the song

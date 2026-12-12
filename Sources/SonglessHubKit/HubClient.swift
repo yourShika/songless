@@ -131,10 +131,10 @@ public final class HubClient {
     public func livePositionMs(_ state: HubPlaybackState) -> Int64 { state.livePositionMs(at: hubNow()) }
 
     /// Where a `playTrack` should start once this device is ready: its position moved on by the time since the hub sent
-    /// it (only when it says to play), clamped to the duration.
+    /// it, at the song's tempo (only when it says to play), clamped to the duration.
     public func startPositionMs(_ command: HubCommand) -> Int64 {
         var position = command.positionMs ?? 0
-        if command.play != false, let at = command.positionAt { position += max(0, hubNow() - at) }
+        if command.play != false, let at = command.positionAt { position += HubPlaybackState.moved(hubNow() - at, rate: command.rate) }
         if let duration = command.track?.durationMs, duration > 0 { position = min(position, duration) }
         return max(0, position)
     }
