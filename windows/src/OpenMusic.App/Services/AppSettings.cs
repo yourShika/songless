@@ -31,6 +31,14 @@ public sealed partial class AppSettings
         [JsonPropertyName("lyricsAlign")] public string LyricsAlign { get; set; } = "left";
         /// <summary>How the lyrics move from line to line: classic, glow, focus, bounce or wave (iOS "nowPlaying.lyricsStyle").</summary>
         [JsonPropertyName("lyricsStyle")] public string LyricsStyle { get; set; } = "classic";
+        /// <summary>The lyrics of songs heard here stay on this PC (iOS "lyrics.keep").</summary>
+        [JsonPropertyName("lyricsKeep")] public bool LyricsKeep { get; set; } = true;
+        /// <summary>A translation shows below each line, when there is one (iOS "lyrics.translate").</summary>
+        [JsonPropertyName("lyricsTranslate")] public bool LyricsTranslate { get; set; }
+        /// <summary>Into this language; "" is the app's own (iOS "lyrics.translateTo").</summary>
+        [JsonPropertyName("lyricsTranslateTo")] public string LyricsTranslateTo { get; set; } = "";
+        /// <summary>Songs without a Canvas get a picture that moves with the beat (iOS "nowPlaying.soundPicture").</summary>
+        [JsonPropertyName("soundPicture")] public bool SoundPicture { get; set; }
         /// <summary>Full-screen lyrics show the cover, the song and its controls on the left.</summary>
         [JsonPropertyName("fullscreenCover")] public bool FullscreenCover { get; set; } = true;
         /// <summary>What plays next at the right edge of full screen.</summary>

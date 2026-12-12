@@ -43,6 +43,7 @@ public sealed partial class PlayerViewModel : ObservableObject
     {
         _player = player;
         _lyrics = lyrics;
+        lyrics.Changed += OnLyricsChanged;
         _player.PropertyChanged += OnPlayerChanged;
         // Settings › Now Playing › Clean Up Song Titles: the bar, Now Playing and the queue show the other title at once.
         TitleNoise.EnabledChanged += OnTitleNoiseChanged;
@@ -429,6 +430,8 @@ public sealed partial class PlayerViewModel : ObservableObject
         _lyricsTrackId = track?.Id;
         var request = ++_lyricsRequest;
         _currentLyrics = null;
+        FoundLyrics = null;
+        _lyricsKey = track is null ? null : _lyrics.Key(track);
         LyricLines.Clear();
         CurrentLyricIndex = -1;
         HasLyrics = false;
@@ -449,17 +452,16 @@ public sealed partial class PlayerViewModel : ObservableObject
             LyricsFailed = true;
             return;
         }
-        _currentLyrics = lyrics;
         if (lyrics is null || lyrics.Lines.Count == 0)
         {
             LyricsStatus = Strings.T("No lyrics for this song");
             NoLyrics = true;
             return;
         }
-        for (var i = 0; i < lyrics.Lines.Count; i++) LyricLines.Add(new LyricRow(lyrics.Lines[i], i));
+        FoundLyrics = lyrics;
+        ShowLyrics(track, lyrics);
         HasLyrics = true;
         LyricsStatus = lyrics.IsSynced ? "" : Strings.T("These lyrics aren't synced");
-        UpdateLyricIndex();
     }
 
     /// <summary>Asks for the song's lyrics again after a failure (Try Again, or the connection is back).</summary>

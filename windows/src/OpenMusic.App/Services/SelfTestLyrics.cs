@@ -46,6 +46,26 @@ internal static class SelfTestLyrics
                 failed.LyricsStatus = Strings.T("Lyrics couldn't be loaded");
                 failed.LyricsFailed = true;
                 return true;
+            case "lyrics-offset":
+                App.Services.Lyrics.SetOffset(App.Services.Player.Current!, int.Parse(arg, System.Globalization.CultureInfo.InvariantCulture));
+                return true;
+            case "lyrics-timing":
+                LyricsView.SetTiming(arg == "off" ? null : App.Services.Player.Current?.Id);
+                return true;
+            case "lyrics-versions":
+                _ = LyricsVersionsDialog.ShowAsync(ShellPage.Current.XamlRoot, App.Services.Player.Current!);
+                return true;
+            case "lyrics-none":
+                App.Services.Lyrics.Choose(App.Services.Player.Current!, arg == "off" ? null : OpenMusic.Core.LyricsChoice.Off);
+                return true;
+            case "translate":
+                // "note": wanted and not there; "on": as if an iPhone had made it.
+                App.Services.Lyrics.SetTranslates(arg != "off");
+                if (arg == "on" && App.Services.PlayerViewModel.FoundLyrics is { } found) App.Services.Lyrics.FakeTranslation(App.Services.Player.Current!, found);
+                return true;
+            case "translator-probe":
+                await TranslatorProbe.RunAsync(ShellPage.Current);
+                return true;
             case "lyrics-state":
                 Log.Info($"selftest: karaoke {(Karaoke.IsOn ? "on" : "off")}, vocals {VocalReduction.Amount:0.00}, style {Karaoke.Style}");
                 return true;
