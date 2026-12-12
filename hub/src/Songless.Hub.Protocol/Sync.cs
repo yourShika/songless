@@ -34,6 +34,8 @@ public static class SyncReasons
     public const string Service = "service";
     /// <summary>The service's own app plays there (Spotify): it can't be timed.</summary>
     public const string NotTimed = "notTimed";
+    /// <summary>It only has another recording of the song, of another length.</summary>
+    public const string OtherVersion = "otherVersion";
     public const string Failed = "failed";
 }
 

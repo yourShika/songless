@@ -14,6 +14,11 @@ internal static class SelfTestTogether
 {
     public static async Task<bool> Run(string command, string arg)
     {
+        if (command == "sync-measure")
+        {
+            await App.Services.Engine.MeasureTimingAsync();
+            return true;
+        }
         if (command != "party") return false;
         var party = App.Services.Party;
         switch (arg)

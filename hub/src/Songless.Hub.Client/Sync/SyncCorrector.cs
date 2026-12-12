@@ -7,6 +7,8 @@ public enum SyncCorrectionKind
     Bend,
     /// <summary>It fits: back to the normal speed.</summary>
     EndBend,
+    /// <summary>A player whose sound stops at every change of speed: one tiny hop instead.</summary>
+    Nudge,
     /// <summary>Too far off to catch up unheard: go there.</summary>
     Jump,
 }
@@ -16,9 +18,9 @@ public readonly record struct SyncCorrection(SyncCorrectionKind Kind, double Rat
     public static readonly SyncCorrection None = new(SyncCorrectionKind.None);
 }
 
-/// <summary>From where on a device corrects itself, and how. What a player can do differs (Windows' stops for a moment
-/// when its speed changes, so it jumps sooner).</summary>
-public sealed record SyncLimits(double ToleranceMs = 40, double JumpAboveMs = 800)
+/// <summary>From where on a device corrects itself, and how: Windows' player stops for 0.12 s whenever its speed changes
+/// (measured), so it can't <paramref name="Bends"/>.</summary>
+public sealed record SyncLimits(double ToleranceMs = 40, double JumpAboveMs = 800, bool Bends = true)
 {
     /// <summary>A bend ends this close.</summary>
     public const double DoneMs = 8;
@@ -38,6 +40,7 @@ public static class SyncCorrector
         if (currentRate != 1)
             return off <= SyncLimits.DoneMs || driftMs > 0 != currentRate > 1 ? new(SyncCorrectionKind.EndBend) : SyncCorrection.None;
         if (off <= limits.ToleranceMs) return SyncCorrection.None;
+        if (!limits.Bends) return new(SyncCorrectionKind.Nudge);
         var bend = Math.Clamp(off / 8000, SyncLimits.MinBend, SyncLimits.MaxBend);
         return new(SyncCorrectionKind.Bend, driftMs > 0 ? 1 + bend : 1 - bend);
     }

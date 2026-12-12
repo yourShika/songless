@@ -47,7 +47,7 @@ public class SyncTests
         }
         foreach (var c in cases["correct"]!.AsArray())
         {
-            var limits = new SyncLimits((double?)c!["tolerance"] ?? 40, (double?)c["jumpAbove"] ?? 800);
+            var limits = new SyncLimits((double?)c!["tolerance"] ?? 40, (double?)c["jumpAbove"] ?? 800, (bool?)c["bends"] ?? true);
             var answer = SyncCorrector.Decide((double)c["drift"]!, (double?)c["rate"] ?? 1, limits);
             Assert.Equal((string)c["does"]!, char.ToLowerInvariant(answer.Kind.ToString()[0]) + answer.Kind.ToString()[1..]);
             if (c["to"] is { } to) Assert.Equal((double)to, answer.Rate, 6);
@@ -85,6 +85,21 @@ public class SyncTests
         Assert.InRange(Worst(world, 10_000), 0, 45);
         Assert.Contains(pc.Log, l => l.StartsWith("bend", StringComparison.Ordinal));
         Assert.DoesNotContain("load s0", pc.Log);
+    }
+
+    [Fact]
+    public void APlayerThatCannotBendHops()
+    {
+        var world = new SyncWorld();
+        var pc = new SyncDevice(world, "pc", new SyncLimits(Bends: false)) { StartsLate = 120 };
+        var phone = new SyncDevice(world, "phone");
+        world.Run(1_000);
+        pc.Start(Songs(2));
+        phone.Join();
+        world.Run(8_000);
+        Assert.InRange(Worst(world, 10_000), 0, 45);
+        Assert.Equal(1, pc.Log.Count(l => l.StartsWith("nudge", StringComparison.Ordinal)));
+        Assert.DoesNotContain(pc.Log, l => l.StartsWith("bend", StringComparison.Ordinal));
     }
 
     [Fact]

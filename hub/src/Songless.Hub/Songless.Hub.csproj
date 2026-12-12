@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Songless.Hub.Tests" />
+    <InternalsVisibleTo Include="OpenMusic.Core.Tests" />
   </ItemGroup>
 </Project>

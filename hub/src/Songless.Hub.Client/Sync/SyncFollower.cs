@@ -25,6 +25,10 @@ public interface ISyncPlayer
     /// <summary>Plays a little faster or slower; 1 is normal.</summary>
     void Bend(double rate);
 
+    /// <summary>Hops <paramref name="ms"/> ahead in the song (below 0: back) while it plays. Only for a player that can't
+    /// <see cref="SyncLimits.Bends"/>.</summary>
+    void Nudge(double ms);
+
     /// <summary>The group is left or over: the player is the device's own again.</summary>
     /// <param name="pause">The others play on.</param>
     void Left(bool pause);
@@ -85,6 +89,8 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
     public double? LastDriftMs { get; private set; }
 
     private double HubNow => clock.HubNow(localNow());
+    /// <summary>An order of this device is on its way: what the hub said last is over.</summary>
+    public bool IsAsking => _asked;
     private static string KeyOf(Track track) => track.Provider + ":" + track.Id;
 
     /// <summary>When the group's position is due in this device's player: earlier by its speaker's delay.</summary>
@@ -263,6 +269,10 @@ public sealed class SyncFollower(string deviceId, ISyncPlayer player, ISyncLink 
                 break;
             case SyncCorrectionKind.EndBend:
                 StopBending();
+                Settled();
+                break;
+            case SyncCorrectionKind.Nudge:
+                player.Nudge(drift);
                 Settled();
                 break;
             case SyncCorrectionKind.Jump:

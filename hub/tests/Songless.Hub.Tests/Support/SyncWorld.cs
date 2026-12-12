@@ -220,6 +220,13 @@ internal sealed class SyncDevice : ISyncPlayer, ISyncLink
         _rate = rate;
     }
 
+    void ISyncPlayer.Nudge(double ms)
+    {
+        Log.Add($"nudge {ms:F0}");
+        Keep();
+        _position += ms;
+    }
+
     void ISyncPlayer.Left(bool pause)
     {
         LeftPaused = pause;

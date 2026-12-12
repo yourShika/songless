@@ -126,7 +126,6 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     public Func<Track, Uri, bool>? DownloadBroken { get; set; }
     /// <summary>Seconds of overlap between songs (0 = none).</summary>
     public double CrossfadeDuration { get; set; }
-    public CrossfadeStyle Style { get; set; } = new();
 
     public float Volume
     {
@@ -246,6 +245,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     private async Task LoadCoreAsync(Track track, double startAt, bool autoplay, CancellationToken ct, bool fresh = false)
     {
         var gen = ++_generation;
+        _timedStart?.Cancel();
         _handedOffTrackId = null;
         EndFade();
         AbortFlow();
@@ -468,6 +468,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
 
     public void Pause()
     {
+        _timedStart?.Cancel();
         _wantsToPlay = false;
         if (!_opened) return; // the load cues it paused when it opens
         // A crossfade in progress ends now: the song fading out stops, the new one stays.
@@ -493,6 +494,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
 
     public void Stop()
     {
+        _timedStart?.Cancel();
         _generation++;
         _handedOffTrackId = null;
         EndFade();
@@ -590,6 +592,12 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
         var rate = RateOf(current);
         var remaining = (duration - CurrentTime) / rate;
         EndOnTime(remaining);
+        if (InTime)
+        {
+            // The next song opens early too, but starts with the other devices.
+            OpenStandbyIfDue(next, remaining, 30);
+            return;
+        }
         // A Flow transition into the next song (instead of the crossfade, which then doesn't run).
         if (FlowTransition(current, next) is { } choice)
         {
@@ -684,7 +692,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     /// controller adopts it as it does after a crossfade. False: nothing is ready, the controller loads the next song.</summary>
     private bool HandOver()
     {
-        if (!_wantsToPlay || _next is not { } next || _standby is not { Ready: true } standby || standby.TrackId != next.Id || _fade?.Outgoing is not null)
+        if (InTime || !_wantsToPlay || _next is not { } next || _standby is not { Ready: true } standby || standby.TrackId != next.Id || _fade?.Outgoing is not null)
             return false;
         // A Flow start that was still to come is too late now.
         CancelFlowStart();

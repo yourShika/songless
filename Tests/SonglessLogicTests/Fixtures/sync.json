@@ -20,6 +20,9 @@
     { "drift": -12, "does": "none", "rate": 0.99 },
     { "drift": 900, "does": "jump" },
     { "drift": -900, "does": "jump", "rate": 0.99 },
-    { "drift": 130, "does": "jump", "tolerance": 60, "jumpAbove": 120 }
+    { "drift": 130, "does": "jump", "tolerance": 60, "jumpAbove": 120 },
+    { "drift": 44, "does": "none", "tolerance": 45, "bends": false },
+    { "drift": -60, "does": "nudge", "tolerance": 45, "bends": false },
+    { "drift": 900, "does": "jump", "tolerance": 45, "bends": false }
   ]
 }
