@@ -41,6 +41,8 @@ public interface IPlaybackEngine
     float Volume { get; set; }
     double CurrentTime { get; }
     double? Duration { get; }
+    /// <summary>Where the current song begins when it starts over (Repeat One): its first sound with Skip Silence, else 0.</summary>
+    double StartPosition => 0;
     /// <summary>Hint for gapless playback and preloading. Engines may ignore it.</summary>
     void PrepareNext(Track? track);
 }
