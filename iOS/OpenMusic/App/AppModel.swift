@@ -198,7 +198,7 @@ final class AppModel {
 
     /// A file that couldn't be read at launch, and what it holds.
     struct FileProblem: Identifiable {
-        enum Kind { case playlists, stats, history, downloads, earlierQueues }
+        enum Kind { case playlists, stats, history, downloads, earlierQueues, tempos, trims }
         let id = UUID()
         let kind: Kind
         let problem: SafeJSONFile.Problem
@@ -211,6 +211,8 @@ final class AppModel {
             case .history: String(localized: "History", bundle: .app)
             case .downloads: String(localized: "Downloads", bundle: .app)
             case .earlierQueues: String(localized: "Earlier Queues", bundle: .app)
+            case .tempos: String(localized: "Tempo & Pitch", bundle: .app)
+            case .trims: String(localized: "Start and End", bundle: .app)
             }
             if problem.wasMissing {
                 return String(localized: "\(label): the file was missing. Songless went back to the last good copy.", bundle: .app)

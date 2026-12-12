@@ -6,7 +6,7 @@ import UIKit
 /// finger moves sideways, by as much as it moves (`ScrubDrag`), and the song seeks when it lifts. A pan like the cover's
 /// (`CoverSwipe`): a swipe up or down that starts on the bar stays the page's (scrolling to the lyrics card) and the
 /// full-screen cover's (closing).
-private struct ScrubPan: UIGestureRecognizerRepresentable {
+struct ScrubPan: UIGestureRecognizerRepresentable {
     @Binding var drag: ScrubDrag?
     /// Where the song is now, 0 to 1.
     let position: Double

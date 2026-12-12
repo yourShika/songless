@@ -176,6 +176,11 @@ struct CrossfadeSettingsPage: View {
             } footer: {
                 Text("Songs start where their sound starts, and the next song (or the crossfade) begins where a long quiet ending starts. Works for YouTube Music, SoundCloud and downloaded songs; songs playing in Spotify aren't affected.")
             }
+            Section {
+                Toggle("Soft Next", isOn: $settings.softNext)
+            } footer: {
+                Text("Next fades the next song in over two seconds when it is already loaded. Otherwise it changes at once.")
+            }
         }
         .navigationTitle("Transitions")
     }

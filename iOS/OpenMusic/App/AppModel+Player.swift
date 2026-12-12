@@ -1,7 +1,8 @@
 import OpenMusicCore
 import SwiftUI
 
-/// What the player keeps beside its queue: the earlier queues (Windows: AppServices.Player.cs).
+/// What the player keeps beside its queue: the earlier queues, each song's own tempo, start and end (Windows:
+/// AppServices.Player.cs).
 extension AppModel {
     /// At launch, once the queue is back. Returns what went wrong reading the files.
     func startPlayerExtras() async -> [FileProblem] {
@@ -18,7 +19,15 @@ extension AppModel {
                              undo: { [weak self] in self?.player.restoreEarlierQueue(kept.id) },
                              action: String(localized: "Previous Queue", bundle: .app)))
         }
-        return [read.problem].compactMap { $0 }.map { FileProblem(kind: .earlierQueues, problem: $0) }
+        let tempoStore = SongRecordStore<SongTempo>(url: folder.appendingPathComponent(prefix + "speed.json"))
+        let trimStore = SongRecordStore<SongTrim>(url: folder.appendingPathComponent(prefix + "trim.json"))
+        if options.mock { tempoStore.save(SongRecords()); trimStore.save(SongRecords()) }
+        let tempos = await tempoStore.load(), trims = await trimStore.load()
+        player.setSongRecords(tempos: tempos.records, trims: trims.records)
+        player.onTemposChanged = { tempoStore.save($0) }
+        player.onTrimsChanged = { trimStore.save($0) }
+        return [(FileProblem.Kind.earlierQueues, read.problem), (.tempos, tempos.problem), (.trims, trims.problem)]
+            .compactMap { kind, problem in problem.map { FileProblem(kind: kind, problem: $0) } }
     }
 }
 
