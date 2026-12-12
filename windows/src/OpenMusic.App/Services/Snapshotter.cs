@@ -68,8 +68,8 @@ public sealed class Snapshotter(MainWindow window, string directory)
     private async Task Show(string screen)
     {
         var shell = window.Shell;
-        shell.ShowPane(null);
         shell.ShowNowPlaying(false);
+        shell.ShowPane(null);
         shell.ClearSearch();
         shell.ShowFullscreenLyrics(false);
         switch (screen)

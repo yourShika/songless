@@ -36,7 +36,7 @@ import Testing
 
     @Test func plansABlendOnTheBar() throws {
         let (a, b) = pair()
-        let plan = try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice()))
+        let plan = try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(beats: 16)))
         #expect(plan.style == .blend)
         // Last beat 119 (179.5 s); 16 beats before that, on a bar: beat 100 = 170 s.
         #expect(abs(plan.outStart - 170) < 1e-6)
@@ -102,12 +102,12 @@ import Testing
 
     @Test func shiftsMoveThePlanAndClamp() throws {
         let (a, b) = pair()
-        let plan = try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(outShift: -8, inShift: 4)))
+        let plan = try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(beats: 16, outShift: -8, inShift: 4)))
         #expect(abs(plan.outStart - 166) < 1e-6)
         #expect(abs(plan.outEnd - 174) < 1e-6)
         #expect(abs(plan.inStart - (0.1 + 4 * 60.0 / 124)) < 1e-6)
         // Later than the song allows: the last place that still fits the transition (beat 119 − 16 = 103).
-        let late = try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(outShift: 100)))
+        let late = try #require(FlowPlanner.plan(a: a, b: b, aEnd: 180, choice: TransitionChoice(beats: 16, outShift: 100)))
         #expect(abs(late.outStart - (120 + 103 * 0.5)) < 1e-6)
         #expect(abs(late.outEnd - 179.5) < 1e-6)
         // Earlier than what was measured: its first beat.
@@ -159,7 +159,7 @@ import Testing
         #expect(FlowPlanner.dropStart(intro, from: 0) == 32)
         var withDrop = b
         withDrop.intro = intro
-        let plan = try #require(FlowPlanner.plan(a: a, b: withDrop, aEnd: 180, choice: TransitionChoice()))
+        let plan = try #require(FlowPlanner.plan(a: a, b: withDrop, aEnd: 180, choice: TransitionChoice(beats: 16)))
         // 16 beats before the drop: beat 16.
         #expect(abs(plan.inStart - intro.time(ofBeat: 16)) < 1e-6)
         // Full from the start: nothing to wait for.
