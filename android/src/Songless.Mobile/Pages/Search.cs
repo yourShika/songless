@@ -12,7 +12,7 @@ namespace Songless.Mobile.Pages;
 
 /// <summary>Search (SearchPage.swift): the field, the last searches and the categories; suggestions while typing; then
 /// the results of every service, all together or by kind.</summary>
-public sealed class SearchPage : Page
+public sealed partial class SearchPage : Page
 {
     private readonly Field _field;
     private readonly Panel _content = new();
@@ -110,9 +110,9 @@ public sealed class SearchPage : Page
             }.Named(L.T(name)));
         }
         var (query, wanted) = (_submitted, _scope);
-        Put(Parts.Loading(() => Model.SearchAsync(query, wanted), r => r.IsEmpty
+        Put(Ui.Column(0, Parts.Loading(() => Model.SearchAsync(query, wanted), r => r.IsEmpty
             ? Parts.Unavailable(L.F("No Results for “%@”", query), "magnifyingglass", L.T("Check the spelling or try a new search."))
-            : wanted == SearchScope.All ? Top(r) : Scoped(r, wanted), Model.Cached<SearchResults>($"search:{wanted}:{query.ToLowerInvariant()}")));
+            : wanted == SearchScope.All ? Top(r) : Scoped(r, wanted), Model.Cached<SearchResults>($"search:{wanted}:{query.ToLowerInvariant()}")), wanted is SearchScope.All or SearchScope.Songs ? InLyrics(query) : null));
     }
 
     // MARK: Before a search

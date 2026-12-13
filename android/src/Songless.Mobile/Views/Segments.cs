@@ -1,0 +1,49 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+
+namespace Songless.Mobile.Views;
+
+/// <summary>iOS's segmented control: a few choices side by side, the thumb sliding to the one taken.</summary>
+public sealed class Segments : Panel
+{
+    private readonly Border _thumb = new() { CornerRadius = new CornerRadius(16), Background = Look.IsDark ? Look.Solid(Color.Parse("#636366")) : Brushes.White, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Margin = new Thickness(2) };
+    private readonly Motion _slide;
+    private readonly int _count;
+    private int _at;
+
+    public Segments(IReadOnlyList<string> names, int at, Action<int> changed)
+    {
+        (_count, _at) = (names.Count, at);
+        Height = 36;
+        _slide = new Motion(this, v => _thumb.RenderTransform = new TranslateTransform(v * Bounds.Width / _count, 0));
+        _slide.Set(at);
+        var row = new Avalonia.Controls.Primitives.UniformGrid { Rows = 1 };
+        for (var i = 0; i < names.Count; i++)
+        {
+            var mine = i;
+            row.Children.Add(new Press
+            {
+                Shrink = 1, OnTap = () =>
+                {
+                    if (_at == mine) return;
+                    Haptics.Selection();
+                    _slide.Spring(_at = mine, 0.3, 0.9);
+                    changed(mine);
+                },
+                Child = Ui.Text(names[i], Style.Subheadline, weight: FontWeight.SemiBold).Center(),
+            }.Named(names[i]));
+        }
+        Children.Add(new Border { CornerRadius = new CornerRadius(18), Background = Look.Fill });
+        Children.Add(_thumb);
+        Children.Add(row);
+    }
+
+    protected override Size ArrangeOverride(Size final)
+    {
+        _thumb.Width = Math.Max(0, final.Width / _count - 4);
+        var size = base.ArrangeOverride(final);
+        _thumb.RenderTransform = new TranslateTransform(_slide.Value * final.Width / _count, 0);
+        return size;
+    }
+}

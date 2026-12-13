@@ -13,7 +13,7 @@ public sealed class Motion(Visual owner, Action<double> apply)
 
     private double _value, _goal, _speed, _response, _damping;
     private double _from, _seconds;
-    private bool _spring, _running;
+    private bool _spring, _running, _even;
     private TimeSpan? _last, _start;
     private Action? _done;
 
@@ -52,9 +52,16 @@ public sealed class Motion(Visual owner, Action<double> apply)
     /// <summary>Ease in and out.</summary>
     public void Ease(double goal, double seconds, Action? done = null)
     {
-        (_from, _goal, _seconds, _spring, _done, _start) = (_value, goal, seconds, false, done, null);
+        (_from, _goal, _seconds, _spring, _even, _done, _start) = (_value, goal, seconds, false, false, done, null);
         _speed = 0;
         Run();
+    }
+
+    /// <summary>At an even pace: a clock for things that move one after another.</summary>
+    public void Even(double goal, double seconds, Action? done = null)
+    {
+        Ease(goal, seconds, done);
+        _even = _running;
     }
 
     private void Run()
@@ -97,7 +104,7 @@ public sealed class Motion(Visual owner, Action<double> apply)
         {
             _start ??= now;
             var t = _seconds <= 0 ? 1 : Math.Clamp((now - _start.Value).TotalSeconds / _seconds, 0, 1);
-            _value = _from + (_goal - _from) * (t * t * (3 - 2 * t));
+            _value = _from + (_goal - _from) * (_even ? t : t * t * (3 - 2 * t));
             arrived = t >= 1;
         }
         _last = now;

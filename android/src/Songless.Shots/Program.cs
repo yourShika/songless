@@ -127,8 +127,24 @@ Take("settings", 1.2, () => model.ShowSheet(new SettingsSheet()));
 shell.CloseOverlays(); Wait(0.5);
 Take("settings-suggestions", 1.2, () => { model.Suggestions.Block(songs.Tracks[1]); model.Suggestions.BlockArtist("Nova Lane"); model.ShowSheet(new SettingsSheet().To("suggestions")); });
 shell.CloseOverlays(); Wait(0.5);
+Take("settings-player", 1.2, () => model.ShowSheet(new SettingsSheet().To("player")));
+shell.CloseOverlays(); Wait(0.5);
+Take("settings-lyrics", 1.2, () => { model.Settings.LyricsStyle = "glow"; model.ShowSheet(new SettingsSheet().To("lyrics")); });
+model.Settings.LyricsStyle = "classic";
+shell.CloseOverlays(); Wait(0.5);
 Take("player", 1.6, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork));
 Take("lyrics", 2.2, () => { shell.NowPlaying.ShowAtOnce(PlayerMode.Lyrics); model.Player.Seek(40); });
+void Lyric(string name, double wait, Action set) => Take(name, wait, () => { set(); shell.NowPlaying.ShowAtOnce(PlayerMode.Lyrics); });
+foreach (var style in new[] { "glow", "focus", "bounce", "wave" }) Lyric("lyrics-" + style, 2.2, () => model.Settings.LyricsStyle = style);
+Lyric("karaoke", 2.2, () => (model.Settings.LyricsStyle, model.Settings.Karaoke) = ("classic", true));
+Lyric("karaoke-translated", 2.5, () => model.Settings.LyricsTranslate = true);
+Lyric("lyrics-translated", 2.5, () => model.Settings.Karaoke = false);
+Take("lyrics-menu", 1, () => Tap(376, 290));
+Take("lyrics-timing", 1.5, () => Tap(250, 353));
+Take("lyrics-share", 2, () => { shell.CloseOverlays(); Wait(0.4); var track = model.Player.Current!; model.ShowSheet(new LyricsCardSheet(track, Get(model.Lyrics.LoadAsync(track))!, ArtworkPalette.Cached(track.Artwork)?.Accent ?? Avalonia.Media.Colors.White, 4)); });
+shell.CloseOverlays(); Wait(0.4);
+Take("lyrics-versions", 1.5, () => model.ShowSheet(SettingsSheet.ForLyricsVersions(model.Player.Current!)));
+shell.CloseOverlays(); Wait(0.4);
 Take("queue", 1.2, () => shell.NowPlaying.ShowAtOnce(PlayerMode.Queue));
 Environment.Exit(0);
 
@@ -141,6 +157,12 @@ internal sealed class ShotPlatform(string folder) : Platform
         var plays = Enumerable.Range(0, 400).Select(i => $$"""{"ts":"2024-{{i % 12 + 1:00}}-{{i % 27 + 1:00}}T{{i % 24:00}}:10:00Z","ms_played":{{(i % 9 == 0 ? 9000 : 190000)}},"master_metadata_track_name":"Paper Lanterns {{i % 30}}","master_metadata_album_artist_name":"Nova Lane","master_metadata_album_album_name":"Made Up","spotify_track_uri":null}""");
         File.WriteAllText(path, $"[{string.Join(',', plays)}]");
         return Task.FromResult<IReadOnlyList<string>>([path]);
+    }
+
+    public override async Task<Translation> TranslateAsync(IReadOnlyList<string> texts, string to)
+    {
+        await Task.Delay(300);
+        return new(TranslationState.Done, "en", [.. texts.Select((_, i) => $"Übersetzte Beispielzeile {i + 1}")]);
     }
 
     public override void ShareFile(string path, string title, string type) => File.Copy(path, Path.Combine(folder, "shared-" + Path.GetFileName(path)), overwrite: true);

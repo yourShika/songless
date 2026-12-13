@@ -1,191 +1,131 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
 using OpenMusic.Core;
 
 namespace Songless.Mobile.PlayerViews;
 
-/// <summary>The lyrics (LyricsView.swift): large lines that follow the song, the one sung bright, the rest faded and
-/// blurred the further away they are. Scrolling by hand stops the following for a moment; a tap on a line goes there.</summary>
+/// <summary>The playing song's lyrics (LyricsPane in LyricsAndQueue.swift): synced lines that follow it, a line at a time as
+/// karaoke, or plain text. Karaoke, Share and the menu stand at the top right.</summary>
 public sealed partial class LyricsView : Panel
 {
-    private const double Lead = 0.25;
-
     private readonly AppModel _model;
-    private readonly ScrollViewer _scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
-    private readonly Motion _follow;
-    private readonly List<LineView> _lines = [];
-    private Lyrics? _lyrics;
+    private readonly Panel _lines = new(), _notice = new(), _timingBar = new() { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(18, 0, 18, 4) };
+    private readonly Stack _buttons = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 14, 0) };
     private Track? _track;
-    private int _at = -2;
-    private long _handUntil;
-    private DispatcherTimer? _tick;
+    /// <summary>Why this song's lyrics couldn't be asked for.</summary>
+    private string? _failed;
+    private Color _accent = Colors.White;
+    /// <summary>What is on screen: the same lines in the same look are only moved, not made again.</summary>
+    private (string Song, string Look, ShownLyrics Shown)? _drawn;
 
     public LyricsView(AppModel model)
     {
         _model = model;
-        _follow = new Motion(this, v => _scroll.Offset = new Vector(0, v));
-        // Faded at both edges.
-        OpacityMask = new LinearGradientBrush
+        var column = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { _notice, _lines } };
+        Grid.SetRow(_lines, 1);
+        Children.Add(column);
+        Children.Add(_buttons);
+        Children.Add(_timingBar);
+        void Changed(string song) { if (song == _track?.Id) Load(); }
+        this.While(() => model.Lyrics.Changed += Changed, () => model.Lyrics.Changed -= Changed);
+        this.OnPlayer(() =>
         {
-            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-            GradientStops = { new(Colors.Transparent, 0), new(Colors.Black, 0.11), new(Colors.Black, 0.92), new(Colors.Transparent, 1) },
-        };
-        this.OnPlayer(Load, nameof(PlayerController.Current));
-        _scroll.AddHandler(PointerPressedEvent, (_, _) => { _touched = true; }, RoutingStrategies.Tunnel);
-        _scroll.ScrollChanged += (_, _) =>
-        {
-            if (_follow.IsRunning || !_touched || _lyrics is null) return;
-            if (_handUntil == 0) foreach (var line in _lines) line.Blurred(0);
-            _handUntil = Environment.TickCount64 + 4000;
-        };
+            if (model.Player.Current is not { } track || track.Id == _track?.Id) return;
+            (_track, _failed, _timing) = (track, null, false);
+            Load();
+        }, nameof(PlayerController.Current));
     }
 
-    private bool _touched;
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    /// <summary>A fade at each edge: lines dissolve instead of showing cut letters.</summary>
+    internal static void FadeEdges(Control view) => view.OpacityMask = new LinearGradientBrush
     {
-        base.OnAttachedToVisualTree(e);
-        _tick = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Input, (_, _) => Follow(false));
-        _tick.Start();
-    }
+        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+        GradientStops = { new(Colors.Transparent, 0), new(Colors.Black, 0.11), new(Colors.Black, 0.92), new(Colors.Transparent, 1) },
+    };
 
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        _tick?.Stop();
-    }
+    /// <summary>"Lyrics from LRCLIB", or the service's own line as it stands.</summary>
+    internal static Control? Credit(Lyrics lyrics) => lyrics.Source is not { } source ? null
+        : Ui.Text(source.StartsWith("source", StringComparison.OrdinalIgnoreCase) ? source : L.F("Lyrics from %@", source), Style.Footnote, Look.White(0.5), lines: 2).Pad(0, 12, 0, 0);
 
     private async void Load()
     {
-        if (_model.Player.Current is not { } track || track.Id == _track?.Id) return;
-        _track = track;
+        if (_track is not { } track) return;
+        _accent = ArtworkPalette.Cached(track.Artwork)?.Accent ?? Colors.White;
+        Write();
         if (!_model.Lyrics.Knows(track))
-            Put(new Spinner { Width = 30, Height = 30, Foreground = Look.White(0.7) }.Center());
-        var lyrics = await _model.Lyrics.LoadAsync(track);
-        if (_track?.Id != track.Id) return;
-        Write(lyrics);
-    }
-
-    private void Put(Control view)
-    {
-        Children.Clear();
-        _lines.Clear();
-        Children.Add(view);
-    }
-
-    private void Write(Lyrics? lyrics)
-    {
-        _lyrics = null;
-        _at = -2;
-        if (lyrics is null || lyrics.Lines.Count == 0)
         {
-            Put(Ui.Column(10, Ui.Icon("quote.bubble", 44, Look.White(0.5)).Center(), Ui.Text(L.T("No Lyrics"), Style.Title3, Brushes.White, FontWeight.Bold).Centered(),
-                Ui.Text(L.T("Lyrics aren't available for this song."), Style.Subheadline, Look.White(0.6), lines: 3).Centered()).At(HorizontalAlignment.Center).Pad(36, 0, 36, 60));
+            _failed = null;
+            try { await _model.Lyrics.LoadAsync(track); }
+            catch (Exception e)
+            {
+                if (_track?.Id != track.Id) return;
+                _failed = AppModel.Describe(e);
+            }
+            if (_track?.Id != track.Id) return;
+            Write();
+        }
+        if (_model.Lyrics.Cached(track) is { Lines.Count: > 0 } found) _ = _model.Lyrics.TranslateAsync(track, found);
+        if (_accent == Colors.White && await ArtworkPalette.LoadAsync(track.Artwork) is { } palette && _track?.Id == track.Id)
+        {
+            _accent = palette.Accent;
+            if (_drawn is { Look: "karaoke" or "glow" }) _drawn = null;
+            Write();
+        }
+    }
+
+    private void Write()
+    {
+        if (_track is not { } track) return;
+        if (_model.Lyrics.Cached(track) is not { Lines.Count: > 0 } found)
+        {
+            (_drawn, _timing) = (null, false);
+            var searching = !_model.Lyrics.Knows(track) && _failed is null;
+            _lines.Children.Clear();
+            _lines.Children.Add(searching ? new Spinner { Width = 30, Height = 30, Foreground = Look.White(0.7) }.Center()
+                : Nothing(_failed is null ? L.T("No Lyrics") : L.T("Lyrics Unavailable"), _failed ?? L.T("Lyrics aren't available for this song.")));
+            WriteNotice(track, null);
+            WriteButtons(track, searching ? null : new(new Lyrics([]), null));
+            WriteTiming(track);
             return;
         }
-        var column = new Stack();
-        Put(_scroll);
-        _scroll.Content = column;
-        _scroll.Offset = default;
-        if (!lyrics.IsSynced)
+        var shown = _model.Lyrics.Shown(track, found);
+        var style = LyricsStyles.Shown(_model.Settings.LyricsStyle);
+        // Moving the lyrics needs lines to tap.
+        var look = !shown.Lyrics.IsSynced ? "plain" : _model.Settings.Karaoke && !_timing ? "karaoke" : style;
+        if (_drawn is { } drawn && drawn.Song == track.Id && drawn.Look == look && look != "karaoke" && SameWords(drawn.Shown, shown))
         {
-            column.Spacing = 14;
-            column.Margin = new Thickness(24, 56, 24, 60);
-            foreach (var line in lyrics.Lines) column.Children.Add(Ui.Text(line.Text, Style.Title3, Look.White(0.85), FontWeight.SemiBold, 0));
-            Source(lyrics, column);
-            return;
+            if (_lines.Children is [SyncedLyrics synced]) synced.Lyrics = shown.Lyrics;
         }
-        _lyrics = lyrics;
-        column.Margin = new Thickness(24, 140, 24, 320);
-        for (var i = 0; i < lyrics.Lines.Count; i++)
+        else
         {
-            var time = lyrics.Lines[i].Time;
-            var line = new LineView(lyrics.Lines[i].Text) { OnTap = () => { if (time is { } t) { Haptics.Selection(); _handUntil = 0; _touched = false; _model.Player.Seek(t); if (!_model.Player.IsPlaying) _model.Player.Resume(); } } };
-            _lines.Add(line);
-            column.Children.Add(line);
+            _lines.Children.Clear();
+            _lines.Children.Add(look switch { "plain" => Plain(shown), "karaoke" => new KaraokeLyrics(shown, _accent), _ => new SyncedLyrics(shown, style, _accent) });
         }
-        Source(lyrics, column);
-        Dispatcher.UIThread.Post(() => Follow(true), DispatcherPriority.Background);
+        _drawn = (track.Id, look, shown);
+        if (_lines.Children is [SyncedLyrics lines]) lines.SungNow = _timing ? time => _model.Lyrics.Sync(track, time, _model.Player.ExactTime) : null;
+        WriteNotice(track, shown);
+        WriteButtons(track, shown);
+        WriteTiming(track);
     }
 
-    private static void Source(Lyrics lyrics, Stack column)
+    private static bool SameWords(ShownLyrics a, ShownLyrics b) =>
+        a.Lyrics.Lines.Select(l => l.Text).SequenceEqual(b.Lyrics.Lines.Select(l => l.Text)) && (a.Below is null == b.Below is null) && (a.Below ?? []).SequenceEqual(b.Below ?? []);
+
+    private static Control Nothing(string title, string text) => Ui.Column(8, Ui.Icon("quote.bubble", 44, Look.White(0.5)).Center(), Ui.Text(title, Style.Title3, Brushes.White, FontWeight.Bold).Centered(),
+        Ui.Text(text, Style.Subheadline, Look.White(0.7), lines: 4).Centered()).At(HorizontalAlignment.Center).Pad(56, 0, 56, 60);
+
+    private static Control Plain(ShownLyrics shown)
     {
-        if (lyrics.Source is { } source) column.Children.Add(Ui.Text(L.F("Lyrics: %@", source), Style.Footnote, Look.White(0.5)).Pad(0, 16, 0, 0));
-    }
-
-    private void Follow(bool atOnce)
-    {
-        if (_lyrics is null || _lines.Count == 0) return;
-        var now = _lyrics.LineIndex(_model.Player.ExactTime + Lead) ?? -1;
-        var byHand = _handUntil > 0;
-        if (byHand && Environment.TickCount64 > _handUntil)
-        {
-            (_handUntil, _touched, byHand) = (0, false, false);
-            _at = -2;
-        }
-        if (now == _at && !atOnce) return;
-        _at = now;
-        for (var i = 0; i < _lines.Count; i++) _lines[i].Show(i.CompareTo(now), byHand ? 0 : Math.Abs(i - now), atOnce);
-        if (byHand) return;
-        var line = _lines[Math.Max(0, now)];
-        var goal = now < 0 ? 0 : Math.Max(0, line.Bounds.Center.Y + 140 - Bounds.Height * 0.32);
-        goal = Math.Min(goal, Math.Max(0, _scroll.Extent.Height - _scroll.Viewport.Height));
-        if (atOnce) { _follow.Set(goal); return; }
-        _follow.Set(_scroll.Offset.Y);
-        _follow.Spring(goal, 0.6, 1);
-    }
-
-    /// <summary>One line, at its full size while sung, a little smaller otherwise.</summary>
-    private sealed class LineView : Press
-    {
-        private readonly TextBlock _text;
-        private readonly Motion _light;
-        private readonly ScaleTransform _size = new(0.95, 0.95);
-        private double _blur = -1, _from = 0.56, _to = 0.56;
-        private bool _on;
-
-        public LineView(string text)
-        {
-            (Shrink, Dim) = (1, 0.7);
-            // A pause in the singing is a line of its own.
-            var words = string.IsNullOrWhiteSpace(text) ? "♪" : text;
-            _text = new TextBlock
-            {
-                Text = words, FontSize = 30, LineHeight = 36, FontWeight = FontWeight.Bold, LetterSpacing = Ui.Tracking(30), Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap,
-                Opacity = 0.56, RenderTransform = _size, RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative), Margin = new Thickness(0, 13),
-            };
-            Child = _text;
-            _light = new Motion(this, v =>
-            {
-                _text.Opacity = _from + (_to - _from) * Math.Clamp(v, 0, 1);
-                var s = _on ? 0.95 + 0.05 * v : 1 - 0.05 * Math.Min(1, v);
-                if (_on || _size.ScaleX > 0.951) (_size.ScaleX, _size.ScaleY) = (s, s);
-            });
-        }
-
-        /// <param name="where">-1 sung, 0 now, 1 to come.</param>
-        public void Show(int where, int distance, bool atOnce)
-        {
-            Blurred(distance > 1 && !Motion.Reduced ? Math.Min(2.4, (distance - 1) * 0.8) : 0);
-            var (on, to) = (where == 0, where == 0 ? 1 : where < 0 ? 0.5 : 0.56);
-            if (on == _on && Math.Abs(to - _to) < 0.001 && !atOnce) return;
-            (_from, _to, _on) = (_text.Opacity, to, on);
-            if (atOnce) { _light.Set(1); (_size.ScaleX, _size.ScaleY) = on ? (1, 1) : (0.95, 0.95); return; }
-            _light.Set(0);
-            _light.Spring(1, 0.4, 1);
-        }
-
-        public void Blurred(double radius)
-        {
-            if (Math.Abs(radius - _blur) < 0.01) return;
-            _blur = radius;
-            _text.Effect = radius <= 0 ? null : new ImmutableBlurEffect(radius * 2);
-        }
+        var column = new Stack { Spacing = 14, Margin = new Thickness(24, 56, 60, 60) };
+        for (var i = 0; i < shown.Lyrics.Lines.Count; i++)
+            column.Children.Add(Ui.Column(2, Ui.Text(shown.Lyrics.Lines[i].Text, Style.Title3, Look.White(0.85), FontWeight.SemiBold, 0),
+                shown.Below?[i] is { } below ? Ui.Text(below, Style.Subheadline, Look.White(0.7), FontWeight.Medium, 0) : null));
+        if (Credit(shown.Lyrics) is { } credit) column.Children.Add(credit);
+        var scroll = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = column };
+        FadeEdges(scroll);
+        return scroll;
     }
 }

@@ -90,8 +90,8 @@ public sealed partial class NowPlayingView : Panel
 
     private void LyricsChanged(string id)
     {
-        if (_sideways) { if (id == _player.Current?.Id) _beside?.Invoke(); return; }
-        if (_mode == PlayerMode.Lyrics && id == _player.Current?.Id) Switch(_mode);
+        // The lyrics themselves follow on their own; sideways, the queue takes their place when there are none.
+        if (_sideways && id == _player.Current?.Id) _beside?.Invoke();
     }
 
     /// <summary>From lyrics or queue back to the cover first.</summary>
