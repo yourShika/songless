@@ -694,7 +694,6 @@
     "Waiting for connection": "Warte auf Verbindung",
     "YouTube is blocking this network for a while (too many requests). Try again later or use another network.": "YouTube sperrt dieses Netz gerade (zu viele Anfragen). Versuch es später noch mal oder nimm ein anderes Netz.",
     "Autoplay couldn't load similar songs.": "Autoplay konnte keine ähnlichen Titel laden.",
-    "Couldn't play {0}: {1}": "„{0}“ konnte nicht abgespielt werden: {1}",
     "SoundCloud has no stream this PC can play.": "SoundCloud hat keinen Stream, den dieser PC abspielen kann.",
     "Not signed in to Spotify.": "Du bist nicht bei Spotify angemeldet.",
     "No active Spotify device. Open Spotify on this PC.": "Kein aktives Spotify-Gerät. Öffne Spotify auf diesem PC.",
@@ -912,7 +911,16 @@
     "Folder": "Ordner",
     "Empty While Paused": "Bei Pause leer",
     "All Commands and Examples": "Alle Befehle und Beispiele",
-    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Zeigt die Programme, die auf diesem PC gerade Ton ausgeben können. Fehlt deins, starte es zuerst."
+    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Zeigt die Programme, die auf diesem PC gerade Ton ausgeben können. Fehlt deins, starte es zuerst.",
+    "Guests see what plays and the next songs, nothing else on this PC. Names, wishes and votes are only kept while the party runs. Ending it closes the page for everyone.": "Gäste sehen, was läuft und was als Nächstes kommt, sonst nichts auf diesem PC. Namen, Wünsche und Stimmen gibt es nur, solange die Party läuft. Beendest du sie, schließt sich die Seite für alle.",
+    "Point the phone's camera at the code. The phone has to be in the same Wi-Fi as this PC.": "Richte die Kamera des Handys auf den Code. Das Handy muss im selben WLAN sein wie dieser PC.",
+    "The first time, Windows asks whether Songless may accept connections. Allow it on private networks (your home Wi-Fi), or the page doesn't open on your guests' phones. If you said no, allow Songless in Windows Security › Firewall.": "Beim ersten Mal fragt Windows, ob Songless Verbindungen annehmen darf. Erlaube es für private Netzwerke (dein WLAN zu Hause), sonst geht die Seite auf den Handys deiner Gäste nicht auf. Hast du Nein gesagt, erlaube Songless in Windows-Sicherheit › Firewall.",
+    "This PC isn't in a home network right now. Connect it to the Wi-Fi your guests use.": "Dieser PC ist gerade in keinem Heimnetz. Verbinde ihn mit dem WLAN, in dem deine Gäste sind.",
+    "The party couldn't start: other programs use its ports. Try again in a moment.": "Die Party konnte nicht starten: Andere Programme benutzen ihre Ports. Versuch es gleich noch einmal.",
+    "Bluetooth speakers sound a little late. When this PC is heard after the others, move to the right until they sound as one; when before them, to the left.": "Bluetooth-Lautsprecher klingen etwas später. Hörst du diesen PC nach den anderen, schieb nach rechts, bis alle wie eins klingen; hörst du ihn vorher, nach links.",
+    "Delay of This PC": "Verzögerung dieses PCs",
+    "This PC's Sound": "Ton dieses PCs",
+    "The other devices can't be reached. This PC plays on alone.": "Die anderen Geräte sind nicht erreichbar. Dieser PC spielt allein weiter."
   },
   "pl": {
     "Couldn't change your library. {0}": "Nie udało się zmienić biblioteki. {0}",
@@ -1610,7 +1618,6 @@
     "Waiting for connection": "Czekam na połączenie",
     "YouTube is blocking this network for a while (too many requests). Try again later or use another network.": "YouTube na chwilę blokuje tę sieć (za dużo zapytań). Spróbuj później albo użyj innej sieci.",
     "Autoplay couldn't load similar songs.": "Autoodtwarzanie nie może wczytać podobnych utworów.",
-    "Couldn't play {0}: {1}": "Nie można odtworzyć „{0}”: {1}",
     "SoundCloud has no stream this PC can play.": "SoundCloud nie ma strumienia, który ten komputer może odtworzyć.",
     "Not signed in to Spotify.": "Brak zalogowania w Spotify.",
     "No active Spotify device. Open Spotify on this PC.": "Brak aktywnego urządzenia Spotify. Otwórz Spotify na tym komputerze.",
@@ -1828,6 +1835,15 @@
     "Folder": "Folder",
     "Empty While Paused": "Puste podczas pauzy",
     "All Commands and Examples": "Wszystkie polecenia i przykłady",
-    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Pokazuje programy, które mogą teraz odtwarzać dźwięk na tym komputerze. Jeśli brakuje Twojego, najpierw je uruchom."
+    "Lists the programs that can be heard on this PC right now. Start yours first if it's missing.": "Pokazuje programy, które mogą teraz odtwarzać dźwięk na tym komputerze. Jeśli brakuje Twojego, najpierw je uruchom.",
+    "Guests see what plays and the next songs, nothing else on this PC. Names, wishes and votes are only kept while the party runs. Ending it closes the page for everyone.": "Goście widzą, co gra i co będzie następne, nic więcej z tego komputera. Imiona, życzenia i głosy istnieją tylko podczas imprezy. Gdy ją zakończysz, strona zamknie się dla wszystkich.",
+    "Point the phone's camera at the code. The phone has to be in the same Wi-Fi as this PC.": "Skieruj aparat telefonu na kod. Telefon musi być w tej samej sieci Wi-Fi co ten komputer.",
+    "The first time, Windows asks whether Songless may accept connections. Allow it on private networks (your home Wi-Fi), or the page doesn't open on your guests' phones. If you said no, allow Songless in Windows Security › Firewall.": "Za pierwszym razem Windows pyta, czy Songless może przyjmować połączenia. Zezwól w sieciach prywatnych (domowe Wi-Fi), inaczej strona nie otworzy się na telefonach gości. Jeśli odmówisz, zezwól na Songless w Zabezpieczeniach Windows › Zapora.",
+    "This PC isn't in a home network right now. Connect it to the Wi-Fi your guests use.": "Ten komputer nie jest teraz w sieci domowej. Połącz go z siecią Wi-Fi, z której korzystają goście.",
+    "The party couldn't start: other programs use its ports. Try again in a moment.": "Nie udało się zacząć imprezy: jej portów używają inne programy. Spróbuj za chwilę.",
+    "Bluetooth speakers sound a little late. When this PC is heard after the others, move to the right until they sound as one; when before them, to the left.": "Głośniki Bluetooth grają z lekkim opóźnieniem. Jeśli ten komputer słychać po innych, przesuń w prawo, aż zabrzmią jednocześnie; jeśli przed nimi, w lewo.",
+    "Delay of This PC": "Opóźnienie tego komputera",
+    "This PC's Sound": "Dźwięk tego komputera",
+    "The other devices can't be reached. This PC plays on alone.": "Inne urządzenia są poza zasięgiem. Ten komputer gra dalej sam."
   }
 }

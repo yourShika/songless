@@ -46,6 +46,8 @@ public sealed partial class PlayerController
 
     private SongAdjustment AdjustmentOf(Track track)
     {
+        // Every device plays the song as it is.
+        if (_sync is not null) return SongAdjustment.None;
         var key = SongKey.Of(track);
         var tempo = _tempos[key] ?? _sessionTempo;
         var trim = _trims[key];
@@ -71,7 +73,7 @@ public sealed partial class PlayerController
     // MARK: Tempo
 
     /// <summary>The song playing now can play at another tempo (not on Spotify Connect, where Spotify's own app plays).</summary>
-    public bool CanSetTempo => AdjustingEngine(Current) is not null;
+    public bool CanSetTempo => _sync is null && AdjustingEngine(Current) is not null;
 
     /// <summary>Its pitch can go with the tempo.</summary>
     public bool CanFollowPitch => AdjustingEngine(Current) is { CanFollowPitch: true };
@@ -127,7 +129,7 @@ public sealed partial class PlayerController
     public SongTrim TrimOf(Track track) => _trims[SongKey.Of(track)] ?? SongTrim.None;
 
     /// <summary>The start and end of the song playing now, as far as they hold for its length.</summary>
-    public SongTrim CurrentTrim => Current is { } track ? TrimOf(track).FittedTo(_duration) : SongTrim.None;
+    public SongTrim CurrentTrim => _sync is null && Current is { } track ? TrimOf(track).FittedTo(_duration) : SongTrim.None;
 
     /// <summary>Sets a song's start and end; an empty one removes both. False when they are already so.</summary>
     public bool SetTrim(Track track, SongTrim trim)
@@ -216,7 +218,7 @@ public sealed partial class PlayerController
     /// (and Next is instant, as ever) when it isn't on, nothing plays, or the next song isn't ready.</summary>
     private void BlendIntoNext()
     {
-        if (!_softNext || _state != PlaybackState.Playing || _isLoading || _needsLoad || _activeEngine is not ISongAdjustingEngine engine) return;
+        if (_sync is not null || !_softNext || _state != PlaybackState.Playing || _isLoading || _needsLoad || _activeEngine is not ISongAdjustingEngine engine) return;
         if (NextIndex(_repeatMode == RepeatMode.All) is not { } next) return;
         var track = _queue[next].Track;
         if (_providers.TryGetValue(track.Provider, out var provider) && ReferenceEquals(provider.PlaybackEngine, engine)) engine.BlendInto(track, SoftNextSeconds);

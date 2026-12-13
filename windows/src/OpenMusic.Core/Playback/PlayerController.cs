@@ -211,8 +211,14 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     public Action<PlayedTrack>? OnTrackPlayed { get; set; }
 
     /// <summary>Private Session: plays aren't added to History (nor passed to <see cref="OnTrackPlayed"/>), as Swift's
-    /// <c>isPrivate</c>.</summary>
-    public bool IsPrivate { get; set; }
+    /// <c>isPrivate</c>. While it plays in sync, another device's counts too.</summary>
+    public bool IsPrivate
+    {
+        get => _isPrivate || _sync is { IsPrivate: true };
+        set => _isPrivate = value;
+    }
+
+    private bool _isPrivate;
 
     /// <summary>Called with the entries <see cref="RemoveFromHistory"/> and <see cref="ClearHistory"/> took out (the play
     /// log forgets the same plays) and with the ones <see cref="MergeHistory"/> brought in (undo, a backup).</summary>
@@ -912,6 +918,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Stop and empty the queue.</summary>
     public void ClearQueue()
     {
+        _sync?.Stopped();
         _activeEngine?.Stop();
         ResetQueueState();
         ReplaceQueue([]);
@@ -943,6 +950,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     public void Pause()
     {
+        _syncWaits = false;
+        _sync?.Paused();
         if (IsWaitingForConnection)
         {
             IsWaitingForConnection = false;
@@ -978,6 +987,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             if (_queue.Count > 0) StartEntry(0);
             return;
         }
+        if (_sync is { } sync)
+        {
+            sync.Resumes();
+            return;
+        }
         if (_pendingRadioAdvance is not null)
         {
             // The listener already moved past this track; play the next one once radio delivers it.
@@ -1006,6 +1020,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Stop playback but keep the queue. Play resumes the current entry from the start.</summary>
     public void Stop()
     {
+        _sync?.Stopped();
         _activeEngine?.Stop();
         CancelLoad();
         _loadToken++;
@@ -1038,6 +1053,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     public void Seek(double seconds)
     {
         var target = Math.Max(0, Math.Min(seconds, _duration ?? double.MaxValue));
+        if (_sync is { } sync)
+        {
+            SyncSeeks(sync, target);
+            return;
+        }
         // Before the engine: it may answer at once.
         NoteOwnEnd(target);
         _sentTo = (target, _scheduler.Now);
@@ -1107,6 +1127,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// stays instant and offline-safe.</summary>
     public void Restore(PlayerSnapshot snapshot)
     {
+        _sync?.Stopped();
         _activeEngine?.Stop();
         _activeEngine = null;
         ResetQueueState();
@@ -1169,6 +1190,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         _loadToken++;
         var token = _loadToken;
         CancelLoad();
+        SyncStarts(index, startAt, autoplay);
 
         if (!_providers.TryGetValue(track.Provider, out var provider))
         {
@@ -1197,7 +1219,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         var cts = new CancellationTokenSource();
         _loadCts = cts;
         _isLoading = true;
-        _loadTask = RunLoad(engine, track, startAt, autoplay, token, cts.Token);
+        _loadTask = RunLoad(engine, track, startAt, autoplay && _sync is null, token, cts.Token);
     }
 
     private async Task RunLoad(IPlaybackEngine engine, Track track, double startAt, bool autoplay, int token, CancellationToken ct)
@@ -1210,6 +1232,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         if (_seekWhileLoading is { } moved) startAt = moved;
         try
         {
+            if (_sync is not null && (engine is not ITimedPlaybackEngine || !track.IsPlayable)) throw new NotTimedException($"{track.Provider.DisplayName()} can't play in sync.");
             if (KnownOffline && !CanPlayOffline(track)) throw ProviderException.Network("No internet connection.");
             await engine.LoadAsync(track, StartFor(engine, track, startAt), autoplay, ct);
             if (token != _loadToken) return;
@@ -1221,7 +1244,13 @@ public sealed partial class PlayerController : INotifyPropertyChanged
                 Notify(PlayerChange.State);
             }
             // For an engine that couldn't jump while it loaded.
-            if (_seekWhileLoading is { } target && Math.Abs(engine.CurrentTime - target) > 2) engine.Seek(target);
+            if (_sync is not null)
+            {
+                if (_seekWhileLoading is { } place && engine is ITimedPlaybackEngine timed && await timed.CueAsync(place) is not true) return;
+                if (token != _loadToken) return;
+                _sync?.Loaded();
+            }
+            else if (_seekWhileLoading is { } target && Math.Abs(engine.CurrentTime - target) > 2) engine.Seek(target);
             _seekWhileLoading = null;
             UpdatePrepareNext();
             ExtendWithRadioIfNeeded();
@@ -1300,7 +1329,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
             if (stand is not null && at >= 0 && _providers.ContainsKey(stand.Provider))
             {
                 SetTrack(at, stand);
-                StartEntry(at, _currentTime, LoadAutoplays);
+                Ordered(() => StartEntry(at, _currentTime, LoadAutoplays));
             }
             else if (!network || !WaitsOrSkipsOffline()) HandleLoadFailure(message, token, error, network);
         }
@@ -1321,7 +1350,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// so until a moment ago: <see cref="ConnectionChanged"/> starts the song again then).</summary>
     private bool WaitsOrSkipsOffline()
     {
-        if (!(IsOffline || IsWaitingForConnection) || Current is not { } current || CanPlayOffline(current)) return false;
+        if (_sync is not null || !(IsOffline || IsWaitingForConnection) || Current is not { } current || CanPlayOffline(current)) return false;
         SkipOffline();
         return true;
     }
@@ -1409,6 +1438,11 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         if (token != _loadToken) return;
         IsWaitingForConnection = false;
+        if (_sync is { } sync)
+        {
+            SyncFailed(sync, message, error, network);
+            return;
+        }
         LastError = message;
         if (!network) _networkFailedAt = null;
         else if ((_consecutiveFailures == 0 || _networkFailedAt is null) && CurrentEntry is { } first)
@@ -1439,9 +1473,12 @@ public sealed partial class PlayerController : INotifyPropertyChanged
                 // Ended is decided by the controller (repeat, autoplay, sleep timer), not the engine.
                 if (s == PlaybackState.Ended || s == _state) return;
                 if (s == PlaybackState.Idle && CurrentEntry is not null && !_needsLoad) return;
+                // Cued for the moment it starts everywhere.
+                if (_syncWaits && s == PlaybackState.Paused) return;
                 State = s;
                 if (s == PlaybackState.Playing)
                 {
+                    _syncWaits = false;
                     _consecutiveFailures = 0;
                     _networkFailedAt = null;
                     LoadAutoplays = true;
@@ -1483,11 +1520,29 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     private void TrackFinished()
     {
+        _syncAtEnd = true;
+        try
+        {
+            AfterTrack();
+        }
+        finally
+        {
+            _syncAtEnd = false;
+        }
+    }
+
+    private void AfterTrack()
+    {
         if (_sleepTimer.Kind == SleepTimerKind.EndOfTrack)
         {
             SleepTimer = SleepTimer.Off;
             if (NextIndex(_repeatMode == RepeatMode.All) is { } next) StartEntry(next, autoplay: false);
             else EndQueue();
+            return;
+        }
+        if (_repeatMode == RepeatMode.One && _sync is not null && _currentIndex is { } again)
+        {
+            StartEntry(again);
             return;
         }
         if (_repeatMode == RepeatMode.One)
@@ -1517,7 +1572,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     private void Go(int index, bool autoplay)
     {
         if (index < 0 || index >= _queue.Count) return;
-        if (_needsLoad && !autoplay)
+        if (_needsLoad && !autoplay && _sync is null)
         {
             ClearWaits();
             CurrentIndex = index;
@@ -1537,7 +1592,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     {
         if (_currentIndex is null) return;
         if (NextIndex(_repeatMode == RepeatMode.All) is { } next) Go(next, shouldPlay);
-        else if (_needsLoad) return;
+        else if (_needsLoad || LeavesQueueToOthers) return;
         else if (_autoplay)
         {
             _pendingRadioAdvance = shouldPlay;
@@ -1569,6 +1624,8 @@ public sealed partial class PlayerController : INotifyPropertyChanged
         State = PlaybackState.Ended;
         CurrentTime = 0;
         Notify(PlayerChange.State);
+        _syncWaits = false;
+        _sync?.QueueEnded();
     }
 
     /// <summary>Tell the engine what plays after the current entry so it can resolve and buffer it early.</summary>
@@ -1791,7 +1848,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
     /// <summary>Keeps the next few discoveries in Up Next, and asks for another song's radio when they run low.</summary>
     private void AddDiscoveries()
     {
-        if (!_discovers || !_shuffleEnabled || _currentIndex is not { } index || index < 0 || index >= _queue.Count) return;
+        if (LeavesQueueToOthers || !_discovers || !_shuffleEnabled || _currentIndex is not { } index || index < 0 || index >= _queue.Count) return;
         var start = UpNextStartIndex;
         var places = _queue.Skip(start).Select(e => e.IsUserQueued ? ShuffleDiscovery.Place.Queued : e.IsDiscovery ? ShuffleDiscovery.Place.Discovery : ShuffleDiscovery.Place.Own).ToList();
         var since = 0;
@@ -1856,7 +1913,7 @@ public sealed partial class PlayerController : INotifyPropertyChanged
 
     private void ExtendWithRadioIfNeeded()
     {
-        if (!_autoplay || _repeatMode == RepeatMode.All || _currentIndex is null || _queue.Count - UpNextStartIndex >= 2) return;
+        if (LeavesQueueToOthers || !_autoplay || _repeatMode == RepeatMode.All || _currentIndex is null || _queue.Count - UpNextStartIndex >= 2) return;
         RequestRadio();
     }
 

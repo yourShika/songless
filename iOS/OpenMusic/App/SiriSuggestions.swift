@@ -21,7 +21,7 @@ extension AppModel {
     }
 
     private func donate(_ type: String, title: String, info: [String: String], id: String, from provider: ProviderID?) {
-        guard !privateSession.isOn else { return }
+        guard !privateSession.isOn, !player.isPrivate else { return }
         let activity = NSUserActivity(activityType: type)
         activity.title = String(localized: "Play \(title)", bundle: .app)
         activity.suggestedInvocationPhrase = String(localized: "Play \(title)", bundle: .app)

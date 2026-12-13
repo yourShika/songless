@@ -125,7 +125,7 @@ final class AutoMode {
         for action in actions {
             switch action {
             case .open: model.showAutoMode()
-            case .resume: if model.player.current != nil, !model.player.isPlaying { model.player.resume() }
+            case .resume: if model.player.current != nil, !model.player.isPlaying { model.player.resumeHere() }
             case .close:
                 opening?.cancel()
                 isPresented = false

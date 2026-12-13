@@ -24,7 +24,13 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
+                        <!-- A party's guest wished for it. -->
+                        <Border Grid.Column="2" Margin="8,0,0,0" Padding="6,0,6,1" CornerRadius="8" MaxWidth="160" VerticalAlignment="Center"
+                                Background="{ThemeResource SubtleFillColorSecondaryBrush}" Visibility="{x:Bind WishVisibility, Mode=OneWay}">
+                            <TextBlock Text="{x:Bind Wish, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" FontSize="11" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                        </Border>
                         <!-- "Shuffle +": Shuffle & Discover put this song in, it isn't from the playlist. -->
                         <controls:DiscoveryBadge Margin="0,0,6,0" Visibility="{x:Bind DiscoveryVisibility}" />
                         <TextBlock Grid.Column="1" Text="{x:Bind Artist}" Style="{StaticResource CardSubtitleTextStyle}" VerticalAlignment="Center" />

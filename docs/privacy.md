@@ -28,6 +28,12 @@ Each of them sees your network address, as any web service does.
 
 The [Songless Hub](../hub/README.md) runs on a computer of yours, or inside Songless for Windows. It passes state and commands between your paired devices. It stores its devices' names and models, a hash of each device's token and, for devices that share them, playlists, plays and transitions, all in its own data folder. It never gets a sign-in. [What the hub stores](../hub/README.md#what-the-hub-stores).
 
+While devices play in sync, the hub keeps their queue in memory only. Each device loads the songs itself; no sound is passed on. As long as one of them is in a Private Session, none of them keeps what they play together.
+
+## A party
+
+Off until you open one. While it runs, guests in your network can open a page from your PC (or your hub) with the party's code. They see what plays, the next songs and their own wishes, nothing else of your library, devices or accounts. Their searches run through your app. The names they type, their wishes and votes are kept in memory only and are gone when the party ends.
+
 Windows' local interface for a Stream Deck and OBS is off until you turn it on. It answers programs on the same PC only, each with a key, and sends nothing anywhere; its keys are sealed like the sign-ins: [local-api.md](local-api.md).
 
 ## The macOS app

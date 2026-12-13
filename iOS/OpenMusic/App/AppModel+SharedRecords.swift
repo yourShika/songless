@@ -7,7 +7,7 @@ import UIKit
 /// Windows: AppServices.SharedRecords.cs.
 extension AppModel {
     func installSharedRecords() {
-        sharedRecords.isPrivate = { [weak self] in self?.privateSession.isOn == true }
+        sharedRecords.isPrivate = { [weak self] in self?.privateSession.isOn == true || self?.player.isPrivate == true }
         sharedRecords.onDiagnostic = { diag("files", $0) }
         // iOS may end Songless there without a word.
         let store = sharedRecords

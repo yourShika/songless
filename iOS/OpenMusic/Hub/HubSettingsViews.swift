@@ -76,6 +76,7 @@ struct HubSettingsPage: View {
                             .foregroundStyle(.secondaryText)
                     }
                 }
+                TogetherSection()
                 Section {
                     Button("Disconnect from Hub", role: .destructive) { confirmDisconnect = true }
                 }

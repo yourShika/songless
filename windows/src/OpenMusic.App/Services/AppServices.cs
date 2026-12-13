@@ -87,6 +87,11 @@ public sealed partial class AppServices
     /// <summary>Your other devices through the Songless Hub (Settings › Devices).</summary>
     public HubService Hub { get; }
 
+    /// <summary>Guests in the same Wi-Fi wish for songs and vote (Devices › Party).</summary>
+    public PartyService Party { get; }
+    /// <summary>This PC and other devices play the same song at the same time (Devices › Play in Sync).</summary>
+    public SyncService Sync { get; }
+
     /// <summary>Discord Status via Overtone.</summary>
     public OvertoneClient Overtone { get; }
 
@@ -104,6 +109,8 @@ public sealed partial class AppServices
     /// <summary>Private Session: while on, plays stay out of History, Stats and the Recap, and Discord shows nothing
     /// (private-session.json keeps its end and the earlier private times).</summary>
     public OpenMusic.Core.Library.PrivateSession Private { get; }
+    /// <summary>A Private Session here, or on a device this PC plays in sync with: nothing is remembered or shown elsewhere.</summary>
+    public bool IsPrivateNow => Private.IsOn || Sync is { IsPrivate: true };
 
     /// <summary>The account requests are sent as changed (sign-in, sign-out, a switch). Raised
     /// on the UI thread after the caches were emptied.</summary>
@@ -262,6 +269,9 @@ public sealed partial class AppServices
         Hub = new HubService(Settings, Player, Has, dispatcher, Secrets, options.IsDemo, allowed: !options.IsDemo || options.Hub, Mixes, PlayLog,
             Transitions, SharedRecords);
         Hub.Follow(PlayerViewModel);
+        Party = new PartyService(Settings, Player, dispatcher, options.IsDemo);
+        Sync = new SyncService(Settings, Player, Hub, dispatcher);
+        Sync.Changed += PlayerViewModel.RefreshWishes;
         NowPlaying = new DevicesNowPlayingSource(new LocalNowPlayingSource(Player), Player, Hub);
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
         if (!options.IsSnapshot) _ = new SpeechDucker(Player, Engine, Settings, dispatcher);
@@ -269,10 +279,19 @@ public sealed partial class AppServices
         Updater = new AppUpdater(Settings, options);
         // Private Session (iOS AppModel: player.isPrivate, discord.privacyChanged), and its end on time.
         Player.IsPrivate = Private.IsOn;
-        Overtone.IsPrivate = () => Private.IsOn;
+        Overtone.IsPrivate = () => IsPrivateNow;
+        var inPrivateGroup = false;
+        Sync.Changed += () =>
+        {
+            if (Sync.IsPrivate == inPrivateGroup) return;
+            inPrivateGroup = Sync.IsPrivate;
+            Overtone.PrivacyChanged();
+            LocalInterface?.PrivacyChanged();
+        };
         Private.Changed += () =>
         {
             Player.IsPrivate = Private.IsOn;
+            Sync.SetPrivate(Private.IsOn);
             Overtone.PrivacyChanged();
             SchedulePrivateEnd();
             Log.Info(Private.IsOn ? $"private session until {Private.Until:u}" : "private session off");

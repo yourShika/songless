@@ -49,7 +49,7 @@ public sealed class HubClientOptions
 /// runs incoming commands through <see cref="HubClientOptions.CommandHandler"/>.
 /// Events fire on background threads.
 /// </summary>
-public sealed class HubClient : IAsyncDisposable
+public sealed partial class HubClient : IAsyncDisposable
 {
     private readonly object _gate = new();
     private HubCredentials _credentials;
@@ -640,6 +640,9 @@ public sealed class HubClient : IAsyncDisposable
         {
             Hub = welcome.Hub;
             HasLibrary = welcome.Features.Contains(HubFeatures.Library);
+            HasSync = welcome.Features.Contains(HubFeatures.Sync);
+            // When somebody plays together, the hub says so next.
+            _sync = null;
             _devices.Clear();
             foreach (var device in welcome.Snapshot.Devices) _devices[device.Id] = device;
             _states.Clear();
@@ -718,6 +721,9 @@ public sealed class HubClient : IAsyncDisposable
                 return;
             case MessageTypes.LibraryChanged when envelope.DataAs<LibraryChangedData>() is { } library:
                 LibraryChanged?.Invoke(library);
+                return;
+            case MessageTypes.SyncChanged:
+                OnSyncChanged(envelope.DataAs<SyncChangedData>()?.Sync);
                 return;
             case MessageTypes.Revoked:
                 Diagnostic?.Invoke("this device was removed from the hub: " + envelope.DataAs<RevokedData>()?.Reason);

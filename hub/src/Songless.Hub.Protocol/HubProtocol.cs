@@ -62,6 +62,17 @@ public static class MessageTypes
     public const string PairingCreate = "pairing.create";
     public const string LibrarySync = "library.sync";
     public const string LibraryPut = "library.put";
+    public const string PartyOpen = "party.open";
+    public const string PartyUpdate = "party.update";
+    public const string PartyAct = "party.act";
+    public const string PartyResult = "party.result";
+    public const string PartyClose = "party.close";
+    public const string SyncStart = "sync.start";
+    public const string SyncJoin = "sync.join";
+    public const string SyncLeave = "sync.leave";
+    public const string SyncSet = "sync.set";
+    public const string SyncQueue = "sync.queue";
+    public const string SyncReport = "sync.report";
 
     // Hub to client
     public const string Welcome = "welcome";
@@ -74,6 +85,10 @@ public static class MessageTypes
     public const string Command = "command";
     public const string Revoked = "revoked";
     public const string LibraryChanged = "library.changed";
+    public const string PartyChanged = "party.changed";
+    public const string PartySearch = "party.search";
+    public const string PartyEnded = "party.ended";
+    public const string SyncChanged = "sync.changed";
 }
 
 /// <summary>What a hub can do beyond protocol 1's core (<c>welcome.features</c>). Older hubs send none.</summary>
@@ -81,6 +96,10 @@ public static class HubFeatures
 {
     /// <summary><c>library.sync</c>, <c>library.put</c> and <c>library.changed</c>: data shared by every device.</summary>
     public const string Library = "library";
+    /// <summary><c>party.*</c>: the hub can serve the page guests wish for songs on.</summary>
+    public const string Party = "party";
+    /// <summary>Playing in sync (section 7c): <c>sync.*</c>.</summary>
+    public const string Sync = "sync";
 }
 
 /// <summary>The shared records the hub itself understands (PROTOCOL.md section 7a); it only stores all others.</summary>
@@ -109,6 +128,18 @@ public static class ErrorCodes
     public const string RateLimited = "rateLimited";
     public const string InvalidCode = "invalidCode";
     public const string TooManyDevices = "tooManyDevices";
+    /// <summary><c>party.open</c>: another device has a party on this hub.</summary>
+    public const string PartyBusy = "partyBusy";
+    /// <summary><c>party.*</c>: this device has no party.</summary>
+    public const string NoParty = "noParty";
+    /// <summary><c>party.open</c>: the hub is in no private network, or no port was free.</summary>
+    public const string PartyUnavailable = "partyUnavailable";
+    /// <summary>Others already play together on this hub.</summary>
+    public const string SyncBusy = "syncBusy";
+    /// <summary>Nobody plays together, or this device doesn't play along.</summary>
+    public const string NoSync = "noSync";
+    /// <summary>The group is further on than the order thought.</summary>
+    public const string SyncStale = "syncStale";
     public const string Internal = "internal";
 }
 
@@ -181,9 +212,12 @@ public static class CommandKinds
     public const string QueueAdd = "queueAdd";
     public const string PlayIndex = "playIndex";
     public const string QueueRemove = "queueRemove";
+    /// <summary>Play along with the devices that play together, or stop doing so (section 7c).</summary>
+    public const string SyncJoin = "syncJoin";
+    public const string SyncLeave = "syncLeave";
 
     /// <summary>The kinds a device has to announce before anyone sends them to it.</summary>
-    public static readonly IReadOnlySet<string> Announced = new HashSet<string>(StringComparer.Ordinal) { SetShuffle, SetRepeat, Like, QueueNext, QueueAdd, PlayIndex, QueueRemove };
+    public static readonly IReadOnlySet<string> Announced = new HashSet<string>(StringComparer.Ordinal) { SetShuffle, SetRepeat, Like, QueueNext, QueueAdd, PlayIndex, QueueRemove, SyncJoin, SyncLeave };
 }
 
 /// <summary>Values of <see cref="CommandResultData.Reason"/> a target reports when it can't run a command.</summary>

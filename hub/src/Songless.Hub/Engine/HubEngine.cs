@@ -32,6 +32,7 @@ internal sealed class HubEngine
     private readonly Dictionary<string, PlaybackState> _states = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PendingCommand> _pending = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (Task<CommandOutcome> Task, string CommandId, long ExpiresAt)> _dedupe = new(StringComparer.Ordinal);
+    private readonly SyncRoom _sync;
     private string? _activeDeviceId;
     private bool _dirty;
     private long _lastSave;
@@ -54,6 +55,10 @@ internal sealed class HubEngine
         _lastSave = Now;
         _library = LibraryStore.Open(store.Directory, Now);
         _lastLibrarySave = Now;
+        _sync = new SyncRoom(() => Now, () => _online.Keys, (id, state) =>
+        {
+            if (_online.TryGetValue(id, out var session)) SendLocked(session, Envelope.Create(MessageTypes.SyncChanged, new SyncChangedData { Sync = state }));
+        });
     }
 
     /// <summary>SHA-256 pin of the TLS certificate when the hub terminates TLS itself.</summary>
@@ -64,6 +69,16 @@ internal sealed class HubEngine
 
     /// <summary>Raised outside the lock whenever a pairing code is made (the host logs it).</summary>
     public event Action<PairingCodeData, string>? PairingCodeCreated;
+
+    /// <summary>The party a device has open here. Null when this hub can't serve one; then nobody is told of the feature.</summary>
+    public Party.PartyRelay? Party { get; set; }
+
+    /// <summary>Sends something to one device, if it is connected.</summary>
+    public void SendTo(string deviceId, Envelope envelope)
+    {
+        lock (_gate)
+            if (_online.TryGetValue(deviceId, out var session)) SendLocked(session, envelope);
+    }
 
     public long Now => _options.TimeProvider.GetUtcNow().ToUnixTimeMilliseconds();
 
@@ -225,6 +240,7 @@ internal sealed class HubEngine
         }
 
         string creator;
+        string? partyHost = null;
         try
         {
             lock (_gate)
@@ -283,9 +299,17 @@ internal sealed class HubEngine
                     case MessageTypes.LibraryPut:
                         LibraryPutLocked(session, envelope);
                         return Task.CompletedTask;
+                    case MessageTypes.SyncStart or MessageTypes.SyncJoin or MessageTypes.SyncLeave or MessageTypes.SyncSet or MessageTypes.SyncQueue or MessageTypes.SyncReport:
+                        SyncLocked(session, envelope);
+                        return Task.CompletedTask;
                     case MessageTypes.PairingCreate:
                         creator = Name(session.DeviceId);
                         break; // the code is made outside the lock (it raises an event)
+                    case MessageTypes.PartyOpen or MessageTypes.PartyUpdate or MessageTypes.PartyAct or MessageTypes.PartyResult or MessageTypes.PartyClose
+                        when Party is not null:
+                        partyHost = session.DeviceId;
+                        creator = "";
+                        break; // the party has its own lock, and opening one takes a moment
                     case MessageTypes.Hello:
                         throw Validation.Bad("already authenticated");
                     default:
@@ -293,6 +317,7 @@ internal sealed class HubEngine
                         return Task.CompletedTask;
                 }
             }
+            if (partyHost is not null) return PartyAsync(session, partyHost, envelope);
             // pairing.create
             var data = CreatePairingCode(creator);
             lock (_gate) ReplyOkLocked(session, envelope.Id, data);
@@ -307,6 +332,27 @@ internal sealed class HubEngine
         {
             lock (_gate) SendErrorLocked(session, envelope.Id, ErrorCodes.BadRequest, "data doesn't match the message type: " + e.Message);
             return Task.CompletedTask;
+        }
+    }
+
+    private async Task PartyAsync(HubSession session, string deviceId, Envelope envelope)
+    {
+        try
+        {
+            var reply = await Party!.HandleAsync(deviceId, envelope).ConfigureAwait(false);
+            lock (_gate)
+            {
+                if (reply is null) ReplyOkLocked(session, envelope.Id);
+                else ReplyOkLocked(session, envelope.Id, reply);
+            }
+        }
+        catch (HubRequestException e)
+        {
+            lock (_gate) SendErrorLocked(session, envelope.Id, e.Code, e.Message, e.Reason);
+        }
+        catch (JsonException e)
+        {
+            lock (_gate) SendErrorLocked(session, envelope.Id, ErrorCodes.BadRequest, "data doesn't match the message type: " + e.Message);
         }
     }
 
@@ -360,9 +406,11 @@ internal sealed class HubEngine
                 States = _states.Select(kv => new DeviceStateEntry { DeviceId = kv.Key, State = kv.Value }).ToList(),
                 ActiveDeviceId = _activeDeviceId,
             },
-            Features = [HubFeatures.Library],
+            Features = Party is { IsPossible: true } ? [HubFeatures.Library, HubFeatures.Sync, HubFeatures.Party] : [HubFeatures.Library, HubFeatures.Sync],
         };
         SendLocked(session, Envelope.Create(MessageTypes.Welcome, welcome, re: envelope.Id));
+        Party?.CameBack(device.Id);
+        _sync.CameBack(device.Id);
         BroadcastLocked(Envelope.Create(MessageTypes.DeviceUpdated, new DeviceUpdatedData { Device = ViewLocked(device) }), except: device.Id);
         _log.LogInformation("{Name} connected from {Source}", device.Name, session.Source);
     }
@@ -442,6 +490,36 @@ internal sealed class HubEngine
         if (_activeDeviceId == id) return;
         _activeDeviceId = id;
         BroadcastLocked(Envelope.Create(MessageTypes.ActiveChanged, new ActiveChangedData { DeviceId = id }), except: null);
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
+    // Playing in sync
+
+    private void SyncLocked(HubSession session, Envelope envelope)
+    {
+        var id = session.DeviceId!;
+        switch (envelope.Type)
+        {
+            case MessageTypes.SyncStart:
+                ReplyOkLocked(session, envelope.Id, new SyncChangedData { Sync = _sync.Start(id, envelope.DataAs<SyncStartData>() ?? throw Validation.Bad("sync.start needs data")) });
+                return;
+            case MessageTypes.SyncJoin:
+                ReplyOkLocked(session, envelope.Id, new SyncChangedData { Sync = _sync.Join(id, envelope.DataAs<SyncStartData>() ?? new SyncStartData()) });
+                return;
+            case MessageTypes.SyncLeave:
+                _sync.Leave(id);
+                break;
+            case MessageTypes.SyncSet:
+                _sync.Set(id, envelope.DataAs<SyncSetData>() ?? throw Validation.Bad("sync.set needs data"));
+                break;
+            case MessageTypes.SyncQueue:
+                _sync.SetQueue(id, envelope.DataAs<SyncQueueData>() ?? throw Validation.Bad("sync.queue needs data"));
+                break;
+            case MessageTypes.SyncReport:
+                _sync.Report(id, envelope.DataAs<SyncReportData>() ?? throw Validation.Bad("sync.report needs data"));
+                break;
+        }
+        ReplyOkLocked(session, envelope.Id);
     }
 
     // -----------------------------------------------------------------------------------------------------------
@@ -624,11 +702,13 @@ internal sealed class HubEngine
         _states.Remove(id);
         if (_activeDeviceId == id) SetActiveLocked(null);
         FailPendingForLocked(id, ErrorCodes.NotFound, "the device was removed");
+        Party?.Removed(id);
         if (_online.Remove(id, out var session))
         {
             SendLocked(session, Envelope.Create(MessageTypes.Revoked, new RevokedData { Reason = reason }));
             CloseLocked(session, CloseCodes.Revoked, "revoked");
         }
+        _sync.Leave(id);
         BroadcastLocked(Envelope.Create(MessageTypes.DeviceRemoved, new DeviceRemovedData { DeviceId = id }), except: null);
         SaveLocked();
         _log.LogInformation("Removed {Name} ({DeviceId}): {Reason}", device.Name, id, reason);
@@ -642,6 +722,8 @@ internal sealed class HubEngine
         device.LastSeenAt = Math.Max(device.LastSeenAt, lastSeen);
         _dirty = true;
         FailPendingForLocked(id, ErrorCodes.TargetOffline, $"{device.Name} went offline");
+        Party?.WentAway(id);
+        _sync.WentAway(id);
         if (_states.TryGetValue(id, out var state) && state.IsPlaying)
         {
             // A device that disappears while playing counts as paused where it was last heard from.
@@ -701,6 +783,7 @@ internal sealed class HubEngine
             }
             foreach (var (key, entry) in _dedupe.Where(kv => kv.Value.ExpiresAt <= now).ToList()) _dedupe.Remove(key);
             _pairing.Sweep(now);
+            _sync.Sweep();
             if (_options.PairingCodeWhenEmpty && _devices.Count == 0 && !_pairing.HasActiveCode(now))
             {
                 var (code, expiresAt) = _pairing.Create(now);
@@ -709,6 +792,7 @@ internal sealed class HubEngine
             if (_dirty && now - _lastSave >= 60_000) SaveLocked(); // last-seen times; pairing and removal save at once
             if (_library.Dirty && now - _lastLibrarySave >= 5_000) SaveLibraryLocked();
         }
+        Party?.Sweep();
         if (created is not null) PairingCodeCreated?.Invoke(created, "hub (no device paired yet)");
     }
 

@@ -99,7 +99,7 @@ private final class Slot {
 /// - The periodic time observer is attached only while the active player is playing or buffering,
 ///   so a paused or idle engine schedules no work at all.
 @MainActor
-public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, ConfigurableAudioEngine, DurationReportingEngine, SongAdjustingEngine {
+public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, ConfigurableAudioEngine, DurationReportingEngine, SongAdjustingEngine, TimedPlaybackEngine {
     /// Curve, gapless albums and play/pause fades. One for the app; `PlaybackSystem` keeps it in step with settings.
     public static var style = CrossfadeStyle()
     /// Flow: the transition after a song (nil: the crossfade setting as before). Set by `PlaybackSystem`.
@@ -215,6 +215,13 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private var fading: Slot?
     private var slots: [Slot] { [active, standby, fading].compactMap { $0 } }
 
+    /// Playing in sync (the extension at the end of this file): songs start when they are told to.
+    public var inTime = false { didSet { if inTime != oldValue { inTimeChanged() } } }
+    private var timedStart: Task<Void, Never>?
+    private var cueCount = 0
+    /// What holds for this engine: nothing of it while it plays in sync.
+    private var ownStyle: CrossfadeStyle { inTime ? CrossfadeStyle(fadeOnPause: false, skipSilence: false) : Self.style }
+
     private var wantsToPlay = false
     private var loadGeneration = 0
     private var isLoading = false
@@ -296,6 +303,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         try Task.checkCancellation()
         onTransportCommand?(autoplay ? .play : .pause)
         loadGeneration += 1
+        timedStart?.cancel()
         let generation = loadGeneration
         func ensureCurrent() throws {
             guard generation == loadGeneration, !Task.isCancelled else {
@@ -415,7 +423,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         } else if Self.isExpired(active.stream) {
             // Resuming after a long pause: the URL is stale, fetch a fresh one before AVPlayer hits a 403.
             recover(reason: "Stream expired", countsAsFailure: false)
-        } else if Self.style.fadeOnPause {
+        } else if ownStyle.fadeOnPause {
             pauseRamp?.cancel()
             if active.player.rate == 0 { active.fade = 0; applyVolumes() }
             active.player.play()
@@ -427,10 +435,11 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
     public func pause() {
         onTransportCommand?(.pause)
+        timedStart?.cancel()
         wantsToPlay = false
         finishFade()
         cancelStallWatch()
-        if Self.style.fadeOnPause, active.player.rate > 0, !isLoading, !isRecovering {
+        if ownStyle.fadeOnPause, active.player.rate > 0, !isLoading, !isRecovering {
             let slot = active
             ramp(slot, to: 0, over: 0.3) { [weak self] in
                 guard let self, !self.wantsToPlay else { return }
@@ -464,6 +473,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
     public func stop() {
         onTransportCommand?(.stop)
+        timedStart?.cancel()
         loadGeneration += 1
         hasFailed = false
         wantsToPlay = false
@@ -506,7 +516,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
 
     /// Where a song played from its start begins: where the listener set it, else with Skip Silence where its sound does.
     private func introStart(of slot: Slot) -> TimeInterval {
-        ownStart(of: slot) ?? (Self.style.skipSilence ? slot.silence?.introSkip ?? 0 : 0)
+        ownStart(of: slot) ?? (ownStyle.skipSilence ? slot.silence?.introSkip ?? 0 : 0)
     }
 
     public func prepareNext(_ track: Track?) {
@@ -790,7 +800,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         slot.silenceTask?.cancel()
         slot.silenceTask = nil
         slot.silence = nil
-        guard Self.style.skipSilence, let track = slot.track, let stream = slot.stream, let item = slot.item else { return }
+        guard ownStyle.skipSilence, let track = slot.track, let stream = slot.stream, let item = slot.item else { return }
         let key = SilenceAnalyzer.key(for: track, stream: stream)
         if let known = SilenceAnalyzer.shared.cached(key) {
             setSilence(known, slot: slot, item: item, late: false)
@@ -854,7 +864,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private func effectiveEnd(of slot: Slot) -> TimeInterval? {
         guard let d = duration(of: slot) else { return nil }
         if let end = ownEnd(of: slot) { return min(d, end) }
-        if Self.style.skipSilence, let end = slot.silence?.endTime(duration: d) { return min(d, end) }
+        if ownStyle.skipSilence, let end = slot.silence?.endTime(duration: d) { return min(d, end) }
         return d
     }
 
@@ -975,7 +985,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             diag("flow", "the song ended before the transition started: the next song follows from its start")
             cancelFlowStart()
         }
-        if wantsToPlay, let standby, let next = nextTrack, standby.track?.id == next.id, standby.isUsable {
+        if !inTime, wantsToPlay, let standby, let next = nextTrack, standby.track?.id == next.id, standby.isUsable {
             // Near-gapless: the next item is already buffered in the standby player.
             let old = active
             active = standby
@@ -1899,6 +1909,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         if active.item?.status == .readyToPlay, t > 0 { active.lastGoodTime = t }
         emit(.time(current: t, duration: duration))
         maybePreloadStandby()
+        // The next song starts with the other devices.
+        guard !inTime else { return }
         maybeStartFlow()
         maybeStartCrossfade()
     }
@@ -1923,5 +1935,112 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     /// Runs the same path as a mid-track HTTP 403: re-resolve and resume at the last good position.
     func simulateStreamFailure(_ message: String = "HTTP 403 (simulated)", connection: Bool = false) {
         itemFailed(active, message: message, connection: connection)
+    }
+}
+
+// MARK: - Playing in sync with other devices (`TimedPlaybackEngine`)
+
+extension AVPlaybackEngine {
+    private func inTimeChanged() {
+        timedStart?.cancel()
+        timedStart = nil
+        guard inTime else {
+            for slot in slots { slot.player.automaticallyWaitsToMinimizeStalling = true }
+            if active.player.rate > 0 { applyTempo(to: active) }
+            return
+        }
+        finishFade()
+        dropFlowPlan()
+        // The whole song, its quiet start and ending included.
+        for slot in slots {
+            slot.silenceTask?.cancel()
+            slot.silenceTask = nil
+            guard slot.silence != nil else { continue }
+            slot.silence = nil
+            slot.item?.forwardPlaybackEndTime = .invalid
+            applyOwnEnd(to: slot)
+            clampEnd(of: slot)
+        }
+    }
+
+    public func cue(at seconds: TimeInterval) async -> Bool? {
+        timedStart?.cancel()
+        guard !isLoading else { return nil }
+        let slot = active, generation = loadGeneration
+        cueCount += 1
+        let mine = cueCount
+        func isCurrent() -> Bool { !Task.isCancelled && mine == cueCount && generation == loadGeneration && slot === active }
+        wantsToPlay = false
+        // It just gets a fresh stream, which is all it needs.
+        while isRecovering {
+            try? await Task.sleep(for: .milliseconds(100))
+            guard isCurrent() else { return nil }
+        }
+        guard let item = slot.item, item.status != .failed, !hasFailed, !Self.isExpired(slot.stream) else { return false }
+        finishFade()
+        cancelStallWatch()
+        pauseRamp?.cancel()
+        slot.player.pause()
+        slot.fade = 1
+        applyVolumes()
+        // It starts at a moment of the device's clock, so it must not wait for more data by itself.
+        slot.player.automaticallyWaitsToMinimizeStalling = false
+        if item.audioTimePitchAlgorithm != .spectral { item.audioTimePitchAlgorithm = .spectral }
+        slot.lastGoodTime = seconds
+        noteOwnEnd(slot, at: seconds)
+        while item.status != .readyToPlay || slot.player.status != .readyToPlay {
+            try? await Task.sleep(for: .milliseconds(30))
+            guard isCurrent() else { return nil }
+            if isRecovering { return await cue(at: seconds) }
+            if slot.item !== item || item.status == .failed || hasFailed { return false }
+        }
+        let at = slot.player.currentTime().seconds
+        if !(at.isFinite && abs(at - seconds) < 0.002) {
+            // Fine steps: 600 to the second would already be 1.7 ms.
+            await slot.player.seek(to: CMTime(seconds: seconds, preferredTimescale: 48_000), toleranceBefore: .zero, toleranceAfter: .zero)
+            guard isCurrent() else { return nil }
+        }
+        guard slot.item === item, item.status == .readyToPlay else { return false }
+        if slot.player.rate == 0 { _ = await slot.player.preroll(atRate: 1) }
+        return isCurrent() ? slot.item === item : nil
+    }
+
+    public func play(at seconds: TimeInterval, in delay: TimeInterval) {
+        timedStart?.cancel()
+        // Taken first: getting the audio session may take a while.
+        let wait = max(0.01, delay)
+        let start = CMTimeAdd(CMClockGetTime(CMClockGetHostTimeClock()), CMTime(seconds: wait, preferredTimescale: 1_000_000_000))
+        onTransportCommand?(.play)
+        wantsToPlay = true
+        guard !isLoading, !isRecovering, !hasFailed else { return }
+        guard let item = active.item, item.status == .readyToPlay, active.player.status == .readyToPlay else {
+            // Its stream died since it was cued. The song comes back where it was, and then catches up with the others.
+            return recover(reason: "Not ready to start", countsAsFailure: false)
+        }
+        let slot = active
+        slot.player.automaticallyWaitsToMinimizeStalling = false
+        // Prerolled where it was cued: started from there (an item time would seek again).
+        slot.player.setRate(1, time: .invalid, atHostTime: start)
+        timedStart = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait + 0.4))
+            guard !Task.isCancelled, let self, slot === self.active, slot.item === item, self.wantsToPlay else { return }
+            let now = slot.player.currentTime().seconds
+            let due = seconds + CMTimeGetSeconds(CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), start))
+            diag("sync", String(format: "in sync from %.2f s, %+.0f ms late", seconds, (due - now) * 1000))
+            // Short of data it waits again instead of stopping.
+            slot.player.automaticallyWaitsToMinimizeStalling = true
+            self.emitCurrentState()
+        }
+    }
+
+    public var preciseTime: TimeInterval? {
+        guard !isLoading, !isRecovering, active.player.timeControlStatus == .playing else { return nil }
+        let t = active.player.currentTime().seconds
+        return t.isFinite ? t : nil
+    }
+
+    public func bend(_ rate: Double) {
+        guard inTime, active.player.rate > 0 else { return }
+        active.player.rate = Float(rate)
     }
 }

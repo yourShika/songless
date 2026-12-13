@@ -655,7 +655,7 @@ public sealed partial class SettingsPage : Page
     };
 
     /// <summary>A category row: icon, title and summary, a chevron; the whole row opens the page.</summary>
-    private static Button NavCard(string glyph, string title, string caption, Action open)
+    internal static Button NavCard(string glyph, string title, string caption, Action open)
     {
         var grid = Card(glyph, title, caption, new FontIcon { Glyph = "", FontSize = 12 });
         grid.Background = null;
@@ -676,7 +676,7 @@ public sealed partial class SettingsPage : Page
         return button;
     }
 
-    private static ToggleSwitch Toggle(bool on, Action<bool> changed, string id)
+    internal static ToggleSwitch Toggle(bool on, Action<bool> changed, string id)
     {
         var toggle = new ToggleSwitch { IsOn = on, OnContent = T("On"), OffContent = T("Off"), MinWidth = 0 };
         AutomationProperties.SetAutomationId(toggle, id);
@@ -684,7 +684,7 @@ public sealed partial class SettingsPage : Page
         return toggle;
     }
 
-    private static ComboBox Combo(IReadOnlyList<(string Tag, string Text)> options, string selected, Action<string> changed, string id)
+    internal static ComboBox Combo(IReadOnlyList<(string Tag, string Text)> options, string selected, Action<string> changed, string id)
     {
         var combo = new ComboBox { MinWidth = 200 };
         AutomationProperties.SetAutomationId(combo, id);
@@ -766,7 +766,7 @@ public sealed partial class SettingsPage : Page
 
     // MARK: Pieces
 
-    private static Grid Card(object icon, string title, string caption, FrameworkElement? right, string? id = null)
+    internal static Grid Card(object icon, string title, string caption, FrameworkElement? right, string? id = null)
     {
         var grid = new Grid { Style = Ui.Style("OpenMusicCardGridStyle") };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

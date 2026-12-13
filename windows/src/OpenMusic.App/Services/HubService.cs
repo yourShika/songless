@@ -98,8 +98,15 @@ public sealed partial class HubService
     public HubCredentials? Credentials => _credentials;
     public bool IsPaired => _credentials is not null;
     public HubConnectionState State => _client?.State ?? HubConnectionState.Stopped;
+    /// <summary>The connection was made anew, or given up (null).</summary>
+    internal event Action<HubClient?>? ClientChanged;
+
     public bool IsConnected => State == HubConnectionState.Connected;
-    public string? DeviceId => _credentials?.DeviceId;
+    public string? DeviceId =>
+#if DEBUG
+        TestDevices is not null ? "pc" :
+#endif
+        _credentials?.DeviceId;
     public string HubName => _client?.Hub?.Name ?? _credentials?.HubName ?? "";
     public SonglessHub? Host => _host;
     public string? HostError { get; private set; }
@@ -111,7 +118,11 @@ public sealed partial class HubService
     /// <summary>Why the last command or transfer failed, for the Devices list.</summary>
     public string? LastError { get; private set; }
 
-    public IReadOnlyList<H.DeviceView> Devices => _client?.Devices ?? [];
+    public IReadOnlyList<H.DeviceView> Devices =>
+#if DEBUG
+        TestDevices ??
+#endif
+        _client?.Devices ?? [];
     public IReadOnlyList<H.DeviceView> OtherDevices => [.. Devices.Where(d => d.Id != DeviceId)];
     public string? ActiveDeviceId => _client?.ActiveDeviceId;
 
@@ -168,7 +179,8 @@ public sealed partial class HubService
 #if DEBUG
         _testRemote is { } test ? test.Device :
 #endif
-        ActiveDeviceId is { } id && id != DeviceId && Devices.FirstOrDefault(d => d.Id == id) is { Online: true } d && StateOf(id)?.Track is not null ? d : null;
+        // In sync this PC plays the same: the bar is its own.
+        App.Services?.Sync?.IsActive != true && ActiveDeviceId is { } id && id != DeviceId && Devices.FirstOrDefault(d => d.Id == id) is { Online: true } d && StateOf(id)?.Track is not null ? d : null;
 
     public double LivePosition(H.PlaybackState state) => (_client?.LivePositionMs(state) ?? state.LivePositionMs(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())) / 1000.0;
 
@@ -374,6 +386,7 @@ public sealed partial class HubService
         });
         client.Diagnostic += message => Log.Info($"hub: {message}");
         _client = client;
+        ClientChanged?.Invoke(client);
         client.Start();
     }
 
@@ -382,6 +395,7 @@ public sealed partial class HubService
         if (_client is { } client)
         {
             _client = null;
+            ClientChanged?.Invoke(null);
             _library?.Close();
             _library = null;
             _libraryTimer.Stop();
@@ -519,7 +533,7 @@ public sealed partial class HubService
     }
 
     /// <summary>Hub log lines into the app log (the hub logs no tokens).</summary>
-    private sealed class LogBridge : ILoggerFactory, ILoggerProvider
+    internal sealed class LogBridge : ILoggerFactory, ILoggerProvider
     {
         public ILogger CreateLogger(string categoryName) => new Logger(categoryName.StartsWith("Songless", StringComparison.Ordinal));
         public void AddProvider(ILoggerProvider provider) { }
@@ -900,6 +914,7 @@ public sealed partial class HubService
     /// <summary>Moves playback from one device to another at the live position; the first pauses.</summary>
     public async Task<bool> TransferAsync(string from, string to)
     {
+        if (App.Services.Sync is { } sync && await sync.InsteadOfTransferAsync(from, to) is { } done) return done;
         if (from == DeviceId)
         {
             _lastPublished = "";

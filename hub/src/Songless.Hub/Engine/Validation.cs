@@ -193,6 +193,9 @@ internal static class Validation
             case CommandKinds.QueueRemove:
                 if (command.Index is not { } place || place < 0) throw Bad($"{command.Kind} needs index ≥ 0");
                 return new HubCommand { Kind = command.Kind, Index = place, Track = Track(command.Track) };
+            case CommandKinds.SyncJoin:
+            case CommandKinds.SyncLeave:
+                return new HubCommand { Kind = command.Kind };
             default:
                 throw Bad($"unknown command kind '{command.Kind}'");
         }

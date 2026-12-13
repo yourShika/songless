@@ -60,6 +60,8 @@ extension PlayerController {
     }
 
     private func adjustment(of track: Track) -> SongAdjustment {
+        // In sync every device plays the song as it is.
+        if isInSync { return .none }
         let key = track.settingsID
         return SongAdjustment(tempo: songSettings.tempos[key] ?? songSettings.sessionTempo, trim: songSettings.trims[key] ?? .none)
     }
@@ -69,7 +71,7 @@ extension PlayerController {
         return provider(for: track.provider)?.playbackEngine is any SongAdjustingEngine
     }
 
-    private func adjustmentsDidChange() {
+    func adjustmentsDidChange() {
         for engine in adjustingEngines { engine.adjustmentsChanged() }
         noteOwnEnd(at: currentTime)
         songSettingsChanged()
@@ -80,7 +82,7 @@ extension PlayerController {
     // MARK: Tempo
 
     /// The song playing now can play at another tempo (not on Spotify Connect, where Spotify's own app plays).
-    public var canSetTempo: Bool { adjusts(currentEntry?.track) }
+    public var canSetTempo: Bool { !isInSync && adjusts(currentEntry?.track) }
 
     /// The tempo of the song playing now: the one remembered for it, else the one set for now, which holds for every
     /// song until it is reset or the app is closed.
@@ -137,7 +139,7 @@ extension PlayerController {
 
     /// The start and end of the song playing now, as far as they hold for its length.
     public var currentTrim: SongTrim {
-        guard let track = currentEntry?.track else { return .none }
+        guard !isInSync, let track = currentEntry?.track else { return .none }
         return trim(of: track).fitted(to: duration)
     }
 

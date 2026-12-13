@@ -63,6 +63,11 @@ final class HubSession {
         let track: HubTrack
     }
 
+    /// Guests wish for songs (PartySession.swift).
+    let party = PartySession()
+    /// Several devices play the same song at the same time (SyncSession.swift).
+    let sync = SyncSession()
+
     @ObservationIgnored private(set) weak var model: AppModel?
     @ObservationIgnored private var changeHandler: UUID?
     @ObservationIgnored private var publishTask: Task<Void, Never>?
@@ -175,6 +180,8 @@ final class HubSession {
             self?.publishNow()
             self?.takeOver()
             if let client { library?.connected(client) }
+            self?.party.connected()
+            self?.sync.connected()
         }
         client.onLibraryChanged = { [weak client] change in
             if let client { library?.changed(change, client) }
@@ -194,6 +201,10 @@ final class HubSession {
             try? Keychain.storeCodable(credentials, for: Self.credentialsKey)
         }
         self.client = client
+        if let model {
+            party.attach(client, model: model)
+            sync.attach(client, model: model)
+        }
         endedReason = nil
         publishNow()
         updateConnection()
@@ -235,6 +246,8 @@ final class HubSession {
         }
         client?.stop()
         client = nil
+        party.detach()
+        sync.detach()
         selectedRemote = nil
         Keychain.set(nil, for: Self.credentialsKey)
     }
@@ -242,6 +255,8 @@ final class HubSession {
     private func revoked(_ reason: String) {
         let name = client?.credentials.hubName ?? ""
         client = nil
+        party.detach()
+        sync.detach()
         selectedRemote = nil
         Keychain.set(nil, for: Self.credentialsKey)
         endedReason = String(localized: "\(name) removed this iPhone. Pair again to use it.", bundle: .app)
@@ -276,7 +291,8 @@ final class HubSession {
     /// The device shown and controlled from here: the active one while it plays, the one picked in Devices, or the one
     /// whose player is open. Nil while this iPhone plays itself.
     var remote: Remote? {
-        guard let model, !model.player.isPlaying else { return nil }
+        // In sync this iPhone plays the same: the player is its own.
+        guard let model, !model.player.isPlaying, !sync.isActive else { return nil }
         return remoteCandidate
     }
 
@@ -348,6 +364,7 @@ final class HubSession {
         }
         busyDevice = target
         defer { busyDevice = nil }
+        if let done = await sync.insteadOfTransfer(from: source, to: target) { return done }
         do {
             _ = try await client.transfer(from: source, to: target)
             selectedRemote = target == me ? nil : target
@@ -418,6 +435,7 @@ final class HubSession {
             wasPlaying = playing
             updateConnection()
         }
+        party.playerChanged(change)
         schedulePublish()
     }
 
@@ -425,7 +443,7 @@ final class HubSession {
     /// transfer started it, where the hub pauses the source itself).
     private func startedPlaying() {
         selectedRemote = nil
-        guard runningCommands == 0, let client else { return }
+        guard runningCommands == 0, !sync.isActive, let client else { return }
         guard client.connectionState == .connected else { return startedUnconnected = Date() }
         guard let candidate = remoteCandidate, candidate.state.isPlaying else { return }
         let target = candidate.device.id
@@ -563,7 +581,7 @@ final class HubSession {
             case .playing:
                 // Loading took a moment: catch up to where the song is now.
                 let target = Double(client.startPositionMs(command)) / 1000
-                if play, abs(target - player.currentTime) > 1.5 { player.seek(to: target) }
+                if play, !player.isInSync, abs(target - player.currentTime) > 1.5 { player.seek(to: target) }
                 publishNow(force: true)
                 return .success
             case .paused where !play:

@@ -236,12 +236,21 @@ public sealed partial class QueueRow : ObservableObject
         Artist = entry.Track.ArtistLine;
         Artwork = entry.Track.Artwork?.Url(120);
         DurationText = Format.Time(entry.Track.Duration);
+        Wish = App.Services.Party?.WishLabel(entry.Uid) ?? "";
     }
 
     public QueueEntry Entry { get; }
     public string Title { get; }
     public string Artist { get; }
-    public override string ToString() => Artist.Length > 0 ? $"{Title}, {Artist}" : Title;
+
+    /// <summary>"Wish from Anna": a party's guest wished for it. Empty for every other song.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WishVisibility))]
+    public partial string Wish { get; set; }
+
+    public Microsoft.UI.Xaml.Visibility WishVisibility => Wish.Length > 0 ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+
+    public override string ToString() => Wish.Length > 0 ? $"{Title}, {Artist}, {Wish}" : Artist.Length > 0 ? $"{Title}, {Artist}" : Title;
     public Uri? Artwork { get; }
     public string DurationText { get; }
     /// <summary>Shuffle &amp; Discover's songs carry a sparkle.</summary>

@@ -720,6 +720,7 @@ private struct QueueRow<Handle: Gesture>: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     // Shuffle & Discover put this song in, it isn't from the playlist.
                     if entry.isDiscovery { DiscoveryBadge().foregroundStyle(.white.opacity(0.85)) }
+                    WishBadge(entry: entry.uid)
                     Text(entry.track.artistLine).font(.subheadline).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                 }
             }

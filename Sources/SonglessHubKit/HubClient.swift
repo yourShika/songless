@@ -80,6 +80,13 @@ public final class HubClient {
     @ObservationIgnored public var onLibraryChanged: (@MainActor (HubLibraryChanged) -> Void)?
     /// Whether the connected hub keeps shared records.
     public private(set) var hasLibrary = false
+    /// What the connected hub can do beyond the core (`HubFeature`).
+    public private(set) var features: Set<String> = []
+    /// The party of this device on the hub (section 7b, HubParty.swift).
+    @ObservationIgnored public var onParty: (@MainActor (HubPartyEvent) -> Void)?
+    /// Who plays in sync now (section 7c, HubSync.swift); nil: nobody.
+    public internal(set) var sync: HubSyncState?
+    @ObservationIgnored public var onSync: (@MainActor (HubSyncState?) -> Void)?
 
     @ObservationIgnored private let transport: any HubTransport
     @ObservationIgnored private let options: Options
@@ -361,6 +368,9 @@ public final class HubClient {
         self.states = states
         activeDeviceId = welcome.snapshot.activeDeviceId
         hasLibrary = welcome.features?.contains(HubFeature.library) == true
+        features = Set(welcome.features ?? [])
+        // When somebody plays together, the hub says so next.
+        sync = nil
         connectionState = .connected
         failures = 0
         lookedAt = nil
@@ -438,7 +448,7 @@ public final class HubClient {
             diagnostic("this device was removed from the hub: \(envelope.data(as: RevokedData.self)?.reason ?? "")")
         default:
             // Newer hubs may send types this client doesn't know.
-            break
+            if !dispatchSync(envelope) { dispatchParty(envelope) }
         }
     }
 
@@ -547,6 +557,10 @@ public final class HubClient {
             clockOffsetMs = offset
         }
         return rtt
+    }
+
+    func request<T: Encodable>(_ type: String, data: T?) async throws -> HubEnvelope {
+        try await request(type, data: data, timeout: options.requestTimeout)
     }
 
     private func request<T: Encodable>(_ type: String, data: T?, timeout: TimeInterval) async throws -> HubEnvelope {

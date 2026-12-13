@@ -471,6 +471,126 @@ a new kind of data is a new collection there and needs nothing from the hub. Bot
   its folder again when it is restored. Places of deleted folders go when the collection is full.
 - A `place` with neither `folder` nor `pinned` is removed.
 
+## 7b. Party (guests wish for songs)
+
+A hub that can serve a party says so with `"party"` in `welcome.features`. Then a paired device that can't serve a page
+itself (the iPhone) may open one: the hub serves a small page to guests in the same Wi-Fi, who need no app and no
+account; the device searches, plays and decides. The Windows app serves the same page itself, without a hub. One party at
+a time; its messages go only between the hub and the device that opened it.
+
+| Type | `data` | Reply `ok` data | Errors |
+| --- | --- | --- | --- |
+| `party.open` | `{ options: PartyOptions, now?: PartyNow }` | `{ party: PartyState }`. Again from the same device: its party goes on | `partyBusy` (another device's), `partyUnavailable` (no private network, no free port) |
+| `party.update` | `{ now?: PartyNow, options?: PartyOptions }` | none | `noParty`, `badRequest` |
+| `party.act` | `{ action: accept \| decline \| remove \| block \| unblock, id }` (a wish's id, or a guest's for the last two) | none | `noParty`, `notFound` |
+| `party.result` | `{ searchId, tracks?: [Track] }` (without `tracks`: the search failed) | none | `noParty` |
+| `party.close` | none | none | `noParty` |
+
+| From the hub | `data` | When |
+| --- | --- | --- |
+| `party.changed` | `{ party: PartyState }` | A guest came or went, a wish, a vote, the options; also after the device's `welcome` |
+| `party.search` | `{ searchId, query }` | A guest searches. Answer with `party.result` within 20 s |
+| `party.ended` | `{ reason: host \| time \| hostAway \| stopped }` | It is over; everything about it is gone |
+
+- `PartyOptions`: `approve` (a wish needs the host's OK; default false), `limit` (open wishes per guest, 0 for none;
+  default 3), `votes` (default true), `hours` (1–24, default 6).
+- `PartyNow`: what guests see: `{ current?: PartyQueueEntry, isPlaying, queue: [PartyQueueEntry] }` (at most 150), each
+  entry `{ track, wishId? }`. The hub reads from it whether a wish plays, was played or was taken out.
+- `PartyState`: `{ url, otherUrls, options, endsAt, guests: [{ id, name, here, blocked, open }], wishes: [{ id, guestId,
+  guest, track, status, votes, at }] }`; `status` is `waiting`, `queued`, `playing`, `played`, `declined`, `removed` or
+  `withdrawn`. The device puts a `queued` wish into its queue itself and takes a `removed` or `withdrawn` one out.
+- A device that drops off keeps its party for 15 minutes; a removed device's ends at once.
+
+### The page
+
+Plain HTTP on its own port (7847, or one of the next four), open only while the party runs. The address carries the
+party's key (128 random bits) after `#`, so it is never sent in a URL or logged; the page sends it as `X-Party`, and the
+guest's own key (from joining) as `X-Guest`. No cookies.
+
+| Request | Body | Answer |
+| --- | --- | --- |
+| `GET /`, `/party.js`, `/party.css`, `/icon.svg` | | The page. It knows nothing without the key |
+| `POST /api/join` | `{ name }` | `{ key, name }` |
+| `GET /api/state?v=N` | | What plays, the next 30 songs, own wishes; waits up to 25 s for something newer than `v` |
+| `POST /api/search` | `{ query }` | `{ songs }`, each with a `ref` that only this party understands |
+| `POST /api/wish` | `{ ref }` | `{ status: queued \| waiting \| vote }` |
+| `POST /api/vote` | `{ wish, on }` | 204 |
+| `POST /api/withdraw` | `{ wish }` | 204 |
+
+Refusals are `{ error }`: `ended` (410), `link`, `join` (401), `blocked` (403), `slow` (429), `search` (502), `bad`,
+`name` (400), else 409 (`full`, `limit`, `already`, `declined`, `gone`).
+
+- Connections from outside private networks are dropped before they are read, whatever the router forwards. `Host` must
+  be a private IP literal with the party's port (DNS rebinding); another site's `Origin` or `Sec-Fetch-Site` is refused.
+- Nothing else of the hub is on that port, and the page reaches nothing of the library, the devices or the settings.
+  Guests see titles, artists and https pictures, never a service's song ids.
+- Limits: 50 guests, names of 24 characters, searches of 2–100, bodies of 4 KB, 20 open wishes per guest at most and 100
+  in all, per address 20 joins in 10 minutes and 10 wrong keys a minute, 20 searches a minute for everyone together
+  (the same words are answered from memory for 30 minutes).
+- A blocked guest can't come back under another name from the same address. Names, wishes and votes live in memory only
+  and are gone with the end: by the host, after the chosen hours, or when the hub stops.
+
+## 7c. Playing in sync
+
+Paired devices can play the same song at the same time. A hub that can do it says so with `"sync"` in
+`welcome.features`; with an older one, show nothing of it. The hub keeps the queue, the song, the place and the moment;
+every device loads the songs itself with its own account. No sound passes through the hub. One group at a time, with up
+to 16 devices; it starts only when somebody asks for it.
+
+| Type | `data` | Reply `ok` data | Errors |
+| --- | --- | --- | --- |
+| `sync.start` | `{ queue, index, positionMs, isPlaying, repeat?, delayMs, private? }` | `{ sync: SyncState }` | `syncBusy` (others play together: join them), `badRequest` |
+| `sync.join` | `{ delayMs, private? }` | `{ sync: SyncState }` with the queue. A member may ask again | `noSync` |
+| `sync.leave` | none | none | |
+| `sync.set` | `{ baseRev?, queue?, index?, positionMs?, isPlaying?, repeat? }`: another song or place, play or pause, for everyone; what isn't there stays | none | `noSync`, `syncStale`, `badRequest` |
+| `sync.queue` | `{ baseRev, queue, index, repeat? }`: the queue around the song changed, it plays on. `baseRev`: the `queueRev` it was made from | none | `noSync`, `syncStale`, `badRequest` |
+| `sync.report` | `{ rev, status: loading \| ready \| cannot, reason?, delayMs, private? }`: how this device gets on with cue `rev`; again when `delayMs` or `private` changes | none | `noSync` |
+
+The hub sends `sync.changed` `{ sync: SyncState | null }` to **every** device at each change, and after the `welcome`
+when a group is open. `null`: nobody plays together any more.
+
+`SyncState`: `{ id, seq, rev, phase, index, positionMs, at?, repeat, queueRev, queue?, track?, lead, members }`.
+
+- `seq` grows with every state sent: drop one that isn't newer than the last one read. `rev` grows with every cue (another
+  song or place, play, pause); reports and a `baseRev` that belong to an older one don't count.
+- `queue` comes only to members, and only when they don't have this `queueRev` yet (at most 500 songs).
+- `members`: `[{ deviceId, status, reason?, delayMs, private? }]`; `status` is `loading`, `ready`, `cannot` (`reason`: `service`,
+  `notTimed`, `otherVersion`, `failed`; it waits for the next song) or `away` (not connected; back in when it returns
+  within 5 minutes). When all of them are away (the hub's own network was gone) the timeline runs on as the devices play
+  on; it doesn't turn to `paused`.
+- `private` is true while that device is in a Private Session. As long as one member's is, **no** member remembers what
+  the group plays: no history, statistics, earlier queue, shared records Songless writes by itself, nor a Discord status.
+- `lead` is the member that fills the queue up (Autoplay). The others don't, or the songs would come twice.
+
+One cue:
+
+1. `phase: cueing`: the song at `index` is to play from `positionMs`. Every member loads it, stands at that place without
+   a sound and reports `ready` (or `cannot`).
+2. When all of them have answered, or 6 s after the first `ready`, the hub sends `phase: playing` with `at`, 400 ms ahead
+   and in hub time: `positionMs` is **heard** at `at`. A device that gets ready later comes in at
+   `positionMs + (hubNow − at)`.
+3. `phase: paused`: everyone stands still at `positionMs`.
+
+A cue for the place where the song was cued before is a cue all the same (back to 0:00, Repeat One): once started, the
+song isn't there any more.
+
+At the end of a song, every device sends `sync.set` with the next `index` and `baseRev`; the first one counts, the others
+get `syncStale` and follow the next `sync.changed`. When nobody reports anything the hub itself goes on 8 s after the
+song's length. A song nobody can play is skipped.
+
+**The clocks.** `ping`s give the offset: `serverTime − (sent + received) / 2` on a clock of the device's own that never
+jumps. Take several, keep the faster half and use their median (`SyncClock`): about five before the start, then one every
+5 s. `delayMs` (the listener's setting for a speaker that sounds late) makes the device play that much ahead; the others
+only see it.
+
+**Staying together.** Four times a second compare the place with `positionMs + hubNow − at + delayMs` (`SyncCorrector`).
+Under 40 ms: nothing. More: play at most 2 % faster or slower until it fits, or hop when the player can't change its
+speed without a gap (Windows). Over 800 ms (Windows: 400): jump. What would move the songs' lengths apart rests meanwhile
+on every device: crossfades, Flow, Skip Silence, a song's own tempo and its own start and end.
+
+Two more commands (section 8) are for the group: `syncJoin` asks a device to play along, `syncLeave` to stop. Both
+clients test the same cases in `Tests/SonglessLogicTests/Fixtures/sync.json`.
+
 ## 8. Commands
 
 | `kind` | Fields | The target should |
@@ -495,6 +615,8 @@ show a button for it. The hub refuses one with `commandFailed` and reason `unsup
 | `queueAdd` | `tracks` (1–500) | Put the songs where its own "Add to Queue" puts them |
 | `playIndex` | `index` ≥ 0, `track` | Play that entry of its queue |
 | `queueRemove` | `index` ≥ 0, `track` | Take that entry out of its queue, never the current one |
+| `syncJoin` | | Play along with the group (section 7c). The result says only that it was told |
+| `syncLeave` | | Stop playing along |
 
 `index` is the entry's place in the device's **whole** queue (`queue.start + i`) and `track` the song the sender saw there.
 The queue may have moved on since: the target takes the entry at `index` when it is that song, else the same song nearest
@@ -597,6 +719,8 @@ the truth.
 | `rateLimited` | pairing, flood | `retryAfterMs` says when to try again |
 | `invalidCode` | pairing | Wrong, used or expired code |
 | `tooManyDevices` | pairing | |
+| `partyBusy`, `noParty`, `partyUnavailable` | party | Another device has a party here / this device has none / none can open |
+| `syncBusy`, `noSync`, `syncStale` | sync | Others already play together / nobody does, or not this device / the group has moved on |
 | `internal` | any | A bug in the hub |
 
 ## 13. Limits
@@ -640,5 +764,7 @@ with its new addresses, and new pairing links use the new address.
 - All paired devices are equal: each can control, rename and remove the others and invite new ones.
 - The hub sees what every device plays (titles, positions). Unlike the old Convex sync, nothing is end-to-end encrypted
   between devices: the hub is yours, on your machine.
+- A party's guests (section 7b) are not devices: they get no token, and their page runs on a port of its own that closes
+  with the party. `--no-party` turns it off.
 - Admin endpoints answer only loopback callers that present the admin key (derived from `hub.secret`), so only someone
   with access to the data directory on the hub's machine can use the CLI.

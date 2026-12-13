@@ -105,7 +105,8 @@ Not in a backup: sign-ins, caches (lyrics, Canvas letterboxing, artwork), the do
 searches, the device's name, what the iPhone's display for another device last showed, Windows' own look (theme,
 color scheme, lyrics size and alignment, window and its right pane's width, tray, hotkeys, the overlay at a song
 change, Game Mode), and what belongs to one device: the weekly backup's folder and dates, and on Windows what it does
-when it is locked or unlocked, starting with Windows, When Someone Speaks, and Stream Deck & OBS with its keys.
+when it is locked or unlocked, starting with Windows, When Someone Speaks, and Stream Deck & OBS with its keys. The same goes for a
+party's rules (who needs an OK, how many wishes, votes, hours) and the device's delay in Play in Sync: it is its speaker's.
 
 Version 1 Windows backups also had `windows.flowSettings`, Windows' Flow settings as one JSON text
 (`{"flow", "flowDefault", "transitions", "pairTransitions", "flowPlaylists"}`). Both apps still read it (transitions
