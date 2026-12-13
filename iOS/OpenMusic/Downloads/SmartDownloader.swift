@@ -3,8 +3,8 @@ import Observation
 import OpenMusicCore
 import UIKit
 
-/// Smart Downloads (off by default; Windows: SmartDownloader.cs): keeps what plays next, the songs played most, the
-/// newest likes and chosen playlists offline, up to a limit (`SmartDownloads` decides). One song at a time with minutes
+/// Smart Downloads (off by default; Windows: SmartDownloader.cs): keeps what plays next, the songs played most, Your Mix,
+/// the newest likes and chosen playlists offline, up to a limit (`SmartDownloads` decides). One song at a time with minutes
 /// in between, only on Wi-Fi without Low Data Mode, only while charging or with enough battery, and after YouTube's bot
 /// check only hours later. When space is needed, only songs it saved itself go. It works while the app runs, also in the
 /// background with music; a song that has begun is fetched to the end by iOS.
@@ -361,14 +361,16 @@ final class SmartDownloader {
         let next = sources.contains(.next) && !model.player.isPrivate
             ? [model.player.current].compactMap(\.self) + model.player.upNext.prefix(SmartDownloads.nextSongs).map(\.track) : []
         let plays = await model.playImports.counted(with: model.playLog).plays
+        // The last one while today's isn't made yet; none while the listener has it off.
+        let mix = sources.contains(.dailyMix) && model.suggestions.makesMix ? model.suggestions.mix?.tracks ?? [] : []
         let liked = model.libraryProviders.map { model.likedSongs.tracks($0.id) }
         let chosen = sources.contains(.playlists) ? playlists.compactMap { songs(of: $0, model) } : []
         let kept = keptSmart.compactMap { model.mixes.mix($0)?.tracks }
-        return await Self.order(next: next, plays: plays, liked: liked, kept: kept, playlists: chosen, sources: sources, record: record,
+        return await Self.order(next: next, plays: plays, mix: mix, liked: liked, kept: kept, playlists: chosen, sources: sources, record: record,
                                 services: Set(model.providers.map(\.id)), now: Self.now)
     }
 
-    @concurrent private nonisolated static func order(next: [Track], plays: [PlayRecord], liked: [[Track]], kept: [[Track]], playlists: [[Track]],
+    @concurrent private nonisolated static func order(next: [Track], plays: [PlayRecord], mix: [Track], liked: [[Track]], kept: [[Track]], playlists: [[Track]],
                                                       sources: [SmartDownloads.Source], record: SmartDownloads.Record,
                                                       services: Set<ProviderID>, now: Double) async -> Wanted {
         var wanted = Wanted()
@@ -390,6 +392,7 @@ final class SmartDownloader {
         let lovedIDs = Set(loved.joined())
         let chosen = SmartDownloads.turns(playlists.map { SmartDownloads.playlist(ids($0), heard: heard, liked: lovedIDs) })
         let rest = SmartDownloads.turns([sources.contains(.played) ? heard : [],
+                                         ids(mix.map(\.chosen)),
                                          sources.contains(.liked) ? Array(SmartDownloads.turns(loved).prefix(200)) : [],
                                          chosen])
         // What is kept downloaded goes first, after what plays next.

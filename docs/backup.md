@@ -100,7 +100,7 @@ JSON array of numbers, `secondsByID` a JSON object of unix seconds by UUID, `kep
 | `downloads.cellular` | bool | iPhone | Download over Cellular. Windows keeps it as it came and writes it back. |
 | `downloads.smart` | bool | | Smart Downloads: songs saved by themselves, up to a limit. Off by default. The songs themselves and which ones were saved this way stay on the device. |
 | `downloads.smartLimit` | number | | What they may take, in GB: 1, 2, 5, 10, 20 or 50. |
-| `downloads.smartSources` | strings | | Where the songs come from: `next` (the queue), `played`, `liked`, `playlists`. Taken over as it is. |
+| `downloads.smartSources` | strings | | Where the songs come from: `next` (the queue), `played`, `dailyMix` (Your Mix), `liked`, `playlists`. Taken over as it is. |
 | `downloads.smartPlaylists` | kept | | The playlists for `playlists` (`playlist` or `mix`). Joins the device's. |
 | `home.stats` | bool | | Stats and the Recap of the last week and month on Home (Windows: only the Recap). On by default. |
 | `app.language` | text | | `""` (the system's), `en`, `de` or `pl`. |
