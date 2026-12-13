@@ -4334,5 +4334,37 @@
   "kind": "fix",
   "commit": "",
   "text": "Home no longer freezes at some window sizes, for example after leaving full screen or resizing the window"
+ },
+ {
+  "app": "windows",
+  "version": "1.153.00",
+  "date": "2026-12-13",
+  "kind": "feature",
+  "commit": "",
+  "text": "Devices starts with Output Device: choose the speakers or headphones Songless plays on, without a hub too. The list follows what is plugged in"
+ },
+ {
+  "app": "windows",
+  "version": "1.153.01",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Changing a setting no longer moves the sound to the default output and back"
+ },
+ {
+  "app": "windows",
+  "version": "1.153.02",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Changing quickly through the output devices no longer stops the song with an error"
+ },
+ {
+  "app": "windows",
+  "version": "1.153.03",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Previews of a song play on the chosen output device, not always on Windows' default"
  }
 ]

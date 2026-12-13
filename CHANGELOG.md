@@ -294,6 +294,10 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Windows
 
+- **1.153.03** · 2026-12-13 · Fix: Previews of a song play on the chosen output device, not always on Windows' default
+- **1.153.02** · 2026-12-13 · Fix: Changing quickly through the output devices no longer stops the song with an error
+- **1.153.01** · 2026-12-13 · Fix: Changing a setting no longer moves the sound to the default output and back
+- **1.153.00** · 2026-12-13 · New: Devices starts with Output Device: choose the speakers or headphones Songless plays on, without a hub too. The list follows what is plugged in
 - **1.152.08** · 2026-12-13 · Fix: Home no longer freezes at some window sizes, for example after leaving full screen or resizing the window
 - **1.152.07** · 2026-12-13 · Fix: The shelf More by an artist on an album page is translated
 - **1.152.06** · 2026-12-13 · Fix: Going back into the last song after Next no longer gets cut off when Autoplay's songs arrive
