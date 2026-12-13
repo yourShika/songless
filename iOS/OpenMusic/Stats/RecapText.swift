@@ -4,9 +4,24 @@ import SwiftUI
 /// What the Recap calls its stretch: the year, "November 2026" or the week's days. Windows: RecapText.cs.
 extension RecapSpan {
     private func format(_ date: Date, _ style: Date.FormatStyle) -> String {
-        let text = date.formatted(style.locale(AppLanguage.locale))
-        return text.prefix(1).uppercased(with: AppLanguage.locale) + text.dropFirst()
+        Self.capitalized(date.formatted(style.locale(AppLanguage.locale)))
     }
+
+    private static func capitalized(_ text: String) -> String {
+        text.prefix(1).uppercased(with: AppLanguage.locale) + text.dropFirst()
+    }
+
+    /// The months of the year in the app's language, also when it isn't the iPhone's.
+    private static var calendar: Calendar {
+        var calendar = Calendar.current
+        calendar.locale = AppLanguage.locale
+        return calendar
+    }
+
+    /// "November"; `index` from 0.
+    static func monthName(_ index: Int) -> String { capitalized(calendar.standaloneMonthSymbols[index]) }
+    /// Under the months' bars.
+    static var monthLetters: [String] { calendar.veryShortStandaloneMonthSymbols }
 
     /// "2026", "November 2026", "Nov 30 – Dec 6".
     var title: String {

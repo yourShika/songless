@@ -164,9 +164,13 @@ import Testing
     }
 
     @Test func footnote() {
-        #expect(SpotifyMapping.albumFootnote(trackCount: 13, totalSeconds: 4475, releaseDate: "2013-05-17", copyright: "℗ 2013 Daft Life")
+        #expect(SpotifyMapping.albumFootnote(trackCount: 13, totalSeconds: 4475, releaseDate: "2013-05-17", copyright: "℗ 2013 Daft Life",
+                                              locale: Locale(identifier: "en_US"))
                 == "13 songs, 1 hr 15 min · May 17, 2013\n℗ 2013 Daft Life")
         #expect(SpotifyMapping.albumFootnote(trackCount: 1, totalSeconds: 248, releaseDate: "2013", copyright: nil) == "1 song, 4 minutes · 2013")
+        // In the app's language, not in English.
+        #expect(SpotifyMapping.formattedDate("2013-05-17", locale: Locale(identifier: "de_DE")) == "17. Mai 2013")
+        #expect(SpotifyMapping.formattedDate("2013-05-17", locale: Locale(identifier: "pl_PL")) == "17 maja 2013")
     }
 
     @Test func uris() {

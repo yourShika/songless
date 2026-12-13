@@ -63,7 +63,7 @@ struct BackupSettingsPage: View {
                             titleVisibility: .visible, presenting: pending) { backup in
             Button("Restore", role: .destructive) { restore(backup) }
         } message: { backup in
-            Text("From \(backup.created.formatted(date: .abbreviated, time: .shortened)): \(backup.playlists.count) playlists, \(backup.history.count) songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.")
+            Text("From \(backup.created.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: model.locale))): \(backup.playlists.count) playlists, \(backup.history.count) songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.")
         }
     }
 
