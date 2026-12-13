@@ -156,6 +156,8 @@ internal sealed class TracklistMarks
     {
         _slider = slider;
         AutomationProperties.SetAccessibilityView(_canvas, AccessibilityView.Raw);
+        // At once where there is a place already: moved while it loads, the slider would be unloaded after it.
+        Place();
         slider.SizeChanged += (_, _) => Update();
         slider.RegisterPropertyChangedCallback(Microsoft.UI.Xaml.Controls.Primitives.RangeBase.MaximumProperty, (_, _) => Update());
         slider.Loaded += (_, _) =>
@@ -169,6 +171,8 @@ internal sealed class TracklistMarks
         };
         slider.Unloaded += (_, _) =>
         {
+            // Late news of a move: it is back already.
+            if (slider.IsLoaded) return;
             App.Services.PlayerViewModel.PropertyChanged -= Player_PropertyChanged;
             TracklistStore.Shared.Changed -= Store_Changed;
         };

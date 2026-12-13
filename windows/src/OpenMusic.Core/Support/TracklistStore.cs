@@ -56,7 +56,12 @@ public sealed class TracklistStore
     {
         lock (_gate)
         {
-            if (IsPrivate()) _private.Add(id);
+            if (IsPrivate())
+            {
+                // Kept from before the Private Session: it stays as it is, and isn't dropped with the session.
+                if (_sets.ContainsKey(id) && !_private.Contains(id)) return;
+                _private.Add(id);
+            }
             else _private.Remove(id);
             _sets[id] = new Kept(list.Entries, at ?? DateTimeOffset.UtcNow);
             if (_sets.Count > Cap) _sets.Remove(_sets.MinBy(s => s.Value.At).Key);

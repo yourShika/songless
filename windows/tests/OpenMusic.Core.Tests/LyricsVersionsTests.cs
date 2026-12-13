@@ -52,6 +52,8 @@ public sealed class LyricsVersionsTests
         store.Put(List("First", "Second"), "youtubeMusic:a");
         store.IsPrivate = () => true;
         store.Put(List("Secret"), "youtubeMusic:b");
+        // A set from before, heard again: its list is kept as it was.
+        store.Put(List("First", "Second", "Third"), "youtubeMusic:a");
         Assert.Equal(["youtubeMusic:a", "youtubeMusic:b"], told);
         Assert.Equal("Secret", store.For("youtubeMusic:b")?.Entries[0].Title);
 
@@ -60,7 +62,10 @@ public sealed class LyricsVersionsTests
         Assert.Null(again.For("youtubeMusic:b"));
         store.DropPrivate();
         Assert.Null(store.For("youtubeMusic:b"));
-        Assert.NotNull(store.For("youtubeMusic:a"));
+        Assert.Equal(List("First", "Second"), store.For("youtubeMusic:a"));
+        store.IsPrivate = () => false;
+        store.Put(List("Another"), "youtubeMusic:c");
+        Assert.NotNull(new TracklistStore(file).For("youtubeMusic:a"));
     }
 
     [Fact]

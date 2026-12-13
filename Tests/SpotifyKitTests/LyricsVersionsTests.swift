@@ -36,6 +36,8 @@ import Testing
         store.put(list("First", "Second"), for: "youtubeMusic:a")
         store.isPrivate = { true }
         store.put(list("Secret"), for: "youtubeMusic:b")
+        // A set from before, heard again: its list is kept as it was.
+        store.put(list("First", "Second", "Third"), for: "youtubeMusic:a")
         #expect(store.tracklist(for: "youtubeMusic:b")?.entries.first?.title == "Secret")
         store.dropPrivate()
         #expect(store.tracklist(for: "youtubeMusic:b") == nil)

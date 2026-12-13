@@ -40,7 +40,13 @@ public final class TracklistStore {
     }
 
     public func put(_ list: Tracklist, for id: String, at: Date = Date()) {
-        if isPrivate() { privateIDs.insert(id) } else { privateIDs.remove(id) }
+        if isPrivate() {
+            // Kept from before the Private Session: it stays as it is, and isn't dropped with the session.
+            if sets[id] != nil, !privateIDs.contains(id) { return }
+            privateIDs.insert(id)
+        } else {
+            privateIDs.remove(id)
+        }
         sets[id] = Kept(entries: list.entries, at: at)
         if sets.count > Self.cap, let oldest = sets.min(by: { $0.value.at < $1.value.at }) { sets[oldest.key] = nil }
         save()
