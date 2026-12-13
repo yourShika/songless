@@ -32,13 +32,14 @@ public sealed class TransitionEditor
 {
     public static TransitionEditor? Current { get; private set; }
 
-    private const double DeckWidth = 820;
+    /// <summary>The deck's width: what the window leaves, 820 at most (<see cref="Fit"/>).</summary>
+    private double _deckWidth = 820;
     private const double DeckHeight = 300;
     private const double LaneHeight = DeckHeight * 0.36;
     private const double LaneTopA = 30;
     private const double LaneTopB = DeckHeight - 30 - LaneHeight;
     /// <summary>Each song is drawn this much wider on both sides, so it can slide while dragged.</summary>
-    private const double Pad = DeckWidth * 0.6;
+    private double Pad => _deckWidth * 0.6;
 
     private static AppServices S => App.Services;
 
@@ -58,19 +59,19 @@ public sealed class TransitionEditor
     private TransitionPage? _editing;
 
     private readonly ContentDialog _dialog;
-    private readonly StackPanel _root = new() { Spacing = 10, Width = DeckWidth };
+    private readonly StackPanel _root = new() { Spacing = 10 };
     private readonly TextBlock _headerA = new() { TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _headerB = new() { TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly Grid _deck = new() { Width = DeckWidth, Height = DeckHeight, Background = new SolidColorBrush(Colors.Transparent) };
-    private readonly Canvas _back = new() { Width = DeckWidth, Height = DeckHeight, IsHitTestVisible = false };
-    private readonly Canvas _laneA = new() { Width = DeckWidth + 2 * Pad, Height = DeckHeight, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly Canvas _laneB = new() { Width = DeckWidth + 2 * Pad, Height = DeckHeight, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly TranslateTransform _slideA = new() { X = -Pad };
-    private readonly TranslateTransform _slideB = new() { X = -Pad };
-    private readonly Canvas _over = new() { Width = DeckWidth, Height = DeckHeight, IsHitTestVisible = false };
+    private readonly Grid _deck = new() { Height = DeckHeight, Background = new SolidColorBrush(Colors.Transparent) };
+    private readonly Canvas _back = new() { Height = DeckHeight, IsHitTestVisible = false };
+    private readonly Canvas _laneA = new() { Height = DeckHeight, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly Canvas _laneB = new() { Height = DeckHeight, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly TranslateTransform _slideA = new();
+    private readonly TranslateTransform _slideB = new();
+    private readonly Canvas _over = new() { Height = DeckHeight, IsHitTestVisible = false };
     private readonly Rectangle _playhead = new() { Width = 3, Height = DeckHeight - 8, Visibility = Visibility.Collapsed, RadiusX = 1.5, RadiusY = 1.5 };
     private readonly TextBlock _status = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, MaxWidth = 520, TextAlignment = TextAlignment.Center };
-    private readonly StackPanel _presets = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+    private readonly FlowPanel _presets = new() { Spacing = 8, LineSpacing = 8 };
     private readonly TextBlock _detail = new() { TextWrapping = TextWrapping.Wrap, Style = Ui.Style("CaptionTextBlockStyle"), Opacity = 0.8 };
     private readonly SelectorBar _tabs = new();
     private readonly StackPanel _pagePanel = new() { Spacing = 8, MinHeight = 250 };
@@ -86,7 +87,7 @@ public sealed class TransitionEditor
         _dialog = new ContentDialog
         {
             Title = T("Edit Transition"),
-            Content = new ScrollViewer { Content = _root, Padding = new Thickness(0, 0, 14, 0), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
+            Content = new ScrollViewer { Content = _root, Padding = new Thickness(0, 0, 14, 0), Margin = new Thickness(0, 0, -14, 0), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
             PrimaryButtonText = T("Save"),
             SecondaryButtonText = T("Reset to Automatic"),
             CloseButtonText = T("Cancel"),
@@ -109,6 +110,7 @@ public sealed class TransitionEditor
         try
         {
             editor.Build();
+            ShellPage.Current.SizeChanged += editor.Shell_SizeChanged;
             var showing = Dialogs.ShowAsync(editor._dialog);
             await editor.MeasureAsync();
             var result = await showing;
@@ -130,6 +132,7 @@ public sealed class TransitionEditor
         }
         finally
         {
+            ShellPage.Current.SizeChanged -= editor.Shell_SizeChanged;
             editor.StopPreview();
             if (Current == editor) Current = null;
         }
@@ -137,8 +140,29 @@ public sealed class TransitionEditor
 
     // MARK: Layout
 
+    /// <summary>As wide as the window allows: its edge, the dialog's own padding and the scroll bar taken off.</summary>
+    private void Fit()
+    {
+        _deckWidth = Math.Clamp(ShellPage.Current.ActualWidth - 100, 300, 820);
+        _root.Width = _deck.Width = _back.Width = _over.Width = _deckWidth;
+        _laneA.Width = _laneB.Width = _deckWidth + 2 * Pad;
+        _slideA.X = _slideB.X = -Pad;
+        _deck.Clip = new RectangleGeometry { Rect = new Rect(0, 0, _deckWidth, DeckHeight) };
+    }
+
+    private void Shell_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var width = _deckWidth;
+        EndDrag();
+        Fit();
+        if (width == _deckWidth) return;
+        DrawLanes();
+        DrawOverlay();
+    }
+
     private void Build()
     {
+        Fit();
         // The first song, with the preview button on the right.
         var top = new Grid { ColumnSpacing = 10 };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -164,7 +188,6 @@ public sealed class TransitionEditor
         _deck.Children.Add(_laneB);
         _deck.Children.Add(_over);
         _deck.Children.Add(_status);
-        _deck.Clip = new RectangleGeometry { Rect = new Rect(0, 0, DeckWidth, DeckHeight) };
         _deck.PointerPressed += Deck_PointerPressed;
         _deck.PointerMoved += Deck_PointerMoved;
         _deck.PointerReleased += Deck_PointerReleased;
@@ -182,15 +205,7 @@ public sealed class TransitionEditor
         _root.Children.Add(_headerB);
 
         _root.Children.Add(Section(T("Presets")));
-        _root.Children.Add(new ScrollViewer
-        {
-            Content = _presets,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            HorizontalScrollMode = ScrollMode.Enabled,
-            VerticalScrollMode = ScrollMode.Disabled,
-            Padding = new Thickness(0, 0, 0, 6),
-        });
+        _root.Children.Add(_presets);
         _root.Children.Add(_detail);
 
         foreach (var page in Enum.GetValues<TransitionPage>())
@@ -411,7 +426,7 @@ public sealed class TransitionEditor
             chip.Click += (_, _) => PickPreset(s);
             _presets.Children.Add(chip);
         }
-        _detail.Text = FlowText.Detail(_choice.Style);
+        _detail.Text = _choice.Mix is null ? FlowText.Detail(_choice.Style) : T("Your own mix of volume, EQ, filter and effect.");
     }
 
     /// <summary>A preset: its style as it comes; the automatic one picks the length too (other styles keep it).</summary>
@@ -429,6 +444,9 @@ public sealed class TransitionEditor
         Children = { new FontIcon { Glyph = glyph, FontSize = 13 }, new TextBlock { Text = text } },
     };
 
+    /// <summary>The pages' title rows, with and without Customize: the page below keeps its place.</summary>
+    private const double TitleHeight = 34;
+
     private void RefreshPage()
     {
         _pagePanel.Children.Clear();
@@ -441,7 +459,7 @@ public sealed class TransitionEditor
         var editing = _editing == _page;
 
         // Title row: the page's color, its name, Customize / Done.
-        var row = new Grid { ColumnSpacing = 10 };
+        var row = new Grid { ColumnSpacing = 10, MinHeight = TitleHeight };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -526,13 +544,13 @@ public sealed class TransitionEditor
 
     private void TimingPage()
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        row.Children.Add(new Ellipse { Width = 12, Height = 12, Fill = Solid(Colors.White), VerticalAlignment = VerticalAlignment.Center });
-        row.Children.Add(new TextBlock { Text = T("Timing"), Style = Ui.Style("SubtitleTextBlockStyle") });
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, MinHeight = TitleHeight };
+        row.Children.Add(new Ellipse { Width = 12, Height = 12, Fill = Appearance.ThemeBrush("TextFillColorPrimaryBrush"), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = T("Timing"), Style = Ui.Style("SubtitleTextBlockStyle"), VerticalAlignment = VerticalAlignment.Center });
         _pagePanel.Children.Add(row);
 
         // Length.
-        var lengths = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        var lengths = new FlowPanel { Spacing = 6, LineSpacing = 6 };
         var beat = _plan?.Beat is { } b && !NoBeat ? b : 0.5;
         // What Flow picks for these two songs (also while another length is picked, so it can be compared).
         var picked = _choice.IsAutomaticLength || _infoA is null || _infoB is null ? _plan
@@ -571,15 +589,17 @@ public sealed class TransitionEditor
         _pagePanel.Children.Add(new TextBlock { Text = WhereText(), TextWrapping = TextWrapping.Wrap, Opacity = 0.75 });
 
         // Moving with buttons too (keyboard, and exact steps).
-        var nudges = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 4, 0, 0) };
-        nudges.Children.Add(Caption(T("Ending song")));
-        nudges.Children.Add(Nudge("\uE76B", T("Earlier"), () => Shift(outDelta: -1), "TransitionOutEarlier"));
-        nudges.Children.Add(Nudge("\uE76C", T("Later"), () => Shift(outDelta: 1), "TransitionOutLater"));
-        nudges.Children.Add(new Border { Width = 18 });
-        nudges.Children.Add(Caption(T("Next song")));
-        nudges.Children.Add(Nudge("\uE76B", T("Earlier"), () => Shift(inDelta: -1), "TransitionInEarlier"));
-        nudges.Children.Add(Nudge("\uE76C", T("Later"), () => Shift(inDelta: 1), "TransitionInLater"));
-        nudges.Children.Add(new Border { Width = 18 });
+        var nudges = new FlowPanel { Spacing = 24, LineSpacing = 6, Margin = new Thickness(0, 4, 0, 0) };
+        static StackPanel Pair(params UIElement[] parts)
+        {
+            var pair = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            foreach (var part in parts) pair.Children.Add(part);
+            return pair;
+        }
+        nudges.Children.Add(Pair(Caption(T("Ending song")), Nudge("\uE76B", T("Earlier"), () => Shift(outDelta: -1), "TransitionOutEarlier"),
+            Nudge("\uE76C", T("Later"), () => Shift(outDelta: 1), "TransitionOutLater")));
+        nudges.Children.Add(Pair(Caption(T("Next song")), Nudge("\uE76B", T("Earlier"), () => Shift(inDelta: -1), "TransitionInEarlier"),
+            Nudge("\uE76C", T("Later"), () => Shift(inDelta: 1), "TransitionInLater")));
         var reset = new Button { Content = T("Reset Positions"), IsEnabled = _choice.OutShift != 0 || _choice.InShift != 0 };
         AutomationProperties.SetAutomationId(reset, "TransitionResetPositions");
         reset.Click += (_, _) => Change(_choice with { OutShift = 0, InShift = 0 });
@@ -685,7 +705,7 @@ public sealed class TransitionEditor
     // MARK: The deck's geometry
 
     /// <summary>Points per second: the box takes about 60 % of the width, at least 3 s of each song shows beside it.</summary>
-    private static double ScaleFor(FlowPlan plan) => DeckWidth / Math.Max(1, Math.Max(plan.Length / 0.6, plan.Length + 6));
+    private double ScaleFor(FlowPlan plan) => _deckWidth / Math.Max(1, Math.Max(plan.Length / 0.6, plan.Length + 6));
 
     /// <summary>Seconds of each song shown beside the box: the preview plays them, no more.</summary>
     private static double Margin(FlowPlan plan) => (Math.Max(plan.Length / 0.6, plan.Length + 6) - plan.Length) / 2;
@@ -696,7 +716,7 @@ public sealed class TransitionEditor
     private double X(double t)
     {
         var plan = _plan!;
-        return DeckWidth / 2 + (t - plan.OutStart - plan.Length / 2) * Scale;
+        return _deckWidth / 2 + (t - plan.OutStart - plan.Length / 2) * Scale;
     }
 
     private Rect Box
@@ -724,13 +744,13 @@ public sealed class TransitionEditor
         if (_plan is not { } plan || _infoA is null || _infoB is null) return;
         var scale = Scale;
         var box = Box;
-        var laneA = new Rect(0, LaneTopA, DeckWidth, LaneHeight);
-        var laneB = new Rect(0, LaneTopB, DeckWidth, LaneHeight);
+        var laneA = new Rect(0, LaneTopA, _deckWidth, LaneHeight);
+        var laneB = new Rect(0, LaneTopB, _deckWidth, LaneHeight);
 
         if (_infoA.Tail is { } gridA)
             BeatLines(_laneA, gridA, laneA, k => X(gridA.TimeOfBeat(k)));
         if (_wavesA?.Tail is { } waveA)
-            Wave(_laneA, waveA, laneA, ColorsA, px => plan.OutStart + plan.Length / 2 + (px - DeckWidth / 2) / scale, px => px > box.Right);
+            Wave(_laneA, waveA, laneA, ColorsA, px => plan.OutStart + plan.Length / 2 + (px - _deckWidth / 2) / scale, px => px > box.Right);
         else if (_infoA.Tail is { } g)
             BeatBars(_laneA, g, laneA, ColorsA.Full, k => X(g.TimeOfBeat(k)), px => px > box.Right);
 
@@ -744,18 +764,18 @@ public sealed class TransitionEditor
     }
 
     /// <summary>The song's beats as thin lines, the first beat of each bar brighter and taller.</summary>
-    private static void BeatLines(Canvas lane, BeatGrid grid, Rect area, Func<int, double> x)
+    private void BeatLines(Canvas lane, BeatGrid grid, Rect area, Func<int, double> x)
     {
         double x0 = x(0), step = x(1) - x0;
         if (!double.IsFinite(step) || Math.Abs(step) < 3) return;
         var first = (int)Math.Floor((-Pad - x0) / step) - 1;
-        var last = (int)Math.Ceiling((DeckWidth + Pad - x0) / step) + 1;
+        var last = (int)Math.Ceiling((_deckWidth + Pad - x0) / step) + 1;
         if (Math.Abs(last - first) > 2000) return;
         PathGeometry beats = new(), bars = new();
         for (var k = Math.Min(first, last); k <= Math.Max(first, last); k++)
         {
             var px = x(k);
-            if (px < -Pad || px > DeckWidth + Pad) continue;
+            if (px < -Pad || px > _deckWidth + Pad) continue;
             var bar = ((k - grid.BarPhase) % 4 + 4) % 4 == 0;
             var r = bar ? new Rect(px - 0.75, area.Top - 8, 1.5, area.Height + 16) : new Rect(px - 0.5, area.Top + 4, 1, area.Height - 8);
             (bar ? bars : beats).Figures.Add(RectFigure(r));
@@ -775,14 +795,14 @@ public sealed class TransitionEditor
 
     /// <summary>One song's waveform as mirrored layers: everything in its color, the bass darker inside it, the highs as
     /// a thin bright core; faint where it isn't heard. <paramref name="time"/> gives the song time under a deck x.</summary>
-    private static void Wave(Canvas lane, FlowWaveform wave, Rect area, (Windows.UI.Color Full, Windows.UI.Color Low) colors,
+    private void Wave(Canvas lane, FlowWaveform wave, Rect area, (Windows.UI.Color Full, Windows.UI.Color Low) colors,
         Func<double, double> time, Func<double, bool> faint)
     {
         const double step = 2;
         var half = area.Height / 2;
         var center = area.Top + half;
         var columns = new List<(double X, double Full, double Low, double High, bool Faint)>();
-        for (var px = -Pad; px <= DeckWidth + Pad; px += step)
+        for (var px = -Pad; px <= _deckWidth + Pad; px += step)
         {
             double t0 = time(px), t1 = time(px + step);
             double a = Math.Min(t0, t1), b = Math.Max(t0, t1);
@@ -814,7 +834,7 @@ public sealed class TransitionEditor
     }
 
     /// <summary>Before the waveform has loaded: the measured beats as bars.</summary>
-    private static void BeatBars(Canvas lane, BeatGrid grid, Rect area, Windows.UI.Color color, Func<int, double> x, Func<double, bool> faint)
+    private void BeatBars(Canvas lane, BeatGrid grid, Rect area, Windows.UI.Color color, Func<int, double> x, Func<double, bool> faint)
     {
         if (grid.Energy.Length == 0) return;
         var loudest = Math.Max(0.0001f, grid.Energy.Max());
@@ -822,7 +842,7 @@ public sealed class TransitionEditor
         for (var k = 0; k < grid.Energy.Length; k++)
         {
             var px = x(k);
-            if (px < -Pad || px > DeckWidth + Pad) continue;
+            if (px < -Pad || px > _deckWidth + Pad) continue;
             var bar = Math.Max(2, grid.Energy[k] / loudest * area.Height);
             (faint(px) ? dim : full).Figures.Add(RectFigure(new Rect(px - 1.5, area.Top + (area.Height - bar) / 2, 3, bar)));
         }
@@ -1301,7 +1321,7 @@ public sealed class TransitionEditor
         FlowHost.Control(SlotA).Set(fa);
         FlowHost.Control(SlotB).Set(fb);
         if (t > plan.Length && run.A.PlaybackSession.PlaybackState == MediaPlaybackState.Playing) run.A.Pause();
-        if (_plan is not null) Canvas.SetLeft(_playhead, Math.Clamp(X(plan.OutStart + t), 0, DeckWidth) - 1.5);
+        if (_plan is not null) Canvas.SetLeft(_playhead, Math.Clamp(X(plan.OutStart + t), 0, _deckWidth) - 1.5);
         if (t >= plan.Length + run.Shown || (t > plan.Length + 1 && run.BStarted && run.B.PlaybackSession.PlaybackState != MediaPlaybackState.Playing))
             StopPreview();
     }

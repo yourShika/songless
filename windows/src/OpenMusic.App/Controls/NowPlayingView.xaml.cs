@@ -158,7 +158,7 @@ public sealed partial class NowPlayingView : UserControl
 
     /// <summary>In a small window the title needs the width more than the menu, which a right click opens there too.</summary>
     private void ShowMore() =>
-        MoreButton.Visibility = Player.HasTrack && (_canvasLayout ? ArtPanel.Width : _side) >= 320 ? Visibility.Visible : Visibility.Collapsed;
+        MoreButton.Visibility = Player.HasTrack && (_canvasLayout ? ArtPanel.Width : _side) >= 260 ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>Where the song plays from, in full: the line itself may be cut off.</summary>
     private void ShowSourceTip() => ToolTipService.SetToolTip(SourceText, Player.SourceLabel.Length > 0 ? Player.SourceLabel : null);
@@ -203,6 +203,10 @@ public sealed partial class NowPlayingView : UserControl
                 break;
             case nameof(PlayerViewModel.SourceLabel):
                 ShowSourceTip();
+                break;
+            case nameof(PlayerViewModel.Title) when _shown:
+                // Its title may take a line more or less than the last one's.
+                DispatcherQueue.TryEnqueue(() => LayoutFor(Size));
                 break;
             case nameof(PlayerViewModel.NoLyrics) or nameof(PlayerViewModel.HasTrack):
                 UpdateMiddle(animate: true);
@@ -417,8 +421,13 @@ public sealed partial class NowPlayingView : UserControl
         var lyrics = LyricsInMiddle;
         var beside = lyrics && Beside(size);
         _side = Math.Max(160, Math.Min(Math.Min(beside ? room * 0.34 : room, 580), size.Height - 260 - (_set.IsShown ? 66 : 0)));
-        // Under a small cover the note about the lyrics takes two lines.
-        if (LyricsNote.Visibility == Visibility.Visible && _side is > 180 and < 300) _side -= 20;
+        // A title over two lines and the note about the lyrics need more than that: what they really take (a smaller
+        // cover makes them narrower, so once more).
+        for (var i = 0; i < 2 && !_canvasLayout && _side > 160; i++)
+        {
+            SongPanel.Measure(new Windows.Foundation.Size(_side, double.PositiveInfinity));
+            _side = Math.Max(160, Math.Min(_side, size.Height - Layout.Padding.Top - Layout.Padding.Bottom - ArtPanel.Spacing - SongPanel.DesiredSize.Height));
+        }
         // The song's column is as wide as its cover, with a Canvas too: the lyrics keep their place when one starts.
         SongColumn.Width = beside ? new GridLength(_side) : new GridLength(1, GridUnitType.Star);
         LyricsColumn.Width = beside ? new GridLength(1, GridUnitType.Star) : new GridLength(0);

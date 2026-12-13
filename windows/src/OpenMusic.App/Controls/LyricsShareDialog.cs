@@ -57,7 +57,10 @@ internal static class LyricsShareDialog
             Draw();
         };
         if (currentLine >= 0 && list.Items.OfType<ListViewItem>().FirstOrDefault(i => i.Tag is int index && index == currentLine) is { } start)
+        {
             list.SelectedItems.Add(start);
+            list.Loaded += (_, _) => list.ScrollIntoView(start, ScrollIntoViewAlignment.Leading);
+        }
 
         // Dark or light background.
         var darkButton = new RadioButton { Content = T("Dark"), IsChecked = true, GroupName = "ShareBackground", MinWidth = 0 };
@@ -66,8 +69,8 @@ internal static class LyricsShareDialog
         AutomationProperties.SetAutomationId(lightButton, "ShareLight");
         darkButton.Checked += (_, _) => { dark = true; Draw(); };
         lightButton.Checked += (_, _) => { dark = false; Draw(); };
-        var background = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        background.Children.Add(new TextBlock { Text = T("Background"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) });
+        var background = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        background.Children.Add(new TextBlock { Text = T("Background"), VerticalAlignment = VerticalAlignment.Center });
         background.Children.Add(darkButton);
         background.Children.Add(lightButton);
 

@@ -471,6 +471,7 @@ public sealed partial class ShellPage : Page
         ToolTipService.SetToolTip(ToastAction, action == Strings.T("Undo") ? Shortcuts.Tip(action, "undo") : null);
         ToolTipService.SetToolTip(ToastClose, Strings.T("Close"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ToastClose, Strings.T("Close"));
+        Toast.Margin = Toast.Margin with { Bottom = 20 + LyricsView.TimingBarRoom() };
         Toast.Visibility = Visibility.Visible;
         _noticeTimer?.Cancel();
         // With an action, long enough to reach it; a problem, long enough to read it.
@@ -482,6 +483,12 @@ public sealed partial class ShellPage : Page
     {
         Toast.Visibility = Visibility.Collapsed;
         _toastAction = null;
+    }
+
+    /// <summary>Takes back a notice whose button no longer does anything.</summary>
+    internal void CloseNotice(Action run)
+    {
+        if (_toastAction == run) HideToast();
     }
 
     private void ToastAction_Click(object sender, RoutedEventArgs e)

@@ -78,7 +78,7 @@
                 <!-- Now Playing: the song the queue continues from, with its state. -->
                 <TextBlock x:Name="NowPlayingHeader" Text="Now Playing" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="12,12,12,4"
                            Visibility="{x:Bind Player.HasTrack, Mode=OneWay}" />
-                <Grid Height="52" ColumnSpacing="12" Padding="12,0" Visibility="{x:Bind Player.HasTrack, Mode=OneWay}" AutomationProperties.AutomationId="UpNextNowPlaying">
+                <Grid Height="52" ColumnSpacing="12" Padding="16,0,12,0" Visibility="{x:Bind Player.HasTrack, Mode=OneWay}" AutomationProperties.AutomationId="UpNextNowPlaying">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="40" />
                         <ColumnDefinition Width="*" />

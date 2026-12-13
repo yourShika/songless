@@ -40,6 +40,8 @@ public sealed partial class LyricsView
         AutomationProperties.SetName(OptionsButton, options);
         ToolTipService.SetToolTip(OptionsButton, options);
         ChooseButton.Content = T("Choose Lyrics…");
+        TimingHost.SizeChanged += (_, _) => MakeRoom();
+        NoteHost.SizeChanged += (_, _) => MakeRoom();
     }
 
     private void UpdateTools()
@@ -51,6 +53,25 @@ public sealed partial class LyricsView
         TimingHost.Visibility = timing ? Visibility.Visible : Visibility.Collapsed;
         if (timing) ShowOffset();
         UpdateNote();
+        MakeRoom();
+    }
+
+    /// <summary>The lyrics end above the timing bar or the note, instead of running on behind it.</summary>
+    private void MakeRoom()
+    {
+        var host = TimingHost.Visibility == Visibility.Visible ? TimingHost : NoteHost.Visibility == Visibility.Visible ? NoteHost : null;
+        var room = host is null ? 0 : host.ActualHeight + host.Margin.Bottom + 6;
+        if (Lines.Margin.Bottom == room) return;
+        Lines.Margin = new Thickness(0, 0, 0, room);
+        KaraokeStage.Margin = KaraokeStage.Margin with { Bottom = room };
+    }
+
+    /// <summary>How much of the foot of the window a timing bar takes: a toast stays above it.</summary>
+    internal static double TimingBarRoom()
+    {
+        lock (Instances)
+            return Instances.Max(w => w.TryGetTarget(out var v) && v.TimingHost.Visibility == Visibility.Visible && v.TimingHost.ActualHeight > 0 && v.ActualWidth > 0
+                ? v.TimingHost.ActualHeight + v.TimingHost.Margin.Bottom : (double?)0) ?? 0;
     }
 
     // MARK: The menu
@@ -197,6 +218,7 @@ public sealed partial class LyricsView
             NoteHost.Child = row;
         }
         NoteHost.Visibility = shows ? Visibility.Visible : Visibility.Collapsed;
+        MakeRoom();
     }
 
     internal static string NoTranslation => T("No translation here yet. Windows can't translate lyrics by itself. When you open this song's lyrics on your iPhone with Translate Lyrics on, the translation made there shows here too, through Songless Hub.");

@@ -34,10 +34,10 @@
                 <TextBlock Text="Endless stations from a song, an artist or a mix. Autoplay keeps them going." Style="{StaticResource SecondaryBodyTextStyle}" />
             </StackPanel>
             <TextBlock x:Name="RecentHeader" Text="Your Stations" Style="{StaticResource ShelfTitleTextStyle}" Margin="0,20,0,12" Visibility="Collapsed" />
-            <GridView x:Name="Recent" Margin="-4,0" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Stations_ItemClick"
+            <GridView x:Name="Recent" Margin="0" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Stations_ItemClick"
                       ItemTemplate="{StaticResource StationTemplate}" ItemContainerStyle="{StaticResource CardGridItemStyle}" AutomationProperties.AutomationId="RecentStations" />
             <TextBlock x:Name="SuggestedHeader" Text="Start a Station" Style="{StaticResource ShelfTitleTextStyle}" Margin="0,20,0,12" />
-            <GridView x:Name="Stations" Margin="-4,0" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Stations_ItemClick"
+            <GridView x:Name="Stations" Margin="0" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Stations_ItemClick"
                       ItemTemplate="{StaticResource StationTemplate}" ItemContainerStyle="{StaticResource CardGridItemStyle}" AutomationProperties.AutomationId="Stations" />
             <ProgressRing x:Name="Loading" IsActive="False" Visibility="{x:Bind Loading.IsActive, Mode=OneWay}" Width="32" Height="32" HorizontalAlignment="Left" Margin="0,24,0,0" />
         </StackPanel>
