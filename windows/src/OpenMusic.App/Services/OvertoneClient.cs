@@ -262,7 +262,7 @@ public sealed class OvertoneClient
             ["artist"] = track.ArtistLine,
             ["album"] = track.Album?.Title ?? "",
             ["channel"] = track.Artists.FirstOrDefault()?.Name ?? "",
-            ["url"] = WebLinks.For(MediaItem.Of(WebLinks.AsItself(track)))?.AbsoluteUri ?? "",
+            ["url"] = WebLinks.OfPlaying(track)?.AbsoluteUri ?? "",
             ["thumbnail"] = art is { Scheme: "http" or "https" } ? art.AbsoluteUri : "",
             ["duration"] = now.Duration ?? 0,
             ["position"] = Math.Max(0, now.Position),

@@ -77,6 +77,10 @@ public sealed partial class ShellPage
             _ = PlaySearchAsync(words);
             return;
         }
+        // Whatever the link is, it plays once it's loaded, unless something else was started meanwhile.
+        var player = App.Services.Player;
+        var start = play ? player.BeginStart() : 0;
+        bool Plays() => player.IsLatestStart(start);
         try
         {
             if (link is ServiceLink.Short { Url: var url })
@@ -97,19 +101,21 @@ public sealed partial class ShellPage
                 return;
             }
             var provider = services.ProviderFor(link.Provider);
-            // A linked song plays once it's loaded, unless something else was started meanwhile.
-            var start = link is ServiceLink.Item { What: ServiceLink.Kind.Track } or ServiceLink.SoundCloudPage ? services.Player.BeginStart() : 0;
+            // A linked song plays, too.
+            if (!play && link is (ServiceLink.Item { What: ServiceLink.Kind.Track } or ServiceLink.SoundCloudPage)) start = player.BeginStart();
             switch (link)
             {
                 case ServiceLink.Item { What: ServiceLink.Kind.Track, Id: var id }:
                     var linked = await provider.TrackAsync(id);
-                    if (services.Player.IsLatestStart(start)) PlayLinked(linked);
+                    if (Plays()) PlayLinked(linked);
                     break;
                 case ServiceLink.Item { What: ServiceLink.Kind.Album, Service: var s, Id: var id } when play:
-                    MediaMenus.Play(MediaItem.Of((await provider.AlbumAsync(id)).Album));
+                    // Kept where Play looks for it, under the id the link has.
+                    var album = (await services.Cache.GetAsync($"album:{AppServices.PageId(s, id)}", () => provider.AlbumAsync(id))).Album;
+                    if (Plays()) MediaMenus.Play(MediaItem.Of(album with { ProviderID = id }));
                     break;
                 case ServiceLink.Item { What: ServiceLink.Kind.Playlist, Service: var s, Id: var id } when play:
-                    MediaMenus.Play(MediaItem.Of(new Playlist { ProviderID = id, Provider = s, Title = "" }));
+                    if (Plays()) MediaMenus.Play(MediaItem.Of(new Playlist { ProviderID = id, Provider = s, Title = "" }));
                     break;
                 case ServiceLink.Item { What: ServiceLink.Kind.Album, Service: var s, Id: var id }:
                     Navigate("album", AppServices.PageId(s, id));
@@ -129,15 +135,18 @@ public sealed partial class ShellPage
                     var item = await soundcloud.ResolveLinkAsync(page);
                     if (item is MediaItem.TrackItem { Track: var track })
                     {
-                        if (services.Player.IsLatestStart(start)) PlayLinked(track);
+                        if (Plays()) PlayLinked(track);
                     }
-                    else if (play && MediaMenus.CanPlay(item)) MediaMenus.Play(item);
+                    else if (!play) Open(item);
+                    else if (!Plays()) break;
+                    else if (MediaMenus.CanPlay(item)) MediaMenus.Play(item);
                     else Open(item);
                     break;
             }
         }
         catch (Exception e)
         {
+            if (play && !Plays()) return;
             if (play && words.Length > 0)
             {
                 _ = PlaySearchAsync(words);

@@ -17,12 +17,13 @@ enum ServicePages {
         return item.provider
     }
 
-    /// The item's own page. One saved before its page was kept (a SoundCloud song in an older playlist) is asked for again.
+    /// The item's own page (a stand-in's is the song's it stands in for). One saved before its page was kept (a SoundCloud
+    /// song in an older playlist) is asked for again.
     static func own(_ item: MediaItem, model: AppModel) async throws -> URL? {
         if let url = item.webURL { return url }
-        guard item.provider == .soundcloud, let service = model.provider(.soundcloud) else { return nil }
+        guard ownService(of: item) == .soundcloud, let service = model.provider(.soundcloud) else { return nil }
         switch item {
-        case .track(let track): return try await service.track(id: track.providerID).webURL
+        case .track(let track): return try await service.track(id: track.chosen.providerID).webURL
         case .album(let album): return try await service.album(id: album.providerID).album.webURL
         case .playlist(let playlist): return try await service.playlist(id: playlist.providerID).playlist.webURL
         case .artist: return nil
@@ -56,6 +57,11 @@ enum ServicePages {
             var itself = song
             itself.extra["substituteFor"] = nil
             itself.extra[WebLink.key] = nil
+            // SoundCloud's pages are names, not ids: it has to say this one's.
+            if itself.webURL == nil {
+                itself = try await service.track(id: song.providerID)
+                songs.save((itself, 100), for: song.id, on: service.id)
+            }
             return (itself, true)
         }
         let hits = try await service.search(SongMatching.query(for: song), scope: .songs).tracks
@@ -91,11 +97,14 @@ enum ServicePages {
 
 extension AppModel {
     /// A songless:// link of Share Links: plays the song, album or playlist it's about. Where its service can't (nobody is
-    /// signed in there, it isn't available), the best match for `words` plays.
+    /// signed in there, it isn't available), the best match for `words` plays. Not if something else was chosen meanwhile.
     func play(link: ServiceLink, words: String) {
         isSettingsPresented = false
+        let ticket = takePlayTicket()
         Task {
-            if let item = await item(of: link) {
+            let item = await item(of: link, ticket)
+            guard isCurrent(ticket) else { return }
+            if let item {
                 play(item)
             } else if !words.isEmpty, let request = MusicRequest(words) {
                 guard let answer = await play(request) else { return }
@@ -108,14 +117,20 @@ extension AppModel {
     }
 
     /// What a service's link is about, with its songs' list kept for playing it; nil when that can't be had.
-    private func item(of link: ServiceLink) async -> MediaItem? {
+    private func item(of link: ServiceLink, _ ticket: PlayTickets.Ticket) async -> MediaItem? {
         guard let provider = browseProviders(.search).first(where: { $0.id == link.provider }) else { return nil }
-        let ticket = takePlayTicket()
         return try? await withLoadingHint(ticket) {
+            // Albums and playlists as the link names them, kept where `play` looks: it finds their names and songs there.
             switch link {
             case .track(_, let id): return .track(try await provider.track(id: id))
-            case .album(_, let id): return .album(try await provider.album(id: id).album)
-            case .playlist(_, let id): return .playlist(try await provider.playlist(id: id).playlist)
+            case .album(_, let id):
+                let album = Album(providerID: id, provider: provider.id, title: "")
+                let _: AlbumDetail = try await cached("album:\(album.id)") { try await provider.album(id: id) }
+                return .album(album)
+            case .playlist(_, let id):
+                let playlist = Playlist(providerID: id, provider: provider.id, title: "")
+                let _: PlaylistDetail = try await cached("playlist:\(playlist.id)") { try await provider.playlist(id: id) }
+                return .playlist(playlist)
             case .soundcloud(let url): return try await (provider as? SoundCloudProvider)?.resolve(link: url)
             case .artist, .short: return nil
             }

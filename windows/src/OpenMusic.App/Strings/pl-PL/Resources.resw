@@ -4316,6 +4316,10 @@
     <value>Zapisz…</value>
     <comment>Save…</comment>
   </data>
+  <data name="T_6E0123DE" xml:space="preserve">
+    <value>Utwory zapisane przez inteligentne pobieranie ({0}) mogą zostać znów usunięte</value>
+    <comment>{0} songs are smart downloads and may be removed again</comment>
+  </data>
   <data name="T_6E11B7A9" xml:space="preserve">
     <value>Już policzone</value>
     <comment>Counted Already</comment>
@@ -6483,6 +6487,10 @@
   <data name="T_A9786E83" xml:space="preserve">
     <value>Otwórz tryb samochodowy</value>
     <comment>Open Auto Mode</comment>
+  </data>
+  <data name="T_A97F8A58" xml:space="preserve">
+    <value>1 utwór zapisało inteligentne pobieranie i może go znów usunąć</value>
+    <comment>1 song is a smart download and may be removed again</comment>
   </data>
   <data name="T_A9A15B8A" xml:space="preserve">
     <value>{0} jest offline.</value>
@@ -9431,6 +9439,10 @@
   <data name="T_F8267C47" xml:space="preserve">
     <value>Tryb gry jest włączony</value>
     <comment>Game Mode is on</comment>
+  </data>
+  <data name="T_F835B036" xml:space="preserve">
+    <value>Za mało wolnego miejsca. 2 GB zawsze zostają wolne.</value>
+    <comment>Not enough free storage. 2 GB always stay free.</comment>
   </data>
   <data name="T_F856CD78" xml:space="preserve">
     <value>Czarne tło</value>

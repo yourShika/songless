@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using OpenMusic.Core.Library;
 using OpenMusic.Core.Support;
 
 namespace OpenMusic.Core.Tests;
@@ -92,5 +93,40 @@ public class ShareLinksTests
         Assert.Equal("https://open.spotify.com/track/sp1", WebLinks.For(MediaItem.Of(Song(ProviderId.YouTubeMusic, ("substituteFor", "spotify:sp1"))))!.AbsoluteUri);
         Assert.Equal("https://music.youtube.com/watch?v=id1", WebLinks.For(MediaItem.Of(Song(ProviderId.YouTubeMusic)))!.AbsoluteUri);
         Assert.Null(WebLinks.For(MediaItem.Of(new Playlist { ProviderID = "category:x", Provider = ProviderId.YouTubeMusic, Title = "Focus" })));
+    }
+
+    /// <summary>Copy Link passes on the song that was chosen, also while SoundCloud's copy of it plays or is the download;
+    /// Links for All Services still finds the copy itself.</summary>
+    [Fact]
+    public void StandInsShareTheSongTheyStandInFor()
+    {
+        static Track Song(ProviderId service, string id, string? page = null) => new()
+        {
+            ProviderID = id, Provider = service, Title = "T", Artists = [new ArtistRef(null, "A")],
+            Extra = page is null ? [] : new Dictionary<string, string> { ["webURL"] = page },
+        };
+        static string? Page(Track track) => WebLinks.For(MediaItem.Of(track))?.AbsoluteUri;
+
+        var copy = Song(ProviderId.SoundCloud, "9", "https://soundcloud.com/a/copy");
+        var youtube = Song(ProviderId.YouTubeMusic, "yt1");
+        var spotify = Song(ProviderId.Spotify, "sp1");
+        Assert.Equal("https://music.youtube.com/watch?v=yt1", Page(SoundCloudStandIn.Mark(copy, youtube)));
+        Assert.Equal("https://open.spotify.com/track/sp1", Page(SoundCloudStandIn.Mark(copy, spotify)));
+        Assert.Equal("https://music.youtube.com/watch?v=yt1", WebLinks.OfPlaying(SoundCloudStandIn.Mark(copy, youtube))?.AbsoluteUri);
+        // SoundCloud's page is a name: the stand-in only has the original's, not its own.
+        Assert.Null(Page(WebLinks.AsItself(SoundCloudStandIn.Mark(copy, youtube))));
+
+        // The download of a song whose audio is another service's.
+        DownloadedSong Saved(Track track, Track source) => new() { Track = track, Source = source, File = "f.m4a", Bytes = 1, Date = DateTimeOffset.UnixEpoch };
+        Assert.Equal("https://open.spotify.com/track/sp1", Page(Saved(spotify, copy).PlayableTrack));
+        Assert.Equal("https://soundcloud.com/a/copy", Page(Saved(copy, youtube).PlayableTrack));
+
+        // YouTube Music's copy of a SoundCloud song: the page stays SoundCloud's; what is heard is YouTube Music's.
+        var stand = youtube with { Extra = WebLinks.SharedAs(copy, new() { ["substituteFor"] = copy.Id, ["substituteFrom"] = "soundcloud" }) };
+        Assert.Equal("https://soundcloud.com/a/copy", Page(stand));
+        Assert.Equal("https://music.youtube.com/watch?v=yt1", Page(WebLinks.AsItself(stand)));
+        Assert.Equal("https://music.youtube.com/watch?v=yt1", WebLinks.OfPlaying(stand)?.AbsoluteUri);
+        // A song that stands in for nobody is left as it is.
+        Assert.Equal("https://soundcloud.com/a/copy", Page(WebLinks.AsItself(copy)));
     }
 }

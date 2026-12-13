@@ -1746,7 +1746,7 @@
 "Songs to Keep" = "Welche Songs";
 "What Plays Next" = "Was als Nächstes läuft";
 "Most Played Songs" = "Meistgehörte Songs";
-"Newest Liked Songs" = "Neueste Lieblingstitel";
+"Newest Liked Songs" = "Neueste Lieblingssongs";
 "Chosen Playlists" = "Ausgewählte Playlists";
 "Choose Playlists" = "Playlists auswählen";
 "Their most played, liked and newest songs." = "Ihre meistgehörten, gelikten und neuesten Songs.";
@@ -1770,3 +1770,6 @@
 "Set Up" = "Einrichten";
 "Keep what you'll probably hear next offline, up to a limit" = "Was du wahrscheinlich als Nächstes hörst, offline bereithalten, bis zu einem Limit";
 "No playlists chosen" = "Keine Playlists ausgewählt";
+"Not enough free storage. 2 GB always stay free." = "Nicht genug freier Speicher. 2 GB bleiben immer frei.";
+"1 song is a smart download and may be removed again" = "1 Song ist ein intelligenter Download und kann wieder entfernt werden";
+"%lld songs are smart downloads and may be removed again" = "%lld Songs sind intelligente Downloads und können wieder entfernt werden";

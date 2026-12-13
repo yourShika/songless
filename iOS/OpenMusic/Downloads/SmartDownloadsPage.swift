@@ -113,6 +113,7 @@ struct SmartDownloadsMeter: View {
         case .busy: String(localized: "Your own downloads go first", bundle: .app)
         case .upToDate: String(localized: "Everything is up to date", bundle: .app)
         case .nothing: String(localized: "Nothing to save yet. Play or like songs, or choose playlists.", bundle: .app)
+        case .noSpace: String(localized: "Not enough free storage. 2 GB always stay free.", bundle: .app)
         case .botCheck(let until): String(localized: "YouTube asked for a break. It goes on at \(clock(until)) or later.", bundle: .app)
         case .resting(let until): String(localized: "Paused until \(clock(until))", bundle: .app)
         case .waiting(let next?): String(localized: "Next song at \(clock(next))", bundle: .app)

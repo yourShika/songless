@@ -47,6 +47,21 @@ public class SmartDownloadsTests
             Assert.True(plan.Load == item["load"]?.GetValue<string>(), $"{name}: loads {plan.Load}");
             Assert.True(plan.Remove.SequenceEqual(Strings(item["remove"])), $"{name}: removes {string.Join(", ", plan.Remove)}");
             Assert.True(plan.IsFull == item["full"]!.GetValue<bool>(), name);
+            Assert.True(plan.NoSpace == (item["noSpace"]?.GetValue<bool>() ?? false), name);
+        }
+    }
+
+    /// <summary>What goes at once when the limit is lowered or the disk fills up, also while nothing may be loaded.</summary>
+    [Fact]
+    public void Surplus()
+    {
+        foreach (var item in Cases("surplus"))
+        {
+            var (smart, held, limit, free) = (Songs(item["smart"]), Set(item["held"]), item["limit"]!.GetValue<long>(), item["free"]!.GetValue<long>());
+            var gone = SmartDownloads.Surplus(Songs(item["order"]), smart, held, limit, free);
+            var name = item["name"]!.GetValue<string>();
+            Assert.True(gone.SequenceEqual(Strings(item["remove"])), $"{name}: removes {string.Join(", ", gone)}");
+            Assert.True(SmartDownloads.IsOver(smart, held, limit, free) == gone.Count > 0, name);
         }
     }
 
@@ -84,12 +99,46 @@ public class SmartDownloadsTests
         record.Dropped("c");
         Assert.Empty(record.Songs);
         Assert.False(record.LeavesOut("c", now));
-        // A song that failed rests for three days.
-        record.Fail("g", now);
+        // A song that can't be saved is left out for three days; nothing else waits for it.
+        record.Fail("g", lasting: true, now);
         Assert.True(record.LeavesOut("g", now + 2 * 86_400));
         Assert.False(record.LeavesOut("g", now + 3 * 86_400));
         record.Rest(10, now);
         Assert.Equal(now + 500, record.RestUntil);
+    }
+
+    /// <summary>A Wi-Fi without internet fails one song after the other: the songs aren't blamed, everything rests longer
+    /// each time.</summary>
+    [Fact]
+    public void ABadConnection()
+    {
+        const double now = 1_800_000_000;
+        var record = new SmartDownloads.Record();
+        record.Fail("a", lasting: false, now);
+        Assert.Equal(now + 300, record.RestUntil);
+        Assert.True(record.LeavesOut("a", now + 3600));
+        Assert.False(record.LeavesOut("a", now + 3 * 3600));
+        record.Fail("b", lasting: false, now);
+        Assert.Equal(now + 600, record.RestUntil);
+        for (var i = 0; i < 200; i++) record.Fail("c", lasting: false, now);
+        Assert.Equal(now + 7200, record.RestUntil);
+        Assert.False(record.LeavesOut("c", now + 3 * 3600));
+        // One that worked starts over.
+        record.Saved("d");
+        record.RestUntil = null;
+        record.Fail("e", lasting: false, now);
+        Assert.Equal(now + 300, record.RestUntil);
+    }
+
+    [Fact]
+    public void WhichFailuresAreTheSongs()
+    {
+        Assert.True(SmartDownloads.IsLasting(ProviderException.Unplayable("Video unavailable")));
+        Assert.True(SmartDownloads.IsLasting(ProviderException.NotFound()));
+        Assert.False(SmartDownloads.IsLasting(ProviderException.Network("no answer")));
+        Assert.False(SmartDownloads.IsLasting(new HttpRequestException("reset")));
+        Assert.False(SmartDownloads.IsLasting(new HttpRequestException("expired", null, System.Net.HttpStatusCode.Forbidden)));
+        Assert.False(SmartDownloads.IsLasting(new TimeoutException()));
     }
 
     private static Track Song(string id) => new() { ProviderID = id, Provider = ProviderId.YouTubeMusic, Title = id };

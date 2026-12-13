@@ -23,16 +23,17 @@ internal static class ServicePages
         item is MediaItem.TrackItem { Track: var t } && t.Extra.GetValueOrDefault("substituteFor") is { } original && original.IndexOf(':') is var colon and > 0
             && ProviderIdExtensions.Parse(original[..colon]) is { } service ? service : item.Provider;
 
-    /// <summary>The item's own page. One saved before its page was kept (a SoundCloud song in an older playlist) is asked for
-    /// again.</summary>
+    /// <summary>The item's own page (a stand-in's is the song's it stands in for). One saved before its page was kept (a
+    /// SoundCloud song in an older playlist) is asked for again.</summary>
     public static async Task<Uri?> OwnAsync(MediaItem item)
     {
         if (WebLinks.For(item) is { } url) return url;
-        if (item.Provider != ProviderId.SoundCloud || !S.Has(item.Provider)) return null;
-        var service = S.ProviderFor(item.Provider);
+        if (OwnService(item) != ProviderId.SoundCloud || !S.Has(ProviderId.SoundCloud)) return null;
+        var service = S.ProviderFor(ProviderId.SoundCloud);
         return item switch
         {
-            MediaItem.TrackItem { Track: var t } => WebLinks.For(MediaItem.Of(await service.TrackAsync(t.ProviderID))),
+            MediaItem.TrackItem { Track: var t } => WebLinks.For(MediaItem.Of(await service.TrackAsync(
+                t.Extra.GetValueOrDefault("substituteFor") is { } original ? original[(original.IndexOf(':') + 1)..] : t.ProviderID))),
             MediaItem.AlbumItem { Album: var a } => WebLinks.For(MediaItem.Of((await service.AlbumAsync(a.ProviderID)).Album)),
             MediaItem.PlaylistItem { Playlist: var p } => WebLinks.For(MediaItem.Of((await service.PlaylistAsync(p.ProviderID)).Playlist)),
             _ => null,
@@ -57,7 +58,17 @@ internal static class ServicePages
             case LinkLookup<Track>.Missing: return null;
         }
         // The stand-in that plays is the song there: its own page, not the original's.
-        if (song.Provider == service.Id) return (WebLinks.AsItself(song), true);
+        if (song.Provider == service.Id)
+        {
+            var itself = WebLinks.AsItself(song);
+            if (WebLinks.For(MediaItem.Of(itself)) is null)
+            {
+                // SoundCloud's pages are names, not ids: it has to say this one's.
+                itself = await service.TrackAsync(song.ProviderID);
+                ServiceLinks.Songs.Save((itself, 100), song.Id, service.Id);
+            }
+            return (itself, true);
+        }
         var hits = (await service.SearchAsync(SongMatching.Query(song), SearchScope.Songs)).Tracks;
         var (ranked, confidence) = SongMatching.Rank(hits, song);
         if (confidence != SongMatching.Confidence.Confident)

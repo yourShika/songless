@@ -38,6 +38,12 @@ public static class SmartDownloads
     public const double BotRest = 2 * 3600;
     /// <summary>After Cancel All or Remove All.</summary>
     public const double StopRest = 3600;
+    /// <summary>How long a song is left out that can't be saved (no copy, removed, age-restricted), and one the connection
+    /// or the service failed.</summary>
+    public const double LastingRest = 3 * 86_400, PassingRest = 3 * 3600;
+
+    /// <summary>After a failure that isn't the song's fault: 5 minutes, twice as long each time in a row, at most 2 hours.</summary>
+    public static double TroubleRest(int times) => Math.Min(300 * Math.Pow(2, Math.Max(0, Math.Min(times, 10) - 1)), 7200);
 
     // MARK: Which songs
 
@@ -87,6 +93,7 @@ public static class SmartDownloads
             ProviderID = original[(colon + 1)..], Provider = service, Title = track.Title, Duration = track.Duration, Artwork = track.Artwork,
             IsExplicit = track.IsExplicit, Artists = own ? track.Artists : [.. track.Artists.Select(a => new ArtistRef(null, a.Name))],
             Album = own || track.Album is null ? track.Album : new AlbumRef(null, track.Album.Title),
+            Extra = track.Extra.GetValueOrDefault("webURL") is { } page ? new Dictionary<string, string> { ["webURL"] = page } : new Dictionary<string, string>(),
         };
     }
 
@@ -98,7 +105,8 @@ public static class SmartDownloads
     /// <param name="Load">The song to save now.</param>
     /// <param name="Remove">Songs saved by themselves that go first.</param>
     /// <param name="IsFull">Whether something goes for the new song.</param>
-    public sealed record Plan(string? Load, IReadOnlyList<string> Remove, bool IsFull);
+    /// <param name="NoSpace">Nothing can be saved because the disk is too full; the limit would allow it.</param>
+    public sealed record Plan(string? Load, IReadOnlyList<string> Remove, bool IsFull, bool NoSpace = false);
 
     /// <summary>About how big a song of this length is (AAC, 128 kbit/s).</summary>
     public static long Estimate(double? seconds) => (long)((seconds ?? 240) * 16_500);
@@ -111,10 +119,30 @@ public static class SmartDownloads
     /// <param name="free">What is free on the disk.</param>
     public static Plan Decide(IReadOnlyList<Song> order, IReadOnlyList<Song> smart, IReadOnlySet<string> manual, IReadOnlySet<string> held, long limit, long free)
     {
+        var room = Room(smart, limit, free);
+        var plan = Decide(order, smart, manual, held, room);
+        return plan.Load is null && room < limit ? plan with { NoSpace = Decide(order, smart, manual, held, limit).Load is not null } : plan;
+    }
+
+    /// <summary>What all songs saved by themselves may take: the limit, or less when the disk is nearly full.</summary>
+    private static long Room(IReadOnlyList<Song> smart, long limit, long free) => Math.Max(0, Math.Min(limit, smart.Sum(s => s.Bytes) + free - Reserve));
+
+    /// <summary>Whether songs have to go at once: they take more than the limit, or too little of the disk is free.</summary>
+    public static bool IsOver(IReadOnlyList<Song> smart, IReadOnlySet<string> held, long limit, long free) =>
+        smart.Sum(s => s.Bytes) > Room(smart, limit, free) && smart.Any(s => !held.Contains(s.Id));
+
+    /// <summary>The songs that go then, without one being saved: also while saving has to wait (a metered connection, a bot check).</summary>
+    public static IReadOnlyList<string> Surplus(IReadOnlyList<Song> order, IReadOnlyList<Song> smart, IReadOnlySet<string> held, long limit, long free)
+    {
+        var here = smart.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        return Decide([.. order.Where(s => here.Contains(s.Id))], smart, new HashSet<string>(), held, Room(smart, limit, free)).Remove;
+    }
+
+    private static Plan Decide(IReadOnlyList<Song> order, IReadOnlyList<Song> smart, IReadOnlySet<string> manual, IReadOnlySet<string> held, long room)
+    {
         var sizes = new Dictionary<string, long>(StringComparer.Ordinal);
         foreach (var song in smart) sizes[song.Id] = song.Bytes;
         var used = smart.Sum(s => s.Bytes);
-        var room = Math.Max(0, Math.Min(limit, used + free - Reserve));
         var keep = new HashSet<string>(StringComparer.Ordinal);
         long sum = 0;
         Song? load = null;
@@ -151,6 +179,10 @@ public static class SmartDownloads
     /// <summary>The battery allows it: charging, or neither low (under 30 %) nor saving power. Unknown: yes.</summary>
     public static bool BatteryAllows(double? level, bool charging, bool saving) => charging || (!saving && (level ?? 1) >= 0.3);
 
+    /// <summary>Whether a song failed for good (no copy, removed, age-restricted) rather than because of the connection or
+    /// the service.</summary>
+    public static bool IsLasting(Exception error) => error is ProviderException { Kind: ProviderErrorKind.Unplayable or ProviderErrorKind.NotFound };
+
     // MARK: What is remembered
 
     /// <summary>What automatic downloads remember on this PC (times in Unix seconds). Without it every saved song counts as
@@ -167,11 +199,14 @@ public static class SmartDownloads
         [JsonPropertyName("startedAt")] public double? StartedAt { get; set; }
         /// <summary>Nothing begins before.</summary>
         [JsonPropertyName("restUntil")] public double? RestUntil { get; set; }
+        /// <summary>Failures in a row that weren't the song's fault.</summary>
+        [JsonPropertyName("troubles")] public int? Troubles { get; set; }
 
         public void Saved(string id)
         {
             if (!Songs.Contains(id)) Songs.Add(id);
             Failed.Remove(id);
+            Troubles = null;
         }
 
         /// <summary>The listener (or Download Liked Songs, Keep Downloaded) wants these: they aren't ours any more. Returns
@@ -195,11 +230,14 @@ public static class SmartDownloads
         /// <summary>Removed to make room: it may come back.</summary>
         public void Dropped(string id) => Songs.Remove(id);
 
-        /// <summary>It couldn't be saved: tried again in three days.</summary>
-        public void Fail(string id, double now)
+        /// <summary>It couldn't be saved. <paramref name="lasting"/>: because of the song, which is left out for three days.
+        /// Otherwise (the connection, the service) everything rests a while, and the song is tried again the same day.</summary>
+        public void Fail(string id, bool lasting, double now)
         {
             foreach (var over in Failed.Where(f => f.Value <= now).Select(f => f.Key).ToList()) Failed.Remove(over);
-            Failed[id] = now + 3 * 86_400;
+            Failed[id] = now + (lasting ? LastingRest : PassingRest);
+            Troubles = lasting ? null : Math.Min(Troubles ?? 0, 100) + 1;
+            if (Troubles is { } times) Rest(TroubleRest(times), now);
         }
 
         /// <summary>Not to be saved by themselves.</summary>

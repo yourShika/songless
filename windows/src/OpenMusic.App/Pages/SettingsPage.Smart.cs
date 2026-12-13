@@ -192,6 +192,7 @@ internal sealed partial class SmartMeter : StackPanel
             SmartDownloader.State.Waiting => detail.Length > 0 ? F("Next song at {0}", detail) : T("Getting ready"),
             SmartDownloader.State.UpToDate => T("Everything is up to date"),
             SmartDownloader.State.Nothing => T("Nothing to save yet. Play or like songs, or choose playlists."),
+            SmartDownloader.State.NoSpace => T("Not enough free storage. 2 GB always stay free."),
             _ => "",
         };
     }

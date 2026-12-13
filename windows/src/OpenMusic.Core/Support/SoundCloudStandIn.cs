@@ -121,13 +121,14 @@ public static partial class SoundCloudStandIn
     /// <summary>The SoundCloud track as the song it stands in for, marked with <c>substituteFor</c>/<c>substituteFrom</c>.</summary>
     public static Track Mark(Track hit, Track song)
     {
-        var extra = new Dictionary<string, string>(hit.Extra)
+        // Copy Link and Share pass on the original.
+        var extra = WebLinks.SharedAs(song, new Dictionary<string, string>(hit.Extra)
         {
             ["substituteFor"] = song.Id,
             ["substituteFrom"] = song.Provider.RawValue(),
-        };
-        // Copy Link and Share pass on the original.
-        if (WebLinks.For(MediaItem.Of(song)) is { } web) extra["url"] = web.AbsoluteUri;
+        });
+        // Where older versions of the app look for it.
+        if (extra.TryGetValue("webURL", out var page)) extra["url"] = page;
         var uploader = hit.Artists.LastOrDefault(a => a.Id is not null);
         var artists = song.Artists.Select(a => uploader is not null && OwnName(a.Name).Length > 0 && OwnName(uploader.Name) == OwnName(a.Name)
             ? uploader : new ArtistRef(null, a.Name)).ToList();

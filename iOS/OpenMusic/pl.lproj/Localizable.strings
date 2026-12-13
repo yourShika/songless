@@ -1770,3 +1770,6 @@
 "Set Up" = "Skonfiguruj";
 "Keep what you'll probably hear next offline, up to a limit" = "Trzymaj offline to, czego prawdopodobnie posłuchasz, do wybranego limitu";
 "No playlists chosen" = "Nie wybrano playlist";
+"Not enough free storage. 2 GB always stay free." = "Za mało wolnego miejsca. 2 GB zawsze zostają wolne.";
+"1 song is a smart download and may be removed again" = "1 utwór zapisało inteligentne pobieranie i może go znów usunąć";
+"%lld songs are smart downloads and may be removed again" = "Utwory zapisane przez inteligentne pobieranie (%lld) mogą zostać znów usunięte";

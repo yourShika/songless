@@ -253,6 +253,8 @@ final class DownloadCenter {
                     jobs[at].smart = nil
                     jobs[at].liked = liked
                     saveJobs()
+                    let job = jobs[at]
+                    if running.contains(job.id) { Task { await askAgain(job) } }
                 }
                 continue
             }
@@ -513,10 +515,20 @@ final class DownloadCenter {
         await enqueueMissingParts(of: job)
     }
 
-    private func enqueueMissingParts(of job: Job) async {
+    /// A song that was saving itself is the listener's now: its running requests may only use Wi-Fi, so the missing parts
+    /// are asked for again by the rules of every download.
+    private func askAgain(_ job: Job) async {
+        // Still being planned: its parts are asked for with the new rules anyway.
+        guard let session, job.plan != nil else { return }
+        for task in await session.allTasks where task.taskDescription?.hasPrefix(job.token + "|") == true { task.cancel() }
+        await enqueueMissingParts(of: job, all: true)
+    }
+
+    /// `all`: also parts that still seem to be on their way (just cancelled).
+    private func enqueueMissingParts(of job: Job, all: Bool = false) async {
         guard let session else { return }
         let (id, token) = (job.id, job.token)
-        let tasks = await session.allTasks
+        let tasks = all ? [] : await session.allTasks
         let busy = Set(tasks.compactMap(\.taskDescription))
         // As it is now: stopped meanwhile, or planned anew, there is nothing to fetch here.
         guard var job = jobs.first(where: { $0.id == id && $0.token == token }), let plan = job.plan else { return }
@@ -649,6 +661,15 @@ final class DownloadCenter {
         let song = DownloadedSong(track: job.track, source: job.source, file: file, bytes: bytes,
                                   loudnessDB: plan.loudnessDB, duration: plan.duration ?? length,
                                   lyrics: lyrics, lyricsSaved: lyricsSaved, canvasFile: canvasFile)
+        if job.smart == true, !jobs.contains(where: { $0.id == job.id }) {
+            // Stopped while it was finished (Smart Downloads turned off, the battery low, cancelled): nobody asked for it, and
+            // kept it would count as the listener's own.
+            if store.song(job.id) == nil {
+                for name in [file, canvasFile].compactMap(\.self) { try? FileManager.default.removeItem(at: store.fileURL(name)) }
+                SilenceAnalyzer.shared.forget("file:" + file)
+            }
+            return
+        }
         // As it is now: the listener may have asked for it meanwhile.
         if jobs.contains(where: { $0.id == job.id && $0.smart == true }) { smart.finished(job.id) }
         store.save(song)
@@ -679,7 +700,7 @@ final class DownloadCenter {
             YouTubeBotCheck.note(message) // Canvas lookups wait too
             if job.smart == true {
                 // Asked for by nobody: it isn't tried again for hours.
-                smart.failed(id, botCheck: true)
+                smart.failed(id, .botCheck)
                 dropSmart()
             }
             guard pausedUntil == nil else { return }
@@ -692,7 +713,7 @@ final class DownloadCenter {
             return
         }
         if job.smart == true {
-            if isOnline { smart.failed(id, botCheck: false) }
+            if isOnline { smart.failed(id, DownloadFailureMemory.isLasting(message) ? .lasting : .passing) }
             diag("downloads", "smart: left out \(job.track.title): \(message)")
             return dropSmart()
         }
@@ -731,6 +752,8 @@ final class DownloadCenter {
         isOnline = online
         isExpensive = expensive
         onPathChange?(online)
+        // Its requests don't use this network and would only keep a place in the line.
+        if expensive { dropSmart() }
         pump()
         if cameOnline {
             syncKept()
@@ -940,9 +963,14 @@ struct DownloadFailureMemory {
         return Date().timeIntervalSince(entry.at) < (entry.long ? 3 * 86_400 : 6 * 3_600)
     }
 
+    /// No copy, age-restricted or removed: trying again soon doesn't help.
+    static func isLasting(_ message: String) -> Bool {
+        ["confirm your age", "not available", "Keine Kopie", "No copy", "No YouTube Music copy", "Nie znaleziono", "unavailable"]
+            .contains { message.localizedCaseInsensitiveContains($0) }
+    }
+
     mutating func note(_ id: String, _ message: String) {
-        let lasting = ["confirm your age", "not available", "Keine Kopie", "No copy", "no copy", "Nie znaleziono", "unavailable"]
-        entries[id] = Entry(at: Date(), long: lasting.contains { message.localizedCaseInsensitiveContains($0) })
+        entries[id] = Entry(at: Date(), long: Self.isLasting(message))
         save()
     }
 

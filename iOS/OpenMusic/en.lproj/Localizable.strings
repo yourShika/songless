@@ -1770,3 +1770,6 @@
 "Set Up" = "Set Up";
 "Keep what you'll probably hear next offline, up to a limit" = "Keep what you'll probably hear next offline, up to a limit";
 "No playlists chosen" = "No playlists chosen";
+"Not enough free storage. 2 GB always stay free." = "Not enough free storage. 2 GB always stay free.";
+"1 song is a smart download and may be removed again" = "1 song is a smart download and may be removed again";
+"%lld songs are smart downloads and may be removed again" = "%lld songs are smart downloads and may be removed again";

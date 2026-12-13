@@ -13,7 +13,7 @@ import UIKit
 @Observable
 final class SmartDownloader {
     enum State: Equatable {
-        case off, offline, cellular, battery, busy, upToDate, nothing
+        case off, offline, cellular, battery, busy, upToDate, nothing, noSpace
         case botCheck(Date), resting(Date), waiting(Date?), loading(String)
     }
 
@@ -61,7 +61,10 @@ final class SmartDownloader {
     @ObservationIgnored private weak var model: AppModel?
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var stepping = false
-    @ObservationIgnored private var quietUntil: Double = 0
+    /// Nothing changes before: which songs are wanted isn't worked out again, and this is what's the matter.
+    @ObservationIgnored private var quiet: (until: Double, state: State) = (0, .upToDate)
+    /// Songs went because they had to: the disk may take a moment to show it.
+    @ObservationIgnored private var trimmedAt: Double = 0
     @ObservationIgnored private var lists: [String: SongList]?
     /// Lists that couldn't be loaded, and when they're asked for again.
     @ObservationIgnored private var listRetry: [String: Double] = [:]
@@ -70,12 +73,16 @@ final class SmartDownloader {
     @ObservationIgnored private var isConstrained = false
     @ObservationIgnored private let file = DownloadStore.shared.fileURL("smart-downloads.json")
     @ObservationIgnored private let listsFile = DownloadStore.shared.fileURL("smart-downloads-lists.json")
+    /// The record couldn't be opened (the iPhone still locked after a restart): it is left as it is until the next launch.
+    @ObservationIgnored private var isBlocked = false
 
     private static var now: Double { Date().timeIntervalSince1970 }
 
     init() {
         let read = SafeJSONFile.read(file) { (try JSONDecoder().decode(SmartDownloads.Record.self, from: $0), 0) }
         if let saved = read.value { record = saved }
+        isBlocked = read.problem?.savesBlocked == true
+        if let problem = read.problem { diag("downloads", "smart: \(problem.file) couldn't be read: \(problem.error)") }
     }
 
     // MARK: Settings
@@ -106,7 +113,8 @@ final class SmartDownloader {
     }
 
     private func settingsChanged() {
-        quietUntil = 0
+        quiet.until = 0
+        trimmedAt = 0
         look()
     }
 
@@ -125,13 +133,16 @@ final class SmartDownloader {
     /// The listener (or Download Liked Songs, Keep Downloaded) wants these: they stay, whatever the limit.
     func claim(_ tracks: some Sequence<Track>) {
         guard !record.songs.isEmpty || !record.declined.isEmpty else { return }
-        if record.claim(tracks.map(DownloadCenter.songID)) { save() }
+        guard record.claim(tracks.map(DownloadCenter.songID)) else { return }
+        quiet.until = 0
+        save()
     }
 
     /// The listener removed a download or stopped this one: not again by itself.
     func decline(_ id: String) {
         guard isOn || record.songs.contains(id) else { return }
         record.decline(id)
+        quiet.until = 0
         save()
     }
 
@@ -158,13 +169,25 @@ final class SmartDownloader {
         save()
     }
 
-    func failed(_ id: String, botCheck: Bool) {
-        if botCheck { record.rest(SmartDownloads.botRest, now: Self.now) } else { record.fail(id, now: Self.now) }
+    enum Failure {
+        case botCheck
+        /// The song can't be saved: no copy, removed, age-restricted.
+        case lasting
+        /// The connection or the service: not the song's fault.
+        case passing
+    }
+
+    func failed(_ id: String, _ why: Failure) {
+        switch why {
+        case .botCheck: record.rest(SmartDownloads.botRest, now: Self.now)
+        case .lasting: record.fail(id, lasting: true, now: Self.now)
+        case .passing: record.fail(id, lasting: false, now: Self.now)
+        }
         save()
     }
 
     private func save() {
-        guard let data = try? JSONEncoder().encode(record) else { return }
+        guard !isBlocked, let data = try? JSONEncoder().encode(record) else { return }
         try? SafeJSONFile.write(data, to: file, options: [.completeFileProtectionUntilFirstUserAuthentication])
     }
 
@@ -174,14 +197,19 @@ final class SmartDownloader {
     func start(center: DownloadCenter, model: AppModel) {
         self.center = center
         self.model = model
-        // Songs that went another way aren't remembered.
+        // Songs that went another way aren't remembered, unless the list of downloads couldn't be read in full: theirs may
+        // be back at the next launch.
         let here = record.songs.filter { DownloadStore.shared.song($0) != nil }
-        if here.count != record.songs.count {
+        if here.count != record.songs.count, DownloadStore.shared.loadProblem == nil {
             record.songs = here
             save()
         }
         Self.follow(monitor) { [weak self] constrained in
-            Task { @MainActor in self?.isConstrained = constrained }
+            Task { @MainActor in
+                guard let self else { return }
+                self.isConstrained = constrained
+                if constrained { self.center?.dropSmart() }
+            }
         }
         watch()
     }
@@ -225,8 +253,11 @@ final class SmartDownloader {
         guard isOn, !stepping, let center, let model else { return }
         stepping = true
         defer { stepping = false }
+        await trim(center, model)
+        guard isOn else { return }
         if let held = hold(center) {
-            if held == .battery { center.dropSmart() }
+            // The song that is loading stops, too: its requests may not use this network, and would keep a place in the line.
+            if held == .battery || held == .cellular { center.dropSmart() }
             if case .botCheck = held, !isBotCheck {
                 // Whoever met it: a song that hasn't begun isn't asked for, and the next one only hours later.
                 center.dropSmart(onlyWaiting: true)
@@ -249,24 +280,21 @@ final class SmartDownloader {
             let at = Date(timeIntervalSince1970: next)
             return say((record.restUntil ?? 0) > now ? .resting(at) : .waiting(at))
         }
-        guard quietUntil <= now else { return }
-        let wanted = await wanted(model)
-        guard isOn, center.waiting.isEmpty else { return }
+        guard quiet.until <= now else { return say(quiet.state) }
+        let wanted = await wanted(model), free = await Self.freeBytes()
+        guard isOn, hold(center) == nil, center.waiting.isEmpty else { return }
         guard !wanted.order.isEmpty else { return say(.nothing) }
-        let ours = Set(record.songs)
-        let plan = SmartDownloads.plan(order: wanted.order, smart: songs.map { SmartDownloads.Song(id: $0.id, bytes: $0.bytes) },
-                                       manual: center.downloadedIDs.subtracting(ours), held: held(model), limit: limitBytes, free: Self.freeBytes())
+        let plan = SmartDownloads.plan(order: wanted.order, smart: sizes, manual: center.downloadedIDs.subtracting(record.songs),
+                                       held: held(model), limit: limitBytes, free: free)
         let later = record.next(isFull: true)
-        if plan.isFull, later > now { return say(.waiting(Date(timeIntervalSince1970: later))) }
-        if !plan.remove.isEmpty {
-            for id in plan.remove { record.dropped(id) }
-            save()
-            center.evict(plan.remove)
-            diag("downloads", "smart: \(plan.remove.count) song(s) removed for \(plan.isFull ? "another" : "the limit")")
+        if plan.isFull, later > now {
+            quiet = (later, .waiting(Date(timeIntervalSince1970: later)))
+            return say(quiet.state)
         }
+        remove(plan.remove, center, for: plan.isFull ? "another" : "the limit")
         guard let id = plan.load, let track = wanted.songs[id] else {
-            quietUntil = now + 600
-            return say(.upToDate)
+            quiet = (now + 600, plan.noSpace ? .noSpace : .upToDate)
+            return say(quiet.state)
         }
         record.startedAt = now
         save()
@@ -274,12 +302,35 @@ final class SmartDownloader {
         center.startSmart(track)
     }
 
+    /// What has to go at once does, whatever saving waits for: the limit was lowered, or the disk is filling up.
+    private func trim(_ center: DownloadCenter, _ model: AppModel) async {
+        let now = Self.now
+        guard !record.songs.isEmpty, trimmedAt > now || now - trimmedAt > 300 else { return }
+        let free = await Self.freeBytes()
+        guard SmartDownloads.isOver(smart: sizes, held: held(model), limit: limitBytes, free: free) else { return }
+        let wanted = await wanted(model)
+        guard isOn else { return }
+        trimmedAt = now
+        remove(SmartDownloads.surplus(order: wanted.order, smart: sizes, held: held(model), limit: limitBytes, free: free), center, for: "the limit")
+    }
+
+    private var sizes: [SmartDownloads.Song] { songs.map { SmartDownloads.Song(id: $0.id, bytes: $0.bytes) } }
+
+    private func remove(_ ids: [String], _ center: DownloadCenter, for what: String) {
+        guard !ids.isEmpty else { return }
+        for id in ids { record.dropped(id) }
+        save()
+        center.evict(ids)
+        diag("downloads", "smart: \(ids.count) song(s) removed for \(what)")
+    }
+
     /// The songs that play now or next: their files stay.
     private func held(_ model: AppModel) -> Set<String> {
         Set(([model.player.current].compactMap(\.self) + model.player.upNext.prefix(2).map(\.track)).map(DownloadCenter.songID))
     }
 
-    private static func freeBytes() -> Int64 {
+    /// Off the main thread: iOS may take a moment to say it.
+    @concurrent private nonisolated static func freeBytes() async -> Int64 {
         let values = try? DownloadStore.shared.folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         // Can't tell: the limit counts.
         return values?.volumeAvailableCapacityForImportantUsage.flatMap { $0 > 0 ? $0 : nil } ?? Int64.max / 4
@@ -366,7 +417,7 @@ final class SmartDownloader {
         all = all.filter { keys.contains($0.key) }
         lists = all
         listRetry[playlist.key] = nil
-        quietUntil = 0
+        quiet.until = 0
         let (url, saved) = (listsFile, all)
         Task.detached(priority: .utility) {
             if let data = try? JSONEncoder().encode(saved) { try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }

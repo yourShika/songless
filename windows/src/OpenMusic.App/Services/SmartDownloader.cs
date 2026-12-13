@@ -15,7 +15,11 @@ namespace OpenMusic.App.Services;
 /// </summary>
 public sealed class SmartDownloader
 {
-    public enum State { Off, Offline, Metered, Battery, Game, BotCheck, Resting, Busy, Loading, Waiting, UpToDate, Nothing }
+    public enum State { Off, Offline, Metered, Battery, Game, BotCheck, Resting, Busy, Loading, Waiting, UpToDate, Nothing, NoSpace }
+
+    /// <summary>Lasting: the song can't be saved (no copy, removed, age-restricted). Passing: the connection or the service,
+    /// not the song's fault.</summary>
+    internal enum Failure { BotCheck, Disk, Lasting, Passing }
 
     private const string FileName = "smart-downloads.json", ListsFileName = "smart-downloads-lists.json";
     private const double ListAge = 12 * 3600, ListRetry = 3600;
@@ -34,7 +38,10 @@ public sealed class SmartDownloader
     private readonly Dictionary<string, double> _listRetry = [];
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _timer;
     private bool _stepping, _started;
-    private double _quietUntil;
+    /// <summary>Nothing changes before: which songs are wanted isn't worked out again, and this is what's the matter.</summary>
+    private (double Until, State State, string Detail) _quiet;
+    /// <summary>Songs went because they had to: the disk may take a moment to show it.</summary>
+    private double _trimmedAt;
 
     internal SmartDownloader(DownloadCenter center, AppServices services)
     {
@@ -113,7 +120,7 @@ public sealed class SmartDownloader
     private void SettingsChanged()
     {
         _services.Settings.Save();
-        _quietUntil = 0;
+        _quiet.Until = _trimmedAt = 0;
         _center.Raise();
         if (_started) Step();
     }
@@ -135,6 +142,7 @@ public sealed class SmartDownloader
     internal bool Claim(IEnumerable<Track> tracks)
     {
         if (!_record.Claim(tracks.Select(DownloadStore.SongId))) return false;
+        _quiet.Until = 0;
         Save();
         return true;
     }
@@ -150,6 +158,7 @@ public sealed class SmartDownloader
     {
         if (!IsOn && !IsSmart(track)) return;
         _record.Decline(DownloadStore.SongId(track));
+        _quiet.Until = 0;
         Save();
     }
 
@@ -168,7 +177,7 @@ public sealed class SmartDownloader
         if (!IsOn || _lists is null || track.Extra.ContainsKey("substituteFor")) return;
         if (_lists.GetValueOrDefault(LikedKey(track.Provider)) is not { } list || list.Tracks.Any(t => t.Id == track.Id)) return;
         list.Tracks.Insert(0, track);
-        _quietUntil = 0;
+        _quiet.Until = 0;
     }
 
     /// <summary>Removes every song saved this way and turns it off.</summary>
@@ -189,11 +198,14 @@ public sealed class SmartDownloader
         Save();
     }
 
-    internal void Failed(string id, bool botCheck, bool disk)
+    internal void Failed(string id, Failure why)
     {
-        if (botCheck) _record.Rest(SmartDownloads.BotRest, Now);
-        else if (disk) _record.Rest(SmartDownloads.StopRest, Now);
-        else _record.Fail(id, Now);
+        switch (why)
+        {
+            case Failure.BotCheck: _record.Rest(SmartDownloads.BotRest, Now); break;
+            case Failure.Disk: _record.Rest(SmartDownloads.StopRest, Now); break;
+            default: _record.Fail(id, lasting: why == Failure.Lasting, Now); break;
+        }
         Save();
     }
 
@@ -216,8 +228,9 @@ public sealed class SmartDownloader
     internal void Start()
     {
         _started = true;
-        // Songs that went another way (a removed file) aren't remembered.
-        if (_record.Songs.RemoveAll(id => _center.Store.Get(id) is null) > 0) Save();
+        // Songs that went another way (a removed file) aren't remembered, unless the list of downloads couldn't be read in
+        // full: theirs may be back at the next start.
+        if (_center.Store.Problem is null && _record.Songs.RemoveAll(id => _center.Store.Get(id) is null) > 0) Save();
         Watch();
     }
 
@@ -282,6 +295,8 @@ public sealed class SmartDownloader
 
     private async Task StepAsync()
     {
+        await TrimAsync();
+        if (!IsOn) return;
         if (Hold() is var (state, detail))
         {
             // Now metered or on a low battery: the song that is loading stops, too.
@@ -314,40 +329,64 @@ public sealed class SmartDownloader
             Say(_record.RestUntil > Now ? State.Resting : State.Waiting, Clock(next));
             return;
         }
-        if (_quietUntil > Now) return;
+        if (_quiet.Until > Now)
+        {
+            Say(_quiet.State, _quiet.Detail);
+            return;
+        }
         var (order, songs) = await OrderAsync();
-        if (!IsOn || _center.Pending.Count > 0) return;
+        if (!IsOn || Hold() is not null || _center.Pending.Count > 0) return;
         if (order.Count == 0)
         {
             Say(State.Nothing);
             return;
         }
-        var smart = Saved.Select(s => new SmartDownloads.Song(s.Id, s.Bytes)).ToList();
         var ours = _record.Songs.ToHashSet(StringComparer.Ordinal);
         var manual = _center.Store.All.Select(s => s.Id).Where(id => !ours.Contains(id)).ToHashSet(StringComparer.Ordinal);
-        var plan = SmartDownloads.Decide(order, smart, manual, Held(), LimitBytes, FreeBytes());
+        var plan = SmartDownloads.Decide(order, Sizes, manual, Held(), LimitBytes, FreeBytes());
         if (plan.IsFull && _record.NextAt(isFull: true) is var later && later > Now)
         {
-            Say(State.Waiting, Clock(later));
+            _quiet = (later, State.Waiting, Clock(later));
+            Say(_quiet.State, _quiet.Detail);
             return;
         }
-        foreach (var id in plan.Remove)
-        {
-            _record.Dropped(id);
-            _center.Store.Remove(id);
-        }
-        if (plan.Remove.Count > 0) Log.Info($"smart downloads: {plan.Remove.Count} songs removed for {(plan.IsFull ? "another" : "the limit")}");
+        Remove(plan.Remove, plan.IsFull ? "another" : "the limit");
         if (plan.Load is not { } load)
         {
-            if (plan.Remove.Count > 0) Save();
-            _quietUntil = Now + 600;
-            Say(State.UpToDate);
+            _quiet = (Now + 600, plan.NoSpace ? State.NoSpace : State.UpToDate, "");
+            Say(_quiet.State);
             return;
         }
         _record.StartedAt = Now;
         Save();
         Say(State.Loading, songs[load].DisplayTitle);
         _center.StartSmart(songs[load]);
+    }
+
+    /// <summary>What has to go at once does, whatever saving waits for: the limit was lowered, or the disk is filling up.</summary>
+    private async Task TrimAsync()
+    {
+        var now = Now;
+        if (_record.Songs.Count == 0 || (_trimmedAt <= now && now - _trimmedAt < 300)) return;
+        if (!SmartDownloads.IsOver(Sizes, Held(), LimitBytes, FreeBytes())) return;
+        var (order, _) = await OrderAsync();
+        if (!IsOn) return;
+        _trimmedAt = now;
+        Remove(SmartDownloads.Surplus(order, Sizes, Held(), LimitBytes, FreeBytes()), "the limit");
+    }
+
+    private List<SmartDownloads.Song> Sizes => [.. Saved.Select(s => new SmartDownloads.Song(s.Id, s.Bytes))];
+
+    private void Remove(IReadOnlyList<string> ids, string why)
+    {
+        if (ids.Count == 0) return;
+        foreach (var id in ids)
+        {
+            _record.Dropped(id);
+            _center.Store.Remove(id);
+        }
+        Save();
+        Log.Info($"smart downloads: {ids.Count} songs removed for {why}");
     }
 
     /// <summary>The songs that play now or next: their files stay.</summary>
@@ -361,6 +400,9 @@ public sealed class SmartDownloader
 
     private long FreeBytes()
     {
+#if DEBUG
+        if (_forcedFree is { } forced) return forced;
+#endif
         try
         {
             return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(_center.Store.Folder))!).AvailableFreeSpace;
@@ -471,7 +513,7 @@ public sealed class SmartDownloader
         if (tracks is null || Lists is not { } lists) return;
         lists[key] = new SongList(Now, [.. key.StartsWith("liked:", StringComparison.Ordinal) ? tracks : tracks.TakeLast(ListSongs)]);
         _listRetry.Remove(key);
-        _quietUntil = 0;
+        _quiet.Until = 0;
         var root = new JsonObject();
         foreach (var (name, list) in lists)
             root[name] = new JsonObject
@@ -558,8 +600,18 @@ public sealed class SmartDownloader
     internal void DebugHurry()
     {
         _record.StartedAt = _record.RestUntil = null;
-        _quietUntil = 0;
+        _quiet.Until = 0;
         Step();
+    }
+
+    private static long? _forcedFree;
+
+    /// <summary>Debug self-test: as if this much of the disk were free, null as it is.</summary>
+    internal void ForceFree(long? bytes)
+    {
+        _forcedFree = bytes;
+        _trimmedAt = 0;
+        DebugHurry();
     }
 
     internal string DebugState => $"{Status.State} {Status.Detail}, {Count} songs, {Bytes / 1024} KB of {Limit} GB, declined {_record.Declined.Count}, failed {_record.Failed.Count}";

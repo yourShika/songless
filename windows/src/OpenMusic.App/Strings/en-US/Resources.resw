@@ -2844,6 +2844,10 @@
     <value>Server</value>
     <comment>Server</comment>
   </data>
+  <data name="T_6E0123DE" xml:space="preserve">
+    <value>{0} songs are smart downloads and may be removed again</value>
+    <comment>{0} songs are smart downloads and may be removed again</comment>
+  </data>
   <data name="T_6E11B7A9" xml:space="preserve">
     <value>Counted Already</value>
     <comment>Counted Already</comment>
@@ -4247,6 +4251,10 @@
   <data name="T_A9786E83" xml:space="preserve">
     <value>Open Auto Mode</value>
     <comment>Open Auto Mode</comment>
+  </data>
+  <data name="T_A97F8A58" xml:space="preserve">
+    <value>1 song is a smart download and may be removed again</value>
+    <comment>1 song is a smart download and may be removed again</comment>
   </data>
   <data name="T_A9A15B8A" xml:space="preserve">
     <value>{0} is offline.</value>
@@ -6107,6 +6115,10 @@
   <data name="T_F7D8715E" xml:space="preserve">
     <value>Restored {0} playlists, your history and your settings.</value>
     <comment>Restored {0} playlists, your history and your settings.</comment>
+  </data>
+  <data name="T_F835B036" xml:space="preserve">
+    <value>Not enough free storage. 2 GB always stay free.</value>
+    <comment>Not enough free storage. 2 GB always stay free.</comment>
   </data>
   <data name="T_F856CD78" xml:space="preserve">
     <value>Black Background</value>

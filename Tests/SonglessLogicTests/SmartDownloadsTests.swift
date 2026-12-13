@@ -42,8 +42,20 @@ import Testing
             let plan = SmartDownloads.plan(order: songs(item["order"]), smart: songs(item["smart"]), manual: Set(item["manual"] as! [String]),
                                            held: Set(item["held"] as! [String]), limit: (item["limit"] as! NSNumber).int64Value,
                                            free: (item["free"] as! NSNumber).int64Value)
-            #expect(plan == SmartDownloads.Plan(load: item["load"] as? String, remove: item["remove"] as! [String], isFull: item["full"] as! Bool),
+            #expect(plan == SmartDownloads.Plan(load: item["load"] as? String, remove: item["remove"] as! [String], isFull: item["full"] as! Bool,
+                                                noSpace: item["noSpace"] as? Bool ?? false),
                     "\(item["name"]!)")
+        }
+    }
+
+    /// What goes at once when the limit is lowered or the disk fills up, also while nothing may be loaded.
+    @Test func surplus() throws {
+        for item in try cases("surplus") {
+            let smart = songs(item["smart"]), held = Set(item["held"] as! [String])
+            let limit = (item["limit"] as! NSNumber).int64Value, free = (item["free"] as! NSNumber).int64Value
+            let gone = SmartDownloads.surplus(order: songs(item["order"]), smart: smart, held: held, limit: limit, free: free)
+            #expect(gone == item["remove"] as? [String], "\(item["name"]!)")
+            #expect(SmartDownloads.isOver(smart: smart, held: held, limit: limit, free: free) == !gone.isEmpty, "\(item["name"]!)")
         }
     }
 
@@ -79,10 +91,29 @@ import Testing
         record.saved("c")
         record.dropped("c")
         #expect(record.songs.isEmpty && !record.leavesOut("c", now: now))
-        // A song that failed rests for three days.
-        record.fail("g", now: now)
+        // A song that can't be saved is left out for three days; nothing else waits for it.
+        record.fail("g", lasting: true, now: now)
         #expect(record.leavesOut("g", now: now + 2 * 86_400) && !record.leavesOut("g", now: now + 3 * 86_400))
         record.rest(10, now: now)
         #expect(record.restUntil == now + 500)
+    }
+
+    /// A Wi-Fi without internet fails one song after the other: the songs aren't blamed, everything rests longer each time.
+    @Test func aBadConnection() {
+        let now = 1_800_000_000.0
+        var record = SmartDownloads.Record()
+        record.fail("a", lasting: false, now: now)
+        #expect(record.restUntil == now + 300)
+        #expect(record.leavesOut("a", now: now + 3600) && !record.leavesOut("a", now: now + 3 * 3600))
+        record.fail("b", lasting: false, now: now)
+        #expect(record.restUntil == now + 600)
+        for _ in 0..<200 { record.fail("c", lasting: false, now: now) }
+        #expect(record.restUntil == now + 7200)
+        #expect(!record.leavesOut("c", now: now + 3 * 3600))
+        // One that worked starts over.
+        record.saved("d")
+        record.restUntil = nil
+        record.fail("e", lasting: false, now: now)
+        #expect(record.restUntil == now + 300)
     }
 }

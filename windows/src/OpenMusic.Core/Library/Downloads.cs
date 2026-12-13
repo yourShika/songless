@@ -32,12 +32,12 @@ public sealed record DownloadedSong
         get
         {
             if (Source is not { } stand) return Track;
-            var extra = new Dictionary<string, string>(stand.Extra)
+            var extra = WebLinks.SharedAs(Track, new Dictionary<string, string>(stand.Extra)
             {
                 ["substituteFor"] = Track.Id,
                 ["substituteFrom"] = Track.Provider.RawValue(),
                 ["downloaded"] = "1",
-            };
+            });
             return stand with { Title = Track.Title, Artwork = Track.Artwork ?? stand.Artwork, Extra = extra };
         }
     }

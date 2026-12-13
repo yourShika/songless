@@ -32,7 +32,7 @@ public sealed record LocalTrack
             Service = track.Provider.RawValue(),
             Duration = duration ?? track.Duration,
             Cover = cover is { IsAbsoluteUri: true, Scheme: "https" or "http" } ? cover.AbsoluteUri : null,
-            Url = WebLinks.For(new MediaItem.TrackItem(track))?.AbsoluteUri,
+            Url = WebLinks.OfPlaying(track)?.AbsoluteUri,
         };
     }
 }

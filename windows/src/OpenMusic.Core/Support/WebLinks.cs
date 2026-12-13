@@ -39,9 +39,24 @@ public static class WebLinks
         };
         return text is null ? null : new Uri(text);
     }
-    /// <summary>A stand-in as the recording it is, without the song it stands in for.</summary>
-    public static Track AsItself(Track track) =>
-        track.Extra.ContainsKey("substituteFor") ? track with { Extra = track.Extra.Where(e => e.Key != "substituteFor").ToDictionary(e => e.Key, e => e.Value) } : track;
+
+    /// <summary>Marks <paramref name="extra"/> of a stand-in with the page of the song it stands in for, in place of the
+    /// copy's own: Copy Link and Share pass on the original (iOS <c>extra[WebLink.key] = song.webURL</c>).</summary>
+    public static Dictionary<string, string> SharedAs(Track original, Dictionary<string, string> extra)
+    {
+        extra.Remove("url");
+        extra.Remove("webURL");
+        if (For(MediaItem.Of(original)) is { } page) extra["webURL"] = page.AbsoluteUri;
+        return extra;
+    }
+
+    /// <summary>A stand-in as the recording it is, without the song it stands in for and that one's page.</summary>
+    public static Track AsItself(Track track) => track.Extra.ContainsKey("substituteFor")
+        ? track with { Extra = track.Extra.Where(e => e.Key is not ("substituteFor" or "substituteFrom" or "url" or "webURL")).ToDictionary(e => e.Key, e => e.Value) } : track;
+
+    /// <summary>The page of what is heard, for other programs: YouTube Music's own also while it stands in for another
+    /// service's song; SoundCloud's copy has the original's.</summary>
+    public static Uri? OfPlaying(Track track) => For(MediaItem.Of(track.Provider == ProviderId.YouTubeMusic ? AsItself(track) : track));
 
     private static Uri? Page(string? text) =>
         text is not null && Uri.TryCreate(text, UriKind.Absolute, out var page) && page.Scheme is "https" or "http" ? page : null;

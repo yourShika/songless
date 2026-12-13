@@ -271,10 +271,7 @@ public sealed partial class DownloadCenter
             {
                 // Age-restricted or removed on YouTube: the SoundCloud copy is saved (Play from SoundCloud Instead).
                 if (await _services.SoundCloudCopyAsync(target, e, forDownload: true) is not { } copy) throw;
-                var clean = new Dictionary<string, string>(copy.Extra);
-                clean.Remove("substituteFor");
-                clean.Remove("substituteFrom");
-                source = copy with { Extra = clean };
+                source = WebLinks.AsItself(copy);
                 stream = await _services.Streams.ResolveStreamAsync(source, forceRefresh: false, ct);
             }
             var progress = new Progress<double>(p =>
@@ -335,7 +332,7 @@ public sealed partial class DownloadCenter
             {
                 case DownloadQueue.Outcome.Paused:
                     Log.Info("downloads: YouTube asks to confirm this isn't a bot: downloads pause for 30 min");
-                    if (smart) Smart.Failed(job.Id, botCheck: true, disk: false);
+                    if (smart) Smart.Failed(job.Id, SmartDownloader.Failure.BotCheck);
                     if (smart && _queue.Waiting.Count == 0) break;
                     ShellPage.Current?.ShowNotice(Strings.T("YouTube asks to confirm this isn't a bot. Downloads wait 30 minutes."), InfoBarSeverity.Warning);
                     break;
@@ -343,7 +340,9 @@ public sealed partial class DownloadCenter
                     Log.Info($"downloads: the network failed a {track.Provider.RawValue()} song, it's tried again: {Log.Redact(message)}");
                     break;
                 default:
-                    if (smart) Smart.Failed(job.Id, botCheck: false, disk: e is IOException and not HttpIOException or UnauthorizedAccessException);
+                    if (smart)
+                        Smart.Failed(job.Id, e is IOException and not HttpIOException or UnauthorizedAccessException ? SmartDownloader.Failure.Disk
+                            : SmartDownloads.IsLasting(e) ? SmartDownloader.Failure.Lasting : SmartDownloader.Failure.Passing);
                     else _failedTracks[job.Id] = track;
                     Log.Info($"downloads: couldn't save a {track.Provider.RawValue()} song: {Log.Redact(message)}");
                     break;
@@ -375,10 +374,7 @@ public sealed partial class DownloadCenter
             match = OpenMusic.Providers.YouTube.SongMatcher.Best(results.Tracks, track, 10, minimum: 4);
         }
         if (match is null) throw ProviderException.Unplayable(Strings.T("No copy of this song on YouTube Music to download."));
-        var clean = new Dictionary<string, string>(match.Extra);
-        clean.Remove("substituteFor");
-        clean.Remove("substituteFrom");
-        var source = match with { Extra = clean };
+        var source = WebLinks.AsItself(match);
         return (source, source);
     }
 

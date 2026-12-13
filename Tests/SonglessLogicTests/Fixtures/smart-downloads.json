@@ -469,7 +469,8 @@
    "remove": [
     "x"
    ],
-   "full": false
+   "full": false,
+   "noSpace": true
   },
   {
    "name": "one that doesn't fit is skipped for the next",
@@ -513,6 +514,52 @@
    "remove": [
     "x"
    ],
+   "full": false
+  },
+  {
+   "name": "the disk is nearly full: nothing can be saved, and that is why",
+   "order": [
+    [
+     "a",
+     4000000
+    ]
+   ],
+   "smart": [],
+   "manual": [],
+   "held": [],
+   "limit": 2000000000,
+   "free": 1500000000,
+   "load": null,
+   "remove": [],
+   "full": false,
+   "noSpace": true
+  },
+  {
+   "name": "nearly full, but everything wanted is here",
+   "order": [
+    [
+     "a",
+     4000000
+    ],
+    [
+     "m",
+     4000000
+    ]
+   ],
+   "smart": [
+    [
+     "a",
+     4000000
+    ]
+   ],
+   "manual": [
+    "m"
+   ],
+   "held": [],
+   "limit": 2000000000,
+   "free": 2100000000,
+   "load": null,
+   "remove": [],
    "full": false
   }
  ],
@@ -561,5 +608,152 @@
   "now": 1800000000,
   "next": 1800000500,
   "nextFull": 1800000900
- }
+ },
+ "surplus": [
+  {
+   "name": "within the limit: nothing goes",
+   "order": [
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "smart": [
+    [
+     "x",
+     40000000
+    ],
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "held": [],
+   "limit": 120000000,
+   "free": 50000000000,
+   "remove": []
+  },
+  {
+   "name": "a smaller limit: the unwanted song, then the least wanted",
+   "order": [
+    [
+     "n",
+     40000000
+    ],
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "smart": [
+    [
+     "x",
+     40000000
+    ],
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "held": [],
+   "limit": 50000000,
+   "free": 50000000000,
+   "remove": [
+    "x",
+    "b"
+   ]
+  },
+  {
+   "name": "the disk fills up: only as much goes as has to",
+   "order": [
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "smart": [
+    [
+     "x",
+     40000000
+    ],
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "held": [],
+   "limit": 1000000000,
+   "free": 1970000000,
+   "remove": [
+    "x"
+   ]
+  },
+  {
+   "name": "a song that plays stays",
+   "order": [],
+   "smart": [
+    [
+     "x",
+     40000000
+    ],
+    [
+     "a",
+     40000000
+    ],
+    [
+     "b",
+     40000000
+    ]
+   ],
+   "held": [
+    "x"
+   ],
+   "limit": 0,
+   "free": 50000000000,
+   "remove": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "name": "only songs that play are left",
+   "order": [],
+   "smart": [
+    [
+     "x",
+     40000000
+    ]
+   ],
+   "held": [
+    "x"
+   ],
+   "limit": 10000000,
+   "free": 50000000000,
+   "remove": []
+  }
+ ]
 }

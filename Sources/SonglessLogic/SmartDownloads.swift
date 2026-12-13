@@ -41,6 +41,12 @@ public enum SmartDownloads {
     public static let botRest: Double = 2 * 3600
     /// After Cancel All or Remove All.
     public static let stopRest: Double = 3600
+    /// How long a song is left out that can't be saved (no copy, removed, age-restricted), and one the connection or
+    /// the service failed.
+    public static let lastingRest: Double = 3 * 86_400, passingRest: Double = 3 * 3600
+
+    /// After a failure that isn't the song's fault: 5 minutes, twice as long each time in a row, at most 2 hours.
+    public static func troubleRest(_ times: Int) -> Double { min(300 * pow(2, Double(max(0, min(times, 10) - 1))), 7200) }
 
     // MARK: Which songs
 
@@ -90,10 +96,13 @@ public enum SmartDownloads {
         public var remove: [String] = []
         /// Whether something goes for the new song.
         public var isFull = false
-        public init(load: String? = nil, remove: [String] = [], isFull: Bool = false) {
+        /// Nothing can be saved because the disk is too full; the limit would allow it.
+        public var noSpace = false
+        public init(load: String? = nil, remove: [String] = [], isFull: Bool = false, noSpace: Bool = false) {
             self.load = load
             self.remove = remove
             self.isFull = isFull
+            self.noSpace = noSpace
         }
     }
 
@@ -108,9 +117,33 @@ public enum SmartDownloads {
     ///   - limit: what the songs saved by themselves may take.
     ///   - free: what is free on the disk.
     public static func plan(order: [Song], smart: [Song], manual: Set<String>, held: Set<String>, limit: Int64, free: Int64) -> Plan {
+        let room = Self.room(smart, limit: limit, free: free)
+        var plan = Self.plan(order: order, smart: smart, manual: manual, held: held, room: room)
+        if plan.load == nil, room < limit {
+            plan.noSpace = Self.plan(order: order, smart: smart, manual: manual, held: held, room: limit).load != nil
+        }
+        return plan
+    }
+
+    /// What all songs saved by themselves may take: the limit, or less when the disk is nearly full.
+    private static func room(_ smart: [Song], limit: Int64, free: Int64) -> Int64 {
+        max(0, min(limit, smart.reduce(0) { $0 + $1.bytes } + free - reserve))
+    }
+
+    /// Whether songs have to go at once: they take more than the limit, or too little of the disk is free.
+    public static func isOver(smart: [Song], held: Set<String>, limit: Int64, free: Int64) -> Bool {
+        smart.reduce(0) { $0 + $1.bytes } > room(smart, limit: limit, free: free) && smart.contains { !held.contains($0.id) }
+    }
+
+    /// The songs that go then, without one being saved: also while saving has to wait (no Wi-Fi, a bot check).
+    public static func surplus(order: [Song], smart: [Song], held: Set<String>, limit: Int64, free: Int64) -> [String] {
+        let here = Set(smart.map(\.id))
+        return plan(order: order.filter { here.contains($0.id) }, smart: smart, manual: [], held: held, room: room(smart, limit: limit, free: free)).remove
+    }
+
+    private static func plan(order: [Song], smart: [Song], manual: Set<String>, held: Set<String>, room: Int64) -> Plan {
         let sizes = Dictionary(smart.map { ($0.id, $0.bytes) }, uniquingKeysWith: { _, last in last })
         let used = smart.reduce(0) { $0 + $1.bytes }
-        let room = max(0, min(limit, used + free - reserve))
         var keep: Set<String> = [], sum: Int64 = 0, load: Song?
         for song in order where !manual.contains(song.id) && !keep.contains(song.id) {
             let saved = sizes[song.id]
@@ -163,6 +196,8 @@ public enum SmartDownloads {
         public var startedAt: Double?
         /// Nothing begins before.
         public var restUntil: Double?
+        /// Failures in a row that weren't the song's fault.
+        public var troubles: Int?
 
         public init() {}
 
@@ -173,11 +208,13 @@ public enum SmartDownloads {
             failed = try values.decodeIfPresent([String: Double].self, forKey: .failed) ?? [:]
             startedAt = try values.decodeIfPresent(Double.self, forKey: .startedAt)
             restUntil = try values.decodeIfPresent(Double.self, forKey: .restUntil)
+            troubles = try values.decodeIfPresent(Int.self, forKey: .troubles)
         }
 
         public mutating func saved(_ id: String) {
             if !songs.contains(id) { songs.append(id) }
             failed[id] = nil
+            troubles = nil
         }
 
         /// The listener (or Download Liked Songs, Keep Downloaded) wants these: they aren't ours any more. Returns
@@ -201,10 +238,13 @@ public enum SmartDownloads {
         /// Removed to make room: it may come back.
         public mutating func dropped(_ id: String) { songs.removeAll { $0 == id } }
 
-        /// It couldn't be saved: tried again in three days.
-        public mutating func fail(_ id: String, now: Double) {
+        /// It couldn't be saved. `lasting`: because of the song, which is left out for three days. Otherwise (the connection,
+        /// the service) everything rests a while, and the song is tried again the same day.
+        public mutating func fail(_ id: String, lasting: Bool, now: Double) {
             failed = failed.filter { $0.value > now }
-            failed[id] = now + 3 * 86_400
+            failed[id] = now + (lasting ? SmartDownloads.lastingRest : SmartDownloads.passingRest)
+            troubles = lasting ? nil : min(troubles ?? 0, 100) + 1
+            if let troubles { rest(SmartDownloads.troubleRest(troubles), now: now) }
         }
 
         /// Not to be saved by themselves.
