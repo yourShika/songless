@@ -63,7 +63,7 @@ public sealed partial class SettingsSheet : Panel, IPages
     {
         var (title, fill) = _pages[^1];
         _bar.Children.Clear();
-        _bar.Children.Add(Ui.Text(_pages.Count == 1 ? L.T("Settings") : title, Style.Headline).Center());
+        _bar.Children.Add(Ui.Text(_pages.Count == 1 && !_alone ? L.T("Settings") : title, Style.Headline).Center());
         if (_pages.Count > 1) _bar.Children.Add(Glassy.Circle("chevron.left", Back, L.T("Back")).At(HorizontalAlignment.Left));
         else
             _bar.Children.Add(new Press

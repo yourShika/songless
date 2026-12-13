@@ -305,7 +305,7 @@ public sealed class HistoryPage : Page
     {
         yield return Glassy.Item("trash", _ => Ask.Show(L.T("Clear your listening history?"), L.T("Your statistics count every song you played, also without History."),
             (L.T("History Only"), true, () => Model.Player.ClearHistory()),
-            (L.T("History and Statistics"), true, () => { Model.Player.ClearHistory(); Model.PlayLog.ForgetAll(); }),
+            (L.T("History and Statistics"), true, () => { Model.Player.ClearHistory(); Model.PlayLog.ForgetAll(); Model.PlayImports.ClearAsync(); }),
             (L.T("Cancel"), false, null)), L.T("Clear"));
         yield return Glassy.Item("chart.bar.xaxis", _ => Model.Open(new StatsPage()), L.T("Stats"));
         yield return AccountButton.Make();
@@ -343,82 +343,5 @@ public sealed class HistoryPage : Page
     {
         var tracks = entries.Reverse().DistinctBy(e => e.Track.Id).Select(e => e.Track).ToList();
         Model.Play(tracks, new PlaybackContext(PlaybackContextKind.Other, L.T("History")), Math.Max(0, tracks.FindIndex(t => t.Id == from.Track.Id)));
-    }
-}
-
-/// <summary>What was listened to: the numbers, the top songs and artists, and when (StatsPage.swift).</summary>
-public sealed class StatsPage : Page
-{
-    private StatsPeriod _period = StatsPeriod.Month;
-
-    protected override string Title => L.T("Stats");
-    protected override double TitleAfter => 30;
-    protected override Control MakeBackdrop() => new SongGlow(() => Model.Player.Current?.Artwork, brand: true, fade: 0.75);
-
-    protected override void Build()
-    {
-        Body.Children.Add(Ui.Text(Title, Style.LargeTitle, weight: FontWeight.Bold).Pad(Ui.Gutter, 0, Ui.Gutter, 14));
-        var periods = new[] { (StatsPeriod.Week, "Week"), (StatsPeriod.Month, "Month"), (StatsPeriod.Year, "Year"), (StatsPeriod.AllTime, "All Time") };
-        var chips = Ui.Row(0);
-        foreach (var (period, name) in periods)
-        {
-            var on = period == _period;
-            chips.Children.Add(new Press
-            {
-                Shrink = 1, Height = 34, OnTap = () => { _period = period; Reload(); },
-                Child = Ui.Rounded(Ui.Text(L.T(name), Style.Subheadline, weight: on ? FontWeight.SemiBold : FontWeight.Medium).Center(), on ? Look.FillStrong : null, 17),
-            }.Grow());
-        }
-        Body.Children.Add(Ui.Rounded(chips, Look.Fill, 19, new Thickness(2)).PadX(Ui.Gutter));
-
-        var stats = ListeningStats.For(_period, Model.PlayLog.Plays, DateTimeOffset.Now);
-        if (stats.IsEmpty)
-        {
-            Body.Children.Add(Parts.Unavailable(L.T("Nothing Played Yet"), "chart.bar.xaxis", L.T("Songs you play show up here, from every service.")).Pad(36, 60, 36, 28));
-            return;
-        }
-        static Control Tile(string symbol, string color, int value, string label) => Ui.Rounded(Ui.Column(8, Parts.ColorTile(symbol, Look.Tint(color), 30).Leading(),
-            Ui.Column(0, Ui.Text(value.ToString("N0", L.Culture), Style.Title, weight: FontWeight.Bold), Ui.Text(L.T(label), Style.Subheadline, Look.Secondary))), Look.Fill, 20, new Thickness(14)).Grow();
-        Body.Children.Add(Ui.Column(12, Ui.Row(12, Tile("clock.fill", "songless", stats.Minutes, "Minutes"), Tile("play.fill", "pink", stats.Plays, "Plays")),
-            Ui.Row(12, Tile("music.note", "orange", stats.Songs, "Songs"), Tile("music.mic", "purple", stats.Artists, "Artists"))).Pad(Ui.Gutter, 18, Ui.Gutter, 28));
-
-        var songs = new Stack();
-        var tracks = stats.TopSongs.Take(10).Select(s => s.Track).ToList();
-        for (var i = 0; i < tracks.Count; i++)
-        {
-            var at = i;
-            songs.Children.Add(Parts.SongRow(tracks[i], () => Model.Play(tracks, new PlaybackContext(PlaybackContextKind.Other, L.T("Top Songs")), at), subtitle: $"{tracks[i].ArtistLine} · {L.F("%lld plays", stats.TopSongs[i].Plays)}", rank: i + 1));
-        }
-        Body.Children.Add(Ui.Column(8, Parts.SectionHeader(L.T("Top Songs")), songs));
-
-        var artists = stats.TopArtists.Take(12).ToList();
-        if (artists.Count > 0)
-            Body.Children.Add(Ui.Column(14, Parts.SectionHeader(L.T("Top Artists")), Parts.Carousel(artists.Count, 120, 170, i =>
-                new Press
-                {
-                    OnTap = () => { if (artists[i].ArtistId is { } id) Model.Open(new ArtistPage(new Artist { ProviderID = id, Provider = artists[i].Provider, Name = artists[i].Name })); },
-                    Child = Ui.Column(2, new ArtworkView(artists[i].Artwork) { IsCircle = true, Width = 120, Height = 120, Placeholder = "music.mic" }.Pad(0, 0, 0, 6),
-                        Ui.Text(artists[i].Name, Style.Subheadline).Centered(), Ui.Text(L.F("%lld min", artists[i].Minutes), Style.Caption, Look.Secondary).Centered()),
-                })).Pad(0, 30, 0, 0));
-        Body.Children.Add(Ui.Column(14, Parts.SectionHeader(L.T("Time of Day")), Ui.Rounded(new HourBars(stats.Hours) { Height = 130 }, Look.Fill, 20, new Thickness(16, 16, 16, 10)).PadX(Ui.Gutter)).Pad(0, 30, 0, 12));
-    }
-
-    /// <summary>Plays by the hour.</summary>
-    private sealed class HourBars(IReadOnlyList<int> hours) : Control
-    {
-        public override void Render(DrawingContext context)
-        {
-            var most = Math.Max(1, hours.Max());
-            var step = Bounds.Width / 24;
-            var tall = Bounds.Height - 20;
-            for (var h = 0; h < 24; h++)
-            {
-                var height = Math.Max(3, tall * hours[h] / most);
-                context.DrawRectangle(Look.Solid(Look.Accent.Color.Fade(hours[h] == most ? 1 : 0.45)), null, new RoundedRect(new Rect(h * step + step * 0.16, tall - height, step * 0.68, height), step * 0.3));
-                if (h % 6 != 0) continue;
-                var text = new FormattedText(new DateTime(2026, 1, 1, h, 0, 0).ToString(L.Culture.DateTimeFormat.ShortTimePattern, L.Culture), L.Culture, FlowDirection.LeftToRight, new Typeface("fonts:Inter#Inter"), 11, Look.Secondary);
-                context.DrawText(text, new Point(h * step, tall + 6));
-            }
-        }
     }
 }

@@ -3,6 +3,9 @@
 "Today's mix waits while Battery Saver is on. Open Your Mix to make it now." = "Dzisiejszy miks czeka, dopóki oszczędzanie baterii jest włączone. Otwórz „Twój miks”, aby powstał teraz.";
 "Your phone shows a notification when Release Radar found something, once a day at most." = "Telefon pokazuje powiadomienie, gdy Radar premier coś znajdzie, najwyżej raz dziennie.";
 "Allow notifications for Songless in your phone's settings first." = "Najpierw zezwól Songless na powiadomienia w ustawieniach telefonu.";
+"The .zip as you got it, or the .json and .html files in it. They are read on this phone." = "Plik .zip w otrzymanej postaci albo pliki .json i .html z niego. Są odczytywane na tym telefonie.";
+"Imported plays stay on this phone; they aren't sent to your Songless Hub. To count them on another device too, import the same files there." = "Zaimportowane odtworzenia zostają na tym telefonie; nie trafiają do Twojego Songless Hub. Aby liczyły się też na innym urządzeniu, zaimportuj tam te same pliki.";
+"These files can't be read." = "Nie można odczytać tych plików.";
 "Acknowledgements" = "Podziękowania";
 "Appearance" = "Wygląd";
 "Couldn't Load This" = "Nie udało się tego wczytać";

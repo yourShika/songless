@@ -174,7 +174,7 @@ public sealed partial class SuggestionCenter
     {
         var kind = release.Item is MediaItem.AlbumItem { Album.Kind: not AlbumKind.Album and var k } ? Parts.Kind(k) : null;
         var day = DateTime.TryParseExact(release.Day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
-            ? date.ToString(L.Current switch { "de" => "d. MMM", "pl" => "d MMM", _ => "MMM d" }, L.Culture) : null;
+            ? DayNames.Short(date) : null;
         return string.Join(" · ", new[] { day, kind, release.Artist }.Where(p => !string.IsNullOrEmpty(p)));
     }
 

@@ -1,6 +1,9 @@
 /* What only the Android app says. */
 "%@ can't play here." = "%@ kann hier nicht abgespielt werden.";
 "Acknowledgements" = "Danksagungen";
+"The .zip as you got it, or the .json and .html files in it. They are read on this phone." = "Die .zip, wie du sie bekommen hast, oder die .json- und .html-Dateien darin. Sie werden auf diesem Handy gelesen.";
+"Imported plays stay on this phone; they aren't sent to your Songless Hub. To count them on another device too, import the same files there." = "Importierte Wiedergaben bleiben auf diesem Handy; sie gehen nicht an deinen Songless Hub. Damit sie auch auf einem anderen Gerät zählen, importiere dort dieselben Dateien.";
+"These files can't be read." = "Diese Dateien können nicht gelesen werden.";
 "Today's mix waits while Battery Saver is on. Open Your Mix to make it now." = "Der heutige Mix wartet, solange der Energiesparmodus an ist. Öffne „Dein Mix“, um ihn jetzt zu machen.";
 "Your phone shows a notification when Release Radar found something, once a day at most." = "Dein Handy zeigt eine Mitteilung, wenn der Release-Radar etwas gefunden hat, höchstens einmal am Tag.";
 "Allow notifications for Songless in your phone's settings first." = "Erlaube Songless zuerst Mitteilungen in den Einstellungen deines Handys.";

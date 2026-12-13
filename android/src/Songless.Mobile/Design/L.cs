@@ -14,7 +14,10 @@ public static class L
 {
     public static readonly string[] Languages = ["en", "de", "pl"];
     private static Dictionary<string, string> _strings = [];
-    private static Dictionary<string, Dictionary<string, string>> _plurals = [];
+    private static Dictionary<string, Plural> _plurals = [];
+
+    /// <summary>A text with "%1$#@songs@" where a number and its noun stand, and the forms of each.</summary>
+    internal sealed record Plural(string Format, Dictionary<string, Dictionary<string, string>> Nouns);
 
     public static string Current { get; private set; } = "en";
     /// <summary>For <c>string.Format</c> and dates.</summary>
@@ -36,15 +39,24 @@ public static class L
 
     public static string T(string english) => _strings.TryGetValue(english, out var text) ? text : english;
 
-    /// <summary>A text with values: "%@" takes text, "%lld" a number. A key with plural forms takes the one its first
-    /// number asks for.</summary>
+    /// <summary>A text with values: "%@" takes text, "%lld" a number. A key with plural forms takes the one its number asks
+    /// for, each number its own.</summary>
     public static string F(string english, params object?[] args)
     {
         var text = T(english);
-        if (_plurals.TryGetValue(english, out var forms) && args.FirstOrDefault(a => a is int or long) is { } number)
-            text = forms.GetValueOrDefault(Form(Convert.ToInt64(number, CultureInfo.InvariantCulture))) ?? forms.GetValueOrDefault("other") ?? text;
+        if (_plurals.TryGetValue(english, out var plural) && Array.FindIndex(args, a => a is int or long) is >= 0 and var first)
+            text = Noun.Replace(plural.Format, m =>
+            {
+                var at = m.Groups[1].Success ? int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) - 1 : first;
+                if (at >= args.Length || args[at] is not (int or long) || !plural.Nouns.TryGetValue(m.Groups[2].Value, out var forms)) return "";
+                var form = forms.GetValueOrDefault(Form(Convert.ToInt64(args[at], CultureInfo.InvariantCulture))) ?? forms.GetValueOrDefault("other") ?? "";
+                // The number inside the form is that same value.
+                return form.Replace("%lld", $"%{at + 1}$lld", StringComparison.Ordinal);
+            });
         return Fill(text, args);
     }
+
+    private static readonly System.Text.RegularExpressions.Regex Noun = new(@"%(?:(\d+)\$)?#@(\w+)@");
 
     /// <summary>The plural form of a number in the app's language (CLDR).</summary>
     private static string Form(long n)
@@ -114,10 +126,10 @@ public static class L
         return found;
     }
 
-    /// <summary>.stringsdict: the format text with each variable's forms put in its place.</summary>
-    internal static Dictionary<string, Dictionary<string, string>> ParsePlurals(string xml)
+    /// <summary>.stringsdict: each key's format text and the forms of its nouns.</summary>
+    internal static Dictionary<string, Plural> ParsePlurals(string xml)
     {
-        var found = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+        var found = new Dictionary<string, Plural>(StringComparer.Ordinal);
         if (xml.Length == 0) return found;
         static IEnumerable<(string Key, XElement Value)> Entries(XElement dict)
         {
@@ -129,10 +141,8 @@ public static class L
         {
             var parts = Entries(value).ToList();
             var format = parts.FirstOrDefault(p => p.Key == "NSStringLocalizedFormatKey").Value?.Value ?? "";
-            var variable = parts.FirstOrDefault(p => p.Value.Name == "dict" && format.Contains("%#@" + p.Key + "@", StringComparison.Ordinal));
-            if (variable.Value is null) continue;
-            found[key] = Entries(variable.Value).Where(p => !p.Key.StartsWith("NSString", StringComparison.Ordinal))
-                .ToDictionary(p => p.Key, p => format.Replace("%#@" + variable.Key + "@", p.Value.Value, StringComparison.Ordinal));
+            found[key] = new Plural(format, parts.Where(p => p.Value.Name == "dict").ToDictionary(p => p.Key,
+                p => Entries(p.Value).Where(f => !f.Key.StartsWith("NSString", StringComparison.Ordinal)).ToDictionary(f => f.Key, f => f.Value.Value)));
         }
         return found;
     }
