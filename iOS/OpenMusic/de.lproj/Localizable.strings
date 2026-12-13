@@ -318,7 +318,7 @@
 
 /* OpenMusicCore: NowPlayingCenter.swift (lock screen) */
 "Love" = "Lieben";
-"Suggest Less" = "Weniger vorschlagen";
+
 
 /* YouTubeMusicKit: YTMSettingsView.swift */
 "Replace with a browser cookie" = "Durch ein Browser-Cookie ersetzen";
@@ -809,7 +809,6 @@
 "Year" = "Jahr";
 "All Time" = "Gesamt";
 "Minutes" = "Minuten";
-"Days in a Row" = "Tage am Stück";
 "Early Bird" = "Frühaufsteher";
 "Daytime Listener" = "Tageshörer";
 "Evening Listener" = "Abendhörer";
@@ -1810,7 +1809,7 @@
 "%@ of %@ used" = "%1$@ von %2$@ belegt";
 "Remove Smart Downloads" = "Intelligente Downloads entfernen";
 "Remove Smart Downloads?" = "Intelligente Downloads entfernen?";
-"The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay." = "Die so gespeicherten Songs werden gelöscht und „Intelligente Downloads“ wird ausgeschaltet. Songs, die du selbst geladen hast, bleiben.";
+"The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay." = "Die so gespeicherten Songs werden gelöscht, „Intelligente Downloads“ wird ausgeschaltet, und schlaue Playlists werden nicht mehr automatisch geladen. Songs, die du selbst geladen hast, bleiben.";
 "Smart Download" = "Intelligenter Download";
 "Keep Download" = "Download behalten";
 "“%@” stays downloaded" = "Bleibt geladen: „%@“";
@@ -1891,3 +1890,4 @@
 "played a year ago, give or take %@" = "vor einem Jahr gespielt, mit %@ Spielraum";
 "not played a year ago, give or take %@" = "vor einem Jahr nicht gespielt, mit %@ Spielraum";
 "With Flow, the song you leave goes out through a filter while the next one opens up." = "Mit Flow geht der laufende Song dabei durch einen Filter weg, während der nächste sich öffnet.";
+"Keep Offline" = "Offline behalten";

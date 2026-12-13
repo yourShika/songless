@@ -170,7 +170,7 @@ struct DownloadsPage: View {
         let again = model.downloads.queueAgain
         var names = again.kept.map { collection in
             let title = collection.item?.title ?? collection.mix.flatMap { model.mixes.mix($0)?.title } ?? ""
-            let setting = String(localized: "Keep Downloaded", bundle: .app)
+            let setting = collection.isAlbum ? String(localized: "Keep Offline", bundle: .app) : String(localized: "Keep Downloaded", bundle: .app)
             return title.isEmpty ? setting : "\(setting) (\(title))"
         }
         if again.liked { names.append(String(localized: "Download Liked Songs", bundle: .app)) }
@@ -255,7 +255,7 @@ private struct WaitingRow: View {
                 default:
                     Group {
                         if let until = model.downloads.pausedUntil, until > .now {
-                            Text("YouTube asked for a break: downloads go on at \(until.formatted(date: .omitted, time: .shortened))")
+                            Text("YouTube asked for a break: downloads go on at \(until.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: AppLanguage.locale)))")
                         } else if model.downloads.isExpensive && !model.downloads.overCellular {
                             Text("Waiting for Wi-Fi")
                         } else {

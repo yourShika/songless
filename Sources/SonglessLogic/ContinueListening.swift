@@ -4,7 +4,7 @@ import Foundation
 /// the player, the earlier queues and the history. This is the part without a player: which of them are shown, and the
 /// order. Port: windows/src/OpenMusic.Core/Suggestions/ContinueListening.cs, the same rules.
 public enum ContinueListening {
-    /// So many places are shown.
+    /// So many places are shown, the pinned playlists with them.
     public static let limit = 8
     /// A song this long is a mix or a set: one alone is a place to come back to.
     public static let longSong: TimeInterval = 15 * 60
@@ -18,7 +18,8 @@ public enum ContinueListening {
     /// Something that could be gone on with.
     public struct Place: Sendable, Equatable {
         /// `over`: no place itself. Its list was played to the end, so what the history says of it until then is none either.
-        public enum Kind: Sendable { case now, queue, history, over }
+        /// `pinned`: a pinned playlist, which stays a place when it wasn't played for long or is over.
+        public enum Kind: Sendable { case now, queue, history, over, pinned }
 
         public var kind: Kind
         /// The album or playlist it is in, as text; nil when it is in none that can be opened again.
@@ -72,13 +73,13 @@ public enum ContinueListening {
 
     /// Which of `places` are shown, in order: the one in the player first, then the newest. Each album or playlist once: the
     /// player's and a kept queue know the exact place, the history only the song. A history entry without a list is no
-    /// place.
+    /// place. Pinned playlists that aren't among those follow in the order given, where there is room up to `Self.limit`.
     public static func pick(_ places: [Place], now: Date, limit: Int = limit) -> [Int] {
         let over = places.filter { $0.kind == .over }
         var order = places.indices.filter { i in
             let place = places[i]
             switch place.kind {
-            case .over: return false
+            case .over, .pinned: return false
             case .now, .queue: return true
             case .history:
                 return place.list != nil && now.timeIntervalSince(place.at) < oldest
@@ -94,6 +95,9 @@ public enum ContinueListening {
             if (places[a].kind == .now) != (places[b].kind == .now) { return places[a].kind == .now }
             return places[a].at != places[b].at ? places[a].at > places[b].at : a < b
         }
-        return Array(order.prefix(limit))
+        order = Array(order.prefix(limit))
+        let shown = Set(order.compactMap { places[$0].list })
+        let pinned = places.indices.filter { i in places[i].kind == .pinned && places[i].list.map(shown.contains) != true }
+        return order + pinned.prefix(max(0, Self.limit - order.count))
     }
 }

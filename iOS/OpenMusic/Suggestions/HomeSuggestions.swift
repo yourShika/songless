@@ -111,19 +111,25 @@ private struct ContinueTile: View {
     var body: some View {
         switch tile {
         case .place(let place):
+            let pinned = pinnedMix(place)
             button(place.title, place.detail) {
-                ArtworkView(artwork: place.song.artwork, points: side)
+                if let pinned { MixArtwork(mix: pinned, side: side) } else { ArtworkView(artwork: place.song.artwork, points: side) }
             } action: { model.suggestions.start(place) }
-                .contextMenu { TrackMenu(track: place.song) }
+                .contextMenu { if let pinned { MixMenu(mix: pinned) } else { TrackMenu(track: place.song) } }
         case .downloads(let count):
             button(String(localized: "Shuffle Downloads", bundle: .app), count == 1 ? String(localized: "1 song", bundle: .app) : String(localized: "\(count) songs", bundle: .app)) {
                 Image(systemName: "arrow.down.circle.fill")
                     .font(.title2)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.onAccent)
                     .frame(width: side, height: side)
                     .background(Color.songless.gradient)
             } action: { _ = model.playDownloads(shuffled: true) }
         }
+    }
+
+    private func pinnedMix(_ place: ContinuePlace) -> Mix? {
+        guard case .pinned(let id) = place.start else { return nil }
+        return model.mixes.mix(id)
     }
 
     private func button(_ title: String, _ detail: String, @ViewBuilder cover: () -> some View, action: @escaping () -> Void) -> some View {

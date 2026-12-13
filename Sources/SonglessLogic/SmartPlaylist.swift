@@ -11,6 +11,8 @@ public struct SmartRules: Codable, Hashable, Sendable {
         case played
         /// Not played in the last `days` days (or never).
         case unheard
+        /// Played around this day a year (365 days) ago: at most `days` days before or after it.
+        case yearAgo
         case liked, artist, service
         /// Seconds, `from` to `to`.
         case length
@@ -65,7 +67,7 @@ public struct SmartRules: Codable, Hashable, Sendable {
         /// Filled in so far that it says something. The others are left out.
         public var isComplete: Bool {
             switch Kind(rawValue: kind) {
-            case .unheard?, .added?: (days ?? 0) > 0
+            case .unheard?, .added?, .yearAgo?: (days ?? 0) > 0
             case .artist?, .service?, .title?: !(text ?? "").trimmingCharacters(in: .whitespaces).isEmpty
             case .length?, .tempo?: from != nil || to != nil
             case .played?, .liked?, .downloaded?: true
@@ -229,8 +231,11 @@ public enum SmartPlaylist {
         guard rules.isUnderstood, !asked.isEmpty else { return [] }
         let without = Set(rules.without ?? [])
         // Most Played counts the plays the rules are about: "in the last 30 days" lists that month's favorites.
-        let days = rules.rules.filter { $0.kind == SmartRules.Kind.played.rawValue && $0.not != true }.compactMap(\.days).filter { $0 > 0 }.min()
-        let since = days.map { now - Int64($0) * 86_400 }
+        func days(_ kind: SmartRules.Kind) -> Int? {
+            rules.rules.filter { $0.kind == kind.rawValue && $0.not != true }.compactMap(\.days).filter { $0 > 0 }.min()
+        }
+        let since = days(.played).map { now - Int64($0) * 86_400 }
+        let then = since == nil ? days(.yearAgo).map { yearAgo($0, now) } : nil
 
         var found: [Found] = []
         for entry in pool.entries {
@@ -246,7 +251,8 @@ public enum SmartPlaylist {
                 if fits { best = copy }
             }
             guard let best else { continue }
-            found.append(Found(track: best.track, id: best.track.id, facts: entry.facts, plays: plays(entry.facts.plays, since: since)))
+            found.append(Found(track: best.track, id: best.track.id, facts: entry.facts,
+                               plays: then.map { plays(entry.facts.plays, in: $0) } ?? plays(entry.facts.plays, since: since)))
         }
         sort(&found, SmartRules.Order(rawValue: rules.order) ?? .mostPlayed, seed: day + "|" + seed + "|")
         return cut(found.map(\.track), rules)
@@ -306,6 +312,17 @@ public enum SmartPlaylist {
         return plays.count - low
     }
 
+    /// How many plays in that time; `plays` oldest first.
+    static func plays(_ plays: [Int64], in time: ClosedRange<Int64>) -> Int {
+        self.plays(plays, since: time.lowerBound) - self.plays(plays, since: time.upperBound + 1)
+    }
+
+    /// The time around this moment a year ago, so many days before and after it.
+    static func yearAgo(_ days: Int, _ now: Int64) -> ClosedRange<Int64> {
+        let then = now - 365 * 86_400, around = Int64(max(0, days)) * 86_400
+        return then - around...then + around
+    }
+
     /// The listener's day, "2026-12-12".
     public static func day(_ date: Date, calendar: Calendar = .current) -> String {
         var calendar = Calendar(identifier: .gregorian).with(calendar.timeZone)
@@ -345,6 +362,7 @@ public enum SmartPlaylist {
             switch kind {
             case .played: yes = SmartPlaylist.plays(facts.plays, since: since) >= max(1, rule.count ?? 1)
             case .unheard: return SmartPlaylist.plays(facts.plays, since: since) == 0
+            case .yearAgo: yes = SmartPlaylist.plays(facts.plays, in: SmartPlaylist.yearAgo(rule.days ?? 0, now)) > 0
             case .liked: yes = facts.isLiked
             case .downloaded: yes = facts.isDownloaded
             case .service: yes = copy.track.provider.rawValue == text

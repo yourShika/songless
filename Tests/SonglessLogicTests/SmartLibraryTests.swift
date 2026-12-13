@@ -104,6 +104,8 @@ import Testing
         #expect(writes("a", "ab", .opened, liked: .none, rules: artist, now: 15 * day))
         #expect(writes("a", "ab", .opened, rules: artist))
         // Songs that were played are known without them.
+        #expect(!SmartLibrary.needsLiked(SmartRules(rules: [.init(.yearAgo, days: 3)], order: .mostPlayed)))
+        #expect(SmartLibrary.needsLiked(SmartRules(rules: [.init(.yearAgo, days: 3, not: true)], order: .mostPlayed)))
         var played = SmartRules(rules: [.init(.played)], order: .mostPlayed)
         played.filled = 5
         var fewer = played, any = played

@@ -90,6 +90,12 @@ public struct TransitionMix: Codable, Sendable, Hashable {
         }
     }
 
+    /// The soft Next where Flow is on, `p` (0...1) into it: Filter, as over four beats. No beat is known in the middle of a
+    /// song, so it is on none.
+    public static func softNext(at p: Double) -> (a: FlowFX, b: FlowFX) {
+        of(.filter).layers(beatsIn: 4 * max(0, min(1, p)), of: 4, beat: 0.5).fx
+    }
+
     /// Only what can be played without effects (volume).
     public var volumeOnly: TransitionMix { TransitionMix(volume: volume, customVolume: customVolume) }
 

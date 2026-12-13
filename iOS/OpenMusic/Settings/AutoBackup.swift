@@ -241,7 +241,7 @@ struct AutoBackupSection: View {
                         if auto.isRunning {
                             ProgressView()
                         } else if let last = auto.last {
-                            Text(last, format: .dateTime.day().month().year().hour().minute())
+                            Text(last, format: .dateTime.day().month().year().hour().minute().locale(AppLanguage.locale))
                         } else {
                             Text("None yet")
                         }

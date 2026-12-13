@@ -18,6 +18,8 @@ enum SmartText {
                     symbol: "chart.bar.fill", rules: SmartRules(rules: [.init(.played, days: 30)], order: .mostPlayed, limit: 50)),
             Example(id: "forgotten", title: String(localized: "Forgotten Favorites", bundle: .app), detail: String(localized: "Songs you like and haven't heard for three months", bundle: .app),
                     symbol: "heart.fill", rules: SmartRules(rules: [.init(.liked), .init(.unheard, days: 90)], order: .random, limit: 50)),
+            Example(id: "yearAgo", title: String(localized: "A Year Ago Today", bundle: .app), detail: String(localized: "What you played around this day last year", bundle: .app),
+                    symbol: "calendar", rules: SmartRules(rules: [.init(.yearAgo, days: 3)], order: .mostPlayed, limit: 50)),
             Example(id: "new", title: String(localized: "Newly Added", bundle: .app), detail: String(localized: "Songs you added in the last 30 days", bundle: .app),
                     symbol: "plus.circle.fill", rules: SmartRules(rules: [.init(.added, days: 30)], order: .newest, limit: 100)),
             Example(id: "once", title: String(localized: "Heard Only Once", bundle: .app), detail: String(localized: "Songs you played once, and not in the last week", bundle: .app),
@@ -33,6 +35,7 @@ enum SmartText {
         switch kind {
         case .played: String(localized: "Played", bundle: .app)
         case .unheard: String(localized: "Not Heard For", bundle: .app)
+        case .yearAgo: String(localized: "Played a Year Ago", bundle: .app)
         case .liked: String(localized: "Liked", bundle: .app)
         case .artist: String(localized: "Artist", bundle: .app)
         case .service: String(localized: "Service", bundle: .app)
@@ -73,6 +76,9 @@ enum SmartText {
         switch kind {
         case .played: return played(max(1, rule.count ?? 1), not: not, in: time)
         case .unheard: return String(localized: "not heard for \(time ?? "")", bundle: .app)
+        case .yearAgo:
+            return not ? String(localized: "not played a year ago, give or take \(time ?? "")", bundle: .app)
+                : String(localized: "played a year ago, give or take \(time ?? "")", bundle: .app)
         case .liked: return not ? String(localized: "not liked", bundle: .app) : String(localized: "liked", bundle: .app)
         case .downloaded: return not ? String(localized: "not downloaded", bundle: .app) : String(localized: "downloaded", bundle: .app)
         case .artist: return not ? String(localized: "not by \(words)", bundle: .app) : String(localized: "by \(words)", bundle: .app)

@@ -473,7 +473,7 @@
     <comment>{0} signs in through Spotify's own desktop client. If Spotify starts refusing it, set up a free developer app and use its Client ID here.</comment>
   </data>
   <data name="T_0F642905" xml:space="preserve">
-    <value>The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay.</value>
+    <value>The songs saved this way are deleted, Smart Downloads is turned off, and smart playlists are no longer kept downloaded. Songs you downloaded yourself stay.</value>
     <comment>The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay.</comment>
   </data>
   <data name="T_0F67AA26" xml:space="preserve">
@@ -487,6 +487,10 @@
   <data name="T_0F876CC2" xml:space="preserve">
     <value>Play Playlist, Artist or Song</value>
     <comment>Play Playlist, Artist or Song</comment>
+  </data>
+  <data name="T_0F8E744F" xml:space="preserve">
+    <value>Keep Offline</value>
+    <comment>Keep Offline</comment>
   </data>
   <data name="T_0F9DF142" xml:space="preserve">
     <value>Songless {0} is available</value>
@@ -2820,10 +2824,6 @@
     <value>Remixes</value>
     <comment>Remixes</comment>
   </data>
-  <data name="T_6427A18E" xml:space="preserve">
-    <value>Days in a Row</value>
-    <comment>Days in a Row</comment>
-  </data>
   <data name="T_6427FDA2" xml:space="preserve">
     <value>Found on LRCLIB</value>
     <comment>Found on LRCLIB</comment>
@@ -2991,10 +2991,6 @@
   <data name="T_698349F0" xml:space="preserve">
     <value>{0} minutes less than the week before</value>
     <comment>{0} minutes less than the week before</comment>
-  </data>
-  <data name="T_69B923F2" xml:space="preserve">
-    <value>Suggest Less</value>
-    <comment>Suggest Less</comment>
   </data>
   <data name="T_69CBC41D" xml:space="preserve">
     <value>Close Auto Mode</value>

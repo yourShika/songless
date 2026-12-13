@@ -453,9 +453,11 @@ struct MixPage: View {
                 } else if mix.tracks.isEmpty {
                     TileUnavailableView(title: "No Songs Yet", symbol: "text.badge.plus", color: .indigo,
                                         message: Text("Add songs from YouTube Music, Spotify or SoundCloud with “Add to Playlist” in any song's menu.")) {
-                        Button("Add Songs", systemImage: "plus") { model.addSongsTo = mix.id }
-                            .buttonStyle(.glassProminent)
-                            .tint(tint.accent)
+                        Button { model.addSongsTo = mix.id } label: {
+                            Label("Add Songs", systemImage: "plus").foregroundStyle(tint.onAccent)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .tint(tint.accent)
                     }
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)

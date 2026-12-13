@@ -10,6 +10,8 @@ struct ContinuePlace: Identifiable, Equatable {
         case queue(UUID)
         /// An album or a playlist of the history.
         case list(PlaybackContext)
+        /// A pinned Songless playlist, from its start.
+        case pinned(UUID)
     }
 
     var start: Start
@@ -25,6 +27,7 @@ struct ContinuePlace: Identifiable, Equatable {
         switch start {
         case .player: "player"
         case .queue(let id): id.uuidString
+        case .pinned(let id): "pinned|" + id.uuidString
         case .list(let list): "\(list.kind.rawValue)|\(list.provider?.rawValue ?? "")|\(list.id ?? "")"
         }
     }
@@ -39,8 +42,13 @@ struct ContinuePlace: Identifiable, Equatable {
         }
     }
 
-    /// The song it goes on with and where: "Blinding Lights · 3 of 24", "Set · 41 min left".
+    /// The song it goes on with and where: "Blinding Lights · 3 of 24", "Set · 41 min left". A pinned playlist says so:
+    /// "Pinned · 24 songs".
     var detail: String {
+        if case .pinned = start {
+            return String(localized: "Pinned", bundle: .app) + " · "
+                + (count == 1 ? String(localized: "1 song", bundle: .app) : String(localized: "\(count) songs", bundle: .app))
+        }
         var parts = [list.map { !$0.title.isEmpty } == true ? song.displayTitle : song.artistLine]
         if let minutesLeft {
             parts.append(String(localized: "\(minutesLeft) min left", bundle: .app))
@@ -51,10 +59,11 @@ struct ContinuePlace: Identifiable, Equatable {
     }
 }
 
-/// Continue Listening: the queue in the player, the earlier queues, and the albums and playlists of the history. Nothing is
-/// stored for it and nothing asked of a service until one is chosen. Windows: SuggestionCenter.Continue.cs.
+/// Continue Listening: the queue in the player, the earlier queues, the albums and playlists of the history, and the pinned
+/// Songless playlists. Nothing is stored for it and nothing asked of a service until one is chosen. Windows:
+/// SuggestionCenter.Continue.cs.
 extension SuggestionCenter {
-    /// Three columns of two on Home.
+    /// Three columns of two on Home, and up to `ContinueListening.limit` with the pinned playlists.
     static let placesOnHome = 6
 
     /// Works out Home's places again, once for a burst of changes.
@@ -64,13 +73,14 @@ extension SuggestionCenter {
         Task {
             try? await Task.sleep(for: .milliseconds(200))
             placesDue = false
-            let now = showsContinue ? findPlaces(limit: Self.placesOnHome) : []
+            let now = showsContinue ? findPlaces(limit: Self.placesOnHome, withPinned: true) : []
             if places != now { places = now }
         }
     }
 
-    /// The places, the player's first, then newest first. Offline only what plays from the downloads.
-    func findPlaces(limit: Int) -> [ContinuePlace] {
+    /// The places, the player's first, then newest first, then the pinned playlists. Offline only what plays from the
+    /// downloads.
+    func findPlaces(limit: Int, withPinned: Bool = false) -> [ContinuePlace] {
         guard let model else { return [] }
         let player = model.player, downloads = model.downloads
         let offline = downloads.isOffline
@@ -103,6 +113,11 @@ extension SuggestionCenter {
             guard let list = played.context, canOpen(list, at: played.track, offline: offline) else { continue }
             places.append((.init(kind: .history, list: Self.list(of: list), at: played.playedAt),
                            ContinuePlace(start: .list(list), list: list, song: played.track)))
+        }
+        for mix in withPinned ? model.mixes.sorted.filter({ $0.pinned != nil }) : [] {
+            guard let first = mix.tracks.first(where: { $0.isPlayable && isReachable($0) }) else { continue }
+            places.append((.init(kind: .pinned, list: Self.list(of: mix.context), at: Date()),
+                           ContinuePlace(start: .pinned(mix.id), list: mix.context, song: first, count: mix.tracks.count)))
         }
         return ContinueListening.pick(places.map(\.place), now: Date(), limit: limit).map { places[$0].shown }
     }
@@ -163,6 +178,10 @@ extension SuggestionCenter {
             model.player.restoreEarlierQueue(id)
         case .list(let list):
             Task { await goOn(with: list, at: place.song) }
+        case .pinned(let id):
+            guard let mix = model.mixes.mix(id) else { return }
+            if model.downloads.isOnline { return model.play(mix) }
+            model.play(mix.tracks.filter { $0.isPlayable && model.downloads.isDownloaded($0) }, from: mix.context)
         }
     }
 

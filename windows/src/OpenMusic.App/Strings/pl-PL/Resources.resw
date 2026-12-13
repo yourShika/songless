@@ -585,7 +585,7 @@
     <comment>{0} signs in through Spotify's own desktop client. If Spotify starts refusing it, set up a free developer app and use its Client ID here.</comment>
   </data>
   <data name="T_0F642905" xml:space="preserve">
-    <value>Utwory zapisane w ten sposób zostaną usunięte, a inteligentne pobieranie wyłączone. Utwory pobrane samodzielnie zostaną.</value>
+    <value>Utwory zapisane w ten sposób zostaną usunięte, inteligentne pobieranie zostanie wyłączone, a inteligentne playlisty nie będą już pobierane automatycznie. Utwory pobrane samodzielnie zostaną.</value>
     <comment>The songs saved this way are deleted, and Smart Downloads is turned off. Songs you downloaded yourself stay.</comment>
   </data>
   <data name="T_0F67AA26" xml:space="preserve">
@@ -3972,10 +3972,6 @@
     <value>Hub na tym komputerze jest wyłączony.</value>
     <comment>The hub on this PC is off.</comment>
   </data>
-  <data name="T_6427A18E" xml:space="preserve">
-    <value>Dni z rzędu</value>
-    <comment>Days in a Row</comment>
-  </data>
   <data name="T_6427FDA2" xml:space="preserve">
     <value>Znalezione w LRCLIB</value>
     <comment>Found on LRCLIB</comment>
@@ -4183,10 +4179,6 @@
   <data name="T_69960BB6" xml:space="preserve">
     <value>Wygląd</value>
     <comment>Look</comment>
-  </data>
-  <data name="T_69B923F2" xml:space="preserve">
-    <value>Proponuj mniej</value>
-    <comment>Suggest Less</comment>
   </data>
   <data name="T_69CBC41D" xml:space="preserve">
     <value>Zamknij tryb samochodowy</value>

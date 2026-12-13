@@ -27,7 +27,8 @@ struct SmartDownloadsPage: View {
             }
             if smart.isOn {
                 Section {
-                    ForEach(SmartDownloads.Source.allCases, id: \.self) { source in
+                    // Your Mix only while it is made (Settings › Suggestions).
+                    ForEach(SmartDownloads.Source.allCases.filter { $0 != .dailyMix || model.suggestions.makesMix }, id: \.self) { source in
                         Toggle(isOn: Binding(get: { smart.sources.contains(source) }, set: { smart.set(source, $0) })) { Text(verbatim: name(of: source)) }
                     }
                 } header: {
@@ -77,6 +78,7 @@ struct SmartDownloadsPage: View {
         switch source {
         case .next: String(localized: "What Plays Next", bundle: .app)
         case .played: String(localized: "Most Played Songs", bundle: .app)
+        case .dailyMix: String(localized: "Your Mix", bundle: .app)
         case .liked: String(localized: "Newest Liked Songs", bundle: .app)
         case .playlists: String(localized: "Chosen Playlists", bundle: .app)
         }

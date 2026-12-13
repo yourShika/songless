@@ -8,7 +8,7 @@ import Testing
 @Suite struct PlaylistRecordsTests {
     @Test func rulesAndLinksAreSharedRecords() throws {
         let store = SharedRecordStore(directory: nil, now: { 1000 })
-        var rules = SmartRules(rules: [.init(.artist, text: "X", not: true)], order: .random, limit: 50)
+        var rules = SmartRules(rules: [.init(.artist, text: "X", not: true), .init(.yearAgo, days: 3)], order: .random, limit: 50)
         rules.filled = 9
         #expect(store[.rule].set(rules, for: "M1").isDone)
         var link = PlaylistLink(source: .init(provider: "spotify", id: "p", title: "P"))
@@ -18,7 +18,7 @@ import Testing
 
         let backup = try #require(store.backup())
         let expected = try JSONDecoder().decode(HubJSON.self, from: Data("""
-            {"rule": {"M1": {"all": true, "filled": 9, "limit": 50, "order": "random", "rules": [{"kind": "artist", "not": true, "text": "X"}]}},
+            {"rule": {"M1": {"all": true, "filled": 9, "limit": 50, "order": "random", "rules": [{"kind": "artist", "not": true, "text": "X"}, {"kind": "yearAgo", "days": 3}]}},
              "link": {"M2": {"daily": true, "removed": "ask", "songs": ["spotify:1"], "source": {"id": "p", "provider": "spotify", "title": "P"}}}}
             """.utf8))
         #expect(backup == expected)

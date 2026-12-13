@@ -255,6 +255,8 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
     private var fadeLength: TimeInterval = 0
     /// The soft Next: the new song's place before its first sound; the fade begins once it moves (a second at most).
     private var fadeWaitsFrom: TimeInterval?
+    /// The soft Next between two songs of Flow: through a filter (`TransitionMix.softNext`).
+    private var fadeFilters = false
 
     public var adjustment: (@MainActor (Track) -> SongAdjustment)?
     public var keepsNextReady = false
@@ -1057,6 +1059,7 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         rewind(active)
         old.fade = 1
         fadeWaitsFrom = nil
+        fadeFilters = false
         fadeLength = seconds
         fadeStart = Date()
         applyVolumes()
@@ -1078,9 +1081,17 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
             fadeStart = Date()
         }
         let p = min(1, Date().timeIntervalSince(fadeStart) / max(0.01, fadeLength))
-        let gains = Self.style.curve.gains(at: p)
-        active.fade = gains.incoming
-        fading.fade = gains.outgoing
+        if fadeFilters {
+            let fx = TransitionMix.softNext(at: p)
+            fading.fade = fx.a.gain
+            active.fade = fx.b.gain
+            fading.fx?.set(fx.a)
+            active.fx?.set(fx.b)
+        } else {
+            let gains = Self.style.curve.gains(at: p)
+            active.fade = gains.incoming
+            fading.fade = gains.outgoing
+        }
         applyVolumes()
         if p >= 1 { finishFade() }
     }
@@ -1095,6 +1106,10 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
         old.clear()
         standby = old
         active.fade = 1
+        if fadeFilters {
+            fadeFilters = false
+            active.fx?.set(.neutral)
+        }
         applyVolumes()
         maybePreloadStandby()
     }
@@ -1659,13 +1674,17 @@ public final class AVPlaybackEngine: PlaybackEngine, RestartingEngine, Configura
               !Self.isExpired(standby.stream), active.player.timeControlStatus == .playing else { return false }
         cancelFlowStart()
         pauseRamp?.cancel()
-        diag("player", "soft next: \(active.track?.title ?? "") into \(next.title)")
+        // Flow joins these two songs, and its effects reach both: as a DJ's, through a filter.
+        let filters = active.fx != nil && standby.fx != nil
+            && active.track.flatMap { Self.transition(Self.flowID($0), Self.flowID(next)) } != nil
+        diag("player", "soft next: \(active.track?.title ?? "") into \(next.title)\(filters ? ", through a filter" : "")")
         // Nothing of a planned transition stays on it (`crossfade` puts it back at its start).
-        standby.fx?.set(.neutral)
+        standby.fx?.set(filters ? TransitionMix.softNext(at: 0).b : .neutral)
         standby.player.automaticallyWaitsToMinimizeStalling = true
         dropFlowPlan(uncue: false)
         crossfade(to: standby, next: next, over: seconds)
         fadeWaitsFrom = introStart(of: active)
+        fadeFilters = filters
         return true
     }
 
