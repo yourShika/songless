@@ -83,7 +83,7 @@ public enum SmartLibrary {
     public static func needsLiked(_ rules: SmartRules) -> Bool {
         var only = rules
         only.rules.removeAll { $0.not == true }
-        return asks(rules, for: [.liked]) || !(rules.all && asks(only, for: [.played, .downloaded]))
+        return asks(rules, for: [.liked]) || !(rules.all && asks(only, for: [.played, .yearAgo, .downloaded]))
     }
 
     /// Whether the rules ask for what only this device knows: its downloads, the day it first saw a song, and the tempos it

@@ -1885,3 +1885,9 @@
 "Today's mix waits while Low Power Mode is on. Open Your Mix to make it now." = "Dzisiejszy miks czeka, dopóki włączony jest tryb niskiego zużycia energii. Otwórz „Twój miks”, aby powstał teraz.";
 "Its songs are saved as smart downloads: one every few minutes, up to their limit." = "Jej utwory zapisuje inteligentne pobieranie: jeden co kilka minut, do ustawionego limitu.";
 "Keep Offline" = "Zachowaj offline";
+"Played a Year Ago" = "Odtwarzane rok temu";
+"A Year Ago Today" = "Dzisiaj rok temu";
+"What you played around this day last year" = "To, co było odtwarzane rok temu w okolicach tego dnia";
+"Days Before and After" = "Dni przed i po";
+"played a year ago, give or take %@" = "odtwarzane rok temu, z różnicą do %@";
+"not played a year ago, give or take %@" = "nieodtwarzane rok temu, z różnicą do %@";
