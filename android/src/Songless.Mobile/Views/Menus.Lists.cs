@@ -48,9 +48,10 @@ public static partial class Menus
         return lines;
     }
 
-    /// <summary>What a Songless playlist can do for itself: rules, a link, Clean Up.</summary>
+    /// <summary>What a Songless playlist can do for itself: rules, a link, Sort for Flow, Clean Up.</summary>
     private static IEnumerable<MenuLine> ToolLines(Mix mix)
     {
+        if (mix.Tracks.Count > 1) yield return new(L.T("Sort for Flow…"), "waveform.path", () => Model.ShowSheet(new FlowOrderSheet(mix.Title, mix.Tracks, Model.TakesSongs(mix.Id) ? mix.Id : null)));
         if (mix.Tracks.Count > 1 && Model.TakesSongs(mix.Id)) yield return new(L.T("Clean Up…"), "wand.and.sparkles", () => Model.ShowSheet(new TidySheet(mix)));
         if (Model.Links.Get(mix.Id) is { } link)
         {
@@ -103,7 +104,9 @@ public static partial class Menus
         if (item is MediaItem.AlbumItem or MediaItem.PlaylistItem) yield return new(L.T("Export Playlist File…"), "square.and.arrow.up.on.square", () => Model.Export(ConvertSource.Of(item)));
         if (ListedPlaylist.Of(item) is not { } listed) yield break;
         foreach (var line in PlaceLines(listed)) yield return line;
-        if (item is MediaItem.PlaylistItem { Playlist: var playlist }) yield return new(L.T("Keep Linked…"), "link", () => Model.ShowSheet(new LinkSheet(playlist)));
+        if (item is not MediaItem.PlaylistItem { Playlist: var playlist }) yield break;
+        yield return new(L.T("Keep Linked…"), "link", () => Model.ShowSheet(new LinkSheet(playlist)));
+        yield return new(L.T("Sort for Flow…"), "waveform.path", () => Model.SortForFlow(playlist));
     }
 
     /// <summary>Its pages on every service. A playlist without one (Liked Songs) has none to share.</summary>

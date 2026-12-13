@@ -61,6 +61,11 @@ internal static class FlowShots
         take("flow-editor-far", 1.5, () => { shell.CloseOverlays(); wait(0.4); model.ShowSheet(new TransitionEditor(mix.Tracks[2], mix.Tracks[4])); });
         take("flow-editor-none", 1.5, () => { shell.CloseOverlays(); wait(0.4); model.ShowSheet(new TransitionEditor(mix.Tracks[2], mix.Tracks[3])); });
         shell.CloseOverlays(); wait(0.5);
+        var beat = Songless.Mobile.Lists.SongFacts.Beat;
+        Songless.Mobile.Lists.SongFacts.Beat = id => mix.Tracks.FirstOrDefault(t => t.Id == id) is { } track ? FlowLab.Info(track) : null;
+        take("flow-order", 1.5, () => model.ShowSheet(new Songless.Mobile.Lists.FlowOrderSheet(mix.Title, mix.Tracks, mix.Id)));
+        Songless.Mobile.Lists.SongFacts.Beat = beat;
+        shell.CloseOverlays(); wait(0.5);
         model.Flow.SetFlow(false, mix.Context);
         shell.Stack.Pop(); wait(0.8);
         shell.NowPlaying.ShowAtOnce(PlayerMode.Artwork); wait(0.5);

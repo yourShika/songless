@@ -208,6 +208,12 @@ public sealed partial class AppModel
         Show(said, symbol, () => Mixes.SetTracks(id, before));
     }
 
+    /// <summary>A service's playlist in an order for Flow, as a new playlist.</summary>
+    public async void SortForFlow(Playlist playlist)
+    {
+        if (await AllTracksAsync(MediaItem.Of(playlist)) is { Tracks.Count: > 1 } list && await ConfirmedAsync(list)) ShowSheet(new Lists.FlowOrderSheet(playlist.Title, list.Tracks, null));
+    }
+
     public void Delete(Mix mix)
     {
         if (Mixes.Delete(mix.Id) is not { } gone) return;
