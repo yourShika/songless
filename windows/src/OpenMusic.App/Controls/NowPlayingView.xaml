@@ -104,10 +104,9 @@
                 </Grid>
                 <!-- A long set: the song inside it that plays (Controls/TracklistUI.cs). -->
                 <Border x:Name="SetHost" />
-                <!-- Lyrics are on, but this song has none: the cover stays, and this says why. -->
-                <TextBlock x:Name="LyricsNote" Text="{x:Bind Player.LyricsStatus, Mode=OneWay}" Visibility="Collapsed" Margin="0,10,0,0" TextWrapping="Wrap"
-                           Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" AutomationProperties.AutomationId="NowPlayingLyricsNote" />
-                <HyperlinkButton x:Name="ChooseLyrics" Padding="0" FontSize="12" Visibility="Collapsed" Click="ChooseLyrics_Click" AutomationProperties.AutomationId="NowPlayingChooseLyrics" />
+                <!-- Lyrics are on, but this song has none: the cover stays, and this says why and leads to others. -->
+                <TextBlock x:Name="LyricsNote" Visibility="Collapsed" Margin="0,10,0,0" TextWrapping="Wrap"
+                           Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NowPlayingSecondaryTextBrush}" AutomationProperties.AutomationId="NowPlayingLyricsNote"><Run Text="{x:Bind Player.LyricsStatus, Mode=OneWay}" /><Run Text="&#x2002;" /><Hyperlink x:Name="ChooseLyrics" Click="ChooseLyrics_Click" Foreground="{ThemeResource NowPlayingTextBrush}" AutomationProperties.AutomationId="NowPlayingChooseLyrics"><Run x:Name="ChooseLyricsText" /></Hyperlink></TextBlock>
                 </StackPanel>
             </StackPanel>
 
