@@ -26,7 +26,7 @@ struct LyricsPane: View {
             case .loaded(let found?) where !found.lines.isEmpty:
                 let shown = model.withTranslation(found, of: track), lyrics = shown.lyrics
                 let timing = model.lyricsTools.timing == track.id && showsButtons
-                VStack(spacing: 8) {
+                VStack(spacing: 0) {
                     // Why there is no translation, while one is wanted; kept off the buttons.
                     TranslationNotice(track: track, lyrics: found).padding(.trailing, 48)
                     if lyrics.isSynced {

@@ -3,7 +3,7 @@ import SonglessHubKit
 import SwiftUI
 
 // A song's lyrics the way the listener set them: earlier or later, another version, with a translation below each line
-// (LyricsTranslator.swift). Windows: Services/LyricsTools.cs, Controls/LyricsToolsUI.cs.
+// (LyricsTranslator.swift). Windows: Services/LyricsService.cs, Controls/LyricsView.Tools.cs.
 
 /// What is set for all songs, the lyrics kept on this iPhone, and what is open.
 @MainActor

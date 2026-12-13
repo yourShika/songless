@@ -168,7 +168,8 @@ struct TranslationNotice: View {
     var body: some View {
         let tools = model.lyricsTools, translator = tools.translator
         let key = model.translationKey(track), into = LyricsTranslator.name(tools.target)
-        Group {
+        // A stack, not a group: with nothing to say it must still be there, or its tasks never run.
+        VStack(spacing: 0) {
             if tools.translates, model.withTranslation(lyrics, of: track).below == nil {
                 switch translator.state(key) {
                 case .working?:
@@ -212,6 +213,7 @@ struct TranslationNotice: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
         .background(.black.opacity(0.35), in: .rect(cornerRadius: 14, style: .continuous))
+        .padding(.bottom, 8)
         .transition(.opacity)
     }
 }
