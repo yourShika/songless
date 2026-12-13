@@ -132,13 +132,26 @@ docker compose exec hub dotnet Songless.Hub.Server.dll pair
 ```
 
 The image (`Dockerfile`) is multi-stage, runs as the non-root `app` user and keeps its data in the `/data` volume.
-Edit `compose.yaml`: in the default bridge network the container can't see the LAN, so set `SONGLESS_HUB_PUBLIC_URL` to
-the host's address, and mDNS is off; with `network_mode: host` (Linux) the hub finds the address itself and mDNS works.
-Parties (opened on an iPhone) need `SONGLESS_HUB_PARTY: "1"` and port 7847, both in `compose.yaml`; a file of your own from
-before needs the two lines added, and until then the phone doesn't offer parties. The QR code takes the address from
-`SONGLESS_HUB_PUBLIC_URL`, which has to name the machine's private IP address for it. Docker may show the hub its own gateway instead of the guests' addresses, so use the host's
-network if strangers could reach the machine.
-For Tailscale Serve or a reverse proxy set `SONGLESS_HUB_TLS: none` and publish the port on `127.0.0.1` only.
+
+**Before the first start, edit `compose.yaml`:** put your machine's address into `SONGLESS_HUB_PUBLIC_URL` (the file has
+the example `https://192.168.1.10:7843`). In Docker's default bridge network the container can't see the LAN, so pairing
+links and the party's QR code take the address from there, and mDNS is off. With `network_mode: host` (Linux) the hub finds
+the address itself and mDNS works; then leave that variable and `ports:` out and set `SONGLESS_HUB_MDNS: "1"`.
+
+**Parties** (opened on an iPhone) need three things, all in `compose.yaml`. A file of your own from before needs them
+added; until then the iPhone doesn't offer parties.
+
+| In `compose.yaml` | Why |
+| --- | --- |
+| `SONGLESS_HUB_PARTY: "1"` | In a container parties are off until you set this. |
+| `SONGLESS_HUB_PUBLIC_URL: https://192.168.1.10:7843` | Has to name the machine's private IP address, not a host name. With the host's network it can be left out. |
+| `ports:` with `"7847:7847"` | The guests' page. The firewall of the machine has to allow it too. |
+
+Docker may show the hub its own gateway instead of the guests' addresses, so use the host's network if strangers could
+reach the machine. Why a hub offers no parties is in its log (`docker compose logs hub`).
+
+For Tailscale Serve or a reverse proxy set `SONGLESS_HUB_TLS: none` and publish the port on `127.0.0.1` only. To update,
+get the newer source and run `docker compose up -d --build`; the `/data` volume stays, and with it the pairings.
 
 ## Embedding (the Windows app)
 

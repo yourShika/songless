@@ -12,7 +12,7 @@ the look is each platform's own. The macOS app's older flow, with the hosted syn
 2. **Your music.** YouTube Music: **Sign in with Google** (the existing YouTube sign-in) or **Use without an account**
    (signed-out YouTube Music browses and plays). Spotify: **Connect** (iPhone, the existing flow) or **Set Up in Settings**
    (Windows, which needs the listener's own Spotify app first), Premium noted in small text, optional. SoundCloud: "Search and play without an account. Sign in
-   for your likes, playlists and the artists you follow." and **Sign in to SoundCloud**, optional. Each service is
+   for your likes, playlists and the artists you follow." and **Sign In**, optional. Each service is
    marked done with its account name once it succeeded. **Continue** works once at least one service is ready:
    a YouTube Music, Spotify or SoundCloud sign-in, or signed-out YouTube Music once chosen (iPhone: until then the hint
    says so; Windows: the footer reads **Use without an account** and chooses it).

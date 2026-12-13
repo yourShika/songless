@@ -4,7 +4,7 @@ Fixes for the problems people hit most, then where the logs are and how to updat
 
 ## Songs don't play
 
-**"Sign in to confirm you're not a bot" (YouTube Music).** YouTube refuses your network for a while because it saw many requests from it. Signing in doesn't help: songs always play without your account ([why](youtube-playback.md)). Songless then asks YouTube for one song every 3 minutes and stops everything that can wait (Canvas, downloads, measuring for Flow) until YouTube answers again, usually within half an hour. Meanwhile songs can play from SoundCloud instead when that is on in Settings › Playback. Another network (mobile data instead of Wi-Fi, or a VPN off) often works at once.
+**"Sign in to confirm you're not a bot" (YouTube Music).** YouTube refuses your network for a while because it saw many requests from it. Signing in doesn't help: songs always play without your account ([why](youtube-playback.md)). Songless then asks YouTube for one song every 3 minutes and stops everything that can wait (Canvas, downloads, measuring for Flow) until YouTube answers again, usually within half an hour. Meanwhile songs play from SoundCloud where it has the same recording (Settings › Playback › Play from SoundCloud Instead, on unless you turned it off). Another network (mobile data instead of Wi-Fi, or a VPN off) often works at once.
 
 **One song never plays but others do.** Some songs are blocked in your country, removed, age-restricted or only for YouTube Premium. Songless shows the reason the service gives. With the stand-ins on in Settings › Playback, the same song plays from another service.
 
@@ -14,13 +14,23 @@ Fixes for the problems people hit most, then where the logs are and how to updat
 
 **Lyrics are missing or out of time.** Lyrics come from the song's service first and LRCLIB second. Not every song has synced lyrics in either. Lyrics that run early or late can be moved: open the lyrics, then Lyrics Options (…) › Lyrics Timing. Choose Lyrics… there picks another version. Both are remembered for the song.
 
+**Translate Lyrics shows no translation.** The iPhone makes the translation itself, and iOS may first have to download the language. Windows can't translate: there a line gets its translation when the lyrics bring one, or when your iPhone made one for that song and both share a hub with **Share Playlists, Plays and More** on.
+
+**Flow, Crossfade or the Equalizer do nothing with a Spotify song.** The Spotify app plays that song, and Songless can't change its sound ([how Spotify songs play](spotify.md#how-spotify-songs-play)).
+
+## Songs sound quieter than before (Windows)
+
+Sound Check evens out how loud songs are: loud ones get up to 12 dB quieter, quiet ones up to 6 dB louder, as far as the volume leaves room. It is on from the start. Older Windows versions (up to 1.46.03) had the switch but ignored it, so after the update most YouTube songs sound about 4 to 7 dB quieter. Turn the volume up, or turn it off: **Settings › Playback › Sound Check**. Ctrl+I (Stream Info) shows what it does to the song that plays.
+
+Older downloads from YouTube Music are measured one after another in the background and get quieter then. SoundCloud songs play as loud as they are, since SoundCloud doesn't say how loud they are, and so do songs the Spotify app plays.
+
 ## Signing in
 
 **Google says the browser or app may not be secure, or the window stays blank.** Google sometimes refuses sign-ins from a window inside an app. Close it and try again a few minutes later; the refusal is often temporary. You can also use YouTube Music without an account.
 
-**iPhone: sign in with a browser cookie.** If Google keeps refusing: in Settings › YouTube Music, open **Advanced**. In a desktop browser signed in to music.youtube.com, open the developer tools, select any request to `music.youtube.com` in the Network tab, copy the value of its `Cookie` request header, paste it into Songless and tap **Use Cookie**.
+**Sign in with a browser cookie.** If Google keeps refusing: in a desktop browser signed in to music.youtube.com, open the developer tools, select any request to `music.youtube.com` in the Network tab and copy the value of its `Cookie` request header. Paste it into Songless and choose **Use Cookie**. The field is in Settings › YouTube Music › **Advanced** on the iPhone, and in Settings › Services › **Advanced** on Windows.
 
-> **Warning:** that Cookie header gives full access to your Google account, not only YouTube Music. Paste it only into Songless, never into a chat, an issue, a log or a website. Songless stores it in the iPhone's Keychain and sends it only to YouTube. To make a leaked cookie useless, sign out of Google in that browser, or of all sessions in your Google account's security settings.
+> **Warning:** that Cookie header gives full access to your Google account, not only YouTube Music. Paste it only into Songless, never into a chat, an issue, a log or a website. Songless keeps it in the iPhone's Keychain, or encrypted for your Windows user, and sends it only to YouTube. To make a leaked cookie useless, sign out of Google in that browser, or of all sessions in your Google account's security settings.
 
 **Windows: the sign-in window doesn't open or stays empty.** The YouTube and SoundCloud sign-ins use Microsoft's WebView2 runtime. Windows 11 includes it. On Windows 10, install the Evergreen runtime from [Microsoft's WebView2 page](https://developer.microsoft.com/microsoft-edge/webview2/).
 
@@ -47,6 +57,39 @@ Fixes for the problems people hit most, then where the logs are and how to updat
 
 **Another device can't control the iPhone.** iOS stops an app's connections in the background unless it plays audio. A short while after you pause and leave Songless, the other devices show it as offline until you open it again.
 
+**Playlists, plays or lyrics translations don't reach the other device.** Both need **Share Playlists, Plays and More** on (Settings › Devices & Hub). It is off when you pair a device and don't turn it on.
+
+**Play in Sync or Party isn't offered, or a device "needs the latest Songless".** The hub and every device have to be up to date. A hub on a computer or in Docker is updated on its own ([Updating](#updating)).
+
+**Play in Sync: one device is heard a little late.** That is usually a Bluetooth speaker or headphones. Move **Delay of This Device** (Windows: **Delay of This PC**) on the Play in Sync page until both sound as one. Songs only the Spotify app can play don't play along.
+
+### A party's page doesn't open on a guest's phone
+
+1. The phone has to be in the same Wi-Fi as the PC or the hub, not on mobile data and not in a guest Wi-Fi that keeps devices apart. A VPN on the phone can be in the way too.
+2. **Started on Windows** (Devices › Party): the first party makes the Windows Firewall ask. Allow Songless on **private** networks; if you said no, allow it in Windows Security › Firewall. Your Wi-Fi has to be set as a private network in Windows. The page uses TCP port 7847, or one of the next four when it is taken.
+3. If the PC is in more than one network, choose another one under **Doesn't the page open? Try another address**. The QR code changes with it.
+4. **Started on an iPhone** (Settings › Devices & Hub › Party): your hub serves the page, so the hub's computer needs TCP port 7847 open in its firewall. A hub in Docker also needs three lines in `compose.yaml` ([Docker](../hub/README.md#docker)).
+5. While the iPhone sleeps with the music paused, guests can't search.
+
+## Siri (iPhone)
+
+**Siri doesn't find a song you ask for.** Any free title in one sentence needs a permission Apple gives only to paid developer accounts. So it takes two steps: say "Play music in Songless", and when Siri asks, name a song, an artist, an album or a playlist. Your Songless playlists and what you play most also work in one sentence ([Siri and Shortcuts](siri.md)).
+
+**Siri doesn't know Songless.** Open Songless once after installing it, so iOS learns the sentences. Every sentence needs "Songless" in it, in the language Siri is set to. Settings › Shortcuts & Action Button lists some.
+
+## Stream Deck and OBS (Windows)
+
+**A button does nothing, or the overlay stays empty.**
+
+- Songless has to run, with **Local Interface** on in Settings › Stream Deck & OBS.
+- "a token is needed" (401): the key is missing or old. Copy the link again in Settings; after **New Keys…** or another port, the old links stop working.
+- "this token may only look" (403): the link has the view key. Buttons need the control key, which the links under **Link for a Button** have.
+- "only for programs on this PC" (403): a web page or another address asked. Only programs on the same PC may, through `127.0.0.1` or `localhost`.
+- "not possible right now" (409): for example a like with nothing playing.
+- During a Private Session the overlay and the text files stay empty on purpose.
+
+**The key was visible in your stream.** Make new ones: Settings › Stream Deck & OBS › **New Keys…**. Then copy the links for your buttons and OBS again. Show only the overlay, never a link with the control key. More: [the local interface](local-api.md).
+
 ## Installing
 
 **Windows: "Windows protected your PC".** The installer isn't signed, so SmartScreen asks. Check that the file came from [this repository's releases](https://github.com/yourShika/songless/releases), then **More info › Run anyway**.
@@ -59,7 +102,7 @@ Fixes for the problems people hit most, then where the logs are and how to updat
 
 | App | Where |
 | --- | --- |
-| iPhone | Settings › Diagnostics Log, with copy and share. A crash iOS reports is in there after the next start. |
+| iPhone | Settings › About Songless › Diagnostics Log, with copy and share. A crash iOS reports is in there after the next start. |
 | Windows | Settings › Diagnostics Log, or the file `%LOCALAPPDATA%\Songless\logs\songless.log` (paste the path into File Explorer). |
 | Hub | Its console output; as a systemd service `journalctl --user -u songless-hub`, in Docker `docker compose logs hub`. Inside the Windows app it writes to the app's log. |
 
@@ -69,9 +112,9 @@ Fixes for the problems people hit most, then where the logs are and how to updat
 
 - **iPhone:** SideStore shows new versions of the [source](../README.md#iphone); Songless also says so in its Settings. With Sideloadly or AltStore, install the new IPA over the old one. Keep the same Apple ID, or iOS installs a second, empty app.
 - **Windows:** Settings › About Songless › Check for Updates, or install the newer MSI over the old one.
-- **Hub:** replace the program files or rebuild the image, and keep its data folder.
+- **Hub:** replace the program files or rebuild the image, and keep its data folder. The hub inside Songless for Windows is updated with the app.
 
-Playlists, history, settings and sign-ins stay. Settings › Backup saves playlists, history and settings as a file first, if you want to be sure.
+Playlists, history, settings and sign-ins stay. Settings › Backup saves playlists, history and settings as a file first, if you want to be sure; **Automatic Backup** there does it every week into a folder you choose.
 
 ## Uninstalling
 
