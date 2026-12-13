@@ -562,6 +562,8 @@ had under the old numbering. Written by `scripts/version.py` from `docs/versions
 
 ## Songless for Android
 
+- **1.25.02** · 2026-12-13 · Fix: The clock and the battery stay readable when the theme changes while Now Playing is open, and longer notes are shown whole.
+- **1.25.01** · 2026-12-13 · Fix: Dragging the progress bar near the screen's edge no longer counts as Back and closes Now Playing.
 - **1.25.00** · 2026-12-13 · New: Earlier Queues in the menu of Playing Next brings back what something new replaced
 - **1.24.00** · 2026-12-13 · New: Shuffle & Discover: a new song that fits after every one or two
 - **1.23.00** · 2026-12-13 · New: Artist and album pages show every service at once, with Follow, or the one you choose

@@ -321,7 +321,8 @@ public sealed partial class AppModel
     {
         Look.SetDark(Settings.Theme switch { "light" => false, "dark" => true, _ => systemIsDark });
         Look.SetAccent(Settings.Accent);
-        Platform.Current.SetBars(Look.IsDark);
+        // Now Playing and Auto Mode are dark in every theme.
+        Platform.Current.SetBars(Look.IsDark || Auto?.IsShown == true || Shell.Current?.NowPlaying is { IsShown: true });
         if (Player.Current is { } now) FollowSongColor(now);
     }
 }

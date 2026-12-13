@@ -4630,5 +4630,21 @@
   "kind": "feature",
   "commit": "",
   "text": "Earlier Queues in the menu of Playing Next brings back what something new replaced"
+ },
+ {
+  "app": "android",
+  "version": "1.25.01",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "Dragging the progress bar near the screen's edge no longer counts as Back and closes Now Playing."
+ },
+ {
+  "app": "android",
+  "version": "1.25.02",
+  "date": "2026-12-13",
+  "kind": "fix",
+  "commit": "",
+  "text": "The clock and the battery stay readable when the theme changes while Now Playing is open, and longer notes are shown whole."
  }
 ]
