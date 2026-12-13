@@ -47,7 +47,7 @@ Versions are x.xx.xx (major . features . fixes, `scripts/version.py`) wherever p
 3. Raise the version with `python -I scripts/version.py bump ios|windows feature|fix "…"`; it writes `docs/versions.json`, `CHANGELOG.md` and the version in the app's project.
 4. Build the IPA (above) or the MSI (`build-msi.ps1`), install it once over the previous version and play a song.
 5. Make the release with its tag and file, then add the version to `sidestore/source.json` (iPhone): UTF-8, and the size in bytes of the uploaded IPA. SideStore and AltStore Classic read that file directly; AltStore has no submission or review. [AltStore's page for it](https://altstore.io/source/raw.githubusercontent.com/yourShika/songless/main/sidestore/source.json?app=dev.openmusic.OpenMusicMobile) shows whether it can read it.
-6. SideStore Connect is its own store with a review: a new version there, with **Hosted externally**, the IPA's URL and its size. Its GitHub Releases tab doesn't find the `ios-v…` tags.
+6. SideStore Connect is its own store with a review: make the new version there, fill in What's New, and under Build choose **GitHub Releases** with `yourshika` / `songless`. It finds the release with that version by itself, sometimes only after Synchronize Now or a few minutes. Then Submit for Review. Screenshots must be exactly 1179 × 2556, the icon at least 1024 × 1024.
 
 ## Screenshots
 
