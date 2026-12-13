@@ -212,6 +212,10 @@
     <value>The sung line grows, the others blur the further away they are.</value>
     <comment>The sung line grows, the others blur the further away they are.</comment>
   </data>
+  <data name="T_0733EEA3" xml:space="preserve">
+    <value>Played a Year Ago</value>
+    <comment>Played a Year Ago</comment>
+  </data>
   <data name="T_07B4FC13" xml:space="preserve">
     <value>{0, plural, one {{0} song} other {{0} songs}}</value>
     <comment>{0} songs</comment>
@@ -1272,6 +1276,10 @@
     <value>Deleted “{0}”</value>
     <comment>Deleted “{0}”</comment>
   </data>
+  <data name="T_2A361940" xml:space="preserve">
+    <value>With Flow, the song you leave goes out through a filter while the next one opens up.</value>
+    <comment>With Flow, the song you leave goes out through a filter while the next one opens up.</comment>
+  </data>
   <data name="T_2A4783C0" xml:space="preserve">
     <value>Use as Canvas</value>
     <comment>Use as Canvas</comment>
@@ -1551,6 +1559,10 @@
   <data name="T_332FFBD5" xml:space="preserve">
     <value>Plays songs at a similar volume.</value>
     <comment>Plays songs at a similar volume.</comment>
+  </data>
+  <data name="T_33341D29" xml:space="preserve">
+    <value>A Year Ago Today</value>
+    <comment>A Year Ago Today</comment>
   </data>
   <data name="T_333F59C6" xml:space="preserve">
     <value>Recently Searched</value>
@@ -2496,6 +2508,10 @@
     <value>Your {0} Playlists</value>
     <comment>Your {0} Playlists</comment>
   </data>
+  <data name="T_5772F90B" xml:space="preserve">
+    <value>What you played around this day last year</value>
+    <comment>What you played around this day last year</comment>
+  </data>
   <data name="T_577BEEA9" xml:space="preserve">
     <value>Open a Spotify, YouTube or SoundCloud link (put the link after url=)</value>
     <comment>Open a Spotify, YouTube or SoundCloud link (put the link after url=)</comment>
@@ -2979,10 +2995,6 @@
   <data name="T_698349F0" xml:space="preserve">
     <value>{0} minutes less than the week before</value>
     <comment>{0} minutes less than the week before</comment>
-  </data>
-  <data name="T_69B923F2" xml:space="preserve">
-    <value>Suggest Less</value>
-    <comment>Suggest Less</comment>
   </data>
   <data name="T_69CBC41D" xml:space="preserve">
     <value>Close Auto Mode</value>
@@ -5360,6 +5372,10 @@
     <value>{0, plural, one {up to {0} minute} other {up to {0} minutes}}</value>
     <comment>up to {0} minutes</comment>
   </data>
+  <data name="T_C0BB6E6C" xml:space="preserve">
+    <value>played a year ago, give or take {0}</value>
+    <comment>played a year ago, give or take {0}</comment>
+  </data>
   <data name="T_C0DFE9CF" xml:space="preserve">
     <value>Search for songs to add them to this playlist.</value>
     <comment>Search for songs to add them to this playlist.</comment>
@@ -5555,6 +5571,10 @@
   <data name="T_C80FD9D4" xml:space="preserve">
     <value>This file is too large.</value>
     <comment>This file is too large.</comment>
+  </data>
+  <data name="T_C81B936E" xml:space="preserve">
+    <value>Days Before and After</value>
+    <comment>Days Before and After</comment>
   </data>
   <data name="T_C839636F" xml:space="preserve">
     <value>Discord</value>
@@ -6987,6 +7007,10 @@
   <data name="T_FD57566A" xml:space="preserve">
     <value>Remove Smart Downloads?</value>
     <comment>Remove Smart Downloads?</comment>
+  </data>
+  <data name="T_FD6F8239" xml:space="preserve">
+    <value>not played a year ago, give or take {0}</value>
+    <comment>not played a year ago, give or take {0}</comment>
   </data>
   <data name="T_FD9A4ECA" xml:space="preserve">
     <value>Play your downloads shuffled</value>

@@ -252,6 +252,10 @@
     <value>Śpiewana linijka się powiększa, a pozostałe rozmywają się tym bardziej, im są dalej.</value>
     <comment>The sung line grows, the others blur the further away they are.</comment>
   </data>
+  <data name="T_0733EEA3" xml:space="preserve">
+    <value>Odtwarzane rok temu</value>
+    <comment>Played a Year Ago</comment>
+  </data>
   <data name="T_073EAFFE" xml:space="preserve">
     <value>Możesz zamknąć tę kartę i wrócić do {0}.</value>
     <comment>You can close this tab and go back to {0}.</comment>
@@ -1708,6 +1712,10 @@
     <value>Usunięto „{0}”</value>
     <comment>Deleted “{0}”</comment>
   </data>
+  <data name="T_2A361940" xml:space="preserve">
+    <value>Z Flow opuszczany utwór znika w filtrze, a następny się otwiera.</value>
+    <comment>With Flow, the song you leave goes out through a filter while the next one opens up.</comment>
+  </data>
   <data name="T_2A4783C0" xml:space="preserve">
     <value>Użyj jako Canvas</value>
     <comment>Use as Canvas</comment>
@@ -2095,6 +2103,10 @@
   <data name="T_332FFBD5" xml:space="preserve">
     <value>Odtwarza utwory z podobną głośnością.</value>
     <comment>Plays songs at a similar volume.</comment>
+  </data>
+  <data name="T_33341D29" xml:space="preserve">
+    <value>Dzisiaj rok temu</value>
+    <comment>A Year Ago Today</comment>
   </data>
   <data name="T_333F59C6" xml:space="preserve">
     <value>Ostatnio wyszukiwane</value>
@@ -3472,6 +3484,10 @@
     <value>Odtwarzane z: {0}</value>
     <comment>Playing from {0}</comment>
   </data>
+  <data name="T_5772F90B" xml:space="preserve">
+    <value>To, co było odtwarzane rok temu w okolicach tego dnia</value>
+    <comment>What you played around this day last year</comment>
+  </data>
   <data name="T_577BEEA9" xml:space="preserve">
     <value>Otwórz link Spotify, YouTube lub SoundCloud (wstaw link po url=)</value>
     <comment>Open a Spotify, YouTube or SoundCloud link (put the link after url=)</comment>
@@ -4163,10 +4179,6 @@
   <data name="T_69960BB6" xml:space="preserve">
     <value>Wygląd</value>
     <comment>Look</comment>
-  </data>
-  <data name="T_69B923F2" xml:space="preserve">
-    <value>Proponuj mniej</value>
-    <comment>Suggest Less</comment>
   </data>
   <data name="T_69CBC41D" xml:space="preserve">
     <value>Zamknij tryb samochodowy</value>
@@ -7552,6 +7564,10 @@
     <value>10 sekund do tyłu</value>
     <comment>Back 10 Seconds</comment>
   </data>
+  <data name="T_C0BB6E6C" xml:space="preserve">
+    <value>odtwarzane rok temu, z różnicą do {0}</value>
+    <comment>played a year ago, give or take {0}</comment>
+  </data>
   <data name="T_C0DFE9CF" xml:space="preserve">
     <value>Wyszukaj utwory, aby dodać je do tej playlisty.</value>
     <comment>Search for songs to add them to this playlist.</comment>
@@ -7819,6 +7835,10 @@
   <data name="T_C80FD9D4" xml:space="preserve">
     <value>Ten plik jest za duży.</value>
     <comment>This file is too large.</comment>
+  </data>
+  <data name="T_C81B936E" xml:space="preserve">
+    <value>Dni przed i po</value>
+    <comment>Days Before and After</comment>
   </data>
   <data name="T_C839636F" xml:space="preserve">
     <value>Discord</value>
@@ -9779,6 +9799,10 @@
   <data name="T_FD57566A" xml:space="preserve">
     <value>Usunąć inteligentnie pobrane?</value>
     <comment>Remove Smart Downloads?</comment>
+  </data>
+  <data name="T_FD6F8239" xml:space="preserve">
+    <value>nieodtwarzane rok temu, z różnicą do {0}</value>
+    <comment>not played a year ago, give or take {0}</comment>
   </data>
   <data name="T_FD9A4ECA" xml:space="preserve">
     <value>Odtwórz pobrane utwory losowo</value>
