@@ -8,7 +8,6 @@ namespace Songless.Mobile.App;
 public sealed partial class AppModel
 {
     /// <summary>The lookups the engine plays through; a preview asks the same ones.</summary>
-    private readonly Streams _streams = new();
     private string? _data;
 
     private static void ConvertLog(string line) => Log.Info("convert: " + line);
@@ -22,7 +21,7 @@ public sealed partial class AppModel
     public void Convert(ConvertSource source, ProviderId? target = null) => ShowSheet(new ConvertSheet(source, target));
 
     /// <summary>A player beside the one for the queue, made when the first preview asks for it.</summary>
-    internal IPlaybackEngine PreviewEngine => field ??= Platform.Current.MakeEngine(_streams);
+    internal IPlaybackEngine PreviewEngine => field ??= Platform.Current.MakeEngine(Streams);
 
     /// <summary>The song whose sound a preview plays: Spotify's plays only in its own app, so its YouTube Music match.</summary>
     internal async Task<Track> PreviewedAsync(Track track)

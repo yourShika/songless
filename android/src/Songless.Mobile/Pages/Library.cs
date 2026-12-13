@@ -66,6 +66,8 @@ public sealed partial class LibraryPage : Page
                 Body.Children.Add(Ui.Divider(74));
                 Body.Children.Add(Row(kind.Symbol(), kind.Color(), kind.Name(), () => Model.Open(new LibraryListPage(kind))));
             }
+        Body.Children.Add(Ui.Divider(74));
+        Body.Children.Add(new DownloadsRow());
 
         Own();
         Recent();

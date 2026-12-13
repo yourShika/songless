@@ -13,7 +13,7 @@ namespace Songless.Mobile.App;
 
 /// <summary>The whole app (RootView.swift): four tabs, each with its own stack of pages, the glass tab bar with the mini
 /// player over them, and above those Now Playing, sheets, menus and toasts.</summary>
-public sealed class Shell : Panel
+public sealed partial class Shell : Panel
 {
     public static Shell Current { get; private set; } = null!;
 
@@ -40,6 +40,7 @@ public sealed class Shell : Panel
         _bar = new BottomBar(model);
         _player = new NowPlayingView(model);
         Children.Add(_tabs);
+        Children.Add(_offline);
         Children.Add(_bar);
         Children.Add(_player);
         Children.Add(_overlays);
@@ -71,6 +72,7 @@ public sealed class Shell : Panel
         model.SheetAsked += content => Present(new Sheet(content));
         model.ToastShown += toast => _toasts.Show(toast);
         L.Changed += Rebuild;
+        WatchConnection();
     }
 
     public event Action? SafeAreaChanged;

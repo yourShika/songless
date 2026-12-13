@@ -97,7 +97,7 @@ internal sealed class SpotifySecrets(SecretStore secrets) : ISpotifyTokenStore
 }
 
 /// <summary>Hands each song to its service's stream lookup, so one engine plays them all.</summary>
-public sealed class Streams : IStreamResolver
+public sealed partial class Streams : IStreamResolver
 {
     private readonly Dictionary<ProviderId, IStreamResolver> _byService = [];
     public IStreamResolver? Fallback { get; set; }
@@ -108,7 +108,7 @@ public sealed class Streams : IStreamResolver
         return this;
     }
 
-    public Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct) =>
+    public Task<PlayableStream> ResolveStreamAsync(Track track, bool forceRefresh, CancellationToken ct) => SavedOr(track, forceRefresh) ??
         (_byService.GetValueOrDefault(track.Provider) ?? Fallback ?? throw ProviderException.Unplayable(L.F("%@ can't play here.", track.Provider.DisplayName())))
         .ResolveStreamAsync(track, forceRefresh, ct);
 }

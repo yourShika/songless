@@ -11,7 +11,7 @@ namespace Songless.Mobile.Design;
 
 /// <summary>Covers: memory, then disk, then network, decoded off the UI thread to the size shown (Artwork.swift's
 /// ArtworkPipeline).</summary>
-public sealed class ArtworkLoader
+public sealed partial class ArtworkLoader
 {
     public static ArtworkLoader Shared { get; } = new();
 
@@ -203,7 +203,7 @@ public sealed class ArtworkLoader
         }
         catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or UnauthorizedAccessException)
         {
-            return null;
+            return SavedCover(url);
         }
     }
 

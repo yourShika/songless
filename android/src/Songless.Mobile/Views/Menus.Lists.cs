@@ -32,6 +32,7 @@ public static partial class Menus
         lines.Add(new(L.T("Edit Details…"), "pencil", () => Model.ShowSheet(new MixDetailsSheet(mix))));
         lines.Add(mix.Pinned is null ? new(L.T("Pin to Top"), "pin", () => Model.Mixes.SetPinned(mix.Id, true)) : new(L.T("Unpin"), "pin.slash", () => Model.Mixes.SetPinned(mix.Id, false)));
         lines.AddRange(PlaceLines(ListedPlaylist.Of(mix)));
+        lines.AddRange(Downloads(mix));
         lines.AddRange(ToolLines(mix));
         lines.AddRange(SendLines(mix));
         if (Model.Mixes.Versions(mix.Id) is { Count: > 0 } versions)
