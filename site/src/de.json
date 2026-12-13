@@ -58,6 +58,7 @@
   ]
  },
  "get": {
+  "terms": "Mit dem Laden gelten die Nutzungsbedingungen.",
   "h": "Hol dir Songless.",
   "ios": ["iPhone", "Für iOS 26. Installiert mit SideStore, Sideloadly oder AltStore und deiner eigenen Apple-ID, eine kostenlose reicht.", "IPA laden"],
   "win": ["Windows", "Für Windows 10 (ab Version 2004) und 11, 64 Bit. Installiert ohne Admin-Rechte und aktualisiert sich selbst.", "Installer laden"],
@@ -115,7 +116,79 @@
   ]
  },
  "footer": {
-  "code": "Quellcode", "changelog": "Änderungsliste", "privacy": "Datenschutz", "report": "Problem melden",
+  "code": "Quellcode", "changelog": "Änderungsliste", "privacy": "Datenschutz", "terms": "Nutzungsbedingungen", "report": "Problem melden",
   "note": "Songless ist ein unabhängiges Open-Source-Projekt unter der MIT-Lizenz und basiert auf OpenMusic. Es hat keine Verbindung zu YouTube, Google, Spotify, SoundCloud, Apple oder Microsoft. Namen und Marken gehören ihren Inhabern. Die Bilder zeigen erfundene Künstler und gezeichnete Cover."
+ },
+ "privacy": {
+  "title": "Datenschutz bei Songless",
+  "h": "Datenschutz",
+  "p": "Songless hat kein Konto, keinen Server, keine Werbung und kein Tracking. Hier steht, welche Daten trotzdem wohin gehen. Stand: 13. Dezember 2026.",
+  "parts": [
+   ["Wer verantwortlich ist", [
+    "Songless ist ein privates Hobbyprojekt von yourShika auf GitHub. Fragen zum Datenschutz stellst du dort. Schreib bitte nichts Persönliches hinein, denn die Einträge sind öffentlich. Für Vertrauliches bitte dort nur um einen privaten Kontakt.",
+    [["https://github.com/yourShika/songless/issues", "Kontakt auf GitHub"]]
+   ]],
+   ["Diese Website", [
+    "Die Website liegt bei GitHub Pages (GitHub, Inc., USA). GitHub sieht bei jedem Aufruf deine IP-Adresse und übliche Angaben deines Browsers und speichert sie zur Sicherheit. Wir bekommen davon nichts.",
+    "Damit die Knöpfe zur neuesten Version führen, fragt dein Browser GitHub nach der Liste der Versionen. Sie bleibt im Speicher des Tabs, bis du ihn schließt. Cookies, Statistik und Inhalte anderer Seiten gibt es nicht.",
+    "Rechtsgrundlage ist das berechtigte Interesse, eine sichere und funktionierende Seite anzubieten (Art. 6 Abs. 1 Buchst. f DSGVO).",
+    [["https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement", "Datenschutz bei GitHub (Englisch)"]]
+   ]],
+   ["Was auf deinen Geräten bleibt", [
+    "Playlists, Verlauf, Statistik, Einstellungen, Downloads und Songtexte liegen nur auf deinen Geräten. Deine Anmeldungen liegen dort verschlüsselt. Wir können nichts davon sehen. Deshalb können wir es auch nicht wiederherstellen: Mach dir eine Sicherung."
+   ]],
+   ["An wen die Apps etwas senden", [
+    "YouTube Music, Spotify und SoundCloud bekommen deine Suchen, die Songs, die du öffnest, und deine Anmeldung, falls du dich angemeldet hast. Songless fragt sie auch von selbst, zum Beispiel einmal am Tag für Dein Mix und den Release-Radar. Beides lässt sich ausschalten.",
+    "LRCLIB bekommt Titel, Künstler, Album und Länge eines Songs, wenn der Dienst keinen Songtext hat.",
+    "GitHub bekommt eine Anfrage, ob es eine neue Version gibt.",
+    "Discord bekommt den laufenden Song, aber nur, wenn du den Status einschaltest.",
+    "Wenn du Songtexte übersetzen lässt, lädt dein Gerät die nötige Sprache bei Apple oder dem Hersteller deines Handys. Der Text selbst bleibt auf dem Gerät.",
+    "Jeder dieser Dienste sieht dabei deine IP-Adresse und verarbeitet die Daten nach seinen eigenen Regeln, teils außerhalb der EU.",
+    [["https://policies.google.com/privacy", "Datenschutz bei YouTube"], ["https://www.spotify.com/legal/privacy-policy/", "Datenschutz bei Spotify"], ["https://soundcloud.com/pages/privacy", "Datenschutz bei SoundCloud"]]
+   ]],
+   ["Dein Hub und Partys", [
+    "Der Songless Hub läuft auf deinem eigenen PC. Er verbindet deine Geräte und speichert, was sie gemeinsam haben, zum Beispiel Playlists und Verlauf. Bei einer Party sehen Gäste in deinem Netz die laufenden Songs und Wünsche mit den eingetippten Namen. Das verschwindet, wenn die Party endet."
+   ]],
+   ["Löschen und deine Rechte", [
+    "Deine Daten löschst du, indem du die App und ihre Daten vom Gerät entfernst. Was bei den Diensten liegt, löschst du in deinem Konto dort.",
+    "Du hast nach der DSGVO das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Übertragung und Widerspruch, und du kannst dich bei einer Datenschutzbehörde beschweren. Wir selbst speichern nichts über dich, außer du schreibst uns auf GitHub.",
+    [["https://github.com/yourShika/songless/blob/main/docs/privacy.md", "Jede Einzelheit zu den Apps (Englisch)"]]
+   ]]
+  ]
+ },
+ "terms": {
+  "title": "Nutzungsbedingungen von Songless",
+  "h": "Nutzungsbedingungen",
+  "p": "Kurz und in normaler Sprache. Wenn du Songless lädst oder benutzt, gelten diese Punkte. Stand: 13. Dezember 2026.",
+  "parts": [
+   ["Was Songless ist", [
+    "Songless ist ein kostenloses Hobbyprojekt von yourShika. Es gibt keine Firma dahinter, keine Bezahlversion und keine Werbung von uns. Songless gehört nicht zu YouTube, Google, Spotify, SoundCloud, Discord, Apple oder Microsoft und wird von ihnen weder unterstützt noch geprüft. Ihre Namen und Marken gehören ihnen."
+   ]],
+   ["Es gibt keine Garantie, dass Songless bleibt", [
+    "Songless kann sich jederzeit ändern, teilweise oder ganz aufhören zu funktionieren, pausieren oder eingestellt werden, auch ohne Ankündigung. Das gilt für die Apps, die Downloads, die Updates und diese Website. Es reicht, dass ein Dienst etwas ändert. Du hast keinen Anspruch auf Betrieb, Updates oder Hilfe. Sichere deine Playlists regelmäßig, unter Einstellungen, Backup."
+   ]],
+   ["Die Musik kommt nicht von uns", [
+    "Wir stellen keine Musik, Videos, Cover oder Songtexte bereit und speichern keine auf eigenen Servern. Songless holt sie auf deinem Gerät bei den Diensten, die du auswählst. Die Rechte daran haben die Künstler, Labels und Dienste."
+   ]],
+   ["Die Regeln der Dienste gelten für dich", [
+    "Für jeden Dienst gelten seine eigenen Bedingungen. Sie können die Nutzung über fremde Apps, das Speichern von Songs oder das Abspielen ohne Werbung einschränken oder verbieten. Lies sie, bevor du Songless mit einem Dienst benutzt. Ein Dienst kann dein Konto einschränken oder sperren. Ob du Songless benutzt, entscheidest du selbst und auf eigenes Risiko.",
+    [["https://www.youtube.com/t/terms", "Bedingungen von YouTube"], ["https://www.spotify.com/legal/end-user-agreement/", "Bedingungen von Spotify"], ["https://soundcloud.com/terms-of-use", "Bedingungen von SoundCloud"]]
+   ]],
+   ["Was du nicht tun sollst", [
+    "Benutze Songless nur privat und nur für Inhalte, die du nach dem Recht deines Landes so nutzen darfst. Gib gespeicherte Songs nicht weiter, führe sie nicht öffentlich vor, verdiene kein Geld damit und umgehe keinen Kopierschutz. Am besten unterstützt du Künstler mit einem Abo oder einem Kauf."
+   ]],
+   ["Gewähr und Haftung", [
+    "Songless ist kostenlos und kommt so, wie es ist, ohne Gewähr dafür, dass es fehlerfrei ist, zu deinem Zweck passt oder verfügbar bleibt.",
+    "Wir haften unbeschränkt bei Vorsatz und grober Fahrlässigkeit, bei Schäden an Leben, Körper oder Gesundheit und wo das Gesetz es zwingend vorschreibt. Darüber hinaus ist die Haftung ausgeschlossen, soweit das Gesetz es erlaubt, zum Beispiel für verlorene Daten oder gesperrte Konten."
+   ]],
+   ["Für Rechteinhaber", [
+    "Du hast Rechte an etwas in diesem Projekt oder auf dieser Website und bist nicht einverstanden? Dann schreib uns bitte zuerst und nenne die genaue Stelle und dein Recht daran. Wir prüfen das schnell und entfernen, was nicht bleiben darf. Für Vertrauliches bitte dort nur um einen privaten Kontakt.",
+    [["https://github.com/yourShika/songless/issues", "Kontakt auf GitHub"]]
+   ]],
+   ["Quelltext und Schluss", [
+    "Für den Quelltext gilt die MIT-Lizenz. Diese Bedingungen schränken sie nicht ein. Es gilt deutsches Recht. Schützt dich das Recht deines Landes als Verbraucher zwingend besser, bleibt es dabei. Ist ein Punkt unwirksam, gelten die übrigen weiter. Ändern wir diese Seite, steht oben das neue Datum. Bei Unterschieden zwischen den Sprachen gilt die deutsche Fassung.",
+    [["https://github.com/yourShika/songless/blob/main/LICENSE", "MIT-Lizenz (Englisch)"]]
+   ]]
+  ]
  }
 }

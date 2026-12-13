@@ -58,6 +58,7 @@
   ]
  },
  "get": {
+  "terms": "By downloading you accept the terms of use.",
   "h": "Get Songless.",
   "ios": ["iPhone", "For iOS 26. Installed with SideStore, Sideloadly or AltStore and your own Apple ID, a free one is enough.", "Download the IPA"],
   "win": ["Windows", "For Windows 10 (2004 or later) and 11, 64-bit. Installs without admin rights and updates itself.", "Download the installer"],
@@ -115,7 +116,79 @@
   ]
  },
  "footer": {
-  "code": "Source code", "changelog": "Changelog", "privacy": "Privacy", "report": "Report a problem",
+  "code": "Source code", "changelog": "Changelog", "privacy": "Privacy", "terms": "Terms of use", "report": "Report a problem",
   "note": "Songless is an independent open-source project under the MIT license, based on OpenMusic. It isn't connected with YouTube, Google, Spotify, SoundCloud, Apple or Microsoft. Names and marks belong to their owners. The pictures show made-up artists and drawn covers."
+ },
+ "privacy": {
+  "title": "Privacy at Songless",
+  "h": "Privacy",
+  "p": "Songless has no account, no server, no ads and no tracking. This page says which data still goes where. Last changed: 13 December 2026.",
+  "parts": [
+   ["Who is responsible", [
+    "Songless is a private hobby project by yourShika on GitHub. Ask questions about privacy there. Please write nothing personal, because the entries are public. For something confidential, only ask there for a private contact.",
+    [["https://github.com/yourShika/songless/issues", "Contact on GitHub"]]
+   ]],
+   ["This website", [
+    "The website is hosted on GitHub Pages (GitHub, Inc., USA). With every visit GitHub sees your IP address and the usual details of your browser, and stores them for security. We get none of it.",
+    "So that the buttons lead to the newest version, your browser asks GitHub for the list of versions. It stays in the tab's storage until you close the tab. There are no cookies, no statistics and nothing from other sites.",
+    "The legal basis is the legitimate interest in offering a safe and working website (Art. 6(1)(f) GDPR).",
+    [["https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement", "GitHub's privacy statement"]]
+   ]],
+   ["What stays on your devices", [
+    "Playlists, history, statistics, settings, downloads and lyrics are only on your devices. Your sign-ins are stored there encrypted. We can't see any of it. That also means we can't bring it back: make a backup."
+   ]],
+   ["Whom the apps send something", [
+    "YouTube Music, Spotify and SoundCloud get your searches, the songs you open, and your sign-in if you signed in. Songless also asks them by itself, for example once a day for Your Mix and Release Radar. Both can be turned off.",
+    "LRCLIB gets a song's title, artist, album and length when the service has no lyrics.",
+    "GitHub gets a request for whether there is a new version.",
+    "Discord gets the song that plays, but only if you turn the status on.",
+    "When you have lyrics translated, your device loads the language it needs from Apple or your phone's maker. The lyrics stay on the device.",
+    "Each of these services sees your IP address and handles the data by its own rules, partly outside the EU.",
+    [["https://policies.google.com/privacy", "Privacy at YouTube"], ["https://www.spotify.com/legal/privacy-policy/", "Privacy at Spotify"], ["https://soundcloud.com/pages/privacy", "Privacy at SoundCloud"]]
+   ]],
+   ["Your hub and parties", [
+    "The Songless Hub runs on your own PC. It connects your devices and stores what they have in common, for example playlists and history. At a party, guests in your network see the songs that play and the wishes with the names typed in. That is gone when the party ends."
+   ]],
+   ["Deleting, and your rights", [
+    "You delete your data by removing the app and its data from the device. What is stored at the services you delete in your account there.",
+    "Under the GDPR you have the right to access, correction, deletion, restriction, portability and objection, and you can complain to a data protection authority. We store nothing about you ourselves, unless you write to us on GitHub.",
+    [["https://github.com/yourShika/songless/blob/main/docs/privacy.md", "Every detail about the apps"]]
+   ]]
+  ]
+ },
+ "terms": {
+  "title": "Songless: terms of use",
+  "h": "Terms of use",
+  "p": "Short and in plain words. These points apply when you download or use Songless. Last changed: 13 December 2026.",
+  "parts": [
+   ["What Songless is", [
+    "Songless is a free hobby project by yourShika. There is no company behind it, no paid version and no ads from us. Songless doesn't belong to YouTube, Google, Spotify, SoundCloud, Discord, Apple or Microsoft, and they neither support nor check it. Their names and marks belong to them."
+   ]],
+   ["Nobody promises that Songless will stay", [
+    "Songless can change, stop working in part or completely, pause or be discontinued at any time, also without notice. That goes for the apps, the downloads, the updates and this website. It is enough that a service changes something. You have no claim to operation, updates or help. Back up your playlists regularly, in Settings, Backup."
+   ]],
+   ["The music doesn't come from us", [
+    "We offer no music, videos, covers or lyrics and store none on servers of our own. Songless gets them on your device from the services you choose. The rights belong to the artists, labels and services."
+   ]],
+   ["The services' rules apply to you", [
+    "Each service has its own terms. They can restrict or forbid use through other apps, saving songs or playing without ads. Read them before you use Songless with a service. A service can limit or close your account. Whether you use Songless is your own decision and at your own risk.",
+    [["https://www.youtube.com/t/terms", "YouTube's terms"], ["https://www.spotify.com/legal/end-user-agreement/", "Spotify's terms"], ["https://soundcloud.com/terms-of-use", "SoundCloud's terms"]]
+   ]],
+   ["What you shouldn't do", [
+    "Use Songless only privately, and only for content you may use that way under the law of your country. Don't pass saved songs on, don't play them in public, don't earn money with them and don't get around copy protection. The best way to support artists is a subscription or a purchase."
+   ]],
+   ["Warranty and liability", [
+    "Songless is free and comes as it is, without a warranty that it is free of errors, fits your purpose or stays available.",
+    "We are fully liable for intent and gross negligence, for harm to life, body or health, and where the law requires it. Beyond that, liability is excluded as far as the law allows, for example for lost data or closed accounts."
+   ]],
+   ["For rights holders", [
+    "You hold rights in something in this project or on this website and don't agree? Please write to us first and name the exact place and your right in it. We check it quickly and remove what may not stay. For something confidential, only ask there for a private contact.",
+    [["https://github.com/yourShika/songless/issues", "Contact on GitHub"]]
+   ]],
+   ["Source code and the rest", [
+    "The source code is under the MIT license. These terms don't restrict it. German law applies. Where the law of your country gives you better protection as a consumer that can't be waived, it stays. If one point is invalid, the others still apply. When we change this page, the new date is at the top. If the languages differ, the German version applies.",
+    [["https://github.com/yourShika/songless/blob/main/LICENSE", "MIT license"]]
+   ]]
+  ]
  }
 }

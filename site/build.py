@@ -25,7 +25,7 @@ SOURCE = "https://raw.githubusercontent.com/yourShika/songless/main/sidestore/so
 # AltStore's own page for a source: on the iPhone it opens AltStore, elsewhere it shows the app.
 ALTSTORE = "https://altstore.io/source/" + SOURCE.removeprefix("https://") + "?app=dev.openmusic.OpenMusicMobile"
 LANGS = {"en": "English", "de": "Deutsch", "pl": "Polski"}
-PAGES = {"index": "", "install": "install/", "updates": "updates/"}
+PAGES = {"index": "", "install": "install/", "updates": "updates/", "privacy": "privacy/", "terms": "terms/"}
 ART = ["sp-al2", "yt-al14", "sp-al12", "yt-al16", "yt-al21", "sp-al16", "yt-al5", "sc-al6"]
 e = functools.partial(html.escape, quote=True)
 
@@ -62,12 +62,12 @@ def get(app, label, second=False):
             f'href="{REPO}/releases?q={TAGS[app]}&amp;expanded=true">{e(label)}</a>')
 
 
-def downloads(t):
+def downloads(t, here):
     def box(app, words):
         return (f'<div class="rise"><h3>{e(words[0])}</h3><p>{e(words[1])}</p><p class="version" data-app="{app}"></p>'
                 f'<div class="go">{get(app, words[2])}</div></div>')
     g = t["get"]
-    return f'<div class="get">{box("ios", g["ios"])}{box("windows", g["win"])}{box("android", g["android"])}</div>'
+    return f'<div class="get">{box("ios", g["ios"])}{box("windows", g["win"])}{box("android", g["android"])}</div><p class="fine"><a href="{here}terms/">{e(g["terms"])}</a></p>'
 
 
 # The scene "One playlist. Three services.": nine covers fly to the places they have in the two captures of the playlist.
@@ -185,7 +185,7 @@ def index(t, up, here):
 <div class="row" tabindex="0" role="region" aria-label="{e(t["more"]["h"])}">{cards}</div>
 <div class="wrap arrows" hidden><button type="button" class="back" aria-label="{e(t["more"]["back"])}"></button><button type="button" aria-label="{e(t["more"]["on"])}"></button></div></section>
 <section class="next"><div class="wrap"><h2 class="rise">{e(t["private"]["h"])}</h2><div class="facts">{facts}</div></div></section>
-<section id="get" class="next"><div class="wrap"><h2 class="rise">{e(t["get"]["h"])}</h2>{downloads(t)}
+<section id="get" class="next"><div class="wrap"><h2 class="rise">{e(t["get"]["h"])}</h2>{downloads(t, here)}
 <p class="lead"><a href="{here}install/">{e(t["get"]["how"])}</a></p></div></section>
 <section class="next"><div class="wrap"><h2>{e(t["faq"]["h"])}</h2><div class="faq">{faq}</div></div></section>"""
 
@@ -229,10 +229,20 @@ def updates(t, up, here):
     news = "".join(f'<div class="rise"><h3>{e(h)}</h3><p>{e(p)}</p></div>' for h, p in u["news"])
     return f"""<div class="wrap page"><h1>{e(u["h"])}</h1><p class="lead">{e(u["p"])}</p>
 <div class="news">{news}</div>
-<h2>{e(u["now"])}</h2>{downloads(t)}
+<h2>{e(u["now"])}</h2>{downloads(t, here)}
 <h2>{e(u["how"])}</h2><p class="lead">{e(u["howp"])}</p>
 <h2>{e(u["list"])}</h2><p class="lead">{e(u["listp"])}</p>
 <p class="lead"><a href="{REPO}/blob/main/CHANGELOG.md">{e(u["listlink"])}</a></p></div>"""
+
+
+def legal(t, up, here, name):
+    """Privacy and terms: parts of paragraphs; a list among them is a row of links."""
+    def body(x):
+        if isinstance(x, str):
+            return f"<p>{e(x)}</p>"
+        return '<p class="links">' + "".join(f'<a href="{e(url)}">{e(label)}</a>' for url, label in x) + "</p>"
+    parts = "".join(f'<h2>{e(h)}</h2>{"".join(map(body, items))}' for h, items in t[name]["parts"])
+    return f'<div class="wrap page legal"><h1>{e(t[name]["h"])}</h1><p class="lead">{e(t[name]["p"])}</p>{parts}</div>'
 
 
 def page(lang, name, stamp):
@@ -241,7 +251,7 @@ def page(lang, name, stamp):
     path = root + PAGES[name]
     up = "../" * path.count("/") or "./"                          # from this page to the site's root
     here = up + root
-    body = {"index": index, "install": install, "updates": updates}[name](t, up, here)
+    body = legal(t, up, here, name) if name in ("privacy", "terms") else {"index": index, "install": install, "updates": updates}[name](t, up, here)
     title = t["title"] if name == "index" else t[name]["title"]
     f, n = t["footer"], t["nav"]
 
@@ -267,7 +277,7 @@ def page(lang, name, stamp):
 <nav aria-label="Songless"><a href="{here}#features">{e(n["features"])}</a><a href="{here}install/"{current("install")}>{e(n["install"])}</a><a href="{here}updates/"{current("updates")}>{e(n["updates"])}</a><a class="keep" href="{here}#get">{e(n["get"])}</a></nav>
 <div class="langs">{langs}</div></div><span class="played" aria-hidden="true"></span></header>
 <main id="main">{body}</main>
-<footer><div class="wrap"><nav aria-label="Links"><a href="{here}install/">{e(n["install"])}</a><a href="{here}updates/">{e(n["updates"])}</a><a href="{REPO}">{e(f["code"])}</a><a href="{REPO}/blob/main/CHANGELOG.md">{e(f["changelog"])}</a><a href="{REPO}/blob/main/docs/privacy.md">{e(f["privacy"])}</a><a href="{REPO}/issues">{e(f["report"])}</a></nav>
+<footer><div class="wrap"><nav aria-label="Links"><a href="{here}install/">{e(n["install"])}</a><a href="{here}updates/">{e(n["updates"])}</a><a href="{REPO}">{e(f["code"])}</a><a href="{REPO}/blob/main/CHANGELOG.md">{e(f["changelog"])}</a><a href="{here}privacy/"{current("privacy")}>{e(f["privacy"])}</a><a href="{here}terms/"{current("terms")}>{e(f["terms"])}</a><a href="{REPO}/issues">{e(f["report"])}</a></nav>
 <p>{e(f["note"])}</p></div></footer></body></html>
 """
 

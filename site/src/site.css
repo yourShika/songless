@@ -238,6 +238,10 @@ details p { color: var(--soft); max-width: 68ch; padding-bottom: 24px; }
 .news h3 + p { color: var(--soft); margin-top: 8px; max-width: 64ch; }
 .page { padding-block: clamp(48px, 7vw, 96px); }
 .page h2 { font-size: clamp(1.7rem, 3vw, 2.4rem); margin-top: clamp(64px, 8vw, 104px); }
+.legal h2 { font-size: clamp(1.3rem, 2.2vw, 1.6rem); margin-top: clamp(40px, 5vw, 60px); }
+.legal h2 ~ p { max-width: 68ch; margin-top: 12px; color: var(--soft); }
+.legal .links { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.fine { margin-top: 26px; font-size: 14px; }
 
 footer { border-top: 1px solid var(--line); padding-block: 40px 56px; color: var(--soft); font-size: 14px; }
 footer .wrap { display: grid; gap: 18px; }

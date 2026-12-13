@@ -63,5 +63,6 @@ iPhone: the `ios-build.yml` workflow, started by hand, takes the names of the sc
 
 - Texts: `site/src/en.json`, `de.json`, `pl.json` (same keys in all three; the build checks it). Look and behaviour: `site/src/site.css`, `site.js`.
 - Preview: `python -I site/build.py --serve`, then <http://127.0.0.1:8123/songless/>.
+- Privacy and terms: the parts `privacy` and `terms` of the same files. They say what the apps and the website really do, so change them together with [privacy.md](privacy.md), and put the new date at the top.
 - Pictures: captures of the app with the sample library and the drawn covers (`--demo --dataset sample --demo-art site/art`), never with real artists or covers. `python site/tools/pictures.py <folder>` makes the web versions. `site/tools/covers.py` draws the covers. `site/tools/scenes.py` makes the pieces for the scenes on the home page.
 - Publishing: the built folder `build/site` is the content of the branch `gh-pages`, which GitHub Pages serves. Build, look at it, commit it to that branch and push. There is no workflow for it on purpose.
