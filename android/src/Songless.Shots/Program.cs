@@ -82,6 +82,7 @@ Take("albums", 1.8, () => model.Open(new LibraryListPage(LibraryKind.Albums)));
 shell.Stack.Pop(); Wait(0.8);
 Take("mix", 1.8, () => model.Open(new MixPage(model.Mixes.Sorted[0].Id)));
 shell.Stack.Pop(); Wait(0.8);
+ListShots.Run(Take, Wait, model, shell);
 Take("stats", 1.5, () => model.Open(new StatsPage()));
 shell.Stack.Pop(); Wait(0.8);
 Take("history", 1.5, () => model.Tab = AppTab.History);
