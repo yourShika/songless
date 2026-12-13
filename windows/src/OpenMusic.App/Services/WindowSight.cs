@@ -19,6 +19,9 @@ internal static class WindowSight
     private static bool _covered;
     private static bool? _forced;
 
+    /// <summary>Songless' own window.</summary>
+    internal static IntPtr Handle => _window;
+
     /// <summary>Minimized or in the tray. Being back says so itself, unlike being uncovered.</summary>
     public static bool Away { get; private set; }
 

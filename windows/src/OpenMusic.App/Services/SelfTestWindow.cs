@@ -81,15 +81,20 @@ internal static class SelfTestWindow
                 MockAudioResolver.Delay = TimeSpan.FromMilliseconds(int.Parse(arg, CultureInfo.InvariantCulture));
                 break;
             case "game-mode":
-                // "game-mode on", "game-mode off" as if a game ran or not, "game-mode auto" as it is, "game-mode" to see.
+                // "game-mode on", "game-mode off" as if a game ran or not ("game-mode elsewhere": on another screen, "game-mode canvas": its switch), "game-mode auto" as it is, "game-mode" to see.
                 // "game-mode setting": the switch in Settings. "game-mode started": a game starts, and nobody has looked yet.
                 if (arg == "setting")
                 {
                     App.Services.Settings.Values.GameMode ^= true;
                     App.Services.Settings.Save();
                 }
+                else if (arg == "canvas")
+                {
+                    App.Services.Settings.Values.GameModeCanvas ^= true;
+                    App.Services.Settings.Save();
+                }
                 else if (arg == "started") GameMode.ForceUnseen();
-                else if (arg.Length > 0) GameMode.Force(arg switch { "on" => true, "off" => false, _ => null });
+                else if (arg.Length > 0) GameMode.Force(arg switch { "on" or "elsewhere" => true, "off" => false, _ => null }, arg == "elsewhere" ? true : null);
                 Log.Info($"selftest: game mode {GameMode.DebugState} {GameMode.Program}, setting {App.Services.Settings.Values.GameMode}; {WindowSight.DebugState}; canvas {shell.NowPlayingCanvas.DebugState}; front {Desktop.Front()?.Info.Program}; downloads waiting {DownloadCenter.Shared.Pending.Count(p => !p.Running)}, running {DownloadCenter.Shared.Pending.Count(p => p.Running)}");
                 break;
             case "sight":

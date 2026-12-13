@@ -54,12 +54,21 @@ public sealed partial class SettingsPage
     {
         var values = S.Settings.Values;
         Body.Children.Add(Header(T("Game Mode")));
+        var canvas = Toggle(values.GameModeCanvas, on => { values.GameModeCanvas = on; S.Settings.Save(); }, "GameModeCanvasSwitch");
+        canvas.IsEnabled = values.GameMode;
         var now = new TextBlock { Style = Ui.Style("OpenMusicSecondaryTextStyle"), TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap, Margin = new Microsoft.UI.Xaml.Thickness(4, 4, 4, 0) };
         AutomationProperties.SetAutomationId(now, "GameModeNow");
         AutomationProperties.SetLiveSetting(now, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         Body.Children.Add(Card("\uE7FC", T("Rest While a Game Runs"),
             F("While a game fills a screen, downloads wait, playlist tempos aren't measured, and Canvas and other animations in {0} stand still. The music plays on as before, and everything goes on when the game is over.", ProductInfo.Name),
-            Toggle(values.GameMode, on => { values.GameMode = on; S.Settings.Save(); }, "GameModeSwitch")));
+            Toggle(values.GameMode, on =>
+            {
+                values.GameMode = on;
+                S.Settings.Save();
+                canvas.IsEnabled = on;
+            }, "GameModeSwitch")));
+        Body.Children.Add(Card("\uE7F4", T("Canvas on Another Screen"),
+            F("When {0} is on another screen than the game, its Canvas goes on there. That takes some of the graphics card.", ProductInfo.Name), canvas));
         Body.Children.Add(now);
 
         void Show()

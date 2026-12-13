@@ -3412,6 +3412,10 @@
     <value>Playlista „{0}” jest teraz połączona</value>
     <comment>“{0}” is linked now</comment>
   </data>
+  <data name="T_55E9358B" xml:space="preserve">
+    <value>Canvas na innym ekranie</value>
+    <comment>Canvas on Another Screen</comment>
+  </data>
   <data name="T_55ECA46E" xml:space="preserve">
     <value>Gdy Spotify nie może odtworzyć utworu albo SoundCloud nie może odtworzyć go w całości (podgląd Go+, utwór chroniony lub zablokowany w Twoim kraju), ten sam utwór zostanie odtworzony z YouTube Music.</value>
     <comment>When Spotify can't play a song, or SoundCloud can't play it in full (a Go+ preview, protected or blocked here), plays the same song from YouTube Music instead.</comment>
@@ -4983,6 +4987,10 @@
   <data name="T_7DB14153" xml:space="preserve">
     <value>Dla Songless u kogoś innego: z okładką, opisem i przejściami.</value>
     <comment>For somebody else's Songless: with cover, description and transitions.</comment>
+  </data>
+  <data name="T_7DBB5A99" xml:space="preserve">
+    <value>Własna mieszanka głośności, EQ, filtra i efektu.</value>
+    <comment>Your own mix of volume, EQ, filter and effect.</comment>
   </data>
   <data name="T_7DC917F8" xml:space="preserve">
     <value>Zasady dla gości</value>
@@ -6687,6 +6695,10 @@
   <data name="T_AB34E1D4" xml:space="preserve">
     <value>Godziny</value>
     <comment>Hours</comment>
+  </data>
+  <data name="T_AB38B5D0" xml:space="preserve">
+    <value>Gdy {0} jest na innym ekranie niż gra, Canvas działa tam dalej. Zajmuje to część mocy karty graficznej.</value>
+    <comment>When {0} is on another screen than the game, its Canvas goes on there. That takes some of the graphics card.</comment>
   </data>
   <data name="T_AB43D664" xml:space="preserve">
     <value>Dalej</value>
