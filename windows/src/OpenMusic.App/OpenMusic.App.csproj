@@ -77,6 +77,22 @@
         or '%(Filename)' == 'Microsoft.DiaSymReader.Native.amd64' or '%(Filename)' == 'Microsoft.DiaSymReader.Native.arm64' or '%(Extension)' == '.pdb'" />
     </ItemGroup>
   </Target>
+  <!-- Settings › Discord Status: Discord's Social SDK. Its license lets it ship inside the app but not in this repository,
+       so it lives outside: DISCORD_SDK_DIR (default: a folder Songless-Discord next to the checkout) holds
+       win\x64\discord_partner_sdk.dll, win\arm64\discord_partner_sdk.dll and win\License-Notices.txt from the Social SDK
+       download. Without it the app builds without the direct way to Discord and says so in Settings. -->
+  <PropertyGroup>
+    <DiscordSdkDir>$(DISCORD_SDK_DIR)</DiscordSdkDir>
+    <DiscordSdkDir Condition="'$(DiscordSdkDir)' == ''">$(MSBuildThisFileDirectory)..\..\..\..\Songless-Discord</DiscordSdkDir>
+    <DiscordSdkDll>$(DiscordSdkDir)\win\$(RuntimeIdentifier.Replace('win-', ''))\discord_partner_sdk.dll</DiscordSdkDll>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(DiscordSdkDll)')">
+    <None Include="$(DiscordSdkDll)" Link="discord_partner_sdk.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <Target Name="SonglessDiscordSdkNote" BeforeTargets="Publish">
+    <Message Importance="high" Condition="Exists('$(DiscordSdkDll)')" Text="with Discord's Social SDK from $(DiscordSdkDll)" />
+    <Warning Condition="!Exists('$(DiscordSdkDll)')" Text="without Discord's Social SDK (none at $(DiscordSdkDll)): Settings has no direct Discord status" />
+  </Target>
   <!-- Settings › Equalizer: the native shim that lets MediaPlayer activate the app's own audio effect. -->
   <Import Project="Interop\EqualizerShim.targets" />
 </Project>

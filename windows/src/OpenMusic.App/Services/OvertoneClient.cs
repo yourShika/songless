@@ -46,10 +46,11 @@ public sealed class OvertoneClient
         OpenMusic.Core.Support.TitleNoise.EnabledChanged += () => _dispatcher.TryEnqueue(() => _ = SendStateAsync(force: true));
     }
 
-    /// <summary>Discord Status via Overtone: the setting, on unless turned off.</summary>
+    /// <summary>Discord Status via Overtone: the setting, on unless turned off or the status goes to Discord directly
+    /// (<see cref="DiscordPresence"/>).</summary>
     public bool Enabled
     {
-        get => _allowed && (_settings.Values.Overtone ?? true);
+        get => _allowed && (_settings.Values.Overtone ?? true) && !_settings.Values.Discord;
         set
         {
             _settings.Values.Overtone = value;

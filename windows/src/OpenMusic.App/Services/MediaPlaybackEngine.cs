@@ -143,7 +143,7 @@ public sealed partial class MediaPlaybackEngine : IConfigurableAudioEngine, IDur
     /// both players' volumes from it.</summary>
     private void ApplyVolume()
     {
-        if (_fade is null && _flowRun is not { Started: true }) Active.Volume = Level(_active);
+        if (_fade is null && _flowRun is not { Started: true } && _tempoReturn is not { Swapping: true }) Active.Volume = Level(_active);
     }
 
     /// <summary>A player's volume: the listener's, its song's loudness (Sound Check), the fade it is in, and lower while

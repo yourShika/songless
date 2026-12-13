@@ -92,6 +92,9 @@ public sealed partial class AppServices
     /// <summary>This PC and other devices play the same song at the same time (Devices › Play in Sync).</summary>
     public SyncService Sync { get; }
 
+    /// <summary>Discord Status through the Discord app on this PC.</summary>
+    public DiscordPresence Discord { get; }
+
     /// <summary>Discord Status via Overtone.</summary>
     public OvertoneClient Overtone { get; }
 
@@ -281,10 +284,12 @@ public sealed partial class AppServices
         if (options.OvertonePort is { } port) Settings.Values.OvertonePort = port;
         if (!options.IsSnapshot) _ = new SpeechDucker(Player, Engine, Settings, dispatcher);
         Overtone = new OvertoneClient(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo || options.Overtone);
+        Discord = new DiscordPresence(NowPlaying, Settings, dispatcher, allowed: !options.IsDemo, options.DiscordLog);
         Updater = new AppUpdater(Settings, options);
         // Private Session (iOS AppModel: player.isPrivate, discord.privacyChanged), and its end on time.
         Player.IsPrivate = Private.IsOn;
         Overtone.IsPrivate = () => IsPrivateNow;
+        Discord.IsPrivate = () => IsPrivateNow;
         var inPrivateGroup = false;
         Sync.Changed += () =>
         {
@@ -292,6 +297,7 @@ public sealed partial class AppServices
             inPrivateGroup = Sync.IsPrivate;
             if (!IsPrivateNow) TracklistStore.Shared.DropPrivate();
             Overtone.PrivacyChanged();
+            Discord.PrivacyChanged();
             LocalInterface?.PrivacyChanged();
         };
         TracklistStore.Shared = new TracklistStore(options.IsDemo ? null : Path.Combine(DataDirectory, "tracklists.json")) { IsPrivate = () => IsPrivateNow };
@@ -306,6 +312,7 @@ public sealed partial class AppServices
             Player.IsPrivate = Private.IsOn;
             Sync.SetPrivate(Private.IsOn);
             Overtone.PrivacyChanged();
+            Discord.PrivacyChanged();
             SchedulePrivateEnd();
             Log.Info(Private.IsOn ? $"private session until {Private.Until:u}" : "private session off");
         };
@@ -584,6 +591,7 @@ public sealed partial class AppServices
     public async Task StartAsync()
     {
         Overtone.Start();
+        Discord.Start();
         Hub.Start();
         if (YouTube is { } youtube)
         {

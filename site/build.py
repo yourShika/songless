@@ -11,7 +11,9 @@ import hashlib
 import html
 import http.server
 import json
+import math
 import pathlib
+import random
 import shutil
 import sys
 
@@ -52,53 +54,132 @@ def picture(up, name, alt, sizes, first=False):
             f'width="{w}" height="{h}" alt="{e(alt)}" {load}></picture>')
 
 
+TAGS = {"ios": "ios-v", "windows": "windows-v", "android": "android-v"}
+
+
 def get(app, label, second=False):
-    tag = "ios-v" if app == "ios" else "windows-v"
-    return f'<a class="button{" second" if second else ""}" data-app="{app}" href="{REPO}/releases?q={tag}&amp;expanded=true">{e(label)}</a>'
+    return (f'<a class="button{" second" if second else ""}" data-app="{app}" '
+            f'href="{REPO}/releases?q={TAGS[app]}&amp;expanded=true">{e(label)}</a>')
 
 
 def downloads(t):
     def box(app, words):
         return (f'<div class="rise"><h3>{e(words[0])}</h3><p>{e(words[1])}</p><p class="version" data-app="{app}"></p>'
                 f'<div class="go">{get(app, words[2])}</div></div>')
-    return f'<div class="get">{box("ios", t["get"]["ios"])}{box("windows", t["get"]["win"])}</div>'
+    g = t["get"]
+    return f'<div class="get">{box("ios", g["ios"])}{box("windows", g["win"])}{box("android", g["android"])}</div>'
+
+
+# The scene "One playlist. Three services.": nine covers fly to the places they have in the two captures of the playlist.
+# Everything is measured in hundredths of the picture's width (cqw).
+COVERS = [("yt-al0", 0), ("sp-al1", 1), ("sc-al4", 2), ("yt-al6", 0), ("sp-al7", 1), ("sc-al21", 2), ("yt-al9", 0), ("sc-al1", 2), ("sp-al4", 1)]
+SERVICES = ["YouTube Music", "Spotify", "SoundCloud"]
+
+
+def covers(up):
+    """Where each cover starts (a fan per service; a row per service on a phone) and lands."""
+    out, slots, count = "", "", [0, 0, 0]
+    for i, (name, service) in enumerate(COVERS):
+        n = count[service]
+        count[service] += 1
+        fan = [(-9, 2, -10), (9, 2.6, 9), (0, -1.6, -2)][n]
+        start = (-2 + 52 * service + fan[0], 29 + fan[1])
+        small = (6 + 44 * n, 24 + 62 * service)
+        if i < 4:                                                                            # the playlist's own cover: 2 × 2
+            end, size = (297 + 58 + 116 * (i % 2), 77 + 58 + 116 * (i // 2)), 116
+            small_end, small_size = (178 + 168.75 + 337.5 * (i % 2), 275 + 168.75 + 337.5 * (i // 2)), 337.5
+        else:                                                                                # the songs' rows
+            end, size = (317, 429 + 56 * i), 40
+            small_end, small_size = (515, 612), 160
+        values = {"x0": start[0], "y0": start[1], "x1": end[0] / 14.4, "y1": end[1] / 14.4, "k": size / 14.4 / 22,
+                  "mx0": small[0], "my0": small[1], "mx1": small_end[0] / 10.3, "my1": small_end[1] / 10.3, "mk": small_size / 10.3 / 38}
+        style = ";".join(f"--{k}:{v:.4g}" for k, v in values.items())
+        # An empty place over the capture until the cover lands on it.
+        slots += (f'<i class="slot{"" if i < 4 else " row-song"}" style="--i:{i};--sx:{(end[0] - size / 2) / 14.4:.4g};--sy:{(end[1] - size / 2) / 14.4:.4g};--sw:{size / 14.4:.4g};'
+                  f'--mx:{(small_end[0] - small_size / 2) / 10.3:.4g};--my:{(small_end[1] - small_size / 2) / 10.3:.4g};--mw:{small_size / 10.3:.4g}"></i>')
+        out += (f'<img class="fly{"" if i < 4 else " row-song"}" style="--i:{i};--r:{fan[2]}deg;{style}" src="{up}art/{name}.jpg" '
+                f'width="640" height="640" alt="" loading="lazy" decoding="async">')
+    labels = "".join(f'<span class="service" style="--s:{i}">{name}</span>' for i, name in enumerate(SERVICES))
+    return f'<div class="slots" aria-hidden="true">{slots}</div></div><div class="covers" aria-hidden="true">{out}{labels}</div>'
+
+
+def film(up, name, alt, small=False):
+    """Four lines of the lyrics in a row: the captured background, and the lines as layers that move up as in the app."""
+    w, h = size(HERE / "img" / f"{name}.webp")
+    lines = "".join(f'<img class="line" style="--n:{i}" src="{up}img/{name}-{i}.webp" alt="" loading="lazy" decoding="async">' for i in range(4))
+    return (f'<div class="film{" tall" if small else ""}"><img src="{up}img/{name}.webp" width="{w}" height="{h}" alt="{e(alt)}" loading="lazy" decoding="async">'
+            f"{lines}</div>")
+
+
+def wave(seed, n=64):
+    """Bars of a made-up song as one SVG path."""
+    r, bars = random.Random(seed), ""
+    for i in range(n):
+        body = .34 + .3 * math.sin(i / n * math.pi * 3.2 + seed) ** 2
+        v = max(.08, min(1, body + r.uniform(-.2, .26) + (.22 if i % 4 == 0 else 0)))
+        bars += f"M{i * 10 + 5} {50 - 46 * v:.1f}v{92 * v:.1f}"
+    return f'<svg viewBox="0 0 {n * 10} 100" preserveAspectRatio="none" aria-hidden="true"><path d="{bars}"/></svg>'
+
+
+PRESETS = {"flat": [0] * 10, "bass": [6, 5.5, 4.5, 2.5, 1, 0, 0, 0, 0, 0], "vocal": [-2, -2, -1, .5, 2, 3.5, 3.5, 2, .5, -1],
+           "electronic": [5, 4.5, 2, 0, -1.5, 1, .5, 1.5, 4, 4.5]}                                   # as in the app (Equalizer.cs)
+BANDS = ["32", "64", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
 
 
 def index(t, up, here):
     full, flow, discover, eq, stats = (t["look"][k] for k in ("full", "flow", "discover", "eq", "stats"))
-
-    def art(name, words, wide=False):
-        return (f'<div class="tile art{" wide" if wide else ""} rise" style="background-image:url({up}art/{name}.jpg)">'
-                f"<div><h3>{e(words[0])}</h3><p>{e(words[1])}</p></div></div>")
+    hero, dev, droid = t["hero"], t["devices"], t["android"]
+    lines = "".join(f'<span class="up"><span style="--i:{i}">{e(x.rstrip("."))}.</span></span> ' for i, x in enumerate(hero["h"].split(". ")))
+    sentences = " ".join(f"<span>{e(x.rstrip('.'))}.</span>" for x in dev["h"].split(". "))
+    words = " ".join(f'<span style="--i:{i}">{e(w)}</span>' for i, w in enumerate(t["say"].split()))
     cards = "".join(
-        f'<article class="card"><img src="{up}art/{ART[i]}.jpg" width="640" height="640" alt="" loading="lazy" decoding="async">'
-        f"<div><h3>{e(h)}</h3><p>{e(p)}</p></div></article>" for i, (h, p) in enumerate(t["more"]["cards"]))
+        f'<article class="card"><div class="frame"><img src="{up}art/{ART[i]}.jpg" width="640" height="640" alt="" loading="lazy" decoding="async"></div>'
+        f'<div class="words"><h3>{e(h)}</h3><p>{e(p)}</p></div></article>' for i, (h, p) in enumerate(t["more"]["cards"]))
     facts = "".join(f'<div class="rise"><h3>{e(h)}</h3><p>{e(p)}</p></div>' for h, p in t["private"]["facts"])
     faq = "".join(f"<details><summary>{e(q)}</summary><p>{e(a)}</p></details>" for q, a in t["faq"]["items"])
+    bands = "".join(f'<span class="band" style="--b:{i};--g:{g / 7:.3g}"><i></i><b></b><small>{BANDS[i]}</small></span>' for i, g in enumerate(PRESETS["bass"]))
+    chips = "".join(f'<button type="button" data-gains="{" ".join(map(str, PRESETS[k]))}" aria-pressed="{"true" if k == "bass" else "false"}">{e(name)}</button>'
+                    for k, name in zip(PRESETS, eq[2]))
+
+    def cover(name, extra=""):
+        return f'<img{extra} src="{up}art/{name}.jpg" width="640" height="640" alt="" loading="lazy" decoding="async">'
     return f"""
-<section class="hero"><div class="wrap">
-<h1>{e(t["hero"]["h"])}</h1><p class="lead">{e(t["hero"]["p"])}</p>
-<div class="go">{get("ios", t["hero"]["ios"])}{get("windows", t["hero"]["win"], True)}</div>
-<div class="stage"><div class="window">{picture(up, "home", t["hero"]["alt"], "(max-width: 900px) 100vw, 1080px", True)}</div>
-<div class="phone">{picture(up, "phone", t["hero"]["phone"], "(max-width: 900px) 34vw, 260px", True)}</div></div>
+<section class="hero"><img class="glow" src="{up}img/glow.webp" width="192" height="96" alt=""><div class="wrap">
+<h1>{lines}</h1><p class="lead">{e(hero["p"])}</p>
+<div class="go"><a class="button" data-here data-ios="{e(hero["ios"])}" data-windows="{e(hero["win"])}" data-android="{e(hero["android"])}" data-ios-href="{here}install/#iphone" href="#get">{e(hero["get"])}</a><a class="button second" href="{here}install/">{e(hero["how"])}</a></div>
+<div class="stage"><div class="drift mid"><div class="window">{picture(up, "home", hero["alt"], "(max-width: 900px) 100vw, 900px", True)}</div></div>
+<div class="drift left"><div class="phone">{picture(up, "android-player", hero["droid"], "(max-width: 900px) 40vw, 240px", True)}</div></div>
+<div class="drift right"><div class="phone">{picture(up, "phone", hero["phone"], "(max-width: 900px) 40vw, 240px", True)}</div></div></div>
 </div></section>
-<section><div class="wrap"><p class="say"><span>{e(t["say"])}</span></p></div></section>
-<section id="features" class="next"><div class="wrap">
-<h2 class="rise">{e(t["mix"]["h"])}</h2><p class="lead rise">{e(t["mix"]["p"])}</p>
-<div class="window gap rise">{picture(up, "mix", t["mix"]["alt"], "(max-width: 1220px) 100vw, 1180px")}</div>
-</div></section>
-<section class="next"><div class="wrap">
-<h2 class="rise">{e(t["look"]["h"])}</h2>
-<div class="tiles">
-<div class="tile full rise"><div><h3>{e(full[0])}</h3><p>{e(full[1])}</p></div><div class="inside"><div class="window">{picture(up, "full", full[2], "(max-width: 1220px) 100vw, 1120px")}</div></div></div>
-{art("yt-al8", flow)}
-<div class="tile wide rise"><div><h3>{e(stats[0])}</h3><p>{e(stats[1])}</p></div><div class="corner">{picture(up, "stats", stats[2], "(max-width: 900px) 100vw, 780px")}</div></div>
-{art("yt-al6", discover, True)}
-{art("sp-al4", eq)}
+<section class="statement"><div class="wrap"><p class="say">{words}</p></div></section>
+<section id="features" class="scene merge"><div class="pin"><div class="wrap">
+<h2>{e(t["mix"]["h"])}</h2><p class="lead">{e(t["mix"]["p"])}</p>
+<div class="box"><div class="arrive"><div class="window only-wide">{picture(up, "mix", t["mix"]["alt"], "(max-width: 1220px) 100vw, 1000px")}</div>
+<div class="phone only-small">{picture(up, "android-mix", t["mix"]["small"], "75vw")}</div>{covers(up)}</div>
 </div></div></section>
-<section class="next"><div class="wrap pair">
-<div class="rise"><h2>{e(t["devices"]["h"])}</h2><p class="lead">{e(t["devices"]["p"])}</p></div>
-<div class="window rise">{picture(up, "library", t["devices"]["alt"], "(max-width: 900px) 100vw, 640px")}</div>
+<section class="scene lyrics"><div class="pin"><div class="wrap">
+<h2>{e(t["look"]["h"])}</h2><p class="lead">{e(full[1])}</p>
+<div class="grow"><div class="only-wide">{film(up, "film", full[2])}</div><div class="only-small">{film(up, "android-film", full[2], True)}</div></div>
+</div></div></section>
+<section class="next"><div class="wrap"><div class="tiles">
+<div class="tile wide rise flow"><div class="words"><h3>{e(flow[0])}</h3><p>{e(flow[1])}</p></div>
+<div class="mixing" aria-hidden="true">{cover("sp-al11", ' class="out"')}<div class="waves"><div class="roll"><div class="a">{wave(3)}</div><div class="b">{wave(8)}</div></div></div>{cover("sp-al21", ' class="on"')}</div></div>
+<div class="tile rise eq"><div class="words"><h3>{e(eq[0])}</h3><p>{e(eq[1])}</p></div>
+<div class="bands" aria-hidden="true">{bands}</div><div class="chips" role="group" aria-label="{e(eq[0])}">{chips}</div></div>
+<div class="tile rise discover"><div class="words"><h3>{e(discover[0])}</h3><p>{e(discover[1])}</p></div>
+<div class="line-up" aria-hidden="true">{cover("yt-al12")}{cover("sc-al2")}{cover("sc-al12", ' class="new"')}{cover("sp-al14", ' class="after"')}{cover("yt-al24", ' class="after"')}</div></div>
+<div class="tile wide rise"><div class="words"><h3>{e(stats[0])}</h3><p>{e(stats[1])}</p></div><div class="corner">{picture(up, "stats", stats[2], "(max-width: 900px) 100vw, 780px")}</div></div>
+</div></div></section>
+<section class="scene handoff"><div class="pin"><div class="wrap">
+<h2>{sentences}</h2><p class="lead">{e(dev["p"])}</p>
+<div class="box"><div class="window">{picture(up, "np", dev["alt"], "(max-width: 900px) 100vw, 800px")}<picture class="away from"><source media="(prefers-color-scheme: light)" srcset="{up}img/np-light-away.webp"><img src="{up}img/np-away.webp" width="360" height="248" alt="" loading="lazy"></picture></div>
+<div class="phone">{picture(up, "phone", hero["phone"], "(max-width: 900px) 46vw, 240px")}<picture class="away to"><img src="{up}img/phone-away.webp" width="360" height="783" alt="" loading="lazy"></picture></div>
+<div class="song" aria-hidden="true"><div><img src="{up}img/song.webp" width="577" height="577" alt="" loading="lazy"></div></div>
+<p class="where"><span class="first" aria-hidden="true">{e(dev["first"])}</span><span class="then">{e(dev["then"])}</span></p></div>
+</div></div></section>
+<section class="droid"><div class="wrap pair">
+<div class="phones rise"><div class="phone back">{picture(up, "android-home", droid["home"], "(max-width: 900px) 44vw, 270px")}</div><div class="phone front">{picture(up, "android-queue", droid["queue"], "(max-width: 900px) 44vw, 270px")}</div></div>
+<div class="rise"><h2>{e(droid["h"])}</h2><p class="lead">{e(droid["p"])}</p><p class="lead">{e(droid["yet"])}</p><div class="go">{get("android", hero["android"])}</div></div>
 </div></section>
 <section class="next"><div class="wrap"><h2 class="rise">{e(t["more"]["h"])}</h2></div>
 <div class="row" tabindex="0" role="region" aria-label="{e(t["more"]["h"])}">{cards}</div>
@@ -133,9 +214,11 @@ def install(t, up, here):
     def link(url, label):
         return f'<p class="lead"><a href="{url}">{e(label)}</a></p>'
     return f"""<div class="wrap page"><h1>{e(i["h"])}</h1><p class="lead">{e(i["p"])}</p>
+<div class="go"><a class="button second small" href="#iphone">{e(t["get"]["ios"][0])}</a><a class="button second small" href="#windows">{e(i["win"])}</a><a class="button second small" href="#android">{e(i["droid"])}</a></div>
 {part("iphone", i["ios"], i["iosp"], steps(i["iossteps"]))}
 {part("ipa", i["alt"], i["altp"], f'<div class="go">{get("ios", t["get"]["ios"][2])}</div>')}
 {part("windows", i["win"], i["winp"], steps(i["winsteps"]) + f'<div class="go">{get("windows", t["get"]["win"][2])}</div>')}
+{part("android", i["droid"], i["droidp"], steps(i["droidsteps"]) + f'<div class="go">{get("android", t["get"]["android"][2])}</div>')}
 {part("spotify", i["spotify"], i["spotifyp"], link(REPO + "/blob/main/docs/spotify.md", i["spotifylink"]))}
 {part("devices", i["link"], i["linkp"])}
 {part("help", i["help"], i["helpp"], link(REPO + "/blob/main/docs/troubleshooting.md", i["helplink"]))}</div>"""
@@ -182,7 +265,7 @@ def page(lang, name, stamp):
 <body><a class="skip" href="#main">{e(t["skip"])}</a>
 <header class="bar"><div class="wrap"><a class="brand" href="{here}"><img src="{up}img/icon.png" width="26" height="26" alt="">Songless</a>
 <nav aria-label="Songless"><a href="{here}#features">{e(n["features"])}</a><a href="{here}install/"{current("install")}>{e(n["install"])}</a><a href="{here}updates/"{current("updates")}>{e(n["updates"])}</a><a class="keep" href="{here}#get">{e(n["get"])}</a></nav>
-<div class="langs">{langs}</div></div></header>
+<div class="langs">{langs}</div></div><span class="played" aria-hidden="true"></span></header>
 <main id="main">{body}</main>
 <footer><div class="wrap"><nav aria-label="Links"><a href="{here}install/">{e(n["install"])}</a><a href="{here}updates/">{e(n["updates"])}</a><a href="{REPO}">{e(f["code"])}</a><a href="{REPO}/blob/main/CHANGELOG.md">{e(f["changelog"])}</a><a href="{REPO}/blob/main/docs/privacy.md">{e(f["privacy"])}</a><a href="{REPO}/issues">{e(f["report"])}</a></nav>
 <p>{e(f["note"])}</p></div></footer></body></html>

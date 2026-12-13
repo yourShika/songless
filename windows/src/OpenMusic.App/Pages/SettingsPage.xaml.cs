@@ -80,7 +80,7 @@ public sealed partial class SettingsPage : Page
         yield return new("suggestions", "\uE82F", T("Suggestions"), SuggestionsSummary()) { Also = ["Notify About New Releases", "Not Suggested"] };
         yield return new("downloads", "\uE896", T("Downloads"), DownloadsSummary()) { Also = ["Keep Downloaded", "Smart Downloads"] };
         yield return new("devices", "", T("Devices & Hub"), DevicesSummary()) { Also = ["Run the Hub on This PC", "Locking This PC", "Get Downloads From Your Devices"] };
-        yield return new("discord", "", T("Discord Status"), S.Overtone.StatusText);
+        yield return new("discord", "", T("Discord Status"), S.Discord.Enabled || !S.Overtone.IsConnected ? S.Discord.StatusText : S.Overtone.StatusText);
         yield return new("appearance", "", T("Appearance"), T("Light, dark, or follow Windows")) { Also = ["Theme", "Color Scheme", "Accent Color", "Lyrics Size", "Lyrics Alignment", "Cover in Full-Screen Lyrics", "Translate Lyrics", "Translate into", "Keep Lyrics on This PC"] };
         yield return new("language", "", T("Language"), LanguageName(S.Settings.Values.Language));
         yield return new("shortcuts", "\uE71B", T("Shortcuts & Links"), T("songless:// links for desktop shortcuts, hotkeys and the Stream Deck")) { Also = ["Recipes"] };
@@ -345,15 +345,47 @@ public sealed partial class SettingsPage : Page
 
     private void BuildDiscordPage()
     {
-        var overtone = S.Overtone;
-        var status = new TextBlock { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Text = overtone.StatusText };
-        void Refresh() => DispatcherQueue.TryEnqueue(() => status.Text = overtone.StatusText);
+        var (discord, overtone) = (S.Discord, S.Overtone);
+        static TextBlock Line(string text) => new() { Style = Ui.Style("OpenMusicSecondaryCaptionStyle"), TextWrapping = TextWrapping.Wrap, Text = text };
+        var (direct, viaOvertone) = (Line(discord.StatusText), Line(overtone.StatusText));
+        // One way at a time, or the song would show twice: turning one on turns the other off.
+        ToggleSwitch directSwitch = null!, overtoneSwitch = null!;
+        directSwitch = Toggle(discord.Enabled, on =>
+        {
+            if (on == discord.Enabled) return;
+            if (on) _ = overtone.StopAsync();
+            discord.Enabled = on;
+            if (!on) overtone.Start();
+            Refresh();
+        }, "DiscordSwitch");
+        overtoneSwitch = Toggle(overtone.Enabled, on =>
+        {
+            if (on == overtone.Enabled) return;
+            if (on) discord.Enabled = false;
+            overtone.Enabled = on;
+            Refresh();
+        }, "OvertoneSwitch");
+        directSwitch.IsEnabled = DiscordSdk.IsAvailable;
+        void Refresh() => DispatcherQueue.TryEnqueue(() =>
+        {
+            (direct.Text, viaOvertone.Text) = (discord.StatusText, overtone.StatusText);
+            (directSwitch.IsOn, overtoneSwitch.IsOn) = (discord.Enabled, overtone.Enabled);
+        });
+        discord.StatusChanged += Refresh;
         overtone.StatusChanged += Refresh;
-        Unloaded += (_, _) => overtone.StatusChanged -= Refresh;
+        Unloaded += (_, _) =>
+        {
+            discord.StatusChanged -= Refresh;
+            overtone.StatusChanged -= Refresh;
+        };
+        Body.Children.Add(Card("", T("Show Songs on Discord"),
+            T("While Songless plays, your Discord profile shows the song, its artist and cover, and the time left. It needs the Discord app on this PC and no sign-in. Songless sends Discord nothing while it's paused."),
+            directSwitch));
+        Body.Children.Add(Card("", T("Status"), direct, null));
         Body.Children.Add(Card("", T("Discord Status via Overtone"),
-            T("Shows what you're listening to on your Discord profile, through the Overtone app on this PC. Songless only talks to Overtone on this computer."),
-            Toggle(overtone.Enabled, on => overtone.Enabled = on, "OvertoneSwitch")));
-        Body.Children.Add(Card("", T("Status"), status, null));
+            T("The other way, if you use the Overtone app for your Discord status. Only one of the two is on at a time."),
+            overtoneSwitch));
+        Body.Children.Add(Card("", T("Status"), viaOvertone, null));
     }
 
     private static string LanguageName(string tag) => tag switch

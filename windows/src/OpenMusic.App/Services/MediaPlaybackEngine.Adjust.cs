@@ -85,6 +85,7 @@ public sealed partial class MediaPlaybackEngine : ISongAdjustingEngine
             NoteOwnEnd(CurrentTime);
             // A transition that waits for its beat is planned anew; one that runs keeps its tempo until it is over.
             CancelFlowStart();
+            CancelTempoReturn(apply: false);
             if (_flowRun is null) ApplyTempo(_active, track);
         }
         CueStandby();

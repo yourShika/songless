@@ -25,6 +25,7 @@ struct OpenMusicMobileApp: App {
                     #endif
                 }
                 .background { AccentFollower(model: model) }
+                .background { ScreenFollower(model: model) }
                 .overlay { LaunchCurtain(ready: model.homeShown) }
                 .onOpenURL { model.handle(url: $0) }
                 .onContinueUserActivity(AppModel.playPlaylistActivity) { model.continueActivity($0) }
@@ -50,12 +51,27 @@ struct OpenMusicMobileApp: App {
                                    seconds: 2.5)
                     }
                 }
-                // Keep Screen On While Playing.
-                .onChange(of: "\(model.screenOnMinutes)|\(model.player.isPlaying)|\(scenePhase == .active)|\(model.isNowPlayingPresented)", initial: true) {
-                    ScreenKeeper.shared.update(minutes: model.screenOnMinutes, playing: model.player.isPlaying,
-                                               foreground: scenePhase == .active, watching: model.isNowPlayingPresented)
-                }
         }
+    }
+}
+
+/// Keep Screen On While Playing (`ScreenKeeper`). A view of its own, so what another device plays redraws only this.
+private struct ScreenFollower: View {
+    let model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// Music counts as playing here too when Now Playing shows another device's song (the PC's, over the hub).
+    private var playing: Bool {
+        model.player.isPlaying || (model.isNowPlayingPresented && model.hub?.remote?.state.isPlaying == true)
+    }
+
+    var body: some View {
+        let playing = playing
+        Color.clear
+            .onChange(of: "\(model.screenOnMinutes)|\(playing)|\(scenePhase == .active)|\(model.isNowPlayingPresented)", initial: true) {
+                ScreenKeeper.shared.update(minutes: model.screenOnMinutes, playing: playing,
+                                           foreground: scenePhase == .active, watching: model.isNowPlayingPresented)
+            }
     }
 }
 

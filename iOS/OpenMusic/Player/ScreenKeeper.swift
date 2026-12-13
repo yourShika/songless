@@ -1,3 +1,4 @@
+import AVFoundation
 import OpenMusicCore
 import SwiftUI
 import UIKit
@@ -7,6 +8,10 @@ import UIKit
 /// off. Any touch brings the brightness back and starts the minutes again. `always` never dims or lets it lock
 /// while music plays. With Now Playing open the listener is watching (lyrics, Canvas) without touching: then the
 /// screen stays on as with `always`, whatever the minutes.
+///
+/// The idle timer alone isn't enough: iOS may turn the screen off in spite of it while Low Power Mode or Adaptive Power
+/// saves energy (Apple says so in its developer forums), and it can forget it while the property still reads `true`. So
+/// it's said again every few seconds (off, then on), and a tiny video keeps the display awake as any playing video does.
 @MainActor
 final class ScreenKeeper {
     static let shared = ScreenKeeper()
@@ -21,9 +26,8 @@ final class ScreenKeeper {
     var showsDisplay = false {
         didSet {
             if showsDisplay { restoreBrightness() }
-            if !active || showsDisplay, UIApplication.shared.isIdleTimerDisabled != showsDisplay {
-                UIApplication.shared.isIdleTimerDisabled = showsDisplay
-            }
+            // Set again every few seconds while it's on (`RemoteDisplay`).
+            if showsDisplay { hold() } else if !active { letGo() }
         }
     }
 
@@ -35,6 +39,7 @@ final class ScreenKeeper {
     private var loop: Task<Void, Never>?
     private var installed = false
     private var release: Task<Void, Never>?
+    private let video = AwakeVideo()
 
     /// Called whenever the setting, playback or the app's foreground state changes.
     func update(minutes: Int, playing: Bool, foreground: Bool, watching: Bool = false) {
@@ -42,6 +47,12 @@ final class ScreenKeeper {
         self.watching = watching
         if watching { restoreBrightness() }
         let wanted = minutes != 0 && playing && foreground
+        if active, !foreground {
+            // Also how it looks when iOS turned the screen off in spite of everything: the log then says under what.
+            diag("screen", "left the front \(Int(Date().timeIntervalSince(lastTouch))) s after the last touch, "
+                 + "idle timer \(UIApplication.shared.isIdleTimerDisabled ? "off" : "on"), awake video \(video.isPlaying ? "on" : "off"), "
+                 + "Low Power Mode \(ProcessInfo.processInfo.isLowPowerModeEnabled ? "on" : "off")")
+        }
         if wanted {
             release?.cancel()
             release = nil
@@ -69,7 +80,7 @@ final class ScreenKeeper {
         if wanted {
             installTouchWatch()
             lastTouch = Date()
-            UIApplication.shared.isIdleTimerDisabled = true
+            hold()
             loop = Task { [weak self] in
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(5))
@@ -80,24 +91,35 @@ final class ScreenKeeper {
             loop?.cancel()
             loop = nil
             restoreBrightness()
-            UIApplication.shared.isIdleTimerDisabled = showsDisplay
+            if !showsDisplay { letGo() }
         }
+    }
+
+    /// Off, then on: iOS takes it up anew only when the value changes.
+    private func hold() {
+        UIApplication.shared.isIdleTimerDisabled = false
+        UIApplication.shared.isIdleTimerDisabled = true
+        video.play()
+    }
+
+    private func letGo() {
+        UIApplication.shared.isIdleTimerDisabled = false
+        video.stop()
     }
 
     private func tick() {
         guard active else { return }
         guard minutes > 0, !watching, !showsDisplay else {
             // Always on: something else (a video player, the system) may have handed the screen back to Auto-Lock.
-            if !UIApplication.shared.isIdleTimerDisabled { UIApplication.shared.isIdleTimerDisabled = true }
-            return
+            return hold()
         }
         let idle = Date().timeIntervalSince(lastTouch)
         let limit = TimeInterval(minutes * 60)
         if idle >= limit + 60 {
             // Dimmed for a minute: let Auto-Lock turn the screen off.
-            UIApplication.shared.isIdleTimerDisabled = false
+            letGo()
         } else {
-            if !UIApplication.shared.isIdleTimerDisabled { UIApplication.shared.isIdleTimerDisabled = true }
+            hold()
             if idle >= limit, savedBrightness == nil, let screen = currentScreen {
                 savedBrightness = screen.brightness
                 withScreen { $0.brightness = Self.dimmedBrightness }
@@ -109,7 +131,7 @@ final class ScreenKeeper {
         lastTouch = Date()
         guard active else { return }
         restoreBrightness()
-        UIApplication.shared.isIdleTimerDisabled = true
+        if !UIApplication.shared.isIdleTimerDisabled || !video.isPlaying { hold() }
     }
 
     private func restoreBrightness() {
@@ -135,6 +157,51 @@ final class ScreenKeeper {
         for window in windows {
             window.addGestureRecognizer(TouchWatch { [weak self] in self?.touched() })
         }
+    }
+}
+
+/// A black, silent video of 64 pixels (Awake.mp4, five pictures a second) that loops under the app's content, a point in
+/// size. A playing video keeps the display on by itself, also while iOS saves power. It has no sound track, so the music,
+/// its audio session and the Lock Screen's player never notice it.
+@MainActor
+private final class AwakeVideo {
+    private var player: AVQueuePlayer?
+    private var looper: AVPlayerLooper?
+    private var layer: AVPlayerLayer?
+
+    var isPlaying: Bool { (player?.rate ?? 0) > 0 }
+
+    func play() {
+        if player == nil || looper?.status == .failed || player?.currentItem?.status == .failed { build() }
+        guard let player else { return }
+        if layer?.superlayer == nil, let layer, let window = Self.window { window.layer.insertSublayer(layer, at: 0) }
+        if player.rate == 0 { player.play() }
+    }
+
+    func stop() {
+        player?.pause()
+        looper?.disableLooping()
+        layer?.removeFromSuperlayer()
+        (player, looper, layer) = (nil, nil, nil)
+    }
+
+    private func build() {
+        stop()
+        guard let url = Bundle.main.url(forResource: "Awake", withExtension: "mp4") else { return }
+        let player = AVQueuePlayer()
+        player.isMuted = true
+        player.allowsExternalPlayback = false
+        player.preventsDisplaySleepDuringVideoPlayback = true
+        player.audiovisualBackgroundPlaybackPolicy = .pauses
+        let layer = AVPlayerLayer(player: player)
+        layer.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
+        looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+        (self.player, self.layer) = (player, layer)
+    }
+
+    private static var window: UIWindow? {
+        let scene = UIApplication.shared.connectedScenes.first { $0.activationState == .foregroundActive } as? UIWindowScene
+        return scene?.keyWindow ?? scene?.windows.first
     }
 }
 

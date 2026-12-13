@@ -70,6 +70,21 @@ foreach ($framework in $assets.project.frameworks.PSObject.Properties) {
     }
 }
 
+# Discord's Social SDK (Settings > Discord Status), which comes from outside the repository and NuGet
+# (OpenMusic.App.csproj): its notices lie next to the dll's folder, and it counts as a package of its own.
+$discord = Join-Path $publish 'discord_partner_sdk.dll'
+if (Test-Path $discord) {
+    $sdk = if ($env:DISCORD_SDK_DIR) { $env:DISCORD_SDK_DIR } else { Join-Path $Checkout '..\..\Songless-Discord' }
+    $text = Join-Path $sdk 'win\License-Notices.txt'
+    if (-not (Test-Path $text)) { throw "discord_partner_sdk.dll is in the publish, but $text isn't there." }
+    $dest = Join-Path $out 'Discord.SocialSdk@1.11'
+    New-Item -ItemType Directory -Path (Join-Path $dest 'notices') -Force | Out-Null
+    Copy-Item $text (Join-Path $dest 'notices')
+    'discord_partner_sdk.dll' | Set-Content -Encoding UTF8 (Join-Path $dest 'files.txt')
+    '<package><metadata><id>Discord.SocialSdk</id><title>Discord Social SDK</title><copyright>(c) Discord Inc.</copyright><licenseUrl>Discord Social SDK Terms (Discord Inc.)</licenseUrl></metadata></package>' |
+        Set-Content -Encoding UTF8 (Join-Path $dest 'Discord.SocialSdk.nuspec')
+}
+
 $root = (Resolve-Path $publish).Path.TrimEnd('\') + '\'
 Get-ChildItem $publish -Recurse -File | ForEach-Object { $_.FullName.Substring($root.Length) } |
     Set-Content -Encoding UTF8 (Join-Path $out 'publish-files.txt')

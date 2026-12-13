@@ -25,6 +25,32 @@
       ],
       "versions": [
         {
+          "version": "1.162.07",
+          "buildVersion": "168",
+          "date": "2026-12-13",
+          "localizedDescription": "Keep Screen On: the screen could go dark after a few seconds although the setting was on. Songless now keeps it awake in a second way as well, and also while the song plays on another of your devices.\n\nIf it still goes dark, see whether Low Power Mode or Adaptive Power is on in the iPhone's Settings › Battery.",
+          "songlessNotes": {
+            "de": "Bildschirm anlassen: Der Bildschirm konnte nach ein paar Sekunden dunkel werden, obwohl die Einstellung an war. Songless hält ihn jetzt zusätzlich auf einem zweiten Weg wach, auch wenn der Song auf einem anderen deiner Geräte spielt.\n\nWird er trotzdem dunkel, schau in den iPhone-Einstellungen unter Batterie, ob ein Stromsparmodus an ist.",
+            "pl": "Niewygaszanie ekranu: ekran mógł zgasnąć po kilku sekundach mimo włączonego ustawienia. Songless utrzymuje go teraz dodatkowo w drugi sposób, także gdy utwór gra na innym Twoim urządzeniu.\n\nJeśli nadal gaśnie, sprawdź w Ustawieniach iPhone'a w sekcji Bateria, czy nie jest włączony tryb oszczędzania energii."
+          },
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.162.07/Songless-1.162.07.ipa",
+          "size": 11652015,
+          "minOSVersion": "26.0"
+        },
+        {
+          "version": "1.162.06",
+          "buildVersion": "167",
+          "date": "2026-12-13",
+          "localizedDescription": "Two fixes for songs that went on too long.\n\n• Some artists upload the same song four or five times over in one file to SoundCloud, so it claimed to be ten minutes. Songless now shows its real length and plays it once. Versions meant to be long (\"1 hour\", \"loop\") play as they are\n• With Repeat on in the Spotify app, a Spotify song could start over instead of making way for the next one",
+          "songlessNotes": {
+            "de": "Zwei Fehler behoben, durch die Songs zu lange liefen.\n\n• Manche Künstler laden denselben Song vier- oder fünfmal hintereinander in einer Datei auf SoundCloud hoch, und er hatte dann angeblich zehn Minuten. Songless zeigt jetzt die echte Länge und spielt ihn einmal. Absichtlich lange Versionen („1 hour“, „Loop“) spielen weiterhin ganz\n• War in der Spotify-App Wiederholen an, konnte ein Spotify-Song von vorn beginnen, statt dem nächsten Platz zu machen",
+            "pl": "Dwie poprawki dla utworów, które trwały za długo.\n\n• Niektórzy artyści wgrywają na SoundCloud ten sam utwór cztery lub pięć razy z rzędu w jednym pliku, więc miał rzekomo dziesięć minut. Songless pokazuje teraz prawdziwą długość i odtwarza go raz. Celowo długie wersje („1 hour”, „loop”) grają w całości\n• Przy włączonym powtarzaniu w aplikacji Spotify utwór mógł zacząć się od nowa, zamiast ustąpić miejsca następnemu"
+          },
+          "downloadURL": "https://github.com/yourShika/songless/releases/download/ios-v1.162.06/Songless-1.162.06.ipa",
+          "size": 11647314,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "1.162.04",
           "buildVersion": "165",
           "date": "2026-12-13",

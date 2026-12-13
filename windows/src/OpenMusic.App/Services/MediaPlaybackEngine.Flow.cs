@@ -13,9 +13,9 @@ namespace OpenMusic.App.Services;
 /// when this one reaches its own, at a bent rate (at most 8 %). AVPlayer can start at a moment of the device clock;
 /// MediaPlayer can't, so the next song starts up to 2 s early, silent, from that much earlier in it, timed against this
 /// song's position (the delay from Play to sound is learned from each start). Its rate is set before it starts and not
-/// touched while it's heard: MediaPlayer holds a song up for about 0.12 s at every rate change (measured, with and
-/// without the effect), so there is no steering, and the tempo goes back to the song's own in one step when the
-/// transition is over instead of over 16 beats. <see cref="FlowPlan.Fx"/> drives both volumes and both players'
+/// touched while it's heard: MediaPlayer holds a song up for 0.1 to 0.2 s at every rate change (measured, with and
+/// without the effect), so there is no steering, and the tempo goes back to the song's own when the transition is over, on
+/// the other player (<see cref="ReturnToOwnTempo"/>), instead of over 16 beats. <see cref="FlowPlan.Fx"/> drives both volumes and both players'
 /// effects (<see cref="FlowHost"/>) 60 times a second. For 20 s after, the new song's sound is watched (the iPhone's
 /// watchSoundAfterFlow).
 /// </summary>
@@ -254,7 +254,7 @@ public sealed partial class MediaPlaybackEngine
     /// One try per song; after a failure another after <see cref="StandbyRetry"/>.</summary>
     private void OpenStandbyIfDue(Track next, double remaining, double lead)
     {
-        if (_standby is not null || _standbyFor == next.Id || remaining > lead || DateTime.UtcNow < _standbyRetryAt) return;
+        if (_standby is not null || _standbyFor == next.Id || remaining > lead || _tempoReturn is not null || DateTime.UtcNow < _standbyRetryAt) return;
         _standbyFor = next.Id;
         _ = OpenStandby(next);
     }
@@ -459,7 +459,7 @@ public sealed partial class MediaPlaybackEngine
 
     /// <summary>The transition is over (or cut short by a pause, a seek or a skip): the last song stops, the new one
     /// plays untouched, back at its own tempo.</summary>
-    private void FinishFlow(string? why = null)
+    private void FinishFlow(string? why = null, bool transport = false)
     {
         _flowTimer.Stop();
         if (_flowRun is not { } run) return;
@@ -477,27 +477,32 @@ public sealed partial class MediaPlaybackEngine
         run.B.Volume = Level(run.SlotB);
         var heard = run.HeardSamples > 0 ? run.HeardSum / run.HeardSamples : double.NaN;
         Log.Info(FormattableString.Invariant($"flow: transition done{(why is null ? "" : $" ({why})")}: volume {run.B.Volume:F2}, rate ×{run.B.PlaybackSession.PlaybackRate:F4}; beat offset at the start {(run.ErrorAtStart ?? double.NaN) * 1000:+0;-0} ms, while heard mean {heard * 1000:F1} ms, max {run.MaxHeardError * 1000:F1} ms"));
-        WatchSoundAfterFlow(run.SlotB);
-        // Back to its own tempo in one step (each change holds the song up for a moment, see the class).
-        // With its pitch: the listener may have changed either while both songs played.
-        var bent = run.B.PlaybackSession.PlaybackRate != RateOf(run.Standby.Track);
+        // Back to its own tempo (and pitch: the listener may have changed either while both songs played). Changed on the
+        // player that sounds it would be silent for a moment (see the class); a pause, a seek or a new song hides that.
+        if (Math.Abs(run.B.PlaybackSession.PlaybackRate - RateOf(run.Standby.Track)) > 0.0005 && !transport && _wantsToPlay)
+        {
+            ReturnToOwnTempo(run.Standby.Track);
+            return;
+        }
         ApplyTempo(run.SlotB, run.Standby.Track);
-        if (bent) Log.Info("flow: back to the song's own tempo");
+        WatchSoundAfterFlow(run.SlotB);
     }
 
     /// <summary>A pause or a seek: a running transition ends (the new song goes on alone, at its own tempo); one that
     /// hasn't begun is called off and waits again.</summary>
     private void StopFlowForTransport()
     {
-        if (_flowRun is { Begun: true }) FinishFlow("paused or moved");
+        if (_flowRun is { Begun: true }) FinishFlow("paused or moved", transport: true);
         else CancelFlowStart();
+        CancelTempoReturn(apply: true);
     }
 
     /// <summary>A load or a stop: everything Flow had going is dropped.</summary>
     private void AbortFlow()
     {
-        if (_flowRun is { Begun: true }) FinishFlow("replaced");
+        if (_flowRun is { Begun: true }) FinishFlow("replaced", transport: true);
         else CancelFlowStart();
+        CancelTempoReturn(apply: false);
         _soundWatch?.Cancel();
         _soundWatch = null;
         _flowPlanFor = null;
