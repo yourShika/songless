@@ -432,7 +432,7 @@ public class SyncTests
         public double? PositionMs => null;
         public void Load(IReadOnlyList<Track> queue, int index, double positionMs, bool plays, string repeat) => Log.Add("load");
         public void SetQueue(IReadOnlyList<Track> queue, int index, string repeat) { }
-        public void Cue(double positionMs, bool plays) => Log.Add("cue");
+        public void Cue(double positionMs, bool plays) => Log.Add(plays ? "cue" : "cue paused");
         public void StartAt(double positionMs, double inMs) => Log.Add(FormattableString.Invariant($"start {positionMs}"));
         public void Bend(double rate) { }
         public void Nudge(double ms) { }
@@ -460,5 +460,25 @@ public class SyncTests
         Assert.Equal(["load", "cue"], asked.Log);
         follower.Loaded();
         Assert.Equal("start 300", asked.Log[^1]);
+    }
+
+    /// <summary>The group pauses right where this device is cued to play: its player no longer waits for the others.</summary>
+    [Fact]
+    public void APauseWhereItIsCuedIsCuedAgain()
+    {
+        var asked = new Asked();
+        var follower = new SyncFollower("pc", asked, asked, new SyncClock(), () => 0, new SyncLimits());
+        var room = new SyncState
+        {
+            Id = "g", Seq = 1, Rev = 1, Phase = SyncPhases.Cueing, QueueRev = 1, Queue = Songs(1), Lead = "pc", Members = [new SyncMember { DeviceId = "pc" }],
+        };
+        follower.Begin(room, 0);
+        follower.Loaded();
+        follower.Apply(room with { Seq = 2, Rev = 2, Phase = SyncPhases.Paused });
+        Assert.Equal(["load", "cue paused"], asked.Log);
+        follower.Loaded();
+        // It stands there, paused: the same place again needs nothing.
+        follower.Apply(room with { Seq = 3, Rev = 3, Phase = SyncPhases.Paused });
+        Assert.Equal(["load", "cue paused"], asked.Log);
     }
 }

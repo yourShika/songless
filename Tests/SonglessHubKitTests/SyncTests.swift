@@ -393,7 +393,7 @@ import Testing
         var positionMs: Double? { nil }
         func load(_ queue: [HubTrack], index: Int, positionMs: Double, plays: Bool, repeat: String) { log.append("load") }
         func setQueue(_ queue: [HubTrack], index: Int, repeat: String) {}
-        func cue(positionMs: Double, plays: Bool) { log.append("cue") }
+        func cue(positionMs: Double, plays: Bool) { log.append(plays ? "cue" : "cue paused") }
         func start(positionMs: Double, inMs: Double) { log.append("start \(Int(positionMs))") }
         func bend(_ rate: Double) {}
         func nudge(_ ms: Double) {}
@@ -419,6 +419,26 @@ import Testing
         #expect(asked.log == ["load", "cue"])
         follower.loaded()
         #expect(asked.log.last == "start 300")
+    }
+
+    /// The group pauses right where this device is cued to play: its player no longer waits for the others.
+    @Test func aPauseWhereItIsCuedIsCuedAgain() {
+        let asked = Asked()
+        let follower = SyncFollower(deviceId: "pc", player: asked, link: asked) { 0 }
+        var room = HubSyncState(id: "g", seq: 1, rev: 1, phase: HubSyncPhase.cueing, queueRev: 1, queue: songs(1), lead: "pc", members: [HubSyncMember(deviceId: "pc")])
+        follower.begin(room, delayMs: 0)
+        follower.loaded()
+        room.seq = 2
+        room.rev = 2
+        room.phase = HubSyncPhase.paused
+        follower.apply(room)
+        #expect(asked.log == ["load", "cue paused"])
+        follower.loaded()
+        // It stands there, paused: the same place again needs nothing.
+        room.seq = 3
+        room.rev = 3
+        follower.apply(room)
+        #expect(asked.log == ["load", "cue paused"])
     }
 
     @Test func aLongQueueGoesInPieces() {
