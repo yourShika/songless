@@ -35,7 +35,7 @@ public sealed partial class SidePane : UserControl
         AutomationProperties.SetName(CloseButton, close);
         NowPlayingHeader.Text = Strings.T("Now Playing");
         ClearButton.Content = Strings.T("Clear");
-        ToolTipService.SetToolTip(ClearButton, Strings.T("Clear Playing Next"));
+        ToolTipService.SetToolTip(ClearButton, Strings.T("Clear Queue"));
         AutomationProperties.SetName(UpNextList, Strings.T("Playing Next"));
         EmptyText.Text = Strings.T("Nothing queued. Autoplay adds similar songs when the queue runs out.");
         AutoplayTitle.Text = Strings.T("Autoplay");
@@ -168,7 +168,7 @@ public sealed partial class SidePane : UserControl
     {
         // The list is one group, as on the iPhone: Autoplay's songs go too.
         Player.Player.ClearUpNext(App.Services.Undo, includingAutoplay: true);
-        App.MainWindow?.Shell.ShowNotice(Strings.T("Cleared Playing Next"), InfoBarSeverity.Informational, Strings.T("Undo"), () => ShellPage.Current.Undo());
+        App.MainWindow?.Shell.ShowNotice(Strings.T("Queue cleared"), InfoBarSeverity.Informational, Strings.T("Undo"), () => ShellPage.Current.Undo());
     }
 
     public SidePaneTab Tab

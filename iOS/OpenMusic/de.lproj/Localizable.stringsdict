@@ -539,7 +539,7 @@
 	<key>From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Vom %1$@: %2$#@playlists@, %3$#@songs@ Verlauf und deine Einstellungen. Playlists, die im Backup und auf diesem iPhone sind, werden durch die aus dem Backup ersetzt.</string>
+		<string>Vom %1$@: %2$#@playlists@, %3$#@songs@ im Verlauf und deine Einstellungen. Playlists, die im Backup und auf diesem iPhone sind, werden durch die aus dem Backup ersetzt.</string>
 		<key>playlists</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -865,7 +865,7 @@
 	<key>%lld playlists and %lld songs of history from %@. Your playlists stay; a playlist that's in both is replaced by the file's copy.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$#@playlists@ und %2$#@songs@ Verlauf vom %3$@. Deine Playlists bleiben; eine Playlist, die in beiden ist, wird durch die aus der Datei ersetzt.</string>
+		<string>Vom %3$@: %1$#@playlists@ und %2$#@songs@ im Verlauf. Deine Playlists bleiben; eine Playlist, die in beiden ist, wird durch die aus der Datei ersetzt.</string>
 		<key>playlists</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>

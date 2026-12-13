@@ -75,7 +75,7 @@ struct ShortcutsHelpPage: View {
                     Text(Self.titles[index])
                 } footer: {
                     if index == SonglessCommand.help.count - 1 {
-                        Text("In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions.")
+                        Text("In the Shortcuts app, make a shortcut with the action “Open URLs” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions.")
                     }
                 }
             }

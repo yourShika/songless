@@ -845,7 +845,7 @@
 "Like the song that's playing" = "Like the song that's playing";
 "Play a Songless playlist by name (add &shuffle=1 to shuffle)" = "Play a Songless playlist by name (add &shuffle=1 to shuffle)";
 "Open a Spotify, YouTube or SoundCloud link (put the link after url=)" = "Open a Spotify, YouTube or SoundCloud link (put the link after url=)";
-"In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions." = "In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions.";
+"In the Shortcuts app, make a shortcut with the action “Open URLs” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions." = "In the Shortcuts app, make a shortcut with the action “Open URLs” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions.";
 
 /* Private Session */
 "Private Session" = "Private Session";
@@ -1119,7 +1119,7 @@
 "Cancel Downloads Only" = "Cancel Downloads Only";
 "Keep Downloading" = "Keep Downloading";
 "This is on, so the songs would download again later: %@" = "This is on, so the songs would download again later: %@";
-"Discard this transfer?" = "Discard this transfer?";
+"Discard this conversion?" = "Discard this conversion?";
 "Discard" = "Discard";
 "Keep Checking" = "Keep Checking";
 "Nothing is created yet. Your choices are kept for the next time." = "Nothing is created yet. Your choices are kept for the next time.";

@@ -43,7 +43,7 @@ struct ConvertSheet: View {
                             dismiss()
                         }
                     }
-                    .confirmationDialog("Discard this transfer?", isPresented: $asksToLeave, titleVisibility: .visible) {
+                    .confirmationDialog("Discard this conversion?", isPresented: $asksToLeave, titleVisibility: .visible) {
                         Button("Discard", role: .destructive) { dismiss() }
                         Button("Keep Checking", role: .cancel) {}
                     } message: {

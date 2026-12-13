@@ -535,7 +535,7 @@
 	<key>your biggest day: %lld minutes</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>twój największy dzień: %#@minutes@</string>
+		<string>Twój największy dzień: %#@minutes@</string>
 		<key>minutes</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -663,19 +663,19 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>few</key>
-			<string>dni z rzędu z muzyką, twoja najdłuższa seria</string>
+			<string>dni z rzędu z muzyką, Twoja najdłuższa seria</string>
 			<key>many</key>
-			<string>dni z rzędu z muzyką, twoja najdłuższa seria</string>
+			<string>dni z rzędu z muzyką, Twoja najdłuższa seria</string>
 			<key>one</key>
-			<string>dzień z rzędu z muzyką, twoja najdłuższa seria</string>
+			<string>dzień z rzędu z muzyką, Twoja najdłuższa seria</string>
 			<key>other</key>
-			<string>dni z rzędu z muzyką, twoja najdłuższa seria</string>
+			<string>dni z rzędu z muzyką, Twoja najdłuższa seria</string>
 		</dict>
 	</dict>
 	<key>From %@: %lld playlists, %lld songs of history and your settings. Playlists that are in it and on this iPhone are replaced by the backup's.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Z %1$@: %2$#@playlists@, %3$#@songs@ historii i Twoje ustawienia. Playlisty, które są w kopii i na tym iPhonie, zostaną zastąpione wersją z kopii.</string>
+		<string>Z %1$@: %2$#@playlists@, %3$#@songs@ w historii i Twoje ustawienia. Playlisty, które są w kopii i na tym iPhonie, zostaną zastąpione wersją z kopii.</string>
 		<key>playlists</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1050,7 +1050,7 @@
 	<key>Your %lld playlists, %lld songs of history and your settings, in one file. The iPhone app opens it too. Sign-ins are not in it.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>Twoje playlisty (%1$lld), historia (%2$#@songs@) i ustawienia w jednym pliku. Aplikacja na iPhone'a też go otworzy. Logowania nie są w nim zapisane.</string>
+		<string>Twoje playlisty (%1$lld), historia (%2$#@songs@) i ustawienia w jednym pliku. Aplikacja na iPhone’a też go otworzy. Logowania nie są w nim zapisane.</string>
 		<key>songs</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1070,7 +1070,7 @@
 	<key>%lld playlists and %lld songs of history from %@. Your playlists stay; a playlist that's in both is replaced by the file's copy.</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%1$#@playlists@ i %2$#@songs@ historii z %3$@. Twoje playlisty zostają; playlista obecna w obu zostaje zastąpiona kopią z pliku.</string>
+		<string>Z %3$@: %1$#@playlists@ i %2$#@songs@ w historii. Twoje playlisty zostają; playlista obecna w obu zostaje zastąpiona kopią z pliku.</string>
 		<key>playlists</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
@@ -1113,13 +1113,13 @@
 			<key>NSStringFormatValueTypeKey</key>
 			<string>lld</string>
 			<key>few</key>
-			<string>Żadnego z %1$lld utworów z %2$@ nie znaleziono w twoich serwisach.</string>
+			<string>Żadnego z %1$lld utworów z %2$@ nie znaleziono w Twoich serwisach.</string>
 			<key>many</key>
-			<string>Żadnego z %1$lld utworów z %2$@ nie znaleziono w twoich serwisach.</string>
+			<string>Żadnego z %1$lld utworów z %2$@ nie znaleziono w Twoich serwisach.</string>
 			<key>one</key>
-			<string>Utworu z %2$@ nie znaleziono w twoich serwisach.</string>
+			<string>Utworu z %2$@ nie znaleziono w Twoich serwisach.</string>
 			<key>other</key>
-			<string>Żadnego z %1$lld utworów z %2$@ nie znaleziono w twoich serwisach.</string>
+			<string>Żadnego z %1$lld utworów z %2$@ nie znaleziono w Twoich serwisach.</string>
 		</dict>
 	</dict>
 	<key>Only the first %lld songs loaded</key>

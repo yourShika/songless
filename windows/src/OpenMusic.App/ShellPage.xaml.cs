@@ -493,7 +493,7 @@ public sealed partial class ShellPage : Page
 
     private void ToastClose_Click(object sender, RoutedEventArgs e) => HideToast();
 
-    /// <summary>Ctrl+Z and the toasts' Undo: takes back the last undoable change (Clear Playing Next, a removal).</summary>
+    /// <summary>Ctrl+Z and the toasts' Undo: takes back the last undoable change (Clear Queue, a removal).</summary>
     public void Undo()
     {
         var undo = App.Services.Undo;

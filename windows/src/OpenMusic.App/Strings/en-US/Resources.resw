@@ -3252,10 +3252,6 @@
     <value>{0, plural, one {{0} Minute} other {{0} Minutes}}</value>
     <comment>{0} Minutes</comment>
   </data>
-  <data name="T_7311BDE7" xml:space="preserve">
-    <value>Discard this transfer?</value>
-    <comment>Discard this transfer?</comment>
-  </data>
   <data name="T_73770AED" xml:space="preserve">
     <value>SoundCloud only streams in a format the filter can't reach. Download the song to use it.</value>
     <comment>SoundCloud only streams in a format the filter can't reach. Download the song to use it.</comment>
@@ -3572,10 +3568,6 @@
     <value>Stop the music in ${minutes} minutes</value>
     <comment>Stop the music in ${minutes} minutes</comment>
   </data>
-  <data name="T_7E700C28" xml:space="preserve">
-    <value>In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions.</value>
-    <comment>In the Shortcuts app, make a shortcut with the action “Open URL” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions.</comment>
-  </data>
   <data name="T_7F322E67" xml:space="preserve">
     <value>up to {0}</value>
     <comment>up to {0}</comment>
@@ -3635,6 +3627,10 @@
   <data name="T_80F2DF8F" xml:space="preserve">
     <value>The party is over: its time was up.</value>
     <comment>The party is over: its time was up.</comment>
+  </data>
+  <data name="T_811C110A" xml:space="preserve">
+    <value>Discard this conversion?</value>
+    <comment>Discard this conversion?</comment>
   </data>
   <data name="T_81431E4F" xml:space="preserve">
     <value>Other devices already play in sync. You can join them.</value>
@@ -4923,6 +4919,10 @@
   <data name="T_B29F9676" xml:space="preserve">
     <value>Links for All Services</value>
     <comment>Links for All Services</comment>
+  </data>
+  <data name="T_B2B1DB97" xml:space="preserve">
+    <value>In the Shortcuts app, make a shortcut with the action “Open URLs” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions.</value>
+    <comment>In the Shortcuts app, make a shortcut with the action “Open URLs” and one of these links, then put it on the Action Button, the Home Screen or ask Siri for it by its name. Songless playlists you play also show up as Siri Suggestions.</comment>
   </data>
   <data name="T_B2C00F3F" xml:space="preserve">
     <value>Keep what you'll probably hear next offline, up to a limit</value>
