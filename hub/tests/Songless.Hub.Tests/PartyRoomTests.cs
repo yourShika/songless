@@ -344,6 +344,26 @@ public sealed class PartyRoomTests
         Assert.Single(await search.FindAsync("abc"));
     }
 
+    /// <summary>The phone with the party was away for a moment (the hub refuses in its name), or gave up.</summary>
+    [Fact]
+    public async Task ARefusedSearchIsNotKept()
+    {
+        Exception? fails = new PartyRefusedException(PartyRefusals.Ended);
+        var asked = 0;
+        var search = new PartySearch((_, _) =>
+        {
+            asked++;
+            return fails is null ? Task.FromResult<IReadOnlyList<Track>>([Samples.Track()]) : Task.FromException<IReadOnlyList<Track>>(fails);
+        }, _time);
+        Assert.Equal(PartyRefusals.Ended, (await Assert.ThrowsAsync<PartyRefusedException>(() => search.FindAsync("queen"))).Code);
+        fails = new TaskCanceledException();
+        Assert.Equal(PartyRefusals.Search, (await Assert.ThrowsAsync<PartyRefusedException>(() => search.FindAsync("queen"))).Code);
+        fails = null;
+        Assert.Single(await search.FindAsync("queen"));
+        await search.FindAsync("queen");
+        Assert.Equal(3, asked);
+    }
+
     [Theory]
     [InlineData(" a ", null)]
     [InlineData("", null)]

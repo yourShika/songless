@@ -45,6 +45,9 @@ const TEXTS = {
     doneVote: 'Someone wished for it already. You voted for it.',
     overTitle: 'The party is over',
     overText: 'Thanks for being there. You can close this page.',
+    lostTitle: 'The party can’t be reached',
+    lostText: 'It is probably over, or your phone isn’t in the same Wi-Fi any more.',
+    again: 'Try again',
     linkTitle: 'This link doesn’t work',
     linkText: 'Scan the QR code of the party again.',
     blockedTitle: 'You can’t take part any more',
@@ -102,6 +105,9 @@ const TEXTS = {
     doneVote: 'Den hat sich schon jemand gewünscht. Du hast dafür gestimmt.',
     overTitle: 'Die Party ist vorbei',
     overText: 'Schön, dass du dabei warst. Du kannst diese Seite schließen.',
+    lostTitle: 'Die Party ist nicht erreichbar',
+    lostText: 'Wahrscheinlich ist sie vorbei, oder dein Handy ist nicht mehr im selben WLAN.',
+    again: 'Noch einmal versuchen',
     linkTitle: 'Dieser Link geht nicht',
     linkText: 'Scanne den QR-Code der Party noch einmal.',
     blockedTitle: 'Du kannst nicht mehr mitmachen',
@@ -159,6 +165,9 @@ const TEXTS = {
     doneVote: 'Ktoś już o niego prosi. Twój głos został dodany.',
     overTitle: 'Impreza się skończyła',
     overText: 'Dzięki za udział. Możesz zamknąć tę stronę.',
+    lostTitle: 'Brak połączenia z imprezą',
+    lostText: 'Pewnie już się skończyła albo telefon nie jest w tej samej sieci Wi-Fi.',
+    again: 'Spróbuj ponownie',
     linkTitle: 'Ten link nie działa',
     linkText: 'Zeskanuj kod QR imprezy jeszcze raz.',
     blockedTitle: 'Nie możesz już brać udziału',
@@ -194,6 +203,10 @@ let view = null;
 let results = [];
 let over = false;
 let failures = 0;
+let failingSince = 0;
+/** The party couldn't be reached for a while: its page was taken away. */
+let lost = false;
+const LOST_AFTER = 30000;
 
 // The guest's key, so that a reload (or the same code scanned again) is the same guest. Only while the party lasts.
 function load() {
@@ -244,7 +257,7 @@ function leaves(code) {
   if (code === 'ended') end(T.overTitle, T.overText);
   else if (code === 'link') end(T.linkTitle, T.linkText);
   else if (code === 'blocked') end(T.blockedTitle, T.blockedText);
-  else if (code === 'join') { save(''); version = 0; view = null; show('join'); }
+  else if (code === 'join') { save(''); lost = false; version = 0; view = null; show('join'); }
   else return false;
   return true;
 }
@@ -252,14 +265,30 @@ function leaves(code) {
 function end(title, text) {
   over = true;
   save('');
+  say(title, text, false);
+}
+
+/** A page with a message instead of the party: nothing of the party, its guests and wishes is kept behind it. */
+function say(title, text, canTryAgain) {
   view = null;
+  version = 0;
   results = [];
   for (const list of ['results', 'wishes', 'queue', 'now-song']) $(list).replaceChildren();
-  $('me').hidden = $('offline').hidden = true;
+  delete $('now-song').dataset.shape;
+  $('me').textContent = $('query').value = $('search-state').textContent = $('toast').textContent = '';
+  $('results-close').hidden = $('me').hidden = $('offline').hidden = true;
   $('message-title').textContent = title;
   $('message-text').textContent = text;
+  $('again').hidden = !canTryAgain;
+  $('again').disabled = false;
   show('message');
   $('message-title').focus();
+}
+
+/** The host may have ended the party while this phone slept: then nobody is there any more to say so. */
+function lose() {
+  lost = true;
+  say(T.lostTitle, T.lostText, true);
 }
 
 function show(part) {
@@ -508,9 +537,10 @@ async function follow() {
     // A page nobody looks at asks for nothing; it catches up once it is seen again.
     if (document.hidden) return;
     try {
-      const next = await ask(`/api/state?v=${version}`);
+      const next = await ask(`/api/state?v=${version}`, undefined, lost ? 8000 : 35000);
       if (me !== following || over) return;
       failures = 0;
+      lost = false;
       $('offline').hidden = true;
       view = next;
       version = next.v;
@@ -519,7 +549,10 @@ async function follow() {
     } catch (e) {
       if (me !== following || over) return;
       if (leaves(e.code)) return;
-      failures++;
+      // Asked once more from the page that says so (`again`, or the phone was unlocked).
+      if (lost) return;
+      if (failures++ === 0) failingSince = Date.now();
+      if (e.code === 'net' && failures > 1 && Date.now() - failingSince >= LOST_AFTER) { lose(); return; }
       if (failures > 1) {
         $('offline').textContent = T.offline;
         $('offline').hidden = false;
@@ -528,7 +561,18 @@ async function follow() {
     }
   }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && guest) follow(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !guest || over) return;
+  // Just unlocked: the Wi-Fi gets a moment to come back.
+  failures = 0;
+  follow();
+});
+$('again').addEventListener('click', async () => {
+  $('again').disabled = true;
+  await follow();
+  $('again').disabled = false;
+  if (lost) toast(T.offline);
+});
 
 if (!party) {
   end(T.linkTitle, T.linkText);

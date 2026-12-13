@@ -62,11 +62,12 @@ public sealed class PartySearch
         {
             return await found.ConfigureAwait(false);
         }
-        catch (Exception e) when (e is not PartyRefusedException)
+        catch (Exception e)
         {
             // Not kept: the next guest who looks for it asks again.
             lock (_gate)
                 if (_kept.TryGetValue(key, out var kept) && kept.Found == found) _kept.Remove(key);
+            if (e is PartyRefusedException) throw;
             throw new PartyRefusedException(PartyRefusals.Search);
         }
     }

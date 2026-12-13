@@ -66,7 +66,7 @@ public sealed class PartyHost : IAsyncDisposable
     /// <summary>Whether a party could be opened here at all.</summary>
     public static bool IsPossible(PartyHostOptions options) => AddressesOf(options).Count > 0;
 
-    private static List<IPAddress> AddressesOf(PartyHostOptions options)
+    internal static List<IPAddress> AddressesOf(PartyHostOptions options)
     {
         if (options.Loopback) return [IPAddress.Loopback];
         var own = options.LocalAddresses().Where(PrivateNetwork.Contains);

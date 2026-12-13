@@ -279,6 +279,63 @@ public sealed class PartyServerTests
         Assert.Equal((410, "ended"), Refused(await anna.GetAsync("/api/state?v=0")));
     }
 
+    /// <summary>Its page is still starting when the phone drops off: nobody there to search, and not for hours.</summary>
+    [Fact]
+    public async Task APhoneThatDropsOffWhileItsPartyOpensCountsAsAway()
+    {
+        var (hub, relay) = WithParty();
+        using var _ = hub;
+        await using var __ = relay;
+        var (id, token) = hub.Pair();
+        var phone = await hub.ConnectExistingAsync(id, token);
+        var (pcId, pcToken) = hub.Pair("PC");
+        var pc = await hub.ConnectExistingAsync(pcId, pcToken);
+        phone.Send(MessageTypes.PartyOpen, new PartyOpenData(), "1");
+        phone.Disconnect();
+        pc.Send(MessageTypes.PartyOpen, new PartyOpenData(), "2");
+        Assert.Equal(ErrorCodes.PartyBusy, (await pc.ReplyAsync("2")).Data<ErrorData>().Code);
+        hub.Time.Advance(PartyRelay.WaitsForHost);
+        hub.Engine.Sweep();
+        pc = await hub.ConnectExistingAsync(pcId, pcToken);
+        var code = ErrorCodes.PartyBusy;
+        for (var i = 0; i < 50 && code == ErrorCodes.PartyBusy; i++)
+        {
+            await Task.Delay(50);
+            pc.Send(MessageTypes.PartyOpen, new PartyOpenData(), "again" + i);
+            var answer = await pc.ReplyAsync("again" + i);
+            code = answer.Type == MessageTypes.Ok ? null : answer.Data<ErrorData>().Code;
+        }
+        Assert.Null(code);
+    }
+
+    [Theory]
+    [InlineData(null, "https://192.168.1.10:7843", "7847")]
+    [InlineData("1", "https://hub.example.org", "hub.example.org")]
+    [InlineData("1", "https://203.0.113.5:7843", "203.0.113.5")]
+    [InlineData("1", "https://192.168.1.10:7843", null)]
+    [InlineData("true", null, null)]
+    public void InAContainerOnlyWhenGuestsCanReachIt(string? setting, string? url, string? says)
+    {
+        var why = PartyContainer.WhyNot(setting, url is null ? null : new Uri(url));
+        if (says is null) Assert.Null(why);
+        else Assert.Contains(says, why);
+    }
+
+    [Fact]
+    public async Task InAContainerTheCodeNamesTheMachine()
+    {
+        using var hub = new EngineHarness(o =>
+        {
+            o.PartyPort = 0;
+            o.InContainer = true;
+        });
+        await using var named = new PartyRelay(hub.Options, () => [IPAddress.Parse("172.18.0.2")], () => new Uri("https://192.168.1.10:7843"), hub.Engine.SendTo,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        Assert.Equal(["192.168.1.10"], named.Addresses.Select(a => a.ToString()));
+        hub.Options.InContainer = false;
+        Assert.Equal(["192.168.1.10", "172.18.0.2"], named.Addresses.Select(a => a.ToString()));
+    }
+
     [Fact]
     public async Task AHubWithoutPartiesSaysNothingOfThem()
     {

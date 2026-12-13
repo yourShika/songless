@@ -27,6 +27,8 @@ internal sealed class PartyRelay : IAsyncDisposable
     private PartyHost? _party;
     private string? _host;
     private long? _awaySince;
+    /// <summary>Devices that dropped off, whoever has a party: one can do so while its party is still opening.</summary>
+    private readonly HashSet<string> _away = new(StringComparer.Ordinal);
     private bool _telling;
     private int _searchCount;
 
@@ -35,18 +37,28 @@ internal sealed class PartyRelay : IAsyncDisposable
 
     private long Now => _options.TimeProvider.GetUtcNow().ToUnixTimeMilliseconds();
 
-    private PartyHostOptions HostOptions => new()
+    private PartyHostOptions HostOptions
     {
-        Port = _options.PartyPort,
-        Loopback = _options.PartyOnLoopback,
-        // Named for the hub: the address devices reach it at (a container doesn't know its machine's).
-        Address = _publicUrl() is { } url && IPAddress.TryParse(url.Host, out var named) ? named : null,
-        LocalAddresses = _addresses,
-        Time = _options.TimeProvider,
-        Log = _log,
-    };
+        get
+        {
+            // Named for the hub: the address devices reach it at (a container doesn't know its machine's).
+            var named = _publicUrl() is { } url && IPAddress.TryParse(url.Host.Trim('[', ']'), out var address) ? address : null;
+            return new PartyHostOptions
+            {
+                Port = _options.PartyPort,
+                Loopback = _options.PartyOnLoopback,
+                Address = named,
+                LocalAddresses = _options.InContainer && named is not null ? () => [] : _addresses,
+                Time = _options.TimeProvider,
+                Log = _log,
+            };
+        }
+    }
 
     public bool IsPossible => PartyHost.IsPossible(HostOptions);
+
+    /// <summary>Where guests would reach a party (tests).</summary>
+    internal IReadOnlyList<IPAddress> Addresses => PartyHost.AddressesOf(HostOptions);
 
     /// <summary>A <c>party.*</c> message of a device. Returns the data of the reply.</summary>
     public async Task<object?> HandleAsync(string device, Envelope envelope)
@@ -123,7 +135,7 @@ internal sealed class PartyRelay : IAsyncDisposable
                     _log.LogWarning("A party couldn't open: {Message}", e.Message);
                     throw new HubRequestException(ErrorCodes.PartyUnavailable, e is IOException ? "no port was free for the party" : e.Message);
                 }
-                lock (_gate) (_party, _host, _awaySince) = (party, device, null);
+                lock (_gate) (_party, _host, _awaySince) = (party, device, _away.Contains(device) ? Now : null);
                 var opened = party;
                 opened.Changed += () => TellSoon(opened);
                 opened.Ended += reason => Ended(opened, device, reason);
@@ -200,6 +212,7 @@ internal sealed class PartyRelay : IAsyncDisposable
         PartyHost? party;
         lock (_gate)
         {
+            _away.Remove(device);
             if (_host != device) return;
             _awaySince = null;
             party = _party;
@@ -211,6 +224,7 @@ internal sealed class PartyRelay : IAsyncDisposable
     {
         lock (_gate)
         {
+            _away.Add(device);
             if (_host != device) return;
             _awaySince ??= Now;
             foreach (var search in _searches.Values) search.TrySetException(new PartyRefusedException(PartyRefusals.Search));
@@ -219,7 +233,11 @@ internal sealed class PartyRelay : IAsyncDisposable
     }
 
     /// <summary>The device isn't paired any more: its party ends at once.</summary>
-    public void Removed(string device) => EndOf(device, PartyEndReasons.Host);
+    public void Removed(string device)
+    {
+        lock (_gate) _away.Add(device);
+        EndOf(device, PartyEndReasons.Host);
+    }
 
     private void EndOf(string device, string reason)
     {

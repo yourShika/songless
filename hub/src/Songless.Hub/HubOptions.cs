@@ -42,6 +42,10 @@ public sealed class HubOptions
     /// network wish for songs on a page it serves, on <see cref="PartyPort"/>, while the party runs.</summary>
     public bool Party { get; set; } = true;
 
+    /// <summary>The hub runs in a container: the addresses it sees are the container's, so a party's page names only the one in
+    /// <see cref="PublicUrl"/>, when there is one.</summary>
+    public bool InContainer { get; set; }
+
     /// <summary>The port of a party's page; taken, the next few are tried.</summary>
     public int PartyPort { get; set; } = Songless.Hub.Party.PartyServer.DefaultPort;
 

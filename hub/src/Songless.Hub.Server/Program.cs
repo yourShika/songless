@@ -8,6 +8,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Songless.Hub;
 using Songless.Hub.Hosting;
+using Songless.Hub.Party;
 using Songless.Hub.Protocol;
 
 return await Cli.RunAsync(args);
@@ -36,7 +37,8 @@ internal static class Cli
                                                                                   SONGLESS_HUB_TRUSTED_PROXIES (comma-separated)
           --no-mdns           Don't advertise _songless._tcp on the LAN.          SONGLESS_HUB_MDNS=0
           --no-party          No party pages for guests (an iPhone can't open a party then).
-                                                                                  SONGLESS_HUB_PARTY=0
+                                                                                  SONGLESS_HUB_PARTY=0 (in a container it is
+                                                                                  off until set to 1)
           --party-port N      TCP port of a party's page, open only while one runs (default 7847, the next four if taken).
                                                                                   SONGLESS_HUB_PARTY_PORT
           --log-level LEVEL   Information (default), Debug, Warning.             SONGLESS_HUB_LOG_LEVEL
@@ -135,7 +137,12 @@ internal static class Cli
         if (Environment.GetEnvironmentVariable("SONGLESS_HUB_TRUSTED_PROXIES") is { Length: > 0 } proxies)
             foreach (var proxy in proxies.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) options.TrustedProxies.Add(IPAddress.Parse(proxy));
         options.Mdns = !Flag(args, "--no-mdns") && Environment.GetEnvironmentVariable("SONGLESS_HUB_MDNS") is not ("0" or "false");
-        options.Party = !Flag(args, "--no-party") && Environment.GetEnvironmentVariable("SONGLESS_HUB_PARTY") is not ("0" or "false");
+        var partySetting = Environment.GetEnvironmentVariable("SONGLESS_HUB_PARTY");
+        options.Party = !Flag(args, "--no-party") && partySetting is not ("0" or "false");
+        // The .NET images set it.
+        options.InContainer = Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") is "1" or "true";
+        var noParty = options is { Party: true, InContainer: true } ? PartyContainer.WhyNot(partySetting, options.PublicUrl) : null;
+        if (noParty is not null) options.Party = false;
         if (Option(args, "--party-port", "SONGLESS_HUB_PARTY_PORT") is { } partyPort)
             options.PartyPort = int.TryParse(partyPort, System.Globalization.CultureInfo.InvariantCulture, out var number) && number is > 0 and <= 65535 ? number : throw new UsageException($"--party-port: {partyPort} isn't a port");
         var level = Enum.TryParse<LogLevel>(Option(args, "--log-level", "SONGLESS_HUB_LOG_LEVEL") ?? "Information", true, out var parsedLevel) ? parsedLevel : LogLevel.Information;
@@ -149,6 +156,7 @@ internal static class Cli
                 console.SingleLine = true;
                 console.TimestampFormat = "yyyy-MM-dd HH:mm:ss ";
             }));
+        if (noParty is not null) loggerFactory.CreateLogger("Songless.Hub.Party").LogInformation("{Why}", noParty);
         SonglessHub hub;
         try
         {

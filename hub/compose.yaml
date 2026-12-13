@@ -8,10 +8,13 @@ services:
     restart: unless-stopped
     ports:
       - "7843:7843"
-      # - "7847:7847"   # the page for a party's guests, see README
+      # The page for a party's guests (an iPhone can open one on the hub). Nothing listens there unless a party runs.
+      # Without it take SONGLESS_HUB_PARTY out below as well: the phone would show a QR code nobody can open.
+      - "7847:7847"
     volumes:
       - songless-hub-data:/data
     environment:
+      SONGLESS_HUB_PARTY: "1"   # goes with port 7847 above
       # self-signed: HTTPS with a certificate the hub makes; devices pin it when pairing.
       # none: plain HTTP, for running behind a reverse proxy / Tailscale Serve (then bind the port to 127.0.0.1 above).
       SONGLESS_HUB_TLS: self-signed

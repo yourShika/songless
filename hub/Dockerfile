@@ -19,6 +19,7 @@ COPY --from=build /app ./
 RUN mkdir -p /data && chown "$APP_UID:$APP_UID" /data && chmod 700 /data
 USER $APP_UID
 VOLUME /data
-EXPOSE 7843
+# 7847: the page for a party's guests (SONGLESS_HUB_PARTY=1).
+EXPOSE 7843 7847
 ENTRYPOINT ["dotnet", "Songless.Hub.Server.dll"]
 CMD ["run"]
