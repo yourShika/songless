@@ -456,8 +456,8 @@ struct MixPage: View {
                         Button { model.addSongsTo = mix.id } label: {
                             Label("Add Songs", systemImage: "plus").foregroundStyle(tint.onAccent)
                         }
-                            .buttonStyle(.glassProminent)
-                            .tint(tint.accent)
+                        .buttonStyle(.glassProminent)
+                        .tint(tint.accent)
                     }
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)

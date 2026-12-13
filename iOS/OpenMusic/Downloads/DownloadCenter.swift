@@ -124,8 +124,8 @@ final class DownloadCenter {
     }
 
     /// Looks for new songs in every kept collection and queues them: the Songless playlists as they are here, the services'
-    /// albums and playlists loaded again, each service's at most every ten minutes. `OwnLoads` doesn't hold them back: the listener turned
-    /// it on for these, and their songs wait for Wi-Fi (`keepNew`). `force`: also within the ten minutes.
+    /// albums and playlists loaded again, each service's at most every ten minutes. `OwnLoads` doesn't hold them back: the
+    /// listener turned it on for these, and their songs wait for Wi-Fi (`keepNew`). `force`: also within the ten minutes.
     func syncKept(force: Bool = false) {
         guard restored, let hooks, !kept.isEmpty, isOnline else { return }
         syncKeptMixes(after: .zero)
